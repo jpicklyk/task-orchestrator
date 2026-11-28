@@ -693,8 +693,7 @@ wait. Re-merge `origin/release/4.0` into the landing branch (an ordinary merge) 
 `release/4.0` moves before the landing.
 
 The 4.0.0 CHANGELOG section is the release record. `main`'s `[Unreleased]` 3.x bullets are not folded
-into it; they ship from `release/3.x` in its next point release. `claude-plugins/task-orchestrator/scripts/resolve-changelog.mjs` resolves
-only `[Unreleased]` against `[Unreleased]`, so it is not used here.
+into it; they ship from `release/3.x` in its next point release.
 
 **d. Tag from `main`.** Before the landing PR leaves draft, re-merge `origin/release/4.0` into the landing
 branch and fold anything under its `## [Unreleased]` (a twin or fix merged into `release/4.0` after the

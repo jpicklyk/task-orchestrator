@@ -646,16 +646,8 @@ process requires:
   resume it under the run token and carry the ruling; Step 9's re-snapshot re-dispatches it.
 - Opening a PR and merging it are the checkpoints that carry an item from review to terminal in
   most projects — this skill does not open PRs itself; that's the project workflow's job.
-- A merge round that conflicts on an `appendOnlyFiles` file in Keep a Changelog form is resolved with
-  `node "<scripts>/resolve-changelog.mjs" --ancestor <f> --base <f> --branch <f> [--out <f>]`
-  (`<scripts>` is the directory holding `<helper>`). It merges per bullet three-way: a one-sided edit or
-  deletion is taken from the side that made it, and when both sides changed the same bullet differently the
-  base branch's copy wins and the branch copy is printed to stderr as `DISCARDED [<section>] <key>`.
-  A merge conflict on any other `appendOnlyFiles` file is resolved by keeping both sides' added lines.
-  Exit 0 resolved, 1 duplicate heading (`DUPLICATE <kind> <name>`; fix by hand), 2 invalid input
-  (`--out` is not written on 1 or 2). Stage mapping: `git show :1:<file>` is the ancestor;
-  merging the base into the feature branch, `:2:` (ours) is the branch and `:3:` (theirs) is the
-  base; in a rebase onto the base the two swap.
+- A merge round that conflicts on an `appendOnlyFiles` file is resolved by the project's own
+  workflow; where it gives none, keep both sides' added lines.
 - A merge round git completes without conflict is not yet a semantic merge. Merge the base with
   `git merge --no-commit --no-ff <base>`, then list the files both sides changed: with `<mb>` =
   `git merge-base HEAD MERGE_HEAD`, intersect `git diff --name-only <mb> HEAD` (the branch side) and

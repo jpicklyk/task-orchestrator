@@ -300,7 +300,7 @@ test('S14: post-run.md and run-wave SKILL.md name no project rule key; post-run.
   const skill = flat(read(PLUGIN_ROOT, 'skills', 'run-wave', 'SKILL.md'))
   const banned = [
     '`live-checks`', 'arbitration rule', '`test-author` rule', '`slug` `test-author`', 'red-proof-results',
-    'CHANGELOG', '[Unreleased]', 'plugin-change', 'node claude-plugins/', '`task-scope`, `diagnosis` or `specification`',
+    'CHANGELOG', 'Changelog', '[Unreleased]', 'resolve-changelog', 'plugin-change', 'node claude-plugins/', '`task-scope`, `diagnosis` or `specification`',
   ]
   for (const needle of banned) {
     assert.equal(postRun.includes(needle), false, `post-run.md contains ${needle}`)

@@ -8,7 +8,7 @@
 
 Under the director marker, `Read` may open any file inside a skill (a folder that holds a `SKILL.md`: its references, scripts and other files) and any file inside an installed plugin. A skill that sits inside a plugin's source folder in the session's work tree is not open on that ground: the installed-plugin test below decides it, as it does the rest of that plugin's source (target: the guard change is still to land). Project skills under `.claude/skills/**`, and the skills of an installed plugin, stay open. `Bash` may also run `node` on a script inside an installed plugin. A plugin is installed when the nearest folder above the file that holds `.claude-plugin/plugin.json` lies outside the session's work tree: the git work tree of the hook input's `cwd` and of `CLAUDE_PROJECT_DIR`, and, from a linked worktree, its main checkout. A plugin's source in the repository the session works in is work content and stays closed; the one exception is the plugin the guard was loaded from, which the host runs, so a `--plugin-dir` checkout of it keeps its own scripts. Both checks resolve links first and refuse a `..` segment, and a script runs only by its absolute path. Every other file stays closed to the director, and [0002](0002-director-on-orchestrator-tools.md)'s read, write and skill lines are unchanged for the director's own tool calls.
 
-The guard does not check what a plugin script does. Some write files or drive work: `resolve-changelog --out` writes any path, the `gen-*` generators rewrite plugin files, and `ralph-loop` starts headless sessions that drive items. For scripts, the director's never-drives rule therefore rests on its conduct, not on the guard: it runs a plugin script only to route or decide.
+The guard does not check what a plugin script does. Some write files or drive work: the `gen-*` generators rewrite plugin files, and `ralph-loop` starts headless sessions that drive items. For scripts, the director's never-drives rule therefore rests on its conduct, not on the guard: it runs a plugin script only to route or decide.
 
 ## Context
 
@@ -23,7 +23,7 @@ The skill size test now follows Anthropic's Agent Skills best practices: a `SKIL
 
 - **Only the director skill's own references.** Other skills a director loads would still be unfollowable.
 - **Markdown only.** The owner ruled scripts in as routing and decision helpers.
-- **A deny list of the scripts and subcommands that write, drive or print note bodies** (the generators, `resolve-changelog`, `ralph-loop`, `run-planner snapshot`). Held back until a real case shows narrowing is needed; the owner chose the wider rule first.
+- **A deny list of the scripts and subcommands that write, drive or print note bodies** (the generators, `ralph-loop`, `run-planner snapshot`). Held back until a real case shows narrowing is needed; the owner chose the wider rule first.
 - **An allow list of read-only scripts.** Every new routing script would need a guard edit.
 
 ## Consequences
