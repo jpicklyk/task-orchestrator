@@ -548,7 +548,8 @@ function stage3(ctx) {
     const dm = schemaNote(schema, 'delegation-metadata')
     const line = ctx.pr.provenance[it.id]
     if (dm && typeof line === 'string' && !stageOwns(it, 'delegation-metadata')) {
-      const op = { op: 'upsert', itemId: it.id, key: 'delegation-metadata', role: dm.role || 'work', body: line }
+      // created once (expectedVersion 0); a version_conflict answer means the line is already there
+      const op = { op: 'upsert', itemId: it.id, key: 'delegation-metadata', role: dm.role || 'work', body: line, expectedVersion: 0 }
       if (upsertOrphanAware(ctx, `${it.short}/delegation-metadata`, op) === PENDING) waiting = true
     }
     const st = schemaNote(schema, 'session-tracking')
@@ -646,14 +647,20 @@ function stage4(ctx) {
 /** Step 5 entry: route the unowned docs hits, record the review phase. */
 function stage5Entry(ctx) {
   const files = []
+  const hits = []
   for (const w of ctx.pr.verify.warnings || []) {
-    const m = /^[0-9a-f]{8} docs sweep unowned (.+)$/.exec(String(w))
-    if (m && !files.includes(m[1])) files.push(m[1])
+    const m = /^([0-9a-f]{8}) docs sweep unowned (.+)$/.exec(String(w))
+    if (!m) continue
+    hits.push({ short: m[1], file: m[2] })
+    if (!files.includes(m[2])) files.push(m[2])
   }
   if (files.length > 0 && !ctx.pr.routes) {
-    const out = ctx.decide('route-unowned', 'route-unowned', { files })
+    const out = ctx.decide('route-unowned', 'route-unowned', { files, hits })
     if (out === PENDING) return false
-    ctx.pr.routes = out === BAD ? files.map((file) => ({ file, owner: 'unrouted' })) : out.routes
+    if (out === BAD) {
+      for (const h of hits) ctx.stop(h.short, 'route-unowned judgement invalid twice')
+      ctx.pr.routes = []
+    } else ctx.pr.routes = out.routes
   }
   const upd = ctx.call('phase-review', updatePhaseOps(ctx, 'review'))
   if (upd === PENDING) return false
@@ -835,16 +842,24 @@ function stage5(ctx) {
     if (out === PENDING) return false
     for (const it of reviewing) {
       const st = ctx.item(it.short)
-      if (st.status === 'reviewing') {
+      if (st.status !== 'reviewing') continue
+      if (out === BAD) ctx.stop(it.short, 'hand-off judgement invalid twice')
+      else {
         st.status = 'reviewed'
-        st.reason = out === BAD ? 'hand-off judgement invalid twice' : `hand-off ${out.outcome}`
+        st.reason = `hand-off ${out.outcome}`
       }
     }
     return true
   }
   let wave = null
-  const snapshot = ctx.read(`${ctx.runDir}/snapshot.json`)
-  if (ctx.executor.workflow && ctx.plan.serverRunId && snapshot && !ctx.pr.paused) {
+  if (ctx.executor.workflow && ctx.plan.serverRunId && !ctx.pr.paused) {
+    // The review-wave args read the items' schemas: the run's snapshot, else the schema answers step saved.
+    let snapshot = ctx.read(`${ctx.runDir}/snapshot.json`)
+    if (!snapshot) {
+      const schemas = {}
+      for (const it of reviewing) schemas[it.id] = dataOf(ctx.read(ctx.file(`${it.short}/schema`)))
+      snapshot = { schemas, features: (ctx.plan.capabilities && ctx.plan.capabilities.features) || [], rulesServed: [] }
+    }
     if (!assignLanes(ctx, reviewing)) return false
     const active = reviewing.filter((it) => ctx.item(it.short).status === 'reviewing')
     const path = ctx.file('review-wave')
@@ -892,7 +907,9 @@ function projectSteps(ctx, when, files, tag) {
   let settled = true
   for (const step of sel.steps) {
     const name = `${tag}-${step.step}`
-    const rule = ctx.call(`${name}-rule`, runTokenCall(ctx, { tool: 'config', ops: [{ op: 'rules', rootId: ctx.plan.rootId, key: step.rule }] }))
+    // After the close the run token is dead: a post-merge step's rule is read token-less.
+    const payload = { tool: 'config', ops: [{ op: 'rules', rootId: ctx.plan.rootId, key: step.rule }] }
+    const rule = ctx.call(`${name}-rule`, when === 'post-merge' ? payload : runTokenCall(ctx, payload))
     if (rule === PENDING) {
       settled = false
       continue
@@ -901,6 +918,9 @@ function projectSteps(ctx, when, files, tag) {
     if (out === PENDING) {
       settled = false
       break
+    }
+    if (out === BAD) {
+      for (const item of ctx.plan.items) if (ctx.item(item.short).status !== 'stopped') ctx.stop(item.short, `project-step ${step.step} judgement invalid twice`)
     }
   }
   return settled
@@ -1098,6 +1118,16 @@ export function step(argv, io) {
     st.turns += 1
   }
 
+  // Every saved answer of the last batch is scanned for a token key before anything else reads it.
+  for (const a of pr.pending) {
+    if (!a.saveAs) continue
+    const text = io.readText(a.saveAs)
+    if (typeof text !== 'string') continue
+    const hit = findTokenKey(parseJsonText(text))
+    if (hit) throw refused(`saved answer ${a.saveAs} still holds a token key at ${hit}`)
+  }
+  if (!event) pr.finished = false
+
   let justAnswered = []
   let reEmit = null
   if (!event) {
@@ -1188,14 +1218,8 @@ export function step(argv, io) {
   } catch (e) {
     if (!(e instanceof TokenLost)) throw e
     ctx.actions = []
-    if (executor.reissue && !lostForGood) {
-      const saveAs = ctx.file(`reissue-${pr.seq}`)
-      ctx.actions.push({
-        kind: 'call', tool: 'runs_write', ops: [{ op: 'reissue', runId: plan.serverRunId }], profile: 'director',
-        tokenOut: [{ path: ctx.runToken, field: 'data.results.0.orchestratorToken' }], saveAs,
-      })
-      pr.reissue = saveAs
-      // Every run-token call refused unauthenticated is sent again, under a new saveAs, once the token is back.
+    // Every run-token call refused unauthenticated is sent again, under a new saveAs, once the token is back.
+    {
       const prefix = `${runDir}/step/`
       const names = new Set(e.callName ? [e.callName] : [])
       for (const a of justAnswered) {
@@ -1207,7 +1231,16 @@ export function step(argv, io) {
         const r = pr.retries[name]
         pr.retries[name] = { ...(r || {}), n: (r ? r.n : 0) + 1, last: 'unauthenticated' }
       }
+    }
+    if (executor.reissue && !lostForGood) {
+      const saveAs = ctx.file(`reissue-${pr.seq}`)
+      ctx.actions.push({
+        kind: 'call', tool: 'runs_write', ops: [{ op: 'reissue', runId: plan.serverRunId }], profile: 'director',
+        tokenOut: [{ path: ctx.runToken, field: 'data.results.0.orchestratorToken' }], saveAs,
+      })
+      pr.reissue = saveAs
     } else {
+      pr.reissue = null
       const text = reportBlock(doc, { event: 'decision', result, needs: `${CHECKPOINT_NEEDS} ${plan.serverRunId.slice(0, 8)}, then re-enter` })
       ctx.actions.push({ kind: 'report', event: 'decision', text, to: ctx.to, saveAs: ctx.file('report-token-lost') })
       ctx.actions.push({ kind: 'done', report: text })
