@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // run-planner.mjs — CLI dispatcher for the run-wave front door's planner helper.
 //
-// Subcommands: probe | plan | explain | validate | bind-run | snapshot | retro-metrics | bug-report. Input via --in <file> or stdin; JSON on
+// Subcommands: probe | plan | explain | validate | bind-run | snapshot | retro-metrics | bug-report | step. Input via --in <file> or stdin; JSON on
 // stdout; {error, detail} on stderr. Exit 0 ok, 2 invalid input, 3 refused (stdout still
 // carries the doc or {ok:false, errors}). A global `--out <path> [--force]` (any subcommand) writes the
 // document to <path> instead of stdout, creating any missing parent folders; it refuses (exit 3) to overwrite a launched run's existing file
@@ -12,6 +12,8 @@
 //
 // run-exec-lib.mjs adds rows to the subcommand table below: next, prompt, stage-result,
 // scan-declarations, verify, notes-audit, dispatch-meta, provenance, session-meters, review-prompt, reseat, run-ops, follow-ups, report, review-args, post-run-steps.
+// lib/run-step.mjs adds the row `step` (the post-run sequence as step-v1 action batches); it writes the run
+// folder's state.json and result.json through EXEC_IO.writeFile, never through --out.
 // provenance also takes the per-run layer flags --coordinator <label> (with --session-dir |
 // --projects-dir), --session-transcript <path>, --session-since <t> and --session-until <t>, which add
 // the 'layer-meters' member to its output.
@@ -27,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import * as lib from './run-planner-lib.mjs';
 import * as exec from './run-exec-lib.mjs';
 import { loadWaveCore } from './lib/wave-core.mjs';
+import { execStep } from './lib/run-step.mjs';
 import { checkServer } from '../hooks/lib/server-compat.mjs';
 import { apiBaseUrl, callOp, wellKnown } from '../hooks/lib/api-client.mjs';
 import { locateConfig, userHome } from '../hooks/config-locator.mjs';
@@ -360,6 +363,11 @@ const EXEC_IO = {
   },
   writeOut(text) {
     emit(text);
+  },
+  // writeFile(path, text): the step command's own run-folder files (state.json, result.json), parents created.
+  writeFile(path, text) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
   },
   // warn(text): one {warning} JSON line on stderr; stdout and the exit code are unchanged.
   warn(text) {
@@ -827,7 +835,7 @@ async function runBugReportCmd(args) {
 // ---------------------------------------------------------------------------------------
 // Subcommand table. snapshot is built here; run-exec-lib.mjs supplies: next, prompt, stage-result, scan-declarations,
 // verify, notes-audit, dispatch-meta, provenance, session-meters, review-prompt, reseat, run-ops,
-// follow-ups, report, review-args, post-run-steps.
+// follow-ups, report, review-args, post-run-steps. lib/run-step.mjs supplies: step.
 // ---------------------------------------------------------------------------------------
 const SUBCOMMANDS = {
   probe: runProbe,
@@ -853,7 +861,8 @@ const SUBCOMMANDS = {
   'follow-ups': (args) => exec.EXEC_COMMANDS['follow-ups'](args, EXEC_IO),
   report: (args) => exec.EXEC_COMMANDS.report(args, EXEC_IO),
   'review-args': (args) => exec.EXEC_COMMANDS['review-args'](args, EXEC_IO),
-  'post-run-steps': (args) => exec.EXEC_COMMANDS['post-run-steps'](args, EXEC_IO)
+  'post-run-steps': (args) => exec.EXEC_COMMANDS['post-run-steps'](args, EXEC_IO),
+  step: (args) => execStep(args, EXEC_IO)
 };
 
 async function main() {

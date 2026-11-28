@@ -2967,13 +2967,8 @@ function execSessionMeters(argv, io) {
  * the out-of-run 'planner-a<n>:<short>' and 'reviewer-a<n>:<short>' labels match too. Default root: <home>/.claude/projects (every session).
  * The printed document is what provenance --meta <file> reads.
  */
-function execDispatchMeta(argv, io) {
-  const planPath = flagValue(argv, '--plan')
-  const doc = io.readInput(planPath)
-  if (!doc || !doc.args || !Array.isArray(doc.args.items)) {
-    io.fail(2, 'invalid args', `--plan ${planPath} could not be read or parsed as a plan`)
-    return
-  }
+/** dispatchMetaLabels(doc) -> the '<seat>:<short>' labels dispatch-meta wants: each stage seat, planner, reviewer and review seats. */
+export function dispatchMetaLabels(doc) {
   const labels = []
   for (const item of doc.args.items) {
     const seats = (item.stages || []).map((s) => s.seat)
@@ -2982,6 +2977,17 @@ function execDispatchMeta(argv, io) {
       if (!labels.includes(label)) labels.push(label)
     }
   }
+  return labels
+}
+
+function execDispatchMeta(argv, io) {
+  const planPath = flagValue(argv, '--plan')
+  const doc = io.readInput(planPath)
+  if (!doc || !doc.args || !Array.isArray(doc.args.items)) {
+    io.fail(2, 'invalid args', `--plan ${planPath} could not be read or parsed as a plan`)
+    return
+  }
+  const labels = dispatchMetaLabels(doc)
   const sessionDir = flagValue(argv, '--session-dir')
   const projectsDir = flagValue(argv, '--projects-dir')
   const roots = sessionDir ? [sessionDir] : [projectsDir || `${io.homeDir()}/.claude/projects`]
