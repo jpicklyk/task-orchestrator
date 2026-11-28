@@ -1632,6 +1632,50 @@ test('S10-verify: verify DOES flag the same implementer commit touching planner 
   )
 })
 
+// ---- ebc28189: verify fails an item whose run did not finish, so post-run Step 4 leaves it out ----
+// ---- of the batched advance (notes-audit skips unfinished stages by design, S12 below) ----
+
+test('ebc28189: verify reports ok:false with a finding for an item whose result status is stopped, even with clean commits', () => {
+  const { doc, item, plannerOut } = verifyFixture()
+  const result = {
+    contract: 'implement-wave/result-v1', started: true, runId: doc.args.runId, serverRunId: SERVER_RUN_ID,
+    items: [{
+      id: item.id, short: 'aaaaaaaa', status: 'stopped', reason: 'agent threw: boom',
+      stages: [
+        { seat: 'planner', status: 'done', reason: 'ok', modelReported: 'opus', notes: [], commits: { pre: '', post: '' }, files: [] },
+        { seat: 'implementer', status: 'stopped', reason: 'agent threw: boom', modelReported: 'sonnet', notes: [], commits: { pre: 'aaaa000', post: 'bbbb111' }, files: ['src/x.js'] },
+      ],
+      outputs: { planner: plannerOut },
+    }],
+    refused: [], deferred: [],
+  }
+  const gitFacts = {
+    exists: { aaaa000: true, bbbb111: true },
+    commits: [{ sha: 'bbbb111', subject: 'feat(x): implement [aaaaaaaa]', body: 'why\n\nSeat: implementer', files: ['src/x.js'] }],
+  }
+  const row = verify(doc, result, gitFacts).items.find((i) => i.short === 'aaaaaaaa')
+  assert.ok(row)
+  assert.equal(row.ok, false, JSON.stringify(row))
+  assert.ok(row.findings.some((f) => f.includes('stopped') && f.includes('agent threw: boom')), JSON.stringify(row.findings))
+})
+
+test('ebc28189: verify reports ok:false for an item whose result status is deferred (it never ran, so it is not advanced)', () => {
+  const { doc, item } = verifyFixture()
+  const result = {
+    contract: 'implement-wave/result-v1', started: true, runId: doc.args.runId, serverRunId: SERVER_RUN_ID,
+    items: [{
+      id: item.id, short: 'aaaaaaaa', status: 'deferred', reason: 'overlap bbbbbbbb',
+      stages: [{ seat: 'planner', status: 'deferred', reason: 'overlap bbbbbbbb', modelReported: '', notes: [], commits: { pre: '', post: '' }, files: [] }],
+      outputs: {},
+    }],
+    refused: [], deferred: [],
+  }
+  const row = verify(doc, result, { exists: {}, commits: [] }).items.find((i) => i.short === 'aaaaaaaa')
+  assert.ok(row)
+  assert.equal(row.ok, false, JSON.stringify(row))
+  assert.ok(row.findings.some((f) => f.includes('deferred')), JSON.stringify(row.findings))
+})
+
 // ---- S12 (D7): notesAudit(doc, observed, itemIds, opts) skips expected rows for an item whose ----
 // ---- result stages are all non-done; CLI notes-audit --result exits 0 in that case ----
 
