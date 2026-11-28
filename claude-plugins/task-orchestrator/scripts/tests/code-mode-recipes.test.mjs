@@ -104,7 +104,7 @@ async function run(n, { runDir, scratch, rootId = '00000000-0000-4000-8000-00000
   const g = {
     tools,
     Agent: agent || (async () => ({ agentId: 'ag-1' })),
-    Workflow: workflow || (async () => ({ taskId: 't-1', wfRunId: 'w-1', wfScriptPath: '/x' })),
+    Workflow: workflow || (async () => ({ taskId: 't-1', runId: 'w-1', scriptPath: '/x' })),
     SendMessage: sendMessage || (async () => ({})),
     Write: async ({ file_path, content }) => {
       mkdirSync(dirname(file_path), { recursive: true });
@@ -317,10 +317,13 @@ test('R4 records state.taskOutputFile and R7 reads the output file it names', as
   writeFileSync(runDir + '/tokens/coordinator.token', 'COORD\n');
   const key = (t) => 'mcp__mcp-task-orchestrator__' + t;
   const tools = { [key('runs_write')]: async (a) => env({ results: a.ops.map(() => ({ ok: true })) }) };
-  const out = await run(4, { runDir, scratch, tools, workflow: async () => ({ taskId: 't-9', wfRunId: 'w-9', wfScriptPath: '/s', outputFile: scratch + '/task.output' }) });
+  // The Workflow tool's result names the resume keys runId and scriptPath; R4 stores them as state.wfRunId and state.wfScriptPath.
+  const out = await run(4, { runDir, scratch, tools, workflow: async () => ({ taskId: 't-9', runId: 'w-9', scriptPath: '/s', outputFile: scratch + '/task.output' }) });
   assert.equal(out.taskId, 't-9', JSON.stringify(out));
   const state = JSON.parse(readFileSync(runDir + '/state.json', 'utf8'));
   assert.equal(state.taskOutputFile, scratch + '/task.output');
+  assert.equal(state.wfRunId, 'w-9');
+  assert.equal(state.wfScriptPath, '/s');
   const none = await run(4, { runDir, scratch, tools });
   assert.equal(none.taskId, 't-1');
   assert.equal(JSON.parse(readFileSync(runDir + '/state.json', 'utf8')).taskOutputFile, null);

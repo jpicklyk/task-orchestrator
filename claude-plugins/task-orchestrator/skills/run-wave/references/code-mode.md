@@ -775,8 +775,8 @@ async function r4() {
   }
   state.phase = 'launched';
   state.taskId = launched.taskId;
-  state.wfRunId = launched.wfRunId;
-  state.wfScriptPath = launched.wfScriptPath;
+  state.wfRunId = launched.runId; // the Workflow result names the resume keys runId and scriptPath
+  state.wfScriptPath = launched.scriptPath;
   state.taskOutputFile = launched.outputFile || launched.output_file || null; // none when the launch result names no output file; R7 then takes the path from the notification
   await writeJson(RUN_DIR + '/state.json', state);
   return { taskId: launched.taskId };
