@@ -221,12 +221,12 @@ Tightening changes this wave: `<per item — the tightened contract, or "none">`
 
 ## Docs
 
-Implementers do not edit `current/docs/**`, `README.md`, `CLAUDE.md` or `CHANGELOG.md`. List the
+Implementers do not edit `current/docs/**`, `README.md`, `CLAUDE.md`, `CHANGELOG.md` or `changelog.d/`. List the
 exact edits your change requires under `Not done:` ("Docs needed") in `implementation-notes`; a single
 serialized docs seat makes them after the implementation wave, so two agents never write the same
-doc. The `CHANGELOG.md` `[Unreleased]` bullet belongs to the orchestrator or the docs seat, written
-once after the implementation wave and before review (`/implement` `wave.md` Step 4c), never to an implementer: parallel streams appending under the
-same `### Changed` heading collide on one shared anchor.
+doc. The changelog fragment (`changelog.d/<item-short>.md`) belongs to the orchestrator or the docs
+seat, written after the implementation wave and before review (`/implement` `wave.md` Step 4c),
+never to an implementer.
 
 Any CHANGELOG or doc line the docs seat writes that states nullability, redaction, ownership or an
 honest limit carries the `file:line` that establishes it; the reviewer opens each one.

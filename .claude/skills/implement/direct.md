@@ -115,7 +115,7 @@ Write the review note; do not advance until Step 6.
    <every changed doc path from `git diff --name-only origin/main...HEAD`>
 
    ## Changelog
-   <the [Unreleased] bullet text, or none (<why>)>
+   <the changelog fragment's bullet text, or none (<why>)>
 
    ## MCP
    <item ID>

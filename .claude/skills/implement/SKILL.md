@@ -164,11 +164,11 @@ explains a held or reclaimed lock (`LOCK HELD`, `LOCK RECLAIMED`).
 ### CHANGELOG bullet
 
 A user-visible change (server behaviour, the MCP or REST surface, config keys, plugin skills or
-hooks) adds ONE bullet under `CHANGELOG.md`'s `## [Unreleased]` section, in its `### Added` /
-`### Changed` / `### Fixed` subsection (plugin skill and hook changes go under `### Plugin`). The
-bullet describes behaviour, not the diff, and carries no volatile counts. A docs-, process- or
-chore-only change adds none; its PR body states `Changelog: none (<why>)`. `/prepare-release`
-Step 8c folds these bullets into the release section.
+hooks) adds ONE bullet as a changelog fragment, `changelog.d/<item-short>.md`, in the form
+[changelog.d/README.md](../../../changelog.d/README.md) gives (plugin skill and hook changes go
+under `### Plugin`). It never edits `CHANGELOG.md`, which only release PRs change. A docs-,
+process- or chore-only change adds none; its PR body states `Changelog: none (<why>)`.
+`/prepare-release` Step 8c folds the fragments into the release section.
 
 ### Live-owed check
 
@@ -221,13 +221,13 @@ git -C <wt> show --stat HEAD
 Every commit is a conventional commit that references its item (the tag above), made only after
 the "Verification command" passes. Never force-push `main`.
 
-**CHANGELOG check and Docs line.** Confirm the branch carries the `[Unreleased]` bullet written in
+**CHANGELOG check and Docs line.** Confirm the branch carries the changelog fragment written in
 Step 4c, or that the PR body will state `Changelog: none (<why>)`.
 Both PR-body lines come from the diff, never from the plan: run
 `git diff --name-only origin/main...HEAD` and (a) list every changed doc path from that output on the
-body's Docs line; (b) require `CHANGELOG.md` in that output unless the body states
-`Changelog: none (<why>)`. Recompute both lines after any merge round (a base merge or
-update-branch), before merge.
+body's Docs line; (b) require a `changelog.d/<item-short>.md` in that output unless the body states
+`Changelog: none (<why>)`, and require `CHANGELOG.md` to be absent from it. Recompute both lines
+after any merge round (a base merge or update-branch), before merge.
 
 **Merge method** (`<method>` below). `--squash` is the default: a PR with its own item (Direct,
 Delegated, a per-item wave item), a fix, docs or chore branch, and any branch whose commits carry
