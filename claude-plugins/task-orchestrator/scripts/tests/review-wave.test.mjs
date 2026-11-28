@@ -1305,6 +1305,7 @@ test('D10: a lane with a tokenFile gets a SEAT TOKEN part naming the file, the s
   assert.ok(withToken.includes('seatToken'), 'the part names the top-level seatToken field')
   assert.ok(withToken.includes('The seat token is not accepted.'), 'AC5: the unauthenticated message is quoted')
   assert.ok(withToken.includes('seat-token-rejected'), 'AC5: the stop reason is named')
+  assert.ok(withToken.includes('read the token file again inside each REPL script'), 'deb34891: the Code Mode token line')
   // fixture condition: the same stage in the same plan minus its tokenFile
   const noTokenPlan = planFrom((raw) => { raw.serverRunId = SERVER_RUN })
   const noTokenItem = noTokenPlan.items[0]

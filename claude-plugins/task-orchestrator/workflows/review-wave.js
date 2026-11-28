@@ -620,7 +620,8 @@ function promptSeatToken(plan, stage) {
   if (!plan.serverRunId || !stage.tokenFile) return ''
   return [
     `SEAT TOKEN: run ${plan.serverRunId}. The ${stage.seat} seat token is the single line in the file ${normalizePath(stage.tokenFile)}. ` +
-      'Read it with your file tool, trim it, and pass it as the top-level seatToken field of every task-orchestrator call you make, reads included.',
+      'Read it with your file tool, trim it, and pass it as the top-level seatToken field of every task-orchestrator call you make, reads included. ' +
+      'In Code Mode, read the token file again inside each REPL script that makes a call; never keep the token in a variable a later script may reuse.',
     'Never print, quote, echo, log or commit the token or the file content, and never copy it into a note or your final message.',
     'A call refused unauthenticated ("The seat token is not accepted.") means the seat was superseded or ended: stop and return ' +
       'status "stopped", reason "seat-token-rejected". Never end the seat yourself: sibling lanes may share it, and the orchestrator of the run ends it.',
