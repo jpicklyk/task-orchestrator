@@ -281,6 +281,11 @@ function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnswered })
     if (hit) throw refused(`saved answer ${path} still holds a token key at ${hit}`)
     return v
   }
+  /** answer(name) -> the saved answer of call `name`'s latest attempt (a retry saves under `.r<n>`), or undefined. */
+  ctx.answer = (name) => {
+    const r = pr.retries[name]
+    return ctx.read(ctx.file(r ? `${name}.r${r.n}` : name))
+  }
   ctx.emit = (action) => {
     if (!ctx.actions.some((a) => a.saveAs && a.saveAs === action.saveAs)) ctx.actions.push(action)
     ctx.pendingCount += 1
@@ -508,7 +513,7 @@ function stage2(ctx) {
   if (ctx.pr.audit) return true
   const observed = []
   for (const item of ctx.plan.items) {
-    const list = ctx.read(ctx.file(`${item.short}/notes`))
+    const list = ctx.answer(`${item.short}/notes`)
     for (const row of dataOf(list).items || []) if (row && row.key) observed.push({ itemId: item.id, key: row.key })
   }
   const out = notesAudit(ctx.doc, observed, undefined, { result: ctx.result })
@@ -537,7 +542,7 @@ function stage3(ctx) {
     ctx.pr.provenance = provenance({ core: ctx.core, doc: ctx.doc, result: ctx.result, method, turns: ctx.state.turns, meta, warnings: [] })
   }
   const asked = items.filter((it) => {
-    const schema = ctx.read(ctx.file(`${it.short}/schema`))
+    const schema = ctx.answer(`${it.short}/schema`)
     return schemaNote(schema, 'session-tracking') && !stageOwns(it, 'session-tracking')
   })
   let lines = null
@@ -559,7 +564,7 @@ function stage3(ctx) {
   }
   let waiting = false
   for (const it of items) {
-    const schema = ctx.read(ctx.file(`${it.short}/schema`))
+    const schema = ctx.answer(`${it.short}/schema`)
     const dm = schemaNote(schema, 'delegation-metadata')
     const line = ctx.pr.provenance[it.id]
     if (dm && typeof line === 'string' && !stageOwns(it, 'delegation-metadata')) {
@@ -600,7 +605,7 @@ function trackingBody(ctx, item, schema, judged) {
   const verified = rp && rp.verified && rp.verified.command
     ? `${rp.verified.command} ${rp.verified.green ? 'green' : 'red'} at ${rp.verified.sha}`
     : 'not run (no orchestrator verify command)'
-  const existing = ctx.read(ctx.file(`${item.short}/session-tracking`))
+  const existing = ctx.answer(`${item.short}/session-tracking`)
   const out = [
     `Outcome: ${outcome}`,
     `Commits: ${commitsLine(resItem)}`,
@@ -622,7 +627,7 @@ function stage4(ctx) {
     for (const item of ctx.plan.items) {
       if (!ctx.live(item.short)) continue
       const body = (name) => {
-        const ans = ctx.read(ctx.file(`${item.short}/${name}`))
+        const ans = ctx.answer(`${item.short}/${name}`)
         return callError(ans) ? '' : dataOf(ans).body
       }
       if (liveOwedOpen(body('session-tracking'), ['task-scope', 'diagnosis', 'specification'].map((k) => body(`spec-${k}`)))) {
@@ -631,7 +636,7 @@ function stage4(ctx) {
         it.reason = 'live-owed'
         continue
       }
-      const schema = ctx.read(ctx.file(`${item.short}/schema`))
+      const schema = ctx.answer(`${item.short}/schema`)
       ops.push({ op: 'transition', itemId: item.id, trigger: hasReviewPhase(schema) ? 'start' : 'complete' })
     }
     ctx.pr.advanceOps = ops
@@ -688,7 +693,7 @@ function laneOf(item) {
 }
 
 function reviewerDispatch(ctx, item, label, prompt) {
-  const schema = dataOf(ctx.read(ctx.file(`${item.short}/schema`)))
+  const schema = dataOf(ctx.answer(`${item.short}/schema`))
   const d = resolveDispatch(schema, laneOf(item), 'review', {})
   return { subagent_type: d.agent || 'task-orchestrator:reviewer', model: d.model, effort: d.effort, description: label, prompt }
 }
@@ -729,19 +734,42 @@ function recordReviewedSha(ctx, item, k) {
 }
 
 /**
- * The orchestrator-confirmation upsert, after reading the current body: its `A<n>:` red-test ruling
- * lines are kept above the new finding lines. -> the write's answer, or PENDING.
+ * The orchestrator-confirmation body: the current body upserted whole, never dropping a line. `A<n>:`
+ * ruling lines stay first, a finding line the new dispositions cover is replaced in place, new ones
+ * follow, and the `N of N disposed` count is recomputed over finding lines only.
  */
+function mergeConfirmation(current, lines) {
+  const fresh = new Map(lines.map((l) => [DISPOSITION_RE.exec(l)[1], l]))
+  const rulings = []
+  const other = []
+  const findingLines = []
+  for (const l of String(current || '').split('\n')) {
+    if (!l.trim() || /^\d+ of \d+ disposed$/.test(l.trim())) continue
+    if (/^A\d+:/.test(l)) {
+      rulings.push(l)
+      continue
+    }
+    const m = DISPOSITION_RE.exec(l)
+    if (!m) other.push(l)
+    else if (fresh.has(m[1])) {
+      findingLines.push(fresh.get(m[1]))
+      fresh.delete(m[1])
+    } else findingLines.push(l)
+  }
+  findingLines.push(...fresh.values())
+  const n = findingLines.length
+  return [...rulings, ...other, ...findingLines, `${n} of ${n} disposed`].join('\n')
+}
+
+/** The orchestrator-confirmation upsert, after reading the current body. -> the write's answer, or PENDING. */
 function writeConfirmation(ctx, name, itemId, role, disp, tokened) {
   const wrap = (payload) => (tokened ? runTokenCall(ctx, payload) : payload)
   const cur = ctx.call(`${name}-read`, wrap({ tool: 'notes_read', args: { select: 'get', itemId, key: 'orchestrator-confirmation' } }))
   if (cur === PENDING) return PENDING
   const e = callError(cur)
-  // A body that could not be read is never overwritten: its ruling lines would be lost.
+  // A body that could not be read is never overwritten: its lines would be lost.
   if (e && e.code !== 'not_found') return cur
-  const body = e ? '' : String(dataOf(cur).body || '')
-  const rulings = body.split('\n').filter((l) => /^A\d+:/.test(l))
-  const op = { op: 'upsert', itemId, key: 'orchestrator-confirmation', role, body: [...rulings, ...disp.lines, disp.count].join('\n') }
+  const op = { op: 'upsert', itemId, key: 'orchestrator-confirmation', role, body: mergeConfirmation(e ? '' : dataOf(cur).body, disp.lines) }
   return ctx.call(name, wrap({ tool: 'notes_write', ops: [op] }))
 }
 
@@ -828,7 +856,7 @@ function reviewItem(ctx, item, reviewWave) {
         ctx.stop(s, 'dispositions judgement invalid twice')
         return true
       }
-      const schema = ctx.read(ctx.file(`${s}/schema`))
+      const schema = ctx.answer(`${s}/schema`)
       const oc = schemaNote(schema, 'orchestrator-confirmation')
       if (oc) {
         const w = writeConfirmation(ctx, `${s}/orchestrator-confirmation`, item.id, oc.role || 'review', disp, true)
@@ -910,7 +938,7 @@ function stage5(ctx) {
     let snapshot = ctx.read(`${ctx.runDir}/snapshot.json`)
     if (!snapshot) {
       const schemas = {}
-      for (const it of reviewing) schemas[it.id] = dataOf(ctx.read(ctx.file(`${it.short}/schema`)))
+      for (const it of reviewing) schemas[it.id] = dataOf(ctx.answer(`${it.short}/schema`))
       snapshot = { schemas, features: (ctx.plan.capabilities && ctx.plan.capabilities.features) || [], rulesServed: [] }
     }
     if (!assignLanes(ctx, reviewing)) return false
