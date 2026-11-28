@@ -2522,11 +2522,12 @@ function resolveResultDoc(core, doc, resultDoc) {
   return resultDoc
 }
 
-function execVerify(argv, io) {
-  const doc = io.readInput(flagValue(argv, '--plan'))
-  const resultDoc = io.readInput(flagValue(argv, '--result'))
-  const core = io.loadCore()
-  const result = resolveResultDoc(core, doc, resultDoc)
+/**
+ * gatherGitFacts(doc, result, io) -> the gitFacts verify() takes: {exists, commits, resolved, roots, blobs?}.
+ * Calls only io.git and, when the io has one, io.gitBytes (blobs are gathered only then). Shared by the
+ * verify command and the run helper's step command.
+ */
+export function gatherGitFacts(doc, result, io) {
   const worktrees = Array.from(new Set(doc.args.items.map((it) => it.worktree)))
   const exists = {}
   const resolved = {}
@@ -2596,7 +2597,15 @@ function execVerify(argv, io) {
     }
     gitFacts.blobs = blobs
   }
-  const out = verify(doc, result, gitFacts)
+  return gitFacts
+}
+
+function execVerify(argv, io) {
+  const doc = io.readInput(flagValue(argv, '--plan'))
+  const resultDoc = io.readInput(flagValue(argv, '--result'))
+  const core = io.loadCore()
+  const result = resolveResultDoc(core, doc, resultDoc)
+  const out = verify(doc, result, gatherGitFacts(doc, result, io))
   io.writeOut(JSON.stringify(out))
   io.exit(out.ok ? 0 : 3)
 }
