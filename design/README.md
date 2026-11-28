@@ -22,6 +22,7 @@ These documents record design intent and the evidence behind it, and [decisions/
 | [config-layering.md](config-layering.md) | Server config and project config, traits, the defaults tables, the client file seams and the delivery paths | - |
 | [run-execution.md](run-execution.md) | A run from front door to retrospective: plan, stages, verify, review hand-off, post-run, hold, rule outputs and label classes | - |
 | [enforcement-map.md](enforcement-map.md) | Every check and where it sits (server gates, hooks, scripts, prose to cut), including known bypasses and the seat-less run scope | - |
+| [orchestrator-design.md](orchestrator-design.md) | Proposed: one owner for every part of orchestration (the run helper's `step` contract, `protocol.orchestrator`, the orchestrator agent), with flows for each host and the decisions it needs | - |
 | [journey-overlay.md](journey-overlay.md) | The user journeys walked over the target architecture as evidence, with the gap and leak list as a burn-down re-run after each package lands | - |
 | [decisions/](decisions/README.md) | Decision records: one dated record per architectural decision, edited in place until a release ships it and superseded by a later record after that | - |
 
@@ -29,7 +30,7 @@ Open an HTML file directly in a browser, or use the published view. The publishe
 
 ## Evidence
 
-[evidence/](evidence/) holds the working files behind the config fit. Line numbers in them are as of the commit each names and go stale as the code moves.
+[evidence/](evidence/) holds the working files behind the config fit and other design work in progress. Line numbers in them are as of the commit each names and go stale as the code moves.
 
 | File | What it holds |
 |---|---|
@@ -40,6 +41,7 @@ Open an HTML file directly in a browser, or use the published view. The publishe
 | [journey-config-critique.md](evidence/journey-config-critique.md) | The critic's re-grading against source, and R28-R34 |
 | [journey-config-sketches.md](evidence/journey-config-sketches.md) | One config sketch per development journey, shared blocks and composition traps |
 | [journey-knowledge-base.md](evidence/journey-knowledge-base.md) | The knowledge-base journey, its leaks (KL1-KL29), R35-R50 and the guard rails |
+| [orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) | Every point where a background orchestrator touches hooks, scripts, skills, the server and the host, and the decisions still in prose; input to the orchestrator agent design (item `a2d8f6bd`) |
 
 ## Settled for the architecting phase
 
