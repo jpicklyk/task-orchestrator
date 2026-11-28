@@ -1505,6 +1505,12 @@ export function verify(doc, result, gitFacts) {
       }
     }
 
+    // An item whose run did not finish (a stopped or deferred stage) is not advanced: post-run Step 4 leaves out
+    // every item that fails Step 1, and notes-audit skips unfinished stages by design (S12), so the finding is here.
+    if (resultByItemId.has(argItem.id) && resItem.status && resItem.status !== 'done') {
+      findings.push(`item ${resItem.status}: ${resItem.reason || 'no reason given'}`)
+    }
+
     const status = plannerOut ? resItem.status || 'unknown' : 'skipped: no planner output'
 
     return {

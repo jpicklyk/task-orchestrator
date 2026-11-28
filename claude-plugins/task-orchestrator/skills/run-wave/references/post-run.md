@@ -70,7 +70,9 @@ existingTestEdits[].file`; never cross-owned), commit subjects carry the `[<shor
 (mojibake) sequences (a `<file>:<line> non-UTF-8 or double-encoded text` finding; binary files are skipped), and it returns `items[].redProof.shape` - the red-proof budget the planner
 derived for that item (`null` when the item had no planner-v1 output to derive one from). An
 untagged commit (no `[<short>]` in its subject) surfaces as a top-level `warnings` entry, not a
-per-item finding, and does not by itself fail the item.
+per-item finding, and does not by itself fail the item. An item whose run did not finish (its result
+status is `stopped` or `deferred`) fails with an `item <status>: <reason>` finding, so Step 4 leaves it
+out of the advance; the notes audit (Step 2) checks only finished stages and does not catch it.
 
 On an item with planner output, verify also checks the planner's sweep and the test author's scenario
 coverage. Two findings fail the item: `planner sweep <kind> "<grep>" disposed <d> of <h>` (a `sweep`

@@ -292,7 +292,11 @@ test('R2, R5, R6 and R7 run on real helper output (prompt is raw text; the Metho
   };
   const r8 = await run(8, { runDir, scratch, tools: tools8 });
   assert.ok(r8 && !r8.failed && !r8.needs, 'R8 returned ' + JSON.stringify(r8));
-  assert.ok(r8.advanced.length + r8.failing.length === plan0.args.items.length, JSON.stringify(r8));
+  const advancedCount = r8.advance === 'none' ? 0 : r8.advanced.length;
+  assert.ok(advancedCount + r8.failing.length === plan0.args.items.length, JSON.stringify(r8));
+  // The fake seats return no envelope, so both items stopped: verify fails them and R8 sends no advance (ebc28189).
+  assert.equal(r8.advance, 'none', JSON.stringify(r8));
+  assert.equal(advances.length, 0, 'R8 sent an advance for items whose run stopped');
 });
 
 test('R7 asks for the result in Method A when none was given and no output file is recorded', async () => {
