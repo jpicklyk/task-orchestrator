@@ -84,7 +84,7 @@ A preload (`skills:` frontmatter) injects the full skill body at startup. It sav
 
 **Duplicated rules an orchestrator reads several times.** Each is stated in 3 to 6 places across D1-D5:
 - report to `main` only through the report helper (`coordinator-tiers.md:124, 154-173, 184-185`; `SKILL.md:96-101, 189`; `code-mode.md:302, 1174`)
-- after `decision` or `paused`, wait and never answer (`coordinator-tiers.md:129, 172-174`; `SKILL.md:100-101`; `code-mode.md:897`; `method-b.md:35`)
+- after `decision` or `paused`, wait and never answer (`coordinator-tiers.md:129, 172-174`; `SKILL.md:100-101`; `code-mode.md:1174`; `method-b.md:35`)
 - never ask the user, use the `needs:` line (`coordinator-tiers.md:131, 187`; `SKILL.md:101`)
 - the 2b launch gate (`coordinator-tiers.md:111-117, 132, 174-175`; `SKILL.md:189, 202`; `code-mode.md:1174`)
 - token handling (`SKILL.md:47-63, 202`; `code-mode.md:227, 870`; `post-run.md`)
