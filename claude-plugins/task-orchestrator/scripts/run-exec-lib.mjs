@@ -783,6 +783,7 @@ function reseatTokenPart(plan, baseStage, tokenFile) {
   return [
     `SEAT TOKEN: run ${plan.serverRunId}. This fix cycle runs under the ${baseStage.seat} seat's fresh assignment: your seat token is the single line in the file ${tokenFile}. ` +
       'Read it with your file tool, trim it, and pass it as the top-level seatToken field of every task-orchestrator call you make, reads included. ' +
+      'In Code Mode, read the token file again inside each REPL script that makes a call; never keep the token in a variable a later script may reuse. ' +
       'Never print, quote, echo, log or commit the token or the file content. A call refused unauthenticated ("The seat token is not accepted.") means ' +
       'this assignment was superseded or ended: stop at once and return status "stopped", reason "seat-token-rejected".',
     'END SEAT: as your last task-orchestrator call, end the seat with your seat token: runs_write(ops:[{op:"end_seat", outcome, summary}]); ' +
@@ -1865,7 +1866,8 @@ export function reviewPrompt(core, doc, idOrShort, result) {
   if (tokenFile) {
     parts.push(
       `SEAT TOKEN: run ${plan.serverRunId}. Your seat token is the single line in the file ${tokenFile}. Read it with your file tool, ` +
-      'trim it, and pass it as the top-level seatToken field of every task-orchestrator call you make, reads included. Never print, ' +
+      'trim it, and pass it as the top-level seatToken field of every task-orchestrator call you make, reads included. ' +
+      'In Code Mode, read the token file again inside each REPL script that makes a call; never keep the token in a variable a later script may reuse. Never print, ' +
       'quote, echo, log or commit the token or the file content. A call refused unauthenticated ("The seat token is not accepted.") ' +
       'means the lane was superseded or ended: stop and return status "stopped", reason "seat-token-rejected".'
     )

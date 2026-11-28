@@ -1278,7 +1278,8 @@ function promptSeatToken(plan, item, stage) {
   }
   return [
     `SEAT TOKEN: run ${plan.serverRunId}. Your seat token is the single line in the file ${file}. Read that file with your ` +
-      'file tool, trim the line, and pass it as the top-level seatToken field of every task-orchestrator call you make, reads included.',
+      'file tool, trim the line, and pass it as the top-level seatToken field of every task-orchestrator call you make, reads included. ' +
+      'In Code Mode, read the token file again inside each REPL script that makes a call; never keep the token in a variable a later script may reuse.',
     'Never print, quote, echo, log or commit the token or the file content, and never copy it into a note, a commit message, ' +
       'a file or your final message. Refer to it only as "the seat token".',
     'A call refused unauthenticated ("The seat token is not accepted.") means this seat was superseded or ended: stop at once, ' +
