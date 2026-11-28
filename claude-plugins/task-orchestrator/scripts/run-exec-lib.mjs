@@ -2960,13 +2960,6 @@ function execSessionMeters(argv, io) {
   io.exit(0)
 }
 
-/**
- * dispatch-meta --plan <plan> [--session-dir <dir> | --projects-dir <dir>] [--since <epoch-ms>]
- * -> {contract:'run-wave/dispatch-meta-v1', roots, wanted, matched, meta}. Labels are every
- * '<seat>:<short>' of each plan item's stage seats plus 'planner' and 'reviewer' (deduplicated), so
- * the out-of-run 'planner-a<n>:<short>' and 'reviewer-a<n>:<short>' labels match too. Default root: <home>/.claude/projects (every session).
- * The printed document is what provenance --meta <file> reads.
- */
 /** dispatchMetaLabels(doc) -> the '<seat>:<short>' labels dispatch-meta wants: each stage seat, planner, reviewer and review seats. */
 export function dispatchMetaLabels(doc) {
   const labels = []
@@ -2980,6 +2973,13 @@ export function dispatchMetaLabels(doc) {
   return labels
 }
 
+/**
+ * dispatch-meta --plan <plan> [--session-dir <dir> | --projects-dir <dir>] [--since <epoch-ms>]
+ * -> {contract:'run-wave/dispatch-meta-v1', roots, wanted, matched, meta}. Labels are every
+ * '<seat>:<short>' of each plan item's stage seats plus 'planner' and 'reviewer' (deduplicated), so
+ * the out-of-run 'planner-a<n>:<short>' and 'reviewer-a<n>:<short>' labels match too. Default root: <home>/.claude/projects (every session).
+ * The printed document is what provenance --meta <file> reads.
+ */
 function execDispatchMeta(argv, io) {
   const planPath = flagValue(argv, '--plan')
   const doc = io.readInput(planPath)
