@@ -449,7 +449,22 @@ function gatherItemReads(ctx) {
       [`${s}/session-tracking`, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: 'session-tracking' } }],
     ]
     for (const key of ['task-scope', 'diagnosis', 'specification']) calls.push([`${s}/spec-${key}`, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key } }])
-    for (const [name, payload] of calls) if (ctx.call(name, runTokenCall(ctx, payload)) === PENDING) waiting = true
+    const answers = []
+    for (const [name, payload] of calls) {
+      const ans = ctx.call(name, runTokenCall(ctx, payload))
+      if (ans === PENDING) waiting = true
+      else answers.push([name, ans])
+    }
+    if (answers.length < calls.length) continue
+    // A failed read stops its item with the code; a note get answered not_found is a note never written.
+    for (const [name, ans] of answers) {
+      const e = callError(ans)
+      const optional = !name.endsWith('/schema') && !name.endsWith('/notes')
+      if (e && !(optional && e.code === 'not_found')) {
+        ctx.stop(s, `read ${name.slice(s.length + 1)} ${e.code || 'failed'}`)
+        break
+      }
+    }
   }
   return !waiting
 }
@@ -703,6 +718,33 @@ function headOf(ctx, item) {
   return r && r.status === 0 ? String(r.stdout || '').trim() : ''
 }
 
+/**
+ * The HEAD cycle k's reviewer judges, recorded on the entry that dispatches it and never moved: a
+ * replay after the fix seat committed must still name it as the re-review's base.
+ */
+function recordReviewedSha(ctx, item, k) {
+  const it = ctx.item(item.short)
+  if (!it.reviewedShas) it.reviewedShas = {}
+  if (typeof it.reviewedShas[k] !== 'string') it.reviewedShas[k] = headOf(ctx, item)
+}
+
+/**
+ * The orchestrator-confirmation upsert, after reading the current body: its `A<n>:` red-test ruling
+ * lines are kept above the new finding lines. -> the write's answer, or PENDING.
+ */
+function writeConfirmation(ctx, name, itemId, role, disp, tokened) {
+  const wrap = (payload) => (tokened ? runTokenCall(ctx, payload) : payload)
+  const cur = ctx.call(`${name}-read`, wrap({ tool: 'notes_read', args: { select: 'get', itemId, key: 'orchestrator-confirmation' } }))
+  if (cur === PENDING) return PENDING
+  const e = callError(cur)
+  // A body that could not be read is never overwritten: its ruling lines would be lost.
+  if (e && e.code !== 'not_found') return cur
+  const body = e ? '' : String(dataOf(cur).body || '')
+  const rulings = body.split('\n').filter((l) => /^A\d+:/.test(l))
+  const op = { op: 'upsert', itemId, key: 'orchestrator-confirmation', role, body: [...rulings, ...disp.lines, disp.count].join('\n') }
+  return ctx.call(name, wrap({ tool: 'notes_write', ops: [op] }))
+}
+
 /** One fix-cycle seat: re-assign the base seat, render with reseat, dispatch fresh. -> true when its answer is saved. */
 function fixSeat(ctx, item, base, cycle, cause, findings) {
   const s = item.short
@@ -740,6 +782,12 @@ function reviewItem(ctx, item, reviewWave) {
   const it = ctx.item(s)
   const lane = laneOf(item)
   const onFail = (ctx.doc.meta && ctx.doc.meta.review && ctx.doc.meta.review.onFail) || 'fix-cycle'
+  // Every register id of every cycle is disposed once; an id any cycle called blocking can only be fixed.
+  const findings = []
+  const blocking = []
+  const addIds = (into, ids) => {
+    for (const id of ids) if (!into.includes(id)) into.push(id)
+  }
   for (let k = 0; k < 1000; k += 1) {
     it.cycle = k
     let reviewAns
@@ -750,9 +798,10 @@ function reviewItem(ctx, item, reviewWave) {
       if (!assignedOk(ctx, item, ctx.call(`${s}/assign-${lane}-${k}`, assignCall(ctx, item, lane), { kind: 'assign' }))) return it.status === 'stopped'
       let prompt = reviewPrompt(ctx.core, ctx.doc, s, ctx.result)
       if (k > 0) {
-        const prev = it.reviewedSha || ctx.plan.baseSha
+        const prev = (it.reviewedShas && it.reviewedShas[k - 1]) || ctx.plan.baseSha
         prompt += `\nRE-REVIEW A${k}: judge only git diff ${prev}..HEAD of the owned files against blocking findings ${(it.blocking || []).join(', ')}.`
       }
+      recordReviewedSha(ctx, item, k)
       reviewAns = ctx.dispatch(`${s}/review-${k}`, reviewerDispatch(ctx, item, label, prompt))
       if (reviewAns === PENDING) return false
       if (reviewAns === BAD) {
@@ -766,14 +815,14 @@ function reviewItem(ctx, item, reviewWave) {
       ctx.stop(s, 'review-outcome judgement invalid twice')
       return true
     }
-    it.reviewedSha = headOf(ctx, item) || it.reviewedSha
+    addIds(findings, [...outcome.blocking, ...outcome.observations])
+    addIds(blocking, outcome.blocking)
     if (outcome.verdict !== 'fail') {
       if (outcome.fixObservations.length > 0) {
         const done = fixSeat(ctx, item, 'implementer', k + 1, 'review', outcome.fixObservations)
         if (!done) return it.status === 'stopped'
       }
-      const findings = [...outcome.blocking, ...outcome.observations]
-      const disp = ctx.decide(`${s}/dispositions`, 'dispositions', { short: s, findings, blocking: [], fixed: outcome.fixObservations })
+      const disp = ctx.decide(`${s}/dispositions`, 'dispositions', { short: s, findings, blocking, fixed: outcome.fixObservations })
       if (disp === PENDING) return false
       if (disp === BAD) {
         ctx.stop(s, 'dispositions judgement invalid twice')
@@ -782,9 +831,13 @@ function reviewItem(ctx, item, reviewWave) {
       const schema = ctx.read(ctx.file(`${s}/schema`))
       const oc = schemaNote(schema, 'orchestrator-confirmation')
       if (oc) {
-        const op = { op: 'upsert', itemId: item.id, key: 'orchestrator-confirmation', role: oc.role || 'review', body: [...disp.lines, disp.count].join('\n') }
-        const w = ctx.call(`${s}/orchestrator-confirmation`, runTokenCall(ctx, { tool: 'notes_write', ops: [op] }))
+        const w = writeConfirmation(ctx, `${s}/orchestrator-confirmation`, item.id, oc.role || 'review', disp, true)
         if (w === PENDING) return false
+        const we = firstError(w)
+        if (we) {
+          ctx.stop(s, `orchestrator-confirmation ${we.code}`)
+          return true
+        }
       }
       it.status = 'reviewed'
       it.reason = outcome.verdict
@@ -867,6 +920,7 @@ function stage5(ctx) {
     if (wave === undefined) {
       if (active.length === 0) return true
       const args = reviewWaveArgs(ctx.core, ctx.doc, snapshot, ctx.result, active.map((i) => i.short))
+      for (const it of active) recordReviewedSha(ctx, it, 0)
       ctx.emit({ kind: 'workflow', name: 'task-orchestrator:review-wave', args, saveAs: path })
       return false
     }
@@ -926,21 +980,40 @@ function projectSteps(ctx, when, files, tag) {
   return settled
 }
 
+/**
+ * The close, once more after a re-sweep on invalid_run_state. Any other refusal leaves the run open:
+ * a decision report and a wait for `retry`, then the close is sent again under the next attempt's
+ * names. -> the successful close answer, or PENDING.
+ */
+function closeRun(ctx) {
+  const c = runOps(ctx.core, ctx.doc, { phase: 'close', result: ctx.result })
+  const send = (name) => ctx.call(name, runTokenCall(ctx, { tool: c.tool, ops: c.ops }))
+  for (let a = 0; ; a += 1) {
+    const tag = a === 0 ? '' : `-${a}`
+    let close = send(`close${tag}`)
+    if (close === PENDING) return PENDING
+    let e = firstError(close)
+    if (e && e.code === 'invalid_run_state' && c.ops[0].reason === 'completed') {
+      if (!sweepSeats(ctx, `-close2${tag}`)) return PENDING
+      close = send(`close-again${tag}`)
+      if (close === PENDING) return PENDING
+      e = firstError(close)
+    }
+    if (!e) return close
+    const needs = `the close of run ${ctx.plan.serverRunId.slice(0, 8)} was refused ${e.code || 'failed'}; clear the cause, then answer retry`
+    ctx.report(`report-close-failed${tag}`, 'decision', reportText(ctx, 'decision', { needs }))
+    if (ctx.wait(`close-retry${tag}`, 'message', ['retry']) === PENDING) return PENDING
+  }
+}
+
 /** Step 7: the sweep, the declared post-run steps, close, the closed report, done. */
 function stage7(ctx) {
   if (ctx.result.started !== false) {
     if (!sweepSeats(ctx, '-close')) return false
     if (!projectSteps(ctx, 'post-run', changedFiles(ctx, `${ctx.plan.baseSha}..HEAD`), 'post-run')) return false
   }
-  const c = runOps(ctx.core, ctx.doc, { phase: 'close', result: ctx.result })
-  let close = ctx.call('close', runTokenCall(ctx, { tool: c.tool, ops: c.ops }))
+  const close = closeRun(ctx)
   if (close === PENDING) return false
-  const e = firstError(close)
-  if (e && e.code === 'invalid_run_state' && c.ops[0].reason === 'completed') {
-    if (!sweepSeats(ctx, '-close2')) return false
-    close = ctx.call('close-again', runTokenCall(ctx, { tool: c.tool, ops: c.ops }))
-    if (close === PENDING) return false
-  }
   ctx.state.phase = 'closed'
   // Recovery snapshots of items whose seats committed are deleted (git reads here, deletes as actions).
   for (const item of ctx.plan.items) {
@@ -1016,8 +1089,14 @@ function featureClosure(ctx) {
   const findings = [...outcome.blocking, ...outcome.observations]
   const disp = ctx.decide(`feature-${p}/dispositions`, 'dispositions', { short: p, findings, blocking: outcome.blocking })
   if (disp === PENDING || disp === BAD) return disp !== PENDING
-  const w = ctx.call(`feature-${p}/confirmation`, { tool: 'notes_write', ops: [{ op: 'upsert', itemId: parentId, key: 'orchestrator-confirmation', role: 'review', body: [...disp.lines, disp.count].join('\n') }] })
+  const w = writeConfirmation(ctx, `feature-${p}/confirmation`, parentId, 'review', disp, false)
   if (w === PENDING) return false
+  const we = firstError(w)
+  if (we) {
+    // the parent is not completed without its dispositions
+    ctx.report(`feature-${p}/report-confirmation`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `write the orchestrator-confirmation of ${p} (${we.code})` }))
+    return true
+  }
   const done = ctx.call(`feature-${p}/complete`, { tool: 'advance', ops: [{ op: 'transition', itemId: parentId, trigger: 'complete' }] })
   return done !== PENDING
 }
@@ -1147,8 +1226,6 @@ export function step(argv, io) {
         else justAnswered = pr.pending
       }
     }
-  } else if (pr.event && pr.pending.length > 0) {
-    // unreachable: an event enters only with nothing pending
   }
   if (phase === 'closed' && !event && pr.event) event = pr.event
 
