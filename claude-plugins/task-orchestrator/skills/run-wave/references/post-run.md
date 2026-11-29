@@ -280,8 +280,9 @@ run report instead.
 (`notes_read(select:"get", itemId, key:"session-tracking")`): a `**Live-owed**:` line naming an
 open entry holds that item in work — leave it out of the call below and report it. When the line
 is absent, read the item's spec note's State matrix the same way; no line and no open matrix
-entry means no hold. A live-owed item whose only open entry needs a refreshed plugin cache is the case
-the Step 7b post-merge steps handle once the PR merges.
+entry means no hold. An entry that needs a refreshed plugin cache runs in the Step 7b post-merge
+steps once the PR merges; until then it is deferred, as "A held item waits with the run open" below
+says.
 
 **One** `advance` call, under the run token, with one `transition` element per item that
 passed Steps 1–2 and is not held: `trigger: "start"` for an item whose schema has a review phase,
@@ -289,13 +290,6 @@ passed Steps 1–2 and is not held: `trigger: "start"` for an item whose schema 
 not "this is the item's last ever transition"). An item that failed Step 1 or Step 2 is
 **excluded** from this call entirely — it stays in its current phase for a human or a follow-up run
 to sort out, it does not get force-advanced.
-
-**A held item waits with the run open.** After the call, send a `decision` report whose needs names
-each held item: run or defer its open entries, then answer `resolved`, or `hold`. On `resolved`,
-read each held item's `session-tracking` again: an item with no open entry left goes into one more
-`advance` call of the same shape, so a review-phase item reaches Step 5 before the close; one still
-open is reported and waited on again. On `hold` the held items stay in work unreviewed, and the Step 7
-closed report's needs names them.
 
 After the call, save its answer to `<scratchpad>/run-wave/<runId>/advance.json` and run
 `node "<helper>" follow-ups --in <advance.json>`, which returns `{unblocked, seatBlocked,
@@ -311,6 +305,14 @@ gateBlocked, reviewPending, gateMissing}` (item ids):
   leaves review only by an explicit advance (Step 5 "Wave parent review", Step 7b). Informational.
 - An element error is per element (`data.results[i].error`): `run_paused` stops this step and is
   surfaced; anything else is reported for that item.
+
+**A held item waits with the run open.** Then send a `decision` report naming each held item, and
+wait for `resolved` or `hold`. Before answering `resolved`, run each open entry, or defer it to a
+tracked item (an entry that can only run after the merge is deferred this way, since the Step 7b
+holder does not exist yet). On `resolved`, read each held item's `session-tracking` again: an item
+with no open entry left goes into one more `advance` call of the same shape, so a review-phase item
+reaches Step 5 before the close. An item still open is reported and waited on again. On `hold` the
+held items stay in work and are not advanced, and the Step 7 closed report's needs names them.
 
 ---
 

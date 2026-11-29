@@ -610,6 +610,11 @@ test('S6 (AC4): an item failing verify, an item with a missing audited note, and
     assert.equal(adv.length, 1, JSON.stringify(v))
     const ids = transitionsOf(adv[0]).map((t) => t.itemId)
     assert.deepEqual(ids, [A], JSON.stringify(v))
+    if (v.bodies) {
+      const wait = ex.all.find((a) => a.kind === 'wait' && /live-owed-wait/.test(String(a.saveAs)))
+      assert.ok(wait, 'the held item waits with the run open')
+      assert.deepEqual([...wait.accept].sort(), ['hold', 'resolved'])
+    }
   }
 })
 
@@ -621,10 +626,10 @@ const HANDOFF_LIVE_OWED = (b) => {
   ORCH_OWNS_TRACKING(b)
   b.meta.review = { mode: 'handoff', skill: 'implement', step: 'wave.md Step 5', onFail: 'stop' }
 }
-const MATRIX = '## State matrix\n| row | terminal | headless |\n| fresh session | live-owed: claude -p probe after the cache refresh | n/a: none |'
+const MATRIX = '## State matrix\n| row | terminal | headless |\n| fresh session | live-owed: cd repo; claude -p probe after the cache refresh | n/a: none |'
 const deferredOnReread = (a) => {
   if (!isTool(a, 'notes_read') || (a.args || {}).key !== 'session-tracking' || !/session-tracking-live/.test(String(a.saveAs))) return null
-  return { ok: true, data: { key: 'session-tracking', role: 'work', version: 2, body: 'Outcome: x\n**Live-owed**: claude -p probe after the cache refresh deferred: cccccccc' } }
+  return { ok: true, data: { key: 'session-tracking', role: 'work', version: 2, body: 'Outcome: x\n**Live-owed**: cd repo, claude -p probe after the cache refresh deferred: cccccccc' } }
 }
 const answerLiveOwed = (word) => (a) => (/live-owed-wait/.test(String(a.saveAs)) ? word : undefined)
 
@@ -635,7 +640,7 @@ test('6d985ea8: a matrix live-owed cell is written as the Live-owed line, the ru
   })
   const write = ex.all.find((a) => isTool(a, 'notes_write') && opsOf(a).some((o) => o.itemId === B && o.key === 'session-tracking'))
   assert.ok(write, 'step writes the session-tracking of bbbbbbbb')
-  assert.match(opOf(write, 'upsert').body, /^\*\*Live-owed\*\*: claude -p probe after the cache refresh$/m, 'the line is written from the matrix cell')
+  assert.match(opOf(write, 'upsert').body, /^\*\*Live-owed\*\*: cd repo, claude -p probe after the cache refresh$/m, 'the line is written from the matrix cell, one entry per cell')
   const need = ex.reports.find((r) => r.event === 'decision' && /live-owed bbbbbbbb/.test(r.text))
   assert.ok(need, 'a decision report names the held item: ' + JSON.stringify(ex.reports.map((r) => r.text)))
   const wait = ex.all.findIndex((a) => a.kind === 'wait' && /live-owed-wait/.test(String(a.saveAs)))
@@ -664,8 +669,9 @@ test('6d985ea8: answered hold, the item stays out of review and the closed repor
   assert.ok(closed)
   const needs = closed.text.split('\n').find((l) => l.startsWith('needs:'))
   assert.notEqual(needs, 'needs: nothing')
-  assert.match(needs, /answer the 1 open decision of run 8f14e45f/)
-  assert.match(needs, /held bbbbbbbb live-owed/)
+  assert.match(needs, /\b1 open decision\b/)
+  assert.match(needs, /held live-owed bbbbbbbb/)
+  assert.ok(needs.length <= 'needs: '.length + 120, 'the needs line fits the report cap: ' + needs)
 })
 
 // Decide kinds (T9). Each has a good output, a bad one that is re-asked with a reason once, and a second bad one that ends it.

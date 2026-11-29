@@ -179,7 +179,8 @@ export function matrixLiveOwed(specBodies) {
     const text = String(body || '')
     const at = text.search(/State matrix/i)
     if (at === -1) continue
-    for (const m of text.slice(at).matchAll(/\blive-owed:([^|\n]*)/gi)) out.push(m[1].trim() || 'live-owed cell')
+    // a `;` inside a cell would split it into two Live-owed entries, so it becomes `,`
+    for (const m of text.slice(at).matchAll(/\blive-owed:([^|\n]*)/gi)) out.push(m[1].replace(/;/g, ',').trim() || 'live-owed cell')
   }
   return out
 }
@@ -846,7 +847,7 @@ function liveOwedWait(ctx) {
     if (held.length === 0) return true
     const shorts = held.map((it) => it.short).join(',')
     ctx.report(`report-live-owed${tag}`, 'decision', reportText(ctx, 'decision', {
-      needs: `live-owed ${shorts}: run or defer each open entry on its session-tracking Live-owed line, then answer resolved, or hold to leave it in work unreviewed`,
+      needs: `live-owed ${shorts}: run or defer the open entries, then answer resolved (or hold: stays in work)`,
     }))
     const w = ctx.ask(`live-owed-wait${tag}`, ['hold', 'resolved'])
     if (w === PENDING) return false
@@ -893,8 +894,9 @@ function stage4(ctx) {
       ops.push(advanceOpOf(ctx, item))
     }
     ctx.pr.advanceOps = ops
-    if (ctx.plan.items.some((it) => ctx.item(it.short).status === 'held')) ctx.pr.liveOwed = { round: 0, ops: {} }
   }
+  // created here, not with advanceOps, so a state saved by an earlier step version that holds an item waits too
+  if (!ctx.pr.liveOwed && ctx.plan.items.some((it) => ctx.item(it.short).status === 'held')) ctx.pr.liveOwed = { round: 0, ops: {} }
   if (!sendAdvance(ctx, 'advance', ctx.pr.advanceOps)) return false
   if (!liveOwedWait(ctx)) return false
   const upd = ctx.call('phase-post-run', updatePhaseOps(ctx, 'post-run'))
@@ -1326,10 +1328,11 @@ function closedNeeds(ctx, close) {
   const d = dataOf(close)
   const snap = (d && d.snapshot) || (d && Array.isArray(d.results) && d.results[0] && d.results[0].snapshot) || {}
   const open = snap.openDecisions
-  if (Number.isInteger(open) && open > 0) needs.push(`answer the ${open} open decision${open === 1 ? '' : 's'} of run ${ctx.plan.serverRunId.slice(0, 8)}`)
+  if (Number.isInteger(open) && open > 0) needs.push(`${open} open decision${open === 1 ? '' : 's'}`)
   const held = ctx.plan.items.filter((it) => ctx.item(it.short).status === 'held').map((it) => it.short)
-  if (held.length > 0) needs.push(`held ${held.join(',')} live-owed: run or defer the open entries, then advance it out of work`)
-  return [...needs, ...ctx.gaps]
+  if (held.length > 0) needs.push(`held live-owed ${held.join(',')}`)
+  // the gaps first: the line is clipped, and a gap is the one a person cannot see elsewhere
+  return [...ctx.gaps, ...needs]
 }
 
 /** Step 7: the sweep, the declared post-run steps, close, the closed report, done. */
