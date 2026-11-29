@@ -24,15 +24,6 @@ export const ORCHESTRATOR_RULES_PREFIX = 'ORCHESTRATOR RULES:';
 /** The prefix of the line that names the orchestrator's skills. */
 export const ORCHESTRATOR_SKILLS_PREFIX = 'ORCHESTRATOR SKILLS:';
 
-const OWN_PROTOCOL_FALLBACK = 'protocol.orchestrator';
-
-/** Why the project binding was not read: the states of a root read other than `read`. */
-const NOT_READ_REASON = {
-  'not-advertised': 'the server does not advertise the orchestrator binding',
-  unreachable: 'the server did not answer',
-  'not-read': 'no REST API is configured',
-};
-
 function isPlain(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
@@ -51,21 +42,23 @@ function isProtocol(k) {
 }
 
 /**
- * orchestratorKeysFor(table, {binding, served, state}) -> {rules, skills, degradations}
+ * orchestratorKeysFor(table, {binding, served, state}) -> {rules, skills, degradations, servedKnown}
  * binding: the served `orchestrator` member `{rules?, skills?, traits?: [{name, rules?, skills?}]}` or null; it is
  * used only when state is 'read' (or absent), any other state means the project binding was not read and the row
- * defaults apply. served: a Set of the root's served rule keys, or null when unknown.
+ * defaults apply. served: a Set of the root's served rule keys, or null when unknown (servedKnown says which).
+ * A table without the row, or a row without a string protocol, gives no protocol key and no defaults, and every
+ * protocol.* key is dropped.
  */
 export function orchestratorKeysFor(table, opts) {
   const o = isPlain(opts) ? opts : {};
   const row = table && isPlain(table.roles) && isPlain(table.roles.orchestrator) ? table.roles.orchestrator : null;
-  const own = row && typeof row.protocol === 'string' && row.protocol ? row.protocol : OWN_PROTOCOL_FALLBACK;
+  const own = row && typeof row.protocol === 'string' && row.protocol ? row.protocol : null;
   const served = o.served instanceof Set ? o.served : null;
   const read = o.state === undefined || o.state === 'read';
   const binding = read && isPlain(o.binding) ? o.binding : null;
   const traits = binding && Array.isArray(binding.traits) ? binding.traits.filter(isPlain) : [];
 
-  const wanted = [{ k: own, from: 'protocol' }];
+  const wanted = own === null ? [] : [{ k: own, from: 'protocol' }];
   const rootDeclared = binding !== null && Array.isArray(binding.rules);
   for (const k of rootDeclared ? binding.rules : row && Array.isArray(row.defaults) ? row.defaults : []) {
     wanted.push({ k, from: rootDeclared ? 'declared' : 'default' });
@@ -80,7 +73,7 @@ export function orchestratorKeysFor(table, opts) {
     if (typeof k !== 'string' || k.trim() === '' || seen.includes(k)) continue;
     seen.push(k);
     if (isProtocol(k) && k !== own) {
-      degradations.push(`rule ${k} dropped: protocol rule of another role`);
+      degradations.push(`orchestrator rule ${k} dropped: protocol rule of a seat`);
       continue;
     }
     if (w.from === 'protocol') {
@@ -88,7 +81,7 @@ export function orchestratorKeysFor(table, opts) {
       continue;
     }
     if (served && !served.has(k)) {
-      if (w.from === 'declared') degradations.push(`rule ${k} not served`);
+      if (w.from === 'declared') degradations.push(`orchestrator rule ${k} not served`);
       continue;
     }
     rules.push(k);
@@ -100,47 +93,52 @@ export function orchestratorKeysFor(table, opts) {
   };
   if (binding) addSkills(binding.skills);
   for (const t of traits) addSkills(t.skills);
-  return { rules, skills, degradations };
+  return { rules, skills, degradations, servedKnown: served !== null };
 }
 
 /**
- * orchestratorLineText({rules, skills, rootId, state, degradations}) -> the line as text, one statement per line:
- * the RULES line, the SKILLS line, then a note when the project binding was not read (state other than 'read')
- * and one per degradation. A caller that lists the lines as bullets prefixes each.
+ * orchestratorLineText({rules, skills, degradations, servedKnown, rootId, state}) -> the line as one line of text, no
+ * newline: the rules sentence, the skills sentence when there are skills, the skipped keys, the not_found sentence
+ * when the served set is unknown (servedKnown absent = unknown) and rules are named, and one sentence when the
+ * project binding was not read (state other than 'read'). A caller that lists it as a bullet prefixes it.
  */
 export function orchestratorLineText(opts) {
   const o = isPlain(opts) ? opts : {};
   const rules = distinctStrings(o.rules);
   const skills = distinctStrings(o.skills);
-  const where = typeof o.rootId === 'string' && o.rootId ? ` (rootId \`${o.rootId}\`)` : '';
-  const lines = [];
-  lines.push(
+  const degradations = (Array.isArray(o.degradations) ? o.degradations : []).filter((d) => typeof d === 'string' && d);
+  const where = typeof o.rootId === 'string' && o.rootId ? ` (rootId ${o.rootId})` : '';
+  let text =
     rules.length > 0
-      ? `${ORCHESTRATOR_RULES_PREFIX} ${rules.join(', ')}. When you orchestrate, fetch each of these rule keys with \`config\` op \`rules\`${where} and follow it, in this order.`
-      : `${ORCHESTRATOR_RULES_PREFIX} none.`,
-  );
-  lines.push(
-    skills.length > 0
-      ? `${ORCHESTRATOR_SKILLS_PREFIX} ${skills.join(', ')}. Invoke each of these skills with the Skill tool, in this order.`
-      : `${ORCHESTRATOR_SKILLS_PREFIX} none.`,
-  );
-  const state = typeof o.state === 'string' ? o.state : 'read';
-  if (state !== 'read') {
-    const reason = NOT_READ_REASON[state] || NOT_READ_REASON['not-read'];
-    lines.push(`The project's orchestrator binding was not read (${reason}); the plugin defaults above apply.`);
+      ? `${ORCHESTRATOR_RULES_PREFIX} as this session's orchestrator, fetch each of these rule keys with config op "rules"${where} and follow it, in this order: ${rules.join(', ')}.`
+      : `${ORCHESTRATOR_RULES_PREFIX} no rule keys are bound to this session's orchestrator.`;
+  if (skills.length > 0) {
+    text += ` ${ORCHESTRATOR_SKILLS_PREFIX} invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: ${skills.join(', ')}.`;
   }
-  for (const d of Array.isArray(o.degradations) ? o.degradations : []) {
-    if (typeof d === 'string' && d) lines.push(`Orchestrator ${d}.`);
+  if (degradations.length > 0) text += ` Skipped: ${degradations.join('; ')}.`;
+  if (o.servedKnown !== true && rules.length > 0) text += ' A not_found answer for a key: skip that key.';
+  if (typeof o.state === 'string' && o.state !== 'read') {
+    text +=
+      " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): these keys are the plugin defaults.";
   }
-  return lines.join('\n');
+  return text;
+}
+
+// Only the root's `rules` and `skills` cross: a trait member never reaches the SessionStart line.
+function rootBindingOf(member) {
+  if (!isPlain(member)) return null;
+  const binding = {};
+  if (member.rules !== undefined) binding.rules = member.rules;
+  if (member.skills !== undefined) binding.skills = member.skills;
+  return binding;
 }
 
 /**
  * readRootOrchestratorBinding({rootId, timeoutMs}) -> Promise<{state, binding}>
- * One REST read of the declared-types form of `items_read` `schema` for the root: state 'read' with the served
- * `orchestrator` member (null when the root declares none), 'not-advertised' when the server does not list the
- * `orchestratorBinding` feature, 'unreachable' when the read did not answer ok, 'not-read' with no REST API
- * configured or no rootId. Never rejects.
+ * One REST read of the declared-types form of `items_read` `schema` for the root: state 'read' with the root
+ * `rules` and `skills` of the served `orchestrator` member (null when the root declares none), 'not-advertised'
+ * when the server does not list the `orchestratorBinding` feature, 'unreachable' when the read did not answer ok,
+ * 'not-read' with no REST API configured or no rootId. Never rejects.
  */
 export async function readRootOrchestratorBinding({ rootId, timeoutMs = 1000 } = {}) {
   try {
@@ -150,7 +148,7 @@ export async function readRootOrchestratorBinding({ rootId, timeoutMs = 1000 } =
     if (res.ok !== true || !isPlain(res.data)) return { state: 'unreachable', binding: null };
     const features = Array.isArray(res.data.features) ? res.data.features : [];
     if (!features.includes(ORCHESTRATOR_BINDING_FEATURE)) return { state: 'not-advertised', binding: null };
-    return { state: 'read', binding: isPlain(res.data.orchestrator) ? res.data.orchestrator : null };
+    return { state: 'read', binding: rootBindingOf(res.data.orchestrator) };
   } catch {
     return { state: 'unreachable', binding: null };
   }

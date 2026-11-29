@@ -10,6 +10,4 @@ Config: <HOME>/.taskorchestrator/config.yaml
 
 - Anchor new root-level items under the personal root by setting `parentId: "22222222-2222-2222-2222-222222222222"`.
 - Do NOT pass `ancestorId` on `items_read` selects (`list`, `search`, `context`, `next`, `blocked`) — the personal root is a global store, so reads stay unscoped and may return other projects' items.
-- ORCHESTRATOR RULES: orchestration-discipline, closure-notes. When you orchestrate, fetch each of these rule keys with `config` op `rules` (rootId `22222222-2222-2222-2222-222222222222`) and follow it, in this order.
-- ORCHESTRATOR SKILLS: none.
-- The project's orchestrator binding was not read (no REST API is configured); the plugin defaults above apply.
+- ORCHESTRATOR RULES: as this session's orchestrator, fetch each of these rule keys with config op "rules" (rootId 22222222-2222-2222-2222-222222222222) and follow it, in this order: orchestration-discipline, closure-notes. A not_found answer for a key: skip that key. The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): these keys are the plugin defaults.

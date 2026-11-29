@@ -59,9 +59,9 @@ function setupState(loc) {
   return loc.scope === 'user' ? 'user' : 'project';
 }
 
-// The resolved orchestrator rules and skills line as bullets closing a scope section, one bullet per line of text.
-function orchestratorBullets(line) {
-  return line ? '\n' + line.split('\n').map((l) => `- ${l}`).join('\n') : '';
+// The resolved orchestrator rules and skills line as the one bullet closing a scope section.
+function orchestratorBullet(line) {
+  return line ? `\n- ${line}` : '';
 }
 
 function buildContext(loc, state, knowledge = false, orchestratorLine = null) {
@@ -97,7 +97,7 @@ Personal root: ${label}
 Config: ${loc.path}
 
 - Anchor new root-level items under the personal root by setting \`parentId: "${loc.rootId}"\`.
-- Do NOT pass \`ancestorId\` on \`items_read\` selects (${knowledge ? '\`list\`, \`search\`' : '\`list\`, \`search\`, \`context\`, \`next\`, \`blocked\`'}) — the personal root is a global store, so reads stay unscoped and may return other projects' items.${orchestratorBullets(orchestratorLine)}`;
+- Do NOT pass \`ancestorId\` on \`items_read\` selects (${knowledge ? '\`list\`, \`search\`' : '\`list\`, \`search\`, \`context\`, \`next\`, \`blocked\`'}) — the personal root is a global store, so reads stay unscoped and may return other projects' items.${orchestratorBullet(orchestratorLine)}`;
   }
 
   return `${BASE_GUIDANCE}
@@ -108,7 +108,7 @@ Active project: ${label}
 Config: ${loc.path}
 
 - Pass \`ancestorId: "${loc.rootId}"\` on \`items_read\` selects ${knowledge ? '\`list\` and \`search\`' : '\`list\`, \`search\`, \`context\`, \`next\` and \`blocked\`'} to scope results to this project.
-- Anchor new root-level items under this project by setting \`parentId: "${loc.rootId}"\`.${orchestratorBullets(orchestratorLine)}`;
+- Anchor new root-level items under this project by setting \`parentId: "${loc.rootId}"\`.${orchestratorBullet(orchestratorLine)}`;
 }
 
 // Single-line, user-visible init hint. Emitted at most once per cwd per local day: the marker file
