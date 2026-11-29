@@ -827,7 +827,11 @@ class PinStabilityTest {
             rig.push(root, ROOT_V1 + "orchestrator:\n  rules: [new]\n")
 
             fun JsonObject.rules(): List<String> =
-                getValue("orchestrator").jsonObject.getValue("rules").jsonArray.map { it.jsonPrimitive.content }
+                getValue("orchestrator")
+                    .jsonObject
+                    .getValue("rules")
+                    .jsonArray
+                    .map { it.jsonPrimitive.content }
 
             val byItem = select("""{"select":"schema","itemId":"${x.id}"}""")
             assertEquals(listOf("old"), byItem.data.rules(), "the pinned view serves the pinned binding: ${byItem.raw}")

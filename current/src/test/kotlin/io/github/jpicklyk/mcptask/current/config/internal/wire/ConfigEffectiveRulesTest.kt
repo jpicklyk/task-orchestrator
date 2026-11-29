@@ -202,14 +202,15 @@ class ConfigEffectiveRulesTest {
         runBlocking {
             val k = CfgKit(EventLogRig.build(db.db, dir, bindingServerYaml.replace("rules: []", "rules: [a]\n  skills: [s]")))
             k.root("R1", r1, tags = "alpha")
-            k.call(
-                pushOp(
-                    r1,
-                    "orchestrator:\n  rules: [b]\n" +
-                        "work_item_schemas:\n  feature-task:\n    notes: []\n" +
-                        "traits:\n  t1:\n    notes: []\n"
-                )
-            ).okResult()
+            k
+                .call(
+                    pushOp(
+                        r1,
+                        "orchestrator:\n  rules: [b]\n" +
+                            "work_item_schemas:\n  feature-task:\n    notes: []\n" +
+                            "traits:\n  t1:\n    notes: []\n"
+                    )
+                ).okResult()
             val view = k.call(effectiveOp(r1)).okResult()
             val top = view.obj("orchestrator")
             assertEquals(listOf("b"), top.strs("rules"), "the per-root list wins for its field: $top")
