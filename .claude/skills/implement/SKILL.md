@@ -11,7 +11,7 @@ here; planning and review follow each note's `skillPointer` (a pointer that is a
 fetched as a rule, any other pointer is invoked as a skill; mechanics in `schema-workflow`), and
 process rules are served rules (`docs_read` `get`, `kind` `rule`) that each section names by key.
 The rules bound to the orchestrator are declared in `.taskorchestrator/config.yaml` `orchestrator:`
-(the root list, plus the `needs-test-author` trait), not named here.
+(the root list, plus the `needs-test-author` trait); the list is not repeated here.
 
 **Usage:**
 - `/implement <item-id>` — work on a specific item
