@@ -19,6 +19,10 @@ extensions:
         note-volume: { measured: 2026-11-02, review-share-pct: 31, review-checklist-avg-kb: 6.5, largest-note-kb: 37 }
         work-notes: { measured: 2026-11-07, work-avg-bytes: 1127, work-avg-target-bytes: 800 }
 
+orchestrator:
+  # A root list replaces the plugin defaults (0017), so orchestration-discipline and closure-notes are repeated.
+  rules: [orchestration-discipline, closure-notes, trait-selection, live-checks, commit-discipline, contract-change-sweep, test-file-ownership, red-proofs]
+
 work_item_schemas:
 
   feature-implementation:
@@ -274,6 +278,7 @@ traits:
     applies_when: "bug-fix carries it by default; on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. On Direct tier it applies to bug-fix only, in temporal-only degraded mode (test-plan gate and red-first still apply, one actor, no separate seat)."
     seats:
       - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], rules: [test-author] }
+    orchestrator: { rules: [arbitration, declarations-extractor] }
     notes:
       - key: test-plan
         role: queue
