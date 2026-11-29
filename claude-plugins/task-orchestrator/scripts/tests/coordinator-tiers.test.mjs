@@ -331,7 +331,7 @@ test('2b launchProfile: the prompt is 11 lines carrying the Code Mode rules and 
     '~600 s REPL script limit', 'never wait inside a script', 'wait on Poll with no script running',
     'task-notification result text', '.output file', 'standalone sleep', 'task-orchestrator:run-wave',
     '--method B', 'references/code-mode.md', '"main"',
-    'task-orchestrator:run-wave S1 --method B', '--coordinator coordinator:T1 to provenance',
+    'task-orchestrator:run-wave S1 --method B', 'COORDINATOR_LABEL to coordinator:T1',
   ]) {
     assert.ok(prompt.includes(needle), needle)
   }

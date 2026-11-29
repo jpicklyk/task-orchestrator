@@ -84,7 +84,7 @@ are denied to the director), and the snapshot reads note bodies. So the work spl
    characters), the `testPlanScenarios` and `manifestScenarios` id lists, and no other seat prose.
 4. On the task notification, the director sends the orchestrator the result JSON verbatim. When the
    notification is cut short, the director sends the output file path the notification names
-   instead; it never reads that file. The orchestrator saves that message as the answer to the `wait` action `step` returned, a result-v1 or `{"outputFile": "<path>"}`, and runs post-run through `step` with the executor `{"contract": "run-wave/executor-v1", "kind": "background-agent", "workflow": <its F1 result>, "reissue": false, "reportTo": "main", "skills": []}`.
+   instead; it never reads that file. The orchestrator saves that message as the answer to the `wait` action `step` returned, a result-v1 or `{"outputFile": "<path>"}`, and runs post-run through `step` with the executor `{"contract": "run-wave/executor-v1", "kind": "background-agent", "workflow": <its F1 result>, "reissue": false, "reportTo": "main", "skills": [], "coordinatorLabel": "coordinator:<target-short>"}`.
 5. The orchestrator reports per "Orchestrator reports" below.
 
 There is one implement-wave call per run. A queue/work split inside one run is not possible: work
@@ -127,7 +127,7 @@ Never use a standalone sleep: a shell guard blocks it.
 After decision or paused, wait for the director's message; never answer a decision yourself. Stop on a director close and report closed.
 After a planned report whose needs: line is not nothing, wait for the director's message before the first dispatch round: approved launches, stop closes the run cancelled and reports closed.
 Never ask the user anything: put what you need (a decision, a permission) on the report's needs: line.
-At post-run Step 3 pass --coordinator coordinator:<target-short> to provenance (exact label only).
+At post-run set COORDINATOR_LABEL to coordinator:<target-short> in R7 and R12 (exact label only).
 ```
 
 ## Tier 3: headless claude -p
@@ -183,7 +183,7 @@ Report to <director address> (tier 1: the director's session name; tiers 2, 3 an
 (events planned, decision, paused, closed). Never send note bodies, diffs or tokens.
 Budget: <X>. Stop on a director close and report closed.
 Never ask the user anything: put what you need (a decision, a permission) on the report's `needs:` line.
-At post-run Step 3 pass --coordinator coordinator:<target-short> to provenance (tiers 2 and 2b; exact label only).
+At post-run put coordinatorLabel coordinator:<target-short> in the step executor (tiers 2 and 2b; exact label only).
 ```
 
 ### Ralph as a tier-3 orchestrator

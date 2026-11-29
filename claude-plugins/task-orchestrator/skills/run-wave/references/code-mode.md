@@ -1237,13 +1237,16 @@ After a successful close the script deletes `<scratchpad>/run-wave/<runId>/token
 
 ## R12: post-run through step
 
-Runs post-run (`post-run.md`, Steps 0 to 7b, and `SKILL.md` Steps 7, 8, 8a and 8b) by calling the run helper's `step` subcommand and carrying out each batch it returns, one round per script (see "Rules every recipe follows"). `EXECUTOR` is the executor document of a Code Mode orchestrator: written once to `<scratchpad>/run-wave/<runId>/executor.json`, it has `reissue` false (a REPL has no director profile, so a lost run token ends the run's orchestration with a `decision` report) and `workflow` false (review runs by dispatched reviewers). `ANSWERS` maps the id of an action the last round left open to its answer, a JSON value or `{fromFile: <path>}`: a `wait`'s notification or output file, a `decide`'s judgement (the method file its `method` names says how to make it, and its `inputs` and `outputSchema` are in `<scratchpad>/run-wave/<runId>/step-batch.json`), or a finished dispatch's envelope. The script saves each answer at that action's `saveAs` before it calls `step`. `EVENT` stays null except on a closed run: `{event: "merged", sha: "<merged sha>"}` starts Step 7a and `{event: "closure"}` Step 7b.
+Runs post-run (`post-run.md`, Steps 0 to 7b, and `SKILL.md` Steps 7, 8, 8a and 8b) by calling the run helper's `step` subcommand and carrying out each batch it returns, one round per script (see "Rules every recipe follows"). `EXECUTOR` is the executor document of a Code Mode orchestrator: written once to `<scratchpad>/run-wave/<runId>/executor.json`, it has `reissue` false (a REPL has no director profile, so a lost run token ends the run's orchestration with a `decision` report) and `workflow` false (review runs by dispatched reviewers), and `coordinatorLabel` only when `COORDINATOR_LABEL` is set (the exact dispatch label; null exits 2). A retry sets `PRIOR_RESULT`, sent as `--prior-result` on each call. `ANSWERS` maps the id of an action the last round left open to its answer, a JSON value or `{fromFile: <path>}`: a `wait`'s notification or output file (a message `wait` takes `{"text": "<answer>"}`, its first word lowercased one of the `accept` words the stop names; any other answer comes back as a new `wait` with a `reason`), a `decide`'s judgement (the method file its `method` names says how to make it, and its `inputs` and `outputSchema` are in `<scratchpad>/run-wave/<runId>/step-batch.json`), or a finished dispatch's envelope. The script saves each answer at that action's `saveAs` before it calls `step`. `EVENT` stays null except on a closed run: `{event: "merged", sha: "<merged sha>"}` starts Step 7a and `{event: "closure"}` Step 7b.
 
-Each round calls `step` (the first call with no `--result`, later ones with the result file of the last batch) and carries out its actions: a `call` is sent as `tools[...]` with its `tokenFile` read by `readToken` as `seatToken`, and every `tokenOut` value is written by `writeToken` to its file and its field deleted before the answer is saved; a `git` runs its `argv`; a `report` goes to `to` with `SendMessage`; a `dispatch` starts the Agent in the background and saves nothing. Every answer is saved at its `saveAs`, errors too, and the script writes `[{id, ok, error?}]` for the batch. It repeats until a `decide`, a `wait` or `done` ends the batch, or a dispatch has been started. The return is only `{stop: {kind, id, decideKind?, method?, saveAs, for?}, pending: [dispatch ids], done}`: never an answer body, a prompt or a token. A `call` that names a director `profile` and a `workflow` action are not carried out here and return `{failed: true, code: "unsupported_action"}`. Run Step 7's run report, the deferred and stopped items and the cleanup of `refs/wip/<short>` by hand, as `post-run.md` says; `step` deletes no `tokens/` folder.
+Each round calls `step` (the first call with no `--result`, later ones with the result file of the last batch) and carries out its actions: a `call` is sent as `tools[...]` with its `tokenFile` read by `readToken` as `seatToken`, and every `tokenOut` value is written by `writeToken` to its file and its field deleted before the answer is saved; a `git` runs its `argv`; a `report` goes to `to` with `SendMessage`; a `dispatch` starts the Agent in the background and saves nothing. Every answer is saved at its `saveAs`, errors too, and the script writes `[{id, ok, error?}]` for the batch. It repeats until a `decide`, a `wait` or `done` ends the batch, or a dispatch has been started. The return is only `{stop: {kind, id, decideKind?, method?, saveAs, for?, accept?, reason?}, pending: [dispatch ids], done}`: never an answer body, a prompt or a token. A `call` that names a director `profile` and a `workflow` action are not carried out here and return `{failed: true, code: "unsupported_action"}`. Run only Step 7's run report (items with reasons) by hand, as `post-run.md` says; `step` deletes the `refs/wip` snapshots of items not stopped and removes `tokens/` once the run is closed.
 
 ```js
 async function r12() {
+  const COORDINATOR_LABEL = null; // tier 2b: the exact label the director dispatched this orchestrator under (coordinator:<target-short>), else null
+  const PRIOR_RESULT = null; // a retry: the retried run's result.json path, else null
   const EXECUTOR = { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'main', skills: [] };
+  if (COORDINATOR_LABEL !== null) EXECUTOR.coordinatorLabel = COORDINATOR_LABEL;
   const ANSWERS = {}; // id of an open wait, decide or dispatch -> its answer: a JSON value, or {fromFile: path}
   const EVENT = null; // a closed run only: {event: 'merged', sha: '<merged sha>'} (Step 7a) or {event: 'closure'} (Step 7b)
   const exFile = RUN_DIR + '/executor.json';
@@ -1306,6 +1309,8 @@ async function r12() {
       if (s.decideKind) out.stop.decideKind = s.decideKind;
       if (s.method) out.stop.method = s.method;
       if (s.for) out.stop.for = s.for;
+      if (s.accept) out.stop.accept = s.accept;
+      if (s.reason) out.stop.reason = s.reason;
     }
     return out;
   };
@@ -1337,7 +1342,7 @@ async function r12() {
     resultsPath = await writeResults(last);
   }
   for (let round = 0; round < 50; round += 1) {
-    const r = await helper('step', '--run ' + q(RUN_DIR) + ' --executor ' + q(exFile) + (resultsPath ? ' --result ' + q(resultsPath) : ''));
+    const r = await helper('step', '--run ' + q(RUN_DIR) + ' --executor ' + q(exFile) + (PRIOR_RESULT ? ' --prior-result ' + q(PRIOR_RESULT) : '') + (resultsPath ? ' --result ' + q(resultsPath) : ''));
     if (r.ref) return r.ref;
     if (r.code !== 0 || !r.json || !Array.isArray(r.json.actions)) return { failed: true, step: 'step', code: r.code, err: r.err };
     const batch = r.json.actions;
@@ -1422,7 +1427,7 @@ Every step of `SKILL.md`, `method-b.md` and `post-run.md` has a recipe or is pro
 | post-run Step 5 wave parent review | R12 |
 | post-run Step 6 human checkpoints | R12 |
 | post-run Step 7 close | R12 |
-| post-run Step 7 run report and cleanup | prose |
+| post-run Step 7 run report | prose |
 | post-run Step 7a post-merge steps | R12 |
 | post-run Step 7b feature closure | R12 |
 

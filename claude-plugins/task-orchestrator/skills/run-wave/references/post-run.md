@@ -1,6 +1,6 @@
 # Post-run protocol
 
-The run helper's `step` subcommand owns the order of these steps, the run phase and the helper calls they make: call `node "<helper>" step --run <scratchpad>/run-wave/<runId> --executor <scratchpad>/run-wave/<runId>/executor.json` and carry out each batch it returns until `done`. Each `## Step` heading below is a step id that `step` reports, not a sequence to follow; the text under it describes what that step does. A `decide` action names, in `method`, the method file that holds its judgement. A retried item's post-run is the exception: `step` does not take `--prior-result` (Step 1), so a retry runs the helper subcommands as the steps below describe them.
+The run helper's `step` subcommand owns the order of these steps, the run phase and the helper calls they make: call `node "<helper>" step --run <scratchpad>/run-wave/<runId> --executor <scratchpad>/run-wave/<runId>/executor.json` and carry out each batch it returns until `done`. Each `## Step` heading below is a step id that `step` reports, not a sequence to follow; the text under it describes what that step does. A `decide` action names, in `method`, the method file that holds its judgement. A message `wait` is answered `{"text": "<answer>"}`, first word lowercased one of its `accept` words; any other is asked again as a new `wait` (`<name>.r<n>`) with a `reason`. A retried item's post-run passes `--prior-result <scratchpad>/run-wave/<retried runId>/result.json` on the first `step` call: `step` stores the path and gives it to verify, the review prompts and the review-wave args (Step 1); a different path later exits 2.
 
 ---
 
@@ -10,7 +10,7 @@ Save the notification's result JSON (Method A) or the accumulated `outs`/`stages
 from state (Method B) to `<scratchpad>/run-wave/<runId>/result.json`. Any item with no envelope
 recorded at all — neither a successful `stage-result` nor a `stopped` marker — is treated as
 `stopped: "agent returned null"`. A result with `started: false` (or a launch that threw) means
-nothing ran: close the run `failed`. A paused run answers the phase update `run_paused`: save the answer as `paused.json`. Orchestrator post-run scripts write new, run-scoped file names and never write over a seat's artifact; run-planner's `--out <path>` refuses a launched run's existing files unless `--force`; a shell redirect (`> plan.json`) bypasses that guard, so write over a launched run's files only through `--out`.
+nothing ran: close the run `failed`. A paused run answers the phase update `run_paused`: `step` saves the first `run_paused` answer verbatim as `paused.json` and sends one `paused` report. Orchestrator post-run scripts write new, run-scoped file names and never write over a seat's artifact; run-planner's `--out <path>` refuses a launched run's existing files unless `--force`; a shell redirect (`> plan.json`) bypasses that guard, so write over a launched run's files only through `--out`.
 
 When the notification's result is cut short, read the task output file it points to. That file is pretty-printed JSON with the top-level members `summary`, `agentCount`, `logs`, `result`, `workflowProgress`, `totalTokens` and `totalToolCalls`: parse it, save its `result` member (contract `implement-wave/result-v1`; an altitude-safe result keeps the contract too) as `result.json`, and check the contract on the parsed object. A string search for the compact contract text fails on pretty-printed JSON.
 
@@ -244,7 +244,7 @@ run report instead.
    `modelReported` and the assigned effort. `--meta-dir <dir>` still accepts hand-made `*.meta.json`
    files of the same `{label, model, effort?, usage?}` shape. A bound plan appends `server-run=<uuid>` after the fixed
    fields. This line is what the session-retrospective skill's structured-provenance parser reads —
-   do not hand-write it, and do not reorder its fields. An item whose resolved schema declares no `delegation-metadata` key gets its line only in the Step 7 report, never in an undeclared key. An orchestrator whose report is the report helper's block (which never carries a provenance line) leaves that line in `<scratchpad>/run-wave/<runId>/provenance.json`; the session retrospective then records the delegation metadata as not recorded. The block format is unchanged.
+   do not hand-write it, and do not reorder its fields. An item whose resolved schema declares no `delegation-metadata` key gets its line only in the Step 7 report, never in an undeclared key. `step` writes provenance.json as `{items: {<short>: line}, layerMeters?}`. The block format is unchanged.
 
    **Layer meters (once per run).** The same `provenance` call also meters the two layers above the
    seats when you pass their flags: `--coordinator <label>` (tier 2 only: the exact dispatch label the
@@ -268,7 +268,7 @@ run report instead.
    item: append it to the run's target parent's `delegation-metadata` (one line per run id; a re-run for
    the same run id replaces its own line), a token-less write like the parent pointer line. With no
    non-member target parent (the Parent check wrote `parent=skipped`), or a target parent whose resolved
-   schema declares no `delegation-metadata` key, the line goes only in the Step 7 report.
+   schema declares no `delegation-metadata` key, the line goes only in the Step 7 report. `step` meters the coordinator layer under the executor's optional `coordinatorLabel` (non-empty; the exact dispatch label, `coordinator:<target-short>` for tiers 2 and 2b), the session layer from dispatch-meta transcripts since `openedAt`.
 
 ---
 
@@ -308,6 +308,8 @@ gateBlocked, reviewPending, gateMissing}` (item ids):
 ## Step 5 — Review hand-off
 
 **Route every unowned docs hit.** Method: `methods/route-unowned.md`.
+
+An `amendment:` owner or a missing `follow-up:` item makes `step` send one `decision` report with a `routes:` line (`<file> -> <owner>`) and wait for `routed` or `stop` before any reviewer: apply the routes, then answer `routed`; `stop` stops each hit item.
 
 **Under `meta.review.mode` `handoff`.** Method: `methods/project-step.md`.
 
@@ -583,7 +585,7 @@ stop or `--reason abandoned` for a Resume re-plan of an unrecoverable run (any o
 2). Send it under the run token. Close through the `runs_write` tool, not REST: the retrospective trigger watches the tool call. `invalid_run_state` on a `completed` close means a seat is
 still active: run Step 0b's sweep, then close again. The answer's `snapshot` carries `openDecisions`,
 the number of decisions still open (a close withdraws none): save the close answer as `close.json`, then send the `closed` report
-(`report --event closed --result <result.json> --close <close.json>`).
+(`report --event closed --result <result.json> --close <close.json>`). Its `friction:` line (between `close:` and `needs:`, absent when none) carries `runFriction` (methods/closure-lines.md), and `step` appends it to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
 
 Report, in one place, every item that was **deferred** (cross-run edge, resource contention,
 run-size cap — with reasons), every item that was **stopped** (invalid envelope, verify/notes-audit
@@ -594,7 +596,7 @@ config) — each with its specific reason, not a bare count. With the hook bound
 With boundary `run`, suggest `/session-retrospective --run <serverRunId> --session-dir "<folder>"` for this run. Then return to `SKILL.md` Step 9: re-run Step 2
 (a fresh snapshot), letting the items surfaced in Step 4's `unblocked` join the new frontier.
 
-Cleanup: once an item's seats have committed, delete its recovery snapshots with `git for-each-ref --format=%(refname) refs/wip/<short>` piped to `git update-ref -d` for each ref (`refs/wip/<short>` and `refs/wip/<short>-<seat>`). Leave a snapshot in place for any item that stopped without committing. Delete `<scratchpad>/run-wave/<runId>/tokens/` once the run is closed: its tokens are dead.
+Cleanup: once an item's seats have committed, delete its recovery snapshots with `git for-each-ref --format=%(refname) refs/wip/<short>` piped to `git update-ref -d` for each ref (`refs/wip/<short>` and `refs/wip/<short>-<seat>`). Leave a snapshot in place for any item that stopped without committing. `step` removes `<scratchpad>/run-wave/<runId>/tokens/` once the run is closed, after `state.json` records the close; an abandoned close keeps it.
 
 A closed run stays readable (`runs_read` `get`) and its pointer line (in `run-pointers`, or the `session-tracking` fallback) stays in place — Step 0 F7
 reads only open and paused runs, so a finished run is never mistaken for an open one.
