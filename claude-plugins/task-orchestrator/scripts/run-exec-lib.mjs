@@ -2203,7 +2203,7 @@ export function runPausedError(value, depth = 0) {
 
 /**
  * reportFields(doc, opts) -> the fields formatCoordinatorReport takes, built from ids, counts and
- * short reasons only. opts: {event, result, run, close, paused, needs}. `paused` is a saved run_paused answer. `result` is a result-v1, `run` a saved
+ * short reasons only. opts: {event, result, run, close, paused, needs, friction, routes}. `paused` is a saved run_paused answer. `result` is a result-v1, `run` a saved
  * runs_read get (or runs_write) answer, `close` a saved runs_write close answer.
  */
 export function reportFields(doc, opts = {}) {
@@ -2231,6 +2231,8 @@ export function reportFields(doc, opts = {}) {
     stopped: [],
     needs: opts.needs || '',
   }
+  if (opts.friction !== undefined) fields.friction = opts.friction
+  if (opts.routes !== undefined) fields.routes = opts.routes
 
   const deferredPlan = (Array.isArray(args.deferred) ? args.deferred : meta.deferred) || []
   if (result) {
@@ -3293,12 +3295,19 @@ function readJsonFlag(argv, io, flag) {
   return v
 }
 
+/** priorResultProblem(prior, path) -> why a --prior-result document is refused, or null when it is a result-v1 or state-v1. */
+export function priorResultProblem(prior, path) {
+  if (typeof prior !== 'object' || prior === null || (prior.contract !== 'implement-wave/result-v1' && prior.contract !== STATE_CONTRACT)) {
+    return `--prior-result ${path} is neither implement-wave/result-v1 nor run-wave/state-v1`
+  }
+  return null
+}
+
 /** readPriorResult(argv, io) -> the raw --prior-result document, or undefined when the flag is absent; a throw is exit 2. */
 function readPriorResult(argv, io) {
   const prior = readJsonFlag(argv, io, '--prior-result')
-  if (prior !== undefined && (typeof prior !== 'object' || (prior.contract !== 'implement-wave/result-v1' && prior.contract !== STATE_CONTRACT))) {
-    throw new Error(`invalid args: --prior-result ${flagValue(argv, '--prior-result')} is neither implement-wave/result-v1 nor run-wave/state-v1`)
-  }
+  const problem = prior === undefined ? null : priorResultProblem(prior, flagValue(argv, '--prior-result'))
+  if (problem) throw new Error(`invalid args: ${problem}`)
   return prior
 }
 

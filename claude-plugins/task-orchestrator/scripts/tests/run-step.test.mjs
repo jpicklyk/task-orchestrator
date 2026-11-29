@@ -97,7 +97,7 @@ function implementerOut() {
 }
 
 // A Method B run whose execution half is complete (every stage done), state phase `launched`.
-function completedMethodB(bound, { commitsB = false, sweepA = [], shape = 'none' } = {}) {
+function completedMethodB(bound, { commitsB = false, sweepA = [], shape = 'none', postB } = {}) {
   const core = loadWaveCore()
   let state = initState(bound, 'B')
   for (let i = 0; i < 20; i += 1) {
@@ -107,7 +107,7 @@ function completedMethodB(bound, { commitsB = false, sweepA = [], shape = 'none'
       const stage = bound.args.items.find((it) => it.short === d.item).stages.find((st) => st.seat === d.seat)
       const out = d.seat === 'planner' ? plannerOut({ sweep: d.item === 'aaaaaaaa' ? sweepA : [], redProofShape: shape, short: d.item }) : implementerOut()
       const extra = { notes: stage.notes.map((key) => ({ key })) }
-      if (commitsB && d.item === 'bbbbbbbb' && d.seat === 'implementer') extra.commits = { pre: '', post: SHA_B }
+      if (commitsB && d.item === 'bbbbbbbb' && d.seat === 'implementer') extra.commits = { pre: '', post: postB || SHA_B }
       const res = stageResult(core, bound, state, d.item, d.seat, JSON.stringify(envelope(out, extra)))
       assert.equal(res.status, 'done', `${d.seat}:${d.item} -> ${res.status}/${res.reason}`)
       state = res.state
@@ -151,7 +151,11 @@ class Executor {
       gitIn(this.repo, ['init', '-q'])
       this.heads = [gitIn(this.repo, ['commit', '--allow-empty', '-q', '-m', 'base'])]
       const inner = mutate
-      mutate = (b) => { b.args.items.forEach((it) => { it.worktree = this.repo }); if (inner) inner(b) }
+      mutate = (b) => {
+        b.args.items.forEach((it) => { it.worktree = this.repo })
+        if (opts.baseFromRepo) b.args.baseSha = this.heads[0]
+        if (inner) inner(b)
+      }
     }
     const { bound, runDir } = planFor(this.dir, { method, mutate })
     this.bound = bound
@@ -160,7 +164,8 @@ class Executor {
     this.executor = { ...EXECUTOR, ...(opts.executor || {}) }
     writeFileSync(this.executorPath, JSON.stringify(this.executor))
     if (method === 'B') {
-      const state = completedMethodB(bound, opts)
+      // opts.commitB(repo) -> the sha of a commit item bbbbbbbb's implementer made (made before its stage result is built)
+      const state = completedMethodB(bound, opts.commitB ? { ...opts, commitsB: true, postB: opts.commitB(this.repo) } : opts)
       writeFileSync(join(runDir, 'state.json'), JSON.stringify({ ...state, phase: 'launched' }))
     } else {
       writeFileSync(join(runDir, 'state.json'), JSON.stringify({ contract: 'run-wave/state-v1', runId: bound.args.runId, phase: 'launched', method: 'A', turns: 1, stages: {}, outs: {} }))
@@ -185,13 +190,21 @@ class Executor {
   get statePath() { return join(this.runDir, 'state.json') }
   readState() { return JSON.parse(readFileSync(this.statePath, 'utf8')) }
 
-  invoke(resultArray, { raw } = {}) {
+  invoke(resultArray, { raw, extra } = {}) {
     const args = [CLI, 'step', '--run', this.runDir, '--executor', this.executorPath]
+    if (this.opts.priorResult && !this.priorSent) {
+      // the first entry carries --prior-result; later entries read the stored path
+      this.priorSent = true
+      const pp = join(this.dir, 'prior.json')
+      writeFileSync(pp, JSON.stringify(this.opts.priorResult))
+      args.push('--prior-result', pp)
+    }
     if (resultArray !== undefined || raw !== undefined) {
       const rp = join(this.dir, 'result-' + Math.random().toString(16).slice(2) + '.json')
       writeFileSync(rp, raw !== undefined ? raw : JSON.stringify(resultArray))
       args.push('--result', rp)
     }
+    if (extra) args.push(...extra)
     const r = spawnSync(process.execPath, args, { encoding: 'utf8' })
     let out = null
     try { out = JSON.parse(r.stdout) } catch { /* not JSON */ }
@@ -252,7 +265,11 @@ class Executor {
   answerWait(a) {
     // the executor saves the notification itself at the wait's saveAs (which is notification.json)
     if (a.for === 'notification' && this.opts.notification) return this.opts.notification
-    if (Array.isArray(a.accept) && a.accept.includes('retry')) return { ok: true, text: 'retry' }
+    // a message wait is answered with {text}: a per-test override, else its first accept word
+    if (Array.isArray(a.accept)) {
+      const text = this.opts.waitText ? this.opts.waitText(a, this) : undefined
+      return { ok: true, text: text !== undefined ? text : a.accept[0] }
+    }
     return { ok: true }
   }
 
@@ -334,9 +351,9 @@ class Executor {
     const it = this.itemRows()
     const kind = this.kindOf(a)
     const asked = (Array.isArray(inputs.items) ? inputs.items : it).map((i) => i.short)
-    if (kind === 'closure-lines') return { items: asked.map((short) => ({ short, deviations: this.opts.deviations || 'none', friction: 'none' })), runFriction: 'none' }
+    if (kind === 'closure-lines') return { items: asked.map((short) => ({ short, deviations: this.opts.deviations || 'none', friction: 'none' })), runFriction: this.opts.runFriction || 'none' }
     if (kind === 'red-proof') return { items: asked.map((short) => ({ short, ok: true, proofs: 1, gaps: 0, minutes: 1 })) }
-    if (kind === 'route-unowned') return { routes: [{ file: 'docs/a.md', owner: 'amendment:aaaaaaaa' }] }
+    if (kind === 'route-unowned') return { routes: [{ file: 'docs/a.md', owner: this.opts.routeOwner || 'amendment:aaaaaaaa' }] }
     if (kind === 'review-outcome' && this.opts.reviewOutcomes && this.opts.reviewOutcomes.length) return this.opts.reviewOutcomes.shift()
     if (kind === 'dispositions' && this.opts.dispositionLines) return { lines: this.opts.dispositionLines, count: `${this.opts.dispositionLines.length} of ${this.opts.dispositionLines.length} disposed` }
     if (kind === 'review-outcome') return { verdict: 'pass-with-observations', blocking: [], observations: ['o1'], fixObservations: [] }
@@ -673,6 +690,8 @@ test('S8 (AC5): a bad executor file exits 2 - wrong contract, unknown kind, miss
     { workflow: 'yes' },
     { reportTo: '' },
     { skills: 'none' },
+    { coordinatorLabel: '' },
+    { coordinatorLabel: 7 },
   ]
   for (const bad of bads) {
     const ex = new Executor()
@@ -687,6 +706,8 @@ test('S8 (AC5): a bad executor file exits 2 - wrong contract, unknown kind, miss
     const ex = new Executor({ executor: { kind } })
     assert.equal(ex.invoke().code, 0, kind)
   }
+  // control: a non-empty coordinatorLabel is accepted
+  assert.equal(new Executor({ executor: { coordinatorLabel: 'coordinator:aaaaaaaa' } }).invoke().code, 0)
 })
 
 test('S9 (AC5): no state.json, phase planned, and a Method B run whose next is not complete each exit 3', () => {
@@ -806,6 +827,7 @@ test('S14 (AC3): with no tokens/ directory, and with a directory standing where 
     }
   }
   assert.ok(assigns.some((a) => a.tokenOut.some((t) => norm(t.path).endsWith('/tokens/aaaaaaaa.reviewer.token'))), 'the reviewer assign carries tokenOut for its own token file')
+  assert.equal(existsSync(join(ex.runDir, 'tokens')), false, 'AC7: tokens/ (a directory standing in for a token file included) is removed once the run is done')
 })
 
 test('S15 (AC5): unauthenticated on a run-token call - reissue true re-issues on the director profile into coordinator.token; reissue false ends in done with a decision report and a needs line, and no reissue', () => {
@@ -1077,17 +1099,20 @@ test('FC7 (A1 6): a retried read (unavailable once) is taken from its .r<n> answ
   const reads = { schema: isSchemaRead, 'notes list': isListRead }
   for (const [name, is] of Object.entries(reads)) {
     let seen = 0
+    // aaaaaaaa is the item whose schema has a review phase, so a wrong answer taken from the first (failed) read changes its trigger
     const fault = (a) => {
-      if (!is(a, 'bbbbbbbb')) return undefined
+      if (!is(a, 'aaaaaaaa')) return undefined
       seen += 1
       return seen === 1 ? errorAnswer('unavailable', { kind: 'shedding', retryAfterMs: 5, detail: { retryAfterMs: 5 } }) : undefined
     }
     const ex = runToDone({ reviewItems: ['aaaaaaaa'], fault })
-    const reads2 = ex.calls.filter((a) => is(a, 'bbbbbbbb'))
+    const reads2 = ex.calls.filter((a) => is(a, 'aaaaaaaa'))
     assert.ok(reads2.length >= 2, `${name}: the read is re-emitted once (${reads2.length})`)
     assert.notEqual(reads2[1].saveAs, reads2[0].saveAs)
     assert.ok(String(reads2[1].saveAs).includes('.r1'), `${name}: the retry answer file is the .r1 one: ${reads2[1].saveAs}`)
     assert.deepEqual(advanceIds(ex), [A, B], `${name}: the retried read's good answer is the one taken`)
+    const trigger = ex.all.filter((a) => isTool(a, 'advance')).flatMap((a) => transitionsOf(a)).find((t) => t.itemId === A).trigger
+    assert.equal(trigger, 'start', `${name}: A has a review phase in its good schema answer`)
     assert.doesNotMatch(JSON.stringify([ex.readState(), ex.reports, ex.doneAction]), /read [a-z _-]+ unavailable/, `${name}: the item is not stopped`)
   }
 })
@@ -1138,3 +1163,278 @@ test('O12 (project-step): a bad project-step output (broken outcome enum) is re-
   assert.ok(asks[1].reason.length > 0)
 })
 
+
+// =============================================================================================
+// Item 4d338a11: the post-run follow-ups of the 003298a6 review. AC<n> labels are the item's task-scope.
+// =============================================================================================
+
+const PARENT = 'cccccccc-9999-4999-8999-999999999999'
+const P8 = 'cccccccc'
+const withParent = (b) => { b.meta.scopeId = PARENT }
+const partialFailure = (code, extra = {}) => ({
+  ok: false,
+  error: { code: 'partial_failure', kind: 'permanent', message: '1 of 1 elements failed.' },
+  data: { results: [{ index: 0, ok: false, error: { code, fix: 'f', detail: { pauseReason: 'manual', pauseDecisionId: null }, ...extra } }], summary: { ok: 0, failed: 1 } },
+})
+const savedAnswer = (ex, name) => JSON.parse(readFileSync(join(ex.runDir, 'step', name + '.json'), 'utf8'))
+const closedText = (ex) => (ex.reports.find((r) => r.event === 'closed') || {}).text || ''
+const decisionTexts = (ex) => ex.reports.filter((r) => r.event === 'decision').map((r) => r.text)
+const parentWrites = (ex, key) => ex.calls.filter((a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => o.key === key && String(o.itemId) === PARENT))
+const waitsOf = (ex, re) => ex.all.filter((a) => a.kind === 'wait' && re.test(norm(a.saveAs)))
+
+// Answers the reads of the wave parent (PARENT): its schema, its context and children, and its notes.
+function parentFault({ schemaNotes, bodies = {}, feature = false, dispatchBySeat, fault } = {}) {
+  const notes = schemaNotes || [{ key: 'delegation-metadata', role: 'work' }, { key: 'session-tracking', role: 'work' }]
+  return (a, ex) => {
+    const args = a.args || {}
+    if (isTool(a, 'items_read') && String(args.itemId) === PARENT) {
+      if (args.select === 'schema') return { ok: true, data: { type: 'feature', notes, ...(dispatchBySeat ? { dispatchBySeat } : {}) } }
+      if (args.select === 'context') return { ok: true, data: { item: { id: PARENT, role: 'review' }, schema: feature ? [{ key: 'review-checklist', role: 'review' }] : [] } }
+    }
+    if (isTool(a, 'items_read') && args.select === 'list' && String(args.parentId) === PARENT) {
+      return { ok: true, data: { items: feature ? [{ id: 'k1', role: 'terminal' }, { id: 'k2', role: 'terminal' }] : [] } }
+    }
+    if (isTool(a, 'notes_read') && args.select === 'get' && String(args.itemId) === PARENT) {
+      const raw = bodies[args.key]
+      return raw !== undefined ? { ok: true, data: { key: args.key, version: 3, body: typeof raw === 'function' ? raw(ex) : raw } } : errorAnswer('not_found')
+    }
+    return fault ? fault(a, ex) : undefined
+  }
+}
+
+test('AC1: a retried item with no planner stage keeps its ownership declarations through --prior-result; without it the item stops on verify; a bad contract exits 2 with state unchanged', () => {
+  const noPlanner = (b) => b.args.items.forEach((it) => { it.stages = it.stages.filter((st) => st.seat !== 'planner') })
+  const priorOut = (short) => ({ proceed: true, mainFiles: [`src/${short}.js`], docFiles: [], testFiles: [], existingTestEdits: [], redProofShape: 'none', sweep: [] })
+  const prior = { contract: 'implement-wave/result-v1', items: [A, B].map((id) => ({ id, status: 'done', stages: [{ seat: 'planner', status: 'done' }], outputs: { planner: priorOut(id === A ? 'aaaaaaaa' : 'bbbbbbbb') } })) }
+  const commitB = (repo) => {
+    writeFileSync(join(repo, 'b.js'), 'x')
+    gitIn(repo, ['add', 'b.js'])
+    return gitIn(repo, ['commit', '-q', '-m', 'feat: b [bbbbbbbb]', '-m', 'Seat: implementer'])
+  }
+  const build = (extra) => new Executor({ headRepo: true, baseFromRepo: true, commitB, mutatePlan: noPlanner, ...extra })
+  // the declared file is src/bbbbbbbb.js; the commit's file is b.js, so the prior declares it too
+  prior.items[1].outputs.planner.mainFiles = ['b.js']
+  const without = build({})
+  assert.equal(without.run().code, 0)
+  assert.match(JSON.stringify(without.readState().postRun.items.bbbbbbbb), /verify: /, 'without the prior result the committed file is unowned')
+  const withPrior = build({ priorResult: prior })
+  assert.equal(withPrior.run().code, 0)
+  assert.ok(!/verify: /.test(JSON.stringify(withPrior.readState().postRun.items.bbbbbbbb)), 'with it there is no ownership finding')
+  assert.ok(advanceIds(withPrior).includes(B), 'and the item is advanced')
+  assert.match(withPrior.readState().postRun.priorResult, /prior\.json$/, 'the first entry stores the absolute path')
+
+  const bad = build({})
+  const badFile = join(bad.dir, 'bad-prior.json')
+  writeFileSync(badFile, JSON.stringify({ contract: 'nope' }))
+  const before = readFileSync(bad.statePath, 'utf8')
+  assert.equal(bad.invoke(undefined, { extra: ['--prior-result', badFile] }).code, 2)
+  assert.equal(readFileSync(bad.statePath, 'utf8'), before, 'state unchanged')
+
+  const other = build({ priorResult: prior })
+  assert.equal(other.step().code, 0)
+  const otherFile = join(other.dir, 'other-prior.json')
+  writeFileSync(otherFile, JSON.stringify(prior))
+  const stored = readFileSync(other.statePath, 'utf8')
+  assert.equal(other.invoke(undefined, { extra: ['--prior-result', otherFile] }).code, 2, 'a different path later is refused')
+  assert.equal(readFileSync(other.statePath, 'utf8'), stored)
+})
+
+test('AC2: run_paused on the notified update and, separately, on the advance element copies the answer to paused.json and sends one paused report; no assign or dispatch follows', () => {
+  const advancePaused = (a) => (isTool(a, 'advance') ? partialFailure('run_paused') : undefined)
+  for (const [name, opts, saved] of [
+    ['notified update', { pausedOn: true, reviewItems: ['aaaaaaaa'] }, 'notified'],
+    ['advance element', { fault: advancePaused, reviewItems: ['aaaaaaaa'] }, 'advance'],
+  ]) {
+    const ex = runToDone(opts)
+    assert.deepEqual(JSON.parse(readFileSync(join(ex.runDir, 'paused.json'), 'utf8')), savedAnswer(ex, saved), `${name}: paused.json is the saved answer`)
+    assert.equal(ex.reports.filter((r) => r.event === 'paused').length, 1, `${name}: exactly one paused report`)
+    const after = ex.all.slice(ex.all.findIndex((a) => a.kind === 'report' && a.event === 'paused') + 1)
+    assert.ok(!after.some((a) => hasOp(a, 'runs_write', 'assign') || a.kind === 'dispatch'), `${name}: no assign or dispatch after the pause`)
+  }
+})
+
+test('AC3: a close-retry answer outside accept is asked again as .r1 with a reason, and the step does not move on', () => {
+  let refused = 0
+  const fault = (a) => (hasOp(a, 'runs_write', 'close') && refused++ < 1 ? partialFailure('forbidden') : undefined)
+  const waitText = (a) => (/close-retry\.json$/.test(norm(a.saveAs)) ? 'perhaps' : undefined)
+  const ex = new Executor({ fault, waitText })
+  let res = ex.run({ until: (batch) => batch.some((a) => hasOp(a, 'runs_write', 'close')) })
+  res = ex.advance(res)
+  assert.match(norm(res.out.actions.at(-1).saveAs), /\/close-retry\.json$/)
+  res = ex.advance(res)
+  assert.equal(res.code, 0, res.stderr)
+  const again = res.out.actions.at(-1)
+  assert.equal(again.kind, 'wait')
+  assert.match(norm(again.saveAs), /\/close-retry\.r1\.json$/)
+  assert.equal(typeof again.reason, 'string')
+  assert.ok(!res.out.actions.some((a) => hasOp(a, 'runs_write', 'close')), 'no close is sent on a word outside accept')
+  res = ex.advance(res)
+  assert.ok(res.out.actions.some((a) => hasOp(a, 'runs_write', 'close')), 'the accepted answer moves on')
+})
+
+test('AC4: onFail stop reads the ruling: mechanical dispatches implementer-a1 only, stop ends the item with no fix dispatch, ruling-needed dispatches planner-a1; an answer outside accept is asked again', () => {
+  const onFailStop = (b) => { b.meta.review = { ...(b.meta.review || {}), onFail: 'stop' } }
+  const opts = (text) => fixCycleOpts({
+    mutatePlan: onFailStop,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed' }, PASS_O2()],
+    waitText: (a) => (/\/aaaaaaaa\/ruling-0(\.r\d+)?\.json$/.test(norm(a.saveAs)) ? text : undefined),
+  })
+  const mech = runToDone(opts('mechanical'))
+  assert.equal(dispatches(mech, 'implementer-a1:aaaaaaaa').length, 1, 'mechanical runs the fix seat')
+  assert.equal(dispatches(mech, 'planner-a1').length, 0, 'though the judged class was ruling-needed')
+  const stopped = runToDone(opts('stop'))
+  assert.equal(dispatches(stopped, 'implementer-a1').length + dispatches(stopped, 'planner-a1').length, 0, 'stop dispatches no fix seat')
+  assert.match(JSON.stringify(stopped.readState().postRun.items.aaaaaaaa), /review fail stopped by ruling/)
+  const ruled = runToDone(opts('ruling-needed'))
+  assert.equal(dispatches(ruled, 'planner-a1:aaaaaaaa').length, 1, 'ruling-needed runs the ruling cycle')
+  let asked = 0
+  const reask = runToDone({ ...opts('mechanical'), waitText: (a) => (/\/aaaaaaaa\/ruling-0\.json$/.test(norm(a.saveAs)) && asked++ < 1 ? 'dunno' : undefined) })
+  assert.equal(waitsOf(reask, /\/aaaaaaaa\/ruling-0\.r1\.json$/).length, 1, 'a word outside accept is asked again as .r1')
+  assert.equal(dispatches(reask, 'implementer-a1:aaaaaaaa').length, 1)
+})
+
+test('AC5: a ruling-needed Fail with no planner stage reports a decision and waits [amended, stop]; amended runs the fix seat then a re-review, stop ends the item', () => {
+  const noPlanner = (b) => b.args.items.forEach((it) => { it.stages = it.stages.filter((st) => st.seat !== 'planner') })
+  const opts = (text) => ({
+    reviewItems: ['aaaaaaaa'], headRepo: true, mutatePlan: noPlanner,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed' }, PASS_O2()], dispositionLines: GOOD_LINES(),
+    waitText: (a) => (/\/aaaaaaaa\/amended-0\.json$/.test(norm(a.saveAs)) ? text : undefined),
+  })
+  const ex = runToDone(opts('amended'))
+  const wait = waitsOf(ex, /\/aaaaaaaa\/amended-0\.json$/)[0]
+  assert.deepEqual(wait.accept, ['amended', 'stop'])
+  assert.ok(decisionTexts(ex).some((t) => /needs: write amendment A1 of aaaaaaaa \(no planner stage\), then answer amended/.test(t)))
+  const at = (a) => ex.all.indexOf(a)
+  const fix = dispatches(ex, 'implementer-a1:aaaaaaaa')
+  const re = dispatches(ex, 'reviewer-a1:aaaaaaaa')
+  assert.equal(fix.length, 1)
+  assert.equal(re.length, 1)
+  assert.ok(at(wait) < at(fix[0]) && at(fix[0]) < at(re[0]))
+  assert.notEqual(ex.readState().postRun.items.aaaaaaaa.status, 'stopped')
+  const stop = runToDone(opts('stop'))
+  assert.equal(dispatches(stop, 'implementer-a1').length, 0)
+  assert.equal(ex.readState().phase, 'closed')
+  assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /stopped by ruling/)
+})
+
+test('AC6: an amendment route reports and waits [routed, stop] before the first reviewer assign; stop ends the hit item; a follow-up route to an existing item waits for nothing', () => {
+  const sweep = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }]
+  const ex = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep })
+  const wait = waitsOf(ex, /\/routes-wait\.json$/)[0]
+  assert.ok(wait, 'the routes wait is emitted')
+  assert.deepEqual(wait.accept, ['routed', 'stop'])
+  const report = ex.reports.find((r) => r.event === 'decision' && /routes: docs\/a\.md -> amendment:aaaaaaaa/.test(r.text))
+  assert.ok(report, 'a decision report lists <file> -> <owner>')
+  assert.match(report.text, /needs: apply the routes, then answer routed/)
+  const firstAssign = ex.all.findIndex((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.seat === 'reviewer'))
+  assert.ok(ex.all.indexOf(wait) < firstAssign, 'the wait comes before the first reviewer assign')
+  const stop = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) ? 'stop' : undefined) })
+  assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /route-unowned stopped by ruling/)
+  const follow = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, routeOwner: `follow-up:${B}` })
+  assert.equal(waitsOf(follow, /routes-wait/).length, 0, 'an existing follow-up item needs no wait')
+  const missing = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, routeOwner: 'follow-up:dddddddd', fault: (a) => (isTool(a, 'items_read') && (a.args || {}).select === 'get' && String((a.args || {}).itemId) === 'dddddddd' ? errorAnswer('not_found') : undefined) })
+  assert.equal(waitsOf(missing, /routes-wait\.json$/).length, 1, 'a follow-up that does not exist waits')
+})
+
+test('AC7: tokens/ is gone after done and stays after a refused close', () => {
+  const ex = runToDone({ reviewItems: ['aaaaaaaa'] })
+  assert.equal(existsSync(join(ex.runDir, 'tokens')), false)
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('AC8: an advance answer with a seat-blocked and a gate-blocked cascade yields one decision report naming both ids and the missing keys', () => {
+  const fault = (a) => (isTool(a, 'advance')
+    ? { ok: true, data: { results: transitionsOf(a).map((t, i) => ({
+      ok: true, itemId: t.itemId, previousRole: 'work', newRole: 'terminal', trigger: t.trigger, unblocked: [],
+      cascades: i === 0 ? [{ itemId: '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa', applied: false, blocked: 'seat' }, { itemId: '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb', applied: false, blocked: 'gate', reason: 'missing-notes', missing: [{ key: 'review-checklist' }] }] : [],
+    })) } }
+    : undefined)
+  const ex = runToDone({ fault })
+  const hits = ex.reports.filter((r) => r.event === 'decision' && /seat-blocked 11111111/.test(r.text))
+  assert.equal(hits.length, 1)
+  assert.match(hits[0].text, /gate-blocked 22222222: missing review-checklist/)
+  assert.match(norm(hits[0].saveAs), /report-follow-ups\.json$/)
+})
+
+test('AC9: provenance.json is written, and with a coordinatorLabel the parent delegation-metadata gets one token-less layer-meters line, replacing an earlier line of the same run', () => {
+  const old = (ex) => `layer-meters=coordinator:1/2/3/4 run=${ex.bound.args.runId}`
+  const ex = new Executor({
+    mutatePlan: withParent, executor: { coordinatorLabel: 'coordinator:aaaaaaaa' },
+    fault: parentFault({ bodies: { 'delegation-metadata': (e) => `seats line
+${old(e)}
+other line` } }),
+  })
+  assert.equal(ex.run().code, 0)
+  const prov = JSON.parse(readFileSync(join(ex.runDir, 'provenance.json'), 'utf8'))
+  assert.deepEqual(Object.keys(prov.items).sort(), ['aaaaaaaa', 'bbbbbbbb'])
+  assert.equal(prov.layerMeters, `layer-meters=coordinator:unknown run=${ex.bound.args.runId}`)
+  const writes = parentWrites(ex, 'delegation-metadata')
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].tokenFile, undefined, 'token-less')
+  const op = opsOf(writes[0])[0]
+  assert.equal(op.expectedVersion, 3)
+  const lines = op.body.split('\n')
+  assert.deepEqual(lines.filter((l) => l.startsWith('layer-meters=')), [prov.layerMeters], 'the earlier line of the same run is replaced')
+  assert.ok(lines.includes('seats line') && lines.includes('other line'))
+  const none = runToDone({ mutatePlan: withParent, fault: parentFault({ bodies: {} }) })
+  assert.equal(parentWrites(none, 'delegation-metadata').length, 0, 'no coordinator label and no transcript: no line')
+  assert.equal(Object.keys(JSON.parse(readFileSync(join(none.runDir, 'provenance.json'), 'utf8'))).includes('layerMeters'), false)
+})
+
+test('AC10: the closed report carries friction: before needs: when the run has friction, and the parent session-tracking Friction line takes it once per run', () => {
+  const mutatePlan = (b) => { ORCH_OWNS_TRACKING(b); withParent(b) }
+  const ex = runToDone({ mutatePlan, runFriction: 'two seats raced a lock', fault: parentFault({ bodies: { 'session-tracking': 'Outcome: x\nFriction: none\nFollow-ups: y' } }) })
+  const lines = closedText(ex).split('\n')
+  const at = lines.findIndex((l) => l === 'friction: two seats raced a lock')
+  assert.ok(at > 0 && lines[at - 1].startsWith('close:') && lines[at + 1].startsWith('needs:'), closedText(ex))
+  const body = opsOf(parentWrites(ex, 'session-tracking')[0])[0].body
+  assert.ok(body.includes('Friction: run 8f14e45f: two seats raced a lock') && !body.includes('Friction: none'), body)
+  const again = runToDone({ mutatePlan, runFriction: 'two seats raced a lock', fault: parentFault({ bodies: { 'session-tracking': 'Friction: run 8f14e45f: earlier' } }) })
+  assert.equal(parentWrites(again, 'session-tracking').length, 0, 'a line already naming this run is left')
+  const quiet = runToDone({ mutatePlan, fault: parentFault({ bodies: { 'session-tracking': 'Friction: none' } }) })
+  assert.ok(!closedText(quiet).split('\n').some((l) => l.startsWith('friction:')), 'none: no line')
+  assert.equal(parentWrites(quiet, 'session-tracking').length, 0)
+})
+
+test('AC11: a kept run-wave: line precedes the Review line, which ends the session-tracking body', () => {
+  const ex = runToDone({ mutatePlan: ORCH_OWNS_TRACKING, reviewItems: ['aaaaaaaa'], bodies: { 'aaaaaaaa:session-tracking': 'Outcome: old\nrun-wave: r-1 kept' } })
+  const body = ex.all.flatMap((a) => (hasOp(a, 'notes_write', 'upsert') ? opsOf(a) : [])).find((o) => o.key === 'session-tracking' && String(o.itemId).startsWith('aaaaaaaa')).body
+  const lines = body.split('\n')
+  assert.ok(lines.some((l) => l.startsWith('run-wave:')))
+  assert.ok(lines.findIndex((l) => l.startsWith('run-wave:')) < lines.findIndex((l) => l.startsWith('Review: pending')))
+  assert.ok(lines.at(-1).startsWith('Review: pending'), body)
+})
+
+test('AC12 and AC13: the feature reviewer takes model and effort from the parent schema, with no agent key; a second bad dispositions answer reports and completes nothing', () => {
+  const ex = runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true, dispatchBySeat: { review: { reviewer: { model: 'opus', effort: 'high' } } } }) })
+  const flat = mergeFlow(ex)
+  const d = flat.find((a) => a.kind === 'dispatch' && a.agent.description === `reviewer:${P8}`)
+  assert.ok(d, 'the feature reviewer is dispatched')
+  assert.equal(d.agent.model, 'opus')
+  assert.equal(d.agent.effort, 'high')
+  assert.equal(d.agent.subagent_type, 'task-orchestrator:reviewer')
+  assert.equal('agent' in d.agent, false)
+  const bad = runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true }), badDecide: { dispositions: DECIDE_SETUPS.dispositions.bad, times: 2 } })
+  const flat2 = mergeFlow(bad)
+  assert.ok(flat2.some((a) => a.kind === 'report' && new RegExp(`feature dispositions of ${P8} invalid twice`).test(a.text)))
+  assert.equal(flat2.filter((a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => o.key === 'orchestrator-confirmation')).length, 0)
+  assert.ok(!flat2.some((a) => isTool(a, 'advance') && transitionsOf(a).some((t) => t.itemId === PARENT && t.trigger === 'complete')))
+})
+
+test('AC14: run_closed ends in a closed report and done with no second close; forbidden then abandon ends in done with a decision report, the phase unchanged and tokens/ kept', () => {
+  const closedElsewhere = runToDone({ fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('run_closed') : undefined) })
+  assert.equal(closedElsewhere.readState().phase, 'closed')
+  assert.equal(closedElsewhere.all.filter((a) => hasOp(a, 'runs_write', 'close')).length, 1)
+  assert.match(closedText(closedElsewhere), /needs: run 8f14e45f was closed elsewhere/)
+  assert.equal(existsSync(join(closedElsewhere.runDir, 'tokens')), false)
+  const abandoned = runToDone({
+    reviewItems: ['aaaaaaaa'],
+    fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('forbidden') : undefined),
+    waitText: (a) => (/close-retry\.json$/.test(norm(a.saveAs)) ? 'abandon' : undefined),
+  })
+  assert.notEqual(abandoned.readState().phase, 'closed')
+  assert.equal(abandoned.all.filter((a) => hasOp(a, 'runs_write', 'close')).length, 1)
+  assert.ok(decisionTexts(abandoned).some((t) => /needs: close run 8f14e45f by hand/.test(t)))
+  assert.equal(abandoned.reports.some((r) => r.event === 'closed'), false)
+  assert.equal(existsSync(join(abandoned.runDir, 'tokens')), true)
+})

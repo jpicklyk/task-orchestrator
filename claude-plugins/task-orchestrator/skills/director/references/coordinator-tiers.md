@@ -160,7 +160,7 @@ decision only from a manual refresh.
 - **What.** Only the output of `node scripts/run-planner.mjs report --plan <plan.json> --event
   <planned|decision|paused|closed> [--result F] [--run F] [--close F] [--paused F] [--needs TEXT]`, or ralph's own
   block. It is a fixed plain-text block (`TO report: run <label> (<run8>) <event>: <headline>`, then
-  `run:`, `decisions:`, `items:`, `stopped:`, `close:` and `needs:` lines) of ids cut to 8 hex,
+  `run:`, `decisions:`, `items:`, `stopped:`, `close:`, `friction:` (a closed report with run friction), `routes:` (a decision report that asks for routes to be applied) and `needs:` lines) of ids cut to 8 hex,
   counts and reasons cut to 120 characters. Never hand-write it, and never send note text, diffs,
   seat prose or a token.
 - **To whom.** Tier 1: `SendMessage` to the director session name the brief gives, never `"main"` (reply with the

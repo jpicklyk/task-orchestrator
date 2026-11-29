@@ -369,6 +369,10 @@ const EXEC_IO = {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
   },
+  // removeDir(path): the step command removes a run-folder directory it owns (tokens/ after the close); absent is fine.
+  removeDir(path) {
+    rmSync(path, { recursive: true, force: true });
+  },
   // warn(text): one {warning} JSON line on stderr; stdout and the exit code are unchanged.
   warn(text) {
     process.stderr.write(`${JSON.stringify({ warning: text })}\n`);

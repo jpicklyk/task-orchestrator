@@ -3,10 +3,10 @@
 // carry out. It is the only writer of the run folder's state.json and result.json from post-run
 // entry to `done`.
 //
-//   step --run <run folder> --executor <capabilities file> [--result <file>]
+//   step --run <run folder> --executor <capabilities file> [--result <file>] [--prior-result <file>]
 //
 // Pure except through the injected io (run-planner.mjs EXEC_IO): readText, writeFile, writeOut, fail,
-// exit, git, gitBytes, walkMeta, homeDir, loadCore. It performs no side effect on the server and
+// exit, git, gitBytes, walkMeta, homeDir, loadCore, removeDir. It performs no side effect on the server and
 // calls no host tool: every server call, dispatch, report and judgement is an action the executor
 // does, saving each answer at the action's saveAs. It never reads a file under the run folder's
 // tokens/ directory: a call names its token file, and a call whose answer carries a token names
@@ -21,12 +21,25 @@
 // - state.json gains phase (launched, notified, post-run, review, closed), turns, and postRun
 //   {seq, pending, done, items:{<short>:{status, reason, cycle}}, retries} plus the step's caches.
 // Exit 0 with the batch; 2 invalid input; 3 refused. Every exit 2 or 3 returns before any write.
+//
+// Contract deltas over the first step contract (item 4d338a11):
+// - --prior-result <file> (an implement-wave/result-v1 or run-wave/state-v1): given on the first entry,
+//   its absolute path is stored in postRun.priorResult and later entries read it from there; a different
+//   path later exits 2. verify, the review prompts and the review-wave args take it.
+// - A wait's saved answer is {text}: its first word, lowercased, must be one of the wait's accept words;
+//   any other answer is asked again as <name>.r<n> with a reason, without a cap.
+// - executor-v1 may carry coordinatorLabel, a non-empty string when present.
+// - Run-folder files step writes: state.json, result.json, paused.json (the first run_paused answer
+//   verbatim) and provenance.json ({items:{<short>: line}, layerMeters?}); once the run is closed the
+//   tokens/ directory is removed (io.removeDir, after state.json is written).
+// - The closed report carries a friction: line (the run's friction), between close: and needs:.
 
 import { fileURLToPath } from 'node:url'
+import { resolve as resolvePath } from 'node:path'
 import {
   STATE_CONTRACT, resolvePlan, findItem, resultFromState, verify, notesAudit, provenance, collectDispatchMeta,
   dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt,
-  reviewWaveArgs, reseat, validateAgainst, next,
+  reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem,
 } from '../run-exec-lib.mjs'
 import { selectPostRunSteps, resolveDispatch } from '../run-planner-lib.mjs'
 
@@ -126,6 +139,13 @@ function firstError(ans) {
     if (e) return e
   }
   return null
+}
+
+/** waitWord(ans, accept) -> the first word of a saved wait answer's text, lowercased, when in accept; else null. */
+export function waitWord(ans, accept) {
+  const text = ans && typeof ans === 'object' && typeof ans.text === 'string' ? ans.text.trim() : ''
+  const word = text.split(/\s+/)[0].toLowerCase()
+  return word && accept.includes(word) ? word : null
 }
 
 function hasReviewPhase(schemaAns) {
@@ -266,6 +286,9 @@ function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnswered })
   const ctx = {
     io, runDir, doc, core, plan, state, executor, pr, runToken, justAnswered,
     actions: [],
+    files: [],
+    removeDirs: [],
+    gaps: [],
     pendingCount: 0,
     resultDirty: false,
     to: executor.kind === 'user-session' ? 'user' : executor.reportTo,
@@ -326,7 +349,16 @@ function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnswered })
       ctx.capacity.push(() => bump({ last: 'run_at_capacity' }))
       return PENDING
     }
-    if (err && err.code === 'run_paused') pr.paused = true
+    const paused = runPausedError(ans)
+    if (paused || (err && err.code === 'run_paused')) {
+      pr.paused = true
+      if (!pr.pausedSaved) {
+        // the first run_paused answer is kept verbatim for the report and the director, and reported once
+        pr.pausedSaved = true
+        ctx.files.push({ path: `${runDir}/paused.json`, text: JSON.stringify(ans) })
+        ctx.report('report-paused', 'paused', reportText(ctx, 'paused', { run: pr.run, paused: ans }))
+      }
+    }
     return ans
   }
   ctx.dispatch = (name, agent) => {
@@ -343,11 +375,33 @@ function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnswered })
     ctx.pendingCount -= 1 // a report blocks nothing after it
     return true
   }
-  ctx.wait = (name, forWhat, accept) => {
-    const path = ctx.file(name)
-    const ans = ctx.read(path)
-    if (ans !== undefined) return ans
-    return ctx.emit({ kind: 'wait', for: forWhat, accept, saveAs: path })
+  /**
+   * ask(name, accept) -> {word, text} (the saved answer's first word is in accept) or PENDING. Any other
+   * answer is asked again under `<name>.r<n>` with a reason: a human answer has no attempt cap.
+   */
+  ctx.ask = (name, accept) => {
+    for (;;) {
+      const r = pr.retries[name]
+      const path = ctx.file(r ? `${name}.r${r.n}` : name)
+      const ans = ctx.read(path)
+      if (ans === undefined) {
+        const action = { kind: 'wait', for: 'message', accept, saveAs: path }
+        if (r) action.reason = r.reason
+        return ctx.emit(action)
+      }
+      const word = waitWord(ans, accept)
+      if (word) return { word, text: String(ans.text).trim() }
+      pr.retries[name] = { n: (r ? r.n : 0) + 1, reason: `the answer must start with one of: ${accept.join(', ')}` }
+    }
+  }
+  ctx.prior = () => {
+    if (!pr.priorResult) return undefined
+    if (ctx.priorDoc === undefined) {
+      const v = readJsonFile(io, pr.priorResult, '--prior-result')
+      if (v === undefined) throw invalid(`step: --prior-result ${pr.priorResult} could not be read`)
+      ctx.priorDoc = v
+    }
+    return ctx.priorDoc
   }
   /** decide(name, kind, inputs) -> the checked output, PENDING, or BAD (the second bad answer). */
   ctx.decide = (name, kind, inputs) => {
@@ -477,7 +531,7 @@ function gatherItemReads(ctx) {
 /** Step 1: verify (git facts gathered here), then the red-proof judgement where a budget applies. */
 function stage1(ctx) {
   if (!ctx.pr.verify) {
-    const out = verify(ctx.doc, ctx.result, gatherGitFacts(ctx.doc, ctx.result, ctx.io))
+    const out = verify(ctx.doc, ctx.result, gatherGitFacts(ctx.doc, ctx.result, ctx.io), ctx.prior())
     ctx.pr.verify = out
     for (const it of out.items || []) {
       if (it.ok === false) ctx.stop(it.short, `verify: ${(it.findings || [])[0] || 'failed'}`)
@@ -529,9 +583,9 @@ function stageOwns(item, key) {
 /** Step 3: delegation-metadata (provenance lines) and session-tracking (closure lines judged). */
 function stage3(ctx) {
   const items = ctx.plan.items
+  const runView = ctx.pr.run && (ctx.pr.run.run || ctx.pr.run)
+  const openedAt = runView && typeof runView.openedAt === 'string' ? Date.parse(runView.openedAt) : NaN
   if (!ctx.pr.provenance) {
-    const runView = ctx.pr.run && (ctx.pr.run.run || ctx.pr.run)
-    const openedAt = runView && typeof runView.openedAt === 'string' ? Date.parse(runView.openedAt) : NaN
     const meta = collectDispatchMeta({
       io: ctx.io,
       roots: [`${ctx.io.homeDir()}/.claude/projects`],
@@ -540,6 +594,30 @@ function stage3(ctx) {
     })
     const method = ctx.state.method === 'B' || (ctx.doc.meta && ctx.doc.meta.method === 'B') ? 'B' : 'A'
     ctx.pr.provenance = provenance({ core: ctx.core, doc: ctx.doc, result: ctx.result, method, turns: ctx.state.turns, meta, warnings: [] })
+    // The layers above the seats: the executor's coordinator and the launching session (its folder is the part
+    // of a dispatch transcript before /subagents/). No transcript and no label: no line.
+    let sessionTranscript
+    for (const rec of Object.values(meta || {})) {
+      const t = rec && typeof rec.transcript === 'string' ? rec.transcript.split(String.fromCharCode(92)).join('/') : ''
+      const at = t.indexOf('/subagents/')
+      if (at !== -1) {
+        sessionTranscript = `${t.slice(0, at)}.jsonl`
+        break
+      }
+    }
+    const coordinator = ctx.executor.coordinatorLabel
+    if (coordinator !== undefined || sessionTranscript !== undefined) {
+      ctx.pr.layerMeters = layerMeters({
+        io: ctx.io, runId: ctx.doc.args.runId, coordinator, roots: [`${ctx.io.homeDir()}/.claude/projects`],
+        sessionTranscript, since: Number.isNaN(openedAt) ? undefined : openedAt, windowFlag: !Number.isNaN(openedAt), warnings: [],
+      })
+    }
+    const byShort = {}
+    for (const it of items) if (typeof ctx.pr.provenance[it.id] === 'string') byShort[it.short] = ctx.pr.provenance[it.id]
+    ctx.files.push({
+      path: `${ctx.runDir}/provenance.json`,
+      text: JSON.stringify({ items: byShort, ...(ctx.pr.layerMeters ? { layerMeters: ctx.pr.layerMeters } : {}) }),
+    })
   }
   const asked = items.filter((it) => {
     const schema = ctx.answer(`${it.short}/schema`)
@@ -579,7 +657,70 @@ function stage3(ctx) {
       if (upsertOrphanAware(ctx, `${it.short}/session-tracking-write`, op) === PENDING) waiting = true
     }
   }
+  if (ctx.pr.layerMeters) {
+    const line = ctx.pr.layerMeters
+    const runTag = ` run=${ctx.doc.args.runId}`
+    const edit = (body) => {
+      const lines = String(body || '').split('\n')
+      const at = lines.findIndex((l) => l.startsWith('layer-meters=') && (l.endsWith(runTag) || l.includes(`${runTag} `)))
+      if (at !== -1) lines[at] = line
+      else {
+        while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop()
+        lines.push(line)
+      }
+      return lines.join('\n')
+    }
+    if (!parentMerge(ctx, 'delegation-metadata', edit)) waiting = true
+  }
   return !waiting
+}
+
+/**
+ * The wave parent (meta.scopeId) when it is neither a run item nor the root, else null: the target of the
+ * run's token-less parent notes.
+ */
+function parentTarget(ctx) {
+  const id = ctx.doc.meta && ctx.doc.meta.scopeId
+  if (typeof id !== 'string' || !id) return null
+  const flat = id.replace(/-/g, '')
+  const same = (x) => typeof x === 'string' && x.replace(/-/g, '') === flat
+  if (ctx.plan.items.some((it) => same(it.id)) || same(ctx.plan.rootId)) return null
+  return { id, p: flat.slice(0, 8) }
+}
+
+/**
+ * parentMerge(ctx, key, edit) -> true when settled, false while a call is pending. Reads the parent's schema
+ * (token-less), skips a parent whose schema does not declare `key`, reads the note, and writes edit(body) whole
+ * under the version it read. Any error is a gap named in the closed report's needs.
+ */
+function parentMerge(ctx, key, edit) {
+  const t = parentTarget(ctx)
+  if (!t) return true
+  const gap = (code) => {
+    const text = `parent ${t.p} ${key} not updated (${code})`
+    if (!ctx.gaps.includes(text)) ctx.gaps.push(text)
+    return true
+  }
+  const schema = ctx.call(`parent-${t.p}/schema`, { tool: 'items_read', args: { select: 'schema', itemId: t.id } })
+  if (schema === PENDING) return false
+  const se = callError(schema)
+  if (se) return gap(se.code || 'failed')
+  const decl = schemaNote(schema, key)
+  if (!decl) return true
+  const cur = ctx.call(`parent-${t.p}/${key}-read`, { tool: 'notes_read', args: { select: 'get', itemId: t.id, key } })
+  if (cur === PENDING) return false
+  const ce = callError(cur)
+  if (ce && ce.code !== 'not_found') return gap(ce.code || 'failed')
+  const body = ce ? '' : String(dataOf(cur).body || '')
+  const next = edit(body)
+  if (next === body) return true
+  const version = ce ? 0 : dataOf(cur).version
+  const op = { op: 'upsert', itemId: t.id, key, role: decl.role || 'work', body: next }
+  if (Number.isInteger(version)) op.expectedVersion = version
+  const w = ctx.call(`parent-${t.p}/${key}-write`, { tool: 'notes_write', ops: [op] })
+  if (w === PENDING) return false
+  const we = firstError(w)
+  return we ? gap(we.code || 'failed') : true
 }
 
 /** An upsert under the run token; a note_owned_by_other with no ownerSeat is re-sent once token-less. */
@@ -615,8 +756,9 @@ function trackingBody(ctx, item, schema, judged) {
   ]
   if (judged.observations) out.push(`Observations: ${judged.observations}`)
   out.push('Follow-ups: see orchestrator-confirmation')
-  if (review && reviewKey) out.push(`${REVIEW_NOTE_RULE} ${reviewKey}; fix cycles are recorded in the item's amendments note or its planning note's Amendment A<n> sections`)
   out.push(...keptTrackingLines(callError(existing) ? '' : dataOf(existing).body))
+  // the Review line ends the body
+  if (review && reviewKey) out.push(`${REVIEW_NOTE_RULE} ${reviewKey}; fix cycles are recorded in the item's amendments note or its planning note's Amendment A<n> sections`)
   return out.join('\n')
 }
 
@@ -657,6 +799,15 @@ function stage4(ctx) {
       }
     })
     if (!ctx.pr.followUps) ctx.pr.followUps = advanceFollowUps(ans)
+    // A parent another run holds back, or a note it lacks, needs a person; unblocked and review-pending are by design.
+    const fu = ctx.pr.followUps
+    if (fu.seatBlocked.length > 0 || fu.gateBlocked.length > 0) {
+      const id8 = (x) => String(x).replace(/-/g, '').slice(0, 8)
+      const parts = []
+      if (fu.seatBlocked.length > 0) parts.push(`seat-blocked ${fu.seatBlocked.map(id8).join(',')}: another open run advances it`)
+      for (const id of fu.gateBlocked) parts.push(`gate-blocked ${id8(id)}: missing ${(fu.gateMissing[id] || []).join(',') || 'notes'}`)
+      ctx.report('report-follow-ups', 'decision', reportText(ctx, 'decision', { needs: parts.join('; ') }))
+    }
   }
   const upd = ctx.call('phase-post-run', updatePhaseOps(ctx, 'post-run'))
   if (upd === PENDING) return false
@@ -681,6 +832,28 @@ function stage5Entry(ctx) {
       for (const h of hits) ctx.stop(h.short, 'route-unowned judgement invalid twice')
       ctx.pr.routes = []
     } else ctx.pr.routes = out.routes
+  }
+  // Applying a route stays a human step: an amendment route, or a follow-up item that does not exist, waits.
+  const routes = ctx.pr.routes || []
+  if (routes.length > 0) {
+    const missing = []
+    for (const r of routes) {
+      const m = /^follow-up:(\S+)$/.exec(r.owner)
+      if (!m) continue
+      const safe = m[1].replace(/[^A-Za-z0-9-]/g, '_')
+      const got = ctx.call(`route-${safe}`, runTokenCall(ctx, { tool: 'items_read', args: { select: 'get', itemId: m[1] } }))
+      if (got === PENDING) return false
+      if (firstError(got)) missing.push(r)
+    }
+    const needed = routes.filter((r) => r.owner.startsWith('amendment:') || missing.includes(r))
+    if (needed.length > 0) {
+      ctx.report('report-routes', 'decision', reportText(ctx, 'decision', {
+        needs: 'apply the routes, then answer routed', routes: routes.map((r) => ({ file: r.file, owner: r.owner })),
+      }))
+      const w = ctx.ask('routes-wait', ['routed', 'stop'])
+      if (w === PENDING) return false
+      if (w.word === 'stop') for (const h of hits) if (needed.some((r) => r.file === h.file)) ctx.stop(h.short, 'route-unowned stopped by ruling')
+    }
   }
   const upd = ctx.call('phase-review', updatePhaseOps(ctx, 'review'))
   if (upd === PENDING) return false
@@ -824,7 +997,7 @@ function reviewItem(ctx, item, reviewWave) {
     } else {
       const label = k === 0 ? `reviewer:${s}` : `reviewer-a${k}:${s}`
       if (!assignedOk(ctx, item, ctx.call(`${s}/assign-${lane}-${k}`, assignCall(ctx, item, lane), { kind: 'assign' }))) return it.status === 'stopped'
-      let prompt = reviewPrompt(ctx.core, ctx.doc, s, ctx.result)
+      let prompt = reviewPrompt(ctx.core, ctx.doc, s, ctx.result, ctx.prior())
       if (k > 0) {
         const prev = (it.reviewedShas && it.reviewedShas[k - 1]) || ctx.plan.baseSha
         prompt += `\nRE-REVIEW A${k}: judge only git diff ${prev}..HEAD of the owned files against blocking findings ${(it.blocking || []).join(', ')}.`
@@ -872,19 +1045,35 @@ function reviewItem(ctx, item, reviewWave) {
       return true
     }
     it.blocking = outcome.blocking
+    // The ruling replaces the judged class when onFail is stop: mechanical [implementer|test-author], ruling-needed or stop.
+    let cls = outcome.class
+    let fixBase = outcome.fixSeat || 'implementer'
     if (onFail === 'stop') {
-      ctx.report(`${s}/report-fail-${k}`, 'decision', reportText(ctx, 'decision', { needs: `rule the review fail class of ${s} (cycle A${k + 1})` }))
-      const ruling = ctx.wait(`${s}/ruling-${k}`, 'message', ['ruling'])
+      ctx.report(`${s}/report-fail-${k}`, 'decision', reportText(ctx, 'decision', { needs: `rule the review fail class of ${s} (cycle A${k + 1}): mechanical [seat], ruling-needed or stop` }))
+      const ruling = ctx.ask(`${s}/ruling-${k}`, ['mechanical', 'ruling-needed', 'stop'])
       if (ruling === PENDING) return false
+      if (ruling.word === 'stop') {
+        ctx.stop(s, 'review fail stopped by ruling')
+        return true
+      }
+      cls = ruling.word
+      const seatWord = ruling.text.split(/\s+/)[1]
+      fixBase = ['implementer', 'test-author'].includes(String(seatWord).toLowerCase()) ? String(seatWord).toLowerCase() : 'implementer'
     }
     const n = k + 1
-    if (outcome.class === 'mechanical') {
-      if (!fixSeat(ctx, item, outcome.fixSeat || 'implementer', n, 'review', outcome.blocking)) return it.status === 'stopped'
+    if (cls === 'mechanical') {
+      if (!fixSeat(ctx, item, fixBase, n, 'review', outcome.blocking)) return it.status === 'stopped'
     } else {
       const bases = ['planner', 'implementer', 'test-author'].filter((b) => item.stages.some((x) => x.seat === b))
       if (!bases.includes('planner')) {
-        ctx.stop(s, 'ruling-needed fix cycle with no planner stage')
-        return true
+        // No planner seat to render the amendment: the ruling is written by a person, then the fix seats run.
+        ctx.report(`${s}/report-ruling-${k}`, 'decision', reportText(ctx, 'decision', { needs: `write amendment A${n} of ${s} (no planner stage), then answer amended` }))
+        const amended = ctx.ask(`${s}/amended-${k}`, ['amended', 'stop'])
+        if (amended === PENDING) return false
+        if (amended.word === 'stop') {
+          ctx.stop(s, 'ruling-needed fix cycle stopped by ruling')
+          return true
+        }
       }
       for (const b of bases) if (!fixSeat(ctx, item, b, n, 'review', undefined)) return it.status === 'stopped'
       const v = (ctx.pr.verify.items || []).find((x) => x.short === s) || {}
@@ -947,7 +1136,7 @@ function stage5(ctx) {
     wave = ctx.read(path)
     if (wave === undefined) {
       if (active.length === 0) return true
-      const args = reviewWaveArgs(ctx.core, ctx.doc, snapshot, ctx.result, active.map((i) => i.short))
+      const args = reviewWaveArgs(ctx.core, ctx.doc, snapshot, ctx.result, active.map((i) => i.short), ctx.prior())
       for (const it of active) recordReviewedSha(ctx, it, 0)
       ctx.emit({ kind: 'workflow', name: 'task-orchestrator:review-wave', args, saveAs: path })
       return false
@@ -967,7 +1156,7 @@ function stage6(ctx) {
     st.status === 'stopped' && /awaiting_decision/.test(String(st.reason || '')) && !(typeof st.decisionId === 'string' && st.decisionId)))
   if (unraised.length === 0) return true
   ctx.report('report-unraised', 'decision', reportText(ctx, 'decision', { needs: `raise the decision for ${unraised.map((i) => i.short).join(', ')}` }))
-  return ctx.wait('unraised-ruling', 'message', ['ruled']) !== PENDING
+  return ctx.ask('unraised-ruling', ['ruled']) !== PENDING
 }
 
 function changedFiles(ctx, range) {
@@ -1009,13 +1198,15 @@ function projectSteps(ctx, when, files, tag) {
 }
 
 /**
- * The close, once more after a re-sweep on invalid_run_state. Any other refusal leaves the run open:
- * a decision report and a wait for `retry`, then the close is sent again under the next attempt's
- * names. -> the successful close answer, or PENDING.
+ * The close, once more after a re-sweep on invalid_run_state. run_closed means the run was closed elsewhere.
+ * Any other refusal leaves the run open: a decision report and a wait for `retry` or `abandon`; retry sends the
+ * close again under the next attempt's names, abandon ends the sequence with the close left to a person.
+ * -> {close}, {close, elsewhere: true}, {abandoned: true}, or PENDING.
  */
 function closeRun(ctx) {
   const c = runOps(ctx.core, ctx.doc, { phase: 'close', result: ctx.result })
   const send = (name) => ctx.call(name, runTokenCall(ctx, { tool: c.tool, ops: c.ops }))
+  const run8 = ctx.plan.serverRunId.slice(0, 8)
   for (let a = 0; ; a += 1) {
     const tag = a === 0 ? '' : `-${a}`
     let close = send(`close${tag}`)
@@ -1027,10 +1218,17 @@ function closeRun(ctx) {
       if (close === PENDING) return PENDING
       e = firstError(close)
     }
-    if (!e) return close
-    const needs = `the close of run ${ctx.plan.serverRunId.slice(0, 8)} was refused ${e.code || 'failed'}; clear the cause, then answer retry`
+    if (e && e.code === 'run_closed') return { close, elsewhere: true }
+    if (!e) return { close }
+    const needs = `the close of run ${run8} was refused ${e.code || 'failed'}; clear the cause, then answer retry, or abandon`
     ctx.report(`report-close-failed${tag}`, 'decision', reportText(ctx, 'decision', { needs }))
-    if (ctx.wait(`close-retry${tag}`, 'message', ['retry']) === PENDING) return PENDING
+    const w = ctx.ask(`close-retry${tag}`, ['retry', 'abandon'])
+    if (w === PENDING) return PENDING
+    if (w.word === 'abandon') {
+      const text = reportText(ctx, 'decision', { needs: `close run ${run8} by hand` })
+      ctx.report(`report-close-abandoned${tag}`, 'decision', text)
+      return { abandoned: true, text }
+    }
   }
 }
 
@@ -1040,8 +1238,15 @@ function stage7(ctx) {
     if (!sweepSeats(ctx, '-close')) return false
     if (!projectSteps(ctx, 'post-run', changedFiles(ctx, `${ctx.plan.baseSha}..HEAD`), 'post-run')) return false
   }
-  const close = closeRun(ctx)
-  if (close === PENDING) return false
+  const closed = closeRun(ctx)
+  if (closed === PENDING) return false
+  if (closed.abandoned) {
+    // the run stays open and the phase unchanged; the sequence ends with the close left to a person
+    ctx.pr.closedReport = closed.text
+    return true
+  }
+  const close = closed.elsewhere ? { reason: 'closed elsewhere' } : closed.close
+  if (closed.elsewhere) ctx.gaps.unshift(`run ${ctx.plan.serverRunId.slice(0, 8)} was closed elsewhere`)
   ctx.state.phase = 'closed'
   // Recovery snapshots of items whose seats committed are deleted (git reads here, deletes as actions).
   for (const item of ctx.plan.items) {
@@ -1053,9 +1258,28 @@ function stage7(ctx) {
       if (ctx.read(path) === undefined) ctx.emit({ kind: 'git', argv: ['-C', item.worktree, 'update-ref', '-d', ref], saveAs: path })
     })
   }
-  const text = reportText(ctx, 'closed', { close })
+  // The run's friction joins the parent's session-tracking Friction line, per run, so an earlier run's stays.
+  const friction = String(ctx.pr.runFriction || '').replace(/\s+/g, ' ').trim()
+  if (friction && !/^none$/i.test(friction)) {
+    const run8 = ctx.plan.serverRunId.slice(0, 8)
+    const edit = (body) => {
+      const lines = String(body || '').split('\n')
+      const at = lines.findIndex((l) => l.startsWith('Friction:'))
+      const entry = `run ${run8}: ${friction}`
+      if (at === -1) {
+        while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop()
+        lines.push(`Friction: ${entry}`)
+      } else if (lines[at].includes(`run ${run8}`)) return body
+      else if (/^Friction:\s*none\s*$/i.test(lines[at])) lines[at] = `Friction: ${entry}`
+      else lines[at] = `${lines[at]}; ${entry}`
+      return lines.join('\n')
+    }
+    if (!parentMerge(ctx, 'session-tracking', edit)) return false
+  }
+  const text = reportText(ctx, 'closed', { close, friction: ctx.pr.runFriction, needs: ctx.gaps.join('; ') })
   ctx.report('report-closed', 'closed', text)
   ctx.pr.closedReport = text
+  ctx.removeDirs.push(`${ctx.runDir}/tokens`)
   return true
 }
 
@@ -1101,9 +1325,14 @@ function featureClosure(ctx) {
     const adv = ctx.call(`feature-${p}/start`, { tool: 'advance', ops: [{ op: 'transition', itemId: parentId, trigger: 'start' }] })
     if (adv === PENDING) return false
   }
+  // The parent's own schema names its reviewer seat's agent, model and effort.
+  const parentSchema = ctx.call(`feature-${p}/schema`, { tool: 'items_read', args: { select: 'schema', itemId: parentId } })
+  if (parentSchema === PENDING) return false
+  const d = resolveDispatch(callError(parentSchema) ? {} : dataOf(parentSchema), 'reviewer', 'review', {})
   const review = ctx.dispatch(`feature-${p}/review`, {
-    subagent_type: 'task-orchestrator:reviewer',
-    ...resolveDispatch({}, 'reviewer', 'review', {}),
+    subagent_type: d.agent || 'task-orchestrator:reviewer',
+    model: d.model,
+    effort: d.effort,
     description: `reviewer:${p}`,
     prompt: `SEAT: reviewer for the feature ${parentId} (${p}). Fill its review-phase notes over the merged range of its children's owned files; write feature-level findings only.`,
   })
@@ -1116,7 +1345,12 @@ function featureClosure(ctx) {
   }
   const findings = [...outcome.blocking, ...outcome.observations]
   const disp = ctx.decide(`feature-${p}/dispositions`, 'dispositions', { short: p, findings, blocking: outcome.blocking })
-  if (disp === PENDING || disp === BAD) return disp !== PENDING
+  if (disp === PENDING) return false
+  if (disp === BAD) {
+    // the parent is not completed without its dispositions
+    ctx.report(`feature-${p}/report-dispositions`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `feature dispositions of ${p} invalid twice` }))
+    return true
+  }
   const w = writeConfirmation(ctx, `feature-${p}/confirmation`, parentId, 'review', disp, false)
   if (w === PENDING) return false
   const we = firstError(w)
@@ -1142,6 +1376,7 @@ export function validateExecutor(x) {
   if (typeof x.reissue !== 'boolean') return 'reissue must be a boolean'
   if (typeof x.reportTo !== 'string' || !x.reportTo) return 'reportTo must be a non-empty string'
   if (!Array.isArray(x.skills)) return 'skills must be an array'
+  if (x.coordinatorLabel !== undefined && (typeof x.coordinatorLabel !== 'string' || !x.coordinatorLabel)) return 'coordinatorLabel must be a non-empty string when present'
   return null
 }
 
@@ -1212,6 +1447,16 @@ export function step(argv, io) {
   const pr = st.postRun
   pr.failed = pr.failed || {}
   pr.retries = pr.retries || {}
+  const priorFlag = flagValue(argv, '--prior-result')
+  if (priorFlag !== undefined) {
+    const abs = normDir(resolvePath(priorFlag))
+    if (pr.priorResult && pr.priorResult !== abs) throw invalid(`step: --prior-result ${abs} differs from the stored ${pr.priorResult}`)
+    const prior = readJsonFile(io, abs, '--prior-result')
+    if (prior === undefined) throw invalid(`step: --prior-result ${priorFlag} could not be read`)
+    const problem = priorResultProblem(prior, priorFlag)
+    if (problem) throw invalid(`step: ${problem}`)
+    pr.priorResult = abs
+  }
 
   // Closed: only a merged or closure event re-enters (Steps 7a and 7b).
   let event = null
@@ -1259,7 +1504,7 @@ export function step(argv, io) {
 
   if (reEmit) {
     st.postRun.pending = reEmit
-    return { out: { contract: STEP_CONTRACT, actions: reEmit }, state: st, result: null }
+    return { out: { contract: STEP_CONTRACT, actions: reEmit }, state: st, result: null, files: [], removeDirs: [] }
   }
 
   // Load or build result.json.
@@ -1273,7 +1518,7 @@ export function step(argv, io) {
         pr.seq += 1
         const actions = [{ id: `${pr.seq}.0`, ...action }]
         pr.pending = actions
-        return { out: { contract: STEP_CONTRACT, actions }, state: st, result: null }
+        return { out: { contract: STEP_CONTRACT, actions }, state: st, result: null, files: [], removeDirs: [] }
       }
       result = resultFromNotification(io, n)
       if (!result) throw invalid('step: notification.json carries no implement-wave/result-v1')
@@ -1373,7 +1618,8 @@ export function step(argv, io) {
   actions = actions.map((a, i) => ({ id: `${pr.seq}.${i}`, ...a }))
   // After a done the executor reports no results: nothing stays pending.
   pr.pending = actions.some((a) => a.kind === 'done') ? [] : actions
-  return { out: { contract: STEP_CONTRACT, actions }, state: st, result: writes.result || ctx.resultDirty ? ctx.result : null }
+  const removeDirs = finished && !event && st.phase === 'closed' ? ctx.removeDirs : []
+  return { out: { contract: STEP_CONTRACT, actions }, state: st, result: writes.result || ctx.resultDirty ? ctx.result : null, files: ctx.files, removeDirs }
 }
 
 /** execStep(argv, io): the `step` subcommand. Writes state.json (and result.json) only on exit 0. */
@@ -1390,7 +1636,10 @@ export function execStep(argv, io) {
   }
   const runDir = normDir(flagValue(argv, '--run'))
   if (r.result) io.writeFile(`${runDir}/result.json`, JSON.stringify(r.result))
+  for (const f of r.files || []) io.writeFile(f.path, f.text)
   io.writeFile(`${runDir}/state.json`, JSON.stringify(r.state))
+  // tokens/ goes only after the state that records the close is on disk
+  for (const d of r.removeDirs || []) io.removeDir(d)
   io.writeOut(JSON.stringify(r.out))
   io.exit(0)
 }
