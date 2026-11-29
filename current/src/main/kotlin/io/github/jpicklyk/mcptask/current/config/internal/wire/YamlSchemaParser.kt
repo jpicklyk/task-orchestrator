@@ -347,7 +347,16 @@ internal object YamlSchemaParser {
         val traitDescriptors = parseTraitDescriptors(root, warnings)
         val traitBuilds = parseTraitBuilds(root, warnings)
         val orchestrator =
-            if (root.containsKey("orchestrator")) parseOrchestratorBinding(root["orchestrator"], "orchestrator", ptr("orchestrator"), warnings) else null
+            if (root.containsKey("orchestrator")) {
+                parseOrchestratorBinding(
+                    root["orchestrator"],
+                    "orchestrator",
+                    ptr("orchestrator"),
+                    warnings,
+                )
+            } else {
+                null
+            }
         val traitOrchestrator = parseTraitOrchestrator(root, warnings)
         val parsedNoteLimitsMode = parseNoteLimitsMode(root, warnings)
         val noteLimitsMode = if (root.containsKey("note_limits")) parsedNoteLimitsMode else null
