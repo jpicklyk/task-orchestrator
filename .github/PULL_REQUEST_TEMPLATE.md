@@ -18,4 +18,4 @@ Brief description of what this PR does and why.
 - [ ] Commit messages follow conventional commit format
 - [ ] Database migrations (if any) handle SQLite table recreation correctly
 - [ ] API reference updated (if tool behavior changed)
-- [ ] CHANGELOG.md updated
+- [ ] Changelog fragment added under `changelog.d/` (see its README), or the change is not user-visible
