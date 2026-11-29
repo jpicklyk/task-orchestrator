@@ -955,7 +955,7 @@ test('FC1 (A1 1): a close refused with an error other than invalid_run_state kee
     assert.ok(batch.some((a) => a.kind === 'report' && a.event === 'decision'), code + ': a decision report is sent: ' + kindsOf(batch))
     let wait = batch[batch.length - 1]
     assert.equal(wait.kind, 'wait', code + ': the batch ends in the wait')
-    assert.deepEqual(wait.accept, ['retry'])
+    assert.deepEqual(wait.accept, ['retry','abandon'])
     assert.ok(norm(wait.saveAs).startsWith(root + '/') && norm(wait.saveAs).endsWith('/step/close-retry.json'), wait.saveAs)
     assert.ok(!batch.some((a) => a.kind === 'done' || (a.kind === 'report' && a.event === 'closed')), code + ': no done and no closed report after a refused close')
 
@@ -975,7 +975,7 @@ test('FC1 (A1 1): a close refused with an error other than invalid_run_state kee
     wait = batch[batch.length - 1]
     assert.equal(wait.kind, 'wait', code + ': second refusal waits again')
     assert.match(norm(wait.saveAs), /\/step\/close-retry-[0-9]+\.json$/)
-    assert.deepEqual(wait.accept, ['retry'])
+    assert.deepEqual(wait.accept, ['retry','abandon'])
     assert.ok(batch.some((a) => a.kind === 'report' && a.event === 'decision'))
     assert.equal(ex.readState().phase, phaseAtClose)
 
