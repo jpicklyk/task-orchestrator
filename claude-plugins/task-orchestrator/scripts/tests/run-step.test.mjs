@@ -613,6 +613,61 @@ test('S6 (AC4): an item failing verify, an item with a missing audited note, and
   }
 })
 
+// 6d985ea8: a review-handoff run whose item has a State matrix live-owed cell and no Live-owed line. Rule live-checks:
+// the first fill of session-tracking writes the line from the matrix, and an open entry holds the item in work. The
+// run stays open for a person to run or defer the entry; once it is deferred the item is advanced into review and
+// reaches the handoff, and the closed report's needs names what is still owed.
+const HANDOFF_LIVE_OWED = (b) => {
+  ORCH_OWNS_TRACKING(b)
+  b.meta.review = { mode: 'handoff', skill: 'implement', step: 'wave.md Step 5', onFail: 'stop' }
+}
+const MATRIX = '## State matrix\n| row | terminal | headless |\n| fresh session | live-owed: claude -p probe after the cache refresh | n/a: none |'
+const deferredOnReread = (a) => {
+  if (!isTool(a, 'notes_read') || (a.args || {}).key !== 'session-tracking' || !/session-tracking-live/.test(String(a.saveAs))) return null
+  return { ok: true, data: { key: 'session-tracking', role: 'work', version: 2, body: 'Outcome: x\n**Live-owed**: claude -p probe after the cache refresh deferred: cccccccc' } }
+}
+const answerLiveOwed = (word) => (a) => (/live-owed-wait/.test(String(a.saveAs)) ? word : undefined)
+
+test('6d985ea8: a matrix live-owed cell is written as the Live-owed line, the run waits instead of closing, and the deferred item reaches the review handoff', () => {
+  const ex = runToDone({
+    mutatePlan: HANDOFF_LIVE_OWED, reviewItems: ['bbbbbbbb'],
+    bodies: { 'bbbbbbbb:specification': MATRIX }, fault: deferredOnReread, waitText: answerLiveOwed('resolved'),
+  })
+  const write = ex.all.find((a) => isTool(a, 'notes_write') && opsOf(a).some((o) => o.itemId === B && o.key === 'session-tracking'))
+  assert.ok(write, 'step writes the session-tracking of bbbbbbbb')
+  assert.match(opOf(write, 'upsert').body, /^\*\*Live-owed\*\*: claude -p probe after the cache refresh$/m, 'the line is written from the matrix cell')
+  const need = ex.reports.find((r) => r.event === 'decision' && /live-owed bbbbbbbb/.test(r.text))
+  assert.ok(need, 'a decision report names the held item: ' + JSON.stringify(ex.reports.map((r) => r.text)))
+  const wait = ex.all.findIndex((a) => a.kind === 'wait' && /live-owed-wait/.test(String(a.saveAs)))
+  assert.ok(wait >= 0, 'the run waits on the held item')
+  const close = ex.all.findIndex((a) => hasOp(a, 'runs_write', 'close'))
+  assert.ok(wait < close, 'the wait comes before the close')
+  const advances = ex.all.filter((a) => isTool(a, 'advance'))
+  assert.deepEqual(transitionsOf(advances[0]).map((t) => t.itemId), [A], 'the first advance leaves the held item out')
+  const later = advances.slice(1).flatMap(transitionsOf)
+  assert.deepEqual(later.map((t) => [t.itemId, t.trigger]), [[B, 'start']], 'the deferred item is advanced into review after the wait')
+  assert.ok(ex.all.indexOf(advances[1]) > wait)
+  const handoff = ex.all.find((a) => a.kind === 'decide' && ex.kindOf(a) === 'project-step' && (a.inputs || {}).step === 'wave.md Step 5')
+  assert.ok(handoff, 'the review handoff is reached')
+  assert.deepEqual(handoff.inputs.items, ['bbbbbbbb'])
+  assert.ok(ex.all.indexOf(handoff) < close, 'the handoff runs with the run open')
+})
+
+test('6d985ea8: answered hold, the item stays out of review and the closed report needs names it and the open decision', () => {
+  const ex = runToDone({
+    mutatePlan: HANDOFF_LIVE_OWED, reviewItems: ['bbbbbbbb'],
+    bodies: { 'bbbbbbbb:specification': MATRIX }, waitText: answerLiveOwed('hold'),
+    fault: (a) => (hasOp(a, 'runs_write', 'close') ? { ok: true, data: { results: [{ ok: true, snapshot: { reason: 'completed', openDecisions: 1 } }] } } : null),
+  })
+  assert.equal(ex.all.filter((a) => isTool(a, 'advance')).flatMap(transitionsOf).filter((t) => t.itemId === B).length, 0, 'no advance of the held item')
+  const closed = ex.reports.find((r) => r.event === 'closed')
+  assert.ok(closed)
+  const needs = closed.text.split('\n').find((l) => l.startsWith('needs:'))
+  assert.notEqual(needs, 'needs: nothing')
+  assert.match(needs, /answer the 1 open decision of run 8f14e45f/)
+  assert.match(needs, /held bbbbbbbb live-owed/)
+})
+
 // Decide kinds (T9). Each has a good output, a bad one that is re-asked with a reason once, and a second bad one that ends it.
 const DECIDE_SETUPS = {
   'closure-lines': { opts: { mutatePlan: ORCH_OWNS_TRACKING }, bad: { items: [{ short: 'aaaaaaaa', deviations: 'none', friction: 'none' }] } },

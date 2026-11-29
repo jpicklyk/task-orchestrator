@@ -172,6 +172,18 @@ export function liveOwedOpen(trackingBody, specBodies) {
   return false
 }
 
+/** The text of each `live-owed:` cell of a spec note's State matrix, in order (the cell ends at `|` or a line break). */
+export function matrixLiveOwed(specBodies) {
+  const out = []
+  for (const body of specBodies) {
+    const text = String(body || '')
+    const at = text.search(/State matrix/i)
+    if (at === -1) continue
+    for (const m of text.slice(at).matchAll(/\blive-owed:([^|\n]*)/gi)) out.push(m[1].trim() || 'live-owed cell')
+  }
+  return out
+}
+
 /** The lines of a session-tracking body step keeps: `run-wave:` and `**Live-owed**:` with continuations. */
 function keptTrackingLines(body) {
   const out = []
@@ -656,7 +668,10 @@ function stage3(ctx) {
     const judged = lines && lines.items.find((x) => x.short === it.short)
     if (st && judged && !stageOwns(it, 'session-tracking')) {
       const op = { op: 'upsert', itemId: it.id, key: 'session-tracking', role: st.role || 'work', body: trackingBody(ctx, it, schema, judged) }
-      if (upsertOrphanAware(ctx, `${it.short}/session-tracking-write`, op) === PENDING) waiting = true
+      const ans = upsertOrphanAware(ctx, `${it.short}/session-tracking-write`, op)
+      if (ans === PENDING) waiting = true
+      // Step 4 judges the hold on the body written here, not on the read taken before it
+      else if (ans !== BAD && !firstError(ans)) (ctx.pr.trackingWritten = ctx.pr.trackingWritten || {})[it.short] = op.body
     }
   }
   if (ctx.pr.layerMeters) {
@@ -758,59 +773,130 @@ function trackingBody(ctx, item, schema, judged) {
   ]
   if (judged.observations) out.push(`Observations: ${judged.observations}`)
   out.push('Follow-ups: see orchestrator-confirmation')
-  out.push(...keptTrackingLines(callError(existing) ? '' : dataOf(existing).body))
+  const kept = keptTrackingLines(callError(existing) ? '' : dataOf(existing).body)
+  // rule live-checks: the first fill writes the **Live-owed** line from the spec note's matrix
+  if (!kept.some((l) => /^\*\*Live-owed\*\*:/.test(l))) {
+    const cells = matrixLiveOwed(specBodiesOf(ctx, item))
+    if (cells.length > 0) out.push(`**Live-owed**: ${cells.join('; ')}`)
+  }
+  out.push(...kept)
   // the Review line ends the body
   if (review && reviewKey) out.push(`${REVIEW_NOTE_RULE} ${reviewKey}; fix cycles are recorded in the item's amendments note or its planning note's Amendment A<n> sections`)
   return out.join('\n')
 }
 
-/** Step 4: the live-owed hold, one batched advance, the follow-ups, the post-run phase. */
+function specBodiesOf(ctx, item) {
+  return ['task-scope', 'diagnosis', 'specification'].map((k) => {
+    const ans = ctx.answer(`${item.short}/spec-${k}`)
+    return callError(ans) ? '' : dataOf(ans).body
+  })
+}
+
+function advanceOpOf(ctx, item) {
+  const schema = ctx.answer(`${item.short}/schema`)
+  return { op: 'transition', itemId: item.id, trigger: hasReviewPhase(schema) ? 'start' : 'complete' }
+}
+
+/** One advance call named `name` over `ops`, its per-element outcome and follow-ups. -> true when settled. */
+function sendAdvance(ctx, name, ops) {
+  if (ops.length === 0) return true
+  const ans = ctx.call(name, runTokenCall(ctx, { tool: 'advance', ops }))
+  if (ans === PENDING) return false
+  const top = callError(ans)
+  const els = elementsOf(ans)
+  ops.forEach((op, i) => {
+    const item = ctx.plan.items.find((x) => x.id === op.itemId)
+    const e = top || elementError(els.find((el) => el && el.index === i) || els[i])
+    if (e) ctx.stop(item.short, `advance ${e.code}`)
+    else {
+      ctx.item(item.short).status = op.trigger === 'start' ? 'reviewing' : 'advanced'
+      if (op.trigger === 'start') ctx.item(item.short).inReview = true
+    }
+  })
+  const followUps = ctx.pr.followUps || (ctx.pr.followUps = {})
+  if (!followUps[name]) followUps[name] = advanceFollowUps(ans)
+  // A parent another run holds back, or a note it lacks, needs a person; unblocked and review-pending are by design.
+  const fu = followUps[name]
+  if (fu.seatBlocked.length > 0 || fu.gateBlocked.length > 0) {
+    const id8 = (x) => String(x).replace(/-/g, '').slice(0, 8)
+    const parts = []
+    if (fu.seatBlocked.length > 0) parts.push(`seat-blocked ${fu.seatBlocked.map(id8).join(',')}: another open run advances it`)
+    for (const id of fu.gateBlocked) parts.push(`gate-blocked ${id8(id)}: missing ${(fu.gateMissing[id] || []).join(',') || 'notes'}`)
+    ctx.report(name === 'advance' ? 'report-follow-ups' : `report-follow-ups-${name}`, 'decision', reportText(ctx, 'decision', { needs: parts.join('; ') }))
+  }
+  return true
+}
+
+/**
+ * The held items wait for a person with the run open: a decision report, then `resolved` (each held item's
+ * session-tracking is read again, and an item with no open entry left is advanced, so it reaches the review)
+ * or `hold` (they stay in work, unreviewed). Round r's names carry `-r` after the first. -> true when settled.
+ */
+function liveOwedWait(ctx) {
+  const lw = ctx.pr.liveOwed
+  if (!lw || lw.hold) return true
+  for (;;) {
+    const tag = lw.round === 0 ? '' : `-${lw.round}`
+    if (lw.ops[lw.round]) {
+      if (!sendAdvance(ctx, `advance-live-owed${tag}`, lw.ops[lw.round])) return false
+      lw.round += 1
+      continue
+    }
+    const held = ctx.plan.items.filter((it) => ctx.item(it.short).status === 'held' && ctx.item(it.short).reason === 'live-owed')
+    if (held.length === 0) return true
+    const shorts = held.map((it) => it.short).join(',')
+    ctx.report(`report-live-owed${tag}`, 'decision', reportText(ctx, 'decision', {
+      needs: `live-owed ${shorts}: run or defer each open entry on its session-tracking Live-owed line, then answer resolved, or hold to leave it in work unreviewed`,
+    }))
+    const w = ctx.ask(`live-owed-wait${tag}`, ['hold', 'resolved'])
+    if (w === PENDING) return false
+    if (w.word === 'hold') {
+      lw.hold = true
+      return true
+    }
+    const bodies = []
+    let pending = false
+    for (const item of held) {
+      const ans = ctx.call(`${item.short}/session-tracking-live${lw.round + 1}`, runTokenCall(ctx, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: 'session-tracking' } }))
+      if (ans === PENDING) pending = true
+      else bodies.push([item, callError(ans) ? '' : dataOf(ans).body])
+    }
+    if (pending) return false
+    const ops = []
+    for (const [item, body] of bodies) {
+      if (liveOwedOpen(body, specBodiesOf(ctx, item))) continue
+      ctx.item(item.short).status = 'active'
+      ctx.item(item.short).reason = ''
+      ops.push(advanceOpOf(ctx, item))
+    }
+    // an empty round still moves on, to the next report and wait
+    lw.ops[lw.round] = ops.length > 0 ? ops : []
+    if (ops.length === 0) lw.round += 1
+  }
+}
+
+/** Step 4: the live-owed hold, one batched advance, the follow-ups, the held items' wait, the post-run phase. */
 function stage4(ctx) {
   if (!ctx.pr.advanceOps) {
     const ops = []
     for (const item of ctx.plan.items) {
       if (!ctx.live(item.short)) continue
-      const body = (name) => {
-        const ans = ctx.answer(`${item.short}/${name}`)
-        return callError(ans) ? '' : dataOf(ans).body
-      }
-      if (liveOwedOpen(body('session-tracking'), ['task-scope', 'diagnosis', 'specification'].map((k) => body(`spec-${k}`)))) {
+      const written = ctx.pr.trackingWritten && ctx.pr.trackingWritten[item.short]
+      const read = ctx.answer(`${item.short}/session-tracking`)
+      const tracking = typeof written === 'string' ? written : callError(read) ? '' : dataOf(read).body
+      if (liveOwedOpen(tracking, specBodiesOf(ctx, item))) {
         const it = ctx.item(item.short)
         it.status = 'held'
         it.reason = 'live-owed'
         continue
       }
-      const schema = ctx.answer(`${item.short}/schema`)
-      ops.push({ op: 'transition', itemId: item.id, trigger: hasReviewPhase(schema) ? 'start' : 'complete' })
+      ops.push(advanceOpOf(ctx, item))
     }
     ctx.pr.advanceOps = ops
+    if (ctx.plan.items.some((it) => ctx.item(it.short).status === 'held')) ctx.pr.liveOwed = { round: 0, ops: {} }
   }
-  const ops = ctx.pr.advanceOps
-  if (ops.length > 0) {
-    const ans = ctx.call('advance', runTokenCall(ctx, { tool: 'advance', ops }))
-    if (ans === PENDING) return false
-    const top = callError(ans)
-    const els = elementsOf(ans)
-    ops.forEach((op, i) => {
-      const item = ctx.plan.items.find((x) => x.id === op.itemId)
-      const e = top || elementError(els.find((el) => el && el.index === i) || els[i])
-      if (e) ctx.stop(item.short, `advance ${e.code}`)
-      else {
-        ctx.item(item.short).status = op.trigger === 'start' ? 'reviewing' : 'advanced'
-        if (op.trigger === 'start') ctx.item(item.short).inReview = true
-      }
-    })
-    if (!ctx.pr.followUps) ctx.pr.followUps = advanceFollowUps(ans)
-    // A parent another run holds back, or a note it lacks, needs a person; unblocked and review-pending are by design.
-    const fu = ctx.pr.followUps
-    if (fu.seatBlocked.length > 0 || fu.gateBlocked.length > 0) {
-      const id8 = (x) => String(x).replace(/-/g, '').slice(0, 8)
-      const parts = []
-      if (fu.seatBlocked.length > 0) parts.push(`seat-blocked ${fu.seatBlocked.map(id8).join(',')}: another open run advances it`)
-      for (const id of fu.gateBlocked) parts.push(`gate-blocked ${id8(id)}: missing ${(fu.gateMissing[id] || []).join(',') || 'notes'}`)
-      ctx.report('report-follow-ups', 'decision', reportText(ctx, 'decision', { needs: parts.join('; ') }))
-    }
-  }
+  if (!sendAdvance(ctx, 'advance', ctx.pr.advanceOps)) return false
+  if (!liveOwedWait(ctx)) return false
   const upd = ctx.call('phase-post-run', updatePhaseOps(ctx, 'post-run'))
   if (upd === PENDING) return false
   ctx.state.phase = 'post-run'
@@ -1234,6 +1320,18 @@ function closeRun(ctx) {
   }
 }
 
+/** The closed report's needs: the decisions the close snapshot counts open, the items still held, then the gaps. */
+function closedNeeds(ctx, close) {
+  const needs = []
+  const d = dataOf(close)
+  const snap = (d && d.snapshot) || (d && Array.isArray(d.results) && d.results[0] && d.results[0].snapshot) || {}
+  const open = snap.openDecisions
+  if (Number.isInteger(open) && open > 0) needs.push(`answer the ${open} open decision${open === 1 ? '' : 's'} of run ${ctx.plan.serverRunId.slice(0, 8)}`)
+  const held = ctx.plan.items.filter((it) => ctx.item(it.short).status === 'held').map((it) => it.short)
+  if (held.length > 0) needs.push(`held ${held.join(',')} live-owed: run or defer the open entries, then advance it out of work`)
+  return [...needs, ...ctx.gaps]
+}
+
 /** Step 7: the sweep, the declared post-run steps, close, the closed report, done. */
 function stage7(ctx) {
   if (ctx.result.started !== false) {
@@ -1282,7 +1380,7 @@ function stage7(ctx) {
     }
     if (!parentMerge(ctx, 'session-tracking', edit)) return false
   }
-  const text = reportText(ctx, 'closed', { close, friction: ctx.pr.runFriction, needs: ctx.gaps.join('; ') })
+  const text = reportText(ctx, 'closed', { close, friction: ctx.pr.runFriction, needs: closedNeeds(ctx, close).join('; ') })
   ctx.report('report-closed', 'closed', text)
   ctx.pr.closedReport = text
   ctx.removeDirs.push(`${ctx.runDir}/tokens`)

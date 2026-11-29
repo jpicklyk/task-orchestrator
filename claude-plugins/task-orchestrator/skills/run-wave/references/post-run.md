@@ -290,6 +290,13 @@ not "this is the item's last ever transition"). An item that failed Step 1 or St
 **excluded** from this call entirely — it stays in its current phase for a human or a follow-up run
 to sort out, it does not get force-advanced.
 
+**A held item waits with the run open.** After the call, send a `decision` report whose needs names
+each held item: run or defer its open entries, then answer `resolved`, or `hold`. On `resolved`,
+read each held item's `session-tracking` again: an item with no open entry left goes into one more
+`advance` call of the same shape, so a review-phase item reaches Step 5 before the close; one still
+open is reported and waited on again. On `hold` the held items stay in work unreviewed, and the Step 7
+closed report's needs names them.
+
 After the call, save its answer to `<scratchpad>/run-wave/<runId>/advance.json` and run
 `node "<helper>" follow-ups --in <advance.json>`, which returns `{unblocked, seatBlocked,
 gateBlocked, reviewPending, gateMissing}` (item ids):
