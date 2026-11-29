@@ -19,7 +19,8 @@
 // - A batch holds only actions whose inputs are already saved; it ends at the first decide, wait or
 //   done, which is its last action.
 // - state.json gains phase (launched, notified, post-run, review, closed), turns, and postRun
-//   {seq, pending, done, items:{<short>:{status, reason, cycle}}, retries} plus the step's caches.
+//   {seq, pending, done, items:{<short>:{status, reason, cycle}}, retries, gaps} plus the step's caches;
+//   gaps (the closed report's needs, kept across entries) exists once a gap is named.
 // Exit 0 with the batch; 2 invalid input; 3 refused. Every exit 2 or 3 returns before any write.
 //
 // Contract deltas over the first step contract (item 4d338a11):
@@ -288,7 +289,8 @@ function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnswered })
     actions: [],
     files: [],
     removeDirs: [],
-    gaps: [],
+    // the closed report's needs, kept in postRun.gaps (created on the first gap) so a gap named in an earlier entry survives
+    get gaps() { return pr.gaps || [] },
     pendingCount: 0,
     resultDirty: false,
     to: executor.kind === 'user-session' ? 'user' : executor.reportTo,
@@ -698,7 +700,7 @@ function parentMerge(ctx, key, edit) {
   if (!t) return true
   const gap = (code) => {
     const text = `parent ${t.p} ${key} not updated (${code})`
-    if (!ctx.gaps.includes(text)) ctx.gaps.push(text)
+    if (!ctx.gaps.includes(text)) (ctx.pr.gaps = ctx.pr.gaps || []).push(text)
     return true
   }
   const schema = ctx.call(`parent-${t.p}/schema`, { tool: 'items_read', args: { select: 'schema', itemId: t.id } })
@@ -1246,7 +1248,11 @@ function stage7(ctx) {
     return true
   }
   const close = closed.elsewhere ? { reason: 'closed elsewhere' } : closed.close
-  if (closed.elsewhere) ctx.gaps.unshift(`run ${ctx.plan.serverRunId.slice(0, 8)} was closed elsewhere`)
+  if (closed.elsewhere) {
+    // stage 7 re-runs while the parent merge is pending, so the gap goes in once
+    const text = `run ${ctx.plan.serverRunId.slice(0, 8)} was closed elsewhere`
+    if (!ctx.gaps.includes(text)) ctx.pr.gaps = [text, ...ctx.gaps]
+  }
   ctx.state.phase = 'closed'
   // Recovery snapshots of items whose seats committed are deleted (git reads here, deletes as actions).
   for (const item of ctx.plan.items) {

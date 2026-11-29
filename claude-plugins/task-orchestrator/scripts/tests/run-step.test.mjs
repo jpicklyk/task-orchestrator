@@ -1381,6 +1381,22 @@ other line` } }),
   assert.equal(Object.keys(JSON.parse(readFileSync(join(none.runDir, 'provenance.json'), 'utf8'))).includes('layerMeters'), false)
 })
 
+test("B1: a refused parent delegation-metadata write is named on the closed report's needs line", () => {
+  const refuse = (a) => (hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => o.key === 'delegation-metadata' && String(o.itemId) === PARENT)
+    ? partialFailure('forbidden') : undefined)
+  const ex = runToDone({
+    mutatePlan: withParent, executor: { coordinatorLabel: 'coordinator:aaaaaaaa' },
+    fault: parentFault({ bodies: {}, fault: refuse }),
+  })
+  const needs = closedText(ex).split(String.fromCharCode(10)).find((l) => l.startsWith('needs:')) || ''
+  assert.ok(needs.includes(`parent ${P8} delegation-metadata not updated (forbidden)`), closedText(ex))
+  assert.notEqual(needs, 'needs: nothing')
+  const isParentWrite = (a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => o.key === 'delegation-metadata' && String(o.itemId) === PARENT)
+  const write = ex.batches.findIndex((b) => b.some(isParentWrite))
+  const report = ex.batches.findIndex((b) => b.some((a) => a.kind === 'report' && a.event === 'closed'))
+  assert.ok(write >= 0 && report > write, `the parent write (batch ${write}) comes before the closed report (batch ${report})`)
+})
+
 test('AC10: the closed report carries friction: before needs: when the run has friction, and the parent session-tracking Friction line takes it once per run', () => {
   const mutatePlan = (b) => { ORCH_OWNS_TRACKING(b); withParent(b) }
   const ex = runToDone({ mutatePlan, runFriction: 'two seats raced a lock', fault: parentFault({ bodies: { 'session-tracking': 'Outcome: x\nFriction: none\nFollow-ups: y' } }) })
