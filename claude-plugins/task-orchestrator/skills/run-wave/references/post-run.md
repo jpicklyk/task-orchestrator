@@ -74,6 +74,14 @@ per-item finding, and does not by itself fail the item. An item whose run did no
 status is `stopped` or `deferred`) fails with an `item <status>: <reason>` finding, so Step 4 leaves it
 out of the advance; the notes audit (Step 2) checks only finished stages and does not catch it.
 
+**A retried item.** The re-plan of a retried item (`SKILL.md`, Retrying a stopped seat) has no planner
+stage, so verify finds no declared files and reports every write as unowned. Pass
+`--prior-result <scratchpad>/run-wave/<retried runId>/result.json` (an `implement-wave/result-v1` or a
+`run-wave/state-v1` file; any other contract exits 2) on `verify`, `review-prompt` and `review-args`:
+for an item whose plan has no planner stage, the helper reads the planner output of the one done stage in
+that file that declares `mainFiles`, and uses it as a live planner output. No flag, an item absent from
+the file, or no single match leaves the output unchanged (the item still fails closed).
+
 On an item with planner output, verify also checks the planner's sweep and the test author's scenario
 coverage. Two findings fail the item: `planner sweep <kind> "<grep>" disposed <d> of <h>` (a `sweep`
 entry with fewer disposed than hits; the grep is cut to 60 characters) and `test-manifest misses plan
@@ -370,7 +378,7 @@ review lane like any schema seat (`<lane>` is the plan item's `reviewSeats[0]`, 
 <short> --seat <lane>`, sent under the run token (`run_at_capacity` is a plain back-off: wait for a reviewer to end its seat, then re-send the assign), the `seatToken` written to the rendered
 token file (a token-less write to a seat-owned key of a run member is `note_owned_by_other`). Then
 `node "<helper>" review-prompt --plan <scratchpad>/run-wave/<runId>/plan.json --item <short>
---result <scratchpad>/run-wave/<runId>/result.json` — **always pass `--result`**; without it the
+--result <scratchpad>/run-wave/<runId>/result.json` (plus `--prior-result <earlier result.json>` on a retry) — **always pass `--result`**; without it the
 diff command falls back to a bare "owned files: planner output" line instead of the real
 `git diff <baseSha>..HEAD -- <owned files>` pathspec. The generic review prompt is deliberately
 thin: seat line, the owned-file diff command, which notes to fill, which rule keys apply and, on a
@@ -383,7 +391,7 @@ token file, and its lanes never end their seat, so run Step 0b's sweep again bef
 subagent may lack it) and the run is bound, assign each review lane seat once (`run-ops --phase assign
 --item <short> --seat <lane>`, token file written as above; on `run_at_capacity`, launch over the items already assigned, run Step 0b's sweep, then assign the rest and launch again), then `node "<helper>" review-args
 --plan <plan.json> --snapshot <scratchpad>/run-wave/<runId>/snapshot.json --result <result.json>
---items <short,short,...>` prints the `review-wave/args-v1` object (lanes are the item's review-role
+--items <short,short,...>` (plus `--prior-result <earlier result.json>` on a retry) prints the `review-wave/args-v1` object (lanes are the item's review-role
 notes grouped by seat and skill, each lane carrying its declared output and order from the notes' `lane`; a note skill the root serves as a rule reaches its lane under `rules`, not `skills`; exit 2 names an item with no review notes). Call
 `Workflow({name: "task-orchestrator:review-wave", args: <that object, as a real object>})`, record
 `reviewWave.taskId`, `reviewWave.wfRunId` and `reviewWave.wfScriptPath` in `state.json`, and end the
