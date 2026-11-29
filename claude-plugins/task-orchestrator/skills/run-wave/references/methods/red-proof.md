@@ -1,0 +1,42 @@
+# red-proof
+
+`step` asks for this judgement (a `decide` action with `decideKind` `red-proof`) after verify, once per run, when an item's `verify` budget names red-proofs (`items[].redProof.shape` or `commands`), and again for an item after a ruling-needed fix cycle. `inputs` holds `baseSha`, `knownRed` and `items`, one `{short, worktree, shape, commands}` row per item.
+
+## Red-proofs themselves are run by you, the orchestrator
+
+**Red-proofs themselves are run by you, the orchestrator**, not the helper — `verify` only
+returns the budget (`items[].redProof.shape`, plus `items[].redProof.commands` for whichever
+of the project's `run-profile.json` -> `verify[]` entries name the `orchestrator` seat).
+
+## The red-proof policy
+
+**The red-proof policy is a targeted budget, not one proof per scenario, and it runs in two
+places.** The full policy is in the rules the item's stages list (`plan.json`
+`args.items[].stages[].rules`, fetched with `config` `op` `rules`); with none listed, run what
+`items[].redProof.shape` names. What you run HERE, per item, before the item advances
+or merges, is the per-item part of that policy. Record per item in the Review scoping slot:
+proofs run, gaps found, approximate minutes. Reviewers read these results and do not re-run
+them, except to verify one they doubt, and then scoped to the owned tests (the `verify[]` entry
+carrying `ownedTestsPattern`), never as the whole suite.
+
+## `appliesTo` and `knownRed`
+
+**`appliesTo` and `knownRed`.** `orchestrator`-seat entries in `redProof.commands` carry `appliesTo` when the
+profile declares it: run such an entry only when a path in `git diff --name-only <baseSha>..HEAD` matches one
+of its patterns. The verify output's top-level `knownRed` lists tests already known red (each with `expires` or
+`tracking`): report them once, do not triage them as regressions.
+
+## Applying a mutation or a narrowest revert in the scratch copy
+
+**Applying a mutation or a narrowest revert in the scratch copy** is a text edit you must be able
+to trust, so never do it with a shell one-liner (`sed -i`, `node -e`, a heredoc-built script):
+those lose backslashes in the Bash tool and miss anchors in a CRLF checkout, and a missed anchor
+leaves the file unchanged, so the red-proof is wasted or falsely green. Write the edit spec or script with
+the Write tool into the scratchpad, normalize line endings before matching, require each anchor
+to match exactly once, dry-run first, and confirm the diff in the scratch copy before building.
+When the project ships an anchored-patch helper, use it instead of a
+hand-written script.
+
+## Output
+
+Answer with `outputSchema`: `{items: [{short, ok, proofs, gaps, minutes, verified?}]}`, one row for each item in `inputs.items`, each `short` once and no other. `ok` is false when a proof failed or the budget was not met; `verified` is `{command, sha, green}` when a command was run. A bad answer is asked once more, then the item stops.

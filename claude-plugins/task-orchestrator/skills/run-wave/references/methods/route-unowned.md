@@ -1,0 +1,17 @@
+# route-unowned
+
+`step` asks for this judgement (a `decide` action with `decideKind` `route-unowned`) once, before any reviewer is dispatched, when verify reported `<short> docs sweep unowned <file>` warnings. `inputs` holds `files` (the distinct unowned files) and `hits` (`{short, file}` rows).
+
+## Route every unowned docs hit
+
+Before any reviewer is dispatched or handed off, route every unowned docs hit: each
+`<short> docs sweep unowned <file>` warning from Step 1 (the `unowned` file names also stay in a safe
+result's `sweep`) gets an owner, either a sibling item's amendment (`reseat --cause carry-in`) or a
+follow-up item created first, and the orchestrator's disposition for it names that owner. A hit with
+no owner is not left for the reviewer to find.
+
+A `follow-up:` item is created before the answer names it. An `amendment:` route is carried out through "Late carry-ins and orchestrator-originated fixes" in `post-run.md` Step 5.
+
+## Output
+
+Answer with `outputSchema`: `{routes: [{file, owner}]}`, one route for each file in `inputs.files`, each file once and no other. `owner` is `amendment:<8 hex>` (the sibling item's short id) or `follow-up:<item-id>`.

@@ -2203,7 +2203,7 @@ export function runPausedError(value, depth = 0) {
 
 /**
  * reportFields(doc, opts) -> the fields formatCoordinatorReport takes, built from ids, counts and
- * short reasons only. opts: {event, result, run, close, paused, needs}. `paused` is a saved run_paused answer. `result` is a result-v1, `run` a saved
+ * short reasons only. opts: {event, result, run, close, paused, needs, friction, routes}. `paused` is a saved run_paused answer. `result` is a result-v1, `run` a saved
  * runs_read get (or runs_write) answer, `close` a saved runs_write close answer.
  */
 export function reportFields(doc, opts = {}) {
@@ -2231,6 +2231,8 @@ export function reportFields(doc, opts = {}) {
     stopped: [],
     needs: opts.needs || '',
   }
+  if (opts.friction !== undefined) fields.friction = opts.friction
+  if (opts.routes !== undefined) fields.routes = opts.routes
 
   const deferredPlan = (Array.isArray(args.deferred) ? args.deferred : meta.deferred) || []
   if (result) {
@@ -2562,12 +2564,12 @@ function resolveResultDoc(core, doc, resultDoc) {
   return resultDoc
 }
 
-function execVerify(argv, io) {
-  const doc = io.readInput(flagValue(argv, '--plan'))
-  const resultDoc = io.readInput(flagValue(argv, '--result'))
-  const priorResult = readPriorResult(argv, io)
-  const core = io.loadCore()
-  const result = resolveResultDoc(core, doc, resultDoc)
+/**
+ * gatherGitFacts(doc, result, io) -> the gitFacts verify() takes: {exists, commits, resolved, roots, blobs?}.
+ * Calls only io.git and, when the io has one, io.gitBytes (blobs are gathered only then). Shared by the
+ * verify command and the run helper's step command.
+ */
+export function gatherGitFacts(doc, result, io) {
   const worktrees = Array.from(new Set(doc.args.items.map((it) => it.worktree)))
   const exists = {}
   const resolved = {}
@@ -2637,7 +2639,16 @@ function execVerify(argv, io) {
     }
     gitFacts.blobs = blobs
   }
-  const out = verify(doc, result, gitFacts, priorResult)
+  return gitFacts
+}
+
+function execVerify(argv, io) {
+  const doc = io.readInput(flagValue(argv, '--plan'))
+  const resultDoc = io.readInput(flagValue(argv, '--result'))
+  const priorResult = readPriorResult(argv, io)
+  const core = io.loadCore()
+  const result = resolveResultDoc(core, doc, resultDoc)
+  const out = verify(doc, result, gatherGitFacts(doc, result, io), priorResult)
   io.writeOut(JSON.stringify(out))
   io.exit(out.ok ? 0 : 3)
 }
@@ -2992,6 +3003,19 @@ function execSessionMeters(argv, io) {
   io.exit(0)
 }
 
+/** dispatchMetaLabels(doc) -> the '<seat>:<short>' labels dispatch-meta wants: each stage seat, planner, reviewer and review seats. */
+export function dispatchMetaLabels(doc) {
+  const labels = []
+  for (const item of doc.args.items) {
+    const seats = (item.stages || []).map((s) => s.seat)
+    for (const seat of [...seats, 'planner', 'reviewer', ...(item.reviewSeats || [])]) {
+      const label = `${seat}:${item.short}`
+      if (!labels.includes(label)) labels.push(label)
+    }
+  }
+  return labels
+}
+
 /**
  * dispatch-meta --plan <plan> [--session-dir <dir> | --projects-dir <dir>] [--since <epoch-ms>]
  * -> {contract:'run-wave/dispatch-meta-v1', roots, wanted, matched, meta}. Labels are every
@@ -3006,14 +3030,7 @@ function execDispatchMeta(argv, io) {
     io.fail(2, 'invalid args', `--plan ${planPath} could not be read or parsed as a plan`)
     return
   }
-  const labels = []
-  for (const item of doc.args.items) {
-    const seats = (item.stages || []).map((s) => s.seat)
-    for (const seat of [...seats, 'planner', 'reviewer', ...(item.reviewSeats || [])]) {
-      const label = `${seat}:${item.short}`
-      if (!labels.includes(label)) labels.push(label)
-    }
-  }
+  const labels = dispatchMetaLabels(doc)
   const sessionDir = flagValue(argv, '--session-dir')
   const projectsDir = flagValue(argv, '--projects-dir')
   const roots = sessionDir ? [sessionDir] : [projectsDir || `${io.homeDir()}/.claude/projects`]
@@ -3278,12 +3295,19 @@ function readJsonFlag(argv, io, flag) {
   return v
 }
 
+/** priorResultProblem(prior, path) -> why a --prior-result document is refused, or null when it is a result-v1 or state-v1. */
+export function priorResultProblem(prior, path) {
+  if (typeof prior !== 'object' || prior === null || (prior.contract !== 'implement-wave/result-v1' && prior.contract !== STATE_CONTRACT)) {
+    return `--prior-result ${path} is neither implement-wave/result-v1 nor run-wave/state-v1`
+  }
+  return null
+}
+
 /** readPriorResult(argv, io) -> the raw --prior-result document, or undefined when the flag is absent; a throw is exit 2. */
 function readPriorResult(argv, io) {
   const prior = readJsonFlag(argv, io, '--prior-result')
-  if (prior !== undefined && (typeof prior !== 'object' || (prior.contract !== 'implement-wave/result-v1' && prior.contract !== STATE_CONTRACT))) {
-    throw new Error(`invalid args: --prior-result ${flagValue(argv, '--prior-result')} is neither implement-wave/result-v1 nor run-wave/state-v1`)
-  }
+  const problem = prior === undefined ? null : priorResultProblem(prior, flagValue(argv, '--prior-result'))
+  if (problem) throw new Error(`invalid args: ${problem}`)
   return prior
 }
 

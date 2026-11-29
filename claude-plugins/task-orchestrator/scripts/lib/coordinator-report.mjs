@@ -36,7 +36,7 @@ function capped(entries) {
  * formatCoordinatorReport(fields) -> string.
  * fields: {event, label, runId, status, phase, method, headline, decisions:[{decisionId, itemId}],
  *   pauseReason, pauseDecisionId, counts:{done, stopped, deferred, held, excluded},
- *   stopped:[{item, reason}], closeReason, openDecisions:[id], needs}.
+ *   stopped:[{item, reason}], closeReason, openDecisions:[id], friction (closed only), routes:[{file, owner}], needs}.
  * Throws 'invalid args: ...' on a non-object or an unknown event.
  */
 export function formatCoordinatorReport(fields) {
@@ -83,7 +83,14 @@ export function formatCoordinatorReport(fields) {
       openText = `${fields.openDecisionCount} (ids unlisted)`
     }
     lines.push(`close: ${clip(fields.closeReason, 20) || 'unknown'}, open decisions ${openText}`)
+    const friction = clip(fields.friction)
+    if (friction && !/^none$/i.test(friction)) lines.push(`friction: ${friction}`)
   }
+
+  const routes = (Array.isArray(fields.routes) ? fields.routes : [])
+    .filter((r) => r && typeof r === 'object')
+    .map((r) => `${clip(r.file, 80)} -> ${clip(r.owner, 40)}`)
+  if (routes.length > 0) lines.push(`routes: ${capped(routes)}`)
 
   lines.push(`needs: ${clip(fields.needs) || 'nothing'}`)
   return lines.join('\n')

@@ -357,9 +357,9 @@ test('R5 sends no assign call when every dispatch entry is token-less', async ()
 
 const ikey = (t) => 'mcp__mcp-task-orchestrator__' + t;
 
-test('S1 (AC3): R1 to R11 each pass node --check, end with their own call and use no eval or Function; a top-level return fails the check', () => {
+test('S1 (AC3): R1 to R12 each pass node --check, end with their own call and use no eval or Function; a top-level return fails the check', () => {
   const { dir, scratch } = mk();
-  for (let n = 1; n <= 11; n += 1) {
+  for (let n = 1; n <= 12; n += 1) {
     const src = script(n, { scratch, rootId: 'x' });
     checkScript(n, src, dir);
     assert.ok(!/\beval\s*\(|\bnew Function\b|\bFunction\s*\(/.test(src), 'R' + n + ' calls eval or Function');
@@ -970,7 +970,7 @@ test('S16 (AC6): the Coverage table has a row for every step and each cell is a 
   }
   assert.equal(rows.size, COVERAGE_ROWS.length, 'the table has a row the test does not know');
   const prose = [...rows.entries()].filter(([, v]) => v === 'prose').map(([k]) => k);
-  for (const want of ['SKILL F1', 'SKILL F5', 'SKILL F8', 'SKILL Step 1', 'SKILL Step 2 awaiting_decision', 'SKILL Step 3 lateCarryIns', 'method-b 4 scan', 'method-b 4a', 'method-b 5a', 'SKILL Stalled seats', 'post-run Step 3 item 1', 'post-run Step 5 handoff', 'post-run Step 5 review-wave', 'post-run Step 5 fix cycle', 'post-run Step 5 wave parent review', 'post-run Step 6', 'post-run Step 7 run report', 'post-run Step 7a', 'post-run Step 7b', 'SKILL Step 8a', 'SKILL Step 8b', 'SKILL Step 9']) {
+  for (const want of ['SKILL F1', 'SKILL F5', 'SKILL F8', 'SKILL Step 1', 'SKILL Step 2 awaiting_decision', 'SKILL Step 3 lateCarryIns', 'method-b 4 scan', 'method-b 4a', 'method-b 5a', 'SKILL Stalled seats', 'post-run Step 7 run report', 'SKILL Step 9']) {
     assert.ok(prose.some((k) => k.startsWith(want)), want + ' must be prose');
   }
   for (const [k, v] of rows) {
@@ -1845,4 +1845,77 @@ test('[08c8b0eb] S17 (probe): with no other run the hand snapshot has no otherRu
   assert.ok(out && out.explain, JSON.stringify(out));
   const snap = JSON.parse(readFileSync(scratch + '/run-wave/pre-ashort/snapshot.json', 'utf8'));
   assert.equal('otherRuns' in snap, false);
+});
+
+// ---- [ffb4fb7d] R12: post-run through step ----
+
+// A bound Method B run in phase notified with its result.json, so the real `step` helper has a run folder to read.
+function r12Setup() {
+  const b = boundSetup();
+  const st = JSON.parse(readFileSync(b.runDir + '/state.json', 'utf8'));
+  st.phase = 'notified';
+  writeFileSync(b.runDir + '/state.json', JSON.stringify(st));
+  writeFileSync(b.runDir + '/result.json', JSON.stringify(resultFor(b.items, Object.fromEntries(b.items.map((i) => [i.id, true])))));
+  const calls = [];
+  const sent = [];
+  const answer = async (a) => {
+    calls.push(a);
+    if (a.select === 'seats') return env({ seats: [] });
+    if (a.select === 'get' && a.runId) return env({ status: 'open', openedAt: '2026-09-28T12:00:00Z' });
+    if (a.select === 'list') return env({ items: [] });
+    if (a.select === 'schema') return env({ notes: [], seats: [] });
+    if (a.ops) return env({ results: a.ops.map(() => ({ ok: true })) });
+    return env({ key: a.key, body: '', version: 1 });
+  };
+  const tools = Object.fromEntries(['runs_read', 'runs_write', 'notes_read', 'notes_write', 'items_read', 'advance', 'config'].map((t) => [ikey(t), answer]));
+  return { ...b, calls, sent, tools, sendMessage: async (m) => { sent.push(m); return {}; } };
+}
+
+test('[ffb4fb7d] CM12a: R12 on a notified run runs the real step helper and stops at a decide, a wait or done with no token in the return', async () => {
+  const s = r12Setup();
+  const out = await run(12, { runDir: s.runDir, scratch: s.scratch, tools: s.tools, sendMessage: s.sendMessage });
+  const text = JSON.stringify(out);
+  assert.ok(!text.includes('COORD'), 'the return holds the run token: ' + text);
+  assert.ok(out && (out.done === true || (out.stop && ['decide', 'wait'].includes(out.stop.kind)) || (out.pending && out.pending.length > 0)), 'R12 returned ' + text);
+  if (out.stop) assert.ok(out.stop.saveAs.startsWith(s.runDir + '/step/') || out.stop.saveAs.startsWith(s.runDir + '/'), text);
+  const ex = JSON.parse(readFileSync(s.runDir + '/executor.json', 'utf8'));
+  assert.deepEqual(ex, { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'main', skills: [] });
+  assert.ok(s.calls.length > 0, 'no server call was carried out');
+  assert.ok(s.calls.filter((c) => c.ops).every((c) => c.seatToken === 'COORD' || c.seatToken === undefined), 'a write carried a token other than the run token');
+  assert.ok(existsSync(s.runDir + '/step-batch.json'));
+});
+
+test('[ffb4fb7d] CM12b: a tokenOut answer lands in its token file and the saved answer holds no token key', async () => {
+  const s = boundSetup();
+  const stepDir = s.runDir + '/step';
+  const tokenPath = s.runDir + '/tokens/' + s.items[0].short + '.implementer.token';
+  const batch = [
+    { id: '1.0', kind: 'call', tool: 'runs_write', ops: [{ op: 'assign', runId: SERVER_RUN, itemId: s.items[0].id, seat: 'implementer' }], tokenFile: s.runDir + '/tokens/coordinator.token', tokenOut: [{ path: tokenPath, field: 'data.results.0.seatToken' }], saveAs: stepDir + '/assign.json' },
+    { id: '1.1', kind: 'decide', decideKind: 'red-proof', inputs: { items: [] }, method: '/m/red-proof.md', outputSchema: {}, saveAs: stepDir + '/red-proof.json' },
+  ];
+  const stepOut = JSON.stringify({ contract: 'run-wave/step-v1', actions: batch });
+  const doneOut = JSON.stringify({ contract: 'run-wave/step-v1', actions: [{ id: '2.0', kind: 'done', report: 'closed' }] });
+  const real = (command) => shell(command, { cwd: s.scratch, home: s.scratch });
+  const shellFn = (command) => {
+    if (!/ step /.test(command)) return real(command);
+    const p = { nothrow() { return p; }, then: (res) => res({ stdout: / --result /.test(command) ? doneOut : stepOut, stderr: '', exitCode: 0 }) };
+    return p;
+  };
+  const sent = [];
+  const tools = { [ikey('runs_write')]: async (a) => { sent.push(a); return env({ results: [{ ok: true, seatToken: 'SEAT-SECRET' }] }); } };
+  const out = await run(12, { runDir: s.runDir, scratch: s.scratch, tools, shellFn });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].seatToken, 'COORD');
+  assert.equal(readFileSync(tokenPath, 'utf8').trim(), 'SEAT-SECRET');
+  const saved = readFileSync(stepDir + '/assign.json', 'utf8');
+  assert.ok(!saved.includes('SEAT-SECRET') && !/seatToken/.test(saved), 'the saved answer holds the token: ' + saved);
+  assert.deepEqual(out, { pending: [], done: false, stop: { kind: 'decide', id: '1.1', saveAs: stepDir + '/red-proof.json', decideKind: 'red-proof', method: '/m/red-proof.md' } });
+  assert.ok(!JSON.stringify(out).includes('SEAT-SECRET'));
+  // the decide's answer arrives through ANSWERS: it is saved at its saveAs and step is asked again with one result per action
+  const again = await run(12, { runDir: s.runDir, scratch: s.scratch, tools, shellFn, subst: { 'const ANSWERS = {};': 'const ANSWERS = { "1.1": { items: [] } };' } });
+  assert.deepEqual(JSON.parse(readFileSync(stepDir + '/red-proof.json', 'utf8')), { items: [] });
+  const results = JSON.parse(readFileSync(s.runDir + '/step-results-1.0.json', 'utf8'));
+  assert.deepEqual(results, [{ id: '1.0', ok: true }, { id: '1.1', ok: true }]);
+  assert.deepEqual(again, { done: true });
+  assert.deepEqual(JSON.parse(readFileSync(s.runDir + '/step-batch.json', 'utf8')), []);
 });

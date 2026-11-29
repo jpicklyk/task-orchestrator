@@ -1,25 +1,18 @@
 # Post-run protocol
 
-Runs once a run's execution phase is done — either the Method A task notification arrives, or
-Method B's own loop reaches `next → {complete: true}`. This is the same sequence for both
-methods; the only difference is what triggers entry into it (see the main `SKILL.md` Step 7).
+The run helper's `step` subcommand owns the order of these steps, the run phase and the helper calls they make: call `node "<helper>" step --run <scratchpad>/run-wave/<runId> --executor <scratchpad>/run-wave/<runId>/executor.json` and carry out each batch it returns until `done`. Each `## Step` heading below is a step id that `step` reports, not a sequence to follow; the text under it describes what that step does. A `decide` action names, in `method`, the method file that holds its judgement. A message `wait` is answered `{"text": "<answer>"}`, first word lowercased one of its `accept` words; any other is asked again as a new `wait` (`<name>.r<n>`) with a `reason`. A retried item's post-run passes `--prior-result <scratchpad>/run-wave/<retried runId>/result.json` on the first `step` call: `step` stores the path and gives it to verify, the review prompts and the review-wave args (Step 1); a different path later exits 2.
 
-Each step below records the phase before it ends (`run-ops --phase update --run-phase <phase>`
-under the run token, and the local `state.json`), per the turn-boundary protocol in
-`SKILL.md` — resume (F7 / the Resume matrix) re-enters at the first step not yet recorded. Every
-orchestrator call below carries the run token as the top-level `seatToken`; read every
-write's answer per element (`data.results[i]`, see RESULTS in `SKILL.md`).
+**Carrying out a batch.** `step` prints `{contract, actions}`; each action has an `id` of the form `<seq>.<i>`. Carry the actions out in order; a `decide`, `wait` or `done` is always the last of its batch. A `call` names a `tool` and its `args` (else `{ops}`); when it names a `tokenFile`, send that file's content, trimmed, as the top-level `seatToken`; when it carries `afterMs`, wait that long first; `profile` `director` sends it on the director profile (the run-token reissue, which runs only when the executor file says `reissue` true). A `tokenOut` list of `{path, field}` is applied to the answer before it is saved: write the value at the dotted `field` to `path`, delete that field from the answer, then save. A `git` action runs git with `argv`. A `report` sends its `text` to `to`, where `user` is the person. A `dispatch` starts an Agent with the fields of its `agent`, in the background unless the executor is the user session. A `workflow` starts the named workflow with its `args`. A `wait` for `notification` is answered with the result-v1 or `{"outputFile": "<path>"}`. A `decide` is judged from its `method` file and its `inputs`, and answered with JSON that fits its `outputSchema`; a `reason` on it means the last answer failed that check, so judge again. After `done`, stop and send no `--result`. Save every answer as JSON at its `saveAs`, an error answer too, with no token key at any depth (`step` exits 3 on one). Then call `step` again with `--result <file>`, a JSON array holding one `{id, ok, error?}` per action of the batch in order, the closing `decide` or `wait` included; `ok` false records its `error`. A `dispatch` answer is `{"ok": true, "text": "<the seat's final message>"}`.
 
 ---
 
 ## Step 0 — Load the result
 
-Read the local `<scratchpad>/run-wave/<runId>/plan.json` (bound: it carries `args.serverRunId`) and
-`state.json`. Save the notification's result JSON (Method A) or the accumulated `outs`/`stages`
+Save the notification's result JSON (Method A) or the accumulated `outs`/`stages`
 from state (Method B) to `<scratchpad>/run-wave/<runId>/result.json`. Any item with no envelope
 recorded at all — neither a successful `stage-result` nor a `stopped` marker — is treated as
 `stopped: "agent returned null"`. A result with `started: false` (or a launch that threw) means
-nothing ran: skip to Step 7 and close the run `failed`. Record the phase `notified`; a paused run answers that phase update `run_paused`: save the answer as `paused.json`. Orchestrator post-run scripts write new, run-scoped file names and never write over a seat's artifact; run-planner's `--out <path>` refuses a launched run's existing files unless `--force`; a shell redirect (`> plan.json`) bypasses that guard, so write over a launched run's files only through `--out`.
+nothing ran: close the run `failed`. A paused run answers the phase update `run_paused`: `step` saves the first `run_paused` answer verbatim as `paused.json` and sends one `paused` report. Orchestrator post-run scripts write new, run-scoped file names and never write over a seat's artifact; run-planner's `--out <path>` refuses a launched run's existing files unless `--force`; a shell redirect (`> plan.json`) bypasses that guard, so write over a launched run's files only through `--out`.
 
 When the notification's result is cut short, read the task output file it points to. That file is pretty-printed JSON with the top-level members `summary`, `agentCount`, `logs`, `result`, `workflowProgress`, `totalTokens` and `totalToolCalls`: parse it, save its `result` member (contract `implement-wave/result-v1`; an altitude-safe result keeps the contract too) as `result.json`, and check the contract on the parsed object. A string search for the compact contract text fails on pretty-printed JSON.
 
@@ -90,10 +83,7 @@ lacks, reported once per id). Two warnings do not: `<short> planner sweep not re
 returned no `sweep` list) and `<short> docs sweep unowned <file>` (one per file in an entry's
 `unowned`); each carries the item's `<short> ` prefix. Step 5 routes the unowned files.
 
-**`appliesTo` and `knownRed`.** `orchestrator`-seat entries in `redProof.commands` carry `appliesTo` when the
-profile declares it: run such an entry only when a path in `git diff --name-only <baseSha>..HEAD` matches one
-of its patterns. The verify output's top-level `knownRed` lists tests already known red (each with `expires` or
-`tracking`): report them once, do not triage them as regressions.
+**`appliesTo` and `knownRed`.** Method: `methods/red-proof.md`.
 
 **How ownership is matched.** Declared files and changed paths are both normalized to
 repo-relative POSIX before comparison: `\` becomes `/`, empty segments (`//` runs, a leading or
@@ -152,18 +142,9 @@ sha}]` recording the SHA. An unresolvable ref fails the item with `unresolved re
 `ref <ref> resolved to <sha7>, not a commit of this item` (for instance HEAD in a shared worktree
 now pointing at another item's commit).
 
-**Red-proofs themselves are run by you, the orchestrator**, not the helper — `verify` only
-returns the budget (`items[].redProof.shape`, plus `items[].redProof.commands` for whichever
-of the project's `run-profile.json` -> `verify[]` entries name the `orchestrator` seat).
+**Red-proofs themselves are run by you, the orchestrator.** Method: `methods/red-proof.md`.
 
-**The red-proof policy is a targeted budget, not one proof per scenario, and it runs in two
-places.** The full policy is in the rules the item's stages list (`plan.json`
-`args.items[].stages[].rules`, fetched with `config` `op` `rules`); with none listed, run what
-`items[].redProof.shape` names. What you run HERE, per item, before the item advances
-or merges, is the per-item part of that policy. Record per item in the Review scoping slot:
-proofs run, gaps found, approximate minutes. Reviewers read these results and do not re-run
-them, except to verify one they doubt, and then scoped to the owned tests (the `verify[]` entry
-carrying `ownedTestsPattern`), never as the whole suite.
+**The red-proof policy.** Method: `methods/red-proof.md`.
 
 The decision-point **budget mutations** are not run here: they run after the PR that holds the wave's work merges (per-item mode: each item's PR; shared mode: the feature PR),
 batched across the wave, at the merged SHA, by the project's declared post-merge step (Step 7a below).
@@ -175,14 +156,7 @@ failure (missing SHA, foreign file, missing trailer, failed red-proof, an undisp
 scenario the manifest misses) rather than a generic
 "verify failed".
 
-**Applying a mutation or a narrowest revert in the scratch copy** is a text edit you must be able
-to trust, so never do it with a shell one-liner (`sed -i`, `node -e`, a heredoc-built script):
-those lose backslashes in the Bash tool and miss anchors in a CRLF checkout, and a missed anchor
-leaves the file unchanged, so the red-proof is wasted or falsely green. Write the edit spec or script with
-the Write tool into the scratchpad, normalize line endings before matching, require each anchor
-to match exactly once, dry-run first, and confirm the diff in the scratch copy before building.
-When the project ships an anchored-patch helper, use it instead of a
-hand-written script.
+**Applying a mutation or a narrowest revert in the scratch copy.** Method: `methods/red-proof.md`.
 
 ---
 
@@ -229,24 +203,18 @@ If one of the item's plan stages lists `session-tracking` in `stages[].notes` (a
 implicit implementer owns it), skip `session-tracking` for that item and record its outcome in the
 run report instead.
 
-1. **`session-tracking`** — the line formats of closure-notes rule 2 (the bundled `closure-notes`
+1. **`session-tracking`** - the line formats of closure-notes rule 2 (the bundled `closure-notes`
    rule), one line each, in this order: `Outcome:`; `Commits:` one sha or one range (never a file
    list, never two shas); `Verified: <command> green at <sha> | not run (<why>)` (one line, never test
-   or pass/fail counts); `Deviations: <what and why> | none`; `Friction: <type: description>, ... | none` (a server or plugin defect as `defect: <tool>, <op>, <code>, <message>`);
-   `Observations:` (omit when there are none); `Follow-ups: see orchestrator-confirmation`.
-   The item's `Friction:` keeps only what is specific to that item: its declarations-scan hit count
-   from Method B step 4, its own `verify`/notes-audit failure, a write refused on that item.
-   Run-level friction (any `SKILL.md` Step 0 fallback F0-F6, Method B degradations, no git remote, a
-   missing seat, CRLF, a refusal that hit every item) is recorded once: in the Step 7 report and,
-   when the run has a feature parent, in that parent's `session-tracking` at Step 7b finalization.
-   Never repeat it on each item. Write this **after**
-   verify and the notes audit have run, in confirmed past tense — not as a speculative "pending
+   or pass/fail counts); `Deviations:`, `Friction:` and `Observations:` as `methods/closure-lines.md`
+   gives them; `Follow-ups: see orchestrator-confirmation`. Write this **after**
+   verify and the notes audit have run, in confirmed past tense - not as a speculative "pending
    verification" draft you intend to edit later. When the item's schema has a review phase (a
    review-role note, or a review trait such as `needs-docs-accuracy-review`), the confirmed state
-   is "implemented, review pending": write `Outcome: implemented, review pending`, label the
-   deviations "Deviations (before review)", and end the body with the mandatory line
+   is "implemented, review pending": write `Outcome: implemented, review pending` and end the body with the mandatory line
    `Review: pending - verdict in <review-note key>; fix cycles are recorded in the item's amendments note or its planning note's Amendment A<n> sections`.
    `Outcome: success` is reserved for items whose schema has no review phase.
+   Method: `methods/closure-lines.md`.
 2. **`delegation-metadata`** — the single provenance line, for both methods. First run
    `node "<helper>" dispatch-meta --plan <plan> > <scratchpad>/run-wave/<runId>/dispatch-meta.json`, then
    `node "<helper>" provenance --plan <plan> --result <result> --method A|B --turns <n> --meta <dispatch-meta.json> [--meta-dir <dir>]`.
@@ -278,7 +246,7 @@ run report instead.
    `modelReported` and the assigned effort. `--meta-dir <dir>` still accepts hand-made `*.meta.json`
    files of the same `{label, model, effort?, usage?}` shape. A bound plan appends `server-run=<uuid>` after the fixed
    fields. This line is what the session-retrospective skill's structured-provenance parser reads —
-   do not hand-write it, and do not reorder its fields. An item whose resolved schema declares no `delegation-metadata` key gets its line only in the Step 7 report, never in an undeclared key. An orchestrator whose report is the report helper's block (which never carries a provenance line) leaves that line in `<scratchpad>/run-wave/<runId>/provenance.json`; the session retrospective then records the delegation metadata as not recorded. The block format is unchanged.
+   do not hand-write it, and do not reorder its fields. An item whose resolved schema declares no `delegation-metadata` key gets its line only in the Step 7 report, never in an undeclared key. `step` writes provenance.json as `{items: {<short>: line}, layerMeters?}`. The block format is unchanged.
 
    **Layer meters (once per run).** The same `provenance` call also meters the two layers above the
    seats when you pass their flags: `--coordinator <label>` (tier 2 only: the exact dispatch label the
@@ -302,7 +270,7 @@ run report instead.
    item: append it to the run's target parent's `delegation-metadata` (one line per run id; a re-run for
    the same run id replaces its own line), a token-less write like the parent pointer line. With no
    non-member target parent (the Parent check wrote `parent=skipped`), or a target parent whose resolved
-   schema declares no `delegation-metadata` key, the line goes only in the Step 7 report.
+   schema declares no `delegation-metadata` key, the line goes only in the Step 7 report. `step` meters the coordinator layer under the executor's optional `coordinatorLabel` (non-empty; the exact dispatch label, `coordinator:<target-short>` for tiers 2 and 2b), the session layer from dispatch-meta transcripts since `openedAt`.
 
 ---
 
@@ -337,41 +305,15 @@ gateBlocked, reviewPending, gateMissing}` (item ids):
 - An element error is per element (`data.results[i].error`): `run_paused` stops this step and is
   surfaced; anything else is reported for that item.
 
-Record the phase `post-run`.
-
 ---
 
 ## Step 5 — Review hand-off
 
-Record the phase `review` before dispatching or handing off the reviewer — a resume landing after
-this point (Resume matrix, `SKILL.md`) continues at Step 8 there instead of re-running Step 4's
-batched advance.
+**Route every unowned docs hit.** Method: `methods/route-unowned.md`.
 
-Before any reviewer is dispatched or handed off, route every unowned docs hit: each
-`<short> docs sweep unowned <file>` warning from Step 1 (the `unowned` file names also stay in a safe
-result's `sweep`) gets an owner, either a sibling item's amendment (`reseat --cause carry-in`) or a
-follow-up item created first, and the orchestrator's disposition for it names that owner. A hit with
-no owner is not left for the reviewer to find.
+An `amendment:` owner or a missing `follow-up:` item makes `step` send one `decision` report with a `routes:` line (`<file> -> <owner>`) and wait for `routed` or `stop` before any reviewer: apply the routes, then answer `routed`; `stop` stops each hit item.
 
-**Under `meta.review.mode` `handoff`** (`plan.json` `meta.review`, from the project's `run-profile.json`
-`review`; `generic` or an absent `review` is the Otherwise branch), keep the run open through the review
-step the project names and do not dispatch the generic reviewer yourself: hand off to the skill
-`meta.review.skill` names, at `meta.review.step` when it is set (without one, the project's own review step
-in that skill). In order:
-Step 4 is done and the phase `review` is recorded; assign a review lane seat per advanced item that entered a review
-phase (the `run-ops --phase assign --item <short> --seat <lane>` command below, under the run token, its
-`seatToken` written to the token file `run-ops` renders); hand off to the project's review step with the run open
-(its reviewers carry the label `reviewer:<short>`, see the Label rule). The hand-off returns once the project's review
-step has a verdict for every advanced item; the advance named below is that project's
-own advance, not a second one. After the hand-off returns: run Step 0b's
-sweep, re-run `dispatch-meta` and `provenance --item <short> --extra-seats reviewer:<model>` (`provenance` reads
-the `reviewer:<short>` transcript from the meta file, and `--extra-seats` needs `--item`; a consolidated reviewer over several
-children is one agent labelled for the first child in plan order, so its `reviewer:<model>` row goes on that child only), and re-upsert the item's
-`delegation-metadata` under the run token; write each `orchestrator-confirmation` and advance under the
-run token while the run is open; then run Step 7 to close. The costs, stated plainly: the root has an open
-run for the whole length of the review; a new run-wave on this run's own target resumes this run
-(`SKILL.md` Step 0 F7) until the close, and a wave on another target defers what this run holds; and a Fail waiting on a human keeps the run open. The project's review step
-owns merge arming; do not arm auto-merge from post-run.
+**Under `meta.review.mode` `handoff`.** Method: `methods/project-step.md`.
 
 **Otherwise**, per advanced item that entered a review phase: on a bound run, first assign its
 review lane like any schema seat (`<lane>` is the plan item's `reviewSeats[0]`, `reviewer` when the item has none) — `node "<helper>" run-ops --plan <plan> --phase assign --item
@@ -393,9 +335,7 @@ subagent may lack it) and the run is bound, assign each review lane seat once (`
 --plan <plan.json> --snapshot <scratchpad>/run-wave/<runId>/snapshot.json --result <result.json>
 --items <short,short,...>` (plus `--prior-result <earlier result.json>` on a retry) prints the `review-wave/args-v1` object (lanes are the item's review-role
 notes grouped by seat and skill, each lane carrying its declared output and order from the notes' `lane`; a note skill the root serves as a rule reaches its lane under `rules`, not `skills`; exit 2 names an item with no review notes). Call
-`Workflow({name: "task-orchestrator:review-wave", args: <that object, as a real object>})`, record
-`reviewWave.taskId`, `reviewWave.wfRunId` and `reviewWave.wfScriptPath` in `state.json`, and end the
-turn. On the notification, take the item verdict from the verdict lanes (a findings lane's findings are in `lanes[]` with output `findings-v1` and never set it), run Step 0b's sweep, and continue. Without
+`Workflow({name: "task-orchestrator:review-wave", args: <that object, as a real object>})`. On the notification, take the item verdict from the verdict lanes (a findings lane's findings are in `lanes[]` with output `findings-v1` and never set it), run Step 0b's sweep, and continue. Without
 `Workflow`, keep the generic `review-prompt` path above.
 
 **Wave parent review.** Before any reviewer for the wave parent itself is dispatched or handed off
@@ -413,23 +353,7 @@ review as soon as its work notes are filled.
 built in a worktree, append the worktree path beside the diff command in the generated review
 prompt; each review note's guidance says how its pointed skill applies to that diff.
 
-**Fix cycle after a Fail.** First read `meta.review.onFail` (`plan.json`): `stop` makes a Fail a Step 6
-human checkpoint, and the recipe below runs only after the human rules the class; `fix-cycle` (the
-default) runs it at once. When a review returns Fail, classify each blocking finding, then run the
-recipe for its class. There is no cap on cycles. A cycle is numbered `A<n>` (A1 for the first Fail,
-A2 for the next); the seat suffix is the cycle number.
-
-- **Mechanical.** Every blocking finding states the exact fix and changes no scope, no oracle and no
-  design decision (a path, a wording, an off-by-one the finding already pins to `file:line`). No
-  amending planner runs and no amendment is written; the orchestrator writes no planner-owned note.
-  The review register (`review-checklist`, or the first review note) is the ruling. One fresh seat
-  owns the touched files: `implementer-a<n>`, or `test-author-a<n>` for test files (which still
-  needs declarations, see `reseat` below). Render it with `reseat ... --cause review --findings
-  <ids>`, the blocking finding ids, so its FIX CYCLE line reads "work only blocking findings <ids>
-  in the item's review register". The original reviewer then re-checks the fix diff against those
-  ids (the Re-review step of the recipe below).
-- **Ruling-needed.** A scope, an oracle or a design decision changes, or the finding does not state
-  the fix. Run the four seats below. When unsure which class a Fail is, it is ruling-needed.
+**Fix cycle after a Fail.** Method: `methods/review-outcome.md`.
 
 The ruling-needed recipe runs four seats, in order, each scoped to one amendment `A<n>`:
 
@@ -461,8 +385,8 @@ The ruling-needed recipe runs four seats, in order, each scoped to one amendment
    is the planner's note and stays frozen: the test author rewrites `test-manifest` in full (replacing superseded
    text, no `A<n>` section) and the implementer rewrites `implementation-notes` in full the same way.
 3. **Orchestrator runs the amendment's bug-fix revert, if it names one,** in a scratch copy, never
-   the shared tree (same rule as Step 1), applying it as "Applying a mutation or a narrowest
-   revert" above describes. The amendment's named budget mutations carry forward to the declared
+   the shared tree (same rule as Step 1), applying it as `methods/red-proof.md`
+   describes. The amendment's named budget mutations carry forward to the declared
    post-merge steps (Step 7a) with the rest of the item's budget.
 4. **Original reviewer, by name**, scoped to `git diff <prevReviewedSha>..HEAD -- <owned files>`
    plus the blocking findings, as "Re-review after fixes" below describes. A mechanical fix keeps this
@@ -484,27 +408,9 @@ A sibling hit found after the amendment is written goes through a planner amendm
 observation fix seat returns any other occurrence of the claim it fixed as `file:line`, and the
 orchestrator gives each one an owner before the next dispatch.
 
-**Dispositions at child close.** When a child's review returns Pass or Pass with observations,
-write the child's `orchestrator-confirmation` before advancing it, under the run token while the run is open
-(it is an orchestrator note, owned by the reserved `orchestrator` owner, so a token-less write in an open run is refused `note_owned_by_other`): one line per non-blocking
-finding id (`O#` from a review-checklist, `N#` from a docs-accuracy or similar review) as
-`fixed <sha>`, `follow-up <item-id>` (the item created first) or `accepted: <reason>`, ending
-`N of N disposed`. Nothing is left for the parent review to carry.
+**Dispositions at child close.** Method: `methods/dispositions.md`.
 
-**Observation triage.** `fixed` is the exception, not the default. An observation is fixed before
-merge only when it names a concrete failure in behaviour this item added or changed: a race, a lost
-write, a wrong result on a stated input, a gate that lets the wrong thing through. A hardening,
-wording, test-depth or style observation is `follow-up` or `accepted`. The fix is one fresh
-`implementer-a<n>` seat (`test-author-a<n>` when the finding is about the tests), rendered with
-`reseat ... --cause review --findings <ids>` and dispatched at the model and returned `effort`,
-scoped to the cited finding ids, with the review register as its ruling: no planner amendment is
-written, since the finding already carries the obligation and its `file:line` source, and the
-`reseat` prompt's FIX CYCLE line names those ids in place of an amendment. No
-re-review follows unless the fix changes behaviour beyond the finding, in which case the original
-reviewer re-checks that diff only. On a closed run the seat still runs under its own `<runId>-a<n>`
-run (Fallback below). The Fail recipe above (the mechanical class, or the four seats of the
-ruling-needed class) is for blocking findings only. Why: a wave whose two items both passed with observations spent about 80% of its own
-seat tokens on full A1 cycles (trend `b1b8e194`).
+**Observation triage.** Method: `methods/review-outcome.md`.
 
 **Fallback.** Resume-by-name works in Method B or when seats are dispatched by hand, and is kept
 for the amending planner and the re-review; an escalated implementer or test-author cycle is always
@@ -673,16 +579,15 @@ Once the review hand-off (Step 5) has returned (`meta.review.mode` `handoff`) or
 been swept (Step 0b again), and any immediate human checkpoints (Step 6) are surfaced, run the declared
 post-run steps, then close the run. Write `git diff --name-only <args.baseSha>..HEAD` of each worktree to
 `<scratchpad>/run-wave/<runId>/changed-files.txt` (one path per line), run
-`node "<helper>" post-run-steps --plan <plan.json> --when post-run --files-from <that file>`, and take
-each returned step in order, fetching its rule (`config` `op` `rules`, `rootId`, `key` the step's `rule`) and
-following it; a step in `skipped` did not apply and is reported with its reason. Then close the run: `node "<helper>" run-ops --plan <plan> --phase close --result <result.json>` renders
+`node "<helper>" post-run-steps --plan <plan.json> --when post-run --files-from <that file>`; each returned step
+is run as `methods/project-step.md` describes ("Per step, in order"). Then close the run: `node "<helper>" run-ops --plan <plan> --phase close --result <result.json>` renders
 `{op: "close", runId, reason}` — `completed` when the result says `started: true`, `failed` when it
 says `started: false` or the launch threw (no result); pass `--reason cancelled` for an explicit user
 stop or `--reason abandoned` for a Resume re-plan of an unrecoverable run (any other `--reason` exits
 2). Send it under the run token. Close through the `runs_write` tool, not REST: the retrospective trigger watches the tool call. `invalid_run_state` on a `completed` close means a seat is
 still active: run Step 0b's sweep, then close again. The answer's `snapshot` carries `openDecisions`,
 the number of decisions still open (a close withdraws none): save the close answer as `close.json`, then send the `closed` report
-(`report --event closed --result <result.json> --close <close.json>`).
+(`report --event closed --result <result.json> --close <close.json>`). Its `friction:` line (between `close:` and `needs:`, absent when none) carries `runFriction` (methods/closure-lines.md), and `step` appends it to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
 
 Report, in one place, every item that was **deferred** (cross-run edge, resource contention,
 run-size cap — with reasons), every item that was **stopped** (invalid envelope, verify/notes-audit
@@ -693,7 +598,7 @@ config) — each with its specific reason, not a bare count. With the hook bound
 With boundary `run`, suggest `/session-retrospective --run <serverRunId> --session-dir "<folder>"` for this run. Then return to `SKILL.md` Step 9: re-run Step 2
 (a fresh snapshot), letting the items surfaced in Step 4's `unblocked` join the new frontier.
 
-Cleanup: once an item's seats have committed, delete its recovery snapshots with `git for-each-ref --format=%(refname) refs/wip/<short>` piped to `git update-ref -d` for each ref (`refs/wip/<short>` and `refs/wip/<short>-<seat>`). Leave a snapshot in place for any item that stopped without committing. Delete `<scratchpad>/run-wave/<runId>/tokens/` once the run is closed: its tokens are dead.
+Cleanup: once an item's seats have committed, delete its recovery snapshots with `git for-each-ref --format=%(refname) refs/wip/<short>` piped to `git update-ref -d` for each ref (`refs/wip/<short>` and `refs/wip/<short>-<seat>`). Leave a snapshot in place for any item that stopped without committing. `step` removes `<scratchpad>/run-wave/<runId>/tokens/` once the run is closed, after `state.json` records the close; an abandoned close keeps it.
 
 A closed run stays readable (`runs_read` `get`) and its pointer line (in `run-pointers`, or the `session-tracking` fallback) stays in place — Step 0 F7
 reads only open and paused runs, so a finished run is never mistaken for an open one.
@@ -715,9 +620,7 @@ in the background and go on to `SKILL.md` Step 9; the next wave's planners do no
    `skipped` lists each step its `appliesTo` dropped with the reason `appliesTo matched no changed file`.
    Exit 2 is an argument error (a missing flag, a `--when` outside `post-run` and `post-merge`, an
    unreadable file): fix the call, do not retry it unchanged.
-2. **Per step, in order,** fetch its rule (`config` `op` `rules`, `rootId`, `key` the step's `rule`) and follow
-   the returned body. A `not_found` result means the step was not run: report it with its rule key, and never
-   improvise the procedure. A step's `command`, when declared, is the command the rule names for it.
+2. **Per step, in order.** Method: `methods/project-step.md`.
 3. **The runner.** A step's background runner is one Agent with `description` `<step>:<parent-short>` (Label
    rule) and an explicit `model` and `effort` (the dispatch-model guard requires both). Once it returns, find
    the runner's own session folder: this step runs after the merge, so it can be a later session than the
@@ -729,8 +632,6 @@ in the background and go on to `SKILL.md` Step 9; the next wave's planners do no
    run id), on the note the step's rule names. On `agent-meters=<step>:<parent-short>:unknown`, run the command
    once more on that folder; if the entry is still `unknown`, record it as it is, with ` run=<runId>` (a gap,
    never zero) and name the gap in the Step 7 report.
-4. **Resume.** Record `postMerge.<step>: "done"` in the run's local `state.json` when a step finishes, so a
-   resume does not repeat it.
 
 A carry-in note is a requirement, not a hand-off dump: the source (item and finding id, or
 the red-proof survivor), what the receiving item must do in at most five lines, how it is
@@ -788,11 +689,7 @@ review-role parent, and the parent leaves review only by the explicit advance in
    unless the fix clearly belongs to one child. The SAME feature reviewer then re-checks only the
    fixed findings (a fresh reviewer seat when the original cannot be resumed). A blocking finding
    can only be disposed `fixed`.
-3. **Dispose every finding.** In the parent's `orchestrator-confirmation` (role review, written by
-   you with `notes_write` `upsert`), one line per finding:
-   `<id>: fixed <sha|PR> | follow-up <item-id> | accepted: <reason>`, ending with
-   `<N> of <N> disposed`. A follow-up item must exist before its line is written
-   (`/task-orchestrator:create-item`).
+3. **Dispose every finding.** Method: `methods/dispositions.md`.
 4. **Complete.** The orchestrator's explicit `advance` `transition` `complete` on the parent, only
    after N of N.
 

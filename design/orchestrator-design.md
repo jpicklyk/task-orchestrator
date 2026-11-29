@@ -87,7 +87,7 @@ node run-planner.mjs step --run <run folder> --executor <capabilities file> [--r
 | `git` | `{argv, saveAs}` | runs the git command (worktrees, `refs/wip` snapshots) |
 | `report` | `{event, text, to}` | sends `text` with `SendMessage` to `to` (or shows the user in a user's session); `text` is the existing report block |
 | `wait` | `{for: "message" \| "notification", accept: [...]}` | ends the turn; the next message or notification is the result |
-| `decide` | `{kind, inputs, method, outputSchema, saveAs}` | opens the M7 reference file at the path `method` names (a `Read`, not the `Skill` tool, which would load the whole skill), does the judgement, writes the output in the schema |
+| `decide` | `{decideKind, inputs, method, outputSchema, saveAs}` | opens the M7 reference file at the path `method` names (a `Read`, not the `Skill` tool, which would load the whole skill), does the judgement, writes the output in the schema |
 | `done` | `{report}` | returns `report` as its final message |
 
 `step` validates every `decide` output against its schema and answers a bad one with the same action and a reason, once; a second bad answer stops the item, as an invalid seat envelope does today (map F3).

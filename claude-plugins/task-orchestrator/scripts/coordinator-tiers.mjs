@@ -76,7 +76,7 @@ function tier2bPrompt(scope, target) {
     "After decision or paused, wait for the director's message; never answer a decision yourself. Stop on a director close and report closed.",
     "After a planned report whose needs: line is not nothing, wait for the director's message before the first dispatch round: approved launches, stop closes the run cancelled and reports closed.",
     "Never ask the user anything: put what you need (a decision, a permission) on the report's needs: line.",
-    `At post-run Step 3 pass --coordinator coordinator:${target} to provenance (exact label only).`,
+    `At post-run set COORDINATOR_LABEL to coordinator:${target} in R7 and R12 (exact label only).`,
   ].join('\n');
 }
 

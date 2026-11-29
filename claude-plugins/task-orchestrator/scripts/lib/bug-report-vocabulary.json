@@ -402,7 +402,8 @@
         "follow-ups",
         "report",
         "review-args",
-        "post-run-steps"
+        "post-run-steps",
+        "step"
       ],
       "codes": [
         "exit:0",

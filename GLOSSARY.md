@@ -156,6 +156,13 @@ Distinct from: session mode, which says which layer the user's session plays.
 Don't call it: orchestration mode (the session mode).
 In code: `extensions.claude-code.steering`; the old key `extensions.claude-code.orchestration.mode` is read as a deprecated alias through 4.x.
 
+### Step action
+
+The one next thing the run helper's `step` subcommand tells an executor to do: a server call, a git command, a report, a dispatch, a wait for a message, or a judgement named by its method file. The executor carries it out, saves the answer at the action's `saveAs` and asks `step` again.
+
+Distinct from: a seat's envelope, which is a result a seat returns, not an instruction.
+In code: contract `run-wave/step-v1`, `STEP_CONTRACT` in `scripts/lib/run-step.mjs`.
+
 ## Decisions
 
 ### Decision

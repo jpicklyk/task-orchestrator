@@ -84,9 +84,7 @@ are denied to the director), and the snapshot reads note bodies. So the work spl
    characters), the `testPlanScenarios` and `manifestScenarios` id lists, and no other seat prose.
 4. On the task notification, the director sends the orchestrator the result JSON verbatim. When the
    notification is cut short, the director sends the output file path the notification names
-   instead; it never reads that file. The orchestrator writes `result.json` (recovering `result` from
-   that file per post-run Step 0) and runs post-run (Step 0 saves and verifies the safe result the same way as a full
-   one; the prose is in the seats' notes).
+   instead; it never reads that file. The orchestrator saves that message as the answer to the `wait` action `step` returned, a result-v1 or `{"outputFile": "<path>"}`, and runs post-run through `step` with the executor `{"contract": "run-wave/executor-v1", "kind": "background-agent", "workflow": <its F1 result>, "reissue": false, "reportTo": "main", "skills": [], "coordinatorLabel": "coordinator:<target-short>"}`. It carries out each batch per run-wave `post-run.md` **Carrying out a batch**.
 5. The orchestrator reports per "Orchestrator reports" below.
 
 There is one implement-wave call per run. A queue/work split inside one run is not possible: work
@@ -129,7 +127,7 @@ Never use a standalone sleep: a shell guard blocks it.
 After decision or paused, wait for the director's message; never answer a decision yourself. Stop on a director close and report closed.
 After a planned report whose needs: line is not nothing, wait for the director's message before the first dispatch round: approved launches, stop closes the run cancelled and reports closed.
 Never ask the user anything: put what you need (a decision, a permission) on the report's needs: line.
-At post-run Step 3 pass --coordinator coordinator:<target-short> to provenance (exact label only).
+At post-run set COORDINATOR_LABEL to coordinator:<target-short> in R7 and R12 (exact label only).
 ```
 
 ## Tier 3: headless claude -p
@@ -162,7 +160,7 @@ decision only from a manual refresh.
 - **What.** Only the output of `node scripts/run-planner.mjs report --plan <plan.json> --event
   <planned|decision|paused|closed> [--result F] [--run F] [--close F] [--paused F] [--needs TEXT]`, or ralph's own
   block. It is a fixed plain-text block (`TO report: run <label> (<run8>) <event>: <headline>`, then
-  `run:`, `decisions:`, `items:`, `stopped:`, `close:` and `needs:` lines) of ids cut to 8 hex,
+  `run:`, `decisions:`, `items:`, `stopped:`, `close:`, `friction:` (a closed report with run friction), `routes:` (a decision report that asks for routes to be applied) and `needs:` lines) of ids cut to 8 hex,
   counts and reasons cut to 120 characters. Never hand-write it, and never send note text, diffs,
   seat prose or a token.
 - **To whom.** Tier 1: `SendMessage` to the director session name the brief gives, never `"main"` (reply with the
@@ -185,7 +183,7 @@ Report to <director address> (tier 1: the director's session name; tiers 2, 3 an
 (events planned, decision, paused, closed). Never send note bodies, diffs or tokens.
 Budget: <X>. Stop on a director close and report closed.
 Never ask the user anything: put what you need (a decision, a permission) on the report's `needs:` line.
-At post-run Step 3 pass --coordinator coordinator:<target-short> to provenance (tiers 2 and 2b; exact label only).
+At post-run put coordinatorLabel coordinator:<target-short> in the step executor (tiers 2 and 2b; exact label only).
 ```
 
 ### Ralph as a tier-3 orchestrator

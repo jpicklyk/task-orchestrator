@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { loadWaveCore } from '../lib/wave-core.mjs'
+import { formatCoordinatorReport } from '../lib/coordinator-report.mjs'
 import {
   CLOSE_REASONS, closeReason, advanceFollowUps, initState, next, stageResult, resultFromState, provenance,
 } from '../run-exec-lib.mjs'
@@ -863,4 +864,17 @@ test('adopt-notes A1/O3: --item renders only that item; an id matching no plan i
   const bad = runCli(['run-ops', '--plan', planPath, '--phase', phase, ...extra, '--item', 'deadbeef'])
   assert.equal(bad.status, 2, `${bad.status} ${bad.stdout}`)
   assert.ok(bad.stderr.includes('deadbeef'))
+})
+
+test('REPORT friction: a closed report puts friction: between close: and needs:, and none or empty adds no line', () => {
+  const base = { event: 'closed', label: 'r-1', runId: '8f14e45f-ceea-4672-8a3e-5e8f4a9b7c10', closeReason: 'completed', counts: { done: 2 } }
+  const text = (fields) => formatCoordinatorReport({ ...base, ...fields })
+  const keys = (fields) => text(fields).split('\n').map((l) => l.split(':')[0])
+  assert.deepEqual(keys({ friction: 'two seats raced a lock' }), ['TO report', 'run', 'decisions', 'items', 'close', 'friction', 'needs'])
+  assert.ok(text({ friction: 'two seats raced a lock' }).endsWith('\nfriction: two seats raced a lock\nneeds: nothing'))
+  for (const friction of ['none', 'None', '', undefined]) {
+    assert.ok(!keys({ friction }).includes('friction'), String(friction))
+  }
+  assert.ok(!keys({ event: 'decision', friction: 'x' }).includes('friction'), 'only a closed report carries it')
+  assert.equal(text({ friction: 'y'.repeat(300) }).split('\n').find((l) => l.startsWith('friction:')).length, 'friction: '.length + 120)
 })
