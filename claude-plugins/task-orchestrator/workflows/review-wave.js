@@ -97,6 +97,14 @@ const SEAT_RULES = Object.freeze({
       "protocol": "protocol.read-only-agent",
       "pluginChosen": [],
       "defaults": []
+    },
+    "orchestrator": {
+      "protocol": "protocol.orchestrator",
+      "pluginChosen": [],
+      "defaults": [
+        "orchestration-discipline",
+        "closure-notes"
+      ]
     }
   }
 })

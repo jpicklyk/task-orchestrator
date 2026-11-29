@@ -63,9 +63,11 @@ test('D1: the table holds the rows of the frozen design: protocol key, plugin-ch
       'work-seat': row('protocol.in-phase-seat', ['commit-discipline'], []),
       'queue-seat': row('protocol.in-phase-seat', [], []),
       'read-only': row('protocol.read-only-agent', [], []),
+      orchestrator: row('protocol.orchestrator', [], ['orchestration-discipline', 'closure-notes']),
     },
   })
-  assert.equal(Object.hasOwn(TABLE.roles, 'orchestrator'), false, 'D1: no orchestrator row')
+  assert.equal(TABLE.capabilities.seatRows.includes('orchestrator'), false, 'D1: the orchestrator row is not a seat row')
+  assert.equal(seatRoleOf({ seat: 'orchestrator', phase: 'work', writes: true, notes: ['session-tracking'] }), null, 'D1: seatRoleOf never returns the orchestrator row')
   assert.equal(SEAT_RULES_PREFIX, 'SEAT RULES:')
 })
 
@@ -403,7 +405,7 @@ function literalsEqualTo(text, key) {
   return hits
 }
 
-for (const rel of ['scripts/run-planner-lib.mjs', 'scripts/run-exec-lib.mjs', 'hooks/seat-skill-hint.mjs', 'workflows/implement-wave.js', 'workflows/review-wave.js']) {
+for (const rel of ['scripts/run-planner-lib.mjs', 'scripts/run-exec-lib.mjs', 'hooks/seat-skill-hint.mjs', 'hooks/lib/orchestrator-binding.mjs', 'hooks/session-start.mjs', 'workflows/implement-wave.js', 'workflows/review-wave.js']) {
   test(`S14 (AC1): ${rel} holds no string literal equal to a key of the table outside the generated region`, () => {
     assert.ok(IN_PLAY.length >= 9, 'fixture: the table yields its keys')
     const text = withoutRegion(readFileSync(join(PLUGIN, rel), 'utf8'))

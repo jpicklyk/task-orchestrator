@@ -19,14 +19,12 @@ import io.github.jpicklyk.mcptask.current.platform.tool.pointer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
 
 /**
  * `items_read` select `schema`: the resolved note schema of a type ([Request.type], optionally under [Request.rootId])
  * or of an item ([Request.itemId]), built by [ItemSchemaView]; with neither, the declared types and their lifecycle
- * (S63). At most one of `type` and `itemId`; `rootId` not with `itemId`. Ids are resolved under D2 and scope-checked. No matching schema is not an error: `{schemaFree: true}`
+ * (S63). At most one of `type` and `itemId`; `rootId` not with `itemId`. Ids are resolved under D2 and scope-checked. No matching schema is not an error: `{schemaFree: true, orchestrator?}`
  * (D6). Per-note `guidance` is stripped unless `fields: ["guidance"]`.
  */
 object ItemsReadSchema {
@@ -75,7 +73,9 @@ object ItemsReadSchema {
                         }
                     if (req.type == null) return@handler Outcome.Ok(ItemSchemaView.buildDeclaredTypesJson(rootId, env.configResolver))
                     val typed = ItemSchemaView.buildTypeSchemaJson(req.type, rootId, env.configResolver)
-                    return@handler Outcome.Ok(schemaOrFree(typed, req.fields))
+                    return@handler Outcome.Ok(
+                        schemaOrFree(typed, req.fields) { ItemSchemaView.buildTypeSchemaFreeJson(rootId, env.configResolver) }
+                    )
                 }
                 val id =
                     when (val r = resolveTarget(env, ctx, req.itemId, "itemId")) {
@@ -83,18 +83,23 @@ object ItemsReadSchema {
                         is Outcome.Ok -> r.value
                     }
                 val item = env.workItemRepository().getById(id) ?: return@handler Outcome.Err(itemNotFound(id))
-                Outcome.Ok(schemaOrFree(ItemSchemaView.buildItemSchemaJson(item, env.configResolver), req.fields))
+                Outcome.Ok(
+                    schemaOrFree(ItemSchemaView.buildItemSchemaJson(item, env.configResolver), req.fields) {
+                        ItemSchemaView.buildItemSchemaFreeJson(item, env.configResolver)
+                    }
+                )
             },
             data = { it }
         )
 
-    /** [schema], guidance stripped unless asked for, or `{schemaFree: true}` when no schema matches. */
-    private fun schemaOrFree(
+    /** [schema], guidance stripped unless asked for, or [schemaFree] (`{schemaFree: true, orchestrator?}`) when no schema matches. */
+    private suspend fun schemaOrFree(
         schema: JsonObject?,
-        fields: List<String>?
+        fields: List<String>?,
+        schemaFree: suspend () -> JsonObject
     ): JsonObject =
         when {
-            schema == null -> buildJsonObject { put("schemaFree", true) }
+            schema == null -> schemaFree()
             "guidance" in fields.orEmpty() -> schema
             else -> withoutGuidance(schema)
         }

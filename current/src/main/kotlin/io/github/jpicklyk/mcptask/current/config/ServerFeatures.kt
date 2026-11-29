@@ -26,6 +26,8 @@ package io.github.jpicklyk.mcptask.current.config
  * item field `rank` and its place in `next`'s default order. `"createTreeExistingDeps"` advertises that `create_tree` `deps`
  * ends `fromId` and `toId` may name existing items. `"declaredTypes"` advertises `items_read` `schema` with neither `type`
  * nor `itemId`: the declared type names and their lifecycle.
+ * `"orchestratorBinding"` advertises the `orchestrator` member (`rules`, `skills`, per-trait `traits`) of `items_read` `schema`
+ * in every form and of `config` `effective` (top level and per trait).
  */
 object ServerFeatures {
     val ADVERTISED: List<String> =
@@ -45,6 +47,7 @@ object ServerFeatures {
             "profileSets",
             "rank",
             "createTreeExistingDeps",
-            "declaredTypes"
+            "declaredTypes",
+            "orchestratorBinding"
         )
 }

@@ -63,7 +63,7 @@ export function selectTier({ tools = [], claudeCli = false } = {}) {
   return { tier: 4, warning: TIER4_WARNING };
 }
 
-/** The tier-2b orchestrator brief: 11 lines, pinned verbatim in skills/director/references/coordinator-tiers.md. */
+/** The tier-2b orchestrator brief: 12 lines, pinned verbatim in skills/director/references/coordinator-tiers.md. */
 function tier2bPrompt(scope, target) {
   return [
     `Run /task-orchestrator:run-wave ${scope} --method B as a tier-2b orchestrator.`,
@@ -77,6 +77,7 @@ function tier2bPrompt(scope, target) {
     "After a planned report whose needs: line is not nothing, wait for the director's message before the first dispatch round: approved launches, stop closes the run cancelled and reports closed.",
     "Never ask the user anything: put what you need (a decision, a permission) on the report's needs: line.",
     `At post-run set COORDINATOR_LABEL to coordinator:${target} in R7 and R12 (exact label only).`,
+    'From run-wave Step 3 on, follow the ORCHESTRATOR RULES line that explain prints for this run, and its ORCHESTRATOR SKILLS sentence when it has one.',
   ].join('\n');
 }
 

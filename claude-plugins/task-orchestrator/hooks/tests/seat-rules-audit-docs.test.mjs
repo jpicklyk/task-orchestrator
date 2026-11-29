@@ -49,7 +49,7 @@ test('S12 (R3): the audit reads the manifest itself: the manifest is a key-to-ha
   }
   const table = JSON.parse(read(resolve(SKILL_FOLDER, '../../hooks/lib/seat-rules.json')))
   const protocolKeys = new Set(Object.values(table.roles).map((r) => r.protocol))
-  assert.deepEqual([...protocolKeys].sort(), ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent'], 'the table names the protocol keys the audit flags')
+  assert.deepEqual([...protocolKeys].sort(), ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.orchestrator', 'protocol.read-only-agent'], 'the table names the protocol keys the audit flags')
 })
 
 // ---- R7 -------------------------------------------------------------------------------------------------------------

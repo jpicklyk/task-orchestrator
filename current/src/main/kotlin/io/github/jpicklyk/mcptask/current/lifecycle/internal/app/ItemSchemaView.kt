@@ -2,6 +2,8 @@ package io.github.jpicklyk.mcptask.current.lifecycle.internal.app
 
 import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.EffectiveConfigResolver
+import io.github.jpicklyk.mcptask.current.config.EffectiveOrchestratorBinding
+import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.SchemaMatch
 import io.github.jpicklyk.mcptask.current.config.SchemaPinService
 import io.github.jpicklyk.mcptask.current.config.ServerFeatures
@@ -13,6 +15,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.PinView
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import java.util.UUID
@@ -24,12 +27,15 @@ import java.util.UUID
  * route framework types appear here, so REST can call it directly.
  *
  * Response shape (both entry points): `{ type, configFingerprint, configSource, schemaVersion?, stale?, notes: [...],
- * dispatch?, resources?, seats?, dispatchBySeat?, features }`. `schemaVersion` (and `stale: true` when stale) is present only
+ * dispatch?, resources?, seats?, dispatchBySeat?, orchestrator?, features }`. `schemaVersion` (and `stale: true` when stale) is present only
  * for a pinned item (never for the type-only form); `configFingerprint` is then the PINNED layer's fingerprint. Every field beyond the pre-A1 set
  * (`seats`, `dispatchBySeat`, per-note `seat`/`independentOf`) is present only for a seat-aware
  * schema, EXCEPT `features`, which is always present (A1 task-scope §6, §9 "Alternatives" (f)).
  *
- * A third form, [buildDeclaredTypesJson], answers `{ types: [{type, lifecycle}], features }` for neither type nor item.
+ * `orchestrator?` is `{rules?, skills?, traits?: [{name, rules?, skills?}]}`: the layered root binding and the traits that
+ * declare one, omitted when nothing is declared. A third form, [buildDeclaredTypesJson], answers
+ * `{ types: [{type, lifecycle}], orchestrator?, features }` (root binding only) for neither type nor item. With no
+ * matching schema [buildItemSchemaFreeJson] and [buildTypeSchemaFreeJson] answer `{schemaFree: true, orchestrator?}`.
  */
 object ItemSchemaView {
     /**
@@ -48,7 +54,8 @@ object ItemSchemaView {
         val resourcesList = resolver.resolveResourceRequirements(item)
         val dispatchBySeat = resolver.resolveDispatchBySeat(item, schema)
         val pin = SchemaPinService(resolver).view(item)
-        return buildSchemaJson(resolved, dispatchByRole, resourcesList, dispatchBySeat, pin)
+        val binding = resolver.resolveOrchestratorBinding(item)
+        return buildSchemaJson(resolved, dispatchByRole, resourcesList, dispatchBySeat, binding, pin)
     }
 
     /**
@@ -66,8 +73,27 @@ object ItemSchemaView {
         val dispatchByRole = resolver.resolveDispatchProfilesForType(schema.defaultTraits, rootId)
         val resourcesList = resolver.resolveResourceRequirementsForType(schema.defaultTraits, rootId)
         val dispatchBySeat = resolver.resolveDispatchBySeatForType(schema.defaultTraits, schema.seats, rootId)
-        return buildSchemaJson(resolved, dispatchByRole, resourcesList, dispatchBySeat)
+        val binding = resolver.resolveOrchestratorBindingForType(schema.defaultTraits, rootId)
+        return buildSchemaJson(resolved, dispatchByRole, resourcesList, dispatchBySeat, binding)
     }
+
+    /** `{schemaFree: true, orchestrator?}` for an item no schema matches: the root binding and the item's own traits. */
+    suspend fun buildItemSchemaFreeJson(
+        item: WorkItem,
+        resolver: EffectiveConfigResolver
+    ): JsonObject = schemaFreeJson(resolver.resolveOrchestratorBinding(item))
+
+    /** `{schemaFree: true, orchestrator?}` for a type no schema matches: the root binding alone. */
+    suspend fun buildTypeSchemaFreeJson(
+        rootId: UUID?,
+        resolver: EffectiveConfigResolver
+    ): JsonObject = schemaFreeJson(resolver.resolveOrchestratorBindingForType(emptyList(), rootId))
+
+    private fun schemaFreeJson(binding: EffectiveOrchestratorBinding): JsonObject =
+        buildJsonObject {
+            put("schemaFree", JsonPrimitive(true))
+            orchestratorJson(binding)?.let { put("orchestrator", it) }
+        }
 
     /**
      * The third form of the schema view: `{types: [{type, lifecycle}], features}` for the types declared under [rootId]
@@ -78,6 +104,7 @@ object ItemSchemaView {
         rootId: UUID?,
         resolver: EffectiveConfigResolver
     ): JsonObject {
+        val binding = resolver.resolveOrchestratorBindingForType(emptyList(), rootId)
         val types =
             resolver.declaredTypeLifecycles(rootId).map { (type, mode) ->
                 buildJsonObject {
@@ -87,6 +114,7 @@ object ItemSchemaView {
             }
         return buildJsonObject {
             put("types", JsonArray(types))
+            orchestratorJson(binding.copy(traits = emptyMap()))?.let { put("orchestrator", it) }
             put("features", featuresJson())
         }
     }
@@ -98,6 +126,7 @@ object ItemSchemaView {
         dispatchByRole: Map<Role, DispatchProfile>,
         resourcesList: List<ResourceRequirement>,
         dispatchBySeat: Map<Role, Map<String, DispatchProfile>>,
+        binding: EffectiveOrchestratorBinding,
         pin: PinView? = null
     ): JsonObject {
         val (schema, source, fingerprint) = resolved
@@ -115,8 +144,38 @@ object ItemSchemaView {
                 buildSeatsJson(schema.seats)?.let { put("seats", it) }
                 buildDispatchBySeatJson(dispatchBySeat)?.let { put("dispatchBySeat", it) }
             }
+            orchestratorJson(binding)?.let { put("orchestrator", it) }
             put("features", featuresJson())
         }
+    }
+
+    /**
+     * `{rules?, skills?, traits?: [{name, rules?, skills?}]}`, or null when the root declares nothing and no trait is
+     * listed. A declared empty list is served as `[]`; an absent list has no member.
+     */
+    private fun orchestratorJson(binding: EffectiveOrchestratorBinding): JsonObject? {
+        if (binding.root.isEmpty && binding.traits.isEmpty()) return null
+        return buildJsonObject {
+            putBinding(binding.root)
+            if (binding.traits.isNotEmpty()) {
+                put(
+                    "traits",
+                    JsonArray(
+                        binding.traits.map { (name, trait) ->
+                            buildJsonObject {
+                                put("name", JsonPrimitive(name))
+                                putBinding(trait)
+                            }
+                        }
+                    )
+                )
+            }
+        }
+    }
+
+    private fun JsonObjectBuilder.putBinding(binding: OrchestratorBinding) {
+        binding.rules?.let { rules -> put("rules", JsonArray(rules.map { JsonPrimitive(it) })) }
+        binding.skills?.let { skills -> put("skills", JsonArray(skills.map { JsonPrimitive(it) })) }
     }
 
     /** `{server?, root?, key?, layer?}`: the pinned config version numbers and base schema, each omitted when null. */

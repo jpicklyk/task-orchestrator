@@ -68,6 +68,10 @@
       "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
       "additionalProperties": { "$ref": "#/$defs/decisionClass" }
     },
+    "orchestrator": {
+      "description": "The rule keys and skill names that bind the orchestrator. Resolved per field (per-root, then server); a trait may declare its own.",
+      "$ref": "#/$defs/orchestratorBinding"
+    },
     "extensions": {
       "description": "Opaque, namespaced settings owned by other tools (for example extensions.claude-code). The server stores them and never reads them.",
       "type": "object"
@@ -123,7 +127,8 @@
         "seats": { "type": "array", "items": { "$ref": "#/$defs/seat" } },
         "description": { "type": "string" },
         "applies_when": { "type": "string" },
-        "builds": { "type": "boolean" }
+        "builds": { "type": "boolean" },
+        "orchestrator": { "$ref": "#/$defs/orchestratorBinding" }
       }
     },
     "noteEntry": {
@@ -177,6 +182,20 @@
           "type": "array",
           "items": { "enum": ["complete", "block", "hold", "resume", "cancel", "reopen"] }
         },
+        "rules": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
+        },
+        "skills": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "orchestratorBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
         "rules": {
           "type": "array",
           "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }

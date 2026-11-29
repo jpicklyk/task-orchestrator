@@ -77,6 +77,17 @@ data class TraitDto(
     val description: String? = null,
     val appliesWhen: String? = null,
     val builds: Boolean? = null,
+    val orchestrator: OrchestratorBindingDto? = null,
+)
+
+/**
+ * An orchestrator binding as served by `config` `effective`. A null list is omitted (not declared); a declared empty
+ * list is served as `[]`, so the defaults stay null and never `emptyList()`.
+ */
+@Serializable
+data class OrchestratorBindingDto(
+    val rules: List<String>? = null,
+    val skills: List<String>? = null,
 )
 
 /**
@@ -148,4 +159,5 @@ data class EffectiveConfigDto(
     val defaultSchema: EffectiveSchemaDto? = null,
     val globalFingerprint: String? = null,
     val perRootFingerprint: String? = null,
+    val orchestrator: OrchestratorBindingDto? = null,
 )

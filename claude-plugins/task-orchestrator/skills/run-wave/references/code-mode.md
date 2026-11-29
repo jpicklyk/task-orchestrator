@@ -521,7 +521,7 @@ async function r1() {
       const s = await call('items_read', { select: 'schema', itemId: it.id });
       if (s.ok && features === null) features = s.data.features || [];
       schemas[it.id] = s.ok
-        ? { status: 'ok', type: s.data.type, configFingerprint: s.data.configFingerprint, configSource: s.data.configSource, notes: s.data.notes, seats: s.data.seats, dispatch: s.data.dispatch, dispatchBySeat: s.data.dispatchBySeat, resources: s.data.resources }
+        ? { status: 'ok', type: s.data.type, configFingerprint: s.data.configFingerprint, configSource: s.data.configSource, notes: s.data.notes, seats: s.data.seats, dispatch: s.data.dispatch, dispatchBySeat: s.data.dispatchBySeat, resources: s.data.resources, orchestrator: s.data.orchestrator }
         : { status: s.code === 'not_found' ? 'not-found' : 'unavailable' };
       if (source === 'work') {
         const keys = (s.ok ? s.data.notes : []).map((n) => n.key);

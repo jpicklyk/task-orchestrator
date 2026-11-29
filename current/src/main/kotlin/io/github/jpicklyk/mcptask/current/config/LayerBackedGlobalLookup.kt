@@ -45,6 +45,10 @@ class LayerBackedGlobalLookup(
 
     override fun traitBuilds(name: String): Boolean? = document.traitBuilds[name]
 
+    override fun orchestratorBinding(): OrchestratorBinding? = document.orchestrator
+
+    override fun traitOrchestratorBinding(name: String): OrchestratorBinding? = document.traitOrchestrator[name]
+
     override fun resourceRegistry(): Map<String, ResourceDefinition> = document.resourceRegistry
 
     override fun noteLimitsMode(): String = document.noteLimitsMode ?: DEFAULT_NOTE_LIMITS_MODE

@@ -4,6 +4,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigLayer
 import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.DecisionClassConfig
+import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.RunsConfig
 import io.github.jpicklyk.mcptask.current.config.SchemaMatch
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
@@ -39,7 +40,8 @@ import java.util.concurrent.ConcurrentHashMap
  * | Facet | Rule |
  * |---|---|
  * | Schema for a type | per-root exact type -> server exact type -> per-root `"default"` -> server `"default"` -> none. A null type uses only the two `"default"` steps. Tags are never consulted. |
- * | Trait (every dimension) | when the per-root `traits:` map contains the name, notes, seats, resources, dispatch (by role and by seat), description, applies_when and builds ALL come from the per-root entry, and a dimension it does not declare is empty; otherwise all come from the server entry |
+ * | Trait (every dimension) | when the per-root `traits:` map contains the name, notes, seats, resources, dispatch (by role and by seat), description, applies_when, builds and orchestrator ALL come from the per-root entry, and a dimension it does not declare is empty; otherwise all come from the server entry |
+ * | orchestrator (root) | per FIELD (`rules` and `skills`): per-root value, else server, else unset (the plugin defaults apply) |
  * | Resource registry | server only (a per-root `resources:` section is ignored) |
  * | note_limits.mode | per-root explicit value, else server |
  * | independence (A2) | per-root block wins WHOLESALE (both `mode` and `require_verified` together), else server |
@@ -115,6 +117,20 @@ class LayeredConfig(
     /** Trait `builds` value for [name] from the declaring layer; null when that layer does not set it. */
     fun traitBuilds(name: String): Boolean? =
         if (perRootDeclaresTrait(name)) perRootDocument?.traitBuilds?.get(name) else global.traitBuilds(name)
+
+    /** Trait `orchestrator:` binding for [name] from the declaring layer; null when that layer declares none. */
+    fun traitOrchestratorBinding(name: String): OrchestratorBinding? =
+        if (perRootDeclaresTrait(name)) perRootDocument?.traitOrchestrator?.get(name) else global.traitOrchestratorBinding(name)
+
+    /**
+     * The effective root `orchestrator:` binding, resolved per FIELD: the per-root `rules` (else the server's), the
+     * per-root `skills` (else the server's). Never null; a null field means no layer sets it.
+     */
+    fun orchestratorBinding(): OrchestratorBinding {
+        val local = perRootDocument?.orchestrator
+        val server = global.orchestratorBinding()
+        return OrchestratorBinding(rules = local?.rules ?: server?.rules, skills = local?.skills ?: server?.skills)
+    }
 
     /** Trait seats for [name] from the declaring layer; empty when that layer declares none. */
     fun traitSeats(name: String): List<SeatDefinition> =

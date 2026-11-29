@@ -211,6 +211,32 @@ class EffectiveConfigResolver private constructor(
         return TraitResolver(layered).resources(TraitResolver.order(itemTraits(item), defaultTraits))
     }
 
+    /**
+     * The orchestrator binding served for [item]: the root binding and the bindings of its traits in
+     * [TraitResolver.order] (item traits, then the base schema's defaultTraits; none without a base schema), through the
+     * item's pinned config.
+     */
+    suspend fun resolveOrchestratorBinding(item: WorkItem): EffectiveOrchestratorBinding {
+        val layered = itemConfig(item)
+        val defaultTraits = layered.baseSchema(item.type)?.first?.defaultTraits ?: emptyList()
+        return orchestratorBindingOf(layered, TraitResolver.order(itemTraits(item), defaultTraits))
+    }
+
+    /** Type-only counterpart to [resolveOrchestratorBinding]: [defaultTraits] is the complete trait set, at the heads. */
+    suspend fun resolveOrchestratorBindingForType(
+        defaultTraits: List<String>,
+        rootId: UUID?
+    ): EffectiveOrchestratorBinding = orchestratorBindingOf(layered(rootId), defaultTraits.distinct())
+
+    private fun orchestratorBindingOf(
+        layered: LayeredConfig,
+        traits: List<String>
+    ): EffectiveOrchestratorBinding =
+        EffectiveOrchestratorBinding(
+            root = layered.orchestratorBinding(),
+            traits = TraitResolver(layered).orchestratorBindings(traits).filterValues { !it.isEmpty }
+        )
+
     /** Resource requirements for a type's [defaultTraits] alone (no item). */
     suspend fun resolveResourceRequirementsForType(
         defaultTraits: List<String>,

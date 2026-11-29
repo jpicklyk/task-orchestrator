@@ -7,6 +7,7 @@ import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.short
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -259,7 +260,7 @@ class ItemsReadSchemaTest {
         }
 
     @Test
-    fun `DT7 the declared-types answer advertises declaredTypes once as the last feature`(): Unit =
+    fun `DT7 the declared-types answer advertises declaredTypes once, then orchestratorBinding last and once`(): Unit =
         irApp(db.db, dir, yaml = yaml) { _ ->
             val features =
                 select(schema(""))
@@ -267,8 +268,9 @@ class ItemsReadSchemaTest {
                     .getValue("features")
                     .jsonArray
                     .map { it.jsonPrimitive.content }
-            assertEquals("declaredTypes", features.last(), "$features")
+            assertEquals("orchestratorBinding", features.last(), "$features")
             assertEquals(1, features.count { it == "declaredTypes" }, "$features")
+            assertEquals(1, features.count { it == "orchestratorBinding" }, "$features")
         }
 
     @Test
@@ -317,5 +319,107 @@ class ItemsReadSchemaTest {
 
             val typeOnly = select(schema(""","type":"feature-task""""), TEST_TOKEN)
             assertEquals(200, typeOnly.status, "control: a type with no item or root names no scoped target")
+        }
+
+    // ------------------------------------------------------------------ orchestrator binding (OB1-OB7)
+
+    private val bindingYaml =
+        "orchestrator:\n" +
+            "  rules: [r1]\n" +
+            "  skills: [s1]\n" +
+            "work_item_schemas:\n" +
+            "  mixed:\n" +
+            "    default_traits: [t-none, t-rules, t-empty, t-skills]\n" +
+            "    notes: []\n" +
+            "traits:\n" +
+            "  t-none:\n    notes: []\n" +
+            "  t-rules:\n    notes: []\n    orchestrator:\n      rules: [tr1, tr2]\n" +
+            "  t-empty:\n    notes: []\n    orchestrator: {}\n" +
+            "  t-skills:\n    notes: []\n    orchestrator:\n      skills: []\n"
+
+    private fun JsonObject.orchestrator(): JsonObject? = this["orchestrator"]?.jsonObject
+
+    private fun JsonObject.listOrNull(name: String): List<String>? = this[name]?.jsonArray?.map { it.jsonPrimitive.content }
+
+    private fun JsonObject.traitRows(): List<JsonObject> = this["traits"]?.jsonArray?.map { it.jsonObject } ?: emptyList()
+
+    @Test
+    fun `OB1 declared types serve the root binding only, even when traits declare bindings`(): Unit =
+        irApp(db.db, dir, yaml = bindingYaml) { _ ->
+            val o = checkNotNull(select(schema("")).data.orchestrator())
+            assertEquals(listOf("r1"), o.listOrNull("rules"))
+            assertEquals(listOf("s1"), o.listOrNull("skills"))
+            assertFalse("traits" in o, "$o")
+        }
+
+    @Test
+    fun `OB2 the type form lists default traits with a non-empty binding in default_traits order`(): Unit =
+        irApp(db.db, dir, yaml = bindingYaml) { _ ->
+            val o = checkNotNull(select(schema(""","type":"mixed"""")).data.orchestrator())
+            assertEquals(listOf("r1"), o.listOrNull("rules"))
+            val rows = o.traitRows()
+            assertEquals(listOf("t-rules", "t-skills"), rows.map { it.str("name") }, "$o")
+            assertEquals(listOf("tr1", "tr2"), rows[0].listOrNull("rules"))
+            assertFalse("skills" in rows[0], "an absent list has no member: ${rows[0]}")
+            assertEquals(emptyList(), rows[1].listOrNull("skills"), "a declared empty list is served as []")
+            assertFalse("rules" in rows[1], "${rows[1]}")
+        }
+
+    @Test
+    fun `OB3 the item form lists item traits then default traits, once each, without unknown or blockless traits`(): Unit =
+        irApp(db.db, dir, yaml = bindingYaml) { rig ->
+            val item = rig.make("Mixed", type = "mixed", traits = listOf("t-skills", "t-unknown", "t-none"))
+            val o = checkNotNull(select(schema(""","itemId":"${item.id}"""")).data.orchestrator())
+            assertEquals(listOf("t-skills", "t-rules"), o.traitRows().map { it.str("name") }, "$o")
+        }
+
+    @Test
+    fun `OB4 an item trait that is also a default trait appears once at its item position`(): Unit =
+        irApp(db.db, dir, yaml = bindingYaml) { rig ->
+            val item = rig.make("Mixed", type = "mixed", traits = listOf("t-skills", "t-rules"))
+            val o = checkNotNull(select(schema(""","itemId":"${item.id}"""")).data.orchestrator())
+            assertEquals(listOf("t-skills", "t-rules"), o.traitRows().map { it.str("name") }, "$o")
+        }
+
+    @Test
+    fun `OB5 an unknown type is schema-free with the root binding first-member schemaFree, and an item adds its traits`(): Unit =
+        irApp(db.db, dir, yaml = bindingYaml) { rig ->
+            val byType = select(schema(""","type":"no-such-type""""))
+            assertTrue(byType.raw.contains("\"schemaFree\":true"), byType.raw)
+            assertEquals("schemaFree", byType.data.keys.first(), byType.raw)
+            assertFalse("features" in byType.data, byType.raw)
+            val o = checkNotNull(byType.data.orchestrator())
+            assertEquals(listOf("r1"), o.listOrNull("rules"))
+            assertFalse("traits" in o, "$o")
+
+            val item = rig.make("Mystery", type = "no-such-type", traits = listOf("t-rules"))
+            val byItem = checkNotNull(select(schema(""","itemId":"${item.id}"""")).data.orchestrator())
+            assertEquals(listOf("t-rules"), byItem.traitRows().map { it.str("name") }, "$byItem")
+        }
+
+    @Test
+    fun `OB6 nothing declared serves no orchestrator member in any form and schemaFree is exactly schemaFree true`(): Unit =
+        irApp(db.db, dir, yaml = yaml) { rig ->
+            assertFalse("orchestrator" in select(schema("")).data)
+            assertFalse("orchestrator" in select(schema(""","type":"feature-task"""")).data)
+            val free = select(schema(""","type":"no-such-type""""))
+            assertEquals("{\"schemaFree\":true}", free.data.toString())
+            val item = rig.make("Mystery", type = "no-such-type")
+            assertEquals("{\"schemaFree\":true}", select(schema(""","itemId":"${item.id}"""")).data.toString())
+        }
+
+    @Test
+    fun `OB7 an empty root block declares nothing and an empty rules list is served as an empty list`(): Unit =
+        irApp(db.db, dir, yaml = "orchestrator: {}\nwork_item_schemas:\n  test-item:\n    notes: []\n") { _ ->
+            assertFalse("orchestrator" in select(schema("")).data)
+            assertFalse("orchestrator" in select(schema(""","type":"test-item"""")).data)
+        }
+
+    @Test
+    fun `OB7 a declared empty rules list is served as an empty list and an absent skills list has no member`(): Unit =
+        irApp(db.db, dir, yaml = "orchestrator:\n  rules: []\nwork_item_schemas:\n  test-item:\n    notes: []\n") { _ ->
+            val o = checkNotNull(select(schema("")).data.orchestrator())
+            assertEquals(emptyList(), o.listOrNull("rules"))
+            assertFalse("skills" in o, "$o")
         }
 }

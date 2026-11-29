@@ -63,6 +63,8 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * @property traitDescriptors per-trait `description` and `applies_when` text; a trait with neither is
  *   absent from the map. Descriptive only: the server never evaluates it.
  * @property traitBuilds per-trait `builds` value; a trait that does not set it is absent from the map.
+ * @property orchestrator the top-level `orchestrator:` binding, or `null` when the document declares none.
+ * @property traitOrchestrator per-trait `orchestrator:` binding; a trait that does not declare one is absent from the map.
  * @property independence the resolved top-level `independence:` block (A2), or `null` when the
  *   document has no `independence` key at all — a layering caller uses that `null` to fall through
  *   to another layer (mirrors [noteLimitsMode]'s null-means-absent contract), applying
@@ -89,12 +91,35 @@ data class ConfigDocument(
     val decisionClasses: Map<String, DecisionClassConfig>? = null,
     val traitDescriptors: Map<String, TraitDescriptor> = emptyMap(),
     val traitBuilds: Map<String, Boolean> = emptyMap(),
+    val orchestrator: OrchestratorBinding? = null,
+    val traitOrchestrator: Map<String, OrchestratorBinding> = emptyMap(),
 ) {
     companion object {
         /** The empty document: no schemas, no traits, no opinion on any other facet. */
         val EMPTY: ConfigDocument = ConfigDocument(workItemSchemas = emptyMap(), traits = emptyMap())
     }
 }
+
+/**
+ * An `orchestrator:` block, at the config root or under a trait: the rule keys and skill names that bind the
+ * orchestrator. A null list means "not set" (the plugin's defaults apply); an empty list means none.
+ */
+data class OrchestratorBinding(
+    val rules: List<String>? = null,
+    val skills: List<String>? = null,
+) {
+    /** True when the block declares nothing: no list set. An empty list is a declaration, an absent one is not. */
+    val isEmpty: Boolean get() = rules == null && skills == null
+}
+
+/**
+ * The resolved orchestrator binding served to clients: the layered [root] binding and, in trait order, the
+ * bindings of the traits that declare one ([traits] holds only bindings that are not [OrchestratorBinding.isEmpty]).
+ */
+data class EffectiveOrchestratorBinding(
+    val root: OrchestratorBinding,
+    val traits: Map<String, OrchestratorBinding>,
+)
 
 /**
  * The top-level `runs:` block. In one document a null field means "this document does not set it" (a layering caller

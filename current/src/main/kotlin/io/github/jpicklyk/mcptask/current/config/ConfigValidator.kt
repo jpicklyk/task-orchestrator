@@ -501,6 +501,7 @@ class ConfigValidator(
                 if (mine?.description != theirs?.description) differs.add("description")
                 if (mine?.appliesWhen != theirs?.appliesWhen) differs.add("applies_when")
                 if (document.traitBuilds[name] != serverDocument.traitBuilds[name]) differs.add("builds")
+                if (document.traitOrchestrator[name] != serverDocument.traitOrchestrator[name]) differs.add("orchestrator")
                 out.add(
                     ConfigViolation(
                         pointer("traits", name),

@@ -13,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.test.rawExec
 import io.github.jpicklyk.mcptask.current.test.results
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Test
@@ -167,6 +168,65 @@ class ConfigEffectiveRulesTest {
             val other = k.call(effectiveOp(r2)).okResult()
             assertFalse("ghost-type" in other.names("types"))
             assertEquals("terminal", other.graphStart("feature-task"))
+        }
+
+    // ------------------------------------------------------------------ orchestrator binding (OB8-OB10)
+
+    private val bindingServerYaml =
+        "orchestrator:\n  rules: []\n" +
+            "work_item_schemas:\n  feature-task:\n    notes: []\n" +
+            "traits:\n" +
+            "  t1:\n    notes: []\n    orchestrator:\n      skills: [x]\n" +
+            "  t2:\n    notes: []\n    orchestrator: {}\n" +
+            "  t3:\n    notes: []\n"
+
+    private fun JsonObject.strs(name: String): List<String>? = (this[name] as? JsonArray)?.map { (it as JsonPrimitive).content }
+
+    private fun JsonObject.trait(name: String): JsonObject = list("traits").first { it.str("name") == name }
+
+    @Test
+    fun `OB8 a declared empty list is served as an empty list, an absent list has no member and an empty block serves nothing`(): Unit =
+        runBlocking {
+            val k = CfgKit(EventLogRig.build(db.db, dir, bindingServerYaml))
+            val view = k.call(effectiveOp()).okResult()
+            val top = view.obj("orchestrator")
+            assertEquals(emptyList(), top.strs("rules"), "$top")
+            assertFalse("skills" in top, "$top")
+            assertEquals(listOf("x"), view.trait("t1").obj("orchestrator").strs("skills"))
+            assertFalse("orchestrator" in view.trait("t2"), "an empty trait block declares nothing: ${view.trait("t2")}")
+            assertFalse("orchestrator" in view.trait("t3"), "a trait without a block serves none: ${view.trait("t3")}")
+        }
+
+    @Test
+    fun `OB9 the root binding resolves per field over the server and a per-root trait without a block serves none`(): Unit =
+        runBlocking {
+            val k = CfgKit(EventLogRig.build(db.db, dir, bindingServerYaml.replace("rules: []", "rules: [a]\n  skills: [s]")))
+            k.root("R1", r1, tags = "alpha")
+            k
+                .call(
+                    pushOp(
+                        r1,
+                        "orchestrator:\n  rules: [b]\n" +
+                            "work_item_schemas:\n  feature-task:\n    notes: []\n" +
+                            "traits:\n  t1:\n    notes: []\n"
+                    )
+                ).okResult()
+            val view = k.call(effectiveOp(r1)).okResult()
+            val top = view.obj("orchestrator")
+            assertEquals(listOf("b"), top.strs("rules"), "the per-root list wins for its field: $top")
+            assertEquals(listOf("s"), top.strs("skills"), "the server list fills the field the root leaves unset: $top")
+            assertFalse("orchestrator" in view.trait("t1"), "the per-root t1 replaces the server's and declares none: ${view.trait("t1")}")
+            val server = k.call(effectiveOp()).okResult()
+            assertEquals(listOf("a"), server.obj("orchestrator").strs("rules"), "without a rootId the server's binding")
+        }
+
+    @Test
+    fun `OB10 nothing declared serves no orchestrator member`(): Unit =
+        runBlocking {
+            val k = seeded()
+            val view = k.call(effectiveOp()).okResult()
+            assertFalse("orchestrator" in view, "$view")
+            assertTrue(view.list("traits").none { "orchestrator" in it }, "${view.list("traits")}")
         }
 
     // ------------------------------------------------------------------ S20 session memo eviction

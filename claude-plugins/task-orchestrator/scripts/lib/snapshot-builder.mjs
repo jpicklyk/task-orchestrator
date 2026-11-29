@@ -85,7 +85,9 @@ function projectNote(n) {
 export function projectSchema(answer) {
   if (answer && answer.ok === true && isPlain(answer.data)) {
     const d = answer.data;
-    if (d.schemaFree === true) return { status: 'not-found' };
+    if (d.schemaFree === true) {
+      return d.orchestrator !== undefined ? { status: 'not-found', orchestrator: stripText(d.orchestrator) } : { status: 'not-found' };
+    }
     if (!Array.isArray(d.notes)) return { status: 'unavailable' };
     const out = {
       status: 'ok',
@@ -94,7 +96,7 @@ export function projectSchema(answer) {
       configSource: d.configSource,
       notes: d.notes.filter(isPlain).map(projectNote)
     };
-    for (const k of ['seats', 'dispatch', 'dispatchBySeat', 'resources']) {
+    for (const k of ['seats', 'dispatch', 'dispatchBySeat', 'resources', 'orchestrator']) {
       if (d[k] !== undefined) out[k] = stripText(d[k]);
     }
     return out;

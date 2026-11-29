@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.config.internal.wire
 import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.ConfigStoreProvider
 import io.github.jpicklyk.mcptask.current.config.ConfigToolServices
+import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.SchemaMatch
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -18,6 +19,7 @@ import io.github.jpicklyk.mcptask.current.platform.rest.dto.DispatchProfileDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.EffectiveConfigDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.EffectiveSchemaDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.NoteSchemaEntryDto
+import io.github.jpicklyk.mcptask.current.platform.rest.dto.OrchestratorBindingDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.ResourceRequirementDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.TraitDto
 import io.github.jpicklyk.mcptask.current.platform.support.IdRef
@@ -72,6 +74,7 @@ internal val configEffectiveOp =
                             layered.traitResources(name),
                             layered.traitDescriptor(name),
                             layered.traitBuilds(name),
+                            layered.traitOrchestratorBinding(name),
                         )
                     }
                 val dto =
@@ -90,7 +93,8 @@ internal val configEffectiveOp =
                             ),
                         defaultSchema = entries.firstOrNull { (key, _) -> key == "default" }?.second?.toDto("default"),
                         globalFingerprint = layered.global.fingerprint(),
-                        perRootFingerprint = layered.perRoot?.fingerprint
+                        perRootFingerprint = layered.perRoot?.fingerprint,
+                        orchestrator = layered.orchestratorBinding().toDto()
                     )
                 Outcome.Ok(effectiveJson.encodeToJsonElement(EffectiveConfigDto.serializer(), dto))
             }
@@ -126,7 +130,8 @@ private fun traitDto(
     dispatch: Map<Role, DispatchProfile>,
     resources: List<ResourceRequirement>,
     descriptor: TraitDescriptor?,
-    builds: Boolean?
+    builds: Boolean?,
+    orchestrator: OrchestratorBinding?
 ): TraitDto =
     TraitDto(
         name = name,
@@ -143,8 +148,13 @@ private fun traitDto(
         resources = if (resources.isEmpty()) null else resources.map { it.toDto() },
         description = descriptor?.description,
         appliesWhen = descriptor?.appliesWhen,
-        builds = if (builds == false) false else null
+        builds = if (builds == false) false else null,
+        orchestrator = orchestrator?.toDto()
     )
+
+/** Null when the binding declares nothing, so the member is omitted. */
+private fun OrchestratorBinding.toDto(): OrchestratorBindingDto? =
+    if (isEmpty) null else OrchestratorBindingDto(rules = rules, skills = skills)
 
 private fun SchemaMatch.toDto(queriedType: String): EffectiveSchemaDto =
     EffectiveSchemaDto(

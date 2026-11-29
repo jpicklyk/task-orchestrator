@@ -1,6 +1,7 @@
 package io.github.jpicklyk.mcptask.current.config.internal.app
 
 import io.github.jpicklyk.mcptask.current.config.DecisionClassConfig
+import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.RunsConfig
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -46,6 +47,12 @@ interface GlobalConfigLookup {
 
     /** The `builds` value declared by trait [name], or null when it does not set one (or is unknown). */
     fun traitBuilds(name: String): Boolean? = null
+
+    /** The server document's top-level `orchestrator:` binding, or null when it declares none. */
+    fun orchestratorBinding(): OrchestratorBinding? = null
+
+    /** The `orchestrator:` binding declared by trait [name], or null when it declares none (or is unknown). */
+    fun traitOrchestratorBinding(name: String): OrchestratorBinding? = null
 
     /** The top-level `resources:` registry. */
     fun resourceRegistry(): Map<String, ResourceDefinition>

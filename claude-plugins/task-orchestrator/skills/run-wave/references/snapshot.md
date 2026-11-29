@@ -16,7 +16,7 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
  candidates:[{id, short, title, priority, complexity?, rank?, createdAt?, type, role, parentId, traits[], hasChildren, source:"ready"|"work"}],
  blocked:[{itemId, role, blockType, blockedBy:[{itemId, role, effectiveUnblockRole, satisfied}]}],
  schemas:{<itemId>: {status:"ok"|"not-found"|"unavailable", type, configFingerprint, configSource,
-          notes:[{key, role, required, seat?, skill?, skills?, skillMode?, lane?, maxLength?}], seats?, dispatch?, dispatchBySeat?, resources?}},
+          notes:[{key, role, required, seat?, skill?, skills?, skillMode?, lane?, maxLength?}], seats?, dispatch?, dispatchBySeat?, resources?, orchestrator?}},
  scopes?:{<itemId>: {files:[string], dependsOn?:[string]}},        // only candidates joined to a same-parent candidate by an unsatisfied dependency edge
  carryIns?:{<itemId>: {keys:[string], dispositions:string|null}},  // only candidates with >=1 carry-in-* note
  otherRuns?:[{runId, label, status, scopeId|null, worktree|null, branch|null, members:[short], claims?:{<short>: [string]}}],  // only when another run is open or paused on the root
@@ -103,11 +103,13 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
 - `parents` — from `items_read(select:"context", itemId:<parent>)`: `role` is `item.role`,
   `canAdvance` and `missing` are `gateStatus.canAdvance` and `gateStatus.missing`.
 - `rulesServed` — the `config` `rules` list (`{key, rulesVersion}` per rule) for `rootId`.
+- `schemas[].orchestrator` - the served orchestrator binding `{rules?, skills?, traits?: [{name, rules?, skills?}]}`, copied verbatim from the `schema` answer when it carries one, in the `ok` and the `not-found` form; absent otherwise. `plan` builds the one line `args.orchestratorLine` from it: the first planned member's root lists, then every planned member's trait additions in member order, filtered by `rulesServed`. `explain` prints it.
 
 ## `validateSnapshot` errors this shape introduces
 
 Structural checks beyond the ones already documented in the helper's own doc comment:
 
+- `item <id>: orchestrator must be an object`, `item <id>: orchestrator.rules must be an array of strings` and the same for `skills`, `item <id>: orchestrator.traits must be an array of objects with a string name`, `item <id>: orchestrator.traits[<i>].rules must be an array of strings` and the same for `skills` - a `schemas` entry whose `orchestrator` member is present and malformed. An absent member is no error.
 - `git.repoRoot must be a non-empty string` — fires when `git` is missing entirely, or
   `git.repoRoot` is missing, empty, or not a string.
 - `profile must be an object` — fires only when `profile` is present and is not a plain object
@@ -217,7 +219,7 @@ of `TASK_ORCHESTRATOR_API_TOKEN` (no token for an unauthenticated server), one r
 
 - `candidates`: with `--ancestor`, the ancestor is read by `get` (its full id is `ancestorId`), then `next`, `list` with `role:"work"` and a fixpoint over `blocked`: a dependency entry that is not terminal and whose every unsatisfied blocker is a candidate joins, with `source:"ready"`. An ancestor with children is never a candidate; a leaf ancestor is its own single candidate. With `--items`, each id is read by `get` and `ancestorId` is `null`: a queue item is ready, a work item is work, any other role goes to the stdout `skipped` list as `{id, role}`. Each candidate takes one `get` (its full id, `complexity` and `rank` only when a number, `createdAt` from `fields: ["createdAt"]`, `traits` `[]` when absent) and one child probe for `hasChildren`. `source` is `work` for the `work` role, else `ready`.
 - `blocked`: as the field list says, with `reason`, `decisionId` and `resumable` when present. With `--items` the read is scoped to `rootId` and only the given ids' entries are kept.
-- `schemas`: the `schema` answer, without `description` or `guidance`. A `schemaFree` answer and a `not_found` error give `not-found`, any other failure `unavailable` (the one read that is not fatal).
+- `schemas`: the `schema` answer, without `description` or `guidance`; its `orchestrator` member is kept. A `schemaFree` answer and a `not_found` error give `not-found`, any other failure `unavailable` (the one read that is not fatal).
 - `features`: the first schema answer that carries them, else the well-known document, else exit 3. `rulesServed` is the `config` `rules` list for `rootId`.
 - `parents`: one `context` read per distinct candidate `parentId`; a failure is exit 3.
 - `noteOwners`: work candidates only, one list read keyed by the schema's note keys.
