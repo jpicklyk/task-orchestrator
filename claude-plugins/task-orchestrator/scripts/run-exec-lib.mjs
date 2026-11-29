@@ -1064,6 +1064,36 @@ function outputForStageId(resultItem, argItem, outputId) {
 }
 
 /**
+ * plannerOutputFor(resultItem, argItem, priorResult) -> the item's planner-v1 output or null.
+ * A planner-v1 stage in this plan wins, even when its output is missing. Without one (a re-plan of
+ * a retried item) an earlier run's result is read: priorResult is a raw implement-wave/result-v1
+ * (the same-id item, outputs by seat) or run-wave/state-v1 (keys '<short>:<seat>'); a candidate is
+ * an output of a done stage that carries a mainFiles array. Exactly one candidate is used; none or
+ * several give null, and any other document gives null.
+ */
+function plannerOutputFor(resultItem, argItem, priorResult) {
+  if (argItem.stages.some((s) => s.output === 'planner-v1')) return outputForStageId(resultItem, argItem, 'planner-v1')
+  if (!priorResult || typeof priorResult !== 'object') return null
+  const hasMainFiles = (o) => !!o && typeof o === 'object' && Array.isArray(o.mainFiles)
+  const found = []
+  if (priorResult.contract === 'implement-wave/result-v1') {
+    const prior = (priorResult.items || []).find((r) => r && r.id === argItem.id)
+    for (const st of (prior && prior.stages) || []) {
+      const out = prior.outputs ? prior.outputs[st.seat] : undefined
+      if (st.status === 'done' && hasMainFiles(out)) found.push(out)
+    }
+  } else if (priorResult.contract === STATE_CONTRACT) {
+    const prefix = `${argItem.short}:`
+    for (const key of Object.keys(priorResult.stages || {})) {
+      if (!key.startsWith(prefix)) continue
+      const out = priorResult.outs ? priorResult.outs[key] : undefined
+      if (priorResult.stages[key] && priorResult.stages[key].status === 'done' && hasMainFiles(out)) found.push(out)
+    }
+  }
+  return found.length === 1 ? found[0] : null
+}
+
+/**
  * parseGitLog(text) -> [{sha, subject, body, files:[]}] oldest-first.
  * Parses `git log --reverse --topo-order --format=%H%x1f%s%x1f%b%x1e --name-only <range>`
  * output. --name-only prints each commit's changed-file list AFTER that commit's format
@@ -1286,8 +1316,10 @@ export function scanTextEncoding(path, bytes) {
  * testPlanScenarios and the test-author-v1 output's manifestScenarios are both arrays, each
  * distinct plan id absent from the manifest (exact compare, plan order) is the finding
  * 'test-manifest misses plan scenario <id>'; manifest ids absent from the plan are ignored.
+ * Optional priorResult (a raw earlier result-v1 or state-v1) supplies the planner output of an item
+ * whose plan has no planner-v1 stage, see plannerOutputFor.
  */
-export function verify(doc, result, gitFacts) {
+export function verify(doc, result, gitFacts, priorResult) {
   const project = (doc.args && doc.args.project) || {}
   const warnings = []
   const commitsByShort = new Map()
@@ -1310,7 +1342,7 @@ export function verify(doc, result, gitFacts) {
   }
   const declaredBy = (argItem) => {
     const resItem = resultByItemId.get(argItem.id) || { stages: [], outputs: {} }
-    const out = outputForStageId(resItem, argItem, 'planner-v1')
+    const out = plannerOutputFor(resItem, argItem, priorResult)
     return {
       plannerOut: out,
       main: (out && out.mainFiles) || [],
@@ -1792,7 +1824,7 @@ export function provenance({ core, doc, result, method, turns, meta, journal, ex
  * itself), the diff line is the bare `git -C <worktree> diff <base>..HEAD` with no ' -- '
  * pathspec at all; non-empty unrooted entries are still named on the UNROOTED line.
  */
-export function reviewPrompt(core, doc, idOrShort, result) {
+export function reviewPrompt(core, doc, idOrShort, result, priorResult) {
   const { plan } = resolvePlan(core, doc)
   const item = findItem(plan, idOrShort)
   const parts = []
@@ -1801,9 +1833,9 @@ export function reviewPrompt(core, doc, idOrShort, result) {
   const laneSeat = (item.reviewSeats || ['reviewer'])[0]
   parts.push(`SEAT: ${laneSeat} for item ${item.id} (${item.short}) "${item.title || item.short}". Run ${plan.runId}.`)
 
-  if (result) {
-    const resItem = (result.items || []).find((r) => r.id === item.id)
-    const plannerOut = resItem ? outputForStageId(resItem, item, 'planner-v1') : null
+  if (result || priorResult) {
+    const resItem = result ? (result.items || []).find((r) => r.id === item.id) : undefined
+    const plannerOut = resItem || priorResult ? plannerOutputFor(resItem || { stages: [], outputs: {} }, item, priorResult) : null
     if (plannerOut) {
       // D5: every owned path (main + docs + tests + existing-test edits), relativized against the
       // worktree and repo root, deduped in order, with explicit pathspec magic so a literal path
@@ -2280,7 +2312,7 @@ export function reportFields(doc, opts = {}) {
  * A note skill that the snapshot's `rulesServed` lists by key goes to the stage's `rules` (note rules first, then the
  * seat's `reviewRules`, each once), not to `skills`; the lane id keeps every skill.
  */
-export function reviewWaveArgs(core, doc, snapshot, result, shorts) {
+export function reviewWaveArgs(core, doc, snapshot, result, shorts, priorResult) {
   const { plan } = resolvePlan(core, doc)
   if (!Array.isArray(shorts) || shorts.length === 0) throw new Error('invalid args: --items needs at least one item')
   const out = {
@@ -2382,7 +2414,7 @@ export function reviewWaveArgs(core, doc, snapshot, result, shorts) {
       stages.push(stage)
     }
     const resItem = result && (result.items || []).find((r) => r.id === item.id)
-    const plannerOut = resItem ? outputForStageId(resItem, item, 'planner-v1') : null
+    const plannerOut = resItem || priorResult ? plannerOutputFor(resItem || { stages: [], outputs: {} }, item, priorResult) : null
     const roots = itemRootsOf(plan, item)
     const rel = (list) => {
       const seen = []
@@ -2533,6 +2565,7 @@ function resolveResultDoc(core, doc, resultDoc) {
 function execVerify(argv, io) {
   const doc = io.readInput(flagValue(argv, '--plan'))
   const resultDoc = io.readInput(flagValue(argv, '--result'))
+  const priorResult = readPriorResult(argv, io)
   const core = io.loadCore()
   const result = resolveResultDoc(core, doc, resultDoc)
   const worktrees = Array.from(new Set(doc.args.items.map((it) => it.worktree)))
@@ -2604,7 +2637,7 @@ function execVerify(argv, io) {
     }
     gitFacts.blobs = blobs
   }
-  const out = verify(doc, result, gitFacts)
+  const out = verify(doc, result, gitFacts, priorResult)
   io.writeOut(JSON.stringify(out))
   io.exit(out.ok ? 0 : 3)
 }
@@ -3231,7 +3264,8 @@ function execReviewPrompt(argv, io) {
   const core = io.loadCore()
   const resultPath = flagValue(argv, '--result')
   const result = resultPath ? io.readInput(resultPath) : undefined
-  const text = reviewPrompt(core, doc, flagValue(argv, '--item'), result)
+  const priorResult = readPriorResult(argv, io)
+  const text = reviewPrompt(core, doc, flagValue(argv, '--item'), result, priorResult)
   io.writeOut(text)
   io.exit(0)
 }
@@ -3242,6 +3276,15 @@ function readJsonFlag(argv, io, flag) {
   const v = io.readInput(p)
   if (v === null || v === undefined) throw new Error(`invalid args: ${flag} ${p} could not be read as JSON`)
   return v
+}
+
+/** readPriorResult(argv, io) -> the raw --prior-result document, or undefined when the flag is absent; a throw is exit 2. */
+function readPriorResult(argv, io) {
+  const prior = readJsonFlag(argv, io, '--prior-result')
+  if (prior !== undefined && (typeof prior !== 'object' || (prior.contract !== 'implement-wave/result-v1' && prior.contract !== STATE_CONTRACT))) {
+    throw new Error(`invalid args: --prior-result ${flagValue(argv, '--prior-result')} is neither implement-wave/result-v1 nor run-wave/state-v1`)
+  }
+  return prior
 }
 
 function execReport(argv, io) {
@@ -3287,7 +3330,8 @@ function execReviewArgs(argv, io) {
   let result = readJsonFlag(argv, io, '--result')
   if (result !== undefined) result = resolveResultDoc(core, doc, result)
   const shorts = String(flagValue(argv, '--items', '')).split(',').map((x) => x.trim()).filter(Boolean)
-  const out = reviewWaveArgs(core, doc, snapshot, result, shorts)
+  const priorResult = readPriorResult(argv, io)
+  const out = reviewWaveArgs(core, doc, snapshot, result, shorts, priorResult)
   io.writeOut(JSON.stringify(out))
   io.exit(0)
 }
