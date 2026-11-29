@@ -817,6 +817,27 @@ class PinStabilityTest {
         }
 
     @Test
+    fun `OB11 a pinned item serves its pinned root binding after a push changes it, the type and declared-types forms serve the head`(
+        @TempDir dir: Path
+    ): Unit =
+        irApp(db.db, dir, yaml = SERVER_YAML) { rig ->
+            val root = rig.createItem("R")
+            rig.push(root, ROOT_V1 + "orchestrator:\n  rules: [old]\n")
+            val x = rig.createItem("X", root, "root-only")
+            rig.push(root, ROOT_V1 + "orchestrator:\n  rules: [new]\n")
+
+            fun JsonObject.rules(): List<String> =
+                getValue("orchestrator").jsonObject.getValue("rules").jsonArray.map { it.jsonPrimitive.content }
+
+            val byItem = select("""{"select":"schema","itemId":"${x.id}"}""")
+            assertEquals(listOf("old"), byItem.data.rules(), "the pinned view serves the pinned binding: ${byItem.raw}")
+            val byType = select("""{"select":"schema","type":"root-only","rootId":"${root.id}"}""")
+            assertEquals(listOf("new"), byType.data.rules(), byType.raw)
+            val declared = select("""{"select":"schema","rootId":"${root.id}"}""")
+            assertEquals(listOf("new"), declared.data.rules(), declared.raw)
+        }
+
+    @Test
     fun `S12 after a root config reset the pinned item still resolves its pinned document and is stale, and a new item has no root pin`(
         @TempDir dir: Path
     ): Unit =

@@ -476,7 +476,8 @@ traits:
             "profileSets",
             "rank",
             "createTreeExistingDeps",
-            "declaredTypes"
+            "declaredTypes",
+            "orchestratorBinding"
         )
 
     @Test

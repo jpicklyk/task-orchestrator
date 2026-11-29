@@ -107,6 +107,18 @@ data class ConfigDocument(
 data class OrchestratorBinding(
     val rules: List<String>? = null,
     val skills: List<String>? = null,
+) {
+    /** True when the block declares nothing: no list set. An empty list is a declaration, an absent one is not. */
+    val isEmpty: Boolean get() = rules == null && skills == null
+}
+
+/**
+ * The resolved orchestrator binding served to clients: the layered [root] binding and, in trait order, the
+ * bindings of the traits that declare one ([traits] holds only bindings that are not [OrchestratorBinding.isEmpty]).
+ */
+data class EffectiveOrchestratorBinding(
+    val root: OrchestratorBinding,
+    val traits: Map<String, OrchestratorBinding>,
 )
 
 /**

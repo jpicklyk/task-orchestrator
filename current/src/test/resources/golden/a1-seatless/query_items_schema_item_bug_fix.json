@@ -107,7 +107,8 @@
             "profileSets",
             "rank",
             "createTreeExistingDeps",
-            "declaredTypes"
+            "declaredTypes",
+            "orchestratorBinding"
         ]
     },
     "metadata": {

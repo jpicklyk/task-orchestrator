@@ -176,6 +176,19 @@ non-string or blank element is a parser finding and is dropped, and a non-list v
 is absent. Existence is not checked and nothing in the server enforces the list: the server only serves it, and only on
 a seat that declares it. The `seatSkills` feature advertises it.
 
+### Orchestrator binding
+
+An `orchestrator:` block, at the config root and under a trait (nowhere else), binds the orchestrator with `rules` (rule keys,
+checked like a seat's) and `skills` (skill names). Absent means the plugin's defaults apply, `[]` means none, and an empty block
+declares nothing. The root block resolves per field: the per-root list, else the server's. A trait's block is replaced whole by
+a per-root trait of the same name, and is never merged with the root's.
+
+The server serves it and enforces nothing, and never merges in plugin defaults. `items_read` `schema` (every form) and `config`
+`effective` carry `orchestrator`: `{rules?, skills?, traits?: [{name, rules?, skills?}]}`, the root lists and the traits that
+declare a binding in trait order; `config` `effective` puts the trait's own block on each trait instead of a `traits` list, and an
+item's view reads the config version the item is pinned to. The member is omitted when nothing is declared. The
+`orchestratorBinding` feature advertises it. How the plugin reads it is in the plugin's `config-format.md`.
+
 ## Runs (`runs:`)
 
 The `runs:` block sets how long a run may go quiet and, optionally, ceilings on a run's caps. It is allowed in the
