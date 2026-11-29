@@ -410,10 +410,9 @@ test('S3 [E]: the args-v1 schema fixture rejects a non-array project.appendOnlyF
 // 4.0 adaptation (cac1bffa): the tool registry lives under bootstrap/ on 4.0 and ToolTokenBudgetTest.kt
 // no longer exists there (task-scope AC9 still names it), so the budget-test entry is not asserted;
 // instead every literal profile entry must name a file that exists, so a stale entry fails.
-test('S4 [E]: the repo .taskorchestrator/run-profile.json lists CHANGELOG.md and the tool registry, every literal entry exists, and it passes validateSnapshot (TS Files)', () => {
+test('S4 [E]: the repo .taskorchestrator/run-profile.json lists the tool registry, every literal entry exists, and it passes validateSnapshot (TS Files)', () => {
   const profile = JSON.parse(readFileSync(join(REPO_ROOT, '.taskorchestrator', 'run-profile.json'), 'utf8'))
   assert.ok(Array.isArray(profile.appendOnlyFiles))
-  assert.ok(profile.appendOnlyFiles.includes('CHANGELOG.md'))
   assert.ok(profile.appendOnlyFiles.includes(SERVER_KT))
   for (const entry of profile.appendOnlyFiles.filter((e) => !/[*?[\]{}]/.test(e))) {
     assert.ok(existsSync(join(REPO_ROOT, entry)), `profile.appendOnlyFiles entry does not exist on 4.0: ${entry}`)

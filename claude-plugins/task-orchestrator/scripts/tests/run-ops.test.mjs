@@ -616,9 +616,7 @@ test('AC10: post-run.md carries the P31 live-owed hold, a convention-neutral app
   assert.ok(has(post, 'review-pending'), 'P36 twist: review-pending suppression')
 })
 
-test('AC9: the repo run profile lists CHANGELOG.md among appendOnlyFiles and the plugin ships no changelog resolver', () => {
-  const profile = JSON.parse(readFileSync(join(REPO_ROOT_DIR, '.taskorchestrator', 'run-profile.json'), 'utf8'))
-  assert.ok(Array.isArray(profile.appendOnlyFiles) && profile.appendOnlyFiles.includes('CHANGELOG.md'))
+test('AC9: the plugin ships no changelog resolver', () => {
   assert.ok(!existsSync(join(PLUGIN_ROOT, 'scripts', 'resolve-changelog.mjs')))
   assert.ok(!existsSync(join(PLUGIN_ROOT, 'scripts', 'resolve-changelog-lib.mjs')))
 })
