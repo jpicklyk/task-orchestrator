@@ -321,21 +321,6 @@
         "ReferenceError"
       ]
     },
-    "resolve-changelog.mjs": {
-      "ops": [
-        "run"
-      ],
-      "codes": [
-        "exit:0",
-        "exit:1",
-        "exit:2",
-        "Error",
-        "TypeError",
-        "RangeError",
-        "SyntaxError",
-        "ReferenceError"
-      ]
-    },
     "retro-ack.mjs": {
       "ops": [
         "run"

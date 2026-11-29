@@ -12,7 +12,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -536,7 +536,7 @@ test('AC12 walk: open -> bind-run -> assign (four) -> stage results -> end-seats
 test('S17: the contract-names baseline lists no row owned by cac1bffa and none of this item\'s files, and adds no proseExceptions', () => {
   const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'))
   assert.deepEqual(baseline.proseExceptions, [])
-  const mine = ['scripts/run-exec-lib.mjs', 'scripts/run-planner-lib.mjs', 'scripts/run-planner.mjs', 'scripts/lib/wave-core.mjs', 'scripts/resolve-changelog-lib.mjs', 'scripts/resolve-changelog.mjs']
+  const mine = ['scripts/run-exec-lib.mjs', 'scripts/run-planner-lib.mjs', 'scripts/run-planner.mjs', 'scripts/lib/wave-core.mjs']
   const owned = (row) =>
     row.owner === 'cac1bffa' || row.file.startsWith('workflows/') || row.file.startsWith('skills/run-wave/') || mine.includes(row.file)
   const stale = baseline.pendingPort.filter(owned)
@@ -607,19 +607,20 @@ test('AC8: SKILL.md and post-run.md carry the parent check - the parent= pointer
   assert.ok(has(post, 'follow-ups'), 'post-run must name the follow-ups helper')
 })
 
-test('AC10: post-run.md carries the P31 live-owed hold, the P32 changelog resolver paragraph and Step 7b with the review-pending twist', () => {
+test('AC10: post-run.md carries the P31 live-owed hold, a convention-neutral append-only conflict line and Step 7b with the review-pending twist', () => {
   const post = skillText('references/post-run.md')
   assert.ok(has(post, 'Live-owed'), 'P31: the **Live-owed** line')
-  assert.ok(has(post, 'resolve-changelog'), 'P32: the resolver')
+  assert.ok(!has(post, 'resolve-changelog'), 'P32: no changelog resolver is shipped')
+  assert.ok(has(post.replace(/\s+/g, ' '), "conflicts on an `appendOnlyFiles` file is resolved by the project's own workflow"), 'P32: an append-only conflict goes to the project workflow')
   assert.ok(has(post, 'Step 7b'), 'P36: Step 7b')
   assert.ok(has(post, 'review-pending'), 'P36 twist: review-pending suppression')
 })
 
-test('AC9: the repo run profile lists CHANGELOG.md among appendOnlyFiles and the resolve-changelog helper exists next to its library', () => {
+test('AC9: the repo run profile lists CHANGELOG.md among appendOnlyFiles and the plugin ships no changelog resolver', () => {
   const profile = JSON.parse(readFileSync(join(REPO_ROOT_DIR, '.taskorchestrator', 'run-profile.json'), 'utf8'))
   assert.ok(Array.isArray(profile.appendOnlyFiles) && profile.appendOnlyFiles.includes('CHANGELOG.md'))
-  assert.ok(readFileSync(join(PLUGIN_ROOT, 'scripts', 'resolve-changelog.mjs'), 'utf8').length > 0)
-  assert.ok(readFileSync(join(PLUGIN_ROOT, 'scripts', 'resolve-changelog-lib.mjs'), 'utf8').length > 0)
+  assert.ok(!existsSync(join(PLUGIN_ROOT, 'scripts', 'resolve-changelog.mjs')))
+  assert.ok(!existsSync(join(PLUGIN_ROOT, 'scripts', 'resolve-changelog-lib.mjs')))
 })
 
 test('CHANGELOG: the 4.0.0 Plugin section announces the coordinator move (server runs, token files) and the marketplace remove and re-add', () => {
