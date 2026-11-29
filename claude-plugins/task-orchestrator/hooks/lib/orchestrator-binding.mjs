@@ -1,5 +1,5 @@
 // The orchestrator's resolved rules and skills line: one resolver for the keys, the text and the root read,
-// shared by session-start.mjs now and the orchestrator brief and run plan later. Pure at import; fail-open:
+// shared by session-start.mjs and the run planner (scripts/run-planner-lib.mjs). Pure at import; fail-open:
 // every failure is a degraded answer, never a throw.
 //
 // The orchestrator is not a seat. Its row in the seat rule table (hooks/lib/seat-rules.json, `roles.orchestrator`)

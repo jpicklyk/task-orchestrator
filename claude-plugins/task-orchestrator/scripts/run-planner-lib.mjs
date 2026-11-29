@@ -15,6 +15,7 @@ import { forClass } from './lib/dispatch-policy.mjs';
 import { SEAT_SKILLS_FEATURE, seatSkillsFor, loadSeatSkillDefaults } from '../hooks/lib/seat-skills.mjs';
 import { loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, seatDefaultsRoleFor } from '../hooks/lib/seat-rules.mjs';
 import { loadWaveCore } from './lib/wave-core.mjs';
+import { ORCHESTRATOR_BINDING_FEATURE, orchestratorKeysFor, orchestratorLineText } from '../hooks/lib/orchestrator-binding.mjs';
 
 /** The server features the served path reads: per-seat writes and transitions, and the served note owner. */
 export const SEAT_WRITES_FEATURE = 'seatWrites';
@@ -242,6 +243,32 @@ function explicitBlockReason(entry) {
   return 'explicitly blocked';
 }
 
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isStringArray = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
+// The errors of one schemas entry's served `orchestrator` member (an absent member is no error).
+function orchestratorMemberErrors(id, o) {
+  if (!isPlainObject(o)) return [`item ${id}: orchestrator must be an object`];
+  const errors = [];
+  for (const k of ['rules', 'skills']) {
+    if (o[k] !== undefined && !isStringArray(o[k])) errors.push(`item ${id}: orchestrator.${k} must be an array of strings`);
+  }
+  if (o.traits !== undefined) {
+    if (!Array.isArray(o.traits) || !o.traits.every((t) => isPlainObject(t) && typeof t.name === 'string')) {
+      errors.push(`item ${id}: orchestrator.traits must be an array of objects with a string name`);
+    } else {
+      o.traits.forEach((t, i) => {
+        for (const k of ['rules', 'skills']) {
+          if (t[k] !== undefined && !isStringArray(t[k])) {
+            errors.push(`item ${id}: orchestrator.traits[${i}].${k} must be an array of strings`);
+          }
+        }
+      });
+    }
+  }
+  return errors;
+}
+
 export function validateSnapshot(snap) {
   const errors = [];
   if (!snap || typeof snap !== 'object' || Array.isArray(snap)) {
@@ -305,6 +332,9 @@ export function validateSnapshot(snap) {
         errors.push(`item ${id}: note ${note.key} has a non-string seat`);
       }
     }
+  }
+  for (const [id, schema] of Object.entries(schemas)) {
+    if (schema && schema.orchestrator !== undefined) errors.push(...orchestratorMemberErrors(id, schema.orchestrator));
   }
   if (snap.scopes !== undefined) {
     const sc = snap.scopes;
@@ -1619,6 +1649,43 @@ export function liveKnownRed(profile, now) {
  * neither" and "shared mode only" before calling in); this function trusts that precondition and
  * simply substitutes the pair, normalized, in place of the derived sharedPath/sharedBranch.
  */
+/**
+ * planOrchestratorLine(snap, ids) -> string
+ * The orchestrator's resolved line for the planned ids (in args.items order): the root lists come from the first
+ * planned member whose schema was read, the traits from every planned member in member order (first occurrence of a
+ * name kept), the served set from snap.rulesServed (absent = unknown). The key resolution and the text are
+ * hooks/lib/orchestrator-binding.mjs's.
+ */
+export function planOrchestratorLine(snap, ids) {
+  const schemas = snap && isPlainObject(snap.schemas) ? snap.schemas : {};
+  const planned = Array.isArray(ids) ? ids : [];
+  const binding = {};
+  const first = planned.map((id) => schemas[id]).find((s) => isPlainObject(s) && s.status !== 'unavailable');
+  const rootMember = first && isPlainObject(first.orchestrator) ? first.orchestrator : null;
+  if (rootMember) {
+    if (Array.isArray(rootMember.rules)) binding.rules = rootMember.rules;
+    if (Array.isArray(rootMember.skills)) binding.skills = rootMember.skills;
+  }
+  const traits = [];
+  for (const id of planned) {
+    const member = schemas[id] && schemas[id].orchestrator;
+    if (!isPlainObject(member) || !Array.isArray(member.traits)) continue;
+    for (const t of member.traits) {
+      if (isPlainObject(t) && typeof t.name === 'string' && !traits.some((x) => x.name === t.name)) traits.push(t);
+    }
+  }
+  binding.traits = traits;
+  const served = Array.isArray(snap && snap.rulesServed)
+    ? new Set(snap.rulesServed.filter(isPlainObject).map((e) => e.key).filter((k) => typeof k === 'string'))
+    : null;
+  const state = Array.isArray(snap && snap.features) && snap.features.includes(ORCHESTRATOR_BINDING_FEATURE) ? 'read' : 'not-advertised';
+  return orchestratorLineText({
+    ...orchestratorKeysFor(loadSeatRules(), { binding, served, state }),
+    rootId: snap && snap.rootId,
+    state
+  });
+}
+
 export function assembleArgs(snap, planned, opts) {
   const { now, runId, mode, entryMode, probe = {}, profile = {}, scratchpad, worktree, branch } = opts || {};
   const candidatesById = new Map((snap.candidates || []).map((c) => [c.id, c]));
@@ -1744,6 +1811,7 @@ export function assembleArgs(snap, planned, opts) {
     ...(repoRoot ? { repoRoot: normalizePath(repoRoot) } : {}),
     capabilities,
     project,
+    orchestratorLine: planOrchestratorLine(snap, planned.ids),
     items,
     deferred: planned.deferred || []
   };
@@ -2089,6 +2157,9 @@ export function explainPlan(doc) {
   lines.push(`Estimated agents: ${meta.estAgents ?? '?'} vs size guideline ${meta.sizeGuideline ?? 'unset'}`);
   lines.push(`Degradations: ${(meta.degradations || []).join('; ') || 'none'}`);
   lines.push(`Seat skills: ${planSeatSkills(doc).join(', ') || 'none'}`);
+  if (doc && doc.args && typeof doc.args.orchestratorLine === 'string' && doc.args.orchestratorLine !== '') {
+    lines.push(doc.args.orchestratorLine);
+  }
   if ((meta.lateCarryIns || []).length) {
     lines.push(`Late carry-ins: ${meta.lateCarryIns.map((l) => `${l.short}:${l.key}`).join(', ')}`);
   }

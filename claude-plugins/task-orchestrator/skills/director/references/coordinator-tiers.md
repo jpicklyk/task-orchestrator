@@ -128,6 +128,7 @@ After decision or paused, wait for the director's message; never answer a decisi
 After a planned report whose needs: line is not nothing, wait for the director's message before the first dispatch round: approved launches, stop closes the run cancelled and reports closed.
 Never ask the user anything: put what you need (a decision, a permission) on the report's needs: line.
 At post-run set COORDINATOR_LABEL to coordinator:<target-short> in R7 and R12 (exact label only).
+From run-wave Step 3 on, follow the ORCHESTRATOR RULES line that explain prints for this run, and its ORCHESTRATOR SKILLS sentence when it has one.
 ```
 
 ## Tier 3: headless claude -p

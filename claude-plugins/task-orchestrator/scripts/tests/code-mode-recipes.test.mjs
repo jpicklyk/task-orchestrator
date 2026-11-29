@@ -1919,3 +1919,27 @@ test('[ffb4fb7d] CM12b: a tokenOut answer lands in its token file and the saved 
   assert.deepEqual(again, { done: true });
   assert.deepEqual(JSON.parse(readFileSync(s.runDir + '/step-batch.json', 'utf8')), []);
 });
+
+// PL8b: R1 copies the served orchestrator member of each schema answer into schemas[<id>].orchestrator.
+test('[d3dba705] PL8b: R1 writes schemas[id].orchestrator from the schema answer', async () => {
+  const { dir, scratch } = mk();
+  const repo = gitRepo(dir);
+  const snap = fixture('run-planner/independent-two.json');
+  const cand = snap.candidates[0];
+  const orchestrator = { rules: ['x'], skills: ['s1'], traits: [{ name: 't1', rules: ['y'] }] };
+  const key = (t) => 'mcp__mcp-task-orchestrator__' + t;
+  const tools = {
+    [key('items_read')]: async (a) => {
+      if (['blocked', 'list'].includes(a.select)) return env({ items: [] });
+      if (a.select === 'next') return env({ items: [{ id: cand.id }] });
+      if (a.select === 'get') return env({ id: cand.id, title: cand.title, priority: cand.priority, type: cand.type, role: 'queue', parentId: null, traits: [] });
+      return env({ ...snap.schemas[cand.id], features: snap.features, orchestrator });
+    },
+    [key('config')]: async () => env({ results: [{ rules: PROTOCOL_RULES }] }),
+    [key('runs_read')]: async () => env({ items: [] }),
+  };
+  const out = await run(1, { scratch, cwd: repo, tools });
+  assert.ok(out && out.explain, 'R1 returned ' + JSON.stringify(out));
+  const written = JSON.parse(readFileSync(scratch + '/run-wave/pre-root/snapshot.json', 'utf8'));
+  assert.deepEqual(written.schemas[cand.id].orchestrator, orchestrator);
+});
