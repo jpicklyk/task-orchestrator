@@ -63,9 +63,11 @@ test('D1: the table holds the rows of the frozen design: protocol key, plugin-ch
       'work-seat': row('protocol.in-phase-seat', ['commit-discipline'], []),
       'queue-seat': row('protocol.in-phase-seat', [], []),
       'read-only': row('protocol.read-only-agent', [], []),
+      orchestrator: row('protocol.orchestrator', [], ['orchestration-discipline', 'closure-notes']),
     },
   })
-  assert.equal(Object.hasOwn(TABLE.roles, 'orchestrator'), false, 'D1: no orchestrator row')
+  assert.equal(TABLE.capabilities.seatRows.includes('orchestrator'), false, 'D1: the orchestrator row is not a seat row')
+  assert.equal(seatRoleOf({ seat: 'orchestrator', phase: 'work', writes: true, notes: ['session-tracking'] }), null, 'D1: seatRoleOf never returns the orchestrator row')
   assert.equal(SEAT_RULES_PREFIX, 'SEAT RULES:')
 })
 

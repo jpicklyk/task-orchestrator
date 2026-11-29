@@ -470,6 +470,16 @@ used for a real seat (F3).
 
 ---
 
+## Orchestrator Binding (`orchestrator:`)
+
+An `orchestrator:` block with `rules` (rule keys) and `skills` (skill names) at the config root and under a trait binds the orchestrator; it is not a seat and never makes a type seat-aware. What the server accepts and serves is in [config-reference.md](../../../../../current/docs/config-reference.md#orchestrator-binding); this section is how the plugin reads it.
+
+The plugin resolves one line from three inputs: its seat rule table (`hooks/lib/seat-rules.json`, the `orchestrator` row: protocol key `protocol.orchestrator` and the defaults), the served binding and the root's served rule list. RULES is the protocol key, then the root `rules` or else the row defaults, then each trait's `rules`; SKILLS is the root `skills` (none by default), then each trait's `skills`; duplicates collapse. A root `rules` list replaces the defaults (repeat a default to keep it) and `[]` declares none. Another role's protocol key is dropped, and a key the root does not serve is dropped, a declared one with a note. The protocol key is named only when the root serves it, so the line carries the defaults alone until a root serves `protocol.orchestrator`.
+
+`session-start` delivers the line in the Project Scope or Personal Scope section for an orchestration session with a project or personal root (not a knowledge session, not a suppressed one). It reads the root binding only, from the declared-types form of `items_read` `schema`; a server that does not list the `orchestratorBinding` feature, an unreachable server or a missing REST API leaves the plugin defaults and the line says the project binding was not read. A trait's binding is not read at session start, since no item is in view.
+
+---
+
 ## Design Principles
 
 - **Keep it lean.** 2-3 required notes per phase is the practical maximum before agents find workarounds

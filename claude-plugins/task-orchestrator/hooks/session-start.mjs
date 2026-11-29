@@ -22,6 +22,8 @@ import { emit } from './lib/emit.mjs';
 import { sharedMarkerPath, createMarkerOnce } from './lib/markers.mjs';
 import { checkServer } from './lib/server-compat.mjs';
 import { isKnowledgeSession } from './lib/session-profile.mjs';
+import { loadSeatRules } from './lib/seat-rules.mjs';
+import { resolveOrchestratorLine } from './lib/orchestrator-binding.mjs';
 
 const BASE_GUIDANCE_ORCHESTRATION = `## Task Orchestrator — Session Context
 
@@ -57,7 +59,12 @@ function setupState(loc) {
   return loc.scope === 'user' ? 'user' : 'project';
 }
 
-function buildContext(loc, state, knowledge = false) {
+// The resolved orchestrator rules and skills line as bullets closing a scope section, one bullet per line of text.
+function orchestratorBullets(line) {
+  return line ? '\n' + line.split('\n').map((l) => `- ${l}`).join('\n') : '';
+}
+
+function buildContext(loc, state, knowledge = false, orchestratorLine = null) {
   const BASE_GUIDANCE = knowledge ? KNOWLEDGE_GUIDANCE : BASE_GUIDANCE_ORCHESTRATION;
   const label = loc.name ? `${loc.name} (\`${loc.rootId}\`)` : `\`${loc.rootId}\``;
 
@@ -90,7 +97,7 @@ Personal root: ${label}
 Config: ${loc.path}
 
 - Anchor new root-level items under the personal root by setting \`parentId: "${loc.rootId}"\`.
-- Do NOT pass \`ancestorId\` on \`items_read\` selects (${knowledge ? '\`list\`, \`search\`' : '\`list\`, \`search\`, \`context\`, \`next\`, \`blocked\`'}) — the personal root is a global store, so reads stay unscoped and may return other projects' items.`;
+- Do NOT pass \`ancestorId\` on \`items_read\` selects (${knowledge ? '\`list\`, \`search\`' : '\`list\`, \`search\`, \`context\`, \`next\`, \`blocked\`'}) — the personal root is a global store, so reads stay unscoped and may return other projects' items.${orchestratorBullets(orchestratorLine)}`;
   }
 
   return `${BASE_GUIDANCE}
@@ -101,7 +108,7 @@ Active project: ${label}
 Config: ${loc.path}
 
 - Pass \`ancestorId: "${loc.rootId}"\` on \`items_read\` selects ${knowledge ? '\`list\` and \`search\`' : '\`list\`, \`search\`, \`context\`, \`next\` and \`blocked\`'} to scope results to this project.
-- Anchor new root-level items under this project by setting \`parentId: "${loc.rootId}"\`.`;
+- Anchor new root-level items under this project by setting \`parentId: "${loc.rootId}"\`.${orchestratorBullets(orchestratorLine)}`;
 }
 
 // Single-line, user-visible init hint. Emitted at most once per cwd per local day: the marker file
@@ -318,11 +325,35 @@ try {
 }
 const knowledge = isKnowledgeSession({ configText: location.text, registrations });
 
+// The server check and the orchestrator binding read start together, so both fit the one ~1 s budget; the
+// check's answer is used further down. Both are fail-open and never reject.
+const SERVER_CHECK_MS = 1000;
+let serverCheck = Promise.resolve(null);
+try {
+  if (apiBaseUrl()) serverCheck = checkServer({ timeoutMs: SERVER_CHECK_MS }).catch(() => null);
+} catch {
+  // Fail-open.
+}
+// The resolved orchestrator rules and skills line: an orchestration session with a project or personal root,
+// not suppressed. Without an API URL it still shows the defaults and says the project binding was not read.
+let orchestratorLine = null;
+if (!suppressed && !knowledge && (state === 'project' || state === 'user')) {
+  try {
+    orchestratorLine = await resolveOrchestratorLine(loadSeatRules(), {
+      rootId: location.rootId,
+      sessionId: hookInput?.session_id,
+      timeoutMs: SERVER_CHECK_MS,
+    });
+  } catch {
+    // Fail-open: no line.
+  }
+}
+
 // Guidance: withheld when suppressed.
 let guidance = null;
 if (!suppressed) {
   try {
-    guidance = buildContext(location, state, knowledge);
+    guidance = buildContext(location, state, knowledge, orchestratorLine);
   } catch {
     // Fail-open: any unexpected error falls back to static guidance so a broken
     // hook never blocks session start.
@@ -368,10 +399,8 @@ try {
 // Server compatibility: only when a REST API is configured; an unreachable server or an unusable
 // well-known document yields no line. The warning follows the setup hint, one line each.
 try {
-  if (apiBaseUrl()) {
-    const warning = await checkServer({ timeoutMs: 1000 });
-    if (warning) output.systemMessage = output.systemMessage ? output.systemMessage + '\n' + warning : warning;
-  }
+  const warning = await serverCheck;
+  if (warning) output.systemMessage = output.systemMessage ? output.systemMessage + '\n' + warning : warning;
 } catch {
   // Fail-open.
 }

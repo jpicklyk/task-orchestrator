@@ -9,6 +9,10 @@
 // - pluginChosen: rules the plugin adds for the role whatever the schema declares.
 // - defaults: the role's rules when its seat declares no `rules` list; a declared list replaces them.
 //
+// The table also holds an `orchestrator` row (its protocol key and defaults). The orchestrator is not a seat: the row
+// is not a capabilities.seatRows entry, seatRoleOf never returns it and the resolver below never reads it; its line is
+// resolved by hooks/lib/orchestrator-binding.mjs.
+//
 // The block between the shared markers below is copied, without `export`, into the generated
 // seat-rules region of workflows/implement-wave.js and workflows/review-wave.js by
 // scripts/gen-seat-rules.mjs, because a workflow script cannot import. Keep it import-free.

@@ -1,0 +1,175 @@
+// The orchestrator's resolved rules and skills line: one resolver for the keys, the text and the root read,
+// shared by session-start.mjs now and the orchestrator brief and run plan later. Pure at import; fail-open:
+// every failure is a degraded answer, never a throw.
+//
+// The orchestrator is not a seat. Its row in the seat rule table (hooks/lib/seat-rules.json, `roles.orchestrator`)
+// holds its protocol key and the defaults a root that declares no `rules` gets; it is not a capabilities.seatRows
+// entry and seatRoleOf never returns it. A project binds more with the `orchestrator:` block (config root and
+// trait), which the server serves in `items_read` `schema` and `config` `effective` behind the `orchestratorBinding`
+// feature and never enforces.
+//
+// Resolution, in order, distinct with order kept:
+//   RULES  = protocol.orchestrator, then the root `rules` (a declared list, `[]` = none) or else the row defaults,
+//            then each trait's `rules`;
+//   SKILLS = the root `skills` (none by default), then each trait's `skills`.
+// Filtering: another protocol.* key is dropped; protocol.orchestrator is named only when the served set proves it
+// (an unknown served set drops it); a key the served set lacks is dropped, a declared one with a report.
+import { callOp } from './api-client.mjs';
+import { loadServedRuleKeys } from './served-rules.mjs';
+
+/** The feature string a server lists when it serves the `orchestrator` member. */
+export const ORCHESTRATOR_BINDING_FEATURE = 'orchestratorBinding';
+/** The prefix of the line that names the orchestrator's rule keys. */
+export const ORCHESTRATOR_RULES_PREFIX = 'ORCHESTRATOR RULES:';
+/** The prefix of the line that names the orchestrator's skills. */
+export const ORCHESTRATOR_SKILLS_PREFIX = 'ORCHESTRATOR SKILLS:';
+
+const OWN_PROTOCOL_FALLBACK = 'protocol.orchestrator';
+
+/** Why the project binding was not read: the states of a root read other than `read`. */
+const NOT_READ_REASON = {
+  'not-advertised': 'the server does not advertise the orchestrator binding',
+  unreachable: 'the server did not answer',
+  'not-read': 'no REST API is configured',
+};
+
+function isPlain(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function distinctStrings(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (const k of list) {
+    if (typeof k === 'string' && k.trim() !== '' && !out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+function isProtocol(k) {
+  return k.indexOf('protocol.') === 0;
+}
+
+/**
+ * orchestratorKeysFor(table, {binding, served, state}) -> {rules, skills, degradations}
+ * binding: the served `orchestrator` member `{rules?, skills?, traits?: [{name, rules?, skills?}]}` or null; it is
+ * used only when state is 'read' (or absent), any other state means the project binding was not read and the row
+ * defaults apply. served: a Set of the root's served rule keys, or null when unknown.
+ */
+export function orchestratorKeysFor(table, opts) {
+  const o = isPlain(opts) ? opts : {};
+  const row = table && isPlain(table.roles) && isPlain(table.roles.orchestrator) ? table.roles.orchestrator : null;
+  const own = row && typeof row.protocol === 'string' && row.protocol ? row.protocol : OWN_PROTOCOL_FALLBACK;
+  const served = o.served instanceof Set ? o.served : null;
+  const read = o.state === undefined || o.state === 'read';
+  const binding = read && isPlain(o.binding) ? o.binding : null;
+  const traits = binding && Array.isArray(binding.traits) ? binding.traits.filter(isPlain) : [];
+
+  const wanted = [{ k: own, from: 'protocol' }];
+  const rootDeclared = binding !== null && Array.isArray(binding.rules);
+  for (const k of rootDeclared ? binding.rules : row && Array.isArray(row.defaults) ? row.defaults : []) {
+    wanted.push({ k, from: rootDeclared ? 'declared' : 'default' });
+  }
+  for (const t of traits) for (const k of Array.isArray(t.rules) ? t.rules : []) wanted.push({ k, from: 'declared' });
+
+  const rules = [];
+  const degradations = [];
+  const seen = [];
+  for (const w of wanted) {
+    const k = w.k;
+    if (typeof k !== 'string' || k.trim() === '' || seen.includes(k)) continue;
+    seen.push(k);
+    if (isProtocol(k) && k !== own) {
+      degradations.push(`rule ${k} dropped: protocol rule of another role`);
+      continue;
+    }
+    if (w.from === 'protocol') {
+      if (served && served.has(k)) rules.push(k);
+      continue;
+    }
+    if (served && !served.has(k)) {
+      if (w.from === 'declared') degradations.push(`rule ${k} not served`);
+      continue;
+    }
+    rules.push(k);
+  }
+
+  const skills = [];
+  const addSkills = (list) => {
+    for (const s of distinctStrings(list)) if (!skills.includes(s)) skills.push(s);
+  };
+  if (binding) addSkills(binding.skills);
+  for (const t of traits) addSkills(t.skills);
+  return { rules, skills, degradations };
+}
+
+/**
+ * orchestratorLineText({rules, skills, rootId, state, degradations}) -> the line as text, one statement per line:
+ * the RULES line, the SKILLS line, then a note when the project binding was not read (state other than 'read')
+ * and one per degradation. A caller that lists the lines as bullets prefixes each.
+ */
+export function orchestratorLineText(opts) {
+  const o = isPlain(opts) ? opts : {};
+  const rules = distinctStrings(o.rules);
+  const skills = distinctStrings(o.skills);
+  const where = typeof o.rootId === 'string' && o.rootId ? ` (rootId \`${o.rootId}\`)` : '';
+  const lines = [];
+  lines.push(
+    rules.length > 0
+      ? `${ORCHESTRATOR_RULES_PREFIX} ${rules.join(', ')}. When you orchestrate, fetch each of these rule keys with \`config\` op \`rules\`${where} and follow it, in this order.`
+      : `${ORCHESTRATOR_RULES_PREFIX} none.`,
+  );
+  lines.push(
+    skills.length > 0
+      ? `${ORCHESTRATOR_SKILLS_PREFIX} ${skills.join(', ')}. Invoke each of these skills with the Skill tool, in this order.`
+      : `${ORCHESTRATOR_SKILLS_PREFIX} none.`,
+  );
+  const state = typeof o.state === 'string' ? o.state : 'read';
+  if (state !== 'read') {
+    const reason = NOT_READ_REASON[state] || NOT_READ_REASON['not-read'];
+    lines.push(`The project's orchestrator binding was not read (${reason}); the plugin defaults above apply.`);
+  }
+  for (const d of Array.isArray(o.degradations) ? o.degradations : []) {
+    if (typeof d === 'string' && d) lines.push(`Orchestrator ${d}.`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * readRootOrchestratorBinding({rootId, timeoutMs}) -> Promise<{state, binding}>
+ * One REST read of the declared-types form of `items_read` `schema` for the root: state 'read' with the served
+ * `orchestrator` member (null when the root declares none), 'not-advertised' when the server does not list the
+ * `orchestratorBinding` feature, 'unreachable' when the read did not answer ok, 'not-read' with no REST API
+ * configured or no rootId. Never rejects.
+ */
+export async function readRootOrchestratorBinding({ rootId, timeoutMs = 1000 } = {}) {
+  try {
+    if (typeof rootId !== 'string' || !rootId) return { state: 'not-read', binding: null };
+    const res = await callOp('items_read', { select: 'schema', rootId }, { timeoutMs });
+    if (res === null || res === undefined) return { state: 'not-read', binding: null };
+    if (res.ok !== true || !isPlain(res.data)) return { state: 'unreachable', binding: null };
+    const features = Array.isArray(res.data.features) ? res.data.features : [];
+    if (!features.includes(ORCHESTRATOR_BINDING_FEATURE)) return { state: 'not-advertised', binding: null };
+    return { state: 'read', binding: isPlain(res.data.orchestrator) ? res.data.orchestrator : null };
+  } catch {
+    return { state: 'unreachable', binding: null };
+  }
+}
+
+/**
+ * resolveOrchestratorLine(table, {rootId, sessionId, timeoutMs}) -> Promise<string>: the line for a root, from the
+ * binding read and the served rule keys read together. With the served set unknown the protocol key is left out.
+ * Never rejects.
+ */
+export async function resolveOrchestratorLine(table, { rootId, sessionId, timeoutMs = 1000 } = {}) {
+  try {
+    const [read, served] = await Promise.all([
+      readRootOrchestratorBinding({ rootId, timeoutMs }),
+      loadServedRuleKeys(sessionId, rootId, { timeoutMs }),
+    ]);
+    const keys = orchestratorKeysFor(table, { binding: read.binding, served, state: read.state });
+    return orchestratorLineText({ ...keys, rootId, state: read.state });
+  } catch {
+    return orchestratorLineText({ ...orchestratorKeysFor(table, { state: 'unreachable' }), rootId, state: 'unreachable' });
+  }
+}
