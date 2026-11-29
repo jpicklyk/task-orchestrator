@@ -84,7 +84,7 @@ are denied to the director), and the snapshot reads note bodies. So the work spl
    characters), the `testPlanScenarios` and `manifestScenarios` id lists, and no other seat prose.
 4. On the task notification, the director sends the orchestrator the result JSON verbatim. When the
    notification is cut short, the director sends the output file path the notification names
-   instead; it never reads that file. The orchestrator saves that message as the answer to the `wait` action `step` returned, a result-v1 or `{"outputFile": "<path>"}`, and runs post-run through `step` with the executor `{"contract": "run-wave/executor-v1", "kind": "background-agent", "workflow": <its F1 result>, "reissue": false, "reportTo": "main", "skills": [], "coordinatorLabel": "coordinator:<target-short>"}`.
+   instead; it never reads that file. The orchestrator saves that message as the answer to the `wait` action `step` returned, a result-v1 or `{"outputFile": "<path>"}`, and runs post-run through `step` with the executor `{"contract": "run-wave/executor-v1", "kind": "background-agent", "workflow": <its F1 result>, "reissue": false, "reportTo": "main", "skills": [], "coordinatorLabel": "coordinator:<target-short>"}`. It carries out each batch per run-wave `post-run.md` **Carrying out a batch**.
 5. The orchestrator reports per "Orchestrator reports" below.
 
 There is one implement-wave call per run. A queue/work split inside one run is not possible: work

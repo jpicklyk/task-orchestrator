@@ -396,3 +396,16 @@ test('2b launch gate: the director skill and run-wave SKILL.md state the bootstr
   const doc = readFileSync(BRIEF_DOC, 'utf8')
   assert.ok(doc.includes('**Launch gate.**') && doc.includes('`approved` or `stop`'))
 })
+
+test('batch carrying: post-run.md holds Carrying out a batch (tokenOut, the --result entry shape), SKILL.md and the tier brief name it', () => {
+  const runWaveDir = join(dirname(DIRECTOR_SKILL), '..', 'run-wave')
+  const postRun = readFileSync(join(runWaveDir, 'references', 'post-run.md'), 'utf8')
+  const at = postRun.indexOf('**Carrying out a batch.**')
+  assert.ok(at !== -1, 'post-run.md has the bold paragraph')
+  const para = postRun.slice(at, postRun.indexOf('---', at))
+  assert.ok(para.includes('tokenOut'), 'the paragraph says how to apply tokenOut')
+  assert.ok(para.includes('{id, ok, error?}'), 'the paragraph says the --result entry shape')
+  assert.ok(postRun.indexOf('## Step 0') > at, 'the paragraph sits before the first step heading')
+  assert.ok(readFileSync(join(runWaveDir, 'SKILL.md'), 'utf8').includes('**Carrying out a batch**'))
+  assert.ok(readFileSync(BRIEF_DOC, 'utf8').includes('**Carrying out a batch**'))
+})

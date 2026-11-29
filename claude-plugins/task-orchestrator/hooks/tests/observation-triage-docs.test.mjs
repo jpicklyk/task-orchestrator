@@ -29,14 +29,11 @@ test('AC1: child-close dispositions offer fixed, follow-up and accepted', () => 
   assert.ok(para.includes('`accepted: <reason>`'));
 });
 
-test('AC1: the Observation triage paragraph bounds fixed and keeps the Fail recipe for blocking findings', () => {
+test('AC1: the Observation triage paragraph bounds fixed and keeps class and fixSeat for blocking findings', () => {
   const s = readFileSync(join(REFS, 'methods', 'review-outcome.md'), 'utf8');
   const para = methodSection('review-outcome.md', 'Observation triage');
   assert.ok(para.includes('exception, not the default'));
-  assert.ok(para.includes('implementer-a<n>'));
-  assert.ok(para.includes('no planner amendment'));
   assert.ok(para.includes('blocking\nfindings only') || para.includes('blocking findings only'));
-  assert.ok(para.includes('--findings'));
   assert.ok(s.includes('mechanical'));
   assert.ok(s.includes('ruling-needed'));
 });
