@@ -40,6 +40,13 @@ test('run-wave post-run Step 3 teaches the closure-notes line formats and run fr
   }
 });
 
+test('run-wave closure-lines method file returns run-level friction once', () => {
+  const method = read('skills', 'run-wave', 'references', 'methods', 'closure-lines.md');
+  for (const needle of ['runFriction', 'once']) {
+    assert.ok(method.includes(needle), 'methods/closure-lines.md must contain "' + needle + '"');
+  }
+});
+
 test('manage-schemas edit-workflow no longer teaches a change-log description', () => {
   const edit = read('skills', 'manage-schemas', 'references', 'edit-workflow.md');
   assert.ok(!edit.includes('What changed;'), 'edit-workflow.md must not contain "What changed;"');

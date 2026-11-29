@@ -1235,6 +1235,134 @@ await r11()
 
 After a successful close the script deletes `<scratchpad>/run-wave/<runId>/tokens/` itself (a refused close leaves it). When the delete fails the return carries `tokensLeft: true` and the close still stands: delete that folder by hand. Run the rest of Step 7 (the run report, deferred and stopped items, cleanup of `refs/wip/<short>`) by hand as `post-run.md` says.
 
+## R12: post-run through step
+
+Runs post-run (`post-run.md`, Steps 0 to 7b, and `SKILL.md` Steps 7, 8, 8a and 8b) by calling the run helper's `step` subcommand and carrying out each batch it returns, one round per script (see "Rules every recipe follows"). `EXECUTOR` is the executor document of a Code Mode orchestrator: written once to `<scratchpad>/run-wave/<runId>/executor.json`, it has `reissue` false (a REPL has no director profile, so a lost run token ends the run's orchestration with a `decision` report) and `workflow` false (review runs by dispatched reviewers). `ANSWERS` maps the id of an action the last round left open to its answer, a JSON value or `{fromFile: <path>}`: a `wait`'s notification or output file, a `decide`'s judgement (the method file its `method` names says how to make it, and its `inputs` and `outputSchema` are in `<scratchpad>/run-wave/<runId>/step-batch.json`), or a finished dispatch's envelope. The script saves each answer at that action's `saveAs` before it calls `step`. `EVENT` stays null except on a closed run: `{event: "merged", sha: "<merged sha>"}` starts Step 7a and `{event: "closure"}` Step 7b.
+
+Each round calls `step` (the first call with no `--result`, later ones with the result file of the last batch) and carries out its actions: a `call` is sent as `tools[...]` with its `tokenFile` read by `readToken` as `seatToken`, and every `tokenOut` value is written by `writeToken` to its file and its field deleted before the answer is saved; a `git` runs its `argv`; a `report` goes to `to` with `SendMessage`; a `dispatch` starts the Agent in the background and saves nothing. Every answer is saved at its `saveAs`, errors too, and the script writes `[{id, ok, error?}]` for the batch. It repeats until a `decide`, a `wait` or `done` ends the batch, or a dispatch has been started. The return is only `{stop: {kind, id, decideKind?, method?, saveAs, for?}, pending: [dispatch ids], done}`: never an answer body, a prompt or a token. A `call` that names a director `profile` and a `workflow` action are not carried out here and return `{failed: true, code: "unsupported_action"}`. Run Step 7's run report, the deferred and stopped items and the cleanup of `refs/wip/<short>` by hand, as `post-run.md` says; `step` deletes no `tokens/` folder.
+
+```js
+async function r12() {
+  const EXECUTOR = { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'main', skills: [] };
+  const ANSWERS = {}; // id of an open wait, decide or dispatch -> its answer: a JSON value, or {fromFile: path}
+  const EVENT = null; // a closed run only: {event: 'merged', sha: '<merged sha>'} (Step 7a) or {event: 'closure'} (Step 7b)
+  const exFile = RUN_DIR + '/executor.json';
+  const batchFile = RUN_DIR + '/step-batch.json';
+  if (!(await file(exFile).exists())) await writeJson(exFile, EXECUTOR);
+  const dig = (obj, path) => {
+    const parts = path.split('.');
+    let o = obj;
+    for (let i = 0; i < parts.length - 1 && o !== undefined && o !== null; i += 1) o = o[parts[i]];
+    return { o, key: parts[parts.length - 1] };
+  };
+  const carry = async (a) => {
+    try {
+      if (a.kind === 'call') {
+        if (a.profile) return { unsupported: true };
+        if (a.afterMs) await new Promise((res) => setTimeout(res, a.afterMs));
+        const args = a.args ? Object.assign({}, a.args) : { ops: a.ops };
+        if (a.tokenFile) args.seatToken = await readToken(a.tokenFile);
+        const r = await call(a.tool, args);
+        let ans;
+        if (r.ok) {
+          ans = { ok: true, data: r.data };
+          for (const t of a.tokenOut || []) {
+            const d = dig(ans, t.field);
+            if (d.o && typeof d.o[d.key] === 'string') {
+              await writeToken(t.path, d.o[d.key]);
+              delete d.o[d.key];
+            }
+          }
+        } else {
+          ans = { ok: false, error: { code: r.code || 'refused', fix: r.refused ? r.refused.reason : r.fix, detail: r.detail }, data: r.data };
+        }
+        await writeJson(a.saveAs, ans);
+      } else if (a.kind === 'git') {
+        const g = await sh('git ' + a.argv.map(q).join(' '));
+        await writeJson(a.saveAs, g.ref ? { ok: false, error: { code: 'refused', fix: g.ref.reason } } : { ok: g.code === 0, exitCode: g.code });
+      } else if (a.kind === 'report') {
+        await SendMessage({ to: a.to, message: a.text });
+        await writeJson(a.saveAs, { ok: true, sent: true });
+      } else if (a.kind === 'dispatch') {
+        await Agent(a.agent);
+      } else {
+        return { unsupported: true };
+      }
+    } catch (e) {
+      await writeJson(a.saveAs, { ok: false, error: { code: 'carry_failed', fix: String(e && e.message).slice(0, 200) } });
+    }
+    return {};
+  };
+  const unanswered = async (batch) => {
+    const open = [];
+    for (const a of batch) if (a.saveAs && !(await file(a.saveAs).exists())) open.push(a);
+    return open;
+  };
+  const view = (open) => {
+    const s = open.find((a) => a.kind === 'decide' || a.kind === 'wait');
+    const out = { pending: open.filter((a) => a.kind === 'dispatch').map((a) => a.id), done: false };
+    if (s) {
+      out.stop = { kind: s.kind, id: s.id, saveAs: s.saveAs };
+      if (s.decideKind) out.stop.decideKind = s.decideKind;
+      if (s.method) out.stop.method = s.method;
+      if (s.for) out.stop.for = s.for;
+    }
+    return out;
+  };
+  const writeResults = async (batch) => {
+    const results = [];
+    for (const a of batch) {
+      if (!a.saveAs) continue;
+      const ans = await readJson(a.saveAs);
+      results.push(ans && ans.ok === false ? { id: a.id, ok: false, error: ans.error } : { id: a.id, ok: true });
+    }
+    const p = RUN_DIR + '/step-results-' + batch[0].id + '.json';
+    await writeJson(p, results);
+    return p;
+  };
+  let resultsPath = null;
+  if (EVENT !== null) {
+    resultsPath = RUN_DIR + '/step-event.json';
+    await writeJson(resultsPath, [EVENT]);
+  } else if (await file(batchFile).exists()) {
+    const last = await readJson(batchFile);
+    if (last.length === 0) return { done: true };
+    for (const a of last) {
+      if (!Object.prototype.hasOwnProperty.call(ANSWERS, a.id)) continue;
+      const v = ANSWERS[a.id];
+      await writeJson(a.saveAs, v !== null && typeof v === 'object' && typeof v.fromFile === 'string' ? JSON.parse(await file(v.fromFile).text()) : v);
+    }
+    const open = await unanswered(last);
+    if (open.length) return view(open);
+    resultsPath = await writeResults(last);
+  }
+  for (let round = 0; round < 50; round += 1) {
+    const r = await helper('step', '--run ' + q(RUN_DIR) + ' --executor ' + q(exFile) + (resultsPath ? ' --result ' + q(resultsPath) : ''));
+    if (r.ref) return r.ref;
+    if (r.code !== 0 || !r.json || !Array.isArray(r.json.actions)) return { failed: true, step: 'step', code: r.code, err: r.err };
+    const batch = r.json.actions;
+    for (const a of batch) {
+      if (a.kind === 'decide' || a.kind === 'wait' || a.kind === 'done') continue;
+      const c = await carry(a);
+      if (c.unsupported) return { failed: true, step: 'step', code: 'unsupported_action', kind: a.kind, id: a.id };
+    }
+    if (batch.some((a) => a.kind === 'done')) {
+      await writeJson(batchFile, []);
+      return { done: true };
+    }
+    const slim = batch.map((a) => (a.kind === 'decide' || a.kind === 'wait' ? a : { id: a.id, kind: a.kind, saveAs: a.saveAs }));
+    await writeJson(batchFile, slim);
+    const open = await unanswered(slim);
+    if (open.length) return view(open);
+    resultsPath = await writeResults(slim);
+  }
+  return { failed: true, step: 'step', code: 'round_limit' };
+}
+await r12()
+```
+
+A `decide` or `wait` answer saved at its `saveAs` is the only thing the model supplies; a bad `decide` answer comes back as a new `decide` action with the reason, once. A dispatch that is still running keeps its id in `pending`: run the script again with `ANSWERS` holding the finished ones, and with no answer for it the script returns the same view without calling `step`.
+
 ## Coverage
 
 Every step of `SKILL.md`, `method-b.md` and `post-run.md` has a recipe or is prose. A `prose` row has no script: the model does it from the step's own text (judgment, a human checkpoint, a tool a Code Mode orchestrator lacks, or a one-off write).
@@ -1263,10 +1391,10 @@ Every step of `SKILL.md`, `method-b.md` and `post-run.md` has a recipe or is pro
 | SKILL Step 5a planned report | R10 |
 | SKILL Step 6a Method A launch | R4 |
 | SKILL Step 6b Method B launch | R5 |
-| SKILL Step 7 post-run | R7 |
-| SKILL Step 8 review | R9 |
-| SKILL Step 8a post-merge steps | prose |
-| SKILL Step 8b feature closure | prose |
+| SKILL Step 7 post-run | R12 |
+| SKILL Step 8 review | R12 |
+| SKILL Step 8a post-merge steps | R12 |
+| SKILL Step 8b feature closure | R12 |
 | SKILL Step 9 loop | prose |
 | SKILL Stalled seats | prose |
 | SKILL Resume matrix | prose |
@@ -1280,22 +1408,22 @@ Every step of `SKILL.md`, `method-b.md` and `post-run.md` has a recipe or is pro
 | method-b 5 persist | R6 |
 | method-b 5a resume after interruption | prose |
 | method-b 6 repeat | R5 |
-| post-run Step 0 load the result | R7 |
-| post-run Step 0b end the seats | R7, R11 |
-| post-run Step 1 verify | R7 |
-| post-run Step 2 notes audit | R7 |
-| post-run Step 3 item 1 session-tracking | prose |
-| post-run Step 3 item 2 delegation-metadata | R7 |
-| post-run Step 4 batched advance | R8 |
-| post-run Step 5 generic review dispatch | R9 |
-| post-run Step 5 handoff | prose |
-| post-run Step 5 review-wave launch | prose |
-| post-run Step 5 fix cycle | prose |
-| post-run Step 5 wave parent review | prose |
-| post-run Step 6 human checkpoints | prose |
-| post-run Step 7 close | R11 |
+| post-run Step 0 load the result | R12 |
+| post-run Step 0b end the seats | R12 |
+| post-run Step 1 verify | R12 |
+| post-run Step 2 notes audit | R12 |
+| post-run Step 3 item 1 session-tracking | R12 |
+| post-run Step 3 item 2 delegation-metadata | R12 |
+| post-run Step 4 batched advance | R12 |
+| post-run Step 5 generic review dispatch | R12 |
+| post-run Step 5 handoff | R12 |
+| post-run Step 5 review-wave launch | R12 |
+| post-run Step 5 fix cycle | R12 |
+| post-run Step 5 wave parent review | R12 |
+| post-run Step 6 human checkpoints | R12 |
+| post-run Step 7 close | R12 |
 | post-run Step 7 run report and cleanup | prose |
-| post-run Step 7a post-merge steps | prose |
-| post-run Step 7b feature closure | prose |
+| post-run Step 7a post-merge steps | R12 |
+| post-run Step 7b feature closure | R12 |
 
 The reports (`planned`, `decision`, `paused`, `closed`) all go through R10; R11 sends `closed` itself.
