@@ -4,6 +4,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
 import io.github.jpicklyk.mcptask.current.config.ConfigViolation
 import io.github.jpicklyk.mcptask.current.config.DecisionClassConfig
+import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.ParseMode
 import io.github.jpicklyk.mcptask.current.config.RuleService
 import io.github.jpicklyk.mcptask.current.config.RunsConfig
@@ -72,6 +73,7 @@ internal object ConfigKeyCatalog {
             "extensions",
             "runs",
             "decision_classes",
+            "orchestrator",
         )
 
     /**
@@ -82,7 +84,7 @@ internal object ConfigKeyCatalog {
         setOf("schema_resolution", "retrospective", "actor_attribution", "orchestration")
 
     val SCHEMA_LEVEL: Set<String> = setOf("lifecycle", "default_traits", "notes", "seats", "builds")
-    val TRAIT_LEVEL: Set<String> = setOf("notes", "resources", "dispatch", "seats", "description", "applies_when", "builds")
+    val TRAIT_LEVEL: Set<String> = setOf("notes", "resources", "dispatch", "seats", "description", "applies_when", "builds", "orchestrator")
     val NOTE_ENTRY: Set<String> =
         setOf(
             "key",
@@ -99,6 +101,7 @@ internal object ConfigKeyCatalog {
             "lane"
         )
     val NOTE_LANE: Set<String> = setOf("output", "after")
+    val ORCHESTRATOR_BINDING: Set<String> = setOf("rules", "skills")
     val SEAT_ENTRY: Set<String> = setOf("name", "phase", "enters", "after", "reads_exclude", "transitions", "rules", "skills", "writes")
     val INDEPENDENCE: Set<String> = setOf("mode", "require_verified")
     val NOTE_LIMITS: Set<String> = setOf("mode")
@@ -343,6 +346,9 @@ internal object YamlSchemaParser {
         val traitSeatsMap = parseTraitSeatsMap(root, warnings)
         val traitDescriptors = parseTraitDescriptors(root, warnings)
         val traitBuilds = parseTraitBuilds(root, warnings)
+        val orchestrator =
+            if (root.containsKey("orchestrator")) parseOrchestratorBinding(root["orchestrator"], "orchestrator", ptr("orchestrator"), warnings) else null
+        val traitOrchestrator = parseTraitOrchestrator(root, warnings)
         val parsedNoteLimitsMode = parseNoteLimitsMode(root, warnings)
         val noteLimitsMode = if (root.containsKey("note_limits")) parsedNoteLimitsMode else null
         val independence = parseIndependencePolicy(root, warnings)
@@ -401,6 +407,8 @@ internal object YamlSchemaParser {
             traitSeats = traitSeatsMap,
             traitDescriptors = traitDescriptors,
             traitBuilds = traitBuilds,
+            orchestrator = orchestrator,
+            traitOrchestrator = traitOrchestrator,
             presentSections = presentSections,
         )
     }
@@ -818,32 +826,7 @@ internal object YamlSchemaParser {
         seatName: String,
         entryPath: String,
         warnings: ParseFindings
-    ): List<String>? {
-        if (!entryMap.containsKey("rules")) return null
-        val raw = entryMap["rules"]
-        val list =
-            raw as? List<*> ?: run {
-                warnings.soft(
-                    "$entryPath/rules",
-                    "$context seats (name='$seatName') has non-list 'rules' value '$raw'; ignoring"
-                )
-                return null
-            }
-        val result = LinkedHashSet<String>()
-        for ((i, element) in list.withIndex()) {
-            val key = element as? String
-            if (key == null || !RuleService.KEY_PATTERN.matches(key)) {
-                warnings.soft(
-                    "$entryPath/rules/$i",
-                    "$context seats (name='$seatName') has invalid rule key '$element' " +
-                        "(expected lowercase letters, digits, '.', '_' or '-', starting alphanumeric, at most 100 characters); ignoring"
-                )
-                continue
-            }
-            result.add(key)
-        }
-        return result.toList()
-    }
+    ): List<String>? = parseRuleKeyList(entryMap, "$context seats (name='$seatName')", entryPath, warnings)
 
     /**
      * A seat's `skills:` list: null when absent (the plugin's default skills apply) or when not a list (a soft warning at
@@ -857,15 +840,50 @@ internal object YamlSchemaParser {
         seatName: String,
         entryPath: String,
         warnings: ParseFindings
+    ): List<String>? = parseSkillNameList(entryMap, "$context seats (name='$seatName')", entryPath, warnings)
+
+    /** The shared `rules:` list parse of a seat and an orchestrator binding; [subject] opens each finding's text. */
+    private fun parseRuleKeyList(
+        map: Map<*, *>,
+        subject: String,
+        path: String,
+        warnings: ParseFindings
     ): List<String>? {
-        if (!entryMap.containsKey("skills")) return null
-        val raw = entryMap["skills"]
+        if (!map.containsKey("rules")) return null
+        val raw = map["rules"]
         val list =
             raw as? List<*> ?: run {
+                warnings.soft("$path/rules", "$subject has non-list 'rules' value '$raw'; ignoring")
+                return null
+            }
+        val result = LinkedHashSet<String>()
+        for ((i, element) in list.withIndex()) {
+            val key = element as? String
+            if (key == null || !RuleService.KEY_PATTERN.matches(key)) {
                 warnings.soft(
-                    "$entryPath/skills",
-                    "$context seats (name='$seatName') has non-list 'skills' value '$raw'; ignoring"
+                    "$path/rules/$i",
+                    "$subject has invalid rule key '$element' " +
+                        "(expected lowercase letters, digits, '.', '_' or '-', starting alphanumeric, at most 100 characters); ignoring"
                 )
+                continue
+            }
+            result.add(key)
+        }
+        return result.toList()
+    }
+
+    /** The shared `skills:` list parse of a seat and an orchestrator binding; [subject] opens each finding's text. */
+    private fun parseSkillNameList(
+        map: Map<*, *>,
+        subject: String,
+        path: String,
+        warnings: ParseFindings
+    ): List<String>? {
+        if (!map.containsKey("skills")) return null
+        val raw = map["skills"]
+        val list =
+            raw as? List<*> ?: run {
+                warnings.soft("$path/skills", "$subject has non-list 'skills' value '$raw'; ignoring")
                 return null
             }
         val result = LinkedHashSet<String>()
@@ -873,14 +891,61 @@ internal object YamlSchemaParser {
             val name = element as? String
             if (name == null || name.isBlank()) {
                 warnings.soft(
-                    "$entryPath/skills/$i",
-                    "$context seats (name='$seatName') has invalid skill name '$element' (expected a non-blank string); ignoring"
+                    "$path/skills/$i",
+                    "$subject has invalid skill name '$element' (expected a non-blank string); ignoring"
                 )
                 continue
             }
             result.add(name)
         }
         return result.toList()
+    }
+
+    /**
+     * An `orchestrator:` block (`rules`, `skills`) at the config root or under a trait. A non-map block is a soft finding
+     * and null; an unknown key is a soft finding; each list follows the seat semantics (absent null, `[]` none).
+     */
+    private fun parseOrchestratorBinding(
+        raw: Any?,
+        subject: String,
+        path: String,
+        warnings: ParseFindings
+    ): OrchestratorBinding? {
+        val map =
+            raw as? Map<*, *> ?: run {
+                warnings.soft(path, "$subject block must be a mapping; ignoring")
+                return null
+            }
+        for (key in map.keys) {
+            if (key.toString() !in ConfigKeyCatalog.ORCHESTRATOR_BINDING) {
+                warnings.soft("$path/${ConfigValidator.escape(key.toString())}", "$subject block has unknown key '$key'; ignoring")
+            }
+        }
+        return OrchestratorBinding(
+            rules = parseRuleKeyList(map, subject, path, warnings),
+            skills = parseSkillNameList(map, subject, path, warnings),
+        )
+    }
+
+    /** Each trait's `orchestrator:` block; a trait that does not declare one is absent from the result. */
+    @Suppress("UNCHECKED_CAST") // SnakeYAML mapping nodes are untyped String-keyed maps; erasure leaves the cast unchecked
+    private fun parseTraitOrchestrator(
+        root: Map<String, Any>,
+        warnings: ParseFindings
+    ): Map<String, OrchestratorBinding> {
+        val traitsRaw = root["traits"] as? Map<String, Any> ?: return emptyMap()
+        val result = mutableMapOf<String, OrchestratorBinding>()
+        for ((traitName, rawValue) in traitsRaw) {
+            val rawMap = rawValue as? Map<String, Any?> ?: continue
+            if (!rawMap.containsKey("orchestrator")) continue
+            parseOrchestratorBinding(
+                rawMap["orchestrator"],
+                "Trait '$traitName' orchestrator",
+                ptr("traits", traitName, "orchestrator"),
+                warnings
+            )?.let { result[traitName] = it }
+        }
+        return result
     }
 
     private fun parseSeatStringListField(

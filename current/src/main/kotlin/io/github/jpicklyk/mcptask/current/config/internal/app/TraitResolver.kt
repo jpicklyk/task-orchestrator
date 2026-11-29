@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.app
 
+import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceMode
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
@@ -81,6 +82,18 @@ class TraitResolver(
             seats = mergeSeats(base.seats, traitSeatEntries, subject),
             builds = builds,
         )
+    }
+
+    /**
+     * Each trait's `orchestrator:` binding over [traits] (already in [order]), kept per trait and never merged; a trait
+     * that declares none is absent.
+     */
+    fun orchestratorBindings(traits: List<String>): Map<String, OrchestratorBinding> {
+        val result = LinkedHashMap<String, OrchestratorBinding>()
+        for (traitName in traits) {
+            layers.traitOrchestratorBinding(traitName)?.let { result[traitName] = it }
+        }
+        return result
     }
 
     /** Resource requirements over [traits] (already in [order]); see the class kdoc. */

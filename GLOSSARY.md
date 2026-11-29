@@ -71,6 +71,14 @@ Don't call it: orchestrator seat.
 In code: `OwningSeat.ORCHESTRATOR`, served as `owningSeat: "orchestrator"`. The run planner skips these notes as a stage (`run-planner-lib.mjs`).
 Example: `session-tracking` labelled `seat: orchestrator` is written by whoever drives the item. On a run, that is the run's orchestrator; for a hand-dispatched item, it is the user's session.
 
+### Orchestrator binding
+
+The `orchestrator:` block of a config, with `rules` (rule keys) and `skills` (skill names), declared at the config root or under a trait and never at schema level; a schema reaches a trait's binding through its `default_traits`. It names what binds the orchestrator, the way a seat's `rules` and `skills` name what binds that seat, without making a type seat-aware. An absent list means the plugin's defaults apply and `[]` means none. The root binding resolves per field (per-root, then server); a trait's binding replaces the server trait's whole, and an item's traits each keep their own.
+
+Distinct from: seat. A seat is a position a dispatched agent fills; the binding is declared for the orchestrator, which fills no seat.
+Don't call it: orchestrator seat.
+In code: `OrchestratorBinding`, `ConfigDocument.orchestrator`, `ConfigDocument.traitOrchestrator`.
+
 ### Run token
 
 The credential `runs_write` `open` returns and `reissue` replaces: the server's only proof that a caller is a run's orchestrator. It may send any trigger on any member of its run, write orchestrator notes, assign seats and close the run. It fills no seat.
