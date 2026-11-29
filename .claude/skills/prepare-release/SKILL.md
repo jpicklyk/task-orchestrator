@@ -262,24 +262,16 @@ git add claude-plugins/task-orchestrator/.claude-plugin/plugin.json \
 
 ### 8c. Insert new section into `CHANGELOG.md`
 
-Read `CHANGELOG.md`. Feature PRs accumulate entries under a `## [Unreleased]` section at the top
-of the file; check whether one exists before writing anything.
+Feature PRs do not edit `CHANGELOG.md`: each writes one fragment under `changelog.d/`
+(`<item-short>.md`, format in `changelog.d/README.md`). Build the new section from them:
 
-**If `## [Unreleased]` exists:** rename that header in place to `## [X.Y.Z] - YYYY-MM-DD` and fold
-your synthesized bullets from Step 4 into its existing `### Added` / `### Changed` / `### Fixed`
-subsections (create a subsection only if it is missing). Keep every existing bullet — they are
-the per-PR record - and add only what Step 4 found missing. Categories in use are Added,
-Changed, Removed, Fixed, Security and Plugin. Leave an empty `## [Unreleased]` heading above the cut
-section, with one blank line between the two headings (one rule for every release); the next feature PR
-fills it. Match each merged PR in `git log <LAST_TAG>..HEAD`
-to a bullet by the behaviour it describes (per-PR bullets usually cite no PR number) — merged PRs
-with no bullet are the gaps to fill, except a PR whose body states `Changelog: none (<why>)`,
-which is intentionally bullet-less (the September 2026 release prep found three bug-wave PRs
-entirely absent).
-
-**If no `## [Unreleased]` section exists:** find the first `## [` versioned entry (after the
-header). Insert the new section **immediately above** it, with a trailing `---` separator and a
-blank line:
+1. Read every `changelog.d/*.md` except `README.md`. Group their bullets under one heading per
+   subsection, in the order Added, Changed, Removed, Fixed, Security, Plugin, and fold in the
+   bullets Step 4 found missing. Keep every fragment bullet: they are the per-PR record.
+2. If `CHANGELOG.md` still has a `## [Unreleased]` section (bullets written before fragments),
+   fold its bullets in the same way and delete that heading and its body.
+3. Insert the section **immediately above** the first `## [` versioned entry, with a trailing
+   `---` separator and a blank line:
 
 ```markdown
 ## [X.Y.Z] - YYYY-MM-DD
@@ -293,7 +285,14 @@ blank line:
 ## [previous version] ...
 ```
 
-Do not modify any existing entries below the new section.
+4. `git rm` every folded fragment (never `changelog.d/README.md`), so the next release starts
+   from an empty folder.
+
+Match each merged PR in `git log <LAST_TAG>..HEAD` to a bullet: a PR's fragment is named for its
+item tag, which its squash subject carries. Merged PRs with no bullet are the gaps to fill,
+except a PR whose body states `Changelog: none (<why>)`, which is intentionally bullet-less (the
+September 2026 release prep found three bug-wave PRs entirely absent). Do not modify any existing
+entries below the new section.
 
 If plugin content changed (Step 4d), add under the appropriate section:
 - Bumped plugin version to X.Y.Z (<reason>)
@@ -302,15 +301,15 @@ If plugin content changed (Step 4d), add under the appropriate section:
 
 **Plugin-only release** (plugin files already staged from 8b):
 ```bash
-git add CHANGELOG.md
-git status   # confirm only plugin version files + changelog are staged
+git add CHANGELOG.md changelog.d
+git status   # confirm only plugin version files, the changelog and the removed fragments are staged
 git commit -m "release: bump to vX.Y.Z — plugin vA.B.C"
 git push origin release/vX.Y.Z
 ```
 
 **Server-only release:**
 ```bash
-git add version.properties server.json CHANGELOG.md
+git add version.properties server.json CHANGELOG.md changelog.d
 git status   # confirm only expected files are staged
 git commit -m "release: bump to vX.Y.Z"
 git push origin release/vX.Y.Z
@@ -318,7 +317,7 @@ git push origin release/vX.Y.Z
 
 **Both release** (plugin files already staged from 8b):
 ```bash
-git add version.properties server.json CHANGELOG.md
+git add version.properties server.json CHANGELOG.md changelog.d
 git status   # confirm expected files are staged
 git commit -m "release: bump to vX.Y.Z"
 git push origin release/vX.Y.Z
@@ -396,24 +395,19 @@ last tag sees only this section; the release/3.x `[Unreleased]` is not where the
 1. **Shipped but not written.** Classify every PR in `/tmp/prs.txt` as COVERED (name the bullet),
    INTERNAL (tests, CI, chores, this repo's own `.claude/skills` or dogfood config, docs that change
    no behaviour) or MISSING. A MISSING PR with a user-visible change gets a bullet in the fitting
-   subsection. `git show <sha> -- CHANGELOG.md` shows the bullet the PR itself intended, which is
+   subsection. `git show <sha> -- changelog.d` shows the fragment the PR itself wrote, which is
    usually the right text.
 2. **Written but not shipped, or wrong.** For every bullet that names an identifier (env var, tool,
    select or op, note key, migration, data step, hook or script name, REST route, flag, default
    value, cap, count), grep it in `current/src/main` or `claude-plugins/`. A bullet whose identifier
    does not exist, or whose default, cap, count or list disagrees with the code, is corrected to the
    code, not the other way round.
-3. **Merge-round deletions.** A `CHANGELOG.md` conflict resolution can drop a bullet both sides kept.
-   List every bullet a merge since the last tag removed and confirm each one was meant to go:
-
-   ```bash
-   git log --format='%h %s' <LAST_TAG>..HEAD -- CHANGELOG.md | while read sha rest; do
-     git show "$sha" -- CHANGELOG.md | grep '^-- ' | sed "s/^/$sha /"
-   done
-   ```
-
-   A removed bullet whose feature still ships is restored verbatim: a merge round can drop live
-   bullets that only this post-tag sweep finds.
+3. **Fragments all folded.** `git ls-files changelog.d` lists only `changelog.d/README.md`
+   after Step 8c. Before the switch to fragments (PRs merged up to the first release that has
+   none), bullets lived in `CHANGELOG.md` `[Unreleased]`, and a conflict resolution there could
+   drop one: for that release only, list the bullets a commit since the last tag removed
+   (`git log --format='%h %s' <LAST_TAG>..HEAD -- CHANGELOG.md`, then `git show <sha> -- CHANGELOG.md | grep '^-- '`)
+   and restore any whose feature still ships.
 4. **Placement.** Plugin behaviour sits under `### Plugin`, server fixes under `### Fixed`; a removal is
    a Removed bullet or a `Breaking:` Plugin line, not a clause inside a Changed bullet.
 
@@ -693,8 +687,7 @@ wait. Re-merge `origin/release/4.0` into the landing branch (an ordinary merge) 
 `release/4.0` moves before the landing.
 
 The 4.0.0 CHANGELOG section is the release record. `main`'s `[Unreleased]` 3.x bullets are not folded
-into it; they ship from `release/3.x` in its next point release. `claude-plugins/task-orchestrator/scripts/resolve-changelog.mjs` resolves
-only `[Unreleased]` against `[Unreleased]`, so it is not used here.
+into it; they ship from `release/3.x` in its next point release.
 
 **d. Tag from `main`.** Before the landing PR leaves draft, re-merge `origin/release/4.0` into the landing
 branch and fold anything under its `## [Unreleased]` (a twin or fix merged into `release/4.0` after the
@@ -728,11 +721,11 @@ session start. This is a step to run after publishing, not part of the release P
 - Do not tag before CI is green on main — tagging a broken commit ships a broken Docker image
 - Do not include raw commit hashes or internal file paths in the changelog
 - Do not bump version without confirmation from the user
-- Do not stage files other than `version.properties`, `server.json`, `CHANGELOG.md`, plugin version files (if changed), and `README.md` (if fixes were needed)
+- Do not stage files other than `version.properties`, `server.json`, `CHANGELOG.md`, the removed `changelog.d/` fragments, plugin version files (if changed), and `README.md` (if fixes were needed)
 - Do not forget `server.json` — the registry publish step fails when it lags `version.properties`
 - Do not create the PR if there are no commits ahead of the last tag
 - Do not bump plugin versions outside of the release workflow
 - Do not squash the major-release landing PR
 - Do not tag before the ruleset edit and the merge commit are on `main`
-- Do not open the release PR before the Step 9 changelog cross-check has run both directions and the merge-round deletion list is empty or explained
+- Do not open the release PR before the Step 9 changelog cross-check has run both directions and every fragment is folded (Step 9 point 3)
 - Do not leave GitHub's auto-generated PR-title list as the final release notes — overwrite the GitHub Release body with the curated `CHANGELOG.md` section (Step 11g)

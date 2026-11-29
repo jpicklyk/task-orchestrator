@@ -55,7 +55,7 @@ plugin's source in the repository the session works in does not, since it is wor
 plugin the guard itself was loaded from, which the host runs, so a `--plugin-dir` checkout of it keeps its own scripts.
 Both checks resolve links first and refuse a `..` segment, and a script runs only by its absolute path. Skill and plugin
 files are instructions and deterministic helpers, not work content. The guard does not check what a plugin script does:
-some write files or drive work (the `gen-*` generators, `resolve-changelog --out`, `ralph-loop`), so for scripts the
+some write files or drive work (the `gen-*` generators, `ralph-loop`), so for scripts the
 never-drives rule rests on the director's conduct (record 0014).
 
 ## How it tells servers apart

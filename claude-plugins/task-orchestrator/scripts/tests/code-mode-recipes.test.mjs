@@ -104,7 +104,7 @@ async function run(n, { runDir, scratch, rootId = '00000000-0000-4000-8000-00000
   const g = {
     tools,
     Agent: agent || (async () => ({ agentId: 'ag-1' })),
-    Workflow: workflow || (async () => ({ taskId: 't-1', wfRunId: 'w-1', wfScriptPath: '/x' })),
+    Workflow: workflow || (async () => ({ taskId: 't-1', runId: 'w-1', scriptPath: '/x' })),
     SendMessage: sendMessage || (async () => ({})),
     Write: async ({ file_path, content }) => {
       mkdirSync(dirname(file_path), { recursive: true });
@@ -292,7 +292,11 @@ test('R2, R5, R6 and R7 run on real helper output (prompt is raw text; the Metho
   };
   const r8 = await run(8, { runDir, scratch, tools: tools8 });
   assert.ok(r8 && !r8.failed && !r8.needs, 'R8 returned ' + JSON.stringify(r8));
-  assert.ok(r8.advanced.length + r8.failing.length === plan0.args.items.length, JSON.stringify(r8));
+  const advancedCount = r8.advance === 'none' ? 0 : r8.advanced.length;
+  assert.ok(advancedCount + r8.failing.length === plan0.args.items.length, JSON.stringify(r8));
+  // The fake seats return no envelope, so both items stopped: verify fails them and R8 sends no advance (ebc28189).
+  assert.equal(r8.advance, 'none', JSON.stringify(r8));
+  assert.equal(advances.length, 0, 'R8 sent an advance for items whose run stopped');
 });
 
 test('R7 asks for the result in Method A when none was given and no output file is recorded', async () => {
@@ -317,10 +321,13 @@ test('R4 records state.taskOutputFile and R7 reads the output file it names', as
   writeFileSync(runDir + '/tokens/coordinator.token', 'COORD\n');
   const key = (t) => 'mcp__mcp-task-orchestrator__' + t;
   const tools = { [key('runs_write')]: async (a) => env({ results: a.ops.map(() => ({ ok: true })) }) };
-  const out = await run(4, { runDir, scratch, tools, workflow: async () => ({ taskId: 't-9', wfRunId: 'w-9', wfScriptPath: '/s', outputFile: scratch + '/task.output' }) });
+  // The Workflow tool's result names the resume keys runId and scriptPath; R4 stores them as state.wfRunId and state.wfScriptPath.
+  const out = await run(4, { runDir, scratch, tools, workflow: async () => ({ taskId: 't-9', runId: 'w-9', scriptPath: '/s', outputFile: scratch + '/task.output' }) });
   assert.equal(out.taskId, 't-9', JSON.stringify(out));
   const state = JSON.parse(readFileSync(runDir + '/state.json', 'utf8'));
   assert.equal(state.taskOutputFile, scratch + '/task.output');
+  assert.equal(state.wfRunId, 'w-9');
+  assert.equal(state.wfScriptPath, '/s');
   const none = await run(4, { runDir, scratch, tools });
   assert.equal(none.taskId, 't-1');
   assert.equal(JSON.parse(readFileSync(runDir + '/state.json', 'utf8')).taskOutputFile, null);

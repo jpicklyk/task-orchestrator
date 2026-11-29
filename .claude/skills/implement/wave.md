@@ -182,8 +182,8 @@ author-authored test is not a build failure (front door "Arbitration — Red Aut
 1. **Log findings as work items** — any issue surfaced during implementation and
    not addressed here is logged via `/task-orchestrator:create-item` before moving on.
 2. **CHANGELOG bullet** - front door "CHANGELOG bullet"; written here, in the work phase, so the
-   reviewer sees it, once, by the orchestrator or the docs seat after the implementation wave and
-   before review - never an implementer (the dispatch contract's **Docs** slot).
+   reviewer sees it, by the orchestrator or the docs seat after the implementation wave and
+   before review (one fragment per item) - never an implementer (the dispatch contract's **Docs** slot).
 3. Fill all work-phase notes the orchestrator owns, following their guidance text
    (`items_read` `schema`, `fields: ["guidance"]`).
 4. **Live-owed check** - front door "Live-owed check".
@@ -362,9 +362,9 @@ merge, step 8):
    range, never by the orchestrator, handed the child's verdict and disposition count lines (or
    listed as review-less), and the dispositions go in the parent's `orchestrator-confirmation`.
    See Step 5's reviewer scoping, which never fills the parent note.
-4. **CHANGELOG check and Docs line** - as front door "Merge gate" says: the bullet the
+4. **CHANGELOG check and Docs line** - as front door "Merge gate" says: the fragment the
    orchestrator or docs seat wrote before review (Step 4c), or `Changelog: none (<why>)` in the PR
-   body; the Docs line and the `CHANGELOG.md` requirement are built from
+   body; the Docs line and the fragment requirement are built from
    `git diff --name-only origin/main...HEAD`, never from the plan, and recomputed after any merge round.
 5. Push the feature branch:
    ```bash
@@ -391,7 +391,7 @@ merge, step 8):
    <every changed doc path from `git diff --name-only origin/main...HEAD`>
 
    ## Changelog
-   <the [Unreleased] bullet text, or none (<why>)>
+   <the changelog fragment's bullet text, or none (<why>)>
 
    ## MCP
    Parent: <parent UUID>

@@ -775,8 +775,8 @@ async function r4() {
   }
   state.phase = 'launched';
   state.taskId = launched.taskId;
-  state.wfRunId = launched.wfRunId;
-  state.wfScriptPath = launched.wfScriptPath;
+  state.wfRunId = launched.runId; // the Workflow result names the resume keys runId and scriptPath
+  state.wfScriptPath = launched.scriptPath;
   state.taskOutputFile = launched.outputFile || launched.output_file || null; // none when the launch result names no output file; R7 then takes the path from the notification
   await writeJson(RUN_DIR + '/state.json', state);
   return { taskId: launched.taskId };
@@ -941,7 +941,8 @@ async function r7() {
   if (swept.stop) return swept.stop;
   const ended = swept.ended;
 
-  const ver = await helper('verify', '--plan ' + q(RUN_DIR + '/plan.json') + ' --result ' + q(RUN_DIR + '/result.json'));
+  const PRIOR_RESULT = null; // a retry: the retried run's result.json path, else null
+  const ver = await helper('verify', '--plan ' + q(RUN_DIR + '/plan.json') + ' --result ' + q(RUN_DIR + '/result.json') + (PRIOR_RESULT ? ' --prior-result ' + q(PRIOR_RESULT) : ''));
   if (ver.ref) return ver.ref;
   const observed = [];
   for (const item of plan.args.items) {
@@ -1124,6 +1125,7 @@ For the generic review (`meta.review.mode` not `handoff`). A `handoff` mode retu
 ```js
 async function r9() {
   const UNOWNED_ROUTED = false; // true once every `docs sweep unowned` hit has an owner
+  const PRIOR_RESULT = null; // a retry: the retried run's result.json path, else null
   const plan = await readJson(RUN_DIR + '/plan.json');
   const CT = await readToken(RUN_DIR + '/tokens/coordinator.token');
   const review = (plan.meta && plan.meta.review) || { mode: 'generic' };
@@ -1153,7 +1155,7 @@ async function r9() {
       return await stop(as);
     }
     if (a.json.tokenFiles[0]) await writeToken(a.json.tokenFiles[0], as.data.results[0].seatToken);
-    const p = await helper('review-prompt', '--plan ' + q(RUN_DIR + '/plan.json') + ' --item ' + item.short + ' --result ' + q(RUN_DIR + '/result.json'));
+    const p = await helper('review-prompt', '--plan ' + q(RUN_DIR + '/plan.json') + ' --item ' + item.short + ' --result ' + q(RUN_DIR + '/result.json') + (PRIOR_RESULT ? ' --prior-result ' + q(PRIOR_RESULT) : ''));
     if (p.code !== 0 || !p.raw) { dispatched.push({ item: item.short, failed: 'review-prompt' }); continue; }
     const s = await call('items_read', { select: 'schema', itemId: item.id });
     const agentType = s.ok && s.data.dispatch && s.data.dispatch.review && s.data.dispatch.review.agent ? s.data.dispatch.review.agent : 'general-purpose';

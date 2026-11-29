@@ -70,7 +70,17 @@ existingTestEdits[].file`; never cross-owned), commit subjects carry the `[<shor
 (mojibake) sequences (a `<file>:<line> non-UTF-8 or double-encoded text` finding; binary files are skipped), and it returns `items[].redProof.shape` - the red-proof budget the planner
 derived for that item (`null` when the item had no planner-v1 output to derive one from). An
 untagged commit (no `[<short>]` in its subject) surfaces as a top-level `warnings` entry, not a
-per-item finding, and does not by itself fail the item.
+per-item finding, and does not by itself fail the item. An item whose run did not finish (its result
+status is `stopped` or `deferred`) fails with an `item <status>: <reason>` finding, so Step 4 leaves it
+out of the advance; the notes audit (Step 2) checks only finished stages and does not catch it.
+
+**A retried item.** The re-plan of a retried item (`SKILL.md`, Retrying a stopped seat) has no planner
+stage, so verify finds no declared files and reports every write as unowned. Pass
+`--prior-result <scratchpad>/run-wave/<retried runId>/result.json` (an `implement-wave/result-v1` or a
+`run-wave/state-v1` file; any other contract exits 2) on `verify`, `review-prompt` and `review-args`:
+for an item whose plan has no planner stage, the helper reads the planner output of the one done stage in
+that file that declares `mainFiles`, and uses it as a live planner output. No flag, an item absent from
+the file, or no single match leaves the output unchanged (the item still fails closed).
 
 On an item with planner output, verify also checks the planner's sweep and the test author's scenario
 coverage. Two findings fail the item: `planner sweep <kind> "<grep>" disposed <d> of <h>` (a `sweep`
@@ -368,7 +378,7 @@ review lane like any schema seat (`<lane>` is the plan item's `reviewSeats[0]`, 
 <short> --seat <lane>`, sent under the run token (`run_at_capacity` is a plain back-off: wait for a reviewer to end its seat, then re-send the assign), the `seatToken` written to the rendered
 token file (a token-less write to a seat-owned key of a run member is `note_owned_by_other`). Then
 `node "<helper>" review-prompt --plan <scratchpad>/run-wave/<runId>/plan.json --item <short>
---result <scratchpad>/run-wave/<runId>/result.json` — **always pass `--result`**; without it the
+--result <scratchpad>/run-wave/<runId>/result.json` (plus `--prior-result <earlier result.json>` on a retry) — **always pass `--result`**; without it the
 diff command falls back to a bare "owned files: planner output" line instead of the real
 `git diff <baseSha>..HEAD -- <owned files>` pathspec. The generic review prompt is deliberately
 thin: seat line, the owned-file diff command, which notes to fill, which rule keys apply and, on a
@@ -381,7 +391,7 @@ token file, and its lanes never end their seat, so run Step 0b's sweep again bef
 subagent may lack it) and the run is bound, assign each review lane seat once (`run-ops --phase assign
 --item <short> --seat <lane>`, token file written as above; on `run_at_capacity`, launch over the items already assigned, run Step 0b's sweep, then assign the rest and launch again), then `node "<helper>" review-args
 --plan <plan.json> --snapshot <scratchpad>/run-wave/<runId>/snapshot.json --result <result.json>
---items <short,short,...>` prints the `review-wave/args-v1` object (lanes are the item's review-role
+--items <short,short,...>` (plus `--prior-result <earlier result.json>` on a retry) prints the `review-wave/args-v1` object (lanes are the item's review-role
 notes grouped by seat and skill, each lane carrying its declared output and order from the notes' `lane`; a note skill the root serves as a rule reaches its lane under `rules`, not `skills`; exit 2 names an item with no review notes). Call
 `Workflow({name: "task-orchestrator:review-wave", args: <that object, as a real object>})`, record
 `reviewWave.taskId`, `reviewWave.wfRunId` and `reviewWave.wfScriptPath` in `state.json`, and end the
@@ -644,16 +654,8 @@ process requires:
   resume it under the run token and carry the ruling; Step 9's re-snapshot re-dispatches it.
 - Opening a PR and merging it are the checkpoints that carry an item from review to terminal in
   most projects — this skill does not open PRs itself; that's the project workflow's job.
-- A merge round that conflicts on an `appendOnlyFiles` file in Keep a Changelog form is resolved with
-  `node "<scripts>/resolve-changelog.mjs" --ancestor <f> --base <f> --branch <f> [--out <f>]`
-  (`<scripts>` is the directory holding `<helper>`). It merges per bullet three-way: a one-sided edit or
-  deletion is taken from the side that made it, and when both sides changed the same bullet differently the
-  base branch's copy wins and the branch copy is printed to stderr as `DISCARDED [<section>] <key>`.
-  A merge conflict on any other `appendOnlyFiles` file is resolved by keeping both sides' added lines.
-  Exit 0 resolved, 1 duplicate heading (`DUPLICATE <kind> <name>`; fix by hand), 2 invalid input
-  (`--out` is not written on 1 or 2). Stage mapping: `git show :1:<file>` is the ancestor;
-  merging the base into the feature branch, `:2:` (ours) is the branch and `:3:` (theirs) is the
-  base; in a rebase onto the base the two swap.
+- A merge round that conflicts on an `appendOnlyFiles` file is resolved by the project's own
+  workflow; where it gives none, keep both sides' added lines.
 - A merge round git completes without conflict is not yet a semantic merge. Merge the base with
   `git merge --no-commit --no-ff <base>`, then list the files both sides changed: with `<mb>` =
   `git merge-base HEAD MERGE_HEAD`, intersect `git diff --name-only <mb> HEAD` (the branch side) and

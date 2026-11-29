@@ -679,6 +679,8 @@ test('S4 (D2): a bound plan gives every schema seat a SEAT TOKEN part naming <sc
     assert.match(p, /never print/i, `${seat}: no-print rule`)
     assert.ok(p.includes('The seat token is not accepted.'), `${seat}: the unauthenticated message`)
     assert.ok(p.includes('seat-token-rejected'), `${seat}: the stop reason`)
+    // deb34891: a Code Mode seat keeps its token stable across REPL scripts
+    assert.ok(part.includes('read the token file again inside each REPL script'), `${seat}: the Code Mode token line`)
   }
 })
 
