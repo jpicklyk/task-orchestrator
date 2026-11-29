@@ -10,7 +10,8 @@ End-to-end workflow for taking MCP work items from queue to PR: repo mechanics a
 here; planning and review follow each note's `skillPointer` (a pointer that is a served rule key is
 fetched as a rule, any other pointer is invoked as a skill; mechanics in `schema-workflow`), and
 process rules are served rules (`docs_read` `get`, `kind` `rule`) that each section names by key.
-The rules bound to the orchestrator are declared in `.taskorchestrator/config.yaml` `orchestrator:` (the root list, plus the `needs-test-author` trait); the sections below name each where it applies.
+The rules bound to the orchestrator are declared in `.taskorchestrator/config.yaml` `orchestrator:`
+(the root list, plus the `needs-test-author` trait), not named here.
 
 **Usage:**
 - `/implement <item-id>` — work on a specific item
