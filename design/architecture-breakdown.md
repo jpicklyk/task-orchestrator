@@ -1,6 +1,6 @@
 # Architecture breakdown
 
-**Status:** Reviewed; its three decisions are settled (2026-11-24). Each package becomes items only when the owner approves materializing it. | **Date:** 2026-11-24, packages P9-P13 and additions to P2, P4, P6 and P7 on 2026-11-26, and the pass 10 decisions G1-G12 applied the same day
+**Status:** Reviewed; its three decisions are settled (2026-11-24). Each package becomes items only when the owner approves materializing it. | **Date:** 2026-11-24, packages P9-P13 and additions to P2, P4, P6 and P7 on 2026-11-26, and the pass 10 decisions G1-G12 applied the same day; P14 and the [0021](decisions/0021-parsed-formats.md) additions to P4, P10 and P12 on 2026-11-30
 
 This document turns the settled design into work packages: what each one changes, which layer it lands in, what it depends on and in what order the packages can run. It is the bridge between the design documents in this folder and the work items that will carry the work. It is not an implementation plan: once the owner approves a package, it becomes a parent item, and its planner seat writes the plan.
 
@@ -72,6 +72,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
   - The claims as evidence: the accept skill raises the acceptance decision with its claims (commit, verify command and result, count of disposed findings) in `context` and `links`, and the gate counts the note filled only when the answered decision carries them. That records the claims; it does not prove the build ([0012](decisions/0012-acceptance-gate-note-form.md)). No separate claims note.
   - The accept mechanics skill: one card, a verbal yes or a send-back. Send-back reuses the fix cycle. On an item in an open run it acts with the run token from the run files, or hands the step to that run's orchestrator; no server rule changes for it ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)).
   - The ship seam: a run-profile `postRun` step with `when: accept`, running a project rule. On a gated type merge is armed only on acceptance; on an ungated type the project's own merge step arms merge, as today ([0008](decisions/0008-acceptance-is-a-server-gate.md)).
+  - With no review phase on a gated type, the claims carry "no review phase" in place of the disposed-findings count, and the grant's "review passed, findings disposed" hold trivially ([0021](decisions/0021-parsed-formats.md) answer 5).
 - **Depends on:** P2, since the gate reads answered decisions.
 - **Size:** M-L.
 
@@ -150,6 +151,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
   - Server: `purpose` on note entries with the closed value list in 0015, in the JSON Schema, key catalog and parser, served in `items_read` `schema` and `config` `effective`, an unknown value an error under strict parsing (a warning in migration mode), behind a feature flag. Response-shape tests change; no `@Doc` or tool golden does.
   - Server config: ships the seat-less mechanism traits (`session-tracked`, `delegated`, `reviewed`, `has-carry-ins`) carrying purposes, `container` becomes permanent, and `delegation-metadata` is optional by default, with prose accepted on hand dispatch.
   - Plugin: code and prompts find notes by purpose, with today's keys as a reported fallback for one release; the retrospective's triage reads `closure-record` by purpose. Public docs teach purposes, not the dogfood keys.
+  - Purpose grammars ([0021](decisions/0021-parsed-formats.md)): the served rules `grammar.closure-record`, `grammar.findings-register`, `grammar.finding-dispositions` and `grammar.test-plan`, added to a dispatch for the notes the served schema says the agent owns, by presence; their text is not replaceable, so config-sync and the served-rule path keep the shipped body. The grammar text leaves `review-method`, `closure-notes`, `test-authoring`, `orchestration-discipline`, the run-wave method references and the dogfood `reviewed` trait guidance, which point at the grammar; one `Verdict:` line and one findings register per item with lane-prefixed ids. A replace-everything test runs the planner and verify with every default list empty and every guidance blank.
   - Keep or throw: the building seat records its kept and thrown commits in its `finding` note, guided by a short section of the `implementation-standards` engineering skill on code built to answer a question (keep only what meets the production bar and the plan; say which commits were probes) (pass 10 decision G4).
 - **Depends on:** P0.
 - **Size:** M-L.
@@ -172,6 +174,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Contents:**
   - The rule table becomes a capability table (`enters` and `writes` to protocol keys), default rows by seat name and the `orchestrator` row; skill defaults stay keyed by seat name. Two rule classes: protocol rule and seat default.
   - `commit-discipline` splits: the item tag, `Seat:` trailer and path-scoped commits become the protocol rule `protocol.commit` for every writing seat; the subject style and `Co-Authored-By` become the seat default `commit-message`. New bundled rules `protocol.orchestrator` and `feature-closure`.
+  - Parsed formats out of the defaults ([0021](decisions/0021-parsed-formats.md)): the three seat protocol rules lose their style lines (report brevity, never start a background command, seat names) to seat defaults; the planner's `sweep` envelope moves from `planning-sweeps` to the planner's agent definition; a generic `declarations-extractor` rule ships.
   - The dogfood copies of bundled rules go, and the parity test checks for no unintended copies.
   - The `coordinator` dispatch class is renamed `orchestrator` (alias one release); then a project dispatch overlay, documented in config-format, folds in `tier-policy.json`.
   - The layer test (which layer a process change goes to) ships as a mechanics reference that tune and manage-schemas read. Root `CLAUDE.md` already keeps only a short summary pointing at 0018 (done 2026-11-26).
@@ -189,6 +192,17 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
   - Root `CLAUDE.md` (done 2026-11-26): Session Layers moved to [0001](decisions/0001-two-session-layers.md) and [0002](decisions/0002-director-on-orchestrator-tools.md), with "Identity is declared" naming the run token, and Git workflow to the `implement` project skill. Left: the project rules `merge-gate` and `commit-message` take the merge and commit conduct over from that skill.
 - **Depends on:** P10 (post-run finds notes by purpose) and P12 (rule classes).
 - **Size:** L.
+
+### P14 Additive binding lists
+
+- **Records:** [0022](decisions/0022-additive-binding-lists.md).
+- **Layer:** server (config contract), plugin resolvers, docs; dogfood config after deploy.
+- **Contents:**
+  - Server: `{ add: [...] }` beside the plain list on a seat's `skills` and `rules` and on the root `orchestrator` lists, parsed, validated and served with a feature string. A root add composes on the lower layer's declared list; the object form on a trait's orchestrator list is a soft finding, since a trait list already adds (owner answers 2026-11-30).
+  - Plugin: the seat-rule, seat-skill and orchestrator resolvers keep the defaults and append an add list.
+  - Dogfood config: the implementer, reviewer and root lists stop restating defaults, once the server with the add form is deployed.
+- **Depends on:** P11 (done). Runs before P12, which edits the same plugin resolvers.
+- **Size:** S-M.
 
 ### Held until evidence asks
 
@@ -229,10 +243,11 @@ flowchart LR
   P10 --> P6
   P10 --> P7
   P11 --> P7
+  P11 --> P14[P14 Additive binding lists]
 ```
 
 - **Beside P0:** P1 phase 1, P5 and P8. None touches P0's files, and each removes a workaround or a leak on its own.
-- **After P0 (done 2026-11-26):** P2, then P3 and P4; beside them P9 and P10, then P11 and P12, then P13.
+- **After P0 (done 2026-11-26):** P2, then P3 and P4; beside them P9 and P10, then P11, P14 and P12 (P14 first: they share the plugin resolvers), then P13.
 - **Then:** P6, and last P7, which consumes everything else.
 - After each package lands, the [journey overlay](journey-overlay.md) is re-run for the steps it names.
 
