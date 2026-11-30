@@ -11,9 +11,8 @@ A `traits` update replaces the list and re-pins the item: send every trait the i
 Each trait's applicability is its `appliesWhen` in `config` `effective`. What config cannot say:
 
 - `delegated` is never applied on Direct tier.
-- `needs-test-author` applies on Direct tier to `bug-fix` only, in its temporal-only degraded mode:
-  the `test-plan` gate and red-first still apply, `test-manifest` declares one actor, and no separate
-  seat is dispatched.
+- `needs-test-author` is never applied on Direct tier. A `bug-fix` does not carry it by default: its
+  implementer writes the regression test first (rule `red-first`).
 - `reviewed` is a default trait of `feature-implementation`, `feature-task`, `bug-fix` and
   `plugin-change`. `needs-task-review` is retired and never applied; an item that still carries it
   keeps it until a `traits` update re-pins it.

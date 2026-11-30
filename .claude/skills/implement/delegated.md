@@ -62,8 +62,7 @@ Who runs gradle, and when: rule `test-author` section 5 points 10-11; the table 
 | Own test classes, red then green (`-TestFiles`) | while writing them | test author |
 | Changed packages' test classes (`-TestFiles`), at most once | before committing | implementer |
 | Orchestrator `verify` entries (front door "Verification command") | once, after the last writer commits, before the reviewer | orchestrator |
-| Bug-fix revert, coupled-authorship red checks | before merge | orchestrator |
-| Budget mutations | after merge (front door "After merge") | orchestrator |
+| Bug-fix regression test, red then green (rule `red-first`) | before the fix, then after it | implementer |
 | Reviewer | reads the recorded `Verified:` line; runs nothing | - |
 
 Use `items_read` `schema` (`itemId`) with `fields: ["guidance"]` for the work-phase notes. Follow
@@ -292,7 +291,6 @@ from. Automatically retrying hides these signals.
    ```
    An item with children: run front door "After merge" (post-merge live acceptance) before this
    advance.
-5. Front door "After merge" (red-proofs, with the item as the wave parent), then
-   "Retrospective".
+5. Front door "Retrospective".
 
 Report the PR URL and a summary.

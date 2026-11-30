@@ -311,14 +311,13 @@ test('S14: post-run.md and run-wave SKILL.md name no project rule key; post-run.
   }
 })
 
-test('S15: the repo run-profile declares the handoff review object and the two post-merge steps; both rules exist', () => {
+test('S15: the repo run-profile declares the handoff review object and the live-acceptance post-merge step; its rule exists', () => {
   const profile = JSON.parse(read(REPO_ROOT, '.taskorchestrator', 'run-profile.json'))
   assert.deepEqual(profile.review, { mode: 'handoff', skill: 'implement', step: 'wave.md Step 5', onFail: 'stop' })
-  assert.deepEqual(profile.postRun.map((s) => s.step), ['live-acceptance', 'red-proofs'])
-  assert.deepEqual(profile.postRun.map((s) => s.rule), ['live-checks', 'red-proofs'])
+  assert.deepEqual(profile.postRun.map((s) => s.step), ['live-acceptance'])
+  assert.deepEqual(profile.postRun.map((s) => s.rule), ['live-checks'])
   for (const s of profile.postRun) assert.equal(s.when, 'post-merge')
-  assert.ok(profile.postRun[1].command.includes('scripts/redproof-extract.mjs'))
-  for (const key of ['red-proofs', 'live-checks']) {
+  for (const key of ['live-checks']) {
     assert.equal(existsSync(join(REPO_ROOT, '.taskorchestrator', 'rules', `${key}.md`)), true, key)
   }
 })

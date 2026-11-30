@@ -32,7 +32,7 @@ test stays in its `test-manifest`.
 
 These `A<n>:` lines are records of red-test rulings only. The `amendments` note numbers its
 fix-cycle rulings `A<n>` too: when the schema declares `amendments` and a fix cycle follows, the
-fix-cycle ruling itself (decision, files, test edits, red-proof) is there, not in
+fix-cycle ruling itself (decision, files, test edits) is there, not in
 `orchestrator-confirmation`.
 
 **Never weaken, skip or `@Disable` a test to unblock a wave**, whatever the disposition. That is the
