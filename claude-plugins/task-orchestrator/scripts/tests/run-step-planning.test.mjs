@@ -17,7 +17,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -338,8 +338,7 @@ test('S6 (AC3, existing surface): --run at phase planned (Method B) exits 0 and 
   const sent = p.send(p.carry(r.out.actions))
   assert.equal(sent.code, 0, sent.stderr)
   const folder = r.out.run
-  const phase = p.readState(folder).phase
-  assert.ok(phase === 'planned' || phase === 'launched', 'state phase after the planned update: ' + phase)
+  assert.equal(p.readState(folder).phase, 'planned', 'the launched update has not been carried out yet, so the state still says planned')
   // a fresh entry: the state is forced to planned (a session that died right after the planned update)
   const st = p.readState(folder)
   writeFileSync(p.statePath(folder), JSON.stringify({ ...st, phase: 'planned' }))
@@ -421,25 +420,25 @@ test('S9 (AC6): tier 2 (background-agent, no workflow, Method A) hands off to th
   assert.equal(r.code, 0, r.stderr + r.stdout)
   const wf = r.out.actions.find((a) => a.kind === 'workflow')
   assert.equal(wf.handoff, 'director')
-  assert.ok(wf.args && typeof wf.args === 'object')
+  assert.deepEqual(wf.args.items.map((it) => it.short).sort(), ['aaaaaaaa', 'bbbbbbbb'], 'the hand-off carries the plan args: both items')
+  assert.equal(wf.args.runId, norm(r.out.run).split('/').pop(), 'the hand-off args carry the plan id of this run')
   assert.ok(t2.all.some((a) => hasOp(a, 'runs_write', 'update') && text(a).includes('"phase":"planned"')), 'the run is recorded planned, not launched')
+  assert.ok(!t2.all.some((a) => hasOp(a, 'runs_write', 'update') && text(a).includes('"phase":"launched"')), 'no launched update before the director answers')
   const planned = t2.all.find((a) => a.kind === 'report' && a.event === 'planned')
   assert.ok(planned, 'a planned report is sent')
   assert.match(planned.text, /launched taskId=<id> runId=<id> scriptPath=<path>/, 'the needs line names the reply form')
   const w = r.out.actions[r.out.actions.length - 1]
   assert.equal(w.kind, 'wait')
   assert.deepEqual(w.accept, ['launched', 'stop'])
-  // the director answers with the launched line: kept in state, the run is then recorded launched
+  // the director answers the wait with the launched line: kept in state, and only then is the run recorded launched
   const line = 'launched taskId=t9 runId=w9 scriptPath=/p9'
-  t2.waitText = null
-  const sent = t2.send(t2.carry(r.out.actions).map((x) => x))
-  assert.equal(sent.code, 0, sent.stderr)
-  const w2 = sent.out.actions
-  assert.ok(w2.some((a) => a.kind === 'wait') || w2.some((a) => hasOp(a, 'runs_write', 'update')), 'the next batch exists')
-  // answer the wait with the line itself
   const t3 = new Plan({ ...GOOD(), flags: { method: 'A' }, executor: { kind: 'background-agent', reportTo: 'main', workflow: false }, waitText: () => line })
   const rr = t3.drive({ until: (b) => b.some((a) => hasOp(a, 'runs_write', 'update') && text(a).includes('"phase":"launched"')) })
   assert.equal(rr.code, 0, rr.stderr + rr.stdout)
+  const launchedAt = t3.all.findIndex((a) => hasOp(a, 'runs_write', 'update') && text(a).includes('"phase":"launched"'))
+  const waitAt = t3.all.findIndex((a) => a.kind === 'wait')
+  const plannedAt = t3.all.findIndex((a) => hasOp(a, 'runs_write', 'update') && text(a).includes('"phase":"planned"'))
+  assert.ok(plannedAt >= 0 && plannedAt < waitAt && waitAt < launchedAt, 'order: update planned, then the wait, then update launched')
   const st = t3.readState(rr.out.run)
   assert.equal(st.taskId, 't9')
   assert.equal(st.wfRunId, 'w9')
@@ -479,10 +478,19 @@ test('S10 (AC7): bad envelope + agentId re-asks by sendTo once; a second bad one
   assert.equal(re.sendTo, 'ag-1')
   assert.equal(typeof re.message, 'string')
   assert.ok(re.message.length > 0)
-  const twice = new Plan({ ...GOOD(), answer: bad('ag-2') })
+  // every dispatch answers with its own agent id and never a valid envelope, so each agent is asked again exactly once
+  const perAgent = (a) => {
+    if (a.kind !== 'dispatch') return undefined
+    const agentId = a.sendTo || 'ag-' + a.agent.description.split(' ')[0].replace(':', '-')
+    return { ok: true, text: 'this is not an envelope', agentId }
+  }
+  const twice = new Plan({ ...GOOD(), answer: perAgent })
   const r2 = twice.drive()
   assert.equal(r2.code, 0, r2.stderr + r2.stdout)
-  assert.ok(twice.all.filter((a) => a.kind === 'dispatch' && a.sendTo).length >= 1, 'the first bad one is re-asked')
+  const asked = twice.all.filter((a) => a.kind === 'dispatch' && a.sendTo).map((a) => a.sendTo)
+  assert.ok(asked.length >= 1, 'the first bad one is re-asked')
+  assert.deepEqual(asked, [...new Set(asked)], 'no agent is sent to twice: the second bad one is stopped, not asked a third time')
+  for (const id of asked) assert.match(id, /^ag-planner-(aaaaaaaa|bbbbbbbb)$/)
   assert.match(twice.doneText(), /invalid envelope/, 'the second bad one is stopped')
   for (const id of [undefined, '']) {
     const none = new Plan({ ...GOOD(), answer: bad(id) })
@@ -551,7 +559,8 @@ test('S11 (AC8): resume rows: launched A running waits for the notification; gon
   // running
   const q = reenter(prev, own, { answer: (a) => (a.kind === 'decide' ? { status: 'running' } : undefined) })
   const dec = upToDecide(q, 'workflow-status')
-  assert.ok(dec.inputs && typeof dec.inputs === 'object')
+  assert.equal(dec.inputs.taskId, 't1', 'the status question names the task recorded at launch')
+  assert.equal(dec.inputs.wfRunId, 'w1', 'and the Workflow runtime run identifier recorded at launch')
   const rr = q.drive({ until: (b) => b.some((a) => a.kind === 'wait') })
   assert.equal(rr.code, 0, rr.stderr + rr.stdout)
   const last = rr.out.actions[rr.out.actions.length - 1]
@@ -802,6 +811,202 @@ test('S16: a non-null probe.serverCompat ends done with no open; two own runs an
 })
 
 // =============================================================================================
+// Fix cycle A1 (ruling A1: B1 plus O1-O5): the resume tiers, the Workflow-less executor and the pre-entered start
+// =============================================================================================
+// Oracles: SKILL.md at 7b46f1124 (Director tier 2 and 2b, Step 5a, the Resume matrix rows `planned` and
+// `launched (Method A)`, Step 3 late carry-ins, Step 5a pre-entered and token files) and the A1 fix-cycle ruling
+// as stated in the seat dispatch. Each test is a regression test of one behaviour of the ruling.
+
+const T2 = { kind: 'background-agent', reportTo: 'main', workflow: false }
+const isUpdate = (a, phase) => hasOp(a, 'runs_write', 'update') && text(a).includes('"phase":"' + phase + '"')
+const isLaunchWait = (a) => a.kind === 'wait' && Array.isArray(a.accept) && a.accept.includes('launched')
+const shortOfId = (id) => String(id).slice(0, 8)
+const assignedSeats = (q) => q.all.filter((a) => hasOp(a, 'runs_write', 'assign')).flatMap((a) => opsOf(a).filter((o) => o.op === 'assign').map((o) => shortOfId(o.itemId) + '.' + o.seat)).sort()
+const tokenNames = (folder) => readdirSync(join(folder, 'tokens')).filter((f) => f !== 'coordinator.token').map((f) => f.replace(/\.token$/, '')).sort()
+
+// A run whose planning half got as far as the planned update, left on disk as phase planned (the session died there).
+function plannedRun(o) {
+  const p = new Plan({ ...GOOD(), ...o })
+  const r = p.drive({ until: (b) => b.some((a) => isUpdate(a, 'planned')) })
+  assert.equal(r.code, 0, r.stderr + r.stdout)
+  const folder = r.out.run
+  const sent = p.send(p.carry(r.out.actions))
+  assert.equal(sent.code, 0, sent.stderr)
+  const st = p.readState(folder)
+  writeFileSync(p.statePath(folder), JSON.stringify({ ...st, phase: 'planned' }))
+  return { p, folder, planId: norm(folder).split('/').pop() }
+}
+const resumePlanned = (prev, method, o) => new Plan({ dir: prev.p.dir, ...GOOD(), flags: prev.p.request.flags, ownRun: { planId: prev.planId, phase: 'planned', method }, ...o })
+
+test('A1 (1): a planned Method A tier-2 resume redoes update planned, the planned report and the director hand-off, then waits [launched, stop] with no launched update before it', () => {
+  const prev = plannedRun({ flags: { method: 'A' }, executor: T2 })
+  const q = resumePlanned(prev, 'A', { executor: T2 })
+  const r = q.drive({ until: (b) => b.some(isLaunchWait) })
+  assert.equal(r.code, 0, r.stderr + r.stdout)
+  const last = r.out.actions[r.out.actions.length - 1]
+  assert.equal(last.kind, 'wait')
+  assert.deepEqual(last.accept, ['launched', 'stop'])
+  const updAt = q.all.findIndex((a) => isUpdate(a, 'planned'))
+  const repAt = q.all.findIndex((a) => a.kind === 'report' && a.event === 'planned')
+  const wfAt = q.all.findIndex((a) => a.kind === 'workflow')
+  const waitAt = q.all.findIndex(isLaunchWait)
+  assert.ok(updAt >= 0, 'update planned is emitted again')
+  assert.ok(repAt >= 0, 'the planned report is emitted again')
+  assert.ok(wfAt >= 0, 'the workflow action is emitted')
+  assert.equal(q.all[wfAt].handoff, 'director')
+  assert.deepEqual(q.all[wfAt].args.items.map((it) => it.short).sort(), ['aaaaaaaa', 'bbbbbbbb'])
+  assert.ok(updAt < wfAt && updAt < waitAt && repAt < waitAt && wfAt < waitAt, 'order: the update and the report, the hand-off, then the wait last')
+  assert.ok(!q.all.some((a) => isUpdate(a, 'launched')), 'no update to launched before (or without) the director\'s answer')
+  assert.equal(q.hasOpen(), false, 'a planned run is not opened a second time')
+  assert.equal(q.readState(prev.folder).phase, 'planned', 'the state still says planned while the wait is open')
+  // the director's launched line then records launched, after the wait
+  const line = 'launched taskId=t7 runId=w7 scriptPath=/p7'
+  const q2 = resumePlanned(prev, 'A', { executor: T2, waitText: () => line })
+  const r2 = q2.drive({ until: (b) => b.some((a) => isUpdate(a, 'launched')) })
+  assert.equal(r2.code, 0, r2.stderr + r2.stdout)
+  assert.ok(q2.all.findIndex(isLaunchWait) < q2.all.findIndex((a) => isUpdate(a, 'launched')), 'update launched comes after the wait')
+  assert.equal(q2.readState(prev.folder).wfRunId, 'w7')
+})
+
+test('A1 (2): a planned Method A resume from a user session without Workflow ends done (or in a decision) naming the Workflow tool: no workflow action, no close', () => {
+  const prev = plannedRun({ flags: { method: 'A' }, executor: T2 })
+  const q = resumePlanned(prev, 'A', { executor: { workflow: false } })
+  const r = q.drive({ until: (b) => b.some((a) => a.kind === 'done' || a.kind === 'decide') })
+  assert.equal(r.code, 0, r.stderr + r.stdout)
+  const end = r.out.actions.find((a) => a.kind === 'done' || a.kind === 'decide')
+  assert.ok(end, 'the batch ends the turn with a stop')
+  assert.match(text(end), /Workflow/, 'the stop names the missing Workflow tool')
+  assert.ok(!q.all.some((a) => a.kind === 'workflow'), 'no workflow action')
+  assert.ok(!q.all.some((a) => hasOp(a, 'runs_write', 'close')), 'the run is not closed')
+  assert.ok(!q.all.some((a) => isUpdate(a, 'launched')), 'nothing is recorded launched when nothing can launch')
+  // contrast: the same run resumed by a session with Workflow does launch
+  const ok = resumePlanned(prev, 'A', { executor: { workflow: true } })
+  const rok = ok.drive({ until: (b) => b.some((a) => a.kind === 'workflow') })
+  assert.equal(rok.code, 0, rok.stderr + rok.stdout)
+  assert.ok(rok.out.actions.some((a) => a.kind === 'workflow'), 'with Workflow the planned run reaches the launch')
+})
+
+test('A1 (3): a launched Method A run whose Workflow-status is gone, resumed by an executor without Workflow, emits no workflow, wip git or assign action and is not closed', () => {
+  const prev = launchedA()
+  const own = { planId: prev.planId, phase: 'launched', method: 'A' }
+  const state = prev.p.readState(prev.folder)
+  assert.equal(state.wfRunId, 'w1')
+  assert.equal(state.wfScriptPath, '/p')
+  // conditions that would make each absent action appear for an executor that has Workflow: dirty trees without a Seat commit, and a missing token file
+  for (const short of Object.keys(prev.trees)) writeFileSync(join(prev.trees[short], 'dirty.txt'), 'edit in flight')
+  rmSync(join(prev.folder, 'tokens', 'aaaaaaaa.implementer.token'))
+  const gone = (a) => (a.kind === 'decide' ? { status: 'gone' } : undefined)
+  const q = reenter(prev, own, { executor: { workflow: false }, answer: gone, git: gitSha })
+  const r = q.drive({ max: 20 })
+  assert.equal(r.code, 0, r.stderr + r.stdout)
+  assert.ok(q.all.some((a) => a.kind === 'decide' && a.decideKind === 'workflow-status'), 'the status was asked')
+  assert.ok(r.out.actions.some((a) => a.kind === 'done'), 'the turn ends in done')
+  assert.ok(!q.all.some((a) => a.kind === 'workflow'), 'no workflow action')
+  assert.ok(!q.all.some((a) => a.kind === 'git' && /refs[/]wip/.test(text(a.argv))), 'no wip snapshot')
+  assert.ok(!q.all.some((a) => hasOp(a, 'runs_write', 'assign')), 'no assign')
+  assert.ok(!q.all.some((a) => hasOp(a, 'runs_write', 'close')), 'the run is not closed')
+  // control: an executor that has Workflow, on the same dirty trees and missing token, does all three
+  const c = reenter(prev, own, { executor: { workflow: true }, answer: gone, git: gitSha })
+  const rc = c.drive({ until: (b) => b.some((a) => a.kind === 'workflow') })
+  assert.equal(rc.code, 0, rc.stderr + rc.stdout)
+  assert.ok(c.all.some((a) => a.kind === 'git' && /refs[/]wip/.test(text(a.argv))), 'control: the wip snapshot is taken')
+  assert.deepEqual(assignedSeats(c), ['aaaaaaaa.implementer'], 'control: the missing token is re-assigned')
+})
+
+test('A1 (4): a planned resume of a plan with meta.lateCarryIns asks no late-carry-ins decision and writes no orchestrator-carry-in-dispositions', () => {
+  const snap = (s) => {
+    const c = s.candidates.find((x) => x.id === A)
+    c.role = 'work'
+    s.noteOwners = { [A]: [] }
+    s.carryIns = { [A]: { keys: ['carry-in-x'], dispositions: null } }
+  }
+  const lines = { lines: [{ itemId: A, key: 'carry-in-x', line: 'carry-in-x: in scope (AC 2)' }] }
+  const prev = plannedRun({ flags: { method: 'B' }, snap, decide: (a) => (a.decideKind === 'late-carry-ins' ? lines : {}) })
+  const writes = (q) => q.all.filter((a) => isTool(a, 'notes_write') && opsOf(a).some((o) => o.key === 'orchestrator-carry-in-dispositions'))
+  // the fixture: the first pass did ask and write, and the plan holds a late carry-in
+  assert.ok(prev.p.all.some((a) => a.kind === 'decide' && a.decideKind === 'late-carry-ins'), 'the planning pass asked')
+  assert.equal(writes(prev.p).length, 1, 'the planning pass wrote the disposition once')
+  assert.ok(JSON.parse(readFileSync(join(prev.folder, 'plan.json'), 'utf8')).meta.lateCarryIns.length >= 1, 'the plan holds a late carry-in')
+  const q = resumePlanned(prev, 'B', { decide: () => ({}) })
+  const r = q.drive({ until: (b) => b.some((a) => isUpdate(a, 'launched')) })
+  assert.equal(r.code, 0, r.stderr + r.stdout)
+  assert.ok(r.out.actions.some((a) => isUpdate(a, 'launched')), 'the resume reached Step 5a')
+  assert.ok(!q.all.some((a) => a.kind === 'decide'), 'no decision of any kind')
+  assert.deepEqual(writes(q), [], 'no disposition write')
+})
+
+test('A1 (5): a planned resume under entryMode pre-entered reads each item\'s role and starts only the items whose live role is queue', () => {
+  const roles = {}
+  const answer = (a) => (isTool(a, 'items_read') && a.args && a.args.select === 'get' ? { ok: true, data: { id: a.args.itemId, role: roles[a.args.itemId] || 'queue' } } : undefined)
+  for (const [name, live, expected] of [
+    ['one item already in work', { [A]: 'work' }, ['bbbbbbbb']],
+    ['the other item already in work', { [B]: 'work' }, ['aaaaaaaa']],
+    ['both already in work', { [A]: 'work', [B]: 'work' }, []],
+    ['both still in queue', {}, ['aaaaaaaa', 'bbbbbbbb']],
+  ]) {
+    for (const k of Object.keys(roles)) delete roles[k]
+    const prev = plannedRun({ flags: { method: 'B', entry: 'pre-entered' }, answer })
+    Object.assign(roles, live)
+    const q = resumePlanned(prev, 'B', { answer })
+    const r = q.drive({ until: (b) => b.some((a) => isUpdate(a, 'launched')) })
+    assert.equal(r.code, 0, name + ': ' + r.stderr + r.stdout)
+    const read = q.all.filter((a) => isTool(a, 'items_read') && a.args && a.args.select === 'get').map((a) => shortOfId(a.args.itemId)).sort()
+    assert.deepEqual(read, ['aaaaaaaa', 'bbbbbbbb'], name + ': each item\'s live role is read')
+    const started = q.all.filter((a) => isTool(a, 'advance')).flatMap((a) => opsOf(a)).filter((o) => o.op === 'transition' && o.trigger === 'start').map((o) => shortOfId(o.itemId)).sort()
+    assert.deepEqual(started, expected, name + ': only queue-role items are started')
+  }
+})
+
+test('A1 (6): Method A pre-entered: an item whose start fails is left out of args.items and deferred as did-not-enter-work, gets no assign, plan.json is rewritten; all failing stops before launch', () => {
+  const failing = (codes) => (a) => {
+    if (!isTool(a, 'advance')) return undefined
+    const results = opsOf(a).map((o, index) => (codes[shortOfId(o.itemId)] ? { index, ok: false, error: { code: codes[shortOfId(o.itemId)], fix: 'f', detail: null } } : { index, ok: true }))
+    const failed = results.filter((x) => !x.ok).length
+    return { ok: false, error: { code: 'partial_failure', kind: 'permanent', message: failed + ' of ' + results.length + ' elements failed.' }, data: { results, summary: { ok: results.length - failed, failed } } }
+  }
+  const p = new Plan({ ...GOOD(), flags: { method: 'A', entry: 'pre-entered' }, executor: { workflow: true }, answer: failing({ bbbbbbbb: 'dependency_unmet' }) })
+  const r = p.drive({ until: (b) => b.some((a) => a.kind === 'workflow') })
+  assert.equal(r.code, 0, r.stderr + r.stdout)
+  const wf = r.out.actions.find((a) => a.kind === 'workflow')
+  assert.deepEqual(wf.args.items.map((it) => it.short), ['aaaaaaaa'], 'the failed item is left out of the launch')
+  assert.deepEqual(wf.args.deferred, [{ id: B, reason: 'did not enter work (dependency_unmet)' }])
+  assert.deepEqual(assignedSeats(p), ['aaaaaaaa.implementer', 'aaaaaaaa.planner'], 'only the item that entered is assigned')
+  const doc = JSON.parse(readFileSync(join(r.out.run, 'plan.json'), 'utf8'))
+  assert.deepEqual(doc.args.items.map((it) => it.short), ['aaaaaaaa'], 'plan.json is rewritten without the failed item')
+  assert.deepEqual(doc.args.deferred, wf.args.deferred, 'and with its deferral')
+  assert.deepEqual(tokenNames(r.out.run), ['aaaaaaaa.implementer', 'aaaaaaaa.planner'], 'no token file for the left-out item')
+  // every item failing: the run stops before the launch
+  const all = new Plan({ ...GOOD(), flags: { method: 'A', entry: 'pre-entered' }, executor: { workflow: true }, answer: failing({ aaaaaaaa: 'gate_blocked', bbbbbbbb: 'dependency_unmet' }) })
+  const ra = all.drive({ max: 20 })
+  assert.equal(ra.code, 0, ra.stderr + ra.stdout)
+  assert.ok(ra.out.actions.some((a) => a.kind === 'done'), 'the run ends')
+  assert.ok(!all.all.some((a) => a.kind === 'workflow'), 'no launch')
+  assert.deepEqual(assignedSeats(all), [], 'no seat assigned')
+})
+
+test('A1 (7): a planned Method A resume assigns only the seats whose token file is missing (none when all exist); a fresh launch assigns every seat', () => {
+  const U = { workflow: true }
+  const has = plannedRun({ flags: { method: 'A' }, executor: T2 })
+  assert.deepEqual(tokenNames(has.folder), ['aaaaaaaa.implementer', 'aaaaaaaa.planner', 'bbbbbbbb.implementer', 'bbbbbbbb.planner'], 'the planning pass wrote every seat\'s token file')
+  const all = resumePlanned(has, 'A', { executor: U })
+  const ra = all.drive({ until: (b) => b.some((a) => a.kind === 'workflow') })
+  assert.equal(ra.code, 0, ra.stderr + ra.stdout)
+  assert.deepEqual(assignedSeats(all), [], 'every token file exists: no assign')
+  const miss = plannedRun({ flags: { method: 'A' }, executor: T2 })
+  for (const f of ['aaaaaaaa.implementer.token', 'bbbbbbbb.planner.token']) rmSync(join(miss.folder, 'tokens', f))
+  const q = resumePlanned(miss, 'A', { executor: U })
+  const rq = q.drive({ until: (b) => b.some((a) => a.kind === 'workflow') })
+  assert.equal(rq.code, 0, rq.stderr + rq.stdout)
+  assert.deepEqual(assignedSeats(q), ['aaaaaaaa.implementer', 'bbbbbbbb.planner'], 'exactly the seats with no token file are assigned')
+  assert.deepEqual(tokenNames(miss.folder), ['aaaaaaaa.implementer', 'aaaaaaaa.planner', 'bbbbbbbb.implementer', 'bbbbbbbb.planner'], 'and their token files are written again')
+  // a fresh launch has no token files yet: every schema seat is assigned
+  const fresh = new Plan({ ...GOOD(), flags: { method: 'A' }, executor: U })
+  const rf = fresh.drive({ until: (b) => b.some((a) => a.kind === 'workflow') })
+  assert.equal(rf.code, 0, rf.stderr + rf.stdout)
+  assert.deepEqual(assignedSeats(fresh), ['aaaaaaaa.implementer', 'aaaaaaaa.planner', 'bbbbbbbb.implementer', 'bbbbbbbb.planner'])
+})
+
+// =============================================================================================
 // Docs pins (S17, AC10)
 // =============================================================================================
 
@@ -823,3 +1028,4 @@ test('S17 (AC10): SKILL.md has no retry table or Resume rows, the four method fi
   for (const word of ['--start', 'run', 'helper', 'redactTokenFiles', 'agentId', 'sendTo', 'handoff', 'stopTask', 'tokenOut', '{id, ok, error?}']) assert.ok(para.includes(word), 'the paragraph names ' + word)
   assert.match(skill, /not launch/)
 })
+
