@@ -431,7 +431,7 @@ test('declared constants: contract names, executor kinds and decide kinds are th
   assert.equal(STEP_CONTRACT, 'run-wave/step-v1')
   assert.equal(EXECUTOR_CONTRACT, 'run-wave/executor-v1')
   assert.deepEqual([...EXECUTOR_KINDS].sort(), ['background-agent', 'repl', 'user-session'])
-  assert.deepEqual([...DECIDE_KINDS].sort(), ['closure-lines', 'dispositions', 'project-step', 'red-proof', 'review-outcome', 'route-unowned'])
+  assert.deepEqual([...DECIDE_KINDS].sort(), ['closure-lines', 'dispositions', 'late-carry-ins', 'project-step', 'red-proof', 'review-outcome', 'route-unowned', 'scopes', 'snapshot-by-hand', 'workflow-status'])
   assert.deepEqual(Object.keys(DECIDE_SCHEMAS).sort(), [...DECIDE_KINDS].sort())
 })
 
@@ -771,16 +771,25 @@ test('S8 (AC5): a bad executor file exits 2 - wrong contract, unknown kind, miss
   assert.equal(new Executor({ executor: { coordinatorLabel: 'coordinator:aaaaaaaa' } }).invoke().code, 0)
 })
 
-test('S9 (AC5): no state.json, phase planned, and a Method B run whose next is not complete each exit 3', () => {
+test('S9 (AC5, AC7): no state.json exits 3; phase planned goes to the planning half (exit 0, update launched); a Method B run whose next is not complete is driven by step (exit 0, its first batch records phase launched)', () => {
   const absent = new Executor()
   unlinkSync(absent.statePath)
   assert.equal(absent.invoke().code, 3, 'no state')
   const planned = new Executor()
   writeFileSync(planned.statePath, JSON.stringify({ ...planned.readState(), phase: 'planned' }))
-  assert.equal(planned.invoke().code, 3, 'phase planned')
+  const goesOn = planned.invoke()
+  assert.equal(goesOn.code, 0, 'phase planned: ' + goesOn.stderr)
+  assert.ok(goesOn.out.actions.some((a) => JSON.stringify(a).includes('"phase":"launched"') && a.kind === 'call'), 'phase planned emits an update recording phase launched')
   const unfinished = new Executor()
   writeFileSync(unfinished.statePath, JSON.stringify(initState(unfinished.bound, 'B')))
-  assert.equal(unfinished.invoke().code, 3, 'Method B, next not complete')
+  // AC7 (decision 425b2c4d): step --run drives Method B itself, so an unfinished Method B run is not refused
+  const drives = unfinished.invoke()
+  assert.equal(drives.code, 0, 'Method B, next not complete: ' + drives.stderr)
+  const first = drives.out.actions
+  assert.equal(first.length, 1, 'the loop starts with one action: ' + kindsOf(first))
+  assert.equal(first[0].kind, 'call')
+  assert.equal(first[0].tool, 'runs_write')
+  assert.ok(JSON.stringify(first[0]).includes('"phase":"launched"'), 'the first batch records phase launched')
 })
 
 // =============================================================================================

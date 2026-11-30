@@ -1,9 +1,13 @@
-// run-step.mjs - the run helper's `step` subcommand: the post-run sequence (post-run Steps 0 to 7b)
-// as a state machine that answers batches of actions (contract run-wave/step-v1) for an executor to
-// carry out. It is the only writer of the run folder's state.json and result.json from post-run
-// entry to `done`.
+// run-step.mjs - the run helper's `step` subcommand: the run sequence as a state machine that answers
+// batches of actions (contract run-wave/step-v1) for an executor to carry out. The planning half (Steps
+// 0-5a, the launch, Method B's loop, the Resume matrix) is run-step-plan.mjs; this file is the entry and
+// the post-run sequence (post-run Steps 0 to 7b). It is the only writer of state.json and result.json.
 //
-//   step --run <run folder> --executor <capabilities file> [--result <file>] [--prior-result <file>]
+//   step --start <request.json> --executor <capabilities file> [--now <iso>]
+//   step --run <folder> --executor <capabilities file> [--result <file>] [--prior-result <file>]
+//
+// Every output carries `run`: the folder the next --run takes. A run folder at phase planned, with an
+// unfinished planning record, or a Method B run whose `next` is not complete goes to the planning half.
 //
 // Pure except through the injected io (run-planner.mjs EXEC_IO): readText, writeFile, writeOut, fail,
 // exit, git, gitBytes, walkMeta, homeDir, loadCore, removeDir. It performs no side effect on the server and
@@ -35,7 +39,6 @@
 //   tokens/ directory is removed (io.removeDir, after state.json is written).
 // - The closed report carries a friction: line (the run's friction), between close: and needs:.
 
-import { fileURLToPath } from 'node:url'
 import { resolve as resolvePath } from 'node:path'
 import {
   STATE_CONTRACT, resolvePlan, findItem, resultFromState, verify, notesAudit, provenance, collectDispatchMeta,
@@ -43,111 +46,28 @@ import {
   reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem,
 } from '../run-exec-lib.mjs'
 import { selectPostRunSteps, resolveDispatch } from '../run-planner-lib.mjs'
+import {
+  StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
+  elementError, firstError, waitWord, readJsonFile, reportText, PENDING, BAD, makeCtx, TokenLost, checkResults,
+  TERMINAL_KINDS, runTokenCall, updatePhaseOps,
+} from './run-step-ctx.mjs'
+import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
+
+export { findTokenKey, waitWord, REQUEST_CONTRACT, validateRequest }
 
 export const STEP_CONTRACT = 'run-wave/step-v1'
 export const EXECUTOR_CONTRACT = 'run-wave/executor-v1'
 export const EXECUTOR_KINDS = ['user-session', 'background-agent', 'repl']
-export const DECIDE_KINDS = ['red-proof', 'closure-lines', 'route-unowned', 'review-outcome', 'dispositions', 'project-step']
-const TOKEN_KEYS = new Set(['seatToken', 'orchestratorToken', 'coordinatorToken'])
-const TERMINAL_KINDS = new Set(['decide', 'wait', 'done'])
-const PLUGIN_ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/').replace(/\/+$/, '')
+export const DECIDE_KINDS = [
+  'red-proof', 'closure-lines', 'route-unowned', 'review-outcome', 'dispositions', 'project-step',
+  'scopes', 'late-carry-ins', 'snapshot-by-hand', 'workflow-status',
+]
 const REVIEW_NOTE_RULE = 'Review: pending - verdict in'
 const CHECKPOINT_NEEDS = 'reissue run token'
-
-class StepExit extends Error {
-  constructor(code, message) {
-    super(message)
-    this.code = code
-  }
-}
-const invalid = (m) => new StepExit(2, m)
-const refused = (m) => new StepExit(3, m)
 
 // ---------------------------------------------------------------------------------------
 // Small pure helpers
 // ---------------------------------------------------------------------------------------
-
-function flagValue(argv, name) {
-  const i = argv.indexOf(name)
-  return i !== -1 && argv[i + 1] !== undefined ? argv[i + 1] : undefined
-}
-
-function normDir(p) {
-  return String(p).replace(/\\/g, '/').replace(/\/+$/, '')
-}
-
-function isAbsolute(p) {
-  return /^\//.test(p) || /^[A-Za-z]:\//.test(p)
-}
-
-function parseJsonText(text) {
-  if (typeof text !== 'string') return undefined
-  try {
-    return JSON.parse(text.replace(/^\uFEFF/, ''))
-  } catch {
-    return null
-  }
-}
-
-/** The dotted path of the first token-named key in value, at any depth (arrays included), or null. */
-export function findTokenKey(value, path = '$') {
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i += 1) {
-      const hit = findTokenKey(value[i], `${path}[${i}]`)
-      if (hit) return hit
-    }
-    return null
-  }
-  if (!value || typeof value !== 'object') return null
-  for (const [k, v] of Object.entries(value)) {
-    if (TOKEN_KEYS.has(k)) return `${path}.${k}`
-    const hit = findTokenKey(v, `${path}.${k}`)
-    if (hit) return hit
-  }
-  return null
-}
-
-/** The call-level error of a saved answer; a partial_failure next to data.results is per element, so not one. */
-function callError(ans) {
-  if (!ans || typeof ans !== 'object') return null
-  const e = ans.error && typeof ans.error === 'object' ? ans.error : ans.ok === false && typeof ans.code === 'string' ? ans : null
-  if (e && e.code === 'partial_failure' && ans.data && Array.isArray(ans.data.results)) return null
-  return e
-}
-
-function dataOf(ans) {
-  return ans && typeof ans === 'object' && ans.data && typeof ans.data === 'object' ? ans.data : ans || {}
-}
-
-function elementsOf(ans) {
-  const d = dataOf(ans)
-  return Array.isArray(d.results) ? d.results : []
-}
-
-function elementError(el) {
-  if (!el || typeof el !== 'object') return { code: 'missing' }
-  if (el.error && typeof el.error === 'object') return el.error
-  if (el.ok === false) return { code: 'unknown' }
-  return null
-}
-
-/** The first error of an answer: the call-level one, else the first failing element's. */
-function firstError(ans) {
-  const top = callError(ans)
-  if (top) return top
-  for (const el of elementsOf(ans)) {
-    const e = elementError(el)
-    if (e) return e
-  }
-  return null
-}
-
-/** waitWord(ans, accept) -> the first word of a saved wait answer's text, lowercased, when in accept; else null. */
-export function waitWord(ans, accept) {
-  const text = ans && typeof ans === 'object' && typeof ans.text === 'string' ? ans.text.trim() : ''
-  const word = text.split(/\s+/)[0].toLowerCase()
-  return word && accept.includes(word) ? word : null
-}
 
 function hasReviewPhase(schemaAns) {
   return (dataOf(schemaAns).notes || []).some((n) => n && n.role === 'review')
@@ -244,7 +164,22 @@ export const DECIDE_SCHEMAS = {
   'project-step': {
     type: 'object', required: ['step', 'outcome'], properties: { step: STR, outcome: { type: 'string', enum: ['done', 'not-run'] }, reason: STR },
   },
+  scopes: {
+    type: 'object', required: ['scopes'], properties: { scopes: { type: 'object' } },
+  },
+  'late-carry-ins': {
+    type: 'object', required: ['lines'],
+    properties: { lines: { type: 'array', items: { type: 'object', required: ['itemId', 'key', 'line'], properties: { itemId: STR, key: STR, line: STR } } } },
+  },
+  'snapshot-by-hand': {
+    type: 'object', required: ['out'], properties: { out: STR },
+  },
+  'workflow-status': {
+    type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['running', 'gone'] } },
+  },
 }
+
+const LATE_LINE_RE = /^(\S+): (in scope \(AC \d+\)|deferred to \S+|rejected because \S.*)$/
 
 const DISPOSITION_RE = /^(\S+): (fixed \S+|follow-up \S+|accepted: \S.*)$/
 
@@ -283,6 +218,26 @@ export function checkDecide(kind, inputs, output) {
     if (output.count !== `${n} of ${n} disposed`) problems.push(`count: must be "${n} of ${n} disposed"`)
   } else if (kind === 'project-step') {
     if (output.step !== inputs.step) problems.push(`step: must be ${inputs.step}`)
+  } else if (kind === 'scopes') {
+    const got = Object.keys(output.scopes)
+    for (const id of inputs.ids || []) if (!got.includes(id)) problems.push(`scopes: ${id} must appear once`)
+    for (const id of got) {
+      if (!(inputs.ids || []).includes(id)) problems.push(`scopes: ${id} was not asked`)
+      const v = output.scopes[id]
+      if (!v || typeof v !== 'object' || Array.isArray(v) || !Array.isArray(v.files) || v.files.some((f) => typeof f !== 'string')) problems.push(`scopes: ${id}.files must be an array of paths`)
+      else if (v.dependsOn !== undefined && (!Array.isArray(v.dependsOn) || v.dependsOn.some((d) => typeof d !== 'string'))) problems.push(`scopes: ${id}.dependsOn must be an array of ids`)
+    }
+  } else if (kind === 'late-carry-ins') {
+    const pair = (x) => `${x.itemId} ${x.key}`
+    const got = output.lines.map(pair)
+    for (const a of inputs.items || []) if (got.filter((g) => g === pair(a)).length !== 1) problems.push(`lines: ${a.short || a.itemId} ${a.key} must appear once`)
+    for (const l of output.lines) {
+      if (!(inputs.items || []).some((a) => pair(a) === pair(l))) problems.push(`lines: ${l.itemId} ${l.key} was not asked`)
+      const m = LATE_LINE_RE.exec(l.line)
+      if (!m || m[1] !== l.key) problems.push(`lines: "${l.line}" is not ${l.key}: in scope (AC n) | deferred to <item-id> | rejected because <reason>`)
+    }
+  } else if (kind === 'snapshot-by-hand') {
+    if (output.out !== inputs.out) problems.push(`out: must be ${inputs.out}`)
   }
   return problems
 }
@@ -290,189 +245,6 @@ export function checkDecide(kind, inputs, output) {
 // ---------------------------------------------------------------------------------------
 // The step context: saved answers, the batch being built, and state
 // ---------------------------------------------------------------------------------------
-
-const PENDING = Symbol('pending')
-const BAD = Symbol('bad')
-
-function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnswered }) {
-  const pr = state.postRun
-  const runToken = `${runDir}/tokens/coordinator.token`
-  const ctx = {
-    io, runDir, doc, core, plan, state, executor, pr, runToken, justAnswered,
-    actions: [],
-    files: [],
-    removeDirs: [],
-    // the closed report's needs, kept in postRun.gaps (created on the first gap) so a gap named in an earlier entry survives
-    get gaps() { return pr.gaps || [] },
-    pendingCount: 0,
-    resultDirty: false,
-    to: executor.kind === 'user-session' ? 'user' : executor.reportTo,
-    file: (name) => `${runDir}/step/${name}.json`,
-  }
-  ctx.read = (path) => {
-    const failed = pr.failed && pr.failed[path]
-    const text = io.readText(path)
-    if (typeof text !== 'string') return failed ? { error: failed } : undefined
-    const v = parseJsonText(text)
-    if (v === null) throw invalid(`saved answer ${path} is not JSON`)
-    const hit = findTokenKey(v)
-    if (hit) throw refused(`saved answer ${path} still holds a token key at ${hit}`)
-    return v
-  }
-  /** answer(name) -> the saved answer of call `name`'s latest attempt (a retry saves under `.r<n>`), or undefined. */
-  ctx.answer = (name) => {
-    const r = pr.retries[name]
-    return ctx.read(ctx.file(r ? `${name}.r${r.n}` : name))
-  }
-  ctx.emit = (action) => {
-    if (!ctx.actions.some((a) => a.saveAs && a.saveAs === action.saveAs)) ctx.actions.push(action)
-    ctx.pendingCount += 1
-    return PENDING
-  }
-  /**
-   * call(name, payload, {kind}) -> the saved answer, or PENDING (the action was added to the batch).
-   * Retries an `unavailable` answer once (afterMs = retryAfterMs). A run-token call answered
-   * `unauthenticated` throws a TokenLost the driver turns into a reissue or a stop.
-   */
-  ctx.capacity = []
-  ctx.call = (name, payload, opts = {}) => {
-    if (pr.paused && opts.kind === 'assign') return BAD
-    // A run-token call waits for a pending reissue's answer before it is sent again.
-    if (pr.reissue && payload.tokenFile === runToken) return PENDING
-    const r = pr.retries[name]
-    const path = ctx.file(r ? `${name}.r${r.n}` : name)
-    const ans = ctx.read(path)
-    if (ans === undefined) {
-      const action = { kind: 'call', ...payload, saveAs: path }
-      if (r && r.afterMs !== undefined && r.last === 'unavailable') action.afterMs = r.afterMs
-      return ctx.emit(action)
-    }
-    const top = callError(ans)
-    if (top && top.code === 'unauthenticated' && payload.tokenFile === runToken) throw new TokenLost(name)
-    const err = firstError(ans)
-    const bump = (extra) => {
-      pr.retries[name] = { ...(r || {}), n: (r ? r.n : 0) + 1, ...extra }
-      return ctx.call(name, payload, opts)
-    }
-    if (err && err.code === 'unavailable' && !(r && r.unavailable)) {
-      const afterMs = Number.isFinite(err.retryAfterMs) ? err.retryAfterMs : err.detail && Number.isFinite(err.detail.retryAfterMs) ? err.detail.retryAfterMs : undefined
-      return bump({ unavailable: true, last: 'unavailable', afterMs })
-    }
-    if (err && err.code === 'run_at_capacity' && opts.kind === 'assign') {
-      // re-sent after the next dispatch result; with nothing else to wait on, at once
-      if (justAnswered.some((a) => a.kind === 'dispatch')) return bump({ last: 'run_at_capacity' })
-      ctx.capacity.push(() => bump({ last: 'run_at_capacity' }))
-      return PENDING
-    }
-    const paused = runPausedError(ans)
-    if (paused || (err && err.code === 'run_paused')) {
-      pr.paused = true
-      if (!pr.pausedSaved) {
-        // the first run_paused answer is kept verbatim for the report and the director, and reported once
-        pr.pausedSaved = true
-        ctx.files.push({ path: `${runDir}/paused.json`, text: JSON.stringify(ans) })
-        ctx.report('report-paused', 'paused', reportText(ctx, 'paused', { run: pr.run, paused: ans }))
-      }
-    }
-    return ans
-  }
-  ctx.dispatch = (name, agent) => {
-    const path = ctx.file(name)
-    const ans = ctx.read(path)
-    if (ans !== undefined) return ans
-    if (pr.paused) return BAD
-    return ctx.emit({ kind: 'dispatch', agent, background: ctx.executor.kind !== 'user-session', saveAs: path })
-  }
-  ctx.report = (name, event, text) => {
-    const path = ctx.file(name)
-    if (ctx.read(path) !== undefined) return true
-    ctx.emit({ kind: 'report', event, text, to: ctx.to, saveAs: path })
-    ctx.pendingCount -= 1 // a report blocks nothing after it
-    return true
-  }
-  /**
-   * ask(name, accept) -> {word, text} (the saved answer's first word is in accept) or PENDING. Any other
-   * answer is asked again under `<name>.r<n>` with a reason: a human answer has no attempt cap.
-   */
-  ctx.ask = (name, accept) => {
-    for (;;) {
-      const r = pr.retries[name]
-      const path = ctx.file(r ? `${name}.r${r.n}` : name)
-      const ans = ctx.read(path)
-      if (ans === undefined) {
-        const action = { kind: 'wait', for: 'message', accept, saveAs: path }
-        if (r) action.reason = r.reason
-        return ctx.emit(action)
-      }
-      const word = waitWord(ans, accept)
-      if (word) return { word, text: String(ans.text).trim() }
-      pr.retries[name] = { n: (r ? r.n : 0) + 1, reason: `the answer must start with one of: ${accept.join(', ')}` }
-    }
-  }
-  ctx.prior = () => {
-    if (!pr.priorResult) return undefined
-    if (ctx.priorDoc === undefined) {
-      const v = readJsonFile(io, pr.priorResult, '--prior-result')
-      if (v === undefined) throw invalid(`step: --prior-result ${pr.priorResult} could not be read`)
-      ctx.priorDoc = v
-    }
-    return ctx.priorDoc
-  }
-  /** decide(name, kind, inputs) -> the checked output, PENDING, or BAD (the second bad answer). */
-  ctx.decide = (name, kind, inputs) => {
-    const first = ctx.read(ctx.file(name))
-    const action = (path, reason) => {
-      const a = { kind: 'decide', decideKind: kind, inputs, method: `${PLUGIN_ROOT}/skills/run-wave/references/methods/${kind}.md`, outputSchema: DECIDE_SCHEMAS[kind], saveAs: path }
-      if (reason) a.reason = reason
-      return a
-    }
-    if (first === undefined) return ctx.emit(action(ctx.file(name)))
-    const p1 = checkDecide(kind, inputs, first)
-    if (p1.length === 0) return first
-    const second = ctx.read(ctx.file(`${name}.r1`))
-    if (second === undefined) return ctx.emit(action(ctx.file(`${name}.r1`), p1.join('; ')))
-    return checkDecide(kind, inputs, second).length === 0 ? second : BAD
-  }
-  ctx.item = (short) => {
-    if (!pr.items[short]) pr.items[short] = { status: 'active', reason: '', cycle: 0 }
-    return pr.items[short]
-  }
-  ctx.stop = (short, reason) => {
-    const it = ctx.item(short)
-    if (it.status === 'stopped' || it.status === 'failed') return
-    it.status = 'stopped'
-    it.reason = reason
-    const r = (ctx.result.items || []).find((x) => x.short === short)
-    if (r) {
-      r.status = 'stopped'
-      r.reason = reason
-      ctx.resultDirty = true
-    }
-  }
-  ctx.live = (short) => ['active', 'advanced', 'reviewing'].includes(ctx.item(short).status)
-  return ctx
-}
-
-/** A run-token call answered unauthenticated; `name` is the refused call's answer name. */
-class TokenLost extends Error {
-  constructor(name) {
-    super('run token lost')
-    this.callName = name
-  }
-}
-
-function runTokenCall(ctx, payload) {
-  return { ...payload, tokenFile: ctx.runToken }
-}
-
-function updatePhaseOps(ctx, phase) {
-  const r = runOps(ctx.core, ctx.doc, { phase: 'update', runPhase: phase })
-  return runTokenCall(ctx, { tool: r.tool, ops: r.ops })
-}
-
-function reportText(ctx, event, extra = {}) {
-  return reportBlock(ctx.doc, { event, result: ctx.result, ...extra })
-}
 
 // ---------------------------------------------------------------------------------------
 // The post-run stages, each (ctx) -> true when finished, false while waiting on answers
@@ -1366,7 +1138,10 @@ function stage7(ctx) {
     })
   }
   // The run's friction joins the parent's session-tracking Friction line, per run, so an earlier run's stays.
-  const friction = String(ctx.pr.runFriction || '').replace(/\s+/g, ' ').trim()
+  // the planning half's friction (fallbacks, other runs left alone, scan hits) joins the judged run friction
+  const planned = ((ctx.state.planning && ctx.state.planning.friction) || []).filter((x) => typeof x === 'string' && x)
+  const judged = String(ctx.pr.runFriction || '').replace(/\s+/g, ' ').trim()
+  const friction = [/^none$/i.test(judged) ? '' : judged, ...planned].filter(Boolean).join('; ') || judged
   if (friction && !/^none$/i.test(friction)) {
     const run8 = ctx.plan.serverRunId.slice(0, 8)
     const edit = (body) => {
@@ -1383,7 +1158,7 @@ function stage7(ctx) {
     }
     if (!parentMerge(ctx, 'session-tracking', edit)) return false
   }
-  const text = reportText(ctx, 'closed', { close, friction: ctx.pr.runFriction, needs: closedNeeds(ctx, close).join('; ') })
+  const text = reportText(ctx, 'closed', { close, friction: planned.length > 0 ? friction : ctx.pr.runFriction, needs: closedNeeds(ctx, close).join('; ') })
   ctx.report('report-closed', 'closed', text)
   ctx.pr.closedReport = text
   ctx.removeDirs.push(`${ctx.runDir}/tokens`)
@@ -1487,14 +1262,6 @@ export function validateExecutor(x) {
   return null
 }
 
-function readJsonFile(io, path, what) {
-  const text = io.readText(path)
-  if (typeof text !== 'string') return undefined
-  const v = parseJsonText(text)
-  if (v === null) throw invalid(`${what} ${path} is not JSON`)
-  return v
-}
-
 /** Method A notification (a result-v1, or {outputFile} whose file holds {result}) -> the result-v1. */
 function resultFromNotification(io, n) {
   if (n && n.contract === 'implement-wave/result-v1') return n
@@ -1506,44 +1273,65 @@ function resultFromNotification(io, n) {
   return null
 }
 
-function checkResults(results, pending) {
-  if (!Array.isArray(results)) throw invalid('--result must be a JSON array')
-  if (results.length !== pending.length) throw invalid(`--result has ${results.length} entries for ${pending.length} actions`)
-  results.forEach((r, i) => {
-    if (!r || typeof r !== 'object') throw invalid(`--result[${i}] is not an object`)
-    if (r.id !== pending[i].id) throw invalid(`--result[${i}].id ${JSON.stringify(r.id)} is not ${pending[i].id}`)
-    if (typeof r.ok !== 'boolean') throw invalid(`--result[${i}].ok must be a boolean`)
-  })
-}
-
 /**
  * step(argv, io) -> {code, out, writes:[{path, text}]} - computes the next batch without side effects;
  * execStep performs the writes and prints. Throws StepExit for exit 2 and 3.
  */
 export function step(argv, io) {
   const runFlag = flagValue(argv, '--run')
+  const startFlag = flagValue(argv, '--start')
   const exFlag = flagValue(argv, '--executor')
-  if (!runFlag || !exFlag) throw invalid('step: --run and --executor are required')
-  const runDir = normDir(runFlag)
-  if (!isAbsolute(runDir)) throw invalid('step: --run must be an absolute path')
+  if (!exFlag || !(runFlag || startFlag) || (runFlag && startFlag)) throw invalid('step: --executor and one of --start or --run are required')
   const executor = readJsonFile(io, exFlag, '--executor')
   const exProblem = validateExecutor(executor)
   if (exProblem) throw invalid(`step: executor ${exProblem}`)
-  const doc = readJsonFile(io, `${runDir}/plan.json`, 'plan')
-  if (!doc || !doc.args) throw refused('step: no plan.json in the run folder')
-  const state = readJsonFile(io, `${runDir}/state.json`, 'state')
-  if (!state || typeof state !== 'object') throw refused('step: no state.json: the run was never launched')
-  if (state.contract !== undefined && state.contract !== STATE_CONTRACT) throw invalid(`step: state contract ${state.contract}`)
-  if (state.runId !== undefined && state.runId !== doc.args.runId) throw invalid('step: state runId mismatch')
+  const resultFlag = flagValue(argv, '--result')
+  const results = resultFlag !== undefined ? readJsonFile(io, resultFlag, '--result') : undefined
+  if (resultFlag !== undefined && results === undefined) throw invalid(`--result ${resultFlag} could not be read`)
+  const deps = { decide: { schemas: DECIDE_SCHEMAS, check: checkDecide } }
+  let planned
+  if (startFlag) {
+    if (resultFlag !== undefined) throw invalid('step: --start takes no --result')
+    planned = startPlanning(argv, io, executor, deps)
+  } else {
+    const runDir = normDir(runFlag)
+    if (!isAbsolute(runDir)) throw invalid('step: --run must be an absolute path')
+    const state = readJsonFile(io, `${runDir}/state.json`, 'state')
+    if (!state || typeof state !== 'object') throw refused('step: no state.json: the run was never launched')
+    if (state.contract !== undefined && state.contract !== STATE_CONTRACT) throw invalid(`step: state contract ${state.contract}`)
+    if (state.phase === 'planning' || state.phase === 'moved') {
+      planned = continuePlanning({ argv, io, executor, deps, dir: runDir, state, doc: null, results })
+    } else {
+      const doc = readJsonFile(io, `${runDir}/plan.json`, 'plan')
+      if (!doc || !doc.args) throw refused('step: no plan.json in the run folder')
+      if (state.runId !== undefined && state.runId !== doc.args.runId) throw invalid('step: state runId mismatch')
+      const phase = state.phase || 'planned'
+      const method = state.method || (doc.meta && doc.meta.method) || 'A'
+      // the planning half owns planned, an unfinished planning record, and Method B's dispatch loop
+      const open = state.planning && !state.planning.finished
+      const bLoop = phase === 'launched' && method === 'B' && !next(io.loadCore(), doc, state).complete
+      if (phase === 'planned' || open || bLoop) planned = continuePlanning({ argv, io, executor, deps, dir: runDir, state, doc, results })
+      else return postRunStep(argv, io, { runDir, executor, doc, state, results })
+    }
+  }
+  if (planned.handoff) {
+    const h = planned.handoff
+    const r = postRunStep(argv, io, { runDir: h.dir, executor, doc: h.doc, state: h.state, results: undefined, handoff: true })
+    return { ...r, files: [...h.files, ...(r.files || [])] }
+  }
+  return {
+    out: { contract: STEP_CONTRACT, run: planned.dir, actions: planned.out.actions }, stateDir: planned.dir, state: planned.state,
+    result: null, files: planned.files, removeDirs: [], preRemoveDirs: planned.preRemoveDirs || [],
+  }
+}
+
+/** The post-run sequence over a launched run folder; `handoff` is an entry the planning half passed on this turn. */
+function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff }) {
   const phase = state.phase || 'planned'
-  if (phase === 'planned') throw refused('step: the run is planned, not launched')
   if (!['launched', 'notified', 'post-run', 'review', 'closed'].includes(phase)) throw refused(`step: phase ${phase}`)
   const core = io.loadCore()
   const { plan } = resolvePlan(core, doc)
   if (!plan.serverRunId) throw refused('step: the plan is not bound to a server run')
-  const resultFlag = flagValue(argv, '--result')
-  const results = resultFlag !== undefined ? readJsonFile(io, resultFlag, '--result') : undefined
-  if (resultFlag !== undefined && results === undefined) throw invalid(`--result ${resultFlag} could not be read`)
 
   const st = JSON.parse(JSON.stringify(state))
   st.contract = STATE_CONTRACT
@@ -1599,7 +1387,8 @@ export function step(argv, io) {
       justAnswered = pr.pending
       if (pr.pending.some((a) => a.kind === 'wait')) st.turns += 1
     } else {
-      st.turns += 1
+      // a hand-off from the planning half was counted there
+      if (!handoff) st.turns += 1
       if (pr.pending.length > 0) {
         const absent = pr.pending.filter((a) => a.saveAs && typeof io.readText(a.saveAs) !== 'string')
         if (absent.length > 0) reEmit = absent
@@ -1611,7 +1400,7 @@ export function step(argv, io) {
 
   if (reEmit) {
     st.postRun.pending = reEmit
-    return { out: { contract: STEP_CONTRACT, actions: reEmit }, state: st, result: null, files: [], removeDirs: [] }
+    return { out: { contract: STEP_CONTRACT, run: runDir, actions: reEmit }, stateDir: runDir, state: st, result: null, files: [], removeDirs: [] }
   }
 
   // Load or build result.json.
@@ -1625,7 +1414,7 @@ export function step(argv, io) {
         pr.seq += 1
         const actions = [{ id: `${pr.seq}.0`, ...action }]
         pr.pending = actions
-        return { out: { contract: STEP_CONTRACT, actions }, state: st, result: null, files: [], removeDirs: [] }
+        return { out: { contract: STEP_CONTRACT, run: runDir, actions }, stateDir: runDir, state: st, result: null, files: [], removeDirs: [] }
       }
       result = resultFromNotification(io, n)
       if (!result) throw invalid('step: notification.json carries no implement-wave/result-v1')
@@ -1640,7 +1429,7 @@ export function step(argv, io) {
   if (!result) throw refused('step: no result.json for a run past launch')
   if (findTokenKey(result)) throw refused('step: result.json holds a token key')
 
-  const ctx = makeCtx({ io, runDir, doc, core, plan, state: st, executor, justAnswered })
+  const ctx = makeCtx({ io, runDir, doc, core, plan, state: st, executor, justAnswered, seq: st.postRun, decide: { schemas: DECIDE_SCHEMAS, check: checkDecide } })
   ctx.result = result
   for (const it of plan.items) ctx.item(it.short)
   for (const r of result.items || []) if (r.status === 'stopped' && ctx.item(r.short).status === 'active') {
@@ -1726,10 +1515,16 @@ export function step(argv, io) {
   // After a done the executor reports no results: nothing stays pending.
   pr.pending = actions.some((a) => a.kind === 'done') ? [] : actions
   const removeDirs = finished && !event && st.phase === 'closed' ? ctx.removeDirs : []
-  return { out: { contract: STEP_CONTRACT, actions }, state: st, result: writes.result || ctx.resultDirty ? ctx.result : null, files: ctx.files, removeDirs }
+  return {
+    out: { contract: STEP_CONTRACT, run: runDir, actions }, stateDir: runDir, state: st,
+    result: writes.result || ctx.resultDirty ? ctx.result : null, files: ctx.files, removeDirs,
+  }
 }
 
-/** execStep(argv, io): the `step` subcommand. Writes state.json (and result.json) only on exit 0. */
+/**
+ * execStep(argv, io): the `step` subcommand. Writes only on exit 0: a --start first clears its pre folder's step/,
+ * then result.json, the other files, and state.json of the folder the output names as `run`.
+ */
 export function execStep(argv, io) {
   let r
   try {
@@ -1741,10 +1536,11 @@ export function execStep(argv, io) {
     }
     throw e
   }
-  const runDir = normDir(flagValue(argv, '--run'))
+  const runDir = r.stateDir
+  for (const d of r.preRemoveDirs || []) io.removeDir(d)
   if (r.result) io.writeFile(`${runDir}/result.json`, JSON.stringify(r.result))
   for (const f of r.files || []) io.writeFile(f.path, f.text)
-  io.writeFile(`${runDir}/state.json`, JSON.stringify(r.state))
+  if (r.state) io.writeFile(`${runDir}/state.json`, JSON.stringify(r.state))
   // tokens/ goes only after the state that records the close is on disk
   for (const d of r.removeDirs || []) io.removeDir(d)
   io.writeOut(JSON.stringify(r.out))

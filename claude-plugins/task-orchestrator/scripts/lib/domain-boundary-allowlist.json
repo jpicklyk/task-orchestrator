@@ -37,7 +37,7 @@
       "reason": "Host integration: the headless driver is run by the host loop command"
     },
     {
-      "file": "skills/run-wave/SKILL.md",
+      "file": "skills/run-wave/references/methods/workflow-status.md",
       "name": "workflows",
       "audit": "H8",
       "reason": "Host integration: the host workflows command lists runs"

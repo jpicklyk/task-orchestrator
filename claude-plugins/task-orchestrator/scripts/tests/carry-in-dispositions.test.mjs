@@ -465,8 +465,8 @@ test('S12 (probe): validatePlanDoc rejects a non-string entry in carryIns [D4]',
 
 // ---- S13: orchestrator-facing docs ------------------------------------------
 
-test('S13: run-wave SKILL.md tells the orchestrator to record late carry-ins in orchestrator-carry-in-dispositions [D6]', () => {
-  const text = readText(SKILL_MD)
+test('S13: the run-wave late-carry-ins method file tells the orchestrator to record late carry-ins in orchestrator-carry-in-dispositions [D6]', () => {
+  const text = readText(path.join(path.dirname(SKILL_MD), 'references', 'methods', 'late-carry-ins.md'))
   assert.ok(text.includes('orchestrator-carry-in-dispositions'))
   assert.ok(text.includes('lateCarryIns'))
 })
