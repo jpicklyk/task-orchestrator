@@ -25,7 +25,8 @@
     "c2fe7faa98f485e97300f229544968c08804db5b9e7f1a4ce1eb71abfedd0f4b"
   ],
   "protocol.orchestrator": [
-    "ebb43f38bba597329ce290011d671a3aa50d2791fa6d82bdaa94a1f5e78aaf14"
+    "ebb43f38bba597329ce290011d671a3aa50d2791fa6d82bdaa94a1f5e78aaf14",
+    "6d68c5ac3893f054e07eb98ee0cb6e9974459a64ea2af6f59df1989b6c949961"
   ],
   "commit-discipline": [
     "7f0235ee3031df777d915245d5bb72c2ee73c2d61665b64a82b9f808183566cd",
