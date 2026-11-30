@@ -157,8 +157,57 @@ test('S4: tier 1 profile carries the desktop start_session shape and accepts cro
   assert.equal(launchProfile(1, { outputStyle: 'workflow-analyst' }).outputStyle, 'workflow-analyst')
 })
 
-test('S4: tier 2 profile is the implement-wave Workflow call with altitudeSafe true', () => {
-  assert.deepEqual(launchProfile(2), { tier: 2, workflow: 'task-orchestrator:implement-wave', args: { altitudeSafe: true } })
+// Item 2f3c0002 (scenarios S1-S4 of its test-plan). Oracles: task-scope AC2, AC3, D-a, D-g; the coordinator
+// class of dispatch-policy for model and effort. BLIND author: no implementation source was opened.
+const T2_PROMPT = 'Orchestrate d5592535-aa --altitude-safe --method A at tier 2 as coordinator:d5592535.'
+
+test('S1: tier 2 profile is the orchestrator agent call (background, one-line prompt) beside the implement-wave workflow and altitudeSafe true', () => {
+  const c = forClass('coordinator')
+  assert.deepEqual(launchProfile(2, { scope: 'd5592535-aa' }), {
+    tier: 2,
+    agent: {
+      description: 'coordinator:d5592535',
+      subagent_type: 'task-orchestrator:orchestrator',
+      model: c.model,
+      effort: c.effort,
+      run_in_background: true,
+      prompt: T2_PROMPT,
+    },
+    workflow: 'task-orchestrator:implement-wave',
+    args: { altitudeSafe: true },
+    method: 'A',
+    reportTo: 'main',
+    messaging: 'SendMessage',
+  })
+})
+
+test('S1 probe: the tier 2 prompt is one line with no backtick, and its scope is the text between "Orchestrate " and the first " --"', () => {
+  for (const scope of ['d5592535-aa', 'abcdef12-3456 more words', 'x,y']) {
+    const prompt = launchProfile(2, { scope }).agent.prompt
+    assert.equal(prompt.includes(String.fromCharCode(10)), false, scope)
+    assert.equal(prompt.includes(String.fromCharCode(96)), false, scope)
+    assert.ok(prompt.startsWith('Orchestrate '), scope)
+    assert.equal(prompt.slice('Orchestrate '.length, prompt.indexOf(' --')), scope)
+  }
+})
+
+test('S2: tier 2 with scope absent, empty, blank or not a string throws naming scope', () => {
+  const control = launchProfile(2, { scope: 's' })
+  assert.equal(control.tier, 2, 'control: a valid scope succeeds, so the throws below come from the scope guard')
+  for (const o of [undefined, {}, { scope: '' }, { scope: '  ' }, { scope: 5 }, { scope: null }, { target: 'x' }]) {
+    assert.throws(() => launchProfile(2, o), /scope/, JSON.stringify(o))
+  }
+})
+
+test('S4: tier 2 target derivation (hyphens dropped and cut to 8, comma cut) and overrides for target, model and effort', () => {
+  assert.equal(launchProfile(2, { scope: 'a-b-c' }).agent.description, 'coordinator:abc')
+  assert.equal(launchProfile(2, { scope: 'x,y' }).agent.description, 'coordinator:x')
+  assert.equal(launchProfile(2, { scope: 'abcdef12-3456 more words' }).agent.description, 'coordinator:abcdef12')
+  const t = launchProfile(2, { scope: 'abcdef12', target: 'mine', model: 'sonnet', effort: 'low' })
+  assert.equal(t.agent.description, 'coordinator:mine')
+  assert.equal(t.agent.model, 'sonnet')
+  assert.equal(t.agent.effort, 'low')
+  assert.equal(t.agent.prompt, 'Orchestrate abcdef12 --altitude-safe --method A at tier 2 as coordinator:mine.')
 })
 
 test('S4: tier 4 profile is inline with an altitude warning', () => {
@@ -188,10 +237,24 @@ function cli(args) {
   return spawnSync(process.execPath, [MODULE, ...args], { encoding: 'utf8' })
 }
 
-test('CLI: profile --tier 2 prints the tier 2 profile as JSON', () => {
-  const r = cli(['profile', '--tier', '2'])
+test('S1 CLI: profile --tier 2 --scope prints the tier 2 profile as JSON; --target, --model and --effort are honoured', () => {
+  const r = cli(['profile', '--tier', '2', '--scope', 'd5592535-aa'])
   assert.equal(r.status, 0, r.stderr)
-  assert.deepEqual(JSON.parse(r.stdout), { tier: 2, workflow: 'task-orchestrator:implement-wave', args: { altitudeSafe: true } })
+  const j = JSON.parse(r.stdout)
+  assert.deepEqual(j, launchProfile(2, { scope: 'd5592535-aa' }))
+  assert.equal(j.agent.prompt, T2_PROMPT)
+  const t = cli(['profile', '--tier', '2', '--scope', 'd5592535-aa', '--target', 'abc', '--model', 'sonnet', '--effort', 'low'])
+  assert.equal(t.status, 0, t.stderr)
+  const o = JSON.parse(t.stdout)
+  assert.equal(o.agent.description, 'coordinator:abc')
+  assert.equal(o.agent.model, 'sonnet')
+  assert.equal(o.agent.effort, 'low')
+})
+
+test('S2 CLI: profile --tier 2 without --scope exits non-zero with empty stdout', () => {
+  const r = cli(['profile', '--tier', '2'])
+  assert.notEqual(r.status, 0)
+  assert.equal(r.stdout, '')
 })
 
 test('CLI: profile --tier 3 reads the prompt from --prompt-file and honours --budget-usd and --model', () => {
@@ -287,6 +350,7 @@ test('Code Mode: a non-reprobe result has no reprobe key', () => {
 const BRIEF_DOC = join(HERE, '..', '..', 'skills', 'director', 'references', 'coordinator-tiers.md')
 const DIRECTOR_SKILL = join(HERE, '..', '..', 'skills', 'director', 'SKILL.md')
 const NL = String.fromCharCode(10)
+const T2B_PROMPT_S1_T1 = 'Orchestrate S1 --method B at tier 2b as coordinator:T1.'
 
 test('2b selectTier: REPL and Agent selects 2b, also with a claude CLI; Workflow and tier 1 still win', () => {
   assert.deepEqual(selectTier({ tools: ['REPL', 'Agent'] }), { tier: '2b', warning: null })
@@ -303,7 +367,7 @@ test('2b selectTier: Agent alone, REPL alone, lowercase repl and REPL+Poll are n
   assert.equal(selectTier({ tools: ['Agent'], claudeCli: true }).tier, 3)
 })
 
-test('2b launchProfile: the shape is the frozen Agent call and has no background key', () => {
+test('S3: 2b launchProfile shape is the frozen Agent call to the orchestrator agent type and has no background key', () => {
   const c = forClass('coordinator')
   const p = launchProfile('2b', { scope: 'd5592535-d78a-4881-adec-3923ba455b95' })
   assert.deepEqual(Object.keys(p), ['tier', 'agent', 'method', 'reportTo', 'messaging'])
@@ -313,30 +377,28 @@ test('2b launchProfile: the shape is the frozen Agent call and has no background
   assert.equal(p.messaging, 'SendMessage')
   assert.deepEqual(Object.keys(p.agent), ['description', 'subagent_type', 'model', 'effort', 'prompt'])
   assert.equal(p.agent.description, 'coordinator:d5592535')
-  assert.equal(p.agent.subagent_type, 'general-purpose')
+  assert.equal(p.agent.subagent_type, 'task-orchestrator:orchestrator')
   assert.equal(p.agent.model, c.model)
   assert.equal(p.agent.effort, c.effort)
   assert.equal(JSON.stringify(p).includes('run_in_background'), false)
   assert.equal(JSON.stringify(p).includes('isolation'), false)
 })
 
-test('2b launchProfile: the prompt is 10 lines carrying the Code Mode rules and the pointer to protocol.orchestrator', () => {
+test('S3: the 2b prompt is the one tier-2b line: no newline, no backtick, no altitude flag, no rule text', () => {
   const prompt = launchProfile('2b', { scope: 'S1', target: 'T1' }).agent.prompt
-  assert.equal(prompt.split(NL).length, 10)
-  assert.equal(prompt.split(NL)[0], 'Run /task-orchestrator:run-wave S1 --method B as a tier-2b orchestrator.')
-  assert.equal(prompt.includes('--altitude-safe'), false)
-  assert.ok(prompt.includes('Follow rule protocol.orchestrator from the start'))
-  assert.ok(prompt.includes('bundled-rules/protocol.orchestrator.md'))
-  assert.equal(prompt.includes('never answer a decision'), false)
+  assert.equal(prompt, T2B_PROMPT_S1_T1)
+  assert.equal(prompt.split(NL).length, 1)
   assert.equal(prompt.includes(String.fromCharCode(96)), false)
-  for (const needle of [
-    '~600 s REPL script limit', 'never wait inside a script', 'wait on Poll with no script running',
-    'task-notification result text', '.output file', 'standalone sleep', 'task-orchestrator:run-wave',
-    '--method B', 'references/code-mode.md', '"main"',
-    'task-orchestrator:run-wave S1 --method B', 'COORDINATOR_LABEL to coordinator:T1',
-  ]) {
-    assert.ok(prompt.includes(needle), needle)
+  assert.equal(prompt.includes('--altitude-safe'), false)
+  for (const gone of ['protocol.orchestrator', 'ORCHESTRATOR RULES', 'REPL script limit', 'COORDINATOR_LABEL']) {
+    assert.equal(prompt.includes(gone), false, gone)
   }
+})
+
+test('S4: tier 2b derives the target as tier 2 does ("a-b-c" gives abc, "x,y" gives x) and the label reaches the prompt', () => {
+  assert.equal(launchProfile('2b', { scope: 'a-b-c' }).agent.prompt, 'Orchestrate a-b-c --method B at tier 2b as coordinator:abc.')
+  assert.equal(launchProfile('2b', { scope: 'x,y' }).agent.prompt, 'Orchestrate x,y --method B at tier 2b as coordinator:x.')
+  assert.equal(launchProfile('2b', { scope: 'abcdef12', target: 'mine' }).agent.prompt, 'Orchestrate abcdef12 --method B at tier 2b as coordinator:mine.')
 })
 
 test('2b launchProfile: scope missing or empty throws naming scope; target derivation; overrides', () => {
@@ -379,27 +441,49 @@ test('2b CLI: without --scope exits non-zero with empty stdout; a tier of 2B fai
   assert.equal(b.stdout, '')
 })
 
-test('2b doc sync: every prompt line appears verbatim in coordinator-tiers.md; the 2b rows exist', () => {
+test('S9: coordinator-tiers.md quotes both tier lines, names the agent type, keeps the launch gate and drops the 2b brief and the reporting bullet', () => {
   const doc = readFileSync(BRIEF_DOC, 'utf8')
-  const prompt = launchProfile('2b', { scope: '<scope>', target: '<target-short>' }).agent.prompt
-  for (const line of prompt.split(NL)) assert.ok(doc.includes(line), line)
+  const t2 = launchProfile(2, { scope: '<scope>', target: '<target-short>' }).agent.prompt
+  const t2b = launchProfile('2b', { scope: '<scope>', target: '<target-short>' }).agent.prompt
+  assert.equal(t2, 'Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.')
+  assert.equal(t2b, 'Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.')
+  assert.ok(doc.includes(t2), 'the tier 2 line is quoted verbatim')
+  assert.ok(doc.includes(t2b), 'the tier 2b line is quoted verbatim')
   assert.match(doc, /^\| 2b \|/m)
   assert.match(readFileSync(DIRECTOR_SKILL, 'utf8'), /^\| 2b \|/m)
+  for (const present of ['task-orchestrator:orchestrator', '**Launch gate.**', '`approved` or `stop`']) {
+    assert.ok(doc.includes(present), `present: ${present}`)
+  }
+  for (const gone of ['### Tier 2b brief', 'read this brief first', 'The orchestrator saves that message', 'tokens/coordinator.token']) {
+    assert.equal(doc.includes(gone), false, `gone: ${gone}`)
+  }
+  // Arbitration (test-manifest, ambiguity A1): the test-plan lists '**To whom.**' as gone, but task-scope AC5 says
+  // that bullet is REPLACED BY A POINTER to protocol.orchestrator's claude section, so the label may stay. The
+  // oracle used is AC5: the reporting contract is a pointer, not restated.
+  assert.ok(doc.includes('protocol.orchestrator'), 'the To whom bullet is a pointer to protocol.orchestrator')
 })
 
-test('2b launch gate: the director skill and run-wave SKILL.md state the bootstrap line and the approved or stop answers', () => {
-  const line1 = 'Run /task-orchestrator:run-wave <scope> --method B as a tier-2b orchestrator.'
+test('S9 (AC5): the doc tells the director about a stale plugin cache and that tiers 2 and 2b need --scope', () => {
+  const doc = readFileSync(BRIEF_DOC, 'utf8')
+  assert.match(doc, /unknown agent type/i, 'D-h names the failure')
+  assert.match(doc, /refresh/i, 'D-h tells the director to ask for a refresh')
+  assert.match(doc, /--scope/, 'the CLI line names --scope')
+})
+
+test('2b launch gate: the director skill and run-wave SKILL.md state the tier-2b line and the approved or stop answers', () => {
+  const line1 = 'Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.'
   const director = readFileSync(DIRECTOR_SKILL, 'utf8')
   assert.ok(director.includes(line1), 'director skill row 2b names the one-line Agent prompt')
   assert.ok(/Tier 2b: on that `planned`[^.]*`approved` or `stop`/.test(director), 'Waking up names approved and stop')
   const runWave = readFileSync(join(dirname(DIRECTOR_SKILL), '..', 'run-wave', 'SKILL.md'), 'utf8')
   assert.ok(!runWave.includes('never the tier-2 `planned` wait'), 'the old no-wait sentence is gone')
   assert.ok(runWave.includes(line1) && runWave.includes('`approved` or `stop`'))
+  assert.equal(runWave.includes('Tier 2b brief'), false, 'S10: run-wave no longer sends the orchestrator to a Tier 2b brief')
   const doc = readFileSync(BRIEF_DOC, 'utf8')
   assert.ok(doc.includes('**Launch gate.**') && doc.includes('`approved` or `stop`'))
 })
 
-test('batch carrying: post-run.md holds Carrying out a batch (tokenOut, the --result entry shape), SKILL.md and the tier brief name it', () => {
+test('batch carrying: post-run.md holds Carrying out a batch (tokenOut, the --result entry shape), SKILL.md and the orchestrator agent name it', () => {
   const runWaveDir = join(dirname(DIRECTOR_SKILL), '..', 'run-wave')
   const postRun = readFileSync(join(runWaveDir, 'references', 'post-run.md'), 'utf8')
   const at = postRun.indexOf('**Carrying out a batch.**')
@@ -409,5 +493,5 @@ test('batch carrying: post-run.md holds Carrying out a batch (tokenOut, the --re
   assert.ok(para.includes('{id, ok, error?}'), 'the paragraph says the --result entry shape')
   assert.ok(postRun.indexOf('## Step 0') > at, 'the paragraph sits before the first step heading')
   assert.ok(readFileSync(join(runWaveDir, 'SKILL.md'), 'utf8').includes('**Carrying out a batch**'))
-  assert.ok(readFileSync(BRIEF_DOC, 'utf8').includes('**Carrying out a batch**'))
+  assert.ok(readFileSync(join(HERE, '..', '..', 'agents', 'orchestrator.md'), 'utf8').includes('**Carrying out a batch**'))
 })

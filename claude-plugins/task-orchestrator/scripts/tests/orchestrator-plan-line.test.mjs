@@ -153,13 +153,13 @@ test("PL8: projectSchema copies orchestrator in the ok and not-found forms, and 
     assert.equal("orchestrator" in projectSchema({ ok: true, data: { type: "t", notes: [] } }), false);
 });
 
-test("PL9: the tier-2b brief is 10 lines, the last points at the explain line", () => {
+test("PL9: the tier-2b prompt is one line and carries no orchestrator rules or skills text (the hook delivers them)", () => {
     const prompt = launchProfile("2b", { scope: "S1", target: "T1" }).agent.prompt;
-    const lines = prompt.split("\n");
-    assert.equal(lines.length, 10);
+    assert.equal(prompt.split("\n").length, 1);
     assert.ok(!prompt.includes(String.fromCharCode(96)));
-    assert.ok(lines[lines.length - 1].includes(ORCHESTRATOR_RULES_PREFIX.replace(":", "")));
-    assert.ok(lines[lines.length - 1].includes(ORCHESTRATOR_SKILLS_PREFIX.replace(":", "")));
+    assert.ok(!prompt.includes(ORCHESTRATOR_RULES_PREFIX.replace(":", "")));
+    assert.ok(!prompt.includes(ORCHESTRATOR_SKILLS_PREFIX.replace(":", "")));
+    assert.equal(prompt, "Orchestrate S1 --method B at tier 2b as coordinator:T1.");
 });
 
 test("PL10: a plan with the member validates against args-v1 and building twice gives equal docs", () => {

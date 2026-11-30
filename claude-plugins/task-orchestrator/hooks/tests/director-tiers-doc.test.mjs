@@ -92,7 +92,7 @@ test('A1: post-run.md covers reseat from a safe result: --declarations and red-p
 
 test('REPORT S14: the reporting contract is written once in coordinator-tiers.md and the skills conform', () => {
   const tiers = read(...TIERS_DOC)
-  for (const needle of ['planned', 'decision', 'paused', 'closed', 'to: "main"', 'coordinator.token', 'ralph-loop', 'TO report:', 'COORD STALLED', 'coord idle (Method A)', 'launched']) {
+  for (const needle of ['planned', 'decision', 'paused', 'closed', 'ralph-loop', 'TO report:', 'COORD STALLED', 'coord idle (Method A)', 'launched']) {
     assert.ok(tiers.includes(needle), `coordinator-tiers.md mentions ${needle}`)
   }
   assert.match(tiers, /^\| 3 \|.*ralph-loop/m, 'the tier-3 row names ralph-loop')
