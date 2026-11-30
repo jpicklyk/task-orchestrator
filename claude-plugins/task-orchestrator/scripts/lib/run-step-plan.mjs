@@ -605,15 +605,26 @@ function stagePointer(ctx) {
   return true
 }
 
-/** Step 5a: under entryMode pre-entered, every queue-role run item moves to work in one advance. */
+/**
+ * Step 5a: under entryMode pre-entered, every queue-role run item moves to work in one advance; an item that did
+ * not enter is left out of the launch and reported.
+ */
 function stagePreEntered(ctx) {
   const P = ctx.pr
   if (P.preEnteredDone || ctx.doc.args.entryMode !== 'pre-entered' || P.kind !== 'launch') return true
-  const snap = snapshotOf(ctx) || {}
-  const queue = ctx.doc.args.items.filter((it) => {
-    const c = (snap.candidates || []).find((x) => x.id === it.id)
-    return c && c.role === 'queue'
-  })
+  let queue
+  if (P.planResume) {
+    // a resumed plan reads each item's live role: the snapshot's is stale, and a start on a work item would move it past its phase
+    const gets = ctx.doc.args.items.map((it) => ctx.call(`plan/pre-entered-${it.short}-role`, runTokenCall(ctx, { tool: 'items_read', args: { select: 'get', itemId: it.id } })))
+    if (gets.includes(PENDING)) return false
+    queue = ctx.doc.args.items.filter((it, i) => !callError(gets[i]) && dataOf(gets[i]).role === 'queue')
+  } else {
+    const snap = snapshotOf(ctx) || {}
+    queue = ctx.doc.args.items.filter((it) => {
+      const c = (snap.candidates || []).find((x) => x.id === it.id)
+      return c && c.role === 'queue'
+    })
+  }
   if (queue.length > 0) {
     const ans = ctx.call('plan/pre-entered', runTokenCall(ctx, { tool: 'advance', ops: queue.map((it) => ({ op: 'transition', itemId: it.id, trigger: 'start' })) }))
     if (ans === PENDING) return false
@@ -621,15 +632,25 @@ function stagePreEntered(ctx) {
     const failed = []
     queue.forEach((it, i) => {
       const e = top || elementError(elementsOf(ans)[i])
-      if (!e) return
-      failed.push(`${it.short} (${e.code || 'failed'})`)
-      // Method B leaves the item out of the launch: its first stage settles stopped
-      const first = ctx.plan.items.find((x) => x.id === it.id).stages[0]
-      if (first) ctx.state.stages[`${it.short}:${first.seat}`] = { status: 'stopped', reason: `did not enter work (${e.code || 'failed'})` }
+      if (e) failed.push({ it, code: e.code || 'failed' })
     })
-    // Method A pre-assigns and launches every item together, so an item that did not enter stops the launch
-    if (failed.length > 0 && ctx.doc.meta.method !== 'B') return stopWith(ctx, `not launched: did not enter work: ${failed.join(', ')}`)
-    if (failed.length > 0) friction(ctx, `did not enter work, left out of the launch: ${failed.join(', ')}`)
+    const named = failed.map((f) => `${f.it.short} (${f.code})`).join(', ')
+    if (failed.length === ctx.doc.args.items.length) return stopWith(ctx, `not launched: no item entered work: ${named}`)
+    if (failed.length > 0 && ctx.doc.meta.method === 'B') {
+      // Method B keeps the item in the plan: its first stage settles stopped, so the loop never dispatches it
+      for (const f of failed) {
+        const first = ctx.plan.items.find((x) => x.id === f.it.id).stages[0]
+        if (first) ctx.state.stages[`${f.it.short}:${first.seat}`] = { status: 'stopped', reason: `did not enter work (${f.code})` }
+      }
+    } else if (failed.length > 0) {
+      // Method A launches every args item, so the item leaves the plan (no seat is assigned to it) and joins args.deferred
+      const out = new Set(failed.map((f) => f.it.id))
+      const deferred = [...(ctx.doc.args.deferred || []), ...failed.map((f) => ({ id: f.it.id, reason: `did not enter work (${f.code})` }))]
+      ctx.doc = { ...ctx.doc, args: { ...ctx.doc.args, items: ctx.doc.args.items.filter((it) => !out.has(it.id)), deferred } }
+      ctx.plan = resolvePlan(ctx.core, ctx.doc).plan
+      ctx.files.push({ path: `${ctx.runDir}/plan.json`, text: JSON.stringify(ctx.doc) })
+    }
+    if (failed.length > 0) friction(ctx, `did not enter work, left out of the launch: ${named}`)
   }
   P.preEnteredDone = true
   return true
@@ -639,13 +660,44 @@ function assignTokenOut(r) {
   return r.tokenFiles.map((path, i) => ({ path, field: `data.results.${i}.seatToken` }))
 }
 
-/** Method A: every schema seat assigned in one call; any failed element means no launch. */
+/**
+ * The schema seats to (re-)assign: those `stalled` (frontier inFlight rows) names, and those whose token file is
+ * missing (io.exists; the file is never read).
+ */
+function seatsWanting(ctx, stalled) {
+  const want = []
+  for (const item of ctx.plan.items) for (const s of item.stages) {
+    if (s.inserted) continue
+    const file = ctx.core.seatTokenFile(ctx.plan, item, s)
+    if (!file) continue
+    const isStalled = stalled.some((r) => sameId(r.id || r.itemId, item.id) && (!r.seat || r.seat === s.seat))
+    if (isStalled || !ctx.io.exists(file)) want.push({ item: item.short, seat: s.seat })
+  }
+  return want
+}
+
+/** One runs_write call assigning each `want` seat under the run token; every seat token lands by tokenOut. */
+function assignSeatsCall(ctx, name, want) {
+  const rs = want.map((d) => runOps(ctx.core, ctx.doc, { phase: 'assign', item: d.item, seat: d.seat }))
+  const r = { tool: 'runs_write', ops: rs.map((x) => x.ops[0]), tokenFiles: rs.map((x) => x.tokenFiles[0]) }
+  return ctx.call(name, runTokenCall(ctx, { tool: r.tool, ops: r.ops, tokenOut: assignTokenOut(r) }))
+}
+
+/**
+ * Method A: every schema seat assigned in one call (a resumed plan: only the seats with no token file, so a seat
+ * already assigned is not superseded); any failed element means no launch.
+ */
 function stageAssignA(ctx) {
   const P = ctx.pr
   if (P.assignDone || ctx.doc.meta.method === 'B') return true
-  const r = runOps(ctx.core, ctx.doc, { phase: 'assign' })
-  if (r.ops.length > 0) {
-    const ans = ctx.call(`plan/assign-${P.assignRound || 0}`, runTokenCall(ctx, { tool: r.tool, ops: r.ops, tokenOut: assignTokenOut(r) }))
+  const name = `plan/assign-${P.assignRound || 0}`
+  let r = null
+  if (P.planResume) {
+    // chosen once: after the answer the assigned seats have token files, so a second look would see none
+    if (!P.assignWant) P.assignWant = seatsWanting(ctx, [])
+  } else r = runOps(ctx.core, ctx.doc, { phase: 'assign' })
+  if (r ? r.ops.length > 0 : P.assignWant.length > 0) {
+    const ans = r ? ctx.call(name, runTokenCall(ctx, { tool: r.tool, ops: r.ops, tokenOut: assignTokenOut(r) })) : assignSeatsCall(ctx, name, P.assignWant)
     if (ans === PENDING) return false
     const err = firstError(ans)
     if (err && err.code === 'run_paused') {
@@ -1072,18 +1124,9 @@ function stageReassign(ctx) {
   const P = ctx.pr
   if (P.reassignDone) return true
   const stalled = ((P.resume && P.resume.frontier && P.resume.frontier.inFlight) || []).filter((r) => r && r.stalled)
-  const want = []
-  for (const item of ctx.plan.items) for (const s of item.stages) {
-    if (s.inserted) continue
-    const file = ctx.core.seatTokenFile(ctx.plan, item, s)
-    if (!file) continue
-    const isStalled = stalled.some((r) => sameId(r.id || r.itemId, item.id) && (!r.seat || r.seat === s.seat))
-    if (isStalled || !ctx.io.exists(file)) want.push({ item: item.short, seat: s.seat })
-  }
-  if (want.length > 0) {
-    const rs = want.map((d) => runOps(ctx.core, ctx.doc, { phase: 'assign', item: d.item, seat: d.seat }))
-    const r = { tool: 'runs_write', ops: rs.map((x) => x.ops[0]), tokenFiles: rs.map((x) => x.tokenFiles[0]) }
-    const ans = ctx.call('plan/reassign', runTokenCall(ctx, { tool: r.tool, ops: r.ops, tokenOut: assignTokenOut(r) }))
+  if (!P.reassignWant) P.reassignWant = seatsWanting(ctx, stalled)
+  if (P.reassignWant.length > 0) {
+    const ans = assignSeatsCall(ctx, 'plan/reassign', P.reassignWant)
     if (ans === PENDING) return false
     const e = firstError(ans)
     if (e && e.code === 'run_paused') return done(ctx, reportBlock(ctx.doc, { event: 'paused', paused: ans }))
@@ -1128,11 +1171,13 @@ function stageResume(ctx) {
       if (!v.ok) return done(ctx, `run-wave: plan ${ctx.doc.args.runId} no longer validates: ${v.errors.join('; ')}`)
       P.validated = true
     }
-    // the parent check and the pointer's parent= rewrite, then Step 5a
+    // the parent check and the pointer's parent= rewrite, then Step 5a: the late carry-ins, Checkpoint 1 and the
+    // worktrees came before the open; the pre-entered advance runs on the items' live roles
     P.kind = 'launch'
+    P.planResume = true
+    P.lateDone = true
     P.checkpointDone = true
     P.worktreesDone = true
-    P.preEnteredDone = true
     return true
   }
   if (phase === 'launched' && method === 'B') {
