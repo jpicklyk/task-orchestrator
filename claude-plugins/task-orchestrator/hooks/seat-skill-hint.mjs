@@ -35,7 +35,7 @@ import { parseToolResult } from './lib/envelope.mjs';
 import { sessionMarkerPath, createMarkerOnce } from './lib/markers.mjs';
 import { resolveSeatSkills, seatNameFor, SEAT_SKILLS_FEATURE } from './lib/seat-skills.mjs';
 import {
-  loadSeatRules, seatRoleOf, seatRulesFor, promptKeysFor, seatProtocolFor, seatDefaultsRoleFor, SEAT_RULES_PREFIX,
+  loadSeatRules, seatRoleOf, seatRulesFor, promptKeysFor, seatProtocolFor, seatDefaultsRoleFor, SEAT_RULES_PREFIX, BINDING_LIST_ADD_FEATURE,
 } from './lib/seat-rules.mjs';
 import { loadServedRuleKeys, RULES_TIMEOUT_MS } from './lib/served-rules.mjs';
 import { locateConfig } from './config-locator.mjs';
@@ -88,7 +88,7 @@ function triggersOf(input) {
   return { kind: 'advance', list };
 }
 
-/** {seats, notes, supported, features} from one items_read schema read, or null when it fails or the time budget is spent. */
+/** {seats, notes, supported, addSupported, features} from one items_read schema read, or null when it fails or the time budget is spent. */
 async function schemaFacts(itemId) {
   const t = Math.min(SCHEMA_TIMEOUT_MS, deadline - Date.now() - 250);
   if (t < 100) return null;
@@ -98,7 +98,8 @@ async function schemaFacts(itemId) {
   const notes = Array.isArray(res.data.notes) ? res.data.notes.filter(isPlain) : [];
   const supported = Array.isArray(res.data.features) && res.data.features.includes(SEAT_SKILLS_FEATURE);
   const features = Array.isArray(res.data.features) ? res.data.features.filter((f) => typeof f === 'string') : [];
-  return { seats, notes, supported, features };
+  const addSupported = features.includes(BINDING_LIST_ADD_FEATURE);
+  return { seats, notes, supported, addSupported, features };
 }
 
 /** {rootId, served} for the rule hint: the located project.rootId and its served keys (a Set), or nulls. Read once per call. */
@@ -170,7 +171,7 @@ async function rulesText(input, facts, seat, phase, itemId) {
   if (served) {
     for (const n of owned) for (const k of noteSkillNames(n)) if (served.has(k) && !noteRules.includes(k)) noteRules.push(k);
   }
-  const { rules } = seatRulesFor(table, { role, seat, enters, declared: entry ? entry.rules : undefined, noteRules, served, protocol });
+  const { rules } = seatRulesFor(table, { role, seat, enters, declared: entry ? entry.rules : undefined, addSupported: facts.addSupported === true, noteRules, served, protocol });
   const keys = promptKeysFor(table, { ...stage, rules });
   if (keys.length === 0) return null;
   const protocolKey = keys[0];
@@ -184,7 +185,7 @@ async function rulesText(input, facts, seat, phase, itemId) {
 
 /**
  * {seat, phase, gate, skills, source, enforce} for a seat on an item, or null when no gate point applies or
- * skills resolve without a binding source. `source` is the label: 'schema' or 'plugin default'.
+ * skills resolve without a binding source. `source` is the label: 'schema', 'plugin default' or 'plugin default and schema'.
  */
 function resolveFor(facts, seat, itemPhase) {
   const named = facts.seats.filter((s) => s.name === seat);
@@ -192,7 +193,7 @@ function resolveFor(facts, seat, itemPhase) {
   const phase = (entry && nonEmpty(entry.phase)) || DEFAULT_SEAT_PHASE[seat] || itemPhase;
   const gate = gateForPhase(phase);
   if (!gate) return null;
-  const resolved = resolveSeatSkills({ seats: facts.seats, supported: facts.supported, callerSeat: seat, phase: entry ? entry.phase : itemPhase });
+  const resolved = resolveSeatSkills({ seats: facts.seats, supported: facts.supported, addSupported: facts.addSupported === true, callerSeat: seat, phase: entry ? entry.phase : itemPhase });
   const skills = resolved.skills;
   const source = bindingSourceLabel(resolved.source);
   if (skills.length > 0 && !source) return null;

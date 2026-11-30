@@ -21,6 +21,7 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
 import io.github.jpicklyk.mcptask.current.model.run.RunBudget
 import io.github.jpicklyk.mcptask.current.model.run.SeatDispatchOverride
+import io.github.jpicklyk.mcptask.current.model.schema.BindingListMode
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.IndependenceMode
 import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
@@ -102,6 +103,9 @@ internal object ConfigKeyCatalog {
         )
     val NOTE_LANE: Set<String> = setOf("output", "after")
     val ORCHESTRATOR_BINDING: Set<String> = setOf("rules", "skills")
+
+    /** The one key of the object form of a rule or skill list: `rules: { add: [..] }`. */
+    const val BINDING_LIST_ADD: String = "add"
     val SEAT_ENTRY: Set<String> = setOf("name", "phase", "enters", "after", "reads_exclude", "transitions", "rules", "skills", "writes")
     val INDEPENDENCE: Set<String> = setOf("mode", "require_verified")
     val NOTE_LIMITS: Set<String> = setOf("mode")
@@ -353,6 +357,7 @@ internal object YamlSchemaParser {
                     "orchestrator",
                     ptr("orchestrator"),
                     warnings,
+                    allowAdd = true,
                 )
             } else {
                 null
@@ -754,9 +759,11 @@ internal object YamlSchemaParser {
                     after = after,
                     readsExclude = readsExclude,
                     transitions = transitions,
-                    rules = rules,
-                    skills = skills,
-                    writes = writes
+                    rules = rules?.entries,
+                    skills = skills?.entries,
+                    writes = writes,
+                    rulesMode = rules?.mode ?: BindingListMode.REPLACE,
+                    skillsMode = skills?.mode ?: BindingListMode.REPLACE
                 )
             )
         }
@@ -824,8 +831,8 @@ internal object YamlSchemaParser {
     }
 
     /**
-     * A seat's `rules:` list: null when absent (the plugin's default rules apply) or when not a list (a soft warning at
-     * `<entry>/rules`); otherwise the declared rule keys, duplicates collapsed in first order. An element that is not a
+     * A seat's `rules:` list: null when absent (the plugin's default rules apply) or when neither a list nor the `{add: [..]}`
+     * form (a soft warning at `<entry>/rules`); otherwise the declared rule keys, duplicates collapsed in first order. An element that is not a
      * string, or does not match [RuleService.KEY_PATTERN], is a soft warning at `<entry>/rules/<i>` and is dropped.
      * `[]` declares no rule at all. Existence is not checked: the parser has no store and rules are pushed separately.
      */
@@ -835,11 +842,11 @@ internal object YamlSchemaParser {
         seatName: String,
         entryPath: String,
         warnings: ParseFindings
-    ): List<String>? = parseRuleKeyList(entryMap, "$context seats (name='$seatName')", entryPath, warnings)
+    ): ParsedBindingList? = parseRuleKeyList(entryMap, "$context seats (name='$seatName')", entryPath, warnings, allowAdd = true)
 
     /**
-     * A seat's `skills:` list: null when absent (the plugin's default skills apply) or when not a list (a soft warning at
-     * `<entry>/skills`); otherwise the declared skill names verbatim, duplicates collapsed in first order. An element that
+     * A seat's `skills:` list: null when absent (the plugin's default skills apply) or when neither a list nor the `{add: [..]}`
+     * form (a soft warning at `<entry>/skills`); otherwise the declared skill names verbatim, duplicates collapsed in first order. An element that
      * is not a string, or is blank, is a soft warning at `<entry>/skills/<i>` and is dropped. `[]` declares no skill at
      * all. Existence is not checked: a skill is resolved by the plugin, not the server.
      */
@@ -849,65 +856,114 @@ internal object YamlSchemaParser {
         seatName: String,
         entryPath: String,
         warnings: ParseFindings
-    ): List<String>? = parseSkillNameList(entryMap, "$context seats (name='$seatName')", entryPath, warnings)
+    ): ParsedBindingList? = parseSkillNameList(entryMap, "$context seats (name='$seatName')", entryPath, warnings, allowAdd = true)
+
+    /** A parsed rule or skill list with the form it was declared in. */
+    private class ParsedBindingList(
+        val entries: List<String>,
+        val mode: BindingListMode
+    )
 
     /** The shared `rules:` list parse of a seat and an orchestrator binding; [subject] opens each finding's text. */
     private fun parseRuleKeyList(
         map: Map<*, *>,
         subject: String,
         path: String,
-        warnings: ParseFindings
-    ): List<String>? {
-        if (!map.containsKey("rules")) return null
-        val raw = map["rules"]
-        val list =
-            raw as? List<*> ?: run {
-                warnings.soft("$path/rules", "$subject has non-list 'rules' value '$raw'; ignoring")
-                return null
-            }
-        val result = LinkedHashSet<String>()
-        for ((i, element) in list.withIndex()) {
+        warnings: ParseFindings,
+        allowAdd: Boolean
+    ): ParsedBindingList? =
+        parseBindingList(map, "rules", subject, path, warnings, allowAdd) { element, elementPath ->
             val key = element as? String
             if (key == null || !RuleService.KEY_PATTERN.matches(key)) {
                 warnings.soft(
-                    "$path/rules/$i",
+                    elementPath,
                     "$subject has invalid rule key '$element' " +
                         "(expected lowercase letters, digits, '.', '_' or '-', starting alphanumeric, at most 100 characters); ignoring"
                 )
-                continue
+                null
+            } else {
+                key
             }
-            result.add(key)
         }
-        return result.toList()
-    }
 
     /** The shared `skills:` list parse of a seat and an orchestrator binding; [subject] opens each finding's text. */
     private fun parseSkillNameList(
         map: Map<*, *>,
         subject: String,
         path: String,
-        warnings: ParseFindings
-    ): List<String>? {
-        if (!map.containsKey("skills")) return null
-        val raw = map["skills"]
-        val list =
-            raw as? List<*> ?: run {
-                warnings.soft("$path/skills", "$subject has non-list 'skills' value '$raw'; ignoring")
-                return null
-            }
-        val result = LinkedHashSet<String>()
-        for ((i, element) in list.withIndex()) {
+        warnings: ParseFindings,
+        allowAdd: Boolean
+    ): ParsedBindingList? =
+        parseBindingList(map, "skills", subject, path, warnings, allowAdd) { element, elementPath ->
             val name = element as? String
             if (name == null || name.isBlank()) {
-                warnings.soft(
-                    "$path/skills/$i",
-                    "$subject has invalid skill name '$element' (expected a non-blank string); ignoring"
-                )
-                continue
+                warnings.soft(elementPath, "$subject has invalid skill name '$element' (expected a non-blank string); ignoring")
+                null
+            } else {
+                name
             }
-            result.add(name)
         }
-        return result.toList()
+
+    /**
+     * The shape handling common to a `rules:` and a `skills:` value. A list is [BindingListMode.REPLACE]. With
+     * [allowAdd], a mapping is the object form: a key other than `add` is a soft finding at `<field>/<key>`, `add`
+     * holding a list is [BindingListMode.ADD] (element findings at `<field>/add/<i>`), `add` holding anything else is a
+     * finding at `<field>/add`, and a mapping without a usable `add` reads as absent (an empty mapping is a finding at
+     * the field). Without [allowAdd] a mapping is one finding at the field. Any other value is a finding at the field.
+     * Absent or unusable values are null; duplicates collapse in first order and an invalid element is dropped.
+     */
+    private fun parseBindingList(
+        map: Map<*, *>,
+        field: String,
+        subject: String,
+        path: String,
+        warnings: ParseFindings,
+        allowAdd: Boolean,
+        element: (Any?, String) -> String?
+    ): ParsedBindingList? {
+        if (!map.containsKey(field)) return null
+        val raw = map[field]
+        val fieldPath = "$path/$field"
+        var mode = BindingListMode.REPLACE
+        var list = raw as? List<*>
+        var elementsPath = fieldPath
+        if (list == null && raw is Map<*, *> && allowAdd) {
+            for (key in raw.keys) {
+                if (key.toString() != ConfigKeyCatalog.BINDING_LIST_ADD) {
+                    warnings.soft(
+                        "$fieldPath/${ConfigValidator.escape(key.toString())}",
+                        "$subject '$field' has unknown key '$key' (the object form has only '${ConfigKeyCatalog.BINDING_LIST_ADD}'); ignoring"
+                    )
+                }
+            }
+            if (raw.isEmpty()) {
+                warnings.soft(
+                    fieldPath,
+                    "$subject has empty '$field' mapping (expected '${ConfigKeyCatalog.BINDING_LIST_ADD}: [..]'); ignoring"
+                )
+                return null
+            }
+            if (!raw.containsKey(ConfigKeyCatalog.BINDING_LIST_ADD)) return null
+            val addRaw = raw[ConfigKeyCatalog.BINDING_LIST_ADD]
+            list = addRaw as? List<*>
+            if (list == null) {
+                warnings.soft(
+                    "$fieldPath/${ConfigKeyCatalog.BINDING_LIST_ADD}",
+                    "$subject has non-list '$field' add value '$addRaw'; ignoring"
+                )
+                return null
+            }
+            mode = BindingListMode.ADD
+            elementsPath = "$fieldPath/${ConfigKeyCatalog.BINDING_LIST_ADD}"
+        }
+        if (list == null) {
+            val what = if (raw is Map<*, *>) "mapping (a trait's list already adds)" else "value '$raw'"
+            warnings.soft(fieldPath, "$subject has non-list '$field' $what; ignoring")
+            return null
+        }
+        val result = LinkedHashSet<String>()
+        for ((i, item) in list.withIndex()) element(item, "$elementsPath/$i")?.let { result.add(it) }
+        return ParsedBindingList(result.toList(), mode)
     }
 
     /**
@@ -918,7 +974,8 @@ internal object YamlSchemaParser {
         raw: Any?,
         subject: String,
         path: String,
-        warnings: ParseFindings
+        warnings: ParseFindings,
+        allowAdd: Boolean
     ): OrchestratorBinding? {
         val map =
             raw as? Map<*, *> ?: run {
@@ -930,9 +987,13 @@ internal object YamlSchemaParser {
                 warnings.soft("$path/${ConfigValidator.escape(key.toString())}", "$subject block has unknown key '$key'; ignoring")
             }
         }
+        val rules = parseRuleKeyList(map, subject, path, warnings, allowAdd)
+        val skills = parseSkillNameList(map, subject, path, warnings, allowAdd)
         return OrchestratorBinding(
-            rules = parseRuleKeyList(map, subject, path, warnings),
-            skills = parseSkillNameList(map, subject, path, warnings),
+            rules = rules?.entries,
+            skills = skills?.entries,
+            rulesMode = rules?.mode ?: BindingListMode.REPLACE,
+            skillsMode = skills?.mode ?: BindingListMode.REPLACE,
         )
     }
 
@@ -951,7 +1012,8 @@ internal object YamlSchemaParser {
                 rawMap["orchestrator"],
                 "Trait '$traitName' orchestrator",
                 ptr("traits", traitName, "orchestrator"),
-                warnings
+                warnings,
+                allowAdd = false
             )?.let { result[traitName] = it }
         }
         return result

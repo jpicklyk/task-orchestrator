@@ -178,7 +178,7 @@ extensions:
   <p>None of these is a missing feature. Each makes a correct-looking config behave wrongly. They are why setup applies pre-built, tested templates instead of composing blocks for users who never read the config.</p>
   <ul class="plain">
     <li><b>A trait that adds a seat makes the type seat-aware.</b> Every unseated required note on it becomes unowned, and run-wave then excludes the item.</li>
-    <li><b>A declared seat <code>rules</code> list replaces the defaults.</b> Adding one project rule means listing the plugin defaults again.</li>
+    <li><b>A declared seat <code>rules</code> list replaces the defaults.</b> This trap is gone with decision 0022: the <code>{add: [...]}</code> form adds to the defaults.</li>
     <li><b>A <code>forceUp</code> or <code>forceDown</code> list in tier-policy replaces the plugin's whole list.</b></li>
     <li><b>A per-root copy of a floor type replaces it whole</b> and stops receiving floor updates.</li>
     <li><b>An auto parent closes when its children do,</b> so a retrospective "per accepted node" fires before the user accepts unless the node is manual or carries a required acceptance note.</li>

@@ -278,14 +278,30 @@ class SeatRulesConfigTest {
     @Test
     fun `S5 the config JSON schema declares seat rules as a string array with the key pattern and stays closed`() {
         val entry = seatEntrySchema()
-        val rules =
+        val rulesProp =
             entry
                 .getValue("properties")
                 .jsonObject
                 .getValue("rules")
                 .jsonObject
-        assertEquals("array", rules.getValue("type").jsonPrimitive.content)
-        val items = rules.getValue("items").jsonObject
+        assertFalse(rulesProp.containsKey("oneOf"), "rules is one schema, not a oneOf: $rulesProp")
+        assertEquals(
+            listOf("array", "object"),
+            rulesProp.getValue("type").jsonArray.map { it.jsonPrimitive.content },
+            "rules is a list or an { add } object: $rulesProp"
+        )
+        assertEquals(JsonPrimitive(false), rulesProp["additionalProperties"], "the add form is closed")
+        assertEquals(listOf("add"), rulesProp.getValue("required").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(setOf("add"), rulesProp.getValue("properties").jsonObject.keys)
+        val add =
+            rulesProp
+                .getValue("properties")
+                .jsonObject
+                .getValue("add")
+                .jsonObject
+        assertEquals("array", add.getValue("type").jsonPrimitive.content)
+        assertEquals(rulesProp.getValue("items"), add.getValue("items"), "add holds the same item rule")
+        val items = rulesProp.getValue("items").jsonObject
         assertEquals("string", items.getValue("type").jsonPrimitive.content)
         assertEquals("^[a-z0-9][a-z0-9._-]{0,99}\$", items.getValue("pattern").jsonPrimitive.content)
         assertEquals(JsonPrimitive(false), entry["additionalProperties"], "the seat entry stays closed")

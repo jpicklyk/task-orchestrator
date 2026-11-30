@@ -260,7 +260,7 @@ class ItemsReadSchemaTest {
         }
 
     @Test
-    fun `DT7 the declared-types answer advertises declaredTypes once, then orchestratorBinding last and once`(): Unit =
+    fun `DT7 the declared-types answer advertises declaredTypes once, then orchestratorBinding and bindingListAdd last and once`(): Unit =
         irApp(db.db, dir, yaml = yaml) { _ ->
             val features =
                 select(schema(""))
@@ -268,9 +268,10 @@ class ItemsReadSchemaTest {
                     .getValue("features")
                     .jsonArray
                     .map { it.jsonPrimitive.content }
-            assertEquals("orchestratorBinding", features.last(), "$features")
+            assertEquals(listOf("orchestratorBinding", "bindingListAdd"), features.takeLast(2), "$features")
             assertEquals(1, features.count { it == "declaredTypes" }, "$features")
             assertEquals(1, features.count { it == "orchestratorBinding" }, "$features")
+            assertEquals(1, features.count { it == "bindingListAdd" }, "$features")
         }
 
     @Test

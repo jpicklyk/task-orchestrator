@@ -9,13 +9,15 @@
 // feature and never enforces.
 //
 // Resolution, in order, distinct with order kept:
-//   RULES  = protocol.orchestrator, then the root `rules` (a declared list, `[]` = none) or else the row defaults,
-//            then each trait's `rules`;
-//   SKILLS = the root `skills` (none by default), then each trait's `skills`.
+//   RULES  = protocol.orchestrator, then the root `rules` (a declared list, `[]` = none; with bindingListAdd an
+//            `{add: [...]}` form extends the row defaults) or else the row defaults, then each trait's `rules`;
+//   SKILLS = the root `skills` (a list, or an add form; none by default), then each trait's `skills`.
+// A trait's lists are arrays only.
 // Filtering: another protocol.* key is dropped; protocol.orchestrator is named only when the served set proves it
 // (an unknown served set drops it); a key the served set lacks is dropped, a declared one with a report.
 import { callOp } from './api-client.mjs';
 import { loadServedRuleKeys } from './served-rules.mjs';
+import { bindingListEntries, BINDING_LIST_ADD_FEATURE } from './seat-rules.mjs';
 
 /** The feature string a server lists when it serves the `orchestrator` member. */
 export const ORCHESTRATOR_BINDING_FEATURE = 'orchestratorBinding';
@@ -42,10 +44,11 @@ function isProtocol(k) {
 }
 
 /**
- * orchestratorKeysFor(table, {binding, served, state}) -> {rules, skills, degradations, servedKnown}
+ * orchestratorKeysFor(table, {binding, served, state, addSupported}) -> {rules, skills, degradations, servedKnown}
  * binding: the served `orchestrator` member `{rules?, skills?, traits?: [{name, rules?, skills?}]}` or null; it is
  * used only when state is 'read' (or absent), any other state means the project binding was not read and the row
- * defaults apply. served: a Set of the root's served rule keys, or null when unknown (servedKnown says which).
+ * defaults apply. addSupported (default false) reads an `{add}` root list as the defaults plus the entries; a plain
+ * root list replaces the defaults and is never composed again. served: a Set of the root's served rule keys, or null when unknown (servedKnown says which).
  * A table without the row, or a row without a string protocol, gives no protocol key and no defaults, and every
  * protocol.* key is dropped.
  */
@@ -59,9 +62,10 @@ export function orchestratorKeysFor(table, opts) {
   const traits = binding && Array.isArray(binding.traits) ? binding.traits.filter(isPlain) : [];
 
   const wanted = own === null ? [] : [{ k: own, from: 'protocol' }];
-  const rootDeclared = binding !== null && Array.isArray(binding.rules);
-  for (const k of rootDeclared ? binding.rules : row && Array.isArray(row.defaults) ? row.defaults : []) {
-    wanted.push({ k, from: rootDeclared ? 'declared' : 'default' });
+  const addSupported = o.addSupported === true;
+  const rowDefaults = row && Array.isArray(row.defaults) ? row.defaults : [];
+  for (const e of bindingListEntries(binding ? binding.rules : undefined, rowDefaults, addSupported).entries) {
+    wanted.push({ k: e.k, from: e.from });
   }
   for (const t of traits) for (const k of Array.isArray(t.rules) ? t.rules : []) wanted.push({ k, from: 'declared' });
 
@@ -91,7 +95,7 @@ export function orchestratorKeysFor(table, opts) {
   const addSkills = (list) => {
     for (const s of distinctStrings(list)) if (!skills.includes(s)) skills.push(s);
   };
-  if (binding) addSkills(binding.skills);
+  if (binding) addSkills(bindingListEntries(binding.skills, [], addSupported).entries.map((e) => e.k));
   for (const t of traits) addSkills(t.skills);
   return { rules, skills, degradations, servedKnown: served !== null };
 }
@@ -124,12 +128,17 @@ export function orchestratorLineText(opts) {
   return text;
 }
 
-// Only the root's `rules` and `skills` cross: a trait member never reaches the SessionStart line.
-function rootBindingOf(member) {
+// Only the root's `rules` and `skills` cross: a trait member never reaches the SessionStart line. A root add form
+// crosses only when the server serves bindingListAdd; without it the value is dropped (read as absent).
+function rootBindingOf(member, addSupported) {
   if (!isPlain(member)) return null;
   const binding = {};
-  if (member.rules !== undefined) binding.rules = member.rules;
-  if (member.skills !== undefined) binding.skills = member.skills;
+  for (const key of ['rules', 'skills']) {
+    const v = member[key];
+    if (v === undefined) continue;
+    if (!addSupported && bindingListEntries(v, [], true).mode === 'added') continue;
+    binding[key] = v;
+  }
   return binding;
 }
 
@@ -148,7 +157,7 @@ export async function readRootOrchestratorBinding({ rootId, timeoutMs = 1000 } =
     if (res.ok !== true || !isPlain(res.data)) return { state: 'unreachable', binding: null };
     const features = Array.isArray(res.data.features) ? res.data.features : [];
     if (!features.includes(ORCHESTRATOR_BINDING_FEATURE)) return { state: 'not-advertised', binding: null };
-    return { state: 'read', binding: rootBindingOf(res.data.orchestrator) };
+    return { state: 'read', binding: rootBindingOf(res.data.orchestrator, features.includes(BINDING_LIST_ADD_FEATURE)) };
   } catch {
     return { state: 'unreachable', binding: null };
   }
@@ -165,7 +174,8 @@ export async function resolveOrchestratorLine(table, { rootId, sessionId, timeou
       readRootOrchestratorBinding({ rootId, timeoutMs }),
       loadServedRuleKeys(sessionId, rootId, { timeoutMs }),
     ]);
-    const keys = orchestratorKeysFor(table, { binding: read.binding, served, state: read.state });
+    // readRootOrchestratorBinding has already dropped an add form the server does not serve.
+    const keys = orchestratorKeysFor(table, { binding: read.binding, served, state: read.state, addSupported: true });
     return orchestratorLineText({ ...keys, rootId, state: read.state });
   } catch {
     return orchestratorLineText({ ...orchestratorKeysFor(table, { state: 'unreachable' }), rootId, state: 'unreachable' });

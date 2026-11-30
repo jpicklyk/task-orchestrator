@@ -7,7 +7,8 @@
 // - protocol: the role's protocol rule, tool mechanics the plugin chooses; always first in a seat's
 //   keys, and no declared list removes it or adds another role's.
 // - pluginChosen: rules the plugin adds for the role whatever the schema declares.
-// - defaults: the role's rules when its seat declares no `rules` list; a declared list replaces them.
+// - defaults: the role's rules when its seat declares no `rules` list; a declared list replaces them, and an
+//   `{add: [...]}` form (when the server serves bindingListAdd) extends them (bindingListEntries below).
 //
 // The table also holds an `orchestrator` row (its protocol key and defaults). The orchestrator is not a seat: the row
 // is not a capabilities.seatRows entry, seatRoleOf never returns it and the resolver below never reads it; its line is
@@ -17,6 +18,9 @@
 // seat-rules region of workflows/implement-wave.js and workflows/review-wave.js by
 // scripts/gen-seat-rules.mjs, because a workflow script cannot import. Keep it import-free.
 import { readFileSync } from 'node:fs';
+
+/** The server feature string that says a binding list may be the `{add: [...]}` form. */
+export const BINDING_LIST_ADD_FEATURE = 'bindingListAdd';
 
 /** The prefix of the hint text that names a seat's rule keys. */
 export const SEAT_RULES_PREFIX = 'SEAT RULES:';
@@ -139,14 +143,41 @@ export function seatDefaultsRoleFor(table, seat) {
   return c.seatRows.includes(base) && roles[base] ? base : null;
 }
 
+/**
+ * bindingListEntries(value, defaults, addSupported) -> {entries: [{k, from}], mode}
+ * One reading of a binding list. An array replaces the defaults (from 'declared', mode 'declared'). When
+ * addSupported is true, a plain object whose only own key is `add` holding an array gives the defaults
+ * (from 'default') then the add entries (from 'declared'), mode 'added'. Anything else (absent, null, a
+ * malformed object, an add form without the flag) gives the defaults, mode 'default'. A non-array defaults
+ * reads as []. No dedupe or filtering here: each resolver keeps its own.
+ */
+export function bindingListEntries(value, defaults, addSupported) {
+  const base = Array.isArray(defaults) ? defaults : [];
+  if (Array.isArray(value)) return { entries: value.map((k) => ({ k, from: 'declared' })), mode: 'declared' };
+  if (
+    addSupported === true &&
+    value !== null &&
+    typeof value === 'object' &&
+    Object.getPrototypeOf(value) === Object.prototype &&
+    Object.keys(value).length === 1 &&
+    Array.isArray(value.add)
+  ) {
+    return {
+      entries: base.map((k) => ({ k, from: 'default' })).concat(value.add.map((k) => ({ k, from: 'declared' }))),
+      mode: 'added',
+    };
+  }
+  return { entries: base.map((k) => ({ k, from: 'default' })), mode: 'default' };
+}
+
 function seatRulesIsProtocol(k) {
   return typeof k === 'string' && k.indexOf('protocol.') === 0;
 }
 
 /**
- * seatRulesFor(table, {role, seat, enters, declared, noteRules, served, protocol}) -> {rules, degradations}
- * The note-derived rules first, then the seat's declared list (an array, `[]` is none) or else the role's
- * defaults, deduped with order kept. A protocol key other than the role's own is dropped and reported as
+ * seatRulesFor(table, {role, seat, enters, declared, addSupported, noteRules, served, protocol}) -> {rules, degradations}
+ * The note-derived rules first, then the seat's declared list (an array, `[]` is none; with addSupported an
+ * `{add: [...]}` form extends the defaults) or else the role's defaults, deduped with order kept. A protocol key other than the role's own is dropped and reported as
  * `seat rule <k> dropped: protocol rule of another role (<seat>)`. served (a Set) filters: an unserved
  * declared key is reported as `seat rule <k> not served (<seat>)`, an unserved default is dropped silently;
  * served null filters nothing. protocol, when a string, is the seat's own protocol key (the served path) in
@@ -157,12 +188,11 @@ export function seatRulesFor(table, opts) {
   const roles = (table && table.roles) || {};
   const row = o.role ? roles[o.role] : null;
   const own = typeof o.protocol === 'string' ? o.protocol : seatRulesOwnProtocol(table, o.role, o.enters);
-  const isDeclared = Array.isArray(o.declared);
   const served = o.served instanceof Set ? o.served : null;
   const seat = o.seat || o.role || 'seat';
   const wanted = [];
   for (const k of Array.isArray(o.noteRules) ? o.noteRules : []) wanted.push({ k, from: 'note' });
-  for (const k of isDeclared ? o.declared : (row ? row.defaults : [])) wanted.push({ k, from: isDeclared ? 'declared' : 'default' });
+  for (const e of bindingListEntries(o.declared, row ? row.defaults : [], o.addSupported).entries) wanted.push({ k: e.k, from: e.from });
   const rules = [];
   const degradations = [];
   const seen = [];

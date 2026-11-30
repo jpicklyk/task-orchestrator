@@ -96,7 +96,8 @@ class SeatSkillsServingTest {
             "rank",
             "createTreeExistingDeps",
             "declaredTypes",
-            "orchestratorBinding"
+            "orchestratorBinding",
+            "bindingListAdd"
         )
 
     private fun world(block: suspend (SeatWorld) -> Unit) =
