@@ -19,6 +19,7 @@ import { readSection, scalar } from '../../hooks/yaml-lite.mjs'
 import {
   invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, readJsonFile, PENDING, BAD, makeCtx, TokenLost, PLUGIN_ROOT, checkResults,
+  TERMINAL_KINDS, runTokenCall, updatePhaseOps,
 } from './run-step-ctx.mjs'
 
 export const REQUEST_CONTRACT = 'run-wave/request-v1'
@@ -27,7 +28,6 @@ const PROTOCOL_RULES = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protoc
 const REQUIRED_FEATURES = ['seats', 'dispatchBySeat', 'rules']
 const HELPER = `${PLUGIN_ROOT}/scripts/run-planner.mjs`
 const WORKFLOW = 'task-orchestrator:implement-wave'
-const TERMINAL_KINDS = new Set(['decide', 'wait', 'done'])
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
 const idKey = (s) => String(s || '').toLowerCase().replace(/-/g, '')
@@ -74,15 +74,6 @@ export function preKey(target) {
 
 function freshSeq(extra = {}) {
   return { seq: 0, pending: [], done: [], retries: {}, failed: {}, friction: [], ...extra }
-}
-
-function runTokenCall(ctx, payload) {
-  return { ...payload, tokenFile: ctx.runToken }
-}
-
-function updateCall(ctx, phase) {
-  const r = runOps(ctx.core, ctx.doc, { phase: 'update', runPhase: phase })
-  return runTokenCall(ctx, { tool: r.tool, ops: r.ops })
 }
 
 function friction(ctx, text) {
@@ -772,7 +763,7 @@ function stageLaunch(ctx) {
   const background = ctx.executor.kind === 'background-agent'
   if (method === 'A' && P.tier !== 'tier2') {
     if (!ctx.state.taskId) {
-      const upd = ctx.call('plan/launched', updateCall(ctx, 'launched'))
+      const upd = ctx.call('plan/launched', updatePhaseOps(ctx, 'launched'))
       ctx.report('plan/report-planned', 'planned', plannedReport(ctx).text)
       const path = ctx.file('plan/workflow')
       const wf = ctx.read(path)
@@ -793,7 +784,7 @@ function stageLaunch(ctx) {
   }
   if (method === 'A') {
     // tier 2: the director makes the Workflow call and answers launched
-    const upd = ctx.call('plan/planned', updateCall(ctx, 'planned'))
+    const upd = ctx.call('plan/planned', updatePhaseOps(ctx, 'planned'))
     if (upd === PENDING) return false
     const rep = plannedReport(ctx, 'make the Workflow call, then answer launched taskId=<id> runId=<id> scriptPath=<path>')
     ctx.report('plan/report-planned', 'planned', rep.text)
@@ -806,14 +797,14 @@ function stageLaunch(ctx) {
     ctx.state.taskId = keys.taskId || null
     ctx.state.wfRunId = keys.runId || null
     ctx.state.wfScriptPath = keys.scriptPath || null
-    const up2 = ctx.call('plan/launched', updateCall(ctx, 'launched'))
+    const up2 = ctx.call('plan/launched', updatePhaseOps(ctx, 'launched'))
     if (up2 === PENDING) return false
     ctx.state.phase = 'launched'
     P.launchDone = true
     return { handoff: true }
   }
   // Method B: planned now, launched on the first dispatch round; a background agent with needs waits for approval
-  const upd = ctx.call('plan/planned', updateCall(ctx, 'planned'))
+  const upd = ctx.call('plan/planned', updatePhaseOps(ctx, 'planned'))
   if (upd === PENDING) return false
   const rep = plannedReport(ctx)
   ctx.report('plan/report-planned', 'planned', rep.text)
@@ -943,7 +934,7 @@ function stageBLoop(ctx) {
   if (ctx.doc.meta.method !== 'B') return true
   P.b = P.b || { round: 0, stages: {} }
   if (ctx.state.phase !== 'launched') {
-    const upd = ctx.call('plan/b-launched', updateCall(ctx, 'launched'))
+    const upd = ctx.call('plan/b-launched', updatePhaseOps(ctx, 'launched'))
     if (upd === PENDING) return false
     const e = firstError(upd)
     if (e && e.code === 'run_paused') return done(ctx, reportBlock(ctx.doc, { event: 'paused', paused: upd }))

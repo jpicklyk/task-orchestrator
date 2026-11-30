@@ -4,7 +4,7 @@
 // Pure except through the injected io; it never reads a file under a run folder's tokens/ directory.
 
 import { fileURLToPath } from 'node:url'
-import { reportBlock, runPausedError } from '../run-exec-lib.mjs'
+import { reportBlock, runPausedError, runOps } from '../run-exec-lib.mjs'
 
 export const PLUGIN_ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/').replace(/\/+$/, '')
 const TOKEN_KEYS = new Set(['seatToken', 'orchestratorToken', 'coordinatorToken'])
@@ -125,6 +125,19 @@ export function reportText(ctx, event, extra = {}) {
 
 export const PENDING = Symbol('pending')
 export const BAD = Symbol('bad')
+/** The action kinds that end a batch: at most one, always last. */
+export const TERMINAL_KINDS = new Set(['decide', 'wait', 'done'])
+
+/** payload sent under the run token. */
+export function runTokenCall(ctx, payload) {
+  return { ...payload, tokenFile: ctx.runToken }
+}
+
+/** The runs_write update that records run phase `phase` in the run's hints, under the run token. */
+export function updatePhaseOps(ctx, phase) {
+  const r = runOps(ctx.core, ctx.doc, { phase: 'update', runPhase: phase })
+  return runTokenCall(ctx, { tool: r.tool, ops: r.ops })
+}
 
 /**
  * makeCtx({..., seq, decide}) -> the step context over one sequence record: `seq` is state.postRun or

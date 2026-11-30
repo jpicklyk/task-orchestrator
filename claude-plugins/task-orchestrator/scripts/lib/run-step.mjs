@@ -49,6 +49,7 @@ import { selectPostRunSteps, resolveDispatch } from '../run-planner-lib.mjs'
 import {
   StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, waitWord, readJsonFile, reportText, PENDING, BAD, makeCtx, TokenLost, checkResults,
+  TERMINAL_KINDS, runTokenCall, updatePhaseOps,
 } from './run-step-ctx.mjs'
 import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
 
@@ -61,7 +62,6 @@ export const DECIDE_KINDS = [
   'red-proof', 'closure-lines', 'route-unowned', 'review-outcome', 'dispositions', 'project-step',
   'scopes', 'late-carry-ins', 'snapshot-by-hand', 'workflow-status',
 ]
-const TERMINAL_KINDS = new Set(['decide', 'wait', 'done'])
 const REVIEW_NOTE_RULE = 'Review: pending - verdict in'
 const CHECKPOINT_NEEDS = 'reissue run token'
 
@@ -245,15 +245,6 @@ export function checkDecide(kind, inputs, output) {
 // ---------------------------------------------------------------------------------------
 // The step context: saved answers, the batch being built, and state
 // ---------------------------------------------------------------------------------------
-
-function runTokenCall(ctx, payload) {
-  return { ...payload, tokenFile: ctx.runToken }
-}
-
-function updatePhaseOps(ctx, phase) {
-  const r = runOps(ctx.core, ctx.doc, { phase: 'update', runPhase: phase })
-  return runTokenCall(ctx, { tool: r.tool, ops: r.ops })
-}
 
 // ---------------------------------------------------------------------------------------
 // The post-run stages, each (ctx) -> true when finished, false while waiting on answers
