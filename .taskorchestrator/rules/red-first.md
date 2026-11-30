@@ -6,12 +6,15 @@ no revert, no mutation run. This rule is the single statement of the red-proof p
 item gets no red-proof.
 
 1. **Test first.** Before any production edit, write the regression test from the `diagnosis`
-   reproduction. Test through a surface that exists today: a bug is visible through existing
-   behaviour. When the fix must add a declaration the test needs, add it first as a stub that keeps
-   the current (buggy) behaviour.
+   reproduction, in an existing test file the planner names as an existing-test edit (a run gives
+   the implementer only those test files; a new test file needs a test-author seat, so a bug fix
+   with no fitting test file is raised to the user before work starts). Test through a surface
+   that exists today: a bug is visible through existing behaviour. When the fix must add a
+   declaration the test needs, add it first as a stub that keeps the current (buggy) behaviour.
 2. **See it red.** Run the test scoped to its own test classes against the unfixed code. It must
-   fail on the behaviour it asserts; a compile or setup failure is not red. A test that passes here does not reproduce the bug: fix the test or revisit the
-   diagnosis, never the assertion's strength.
+   fail on the behaviour it asserts; a compile or setup failure is not red. A test that passes
+   here does not reproduce the bug: fix the test or revisit the diagnosis, never the assertion's
+   strength.
 3. **Commit the red test alone**, with any stub from point 1 and no fix, so the history shows the
    test before the fix.
 4. **Fix, then see it green.** Implement the fix and run the same scoped tests plus the changed
@@ -19,5 +22,6 @@ item gets no red-proof.
 5. **Record** in `implementation-notes` one line:
    `Red-first: <test sha> red (<failing assertion>) -> <fix sha> green`. A waiver, when a failing
    reproduction is impractical, is the same line with `waived: <reason>` in place of the shas.
-6. **Review** checks that the test commit precedes the fix commit and touches only test files and
-   any stub. It re-runs the test at the test commit, scoped, only to verify a result it doubts.
+6. **Review** checks from the commit history that the test commit precedes the fix commit and
+   touches only the named test file and any stub, and reads the `Red-first:` line. It runs no
+   gradle; a result it doubts is a finding, not a re-run.

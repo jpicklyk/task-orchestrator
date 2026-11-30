@@ -141,12 +141,12 @@ Run ONCE, via the lock helper, before committing:
   routine foreign noise to the orchestrator; an own-file failure reported that way surfaces only
   at the full-suite run (proposal `b82537e4`).
 
-**Who runs gradle in this wave.** Rule `test-author` section 5 points 10-11 decide who runs what
+**Who runs gradle in this wave.** Rule `test-author` section 5 point 1 decides who runs what
 and when; this table keeps this repo's mechanics (lock helper, `-TestFiles`, `TO_GRADLE_OWNER`).
 
 | Seat | Gradle it runs |
 |---|---|
-| Implementer | The two pinned compile tasks above, ONCE, through the lock helper. Plus, at most once more, a SCOPED run of the test classes in the packages it changed: `-TestFiles "<those test files>"` (the helper maps them to `--tests`). Never bare `:current:test`, never `:current:ktlintCheck`, never `--rerun-tasks` — the helper refuses them. |
+| Implementer | The two pinned compile tasks above, ONCE, through the lock helper. Plus, at most once more, a SCOPED run of the test classes in the packages it changed: `-TestFiles "<those test files>"` (the helper maps them to `--tests`). On a bug fix, also the scoped red and green runs of its regression test (rule `red-first`). Never bare `:current:test`, never `:current:ktlintCheck`, never `--rerun-tasks` — the helper refuses them. |
 | Test author | The two pinned compile tasks above, ONCE, through the lock helper. Plus scoped runs of ITS OWN test files (`-TestFiles`, the run plan's `<ownedTests>`) to see them red and then green. The same three nevers; a `VERIFY` line in `test-manifest` that cites a whole-suite count is a contract breach, not evidence. |
 | Hand-dispatched post-run seats (fix implementer, `<seat>-a<n>`, a second test author, a docs seat) | Exactly their base seat's row. Being dispatched outside the run plan does not lift the rule; the prompt points at this table like any other. |
 | Orchestrator | `wave-build` (`:current:ktlintCheck`, `:current:compileTestKotlin`, `:current:repoReadTest`) and the scoped run the front door "Verification command" names, through the lock helper, with `TO_GRADLE_OWNER=orchestrator` set inline on that call. The full suite runs in the PR's CI, not locally. `--rerun-tasks` only on the run after a dependency or Gradle upgrade, never routinely. |

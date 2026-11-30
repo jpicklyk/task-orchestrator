@@ -19,7 +19,7 @@ rule wins.
 
 ## 1. When This Applies - The Two Seats
 
-Rule `test-author` section 1. Here the single-item exception is a Direct-tier dispatch (section 11).
+Rule `test-author` section 1. Its single-item exception, when it applies, is section 11.
 
 ---
 
@@ -93,7 +93,7 @@ Rule `test-author` section 10 and the `test-manifest` guidance (`items_read` `sc
 
 ## 11. Degraded Modes
 
-Rule `test-author` section 1 names the Direct-tier temporal-only mode; the separation that remains
+Rule `test-author` section 1 names the single-item temporal-only mode; the separation that remains
 is in the shipped `test-authoring` skill's `references/blindness.md`, "Same-author work". Note
 formats for it:
 

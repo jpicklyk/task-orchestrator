@@ -101,13 +101,13 @@ A run already open on the root is resumed instead (`--resume <runId>`, run-wave 
 
 ## Step 4 — Work Phase: Implementation
 
-Who runs gradle, and when: rule `test-author` section 5 points 10-11; the table keeps this repo's mechanics.
+Who runs gradle, and when: rule `test-author` section 5 point 1; the table keeps this repo's mechanics.
 
 | Check | When | Who |
 |---|---|---|
 | Pinned self-check (compile only; lint runs once in the orchestrator's `wave-build`), once before committing | every writer seat | seat, through the helper |
 | Own test classes, red then green (`-TestFiles`) | while writing them | test author |
-| Changed packages' test classes (`-TestFiles`), at most once | before committing | implementer |
+| Changed packages' test classes (`-TestFiles`), at most once (a bug fix adds its red-first runs) | before committing | implementer |
 | Orchestrator `verify` entries (front door "Verification command"), incremental | once per wave, after the last writer commits, before any PR | orchestrator |
 | `--rerun-tasks` | only the run after a dependency or Gradle upgrade | orchestrator |
 | Bug-fix regression test, red then green (rule `red-first`) | before the fix, then after it | implementer |
