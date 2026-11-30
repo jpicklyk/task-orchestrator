@@ -1,10 +1,10 @@
 # red-proof
 
-`step` asks for this judgement (a `decide` action with `decideKind` `red-proof`) after verify, once per run, for the items whose `verify` budget has work for you: `items[].redProof.commands` is non-empty, or `items[].redProof.orchestratorTurn` is true. It asks again for an item after a ruling-needed fix cycle unless that item's shape has `orchestratorTurn` false. `inputs` holds `baseSha`, `knownRed` and `items`, one `{short, worktree, shape, commands}` row per item.
+`step` asks for this judgement (a `decide` action with `decideKind` `red-proof`) after verify, once per run, for the items whose `verify` budget has work for you: `items[].redProof.commands` is non-empty, or `items[].redProof.orchestratorTurn` is true. It asks again for an item after a ruling-needed fix cycle unless that item's shape matches the project's list below. `inputs` holds `baseSha`, `knownRed` and `items`, one `{short, worktree, shape, commands}` row per item.
 
 ## Shapes that need no orchestrator turn
 
-`orchestratorTurn` is false when the item has no shape, and when the shape matches an entry of the project's `run-profile.json` -> `redProofShapesWithoutOrchestrator`: the trimmed shape equals the entry, or starts with the entry followed by a colon (an entry `skip` matches `skip` and `skip: docs only`). List there the shapes for which the project's process leaves you nothing to run. With no list, every non-empty shape takes a turn. `verify` keeps the planner's shape string in `items[].redProof.shape` either way.
+`orchestratorTurn` is false when the item has no shape, and when the shape matches an entry of the project's `run-profile.json` -> `redProofShapesWithoutOrchestrator`: the trimmed shape equals the entry, or starts with the entry followed by a colon (an entry `name` matches `name` and `name: anything`). List there the shapes for which the project's process leaves you nothing to run. With no list, every non-empty shape takes a turn. `verify` keeps the planner's shape string in `items[].redProof.shape` either way.
 
 ## Red-proofs themselves are run by you, the orchestrator
 

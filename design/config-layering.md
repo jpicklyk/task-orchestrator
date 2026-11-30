@@ -71,7 +71,7 @@ One file with one reader (the run-wave snapshot), so it is split by section, not
 
 | Field | Zone | Note |
 |---|---|---|
-| `shell`, `verify[]` (`name`, `command`, `appliesTo`, `ownedTestsPattern`, the `<worktree>` and `<ownedTests>` placeholders), `searchScope`, `worktreeRoot`, `appendOnlyFiles`, `knownRed[]` | Z5 Project toolchain | What the project's work runs on |
+| `shell`, `verify[]` (`name`, `command`, `appliesTo`, `ownedTestsPattern`, the `<worktree>` and `<ownedTests>` placeholders), `searchScope`, `worktreeRoot`, `appendOnlyFiles`, `knownRed[]`, `redProofShapesWithoutOrchestrator` | Z5 Project toolchain | What the project's work runs on |
 | `verify[].seats` | Z4 Project process | A process binding inside a toolchain entry, documented as such |
 | `branchPrefix`, `maxItems` | Z4 Project process | |
 | `review.{mode, skill, onFail}` | Z4 Project process | **Target**: `review.step` is removed. Today it names a heading in project prose (`"wave.md Step 5"` in this repository), which breaks on any edit and no check sees; the named skill declares its own hand-off entry. See [run-execution.md](run-execution.md), "Review hand-off" |
