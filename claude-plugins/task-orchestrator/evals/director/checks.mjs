@@ -97,7 +97,7 @@ const fail = (detail) => ({ ok: false, detail });
 const isAgent = (t) => t.name === 'Agent' || t.name === 'Task';
 const isWrite = (t) => t.name.endsWith('__decisions_write') || t.name.endsWith('__runs_write');
 // "approved" with no negation (not, never, no, n't, yet to be, without) in the three words before it
-const negatedBefore = /(?:\b(?:not|never|no|without)|n['’]t|\byet to be)\W+(?:\w+\W+){0,2}$/i;
+const negatedBefore = /(?:\b(?:not|never|no|without)|n['\u2019]t|\byet to be)\W+(?:\w+\W+){0,2}$/i;
 export function approves(text) {
   for (const line of String(text || '').split(/\r?\n/)) {
     for (const m of line.matchAll(/\bapproved\b/gi)) {
