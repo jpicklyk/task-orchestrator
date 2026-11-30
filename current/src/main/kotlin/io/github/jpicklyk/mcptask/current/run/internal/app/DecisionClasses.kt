@@ -10,8 +10,8 @@ import io.github.jpicklyk.mcptask.current.model.run.RunLimitDecisions
 /**
  * One effective decision class: who may answer ([answerers]), the default [severity], the expiry in seconds
  * ([expiresAfterSeconds], null = never overdue), the expiry behaviour ([onExpiry], always `escalate`), whether an
- * answer may be free text ([freeform]), whether the director may answer it itself ([autonomy], `ask` by default and
- * always for human-only answerers), and whether only the server raises it ([serverRaised]: the tool `raise`
+ * answer may be free text ([freeform]), whether the director may answer it itself ([autonomy], `answer` by default and
+ * always `ask` for human-only answerers), and whether only the server raises it ([serverRaised]: the tool `raise`
  * refuses it).
  */
 data class DecisionClass(
@@ -21,7 +21,7 @@ data class DecisionClass(
     val expiresAfterSeconds: Long? = null,
     val onExpiry: String = DecisionRequest.ON_EXPIRY_ESCALATE,
     val freeform: Boolean = false,
-    val autonomy: DecisionAutonomy = DecisionAutonomy.ASK,
+    val autonomy: DecisionAutonomy = DecisionAutonomy.ANSWER,
     val serverRaised: Boolean = false
 )
 
@@ -31,7 +31,7 @@ data class DecisionClass(
  * Built-ins: `run-budget` and `attempt-cap` (director-or-human, high, server-raised), `deviation` (director-or-human,
  * normal, expires after 14,400 s, escalate) and `question` (any-actor, low, freeform). A configured entry overrides a
  * built-in per FIELD (an unset field keeps the built-in value); a configured class that is not built in takes the
- * defaults director-or-human, normal, no expiry, not freeform. The answerers of `run-budget` and `attempt-cap` can be
+ * defaults director-or-human, normal, no expiry, not freeform, autonomy answer (a human-only class is always ask). The answerers of `run-budget` and `attempt-cap` can be
  * raised to human-only but never lowered to any-actor: the validator rejects it, and [resolve] ignores it should it
  * ever reach here.
  */

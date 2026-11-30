@@ -592,7 +592,7 @@ document.getElementById('xgaps').innerHTML=XG.map((g,i)=>`<tr><td style="font-fa
 const TC=[["Decisions on both profiles","decisions_read list (filters: status, waitingOn, class, severity, item, subtree, run, root, decisionIds; includeContext; keyset paging); each root's class policies returned once, even on an empty page. decisions_write raise, ack, delegate, escalate, answer, withdraw. runs_* decision ops stay as frozen aliases until 5.0","board, director, shape"],
  ["Who a decision waits on","delegate {decisionIds} sets waitingOn director; escalate {decisionId, reason} sets waitingOn user, with a waitingReason. status is unchanged. One additive migration","board, director"],
  ["Authority by class and credential","the director caller means no seat token plus a credential that grants decide, not the director profile","director, board"],
- ["Per-class autonomy","decision_classes.<name>.autonomy: answer | ask, default ask; human-only always ask","director, tune"],
+ ["Per-class autonomy","decision_classes.<name>.autonomy: answer | ask, default answer; human-only always ask","director, tune"],
  ["Who decided, and evidence","answer {option, rationale, decidedBy, basis: autonomy | delegation | relayed, links[]}; withinAutonomy recorded, not enforced","director, board"],
  ["Resume refused while a decision is pending","a new gate on item resume: invalid_transition with {decisionId, status}","director, accept"],
  ["One board read","report board on both profiles, and every report select on both: runs, frontier, backlog, inbox, stalls, blocked dwell, cost, and closed attention kinds; ids and counts only","board, director, learn"],

@@ -227,7 +227,7 @@ The named kind a decision is raised under. It sets who may answer it (`answerers
 
 The server tests the caller's credential, never its role.
 
-In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` admits a human, or a seat-less caller whose credential grants decide (`DecisionCallers.of`). A class also carries `autonomy` (`answer` or `ask`), the director's own answer-or-ask posture, recorded as `withinAutonomy`.
+In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` admits a human, or a seat-less caller whose credential grants decide (`DecisionCallers.of`). A class also carries `autonomy` (`answer` or `ask`), the director's own answer-or-ask posture, recorded as `withinAutonomy`; the default is `answer`, and a `human-only` class is always `ask`.
 
 ### Escalation
 

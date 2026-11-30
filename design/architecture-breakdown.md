@@ -44,7 +44,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
   - `decisions_read list` and `decisions_write raise | ack | delegate | escalate | answer | withdraw`, on every profile that needs them. The `runs_*` decision ops stay as deprecated aliases.
   - `waitingOn: director | user` with `waitingReason`; status unchanged.
   - Authority from the class's `answerers` plus a credential that grants `decide` (the `director-or-human` test changes from "served on the director profile").
-  - Per-class `autonomy: answer | ask`, default ask.
+  - Per-class `autonomy: answer | ask`, default answer.
   - Answer provenance: `decidedBy`, `basis`, `relayed`, `withinAutonomy`, evidence links.
   - `resume` refused while the item's blocking decision is pending: a decision gate on `resume`, which today checks only the blocked role and a restorable previous role (journey 4 step 22 in [journey-sequences.md](journey-sequences.md)).
   - Profile sets: `decisions_read` and every `report` select served on the orchestration profile too, so an orchestrator reads the decision it acts on and the run rollup; `runs_write open` leaves the director profile ([0002](decisions/0002-director-on-orchestrator-tools.md)). Until this lands, director mode uses two connections, as 0002 records.
