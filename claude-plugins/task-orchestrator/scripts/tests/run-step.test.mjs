@@ -1389,16 +1389,16 @@ test('AC5: a ruling-needed Fail with no planner stage reports a decision and wai
 
 test('AC6: an amendment route reports and waits [routed, stop] before the first reviewer assign; stop ends the hit item; a follow-up route to an existing item waits for nothing', () => {
   const sweep = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }]
-  const ex = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep })
+  const ex = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, routeOwner: 'amendment:cccccccc' })
   const wait = waitsOf(ex, /\/routes-wait\.json$/)[0]
   assert.ok(wait, 'the routes wait is emitted')
   assert.deepEqual(wait.accept, ['routed', 'stop'])
-  const report = ex.reports.find((r) => r.event === 'decision' && /routes: docs\/a\.md -> amendment:aaaaaaaa/.test(r.text))
+  const report = ex.reports.find((r) => r.event === 'decision' && /routes: docs\/a\.md -> amendment:cccccccc/.test(r.text))
   assert.ok(report, 'a decision report lists <file> -> <owner>')
   assert.match(report.text, /needs: apply the routes, then answer routed/)
   const firstAssign = ex.all.findIndex((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.seat === 'reviewer'))
   assert.ok(ex.all.indexOf(wait) < firstAssign, 'the wait comes before the first reviewer assign')
-  const stop = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) ? 'stop' : undefined) })
+  const stop = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, routeOwner: 'amendment:cccccccc', waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) ? 'stop' : undefined) })
   assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /route-unowned stopped by ruling/)
   const follow = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, routeOwner: `follow-up:${B}` })
   assert.equal(waitsOf(follow, /routes-wait/).length, 0, 'an existing follow-up item needs no wait')
@@ -1523,4 +1523,101 @@ test('AC14: run_closed ends in a closed report and done with no second close; fo
   assert.ok(decisionTexts(abandoned).some((t) => /needs: close run 8f14e45f by hand/.test(t)))
   assert.equal(abandoned.reports.some((r) => r.event === 'closed'), false)
   assert.equal(existsSync(join(abandoned.runDir, 'tokens')), true)
+})
+
+// =============================================================================================
+// Item 15ea3798: step applies an amendment route itself (scenarios S6-S9 of its frozen test-plan).
+// Oracles: its task-scope Build 6-9 and AC5-AC8 and the test-plan literals, never the code's output.
+// The routed file docs/a.md comes from item aaaaaaaa's sweep; the default routeOwner is amendment:aaaaaaaa.
+// =============================================================================================
+
+const ROUTE_SWEEP = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }]
+const isCarryRouteWrite = (a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => String(o.key || '').startsWith('carry-in-route-'))
+const carryRouteOps = (ex) => ex.all.filter(isCarryRouteWrite).flatMap((a) => opsOf(a).filter((o) => String(o.key || '').startsWith('carry-in-route-')))
+const firstReviewerAssign = (ex) => ex.all.findIndex((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.seat === 'reviewer'))
+const routeSetup = (extra = {}) => ({ reviewItems: ['aaaaaaaa'], headRepo: true, sweepA: ROUTE_SWEEP, ...extra })
+
+test('S6 (AC5): a docs hit routed to amendment:aaaaaaaa, item in review: step upserts carry-in-route-aaaaaaaa, then dispatches planner-a1 and implementer-a1 in order, all before the first reviewer assign; no routes wait and no routes report', () => {
+  const ex = runToDone(routeSetup())
+  const writes = ex.all.filter(isCarryRouteWrite)
+  assert.equal(writes.length, 1, 'one carry-in write')
+  const ops = opsOf(writes[0]).filter((o) => String(o.key || '').startsWith('carry-in-route-'))
+  assert.equal(ops.length, 1)
+  const op = ops[0]
+  assert.equal(op.op, 'upsert')
+  assert.equal(op.key, 'carry-in-route-aaaaaaaa')
+  assert.ok(String(op.itemId).startsWith('aaaaaaaa'), String(op.itemId))
+  assert.equal(op.role, 'queue')
+  assert.equal(op.expectedVersion, 0)
+  assert.ok(op.body.includes('docs/a.md'), op.body)
+  assert.ok(op.body.includes('aaaaaaaa'), op.body)
+  assert.ok(op.body.includes('A1'), op.body)
+  assert.equal((writes[0].atomic ?? (writes[0].args || {}).atomic), true, 'one atomic write')
+  assert.match(norm(writes[0].tokenFile || ''), /\/tokens\/coordinator\.token$/, 'under the run token')
+
+  const planner = dispatches(ex, 'planner-a1:aaaaaaaa')
+  const impl = dispatches(ex, 'implementer-a1:aaaaaaaa')
+  assert.equal(planner.length, 1)
+  assert.equal(impl.length, 1)
+  assert.ok(planner[0].agent.prompt.includes('CARRY-INS'), 'the planner prompt has the CARRY-INS part')
+  assert.ok(planner[0].agent.prompt.includes('carry-in-route-aaaaaaaa'), 'and names the routed key')
+  const at = (a) => ex.all.indexOf(a)
+  const assign = firstReviewerAssign(ex)
+  assert.ok(assign >= 0)
+  assert.ok(at(writes[0]) < at(planner[0]), 'the note is written before the planner dispatch')
+  assert.ok(at(planner[0]) < at(impl[0]), 'planner-a1 before implementer-a1')
+  assert.ok(at(impl[0]) < assign, 'implementer-a1 before the first reviewer assign')
+  assert.equal(waitsOf(ex, /routes-wait/).length, 0, 'no routes wait')
+  assert.equal(ex.reports.some((r) => r.event === 'decision' && /routes:/.test(r.text)), false, 'no routes decision report')
+  assert.equal(dispatches(ex, 'test-author-a').length, 0, 'no test-author-a<n> for a carry-in amendment')
+  assert.ok(ex.doneAction, 'the run still ends in done')
+})
+
+test('S7 (AC6): an owner that is not a run member, a target without a planner stage, and a target not in review each keep the report and the [routed, stop] wait, with no carry-in write and no planner-a dispatch', () => {
+  const noPlannerB = (b) => { const it = b.args.items.find((i) => i.short === 'bbbbbbbb'); it.stages = it.stages.filter((st) => st.seat !== 'planner') }
+  const cases = [
+    ['owner not a member', routeSetup({ routeOwner: 'amendment:cccccccc' }), 'amendment:cccccccc'],
+    ['target without a planner stage', routeSetup({ routeOwner: 'amendment:bbbbbbbb', reviewItems: ['aaaaaaaa', 'bbbbbbbb'], mutatePlan: noPlannerB }), 'amendment:bbbbbbbb'],
+    ['target not in review', { sweepA: ROUTE_SWEEP, headRepo: true }, 'amendment:aaaaaaaa'],
+  ]
+  for (const [label, opts, owner] of cases) {
+    const ex = runToDone(opts)
+    const waits = waitsOf(ex, /\/routes-wait\.json$/)
+    assert.equal(waits.length, 1, `${label}: one routes wait`)
+    assert.deepEqual(waits[0].accept, ['routed', 'stop'], label)
+    assert.ok(ex.reports.some((r) => r.event === 'decision' && r.text.includes(`routes: docs/a.md -> ${owner}`)), `${label}: the decision report lists the route`)
+    assert.equal(carryRouteOps(ex).length, 0, `${label}: no carry-in write`)
+    assert.equal(dispatches(ex, 'planner-a').length, 0, `${label}: no planner-a dispatch`)
+  }
+  // control: a follow-up route to an existing item writes no carry-in note and waits for nothing
+  const follow = runToDone(routeSetup({ routeOwner: `follow-up:${B}` }))
+  assert.equal(waitsOf(follow, /routes-wait/).length, 0)
+  assert.equal(carryRouteOps(follow).length, 0, 'a follow-up route writes no carry-in note')
+})
+
+test('S8 (AC7): a carry-in write answered with a version_conflict element error falls back to the routes wait: no planner-a1, no implementer-a1', () => {
+  const fault = (a) => (isCarryRouteWrite(a) ? partialFailure('version_conflict') : undefined)
+  const ex = runToDone(routeSetup({ fault }))
+  assert.equal(ex.all.filter(isCarryRouteWrite).length, 1, 'the write was attempted once')
+  const waits = waitsOf(ex, /\/routes-wait\.json$/)
+  assert.equal(waits.length, 1, 'the route moved to the human list')
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  assert.ok(ex.reports.some((r) => r.event === 'decision' && /routes: docs\/a\.md -> amendment:aaaaaaaa/.test(r.text)))
+  assert.equal(dispatches(ex, 'planner-a1').length, 0, 'no planner-a1')
+  assert.equal(dispatches(ex, 'implementer-a1').length, 0, 'no implementer-a1')
+})
+
+test('S9 (AC8): after the carry-in amendment A1, a mechanical review Fail dispatches implementer-a2 and then reviewer-a2 with RE-REVIEW A2; implementer-a1 ran once and there is no reviewer-a1', () => {
+  const ex = runToDone(routeSetup({ reviewOutcomes: [FAIL_B1(), PASS_O2()], dispositionLines: GOOD_LINES() }))
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1, 'the carry-in implementer ran once')
+  const fix = dispatches(ex, 'implementer-a2:aaaaaaaa')
+  assert.equal(fix.length, 1, 'the review fix is cycle A2')
+  assert.match(fix[0].agent.prompt, /FIX CYCLE A2/)
+  const re = dispatches(ex, 'reviewer-a2:aaaaaaaa')
+  assert.equal(re.length, 1)
+  assert.ok(re[0].agent.prompt.includes('RE-REVIEW A2'), 'the re-review prompt carries RE-REVIEW A2')
+  assert.equal(dispatches(ex, 'reviewer-a1').length, 0, 'no reviewer-a1')
+  const at = (a) => ex.all.indexOf(a)
+  assert.ok(at(dispatches(ex, 'implementer-a1:aaaaaaaa')[0]) < at(fix[0]) && at(fix[0]) < at(re[0]))
+  assert.equal(decidesOf(ex, 'review-outcome').length, 2, 'the Fail and the re-review verdict')
 })
