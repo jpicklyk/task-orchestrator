@@ -181,6 +181,8 @@ Ask via `AskUserQuestion`:
 - **Customize:** Show each note in a numbered list. Ask what to change (add a note, remove a note, edit description/guidance/skill, toggle required, change lifecycle). Apply changes, show the updated YAML, confirm, then proceed to Write Config (Step 4).
 - **Cancel:** Return to Step 1.
 
+For the bug fix template, also ask who writes the regression test, and explain the trade-off in `example-schemas.md` under "Who writes the regression test": the implementer, test first (the template as shown), or a separate test author (add `needs-test-author` to `default_traits` and define the trait).
+
 ---
 
 ## Step 3 — From-Scratch Path (option 4)

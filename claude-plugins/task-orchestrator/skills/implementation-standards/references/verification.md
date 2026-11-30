@@ -3,6 +3,19 @@
 Verify your own change before calling it done, and say what you ran, what it showed, and what you
 did not run and why.
 
+## A bug fix's regression test
+
+When the regression test for a bug fix is yours to write, write it before the fix:
+
+- Write it from the bug's reproduction, through behaviour the code has today. When the fix needs a
+  new declaration the test calls, add it first as a stub that keeps the current behaviour.
+- Run it against the unfixed code. It must fail on the assertion that states the bug; a compile or
+  setup failure is not that. A test that passes here does not reproduce the bug: fix the test or
+  the diagnosis, never weaken the assertion.
+- Keep the failing test, and any stub, apart from the fix, so the history shows the test first.
+- Fix the code and run the same test again: it must pass, unweakened.
+- Report both runs. When a failing reproduction is impractical, say why instead.
+
 ## What to run
 
 - Build the code, run the tests that cover what changed, and run the project's own lint, format
@@ -38,5 +51,7 @@ did not run and why.
 - For each check, the report names any skipped test or warning its full output showed, or says
   there was none.
 - No test is skipped, deleted or loosened in the diff to make a failure pass.
+- On a bug fix with a test you wrote, the test's commit comes before the fix's, and the report
+  names the failing assertion before the fix and the passing run after it, or why there is none.
 - Any pre-existing or unrelated failure is reported as such with its evidence.
 - Behaviour the tests cannot reach is described as exercised, or as not exercised with the reason.

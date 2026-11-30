@@ -24,26 +24,30 @@ followed.
 1. **Orient and search for what exists.** Before writing anything, search the code for what already
    does the job, by the nouns of what the code does, in shared modules and in the code's
    neighbours. Detail: [reuse and local patterns](references/reuse-and-local-patterns.md).
-2. **Fit local patterns.** Match the naming, layout, error style, logging style, test style and
+2. **On a bug fix, reproduce it in a test first.** When the regression test is yours to write,
+   write it from the bug's reproduction and see it fail against the unfixed code before any
+   production edit, then fix and see it pass. Detail:
+   [verification](references/verification.md).
+3. **Fit local patterns.** Match the naming, layout, error style, logging style, test style and
    dependency choices of the code around the change. Detail:
    [reuse and local patterns](references/reuse-and-local-patterns.md).
-3. **Make the smallest change that meets the requirement.** Change only what the requirement
+4. **Make the smallest change that meets the requirement.** Change only what the requirement
    needs: no unrelated cleanup, no speculative abstraction, no dead code, and no silent departure
    from the agreed design. Detail: [minimal change](references/minimal-change.md).
-4. **Handle errors.** Expected failures are handled or returned with context, programming errors
+5. **Handle errors.** Expected failures are handled or returned with context, programming errors
    fail fast, nothing is swallowed, and each failure is logged once. Detail:
    [error handling](references/error-handling.md).
-5. **Restructure safely.** When the change needs restructuring, pin current behaviour first and
+6. **Restructure safely.** When the change needs restructuring, pin current behaviour first and
    keep mechanical and semantic changes in separate steps. Detail:
    [refactoring](references/refactoring.md).
-6. **Check state and resources.** Make the change safe when calls overlap, repeat or fail half
+7. **Check state and resources.** Make the change safe when calls overlap, repeat or fail half
    way, release every resource on every path, and keep growth bounded. Detail:
    [state and resources](references/state-and-resources.md).
-7. **Update what describes the change.** When the change alters behaviour that a document, a
+8. **Update what describes the change.** When the change alters behaviour that a document, a
    comment or an example describes, update it in the same change, or say in the change's report
    that it was not done and why. Detail: [documentation](references/documentation.md). When the
    change writes, reworks or cuts a document, follow `task-orchestrator:writing-documentation`
    for what the document holds and what it leaves to the code.
-8. **Verify and report.** Verify your own change before calling it done, and say what you ran,
+9. **Verify and report.** Verify your own change before calling it done, and say what you ran,
    what it showed, and what you did not run and why. Detail:
    [verification](references/verification.md).
