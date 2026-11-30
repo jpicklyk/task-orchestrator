@@ -78,6 +78,8 @@ Root cause analysis before code, verification after.
 
 `session-tracking` comes from the `session-tracked` default trait, not an inline base note (same pattern as `feature-implementation` and `feature-task` above).
 
+**Who writes the regression test.** This example gives the test to a separate test author through `needs-test-author`: a blind seat, a `test-plan` before work starts, a `test-manifest` and a `test-independence-audit` at review. That buys tests written apart from the fix, at the cost of a seat and three notes per bug. The lighter choice drops the trait from `default_traits`: the implementer writes the failing test first and then the fix (`task-orchestrator:implementation-standards` step 2), records both runs in `implementation-notes`, and the reviewer checks from the history that the test came first. Keep `needs-test-author` on the bugs where independent tests are worth that cost; give a rule on the implementer seat the must-do when the lighter choice is the default.
+
 ## `container` (manual lifecycle, gate-free)
 
 Schema for root-level category containers (Features, Bugs, Tech Debt). No required notes — containers advance freely. The `manual` lifecycle prevents auto-cascade from terminating containers when children complete.
