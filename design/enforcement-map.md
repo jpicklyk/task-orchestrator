@@ -55,6 +55,8 @@ Paths are relative to `claude-plugins/task-orchestrator/hooks/`.
 | H12 | `config-sync`: a rule file whose key fails the server's grammar is skipped; a lifecycle-free root gets no bundled rules | A push the server refuses; build rules on a root with no seats | `config-sync.mjs` | keep |
 | H13 | `config-sync`: a warning when closure-note guidance asks for file lists or test results | Bloated closure notes | `config-sync.mjs:158-198`, by literal key and phrase | **cut**: the `manage-schemas` audit owns schema review |
 
+**Orchestrator identity.** A hook knows a background orchestrator by its agent type: `agent_type` is `orchestrator`, bare or plugin-qualified (`isOrchestratorAgentType`, `execution-mode.mjs`), the type `launchProfile` dispatches at tiers 2 and 2b. Today only `subagent-start.mjs` reads it: with a project or personal root, such an agent gets the root binding's RULES and SKILLS line and the run helper's path (without a root, nothing), and never the seat phase protocol. It is not a check and refuses nothing. An orchestrator launched as `general-purpose` is invisible to it.
+
 ## Scripts (zone Z2 Plugin mechanics)
 
 Paths are relative to `claude-plugins/task-orchestrator/`.
@@ -70,7 +72,7 @@ Paths are relative to `claude-plugins/task-orchestrator/`.
 | C7 | Reseat FIX CYCLE line tells every base seat to commit | n/a (a misfire: a planner or queue-seat base is told to commit) | `scripts/run-exec-lib.mjs:687` | **narrow**: only when the base seat writes |
 | C8 | Label classes: a label in a reserved class is never a seat | Cost of a non-seat dispatch charged to a seat | `RESERVED_CLASSES` (`scripts/run-exec-lib.mjs:2781`), `scripts/lib/retro-metrics.mjs` | **narrow**: plugin classes plus the run profile's `postRun[].step` names; `coordinator` read as `orchestrator` |
 | C9 | Every review-phase seat is a read-only reviewer; `writes` is the work phase | A reviewer fixing what it reviews | `seatRoleOf` (`hooks/lib/seat-rules.mjs:58`, review branch `:62`), `scripts/run-planner-lib.mjs:874` | **move** to the seat's declared `writes` ([seat-model.md](seat-model.md)) |
-| C10 | Background orchestrator brief: never send note bodies, diffs or tokens, never answer a decision, never ask the user, never a standalone sleep | Content flowing up; deciding while driving; a hung script | `scripts/coordinator-tiers.mjs` (`tier2bPrompt` and its siblings) | keep; gains the RULES line of the orchestrator binding ([0017](decisions/0017-orchestrator-binding.md)) |
+| C10 | Background orchestrator conduct: never send note bodies, diffs or tokens, never answer a decision, never ask the user, never a standalone sleep | Content flowing up; deciding while driving; a hung script | Moved out of the launch brief, which is now one scope line (`scripts/coordinator-tiers.mjs`, `orchestratorPrompt`): the must-dos are `bundled-rules/protocol.orchestrator.md`, which the orchestrator agent follows first, and which leads the RULES line SubagentStart delivers whenever the served rule set includes it ([0017](decisions/0017-orchestrator-binding.md)); the sleep ban is in `agents/orchestrator.md` | done: no script states it now; it is rule text |
 | C11 | Bug reports off unless the maintainer's environment variable is set | Issues filed upstream by users who never agreed | `scripts/lib/bug-report.mjs` | keep |
 
 ## Restrictions that are only prose

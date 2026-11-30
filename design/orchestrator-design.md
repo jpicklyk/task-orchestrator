@@ -1,6 +1,6 @@
 # Orchestrator design: one owner for every part of orchestration
 
-**Status:** Proposed; every decision D1-D9 ruled by the owner on 2026-11-28 (see "Decisions"). It becomes decision record 0020 after the measurement (D7). Item `a2d8f6bd`, deliverable 2. Nothing here is built and no accepted record is changed by it. It describes `28dd84ff3` as **today**, and its evidence is [evidence/orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) (cited as "map A1", "map E9" and so on). Terms follow [GLOSSARY.md](../GLOSSARY.md); the two new names this proposal needs are listed under "Vocabulary" for a decision.
+**Status:** Every decision D1-D9 ruled by the owner on 2026-11-28 (see "Decisions"), and built on main by 2026-11-30: the `step` contract, `protocol.orchestrator` and the orchestrator agent. The parts that are built are described in [run-execution.md](run-execution.md), [seat-model.md](seat-model.md), [seams.md](seams.md) (S45, S76, S77) and [enforcement-map.md](enforcement-map.md); this file keeps the reasons. The decision is recorded in [0020](decisions/0020-one-owner-per-orchestration-concern.md); the measurement planned before it was dropped (D7, amended 2026-11-30). Item `a2d8f6bd`, deliverable 2. [0017](decisions/0017-orchestrator-binding.md) is amended for the delivery to the agent type. It describes `28dd84ff3` as **today**, and its evidence is [evidence/orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) (cited as "map A1", "map E9" and so on). Terms follow [GLOSSARY.md](../GLOSSARY.md); the two new names this proposal needs are listed under "Vocabulary" for a decision.
 
 ## The problem
 
@@ -130,7 +130,7 @@ One owner per concern. "Copies to remove" are the places that state it today and
 | Host loop for a user's session | M7's front door | `SKILL.md` Steps table |
 | Tool list of the background orchestrator | M6 (frontmatter `tools`) | none today (`general-purpose` inherits all) |
 | Identity for hooks | M6's agent type | none today (map B: no hook can tell) |
-| Delivery of the RULES and SKILLS line | M9 SubagentStart for the agent type; SessionStart for a user's session; the plan's `args.orchestratorRules` | S45 (target, not yet delivered anywhere) |
+| Delivery of the RULES and SKILLS line | M9 SubagentStart for the agent type; SessionStart for a user's session; the plan's `args.orchestratorLine` | S45 (built) |
 | Model and effort | M10; the dispatch always names both (guard) | agent frontmatter stays `model: inherit` with no `effort`, as the seat agents do |
 | Description label (`coordinator:<short>`, later `orchestrator:<short>`) | M2's label grammar (S40, S43) | `coordinator-tiers.md:105`, `coordinator-tiers.mjs:79, 128` |
 | Output verbosity inside the orchestrator | M6 body: the final message is the `done` report only | none (no output style reaches a subagent, map I1) |
@@ -192,16 +192,18 @@ sequenceDiagram
 
 ## Token targets
 
-Targets, not results. Deliverable 3 measures them by meter (input, cache write, cache read, output) and by model, and the build goes ahead only where they hold.
+Targets, not results. Deliverable 3 was to measure them by meter (input, cache write, cache read, output) and by model, with the build going ahead only where they held. The measurement was dropped (see "Measurement plan"), so they were never measured.
 
 | Load | Today, upper bound from file sizes | Target |
 |---|---|---|
 | Always-loaded text for a tier-2b orchestrator | about 236 KB (map D1-D5) | the agent body plus the RULES line and the `protocol.orchestrator` text, a few KB |
 | Text per judgement | the whole skill, already loaded | one M7 section per `decide` action, loaded when that action comes up |
-| Model output between tool calls | unbounded narration | minimal: the body asks for no narration and the only final message is the `done` report; an instruction cannot guarantee it, so deliverable 3 measures it |
+| Model output between tool calls | unbounded narration | minimal: the body asks for no narration and the only final message is the `done` report; an instruction cannot guarantee it, so deliverable 3 was to measure it (dropped) |
 | Return to the director | the report block (already small) | unchanged |
 
 ## Measurement plan
+
+**Dropped 2026-11-30 by the user** (D7, amended): the runs took too long and wasted tokens, and the user followed Anthropic's recommendations and built the orchestrator agent directly. The baselines were started on a fixture (R0 and R0b) and stopped. R1-R3 never ran, and no threshold was set. The plan below is kept as the record of what was planned. Nothing in it gates the build any more.
 
 Deliverable 3. It answers one question per part of the build: does the part cost less than today, or at least no more, with the same run outcome? Bounded on purpose: a small fixed scope, one run per configuration, a low cap.
 
@@ -239,7 +241,7 @@ Deliverable 3. It answers one question per part of the build: does the part cost
 
 **D3 precondition.** Before R3, a live check in a Code Mode session: dispatch a custom agent type whose `tools:` list names the Task Orchestrator tools, `Agent`, `SendMessage` and `REPL`, and confirm it starts, sees `REPL` and can call a Task Orchestrator tool from a script. If it cannot, the agent ships with `tools` unrestricted (D3).
 
-**Where the results go.** The `delegation-metadata` provenance line on the fixture's parent for each run, and one short table in this file. Decision record 0020 is written from that table (D7).
+**Where the results go.** The `delegation-metadata` provenance line on the fixture's parent for each run, and one short table in this file. Decision record 0020 is written from that table (D7; superseded: 0020 was written from the built design).
 
 ## Migration
 
@@ -268,7 +270,7 @@ Risks to plan for:
 | D4 | The agent's skills come only from the RULES and SKILLS line; its frontmatter `skills:` stays empty | **Ruled 2026-11-28 by the owner: accepted, empty.** Rejected: preloading run-wave (about 47 KB on every launch, and a binding the project cannot override) |
 | D5 | Tier 2 keeps its resumed planner and post-runner shape | **Ruled 2026-11-28 by the owner: kept.** `step`'s `workflow` action with a director hand-off hides the difference. Reopen when a subagent can call `Workflow`. Rejected: the orchestrator calling `Workflow` (needs host support), dropping tier 2 |
 | D6 | `coordinator-tiers.md` serves the director only | **Ruled 2026-11-28 by the owner: accepted.** The orchestrator's part moves to the placement helper's launch prompt, the agent and `step` |
-| D7 | When the design becomes a decision record (0020) | **Ruled 2026-11-28 by the owner: after the measurement.** Deliverable 3 confirms the token targets first; until then this file holds the rulings |
+| D7 | When the design becomes a decision record (0020) | **Ruled 2026-11-28 by the owner: after the measurement. Amended 2026-11-30 by the user: the measurement is dropped for good, and 0020 is written from the built design.** The runs took too long and wasted tokens, and the user followed Anthropic's recommendations and built the orchestrator agent directly. The token targets stay unmeasured |
 | D8 | `step` takes the executor's capabilities as a declared input, so host-dependent branches are decided in one place | **Ruled 2026-11-28 by the owner: accepted.** Rejected: each executor branching in prose (today's duplication) |
 | D9 | Claude Code must-dos live in `protocol.orchestrator`'s `## claude:` section, and the agent body holds only the tool list, the RULES pointer and the loop | **Ruled 2026-11-28 by the owner: accepted, with D2.** |
 
