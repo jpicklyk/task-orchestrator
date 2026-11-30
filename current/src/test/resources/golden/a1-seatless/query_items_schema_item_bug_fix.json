@@ -108,7 +108,8 @@
             "rank",
             "createTreeExistingDeps",
             "declaredTypes",
-            "orchestratorBinding"
+            "orchestratorBinding",
+            "bindingListAdd"
         ]
     },
     "metadata": {

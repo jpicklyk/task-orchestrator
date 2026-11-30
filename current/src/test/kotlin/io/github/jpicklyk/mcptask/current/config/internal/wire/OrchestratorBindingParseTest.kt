@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.UUID
@@ -329,13 +330,21 @@ class OrchestratorBindingParseTest {
         val properties = def.getValue("properties").jsonObject
         assertEquals(ConfigKeyCatalog.ORCHESTRATOR_BINDING, properties.keys)
 
-        val rules = properties.getValue("rules").jsonObject
+        val rulesProp = properties.getValue("rules").jsonObject
+        val rulesAlternatives = rulesProp.getValue("oneOf").jsonArray
+        assertEquals(2, rulesAlternatives.size, "rules is a list or an { add } object: $rulesProp")
+        val rules = rulesAlternatives[0].jsonObject
+        assertAddForm(rulesAlternatives[1].jsonObject, rules)
         assertEquals("array", rules.getValue("type").jsonPrimitive.content)
         val ruleItems = rules.getValue("items").jsonObject
         assertEquals("string", ruleItems.getValue("type").jsonPrimitive.content)
         assertEquals(RuleService.KEY_PATTERN.pattern, ruleItems.getValue("pattern").jsonPrimitive.content)
 
-        val skills = properties.getValue("skills").jsonObject
+        val skillsProp = properties.getValue("skills").jsonObject
+        val skillsAlternatives = skillsProp.getValue("oneOf").jsonArray
+        assertEquals(2, skillsAlternatives.size, "skills is a list or an { add } object: $skillsProp")
+        val skills = skillsAlternatives[0].jsonObject
+        assertAddForm(skillsAlternatives[1].jsonObject, skills)
         assertEquals("array", skills.getValue("type").jsonPrimitive.content)
         val skillItems = skills.getValue("items").jsonObject
         assertEquals("string", skillItems.getValue("type").jsonPrimitive.content)
@@ -343,6 +352,17 @@ class OrchestratorBindingParseTest {
 
         val refs = countRefs(schema, "#/\$defs/orchestratorBinding")
         assertEquals(2, refs, "exactly the root property and the trait property reference the def")
+    }
+
+    private fun assertAddForm(
+        addForm: JsonObject,
+        list: JsonObject
+    ) {
+        assertEquals("object", addForm.getValue("type").jsonPrimitive.content)
+        assertEquals(JsonPrimitive(false), addForm["additionalProperties"], "the add form is closed")
+        assertEquals(listOf("add"), addForm.getValue("required").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(setOf("add"), addForm.getValue("properties").jsonObject.keys)
+        assertEquals(list, addForm.getValue("properties").jsonObject.getValue("add"), "add holds the same array rule")
     }
 
     private fun countRefs(

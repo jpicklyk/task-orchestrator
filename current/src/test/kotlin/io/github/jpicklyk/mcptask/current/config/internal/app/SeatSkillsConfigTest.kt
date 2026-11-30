@@ -234,12 +234,21 @@ class SeatSkillsConfigTest {
     @Test
     fun `S6 the config JSON schema declares seat skills as an array of non-empty strings without pattern or uniqueness and stays closed`() {
         val entry = seatEntrySchema()
-        val skills =
+        val skillsProp =
             entry
                 .getValue("properties")
                 .jsonObject
                 .getValue("skills")
                 .jsonObject
+        val alternatives = skillsProp.getValue("oneOf").jsonArray
+        assertEquals(2, alternatives.size, "skills is a list or an { add } object: $skillsProp")
+        val skills = alternatives[0].jsonObject
+        val addForm = alternatives[1].jsonObject
+        assertEquals("object", addForm.getValue("type").jsonPrimitive.content)
+        assertEquals(JsonPrimitive(false), addForm["additionalProperties"], "the add form is closed")
+        assertEquals(listOf("add"), addForm.getValue("required").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(setOf("add"), addForm.getValue("properties").jsonObject.keys)
+        assertEquals(skills, addForm.getValue("properties").jsonObject.getValue("add"), "add holds the same array rule")
         assertEquals("array", skills.getValue("type").jsonPrimitive.content)
         val items = skills.getValue("items").jsonObject
         assertEquals("string", items.getValue("type").jsonPrimitive.content)
