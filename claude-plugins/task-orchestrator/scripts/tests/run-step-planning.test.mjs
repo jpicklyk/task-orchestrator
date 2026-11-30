@@ -928,11 +928,11 @@ test('A1 (4): a planned resume of a plan with meta.lateCarryIns asks no late-car
   assert.equal(writes(prev.p).length, 1, 'the planning pass wrote the disposition once')
   assert.ok(JSON.parse(readFileSync(join(prev.folder, 'plan.json'), 'utf8')).meta.lateCarryIns.length >= 1, 'the plan holds a late carry-in')
   const q = resumePlanned(prev, 'B', { decide: () => ({}) })
-  const r = q.drive({ until: (b) => b.some((a) => isUpdate(a, 'launched')) })
+  const r = q.drive({ until: (b) => b.some((a) => isUpdate(a, 'launched') || a.kind === 'decide') })
   assert.equal(r.code, 0, r.stderr + r.stdout)
-  assert.ok(r.out.actions.some((a) => isUpdate(a, 'launched')), 'the resume reached Step 5a')
-  assert.ok(!q.all.some((a) => a.kind === 'decide'), 'no decision of any kind')
+  assert.deepEqual(q.all.filter((a) => a.kind === 'decide').map((a) => a.decideKind), [], 'no decision is asked')
   assert.deepEqual(writes(q), [], 'no disposition write')
+  assert.ok(r.out.actions.some((a) => isUpdate(a, 'launched')), 'the resume went on to Step 5a')
 })
 
 test('A1 (5): a planned resume under entryMode pre-entered reads each item\'s role and starts only the items whose live role is queue', () => {
@@ -968,6 +968,7 @@ test('A1 (6): Method A pre-entered: an item whose start fails is left out of arg
   const r = p.drive({ until: (b) => b.some((a) => a.kind === 'workflow') })
   assert.equal(r.code, 0, r.stderr + r.stdout)
   const wf = r.out.actions.find((a) => a.kind === 'workflow')
+  assert.ok(wf, 'the item that entered is launched; the last batch was: ' + r.out.actions.map((a) => a.kind).join(','))
   assert.deepEqual(wf.args.items.map((it) => it.short), ['aaaaaaaa'], 'the failed item is left out of the launch')
   assert.deepEqual(wf.args.deferred, [{ id: B, reason: 'did not enter work (dependency_unmet)' }])
   assert.deepEqual(assignedSeats(p), ['aaaaaaaa.implementer', 'aaaaaaaa.planner'], 'only the item that entered is assigned')
