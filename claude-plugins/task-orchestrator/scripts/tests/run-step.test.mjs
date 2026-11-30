@@ -1989,3 +1989,108 @@ test('FU-S12: a mechanical Fail whose fixSeat is test-author seats test-author-a
   assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 1)
   assert.equal(dispatches(ex, 'implementer-a1').length, 0)
 })
+
+// =============================================================================================
+// Item c48dcbbb: a route target that step's own fix seat stops falls back to the routes wait (scenarios S1-S4, S9
+// of its frozen `test-plan`). Oracles: its task-scope D1, AC1, AC2, AC5, AC6 and the test-plan literals, never the
+// code's output. BLIND test author: no implementation source was opened by any tool.
+// Setup: items aaaaaaaa and bbbbbbbb are in review; the hit is bbbbbbbb's docs/b.md routed to amendment:aaaaaaaa.
+// =============================================================================================
+
+const STOP_SWEEP_B = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/b.md'] }]
+const isAssignOf = (a, seatRe, short) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.op === 'assign' && seatRe.test(String(o.seat)) && String(o.itemId).startsWith(short))
+// The first assign of a fix seat (planner or implementer) on aaaaaaaa that is sent once `after(ex)` holds answers an element error.
+function stopFault(seatRe, after, code = 'forbidden') {
+  let fired = false
+  return (a, ex) => {
+    if (fired || !isAssignOf(a, seatRe, 'aaaaaaaa') || !after(ex)) return undefined
+    fired = true
+    return partialFailure(code)
+  }
+}
+const routeWritten = (ex) => ex.all.some(isCarryRouteWrite)
+const plannerDispatched = (ex) => dispatches(ex, 'planner-a1:aaaaaaaa').length > 0
+const stopOpts = (fault, extra = {}) => ({
+  reviewItems: ['aaaaaaaa', 'bbbbbbbb'], headRepo: true, sweepB: STOP_SWEEP_B,
+  routes: [{ file: 'docs/b.md', owner: 'amendment:aaaaaaaa' }], fault, ...extra,
+})
+const stateItem = (ex, short) => JSON.stringify(ex.readState().postRun.items[short])
+const reviewerAssignsOf = (ex, short) => ex.all.filter((a) => isAssignOf(a, /^reviewer/, short))
+const stoppedRoutesLines = (ex) => routesLines(ex).filter((l) => l.includes('docs/b.md -> amendment:aaaaaaaa stopped'))
+
+test('S1 (AC1): the planner-a1 assign on the route target answers an element error: one routes report names "amendment:aaaaaaaa stopped", one [routed, stop] wait precedes the first reviewer assign, nothing more goes to aaaaaaaa, and its stop reason stays `assign forbidden`', () => {
+  const ex = runToDone(stopOpts(stopFault(/^planner/, routeWritten)))
+  assert.equal(ex.all.filter((a) => isAssignOf(a, /^planner/, 'aaaaaaaa')).length >= 1, true, 'fixture condition: the planner assign on aaaaaaaa was sent (so the fault was reachable)')
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.equal(stoppedRoutesLines(ex).length, 1, lines.join('|'))
+  const waits = waitsOf(ex, /\/routes-wait\.json$/)
+  assert.equal(waits.length, 1, 'one routes wait')
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  const reviewer = firstReviewerAssign(ex)
+  assert.ok(reviewer >= 0, 'bbbbbbbb reaches review after routed')
+  assert.ok(ex.all.indexOf(waits[0]) < reviewer, 'the wait precedes the first reviewer assign')
+  assert.equal(dispatches(ex, 'planner-a1:aaaaaaaa').length, 0, 'no planner-a1 dispatch')
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 0, 'no implementer-a1 dispatch')
+  assert.match(stateItem(ex, 'aaaaaaaa'), /assign forbidden/)
+})
+
+test('S2 (AC1): the implementer-a1 assign answers an element error after planner-a1 ran: the same routes line and one wait, planner-a1 dispatched once, no implementer-a1 dispatch', () => {
+  const ex = runToDone(stopOpts(stopFault(/^implementer/, plannerDispatched)))
+  assert.equal(stoppedRoutesLines(ex).length, 1, routesLines(ex).join('|'))
+  assert.equal(routesLines(ex).length, 1)
+  const waits = waitsOf(ex, /\/routes-wait\.json$/)
+  assert.equal(waits.length, 1, 'one routes wait')
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  const reviewer = firstReviewerAssign(ex)
+  assert.ok(reviewer >= 0 && ex.all.indexOf(waits[0]) < reviewer, 'the wait precedes the first reviewer assign')
+  assert.equal(dispatches(ex, 'planner-a1:aaaaaaaa').length, 1, 'planner-a1 ran once')
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 0, 'no implementer-a1 dispatch')
+  assert.match(stateItem(ex, 'aaaaaaaa'), /assign forbidden/)
+})
+
+test('S3 (AC2): answering stop stops bbbbbbbb with `route-unowned stopped by ruling` and leaves aaaaaaaa on `assign forbidden`; answering routed gives bbbbbbbb its reviewer assign', () => {
+  const isRoutesWait = (a) => /routes-wait\.json$/.test(norm(a.saveAs))
+  const stop = runToDone(stopOpts(stopFault(/^planner/, routeWritten), { waitText: (a) => (isRoutesWait(a) ? 'stop' : undefined) }))
+  assert.match(stateItem(stop, 'bbbbbbbb'), /route-unowned stopped by ruling/)
+  assert.match(stateItem(stop, 'aaaaaaaa'), /assign forbidden/)
+  assert.equal(stateItem(stop, 'aaaaaaaa').includes('route-unowned stopped by ruling'), false, 'the target keeps its first stop reason')
+  assert.equal(reviewerAssignsOf(stop, 'bbbbbbbb').length, 0, 'a stopped hit item gets no reviewer')
+  const routed = runToDone(stopOpts(stopFault(/^planner/, routeWritten), { waitText: (a) => (isRoutesWait(a) ? 'routed' : undefined) }))
+  assert.ok(reviewerAssignsOf(routed, 'bbbbbbbb').length >= 1, 'routed moves bbbbbbbb on to its reviewer')
+  assert.equal(stateItem(routed, 'bbbbbbbb').includes('route-unowned stopped by ruling'), false)
+  assert.match(stateItem(routed, 'aaaaaaaa'), /assign forbidden/)
+})
+
+test('S4 (AC2): across every step entry the faulted assign and the routes decision report are each sent once; control: with no fault the same routes produce no routes wait', () => {
+  const ex = runToDone(stopOpts(stopFault(/^planner/, routeWritten)))
+  assert.equal(ex.all.filter((a) => isAssignOf(a, /^planner/, 'aaaaaaaa') && a.kind === 'call').length, 1, 'the faulted assign is sent once')
+  assert.equal(ex.reports.filter((r) => r.event === 'decision' && /routes:/.test(r.text)).length, 1, 'one routes decision report')
+  assert.equal(waitsOf(ex, /routes-wait/).length, 1, 'one routes wait')
+  const control = runToDone(stopOpts(undefined))
+  assert.equal(waitsOf(control, /routes-wait/).length, 0, 'control: no routes wait without a stop')
+  assert.equal(dispatches(control, 'planner-a1:aaaaaaaa').length, 1, 'control: the target gets its planner-a1')
+})
+
+// ---- S9 (AC5, AC6): the process text, read from the document files ---------------------------------------------
+
+const RUN_WAVE_REFS = join(PLUGIN_ROOT, 'skills', 'run-wave', 'references')
+const sectionOf = (text, startRe, endRe) => {
+  const from = text.search(startRe)
+  assert.ok(from >= 0, `section start ${startRe}`)
+  const rest = text.slice(from + 1)
+  const to = rest.search(endRe)
+  return to < 0 ? text.slice(from) : text.slice(from, from + 1 + to)
+}
+
+test('S9 (AC5, AC6): post-run.md Step 5 lists the three wait marks, Step 7 says the `report` command prints no `friction:`, and route-unowned.md covers a stopped target', () => {
+  const post = readFileSync(join(RUN_WAVE_REFS, 'post-run.md'), 'utf8')
+  const step5 = sectionOf(post, /^## Step 5 /m, /^## Step 6 /m)
+  for (const mark of ['amendment:<T> stopped', 'not found', 'error <code>']) assert.ok(step5.includes(mark), `Step 5 names ${mark}`)
+  const step7 = sectionOf(post, /^## Step 7 /m, /^## Step 7a /m)
+  const sentences = step7.split(/(?<=[.!?])\s+/)
+  assert.ok(sentences.some((s) => s.includes('`report` command') && s.includes('`friction:`') && /\b(neither|no|not)\b/.test(s)), 'a Step 7 sentence says the `report` command prints no `friction:`')
+  assert.equal(/`report --event closed`[^.]*\bcarries\b[^.]*`friction:`/.test(step7), false, 'Step 7 no longer says the `report --event closed` block carries `friction:`')
+  const unowned = readFileSync(join(RUN_WAVE_REFS, 'methods', 'route-unowned.md'), 'utf8')
+  assert.ok(unowned.includes('stopped'), 'route-unowned.md names a stopped target')
+})
