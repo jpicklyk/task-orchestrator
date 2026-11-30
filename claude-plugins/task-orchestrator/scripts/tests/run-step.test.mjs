@@ -1676,3 +1676,49 @@ test('O1b: two hit items (aaaaaaaa docs/a.md, bbbbbbbb docs/b.md) whose files ro
   assert.equal(waitsOf(ex, /routes-wait/).length, 0, 'no routes wait')
   assert.equal(ex.reports.some((r) => r.event === 'decision' && /routes:/.test(r.text)), false, 'no routes decision report')
 })
+
+// ---- the red-proof decide fires only for orchestrator work (redProofShapesWithoutOrchestrator) ----
+
+const NO_TURN = (b) => { b.args.project.redProofShapesWithoutOrchestrator = ['seat-proved', 'none'] }
+const ORCH_VERIFY = (b) => { b.args.project.verify = [{ name: 'suite', command: 'run suite', seats: ['orchestrator'] }] }
+const both = (...fs) => (b) => fs.forEach((f) => f(b))
+const redProofDecides = (ex) => decidesOf(ex, 'red-proof')
+
+test('red-proof budget: a listed shape (exact or `<entry>: <category>`) with no orchestrator commands asks no red-proof decide; the run still finishes', () => {
+  for (const shape of ['seat-proved', 'none: docs only']) {
+    const ex = runToDone({ shape, mutatePlan: NO_TURN })
+    assert.equal(redProofDecides(ex).length, 0, shape)
+    const v = ex.readState().postRun.verify
+    assert.ok(v.items.every((it) => it.redProof.shape === shape && it.redProof.orchestratorTurn === false), 'the shape stays recorded')
+  }
+})
+
+test('red-proof budget: the same shape with orchestrator verify commands still asks the decide, carrying the shape and commands', () => {
+  const ex = runToDone({ shape: 'seat-proved', mutatePlan: both(NO_TURN, ORCH_VERIFY) })
+  const d = redProofDecides(ex)
+  assert.equal(d.length, 1)
+  assert.deepEqual(d[0].inputs.items.map((i) => i.shape), ['seat-proved', 'seat-proved'])
+  assert.ok(d[0].inputs.items.every((i) => i.commands.length === 1))
+})
+
+test('red-proof budget: an unlisted shape asks the decide, and with no list at all every shape does (unchanged behaviour)', () => {
+  assert.equal(redProofDecides(runToDone({ shape: 'revert the fix', mutatePlan: NO_TURN })).length, 1)
+  assert.equal(redProofDecides(runToDone({ shape: 'seat-proved' })).length, 1)
+})
+
+test('red-proof budget: after a ruling-needed fix cycle a listed shape asks no red-proof-a<n> decide; an unlisted one does', () => {
+  const onFailStop = (b) => { b.meta.review = { ...(b.meta.review || {}), onFail: 'stop' } }
+  const opts = (shape, extra) => fixCycleOpts({
+    shape,
+    mutatePlan: both(onFailStop, ...extra),
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed' }, PASS_O2()],
+    waitText: (a) => (/\/aaaaaaaa\/ruling-0(\.r\d+)?\.json$/.test(norm(a.saveAs)) ? 'ruling-needed' : undefined),
+  })
+  const cycleDecides = (ex) => redProofDecides(ex).filter((a) => /red-proof-a\d+/.test(norm(a.saveAs)))
+  const skipped = runToDone(opts('seat-proved', [NO_TURN]))
+  assert.equal(dispatches(skipped, 'planner-a1:aaaaaaaa').length, 1, 'the ruling cycle ran')
+  assert.equal(cycleDecides(skipped).length, 0)
+  assert.equal(skipped.readState().postRun.items.aaaaaaaa.status === 'stopped', false, 'the item is not stopped')
+  const asked = runToDone(opts('revert the fix', [NO_TURN]))
+  assert.equal(cycleDecides(asked).length, 1)
+})

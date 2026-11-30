@@ -1365,6 +1365,7 @@ export function scanTextEncoding(path, bytes) {
  * 'test-manifest misses plan scenario <id>'; manifest ids absent from the plan are ignored.
  * Optional priorResult (a raw earlier result-v1 or state-v1) supplies the planner output of an item
  * whose plan has no planner-v1 stage, see plannerOutputFor.
+ * Each item's `redProof` is the budget redProofBudget builds.
  */
 export function verify(doc, result, gitFacts, priorResult) {
   const project = (doc.args && doc.args.project) || {}
@@ -1600,14 +1601,34 @@ export function verify(doc, result, gitFacts, priorResult) {
       ok: findings.length === 0,
       findings,
       resolvedRefs,
-      redProof: {
-        shape: (plannerOut && plannerOut.redProofShape) || null,
-        commands: verifyCommands,
-      },
+      redProof: redProofBudget((plannerOut && plannerOut.redProofShape) || null, verifyCommands, project),
+
     }
   })
 
   return { ok: items.every((it) => it.ok), items, warnings, knownRed: Array.isArray(project.knownRed) ? project.knownRed : [] }
+}
+
+/**
+ * redProofBudget(shape, commands, project) -> {shape, commands, orchestratorTurn}. The planner's shape is
+ * kept verbatim. orchestratorTurn says whether the shape names work for the orchestrator: false for no
+ * shape, and false when an entry of project.redProofShapesWithoutOrchestrator equals the trimmed shape or
+ * is followed in it by a colon (`<entry>:<anything>`); true otherwise. The commands are not judged here:
+ * a non-empty list is orchestrator work whatever the shape says.
+ */
+export function redProofBudget(shape, commands, project) {
+  const listed = Array.isArray(project && project.redProofShapesWithoutOrchestrator) ? project.redProofShapesWithoutOrchestrator : []
+  const s = typeof shape === 'string' ? shape.trim() : ''
+  const noTurn = listed.some((e) => typeof e === 'string' && e.trim() !== '' && (s === e.trim() || s.startsWith(`${e.trim()}:`)))
+  return { shape: shape || null, commands, orchestratorTurn: s !== '' && !noTurn }
+}
+
+/** redProofHasWork(redProof) -> true when a red-proof decide has something for the orchestrator to run. */
+export function redProofHasWork(redProof) {
+  if (!redProof) return false
+  if (Array.isArray(redProof.commands) && redProof.commands.length > 0) return true
+  // A verify answer saved before orchestratorTurn existed carries no flag: its shape still counts.
+  return !!redProof.shape && redProof.orchestratorTurn !== false
 }
 
 /**

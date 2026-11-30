@@ -510,6 +510,12 @@ export function validateSnapshot(snap) {
         });
       }
     }
+    if ('redProofShapesWithoutOrchestrator' in snap.profile) {
+      const rs = snap.profile.redProofShapesWithoutOrchestrator;
+      if (!Array.isArray(rs) || !rs.every(isNonEmptyString)) {
+        errors.push('profile.redProofShapesWithoutOrchestrator must be an array of non-empty strings');
+      }
+    }
   }
   // probe is load-bearing for chooseEntry (entry mode) and assembleArgs' capabilities
   // (pluginVersion, phase0Hooks) — a snapshot silently missing it planned pre-entered
@@ -1792,6 +1798,9 @@ export function assembleArgs(snap, planned, opts) {
   if (scratchDirValue) project.scratchDir = scratchDirValue;
   const knownRedLive = liveKnownRed(profile, now).live;
   if (knownRedLive) project.knownRed = knownRedLive.map((e) => ({ ...e }));
+  if (Array.isArray(profile.redProofShapesWithoutOrchestrator)) {
+    project.redProofShapesWithoutOrchestrator = profile.redProofShapesWithoutOrchestrator.map((s) => String(s).trim());
+  }
   if (Array.isArray(profile.appendOnlyFiles)) project.appendOnlyFiles = profile.appendOnlyFiles.map(canonAppendOnly);
 
   const capabilities = { features: snap.features || [], phase0Hooks: !!probe.phase0Hooks };

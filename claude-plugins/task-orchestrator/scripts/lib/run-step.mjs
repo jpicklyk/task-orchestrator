@@ -48,7 +48,7 @@ import { resolve as resolvePath } from 'node:path'
 import {
   STATE_CONTRACT, resolvePlan, findItem, resultFromState, verify, notesAudit, provenance, collectDispatchMeta,
   dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt,
-  reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem,
+  reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem, redProofHasWork,
 } from '../run-exec-lib.mjs'
 import { selectPostRunSteps, resolveDispatch } from '../run-planner-lib.mjs'
 import {
@@ -320,7 +320,7 @@ function gatherItemReads(ctx) {
   return !waiting
 }
 
-/** Step 1: verify (git facts gathered here), then the red-proof judgement where a budget applies. */
+/** Step 1: verify (git facts gathered here), then the red-proof judgement for the items whose budget has orchestrator work. */
 function stage1(ctx) {
   if (!ctx.pr.verify) {
     const out = verify(ctx.doc, ctx.result, gatherGitFacts(ctx.doc, ctx.result, ctx.io), ctx.prior())
@@ -329,8 +329,7 @@ function stage1(ctx) {
       if (it.ok === false) ctx.stop(it.short, `verify: ${(it.findings || [])[0] || 'failed'}`)
     }
   }
-  const budget = (ctx.pr.verify.items || []).filter((it) => ctx.live(it.short) && it.redProof &&
-    (it.redProof.shape || (Array.isArray(it.redProof.commands) && it.redProof.commands.length > 0)))
+  const budget = (ctx.pr.verify.items || []).filter((it) => ctx.live(it.short) && redProofHasWork(it.redProof))
   if (budget.length === 0) return true
   const inputs = {
     baseSha: ctx.plan.baseSha,
@@ -1020,11 +1019,15 @@ function reviewItem(ctx, item, reviewWave) {
       }
       for (const b of bases) if (!fixSeat(ctx, item, b, n, 'review', undefined)) return it.status === 'stopped'
       const v = (ctx.pr.verify.items || []).find((x) => x.short === s) || {}
-      const rp = ctx.decide(`${s}/red-proof-a${n}`, 'red-proof', { baseSha: ctx.plan.baseSha, items: [{ short: s, worktree: item.worktree, shape: (v.redProof && v.redProof.shape) || null, commands: [] }] })
-      if (rp === PENDING) return false
-      if (rp === BAD || !rp.items[0].ok) {
-        ctx.stop(s, `red-proof A${n} failed`)
-        return true
+      // A shape the project lists as needing no orchestrator turn asks for no re-proof after the cycle.
+      const noTurn = !!(v.redProof && v.redProof.shape && v.redProof.orchestratorTurn === false)
+      if (!noTurn) {
+        const rp = ctx.decide(`${s}/red-proof-a${n}`, 'red-proof', { baseSha: ctx.plan.baseSha, items: [{ short: s, worktree: item.worktree, shape: (v.redProof && v.redProof.shape) || null, commands: [] }] })
+        if (rp === PENDING) return false
+        if (rp === BAD || !rp.items[0].ok) {
+          ctx.stop(s, `red-proof A${n} failed`)
+          return true
+        }
       }
     }
   }

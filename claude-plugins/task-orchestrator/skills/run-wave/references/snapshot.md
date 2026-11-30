@@ -59,6 +59,9 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
 - `profile.knownRed` — optional array of `{test, reason, expires?, tracking?}` (`expires` as `YYYY-MM-DD`, or
   `tracking`, required). `plan` copies live entries into `args.project.knownRed` and drops one whose
   `expires` is before the plan date with a warning `knownRed <test> expired <date>`.
+- `profile.redProofShapesWithoutOrchestrator` - optional array of non-empty strings: the red-proof shapes that
+  leave the orchestrator nothing to run. `plan` copies it, trimmed, to `args.project.redProofShapesWithoutOrchestrator`;
+  `verify` matches each item's shape against it (`methods/red-proof.md`).
 - `profile.postRun` - optional array of `{step, when, rule, command?, appliesTo?}`: the project's declared
   post-run and post-merge steps. `step` and `rule` are rule keys (lowercase letters, digits, dot, underscore,
   hyphen; start alphanumeric; 1-100 characters), `when` is `post-run` or `post-merge`, `command` a non-empty
@@ -120,6 +123,8 @@ Structural checks beyond the ones already documented in the helper's own doc com
   absolute, contains a `..` segment, is empty (`.`, `./`), or has only `*`/`**` segments.
 - `profile.verify[<i>].appliesTo must be an array of repo-relative patterns` - the key is present but is
   empty, not an array of non-empty strings, or holds an absolute, drive-letter or `..` pattern.
+- `profile.redProofShapesWithoutOrchestrator must be an array of non-empty strings` - present and not an array, or
+  an entry that is not a non-empty string.
 - `profile.postRun must be an array` - present and not an array (including `null`).
 - `profile.postRun[<i>] must have step, when (post-run or post-merge) and rule` - the entry is not an object,
   or `step` or `rule` is absent or not a rule key, or `when` is absent or not in the enum.
