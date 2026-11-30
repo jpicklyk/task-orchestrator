@@ -1852,6 +1852,9 @@ test('[08c8b0eb] S17 (probe): with no other run the hand snapshot has no otherRu
 // A bound Method B run in phase notified with its result.json, so the real `step` helper has a run folder to read.
 function r12Setup() {
   const b = boundSetup();
+  // no seat stage owns session-tracking, so the orchestrator writes it and step asks for its closure lines
+  for (const it of b.plan.args.items) for (const stg of it.stages) stg.notes = stg.notes.filter((k) => k !== 'session-tracking');
+  writeFileSync(b.runDir + '/plan.json', JSON.stringify(b.plan));
   const st = JSON.parse(readFileSync(b.runDir + '/state.json', 'utf8'));
   st.phase = 'notified';
   writeFileSync(b.runDir + '/state.json', JSON.stringify(st));
@@ -1863,7 +1866,7 @@ function r12Setup() {
     if (a.select === 'seats') return env({ seats: [] });
     if (a.select === 'get' && a.runId) return env({ status: 'open', openedAt: '2026-09-28T12:00:00Z' });
     if (a.select === 'list') return env({ items: [] });
-    if (a.select === 'schema') return env({ notes: [], seats: [] });
+    if (a.select === 'schema') return env({ notes: [{ key: 'session-tracking', role: 'work' }], seats: [] });
     if (a.ops) return env({ results: a.ops.map(() => ({ ok: true })) });
     return env({ key: a.key, body: '', version: 1 });
   };
@@ -1876,8 +1879,13 @@ test('[ffb4fb7d] CM12a: R12 on a notified run runs the real step helper and stop
   const out = await run(12, { runDir: s.runDir, scratch: s.scratch, tools: s.tools, sendMessage: s.sendMessage });
   const text = JSON.stringify(out);
   assert.ok(!text.includes('COORD'), 'the return holds the run token: ' + text);
-  assert.ok(out && (out.done === true || (out.stop && ['decide', 'wait'].includes(out.stop.kind)) || (out.pending && out.pending.length > 0)), 'R12 returned ' + text);
-  if (out.stop) assert.ok(out.stop.saveAs.startsWith(s.runDir + '/step/') || out.stop.saveAs.startsWith(s.runDir + '/'), text);
+  // the fixture declares session-tracking and no red-proof budget, so the first stop is the closure-lines judgement (closure-lines.md)
+  assert.ok(out.stop && out.stop.kind === 'decide' && out.stop.decideKind === 'closure-lines', 'R12 returned ' + text);
+  assert.equal(out.done, false);
+  assert.deepEqual(out.pending, []);
+  assert.ok(out.stop.saveAs.startsWith(s.runDir + '/step/'), text);
+  const lastBatch = JSON.parse(readFileSync(s.runDir + '/step-batch.json', 'utf8'));
+  assert.equal(out.stop.id, lastBatch[lastBatch.length - 1].id, text);
   const ex = JSON.parse(readFileSync(s.runDir + '/executor.json', 'utf8'));
   assert.deepEqual(ex, { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'main', skills: [] });
   assert.ok(s.calls.length > 0, 'no server call was carried out');
@@ -1918,6 +1926,120 @@ test('[ffb4fb7d] CM12b: a tokenOut answer lands in its token file and the saved 
   assert.deepEqual(results, [{ id: '1.0', ok: true }, { id: '1.1', ok: true }]);
   assert.deepEqual(again, { done: true });
   assert.deepEqual(JSON.parse(readFileSync(s.runDir + '/step-batch.json', 'utf8')), []);
+});
+
+// R12 with a stubbed `step`: call n answers batches[n] (a list of actions) and later calls answer done; every step command is kept.
+function stepStub(s, batches) {
+  const cmds = [];
+  const real = (command) => shell(command, { cwd: s.scratch, home: s.scratch });
+  const out = (actions) => JSON.stringify({ contract: 'run-wave/step-v1', actions });
+  const shellFn = (command) => {
+    if (!/ step /.test(command)) return real(command);
+    const n = cmds.length;
+    cmds.push(command);
+    const text = out(n < batches.length ? batches[n] : [{ id: '9.0', kind: 'done', report: 'closed' }]);
+    const p = { nothrow() { return p; }, then: (res) => res({ stdout: text, stderr: '', exitCode: 0 }) };
+    return p;
+  };
+  return { cmds, shellFn };
+}
+const answersSubst = (answers) => ({ 'const ANSWERS = {};': 'const ANSWERS = ' + JSON.stringify(answers) + ';' });
+
+test('[14ce0792] CM12c: R12 rewrites executor.json on every run and sends --prior-result and the coordinator label', async () => {
+  const s = boundSetup();
+  writeFileSync(s.runDir + '/executor.json', JSON.stringify({ contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'stale', skills: [] }));
+  const stub = stepStub(s, []);
+  const subst = { 'const COORDINATOR_LABEL = null;': "const COORDINATOR_LABEL = 'coordinator:abcd1234';", 'const PRIOR_RESULT = null;': "const PRIOR_RESULT = '/p/result.json';" };
+  const out = await run(12, { runDir: s.runDir, scratch: s.scratch, tools: {}, shellFn: stub.shellFn, subst });
+  assert.deepEqual(out, { done: true });
+  assert.ok(stub.cmds.length >= 1);
+  for (const c of stub.cmds) assert.ok(c.includes('--prior-result') && c.includes('/p/result.json'), c);
+  assert.deepEqual(JSON.parse(readFileSync(s.runDir + '/executor.json', 'utf8')), { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'main', skills: [], coordinatorLabel: 'coordinator:abcd1234' });
+});
+
+test('[14ce0792] CM12d: with REPORT_TO null R12 sends no message, returns the report text in reports and reports to user', async () => {
+  const s = boundSetup();
+  const stepDir = s.runDir + '/step';
+  const batch = [
+    { id: '1.0', kind: 'report', to: 'user', text: 'BLOCK', event: 'decision', saveAs: stepDir + '/report.json' },
+    { id: '1.1', kind: 'wait', for: 'message', accept: ['resolved', 'hold'], reason: 'R', saveAs: stepDir + '/wait.json' },
+  ];
+  const stub = stepStub(s, [batch]);
+  const sent = [];
+  const opts = { runDir: s.runDir, scratch: s.scratch, tools: {}, shellFn: stub.shellFn, sendMessage: async (m) => { sent.push(m); return {}; } };
+  const subst = { "let REPORT_TO = 'main';": 'let REPORT_TO = null;' };
+  const out = await run(12, { ...opts, subst });
+  assert.deepEqual(sent, []);
+  assert.equal(JSON.parse(readFileSync(s.runDir + '/executor.json', 'utf8')).reportTo, 'user');
+  assert.deepEqual(JSON.parse(readFileSync(stepDir + '/report.json', 'utf8')), { ok: true, sent: false });
+  assert.deepEqual(out, { pending: [], done: false, reports: ['BLOCK'], stop: { kind: 'wait', id: '1.1', saveAs: stepDir + '/wait.json', for: 'message', accept: ['resolved', 'hold'], reason: 'R' } });
+  const again = await run(12, { ...opts, subst: { ...subst, ...answersSubst({ '1.1': { text: 'resolved' } }) } });
+  assert.deepEqual(JSON.parse(readFileSync(stepDir + '/wait.json', 'utf8')), { text: 'resolved' });
+  assert.deepEqual(JSON.parse(readFileSync(s.runDir + '/step-results-1.0.json', 'utf8')), [{ id: '1.0', ok: true }, { id: '1.1', ok: true }]);
+  assert.deepEqual(again, { done: true });
+  assert.deepEqual(sent, []);
+});
+
+test('[14ce0792] CM12e: R12 saves a failed call as ok false with its code, a git answer as {status, stdout}, and refuses a director-profile call', async () => {
+  const s = boundSetup();
+  const stepDir = s.runDir + '/step';
+  const failing = { id: '1.0', kind: 'call', tool: 'runs_write', ops: [{ op: 'close' }], saveAs: stepDir + '/call.json' };
+  const batch = [
+    failing,
+    { id: '1.1', kind: 'git', argv: ['--version'], saveAs: stepDir + '/git.json' },
+    { id: '1.2', kind: 'call', tool: 'runs_write', profile: 'director', ops: [], saveAs: stepDir + '/director.json' },
+    { id: '1.3', kind: 'decide', decideKind: 'red-proof', inputs: {}, method: '/m/x.md', outputSchema: {}, saveAs: stepDir + '/decide.json' },
+  ];
+  const tools = { [ikey('runs_write')]: async () => { throw thrown('forbidden'); } };
+  const out = await run(12, { runDir: s.runDir, scratch: s.scratch, tools, shellFn: stepStub(s, [batch]).shellFn });
+  const call = JSON.parse(readFileSync(stepDir + '/call.json', 'utf8'));
+  assert.equal(call.ok, false);
+  assert.equal(call.error.code, 'forbidden');
+  const git = JSON.parse(readFileSync(stepDir + '/git.json', 'utf8'));
+  assert.ok(Number.isInteger(git.status) && git.status === 0, JSON.stringify(git));
+  assert.equal(typeof git.stdout, 'string');
+  assert.ok(!('exitCode' in git) && !('ok' in git), JSON.stringify(git));
+  assert.deepEqual(out, { failed: true, step: 'step', code: 'unsupported_action', kind: 'call', id: '1.2' });
+  // a batch with the failing call and a decide: the decide's answer arrives through ANSWERS and the failure is recorded in the results
+  const t = boundSetup();
+  const tDir = t.runDir + '/step';
+  const pair = [{ ...failing, saveAs: tDir + '/call.json' }, { id: '1.1', kind: 'decide', decideKind: 'red-proof', inputs: {}, method: '/m/x.md', outputSchema: {}, saveAs: tDir + '/decide.json' }];
+  const stub = stepStub(t, [pair]);
+  const first = await run(12, { runDir: t.runDir, scratch: t.scratch, tools, shellFn: stub.shellFn });
+  assert.equal(first.stop.id, '1.1');
+  await run(12, { runDir: t.runDir, scratch: t.scratch, tools, shellFn: stub.shellFn, subst: answersSubst({ '1.1': { items: [] } }) });
+  const results = JSON.parse(readFileSync(t.runDir + '/step-results-1.0.json', 'utf8'));
+  assert.equal(results.length, 2);
+  assert.equal(results[0].id, '1.0');
+  assert.equal(results[0].ok, false);
+  assert.equal(results[0].error.code, 'forbidden');
+  assert.deepEqual(results[1], { id: '1.1', ok: true });
+});
+
+test('[14ce0792] CM12f: a started dispatch stays pending and is answered only after its notification', async () => {
+  const s = boundSetup();
+  const stepDir = s.runDir + '/step';
+  const agentArg = { subagent_type: 'x', description: 'reviewer:abcd1234', prompt: 'P' };
+  const batch = [{ id: '1.0', kind: 'dispatch', agent: agentArg, saveAs: stepDir + '/d.json' }];
+  const stub = stepStub(s, [batch]);
+  const started = [];
+  const opts = { runDir: s.runDir, scratch: s.scratch, tools: {}, shellFn: stub.shellFn, agent: async (a) => { started.push(a); return { agentId: 'ag' }; } };
+  const out = await run(12, opts);
+  assert.deepEqual(started, [agentArg]);
+  assert.deepEqual(out, { pending: ['1.0'], done: false });
+  assert.ok(!existsSync(stepDir + '/d.json'), 'the dispatch was saved before its notification');
+  assert.equal(stub.cmds.length, 1);
+  const waiting = await run(12, opts);
+  assert.deepEqual(waiting, { pending: ['1.0'], done: false });
+  assert.equal(stub.cmds.length, 1, 'step was asked again with the dispatch unanswered');
+  assert.equal(started.length, 1, 'the dispatch was started again');
+  const answered = await run(12, { ...opts, subst: answersSubst({ '1.0': { ok: true, text: 't', agentId: 'ag' } }) });
+  assert.deepEqual(answered, { done: true });
+  assert.deepEqual(JSON.parse(readFileSync(stepDir + '/d.json', 'utf8')), { ok: true, text: 't', agentId: 'ag' });
+  assert.equal(stub.cmds.length, 2);
+  assert.ok(stub.cmds[1].includes('--result'), stub.cmds[1]);
+  assert.deepEqual(JSON.parse(readFileSync(s.runDir + '/step-results-1.0.json', 'utf8')), [{ id: '1.0', ok: true }]);
+  assert.equal(started.length, 1);
 });
 
 // PL8b: R1 copies the served orchestrator member of each schema answer into schemas[<id>].orchestrator.

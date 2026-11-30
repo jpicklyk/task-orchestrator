@@ -166,7 +166,7 @@ In code: `extensions.claude-code.steering`; the old key `extensions.claude-code.
 
 ### Step action
 
-The one next thing the run helper's `step` subcommand tells an executor to do: a server call, a git command, a helper run, a report, a dispatch, a Workflow launch, a wait for a message, or a judgement named by its method file. The executor carries it out, saves the answer at the action's `saveAs` and asks `step` again.
+The one next thing the run helper's `step` subcommand tells an executor to do: a server call, a git command, a helper run, a report, a dispatch, a Workflow launch, a wait for a message or a notification, a judgement named by its method file, or `done`, the end of the sequence. The executor carries it out, saves the answer at the action's `saveAs` and asks `step` again.
 
 Distinct from: a seat's envelope, which is a result a seat returns, not an instruction.
 In code: contract `run-wave/step-v1`, `STEP_CONTRACT` in `scripts/lib/run-step.mjs`.

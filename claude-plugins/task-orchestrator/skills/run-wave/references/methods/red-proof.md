@@ -1,6 +1,6 @@
 # red-proof
 
-`step` asks for this judgement (a `decide` action with `decideKind` `red-proof`) after verify, once per run, when an item's `verify` budget names red-proofs (`items[].redProof.shape` or `commands`), and again for an item after a ruling-needed fix cycle. `inputs` holds `baseSha`, `knownRed` and `items`, one `{short, worktree, shape, commands}` row per item.
+`step` asks for this judgement (a `decide` action with `decideKind` `red-proof`) after verify, once per run, when an item's `verify` budget names red-proofs (`items[].redProof.shape` or `commands`), and again for an item after a ruling-needed fix cycle. `inputs` holds `baseSha` and `items`, one `{short, worktree, shape, commands}` row per item, plus `knownRed` on the ask after verify; the ask after a fix cycle has no `knownRed` and empty `commands`.
 
 ## Red-proofs themselves are run by you, the orchestrator
 
