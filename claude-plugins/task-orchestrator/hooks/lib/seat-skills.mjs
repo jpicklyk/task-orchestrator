@@ -77,6 +77,10 @@ export function resolveSeatSkills(input) {
   if (defaults !== undefined) opts.defaults = defaults;
   const skills = seatSkillsFor(declared, seat, opts);
   const mode = opts.supported ? bindingListEntries(declared, [], opts.addSupported).mode : 'default';
-  const source = mode === 'declared' ? 'declared' : mode === 'added' ? 'added' : skills.length ? 'default' : 'none';
+  // An add form on a seat with no plugin default list is the schema's list alone: no default contributes.
+  const table = defaults === undefined ? loadSeatSkillDefaults() : defaults;
+  const hasDefaults = !!table && Array.isArray(table[seat]) && table[seat].length > 0;
+  const source =
+    mode === 'declared' || (mode === 'added' && !hasDefaults) ? 'declared' : mode === 'added' ? 'added' : skills.length ? 'default' : 'none';
   return { seat, skills, source };
 }
