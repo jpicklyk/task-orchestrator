@@ -27,10 +27,7 @@ not what was intended.
 - Label every scenario **EXISTING-SURFACE** (every declaration it touches predates the fix; a
   plain revert of the fix yields real behavioral red) or **NEW-SURFACE** (the scenario binds to a
   declaration the fix introduces; a plain revert produces only a compile failure, which proves
-  nothing about behavior). Where the item's red-proof budget (section 5) covers a NEW-SURFACE
-  scenario, it carries a narrowest-revert recipe (typically: keep the new type or parameter,
-  revert only its call sites) or, where no such revert can work, an explicit substitute
-  verification named in the plan, not improvised later.
+  nothing about behavior).
 - The plan seat assigns these labels, not the test author -- the author is blind to the
   implementation by design and cannot tell which surfaces are new.
 
@@ -73,67 +70,20 @@ author to read narrowly (no reading tool has a declarations-only mode).
   commit nothing, delete any draft written after it, and disclose exactly what was read -- in the
   return report and in the manifest.
 
-## 5. Red-first and the red-proof budget
+## 5. Red-proofs and who runs gradle
 
-This section is the single statement of the red-proof policy; other docs point here. A red-proof
-is a mutation or revert run against the item's own tests to confirm they can fail. It is a
-targeted spend, not a per-scenario mandate, and it runs at two different times: the proofs that
-establish a fix (points 1 and 6) run per item before merge; the budget mutations that audit test
-quality (points 2 and 3) run after merge (point 10).
+A test-author seat runs no red-proof: mutation budgets and revert runs are not part of this
+project's process. A bug fix is test-driven by its implementer (rule `red-first`); a bug-fix item
+carries no test-author seat by default.
 
-1. **Bug fix: always, per item, before merge.** Revert the fix and confirm the regression test
-   fails before the fix and passes after. One run, scoped to that test class. Write the test from
-   the `diagnosis` reproduction and observe it red against the pre-fix code; never assume a
-   reproduction description implies a failing assertion. A waiver needs a stated reason (a
-   failing reproduction is impractical).
-2. **New behaviour in guards, gates, transitions, classification, boundaries, or security
-   predicates: a capped budget of about 5 mutations per item** (a cap, not a target): one per
-   distinct decision point, at most one per line, only on changed lines the new tests reach.
-   Preferred operators: drop one of several parallel enforcement paths, flip or shift a boundary
-   comparison, invert a predicate, remove a guard, give a source-scan guard an alternate
-   spelling. The budget is per item; the mutations run under point 10, batched per wave.
-3. **Concurrency or atomicity items:** the same budget, aimed at a fault injected at each write
-   inside the unit and at the lock or ordering seam.
-4. **Escalate on evidence.** If a budget mutation exposes a real gap, expand to the rest of that
-   item's scenarios. A clean budget stops there.
-5. **Skip:** test-only items (tests for already-correct behaviour), pure refactors and package
-   moves (the existing suite staying green is the check), migrations (the upgrade harness is the
-   check), and glue, config, wiring, logging or docs.
-6. **Coupled authorship exception, per item, before merge.** When test authorship is not
-   independent (the same agent wrote code and tests, or the author read the implementation),
-   every scenario asserting new behaviour gets a red check.
-7. **A surviving mutation is triage, not an automatic failure.** Classify it as weak test,
-   equivalent mutant, unreachable, or covered at another seam (name the test) before demanding a
-   new test. A real gap found by a post-merge red-proof does not reopen the merged item: it becomes a
-   carry-in note on the next item touching that seam, or one test-only follow-up item per wave.
-   Each survivor is classified on `red-proof-results`.
-8. **Reviewers read the recorded results; they do not re-run them**, except to verify a specific
-   result they doubt, and then scoped to the test classes in question, never as the whole suite.
-9. **Record per item:** proofs run, gaps found, equivalents, and approximate minutes — pre-merge
-   results on the item, post-merge results on the wave parent's `red-proof-results` note (an ad hoc note: no schema declares it and no gate reads it).
-10. **Budget mutations run post-merge, scoped.** After the PR that holds the work merges (a single
-    item is its own wave parent), the orchestrator batches every item's budget in ONE scratch worktree
-    at the merged SHA, one mutation present at a time, and runs each only against the test
-    classes the item's `test-manifest` maps to that scenario (`--tests`); one whole-suite run,
-    incremental, only for a survivor, to tell "covered at another seam" from a real gap. Never
-    `--rerun-tasks`. The stage never gates a merge and runs in the background.
-11. **Who runs gradle.** The whole suite belongs to the orchestrator, once per wave. A seat
-    verifies at the scope of what it wrote: the pinned compile self-check, and a scoped run of
-    its own test classes to see them red then green. A seat never runs `:current:test`,
-    `:current:ktlintCheck` or `--rerun-tasks`; the lock helper refuses them. A `VERIFY` line in
-    `test-manifest` therefore cites the scoped classes and their result, never a suite count.
-
-The plan seat's `red-proof-shape` field carries the item's budget: the bug-fix revert, up to about
-5 decision-point mutations, or `skip: <category>`; the section 2 labels choose the recipe. The test
-author lists at most the budget's recipes and observes red itself only where it is safe (below).
-
-In a worktree shared with other seats, never run `git stash`, `git checkout -- <path>`,
-`git restore`, `git reset`, or any other tree-wide write: they discard or hide another seat's
-uncommitted edits. The revert that observes red runs only in a scratch copy -- `git worktree add
---detach <unique-tmp> <commit>` or a unique throwaway directory -- with the authored test files
-copied in, and the scratch copy is removed afterwards (`git worktree remove --force <unique-tmp>`).
-Record the scratch path and the commit it was made from in `test-manifest`. If no scratch copy is
-possible, do not revert at all: record `red evidence: orchestrator-run` with the recipe.
+1. **Who runs gradle.** The whole suite belongs to the orchestrator, once per wave. A seat
+   verifies at the scope of what it wrote: the pinned compile self-check, and a scoped run of
+   its own test classes. A seat never runs `:current:test`, `:current:ktlintCheck` or
+   `--rerun-tasks`; the lock helper refuses them. A `VERIFY` line in `test-manifest` therefore
+   cites the scoped classes and their result, never a suite count.
+2. **In a worktree shared with other seats**, never run `git stash`, `git checkout -- <path>`,
+   `git restore`, `git reset`, or any other tree-wide write: they discard or hide another seat's
+   uncommitted edits.
 
 ## 6. Adversarial probes
 
@@ -191,8 +141,7 @@ Record, per item: the seat and principal that own the note (the authoring identi
 range test authorship spans; a scenario-id-to-test mapping (covered, naming the test, or
 not-covered with a reason); every probe attempted and its result; `platform-bound probes: <none | list>`; every forbidden-construct
 instance present, each with a justification (an empty declaration is itself a checked claim); the
-domain invariant each fixture satisfies by construction; the red-proof shape actually obtained for
-each scenario the item's budget covers (section 5); the arbitration record for every ambiguity raised; and any
+domain invariant each fixture satisfies by construction; the arbitration record for every ambiguity raised; and any
 implementer-made change to a test file after the author's commits, with what changed and why. An
 omitted field reads as "not done," not as "not applicable" -- use an explicit not-applicable marker
 with a reason for genuinely inapplicable fields.

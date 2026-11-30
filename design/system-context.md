@@ -47,7 +47,7 @@ flowchart TB
   RunProf -.->|read by the planner, contract only in code| Mech
   Server -.->|run token presented as a seat in refusals| Orch
   Mech -.->|reads dogfood note keys, seat names, recomputes note owners| ProjCfg
-  Mech -.->|implements live-checks and red-proof policy| ProjRules
+  Mech -.->|implements live-checks policy| ProjRules
   Mech -.->|approval sets the pipeline in motion| ProjCfg
   Mech -.->|orchestrator conduct as core-hook prose| Orch
   Mech -.->|dispatch: protocol by derived role, transitions unlisted| Seats

@@ -54,16 +54,15 @@ Advance: `advance` `transition` with `trigger: "start"`.
 
 ## Step 4 — Work Phase: Implementation
 
-Who runs gradle, and when: rule `test-author` section 5 points 10-11; the table keeps this repo's mechanics.
+Who runs gradle, and when: rule `test-author` section 5 point 1; the table keeps this repo's mechanics.
 
 | Check | When | Who |
 |---|---|---|
 | Pinned self-check (compile only, `run-profile.json` `compile-self-check`), once before committing | every writer seat | seat, through the helper |
 | Own test classes, red then green (`-TestFiles`) | while writing them | test author |
-| Changed packages' test classes (`-TestFiles`), at most once | before committing | implementer |
+| Changed packages' test classes (`-TestFiles`), at most once (a bug fix adds its red-first runs) | before committing | implementer |
 | Orchestrator `verify` entries (front door "Verification command") | once, after the last writer commits, before the reviewer | orchestrator |
-| Bug-fix revert, coupled-authorship red checks | before merge | orchestrator |
-| Budget mutations | after merge (front door "After merge") | orchestrator |
+| Bug-fix regression test, red then green (rule `red-first`) | before the fix, then after it | implementer |
 | Reviewer | reads the recorded `Verified:` line; runs nothing | - |
 
 Use `items_read` `schema` (`itemId`) with `fields: ["guidance"]` for the work-phase notes. Follow
@@ -85,8 +84,9 @@ Agent(
   Working directory: <absolute path of the checkout>
   Branch (already checked out): <branch-name>
   Scope (modify ONLY these files): <explicit list>
-  Do NOT create or modify any file under src/test/**. If your change surfaces a needed test
-  update, report it in your return; never edit the test yourself.
+  Do NOT create or modify any file under src/test/**, except, on a bug fix, the one existing
+  test file named for the regression test (rule red-first). If your change surfaces any other
+  needed test update, report it in your return; never edit the test yourself.
 
   Before committing, run exactly: <the pasted verify command(s)>
   Read the final EXIT=<n> line. EXIT=0: commit. Otherwise fix your files and re-run, at most
@@ -292,7 +292,6 @@ from. Automatically retrying hides these signals.
    ```
    An item with children: run front door "After merge" (post-merge live acceptance) before this
    advance.
-5. Front door "After merge" (red-proofs, with the item as the wave parent), then
-   "Retrospective".
+5. Front door "Retrospective".
 
 Report the PR URL and a summary.
