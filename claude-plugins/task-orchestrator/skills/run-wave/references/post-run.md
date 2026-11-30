@@ -319,7 +319,7 @@ held items stay in work and are not advanced, and the Step 7 closed report's nee
 
 **Route every unowned docs hit.** Method: `methods/route-unowned.md`.
 
-`step` applies an `amendment:<T>` route itself when T is a plan item in review with a planner stage and an implementer stage: it writes one carry-in note `carry-in-route-<hit>` per hit item on T (created, never overwritten; the body names the files and amendment A<n>), then reseats `planner-a<n>` with `--carry-in` for those keys and `implementer-a<n>`, before any reviewer. T's review cycles number after A<n>. An `amendment:` owner `step` cannot apply (T not a run member, not in review, or without a planner or implementer stage, or the note write failed) or a missing `follow-up:` item makes `step` send one `decision` report with a `routes:` line (`<file> -> <owner>`) listing only those routes and wait for `routed` or `stop` before any reviewer: apply them, then answer `routed`; `stop` stops the hit items of those files.
+`step` applies an `amendment:<T>` route itself when T is a plan item in review with a planner stage and an implementer stage: it writes one carry-in note `carry-in-route-<hit>` per hit item on T (created, never overwritten; the body names the files and amendment A<n>), then reseats `planner-a<n>` with `--carry-in` for those keys and `implementer-a<n>`, before any reviewer. T's review cycles number after A<n>. An `amendment:` owner `step` cannot apply (T not a run member, not in review, or without a planner or implementer stage, or the note write failed; owner `amendment:<T>`), one whose target stopped while `step` applied it (owner `amendment:<T> stopped`), a `follow-up:` item that does not exist (`follow-up:<id8> not found`) or cannot be read (`follow-up:<id8> error <code>`) makes `step` send one `decision` report with a `routes:` line (`<file> -> <owner>`) listing only those routes and wait for `routed` or `stop` before any reviewer: apply them, then answer `routed`; `stop` stops the hit items of those files.
 
 **Under `meta.review.mode` `handoff`.** Method: `methods/project-step.md`.
 
@@ -480,7 +480,7 @@ replacement. Only `review` and `test` on an implementer or test-author base esca
 `escalation.ceiling` (`step` is 1 plus the earlier rows of the same base seat with cause `review` or
 `test`, see step 2 of the ruling-needed recipe); every other cause and base keeps the base effort. The
 output also carries `cycle`, `step`, `cause` and `ceilingReached` (true when the escalated cycle runs at the ceiling). A replay of a recorded seat returns the row's recorded `effort` and `step`.
-`--carry-in <key,...>` (cause `carry-in` on a planner base only; anything else, a key not starting `carry-in-`, `carry-in-dispositions` or an empty key exits 2) names carry-in notes written after the plan: CARRY-INS lists the plan's keys then these, the FIX CYCLE line names them (`write ruling A<n> in the item's amendments note for carry-in notes <keys>, and work only that ruling`, or the `## Amendment A<n>` section form), the row records them, and a replay without the flag renders the recorded keys.
+`--carry-in <key,...>` (cause `carry-in` on a planner base only; anything else, a key not starting `carry-in-`, `carry-in-dispositions` or an empty key exits 2) names carry-in notes written after the plan: CARRY-INS lists the plan's keys then these, the FIX CYCLE line names them (`write ruling A<n> in the item's amendments note for carry-in notes <keys>, and work only that ruling`, or the `## Amendment A<n>` section form), the row records them, and a replay without the flag renders the recorded keys. A replay whose `--carry-in` list differs from the recorded one (ordered, after trimming and de-duplicating) exits 2: a different list is a different amendment and takes the next cycle seat.
 `--findings <id,...>` (cause `review` only; any other cause is refused) is the mechanical class: it records the ids on the ledger row and names them in the FIX CYCLE line. Dispatch the seat
 with the Agent `effort` parameter set to that `effort`. At the escalation ceiling the prompt also tells the seat to
 stop and report once the checks pass. The prompt is the base stage's prompt under the `<seat>-a<n>`
@@ -490,7 +490,7 @@ declarations stage needs declarations from the result or `--declarations <file>`
 `none` or empty counts as absent), else the command exits 3 with `missingDeclaration:`. The output
 JSON carries a `result` copy with the seat appended to `items[].reseats`
 (`{seat, baseSeat, cycle, step, model, tokens, effort, cause, findings?, pre, assignment?}`; `pre` defaults to the item worktree's
-`HEAD`, is recorded once and never moves, and so are `step`, `effort`, `cause` and `findings`; `assignment` is the `assignmentId` the base seat's
+`HEAD`, is recorded once and never moves, and so are `step`, `effort`, `cause` and `findings`; a replay whose `--findings` list differs from the recorded one exits 2; `assignment` is the `assignmentId` the base seat's
 re-`assign` answered): write it back to `result.json`. Verify then judges the
 test-author-before-implementer order only over item commits at or before the earliest recorded
 `pre`, so an implementer-after-author fix cycle is accepted; a `pre` outside the run's history is a
@@ -598,7 +598,7 @@ stop or `--reason abandoned` for a Resume re-plan of an unrecoverable run (any o
 2). Send it under the run token. Close through the `runs_write` tool, not REST: the retrospective trigger watches the tool call. `invalid_run_state` on a `completed` close means a seat is
 still active: run Step 0b's sweep, then close again. The answer's `snapshot` carries `openDecisions`,
 the number of decisions still open (a close withdraws none): save the close answer as `close.json`, then send the `closed` report
-(`report --event closed --result <result.json> --close <close.json>`). Its `friction:` line (between `close:` and `needs:`, absent when none) carries `runFriction` (methods/closure-lines.md), and `step` appends it to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
+(`report --event closed --result <result.json> --close <close.json>`). The `closed` report `step` builds carries a `friction:` line (between `close:` and `needs:`, absent when none) with `runFriction` (methods/closure-lines.md); the `report` command prints neither `friction:` nor `routes:`. `step` appends it to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
 
 Report, in one place, every item that was **deferred** (cross-run edge, resource contention,
 run-size cap — with reasons), every item that was **stopped** (invalid envelope, verify/notes-audit

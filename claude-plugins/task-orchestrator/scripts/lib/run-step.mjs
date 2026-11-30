@@ -45,12 +45,15 @@
 // - Item 15ea3798: an `amendment:<T>` route is applied by step when T is in review with planner and implementer
 //   stages (actions of existing kinds: a notes_write of carry-in-route-<hit> notes, then planner-a<n> and
 //   implementer-a<n> reseats with cause carry-in); any other amendment route keeps the [routed, stop] wait.
-//   State gains postRun.routeApply {<T>: {n, keys, failed?}} and postRun.items[T].amendBase (the review
+//   State gains postRun.routeApply {<T>: {n, keys, failed?, stopped?}} and postRun.items[T].amendBase (the review
 //   cycles' amendment numbers are offset by it).
 // - Item c6d76e29: an observation fix is seated by outcome.fixSeat (default implementer); once its answer is saved a
 //   decide of kind observation-fix {beyondFinding, reason?} says whether the fix diff changes behaviour beyond the
 //   fixed observations; true re-reviews it (reviewer-a<n>, RE-REVIEW against fixed observations), false goes to
 //   dispositions. The dispositions' fixed ids accumulate across cycles.
+// - Item c48dcbbb: a target stopped while step applies its amendment route (a planner-a<n> or implementer-a<n>
+//   assign error) sets postRun.routeApply[T].stopped on every entry; its routes are not applied: they wait for
+//   routed or stop with the owner mark amendment:<T> stopped (T is the 8-hex short).
 
 import { resolve as resolvePath } from 'node:path'
 import {
@@ -750,11 +753,17 @@ function applyAmendmentRoutes(ctx, routes, hits) {
     const it = ctx.item(item.short)
     if (it.amendBase === undefined) it.amendBase = ra.n
     if (!fixSeat(ctx, item, 'planner', ra.n, 'carry-in', undefined, ra.keys)) {
-      if (it.status === 'stopped') continue
+      if (it.status === 'stopped') {
+        ra.stopped = true
+        continue
+      }
       return false
     }
     if (!fixSeat(ctx, item, 'implementer', ra.n, 'carry-in', undefined, undefined)) {
-      if (it.status === 'stopped') continue
+      if (it.status === 'stopped') {
+        ra.stopped = true
+        continue
+      }
       return false
     }
   }
@@ -779,7 +788,8 @@ function stage5Entry(ctx) {
       ctx.pr.routes = []
     } else ctx.pr.routes = out.routes
   }
-  // An amendment route step cannot apply, or a follow-up item that does not exist, waits for a person.
+  // A person is asked for: an amendment route step cannot apply, one whose target stopped while step applied it,
+  // and a follow-up item that does not exist or cannot be read.
   const routes = ctx.pr.routes || []
   if (routes.length > 0) {
     const missing = []
@@ -801,12 +811,17 @@ function stage5Entry(ctx) {
     const applied = (r) => {
       const m = /^amendment:([0-9a-f]{8})$/.exec(r.owner)
       const ra = m && ctx.pr.routeApply[m[1]]
-      return Boolean(ra && !ra.failed)
+      return Boolean(ra && !ra.failed && !ra.stopped)
+    }
+    const markOf = (r) => {
+      const m = /^amendment:([0-9a-f]{8})$/.exec(r.owner)
+      const ra = m && ctx.pr.routeApply[m[1]]
+      return ra && ra.stopped ? `${r.owner} stopped` : r.owner
     }
     const needed = routes.filter((r) => (r.owner.startsWith('amendment:') && !applied(r)) || missing.some((x) => x.route === r))
     if (needed.length > 0) {
       ctx.report('report-routes', 'decision', reportText(ctx, 'decision', {
-        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: (missing.find((x) => x.route === r) || {}).mark || r.owner })),
+        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: (missing.find((x) => x.route === r) || {}).mark || markOf(r) })),
       }))
       const w = ctx.ask('routes-wait', ['routed', 'stop'])
       if (w === PENDING) return false
