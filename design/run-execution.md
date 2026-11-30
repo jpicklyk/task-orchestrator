@@ -77,14 +77,14 @@ The post-run protocol (`claude-plugins/task-orchestrator/skills/run-wave/referen
 | 7a Declared post-merge steps | Selecting steps by `when` and `appliesTo`, the background runner, metering | Each step must name a `rule`, and the step fetches only that rule and follows its body, so a procedure has to be written as a rule (`run-planner-lib.mjs:367`; `post-run.md`, Step 7a item 2) | `postRun[].skill` names the step's procedure and `rule` its must-dos, at least one of the two; `when: accept` adds a ship step after acceptance |
 | 7b Feature closure | Cascade suppression, explicit `complete`, the merged range | The closure policy (one feature review, every finding disposed) is stated as fact | Policy in the conduct default `feature-closure` on the orchestrator binding; mechanics stay |
 
-The red-proof budget stated in post-run Step 1 is this repository's policy; **target** it lives in the project's rules, and the skill keeps only "run what the stage rules and their outputs name".
+A red-proof budget stated in post-run Step 1 is a project's policy; **target** it lives in the project's rules, and the skill keeps only "run what the stage rules and their outputs name".
 
 ## Label classes and meters
 
 Token cost is read from Claude Code transcripts after a run by label ([0001](decisions/0001-two-session-layers.md), "Cost is measured, not self-reported"). `classifyAgentLabel` sorts a label into a seat, a lane or a class.
 
-- **Today** the classes are a fixed list, `RESERVED_CLASSES` (`run-exec-lib.mjs:2781`, mirrored in `claude-plugins/task-orchestrator/scripts/lib/retro-metrics.mjs:17`): `red-proofs`, `retrospective`, `coordinator`, `research`. `red-proofs` is this repository's post-merge step, so another project's post-merge runner is metered as a seat.
-- **Target**: the plugin's own classes (`retrospective`, `research`, `orchestrator`) plus the run profile's `postRun[].step` names. Readers accept `coordinator` permanently, since stored notes keep the old word; `red-proofs` stays a class here because this repository's run profile declares that step.
+- **Today** the classes are a fixed list, `RESERVED_CLASSES` (`run-exec-lib.mjs:2781`, mirrored in `claude-plugins/task-orchestrator/scripts/lib/retro-metrics.mjs:17`): `red-proofs`, `retrospective`, `coordinator`, `research`. Another project's post-merge runner is metered as a seat.
+- **Target**: the plugin's own classes (`retrospective`, `research`, `orchestrator`) plus the run profile's `postRun[].step` names. Readers accept `coordinator` permanently, since stored notes keep the old word.
 
 ## Retrospective
 

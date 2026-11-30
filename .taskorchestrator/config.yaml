@@ -21,7 +21,7 @@ extensions:
 
 orchestrator:
   # A root list replaces the plugin defaults (0017), so orchestration-discipline and closure-notes are repeated.
-  rules: [orchestration-discipline, closure-notes, trait-selection, live-checks, commit-discipline, contract-change-sweep, test-file-ownership, red-proofs]
+  rules: [orchestration-discipline, closure-notes, trait-selection, live-checks, commit-discipline, contract-change-sweep, test-file-ownership]
 
 work_item_schemas:
 
@@ -82,11 +82,11 @@ work_item_schemas:
 
   bug-fix:
     lifecycle: auto
-    default_traits: [delegated, session-tracked, needs-test-author, reviewed]
+    default_traits: [delegated, session-tracked, reviewed]
     seats:
       - { name: planner,      phase: queue }
-      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, zero-warnings] }
-      - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, zero-warnings] }
+      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, zero-warnings, red-first] }
+      - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, zero-warnings, red-first] }
     notes:
       - key: diagnosis
         role: queue
@@ -95,13 +95,13 @@ work_item_schemas:
         description: "Reproduction, root cause, and fix approach."
         skill: "spec-quality"
         maxLength: 6000
-        guidance: "This note must cover: reproduction steps (exact inputs and expected vs actual output), root cause (specific file, function, and condition), the defect class (every other site that shares the root-cause pattern - same cast/fallback idiom, predicate, wildcard or error-classification path - found by a named sweep, each frozen as a decision or listed under Deferred with a reason), fix approach with alternatives considered (at least two real approaches, `do nothing` counting as one; each with the trade-off that rejected it), blast radius of the fix, and test strategy (regression test for the bug, edge cases around the fix). Read .claude/skills/spec-quality/references/project-concerns.md for codebase-specific constraints. Target ~2500-3500 characters; the 6000 maxLength is a backstop, not a goal - a shorter note that cites file:line and states the decision is better than a longer one that restates context."
+        guidance: "This note must cover: reproduction steps (exact inputs and expected vs actual output), root cause (specific file, function, and condition), the defect class (every other site that shares the root-cause pattern - same cast/fallback idiom, predicate, wildcard or error-classification path - found by a named sweep, each frozen as a decision or listed under Deferred with a reason), fix approach with alternatives considered (at least two real approaches, `do nothing` counting as one; each with the trade-off that rejected it), blast radius of the fix, and test strategy (regression test for the bug, edge cases around the fix; name the existing test file the regression test goes in, since the implementer writes it there first under rule `red-first`, or, when no existing test file fits, say so as a blocker so the item goes to the user before work starts). Read .claude/skills/spec-quality/references/project-concerns.md for codebase-specific constraints. Target ~2500-3500 characters; the 6000 maxLength is a backstop, not a goal - a shorter note that cites file:line and states the decision is better than a longer one that restates context."
       - key: implementation-notes
         role: work
         required: true
         seat: implementer
         description: "Delta record - deviations from the diagnosis, root-cause match, defect-class sites left."
-        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed, where, and whether tests pass. Sections, each omitted when empty: `Deviations:` where the code departs from the diagnosis and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause, and whether the root cause matched the diagnosis (if not, what it was); `Not done:` scope left out or verification not run, each with the reason, and every defect-class site from the diagnosis that was left, with why; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, acceptance criteria restated as met, test counts. When nothing applies, the whole body is the one line `No deviations; nothing a reader of the diff would miss.` and that satisfies the gate. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
+        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed, where, and whether tests pass. Always open with the `Red-first:` line rule `red-first` point 5 defines. Sections, each omitted when empty: `Deviations:` where the code departs from the diagnosis and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause, and whether the root cause matched the diagnosis (if not, what it was); `Not done:` scope left out or verification not run, each with the reason, and every defect-class site from the diagnosis that was left, with why; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, acceptance criteria restated as met, test counts. When nothing else applies, the body is the `Red-first:` line plus `No deviations; nothing a reader of the diff would miss.` and that satisfies the gate. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
         maxLength: 3000
 
   plugin-change:
@@ -270,12 +270,12 @@ traits:
         required: false
         seat: planner
         maxLength: 4000
-        description: "Fix-cycle rulings A1.., rewritten in full each cycle: decision, files, test edits, red-proof; no line-level trace."
-        guidance: "Written by the planner-a<n> seat after a review Fail; the frozen task-scope, diagnosis or specification above is never edited. Rewrite this note in full each cycle so it describes the current ruling set: for each finding, one block of at most eight lines - the ruling (confirmed | refined | rejected, with the one-sentence reason), the implementer's change in behavioural terms (what, in which file; no line-by-line patch trace, the reviewer re-traces the code anyway), the test-author's edits by file, and the red-proof mutation it adds. Superseded rulings collapse to one line `A<n>: <what changed>, <sha>`. Target 1000-2500 characters; the 4000 maxLength is a backstop and was chosen because three accumulated amendments reached 22 KB on one item."
+        description: "Fix-cycle rulings A1.., rewritten in full each cycle: decision, files, test edits; no line-level trace."
+        guidance: "Written by the planner-a<n> seat after a review Fail; the frozen task-scope, diagnosis or specification above is never edited. Rewrite this note in full each cycle so it describes the current ruling set: for each finding, one block of at most eight lines - the ruling (confirmed | refined | rejected, with the one-sentence reason), the implementer's change in behavioural terms (what, in which file; no line-by-line patch trace, the reviewer re-traces the code anyway), and the test-author's edits by file. Superseded rulings collapse to one line `A<n>: <what changed>, <sha>`. Target 1000-2500 characters; the 4000 maxLength is a backstop and was chosen because three accumulated amendments reached 22 KB on one item."
 
   needs-test-author:
     description: "Adds the test-author seat with test-plan, test-manifest and test-independence-audit notes, so tests are written blind to the implementation."
-    applies_when: "bug-fix carries it by default; on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. On Direct tier it applies to bug-fix only, in temporal-only degraded mode (test-plan gate and red-first still apply, one actor, no separate seat)."
+    applies_when: "on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. Never on Direct tier."
     seats:
       - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], rules: [test-author] }
     orchestrator: { rules: [arbitration, declarations-extractor] }

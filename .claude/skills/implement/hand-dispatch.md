@@ -21,8 +21,9 @@ Agent(
   Scope (modify ONLY these files): <explicit list> — the same list as your row in the
   contract's File ownership slot.
   Do NOT create or modify any file under src/test/** — test authoring is a separate,
-  independent test-author dispatch on items carrying needs-test-author. If your change
-  surfaces a needed test update, report it in your return; never edit the test yourself.
+  independent test-author dispatch on items carrying needs-test-author. The one exception is a
+  bug fix's named regression-test file (rule red-first). If your change surfaces any other
+  needed test update, report it in your return; never edit the test yourself.
 
   Before returning: run the compile self-check exactly as the contract's "Compile self-check"
   slot pins it, and handle its outcome by that slot's rules. Then commit exactly as the

@@ -1,6 +1,8 @@
 # test-file-ownership
 
-The implementer never creates or modifies a file under `src/test/**`, on any item.
+The implementer never creates or modifies a file under `src/test/**`, on any item, with one
+exception: a bug-fix implementer edits the existing test file its planner names for the regression
+test (rule `red-first`), and no other.
 Test code has one owner per case: the test-author seat when the item carries `needs-test-author`,
 otherwise the orchestrator; the orchestrator's contract-change sweep owns construction repairs.
 Keeping the trees apart is what makes the tests an independent check on the implementation.
@@ -13,7 +15,8 @@ schema that declares no seats) is not stopped: its implementer is given the plan
 to write and commit, against the first sentence of this rule. Whether that exemption stays is an
 open design question, tracked in item 21b8064f.
 
-1. **Dispatch.** Every implementation dispatch excludes `src/test/**` from scope and says so: "Do NOT
+1. **Dispatch.** Every implementation dispatch excludes `src/test/**` from scope, apart from a
+   bug fix's named regression-test file, and says so: "Do NOT
    create or modify any file under src/test/**; if the change surfaces a needed test update, report
    it in your return or in `implementation-notes`."
 2. **A needed test update is reported, never made.** The implementer names the test and the reason in

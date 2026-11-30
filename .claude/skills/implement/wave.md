@@ -91,8 +91,7 @@ run per topological layer:
 - **Per-item:** `--mode per-item`.
 
 The run plan dispatches the planner-v1, implementer, declarations-extractor and test-author seats
-(Steps 3-4b describe what they do), then runs post-run: verify (ownership, SHAs, the pre-merge
-red-proofs), the notes audit and the batched advance. This repo's `run-profile.json` sets `review` to
+(Steps 3-4b describe what they do), then runs post-run: verify (ownership, SHAs), the notes audit and the batched advance. This repo's `run-profile.json` sets `review` to
 `{mode: "handoff", skill: "implement", step: "wave.md Step 5", onFail: "stop"}` (`onFail` `stop`: a review
 Fail waits for the user, as Step 5 below already does): the run stays open, a reviewer seat is assigned per item, and control comes
 back to Step 5 here. The run closes after Step 5's verdicts (`post-run.md` Step 5, then Step 7).
@@ -102,18 +101,17 @@ A run already open on the root is resumed instead (`--resume <runId>`, run-wave 
 
 ## Step 4 — Work Phase: Implementation
 
-Who runs gradle, and when: rule `test-author` section 5 points 10-11; the table keeps this repo's mechanics.
+Who runs gradle, and when: rule `test-author` section 5 point 1; the table keeps this repo's mechanics.
 
 | Check | When | Who |
 |---|---|---|
 | Pinned self-check (compile only; lint runs once in the orchestrator's `wave-build`), once before committing | every writer seat | seat, through the helper |
 | Own test classes, red then green (`-TestFiles`) | while writing them | test author |
-| Changed packages' test classes (`-TestFiles`), at most once | before committing | implementer |
+| Changed packages' test classes (`-TestFiles`), at most once (a bug fix adds its red-first runs) | before committing | implementer |
 | Orchestrator `verify` entries (front door "Verification command"), incremental | once per wave, after the last writer commits, before any PR | orchestrator |
 | `--rerun-tasks` | only the run after a dependency or Gradle upgrade | orchestrator |
-| Bug-fix revert, coupled-authorship red checks | per item, before merge | orchestrator |
-| Budget mutations | after merge (front door "After merge") | orchestrator |
-| Reviewer | reads the recorded build state; runs nothing (a doubted red-proof is re-run scoped) | — |
+| Bug-fix regression test, red then green (rule `red-first`) | before the fix, then after it | implementer |
+| Reviewer | reads the recorded build state; runs nothing (a doubted red-first result is a finding, rule `red-first` point 6) | — |
 
 A seat prompt never carries a suite command: it points at the contract's Compile self-check slot.
 
@@ -412,10 +410,7 @@ merge, step 8):
    takes no new children.
 9. Advance the parent feature to terminal (only after `N of N disposed`) with `trigger: "complete"`;
    when step 8 applies this is its (e), run once after (a)-(d).
-10. **Post-merge red-proofs** - front door "After merge", every child's budget mutations in ONE
-   batch with the parent as the wave parent (runner `red-proofs:<parent-short>`). Background; it
-   gates nothing.
-11. **Retrospective** - front door "Retrospective".
+10. **Retrospective** - front door "Retrospective".
 
 ### Per-item mode - one PR per item
 
@@ -429,8 +424,7 @@ terminal (`trigger: "complete"`) follows its PR's `MERGED` (front door "Merge ga
 under the coordinator token while the run is open; a token-less write to an orchestrator-seat key of a run member is refused
 (`post-run.md` Step 3). When every item has its verdict, close the run with `post-run.md` Step 7. A
 parent with 2+ children and a review phase gets `post-run.md` Step 7b's feature closure once its
-last child's PR has merged. Then front door "After merge" (one red-proof batch for the wave
-parent) and "Retrospective".
+last child's PR has merged. Then front door "Retrospective".
 
 ### Hand-off
 

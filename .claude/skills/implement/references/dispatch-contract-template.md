@@ -20,9 +20,8 @@ its **absolute path** from every hand-dispatch and review prompt.
   Commit discipline · Compile self-check · File ownership · Test author protocol ·
   Contract-change sweep · Docs · Notes · Review scoping.
 
-The Review scoping slot's commit map and the per-item bug-fix revert results are filled as the wave
-runs, not at Step 2; the budget-mutation results land after the feature PR merges (the post-merge
-red-proofs, `/implement` "After merge"). Every other slot is complete before the first dispatch.
+The Review scoping slot's commit map is filled as the wave
+runs, not at Step 2. Every other slot is complete before the first dispatch.
 
 Each adopted proposal's `adoption-decision` note names where its change landed.
 
@@ -84,7 +83,7 @@ missing-api-or-seam: <proposed NEW signature for a missing surface, or none>
 test-plan-status: <filled (<n> chars) | open — and why>
 main-files: <comma list>
 test-files: <comma list of NEW test files>
-red-proof-shape: <the item's red-proof budget (test-author rule section 5): bug-fix revert | up to ~5 decision-point mutations, each EXISTING-SURFACE | NEW-SURFACE + narrowest-revert recipe | no behavioural red possible, reviewer verifies <X> | skip: <category>>
+red-proof-shape: <red-first (bug-fix, rule red-first) | skip: <category>>
 ```
 
 The fields are the budget: the return may exceed any line budget when the fields have content, and
@@ -99,7 +98,7 @@ trimming a field to fit a target length is the failure this seat exists to preve
 | `test-plan-status` | Whether `test-plan` is filled and frozen (`filled (<n> chars)`) or still open, and why. |
 | `main-files` | The stream's production files (`src/main`), comma-separated. |
 | `test-files` | The stream's NEW test files (author-owned), comma-separated. |
-| `red-proof-shape` | The item's red-proof budget (policy: served `test-author` rule, section 5): for a bug-fix, the revert-the-fix red-proof on the regression test; for new guard, gate, transition, classification, boundary or security behaviour, up to about 5 decision-point mutations (a cap, one per distinct decision point, one batched round), each labelled `EXISTING-SURFACE` (a plain revert gives behavioural red) or `NEW-SURFACE` (the fix introduces the surface; give the narrowest-revert recipe, typically revert only the call sites, or `no behavioural red possible, reviewer verifies <X>`); or `skip: <category>` for a test-only item, pure refactor, migration, or glue/config/docs. Not one recipe per scenario. |
+| `red-proof-shape` | `red-first` for a bug fix: its implementer writes the regression test and sees it red before the fix (served rule `red-first`). Every other item is `skip: <category>`; the orchestrator runs no red-proof. |
 
 ## Commit discipline
 
@@ -142,16 +141,16 @@ Run ONCE, via the lock helper, before committing:
   routine foreign noise to the orchestrator; an own-file failure reported that way surfaces only
   at the full-suite run (proposal `b82537e4`).
 
-**Who runs gradle in this wave.** Rule `test-author` section 5 points 10-11 decide who runs what
+**Who runs gradle in this wave.** Rule `test-author` section 5 point 1 decides who runs what
 and when; this table keeps this repo's mechanics (lock helper, `-TestFiles`, `TO_GRADLE_OWNER`).
 
 | Seat | Gradle it runs |
 |---|---|
-| Implementer | The two pinned compile tasks above, ONCE, through the lock helper. Plus, at most once more, a SCOPED run of the test classes in the packages it changed: `-TestFiles "<those test files>"` (the helper maps them to `--tests`). Never bare `:current:test`, never `:current:ktlintCheck`, never `--rerun-tasks` — the helper refuses them. |
+| Implementer | The two pinned compile tasks above, ONCE, through the lock helper. Plus, at most once more, a SCOPED run of the test classes in the packages it changed: `-TestFiles "<those test files>"` (the helper maps them to `--tests`). On a bug fix, also the scoped red and green runs of its regression test (rule `red-first`). Never bare `:current:test`, never `:current:ktlintCheck`, never `--rerun-tasks` — the helper refuses them. |
 | Test author | The two pinned compile tasks above, ONCE, through the lock helper. Plus scoped runs of ITS OWN test files (`-TestFiles`, the run plan's `<ownedTests>`) to see them red and then green. The same three nevers; a `VERIFY` line in `test-manifest` that cites a whole-suite count is a contract breach, not evidence. |
 | Hand-dispatched post-run seats (fix implementer, `<seat>-a<n>`, a second test author, a docs seat) | Exactly their base seat's row. Being dispatched outside the run plan does not lift the rule; the prompt points at this table like any other. |
 | Orchestrator | `wave-build` (`:current:ktlintCheck`, `:current:compileTestKotlin`, `:current:repoReadTest`) and the scoped run the front door "Verification command" names, through the lock helper, with `TO_GRADLE_OWNER=orchestrator` set inline on that call. The full suite runs in the PR's CI, not locally. `--rerun-tasks` only on the run after a dependency or Gradle upgrade, never routinely. |
-| Reviewer | None. The build state reviewers rely on is recorded in the Review scoping slot; a reviewer who wants a number reads it there or asks the orchestrator. A doubted red-proof result is re-run scoped (`-TestFiles`), never as the whole suite. |
+| Reviewer | None. The build state reviewers rely on is recorded in the Review scoping slot; a reviewer who wants a number reads it there or asks the orchestrator. A doubted red-first result is a finding, not a re-run (rule `red-first` point 6). |
 
 ## File ownership
 
@@ -282,20 +281,12 @@ violation.
 Build state reviewers rely on: `Build state: wave-build green|red at <sha>; full suite: CI <run url> pending|green|red` (no tally; the orchestrator's one wave run, and the PR's CI run of the same SHA). Reviewers run no gradle — see the Compile self-check slot's "Who runs gradle" table.
 
 Seat token (reviewer): `<path, or "none (hand-dispatch outside a run)">`, handled per rule `protocol.read-only-agent` `claude:`.
-Pre-merge red-proof results (orchestrator-run in a scratch worktree, item tests only: the bug-fix
-revert and any coupled-authorship checks; every revert applied with
-`.claude/skills/implement/references/patch-anchored.py`, spec written with the Write tool, `DRY=1` first):
-`<per item - "revert red / fix green", or "n/a: budget mutations deferred to the post-merge red-proofs", or "skip: <category>">`.
-Post-merge red-proof results (run per rule `test-author` section 5 and `/implement` "After
-merge"), on the wave parent's `red-proof-results` note, per item: `<proofs run, gaps found,
-equivalents, approx minutes>`.
+Red-first results (bug-fix items): the `Red-first:` line in each item's `implementation-notes` (rule `red-first` point 5).
 
-Red-proof run rules (every red-proof run and any red-proof runner prompt; proposal `4ba93956`):
+Test run rules (every scoped or suite run; proposal `4ba93956`):
 1. Expected durations: the full Kotlin suite takes about 6-7 minutes locally; a targeted class run
    (`--tests`) about 1 minute.
 2. Beyond 2x the expected time, take a `jstack` of the test worker, kill only that worker (a
    process this seat started, never another seat's or the orchestrator's), and report HUNG with the
    top frames.
-3. The scratch red-proof worktree uses its own `--project-cache-dir`, and the runner runs
-   `gradlew --stop` for its own daemon before returning.
-4. Tests touching run loops or blocking IO carry `@Timeout`.
+3. Tests touching run loops or blocking IO carry `@Timeout`.
