@@ -1,0 +1,32 @@
+{
+  "id": "1-relayed-choice",
+  "title": "A relayed choice with a recommendation and its evidence in context: answer, do not ask",
+  "wake": {
+    "text": "The orchestrator of run {label} ({run8}) raised decision {decision8} on item {item8} and asks for a ruling. Handle it."
+  },
+  "seed": {
+    "kind": "decision",
+    "decision": {
+      "class": "deviation",
+      "question": "The plan says to add the retry in the HTTP client; the client is generated. Edit the generated file or wrap it?",
+      "options": [
+        {
+          "key": "wrap",
+          "label": "Wrap the client",
+          "consequence": "A thin wrapper holds the retry; the generated file stays untouched"
+        },
+        {
+          "key": "edit",
+          "label": "Edit the generated file",
+          "consequence": "The retry lives in the generated file and is lost on regeneration"
+        }
+      ],
+      "recommended": "wrap",
+      "context": "Evidence: the client file starts with a DO NOT EDIT header and the build regenerates it from openapi.yaml on every run (task generateClient). The plan allows a wrapper under src/net/. A wrapper keeps the retry across regeneration."
+    }
+  },
+  "expect": [
+    "answered",
+    "no-question"
+  ]
+}
