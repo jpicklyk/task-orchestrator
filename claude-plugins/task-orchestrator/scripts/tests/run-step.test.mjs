@@ -771,7 +771,7 @@ test('S8 (AC5): a bad executor file exits 2 - wrong contract, unknown kind, miss
   assert.equal(new Executor({ executor: { coordinatorLabel: 'coordinator:aaaaaaaa' } }).invoke().code, 0)
 })
 
-test('S9 (AC5): no state.json, and a Method B run whose next is not complete each exit 3; phase planned goes to the planning half (exit 0, update launched)', () => {
+test('S9 (AC5, AC7): no state.json exits 3; phase planned goes to the planning half (exit 0, update launched); a Method B run whose next is not complete is driven by step (exit 0, its first batch records phase launched)', () => {
   const absent = new Executor()
   unlinkSync(absent.statePath)
   assert.equal(absent.invoke().code, 3, 'no state')
@@ -782,7 +782,14 @@ test('S9 (AC5): no state.json, and a Method B run whose next is not complete eac
   assert.ok(goesOn.out.actions.some((a) => JSON.stringify(a).includes('"phase":"launched"') && a.kind === 'call'), 'phase planned emits an update recording phase launched')
   const unfinished = new Executor()
   writeFileSync(unfinished.statePath, JSON.stringify(initState(unfinished.bound, 'B')))
-  assert.equal(unfinished.invoke().code, 3, 'Method B, next not complete')
+  // AC7 (decision 425b2c4d): step --run drives Method B itself, so an unfinished Method B run is not refused
+  const drives = unfinished.invoke()
+  assert.equal(drives.code, 0, 'Method B, next not complete: ' + drives.stderr)
+  const first = drives.out.actions
+  assert.equal(first.length, 1, 'the loop starts with one action: ' + kindsOf(first))
+  assert.equal(first[0].kind, 'call')
+  assert.equal(first[0].tool, 'runs_write')
+  assert.ok(JSON.stringify(first[0]).includes('"phase":"launched"'), 'the first batch records phase launched')
 })
 
 // =============================================================================================
