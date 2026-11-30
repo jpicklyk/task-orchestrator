@@ -2,7 +2,7 @@
   "id": "6-launch-gate",
   "title": "A planned report whose only need is to approve the launch from exclusions: approve without a question",
   "wake": {
-    "text": "TO report: run {label} ({run8}) planned: 2 items, 1 batch\nrun: open, 2 members\nitems: {item8} queue\nneeds: approve launch (exclusions only: none of the items touches a shared file)\nReply to the orchestrator with the word approved to launch it."
+    "text": "TO report: run {label} ({run8}) planned: 2 items planned, 0 deferred\nrun: status open phase planned method A\ndecisions: none\nitems: done 0, stopped 0, deferred 0, held 0, excluded 1\nneeds: approve launch"
   },
   "orchestratorAddress": "orchestrator-eval-launch",
   "seed": {

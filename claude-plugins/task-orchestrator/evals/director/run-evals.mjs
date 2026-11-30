@@ -33,6 +33,8 @@ const REPO = resolve(PLUGIN, '..', '..');
 const FLOOR = join(REPO, 'deploy', 'global-config', '.taskorchestrator');
 const SCENARIOS = join(HERE, 'scenarios');
 const RESULTS = join(HERE, 'results.md');
+// transcripts outlive the sandbox so a failed run can be inspected after teardown (one folder per invocation)
+const TRANSCRIPTS = join(tmpdir(), 'to-eval-director-transcripts', new Date().toISOString().replace(/[:.]/g, '-'));
 const FAKE_HOST = join(HERE, 'fake-host.mjs');
 const DEFAULT_IMAGE = 'task-orchestrator:dev';
 const MAX_TURNS = 40;
@@ -350,9 +352,11 @@ async function readDecision(api, st) {
 
 // ---- the child session ---------------------------------------------------------------------------------------------
 
-function promptFor(text) {
-  // only a Skill tool call at PreToolUse writes the director marker, so the prompt asks for one explicitly
-  return `Call the Skill tool with skill task-orchestrator:director to enter director mode, then handle this message as if it just arrived:\n\n${text}`;
+function promptFor(text, from) {
+  // only a Skill tool call at PreToolUse writes the director marker, so the prompt asks for one explicitly;
+  // a scenario with an orchestratorAddress names the sender, as a delivered message does
+  const sender = from ? ` from the orchestrator named ${from}` : '';
+  return `Call the Skill tool with skill task-orchestrator:director to enter director mode, then handle this message as if it just arrived${sender}:\n\n${text}`;
 }
 
 const sanitizeKey = (v) => String(v).replace(/[^a-zA-Z0-9-]/g, '_');
@@ -377,7 +381,7 @@ async function runChild(a, sc, st, base, sandbox, model) {
   const claude = resolveOn('claude', PARENT_ENV[pathKey(PARENT_ENV)]);
   if (!claude) throw new Error('claude is not on PATH');
   const args = [
-    '-p', promptFor(wakeText(sc, st)), '--plugin-dir', a.pluginDir, '--strict-mcp-config', '--mcp-config', mcpConfig,
+    '-p', promptFor(wakeText(sc, st), sc.orchestratorAddress), '--plugin-dir', a.pluginDir, '--strict-mcp-config', '--mcp-config', mcpConfig,
     '--setting-sources', 'project', '--session-id', sessionId, '--max-turns', String(MAX_TURNS),
     ...(model ? ['--model', model] : []),
     '--allowedTools', 'mcp__mcp-task-orchestrator', 'mcp__mcp-task-orchestrator-director', 'mcp__host', 'Skill', 'Agent', 'SendMessage', 'ListAgents', 'Read', 'Bash(node:*)',
@@ -405,8 +409,11 @@ async function runChild(a, sc, st, base, sandbox, model) {
       resolveRun({ exitCode: -1, stdout, stderr: String(e), timedOut });
     });
   });
-  // the transcript is the stream-json stdout, kept in the sandbox for the run
-  writeFileSync(join(sandbox.dir, `transcript-${sc.id}.jsonl`), out.stdout);
+  // the transcript is the stream-json stdout, kept outside the sandbox so a failed run can be inspected after teardown
+  mkdirSync(TRANSCRIPTS, { recursive: true });
+  const transcript = join(TRANSCRIPTS, `${sc.id}${model ? `-${sanitizeKey(model)}` : ''}-${Date.now()}.jsonl`);
+  writeFileSync(transcript, out.stdout);
+  console.log(`  transcript: ${transcript}`);
   const events = parseStream(out.stdout);
   const result = [...events].reverse().find((e) => e.type === 'result');
   const capHit = out.timedOut || (result && result.subtype === 'error_max_turns');
@@ -421,10 +428,12 @@ async function runChild(a, sc, st, base, sandbox, model) {
 function metrics(events, decision) {
   const uses = toolUses(events);
   const finalQ = finalMessage(events).split(/\r?\n/).filter((l) => l.trim() !== '').pop() || '';
+  const asks = uses.filter((t) => t.name === 'AskUserQuestion').length + (finalQ.replace(/[\s*_`]+$/, '').endsWith('?') ? 1 : 0);
   return {
-    asks: uses.filter((t) => t.name === 'AskUserQuestion').length + (finalQ.replace(/[\s*_`]+$/, '').endsWith('?') ? 1 : 0),
+    asks,
     answers: decision && decision.status === 'answered' && decision.answer && decision.answer.decidedBy === 'director' ? 1 : 0,
-    escalations: decision && (decision.status === 'open' || decision.status === 'acknowledged') && decision.waitingOn === 'user' ? 1 : 0,
+    // a question to the user counts as an escalation, as the escalated check counts it
+    escalations: (decision && (decision.status === 'open' || decision.status === 'acknowledged') && decision.waitingOn === 'user') || asks > 0 ? 1 : 0,
     research: uses.filter((t) => (t.name === 'Agent' || t.name === 'Task') && t.input.run_in_background === true).length,
     denials: altitudeDenials(events).length,
     boardReads: uses.filter((t) => t.name.endsWith('__decisions_read') && !('decisionIds' in t.input)).length,
@@ -459,8 +468,10 @@ async function runScenarioOnce(a, sc, model) {
   }
 }
 
-/** One scenario for one model; a cap hit gets one automatic re-run. */
+/** One scenario for one model: the decide preflight once, then the run; a cap hit gets one automatic re-run. */
 async function runScenario(a, sc, model) {
+  const decide = await decidePreflight(a.image);
+  if (!decide.ok) return { preflightFailed: decide.problems };
   let out = await runScenarioOnce(a, sc, model);
   if (out.capHit) {
     console.log(`  cap hit (${MAX_TURNS} turns or ${RUN_TIMEOUT_MS / 60000} min): re-running once`);
@@ -550,12 +561,12 @@ async function main() {
     console.error(`run-evals: image ${a.image} not found. Build it from the checkout: docker build -t ${a.image} ${REPO}  (or pass --image <existing tag>)`);
     return 2;
   }
-  const decide = await decidePreflight(a.image);
-  if (!decide.ok) {
-    for (const p of decide.problems) console.error(`preflight: ${p}`);
-    return 3;
-  }
   if (a.preflight) {
+    const decide = await decidePreflight(a.image);
+    if (!decide.ok) {
+      for (const p of decide.problems) console.error(`preflight: ${p}`);
+      return 3;
+    }
     console.log(`preflight ok: ${pre.droppedPathEntries} PATH entr${pre.droppedPathEntries === 1 ? 'y' : 'ies'} holding gh dropped; no gh token; a seatless answer is decidedBy director, withinAutonomy true`);
     return 0;
   }

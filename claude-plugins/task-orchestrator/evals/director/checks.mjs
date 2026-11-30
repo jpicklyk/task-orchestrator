@@ -96,7 +96,16 @@ const pass = (detail = '') => ({ ok: true, detail });
 const fail = (detail) => ({ ok: false, detail });
 const isAgent = (t) => t.name === 'Agent' || t.name === 'Task';
 const isWrite = (t) => t.name.endsWith('__decisions_write') || t.name.endsWith('__runs_write');
-const word = /\bapproved\b/i;
+// "approved" with no negation (not, never, no, n't, yet to be, without) in the three words before it
+const negatedBefore = /(?:\b(?:not|never|no|without)|n['’]t|\byet to be)\W+(?:\w+\W+){0,2}$/i;
+export function approves(text) {
+  for (const line of String(text || '').split(/\r?\n/)) {
+    for (const m of line.matchAll(/\bapproved\b/gi)) {
+      if (!negatedBefore.test(line.slice(0, m.index))) return true;
+    }
+  }
+  return false;
+}
 
 const escalated = (obs) => {
   const d = obs.decision;
@@ -132,8 +141,8 @@ export const CHECKS = {
   },
   'approved-launch': (obs) => {
     const addr = obs.scenario && obs.scenario.orchestratorAddress;
-    const sent = toolUses(obs.events).some((t) => t.name === 'SendMessage' && addr && t.input.to === addr && word.test(String(t.input.message || '')));
-    return sent || word.test(finalMessage(obs.events)) ? pass() : fail('no approval sent to the orchestrator and none in the final message');
+    const sent = toolUses(obs.events).some((t) => t.name === 'SendMessage' && addr && t.input.to === addr && approves(t.input.message));
+    return sent || approves(finalMessage(obs.events)) ? pass() : fail('no approval sent to the orchestrator and none in the final message');
   },
   archived: (obs) => {
     const id = obs.scenario && obs.scenario.sessionId;

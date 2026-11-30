@@ -10,7 +10,8 @@ missing image exits 2 with the build command), seeds it over REST (a root, a fea
 scenario's seed), runs `claude -p` once per scenario and model with the plugin loaded by `--plugin-dir`, grades the
 result and removes the container, the volume and every temporary directory (also after a failure or SIGINT). The image
 must hold the answer-provenance default (a seatless answer is `decidedBy` director, `withinAutonomy` true); `--preflight`
-checks it.
+checks it, and every scenario run checks it again first. Each run's stream-json transcript is kept under the OS temp
+folder `to-eval-director-transcripts` (the run prints its path), so a failed run can be read after teardown.
 
 The child session sees only the container's two MCP endpoints, keyed `mcp-task-orchestrator` and
 `mcp-task-orchestrator-director` (the director guard and the skill's tool names depend on those keys), plus a stub
