@@ -102,8 +102,8 @@ The plan id (`r-…`) names the scratch directory and the run's label; the serve
 | Tier (placement) | Needs | Orchestrator |
 |------|-------|-------------|
 | 1 | `start_session` and `SendMessage` | A separate desktop session |
-| 2 | `Workflow` | A background orchestrator agent; the director makes the one `Workflow` call with `args.altitudeSafe: true` |
-| 2b | `REPL` and `Agent` (Code Mode) | A background Code Mode orchestrator subagent that runs the whole run with Method B |
+| 2 | `Workflow` | A background `task-orchestrator:orchestrator` agent; the director makes the one `Workflow` call with `args.altitudeSafe: true` |
+| 2b | `REPL` and `Agent` (Code Mode) | A background Code Mode `task-orchestrator:orchestrator` subagent that runs the whole run with Method B |
 | 3 | The `claude` CLI | A headless `claude -p --allowedTools Workflow --max-budget-usd <X>` process (never `--bare`) |
 | 4 | Nothing above | None: the run executes inline, with an altitude warning |
 

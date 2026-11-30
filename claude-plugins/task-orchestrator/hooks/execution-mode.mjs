@@ -49,6 +49,14 @@ export function isPhaseOwnerAgentType(agentType) {
 }
 
 /**
+ * True when `agentType` names the orchestrator agent: bare `orchestrator` or plugin-qualified
+ * (`<plugin>:orchestrator`). Same last-segment, case-sensitive matching as `phaseOwnerSeat`.
+ */
+export function isOrchestratorAgentType(agentType) {
+  return /(^|:)orchestrator$/.test(agentType ?? '');
+}
+
+/**
  * True when `agentType` names a test-author seat — bare `test-author` or plugin-qualified
  * (`<plugin>:test-author`). Same last-segment matching discipline as `phaseOwnerSeat`: does not
  * match a longer segment that merely ends with `test-author`.

@@ -21,7 +21,7 @@ that orchestrator lives. `scripts/coordinator-tiers.mjs` holds the rule and the 
   Workflow not present) selects tier `2b`, a string id: tiers 1, 2, 3 and 4 stay numbers.
 - `launchProfile(tier, opts)` returns the launch profile below.
 - `node scripts/coordinator-tiers.mjs profile --tier N|2b [--budget-usd X] [--scope S] [--target T] [--model M] [--effort E] [--prompt-file F]`
-  prints it as JSON (`--tier 2b` needs `--scope`; `--target` defaults to the first 8 hex of the scope id). The director may run it (the guard allows `node` on a plugin's own script), as may an orchestrator or
+  prints it as JSON (`--tier 2` and `--tier 2b` need `--scope`; `--target` defaults to the first 8 hex of the scope id). The director may run it (the guard allows `node` on a plugin's own script), as may an orchestrator or
   background agent.
 
 The director probes its own tool list with the same rule, once per entry, without a call.
@@ -31,8 +31,8 @@ rest), not the visible REPL and Poll pair.
 | Tier | Needs | Orchestrator | Launch profile |
 |------|-------|-------------|----------------|
 | 1 | `start_session` and `SendMessage` (or `send_message`) | A separate desktop session | `start_session` with `initiation: "user_asked"`, `context: "fresh"`, `model`, `effort`, `permission_mode`; output style set after start; `crossSessionInbound: "accept"`; talk with `SendMessage` |
-| 2 | `Workflow` | A background orchestrator agent; the director makes the one `Workflow` call | `task-orchestrator:implement-wave` with `args.altitudeSafe: true` |
-| 2b | `REPL` and `Agent` (Code Mode) | A background Code Mode orchestrator subagent that runs the whole run, Method B; seat results stop at it | one `Agent` call: model/effort from the `coordinator` class, description `coordinator:<target-short>`, the prompt is line 1 of the 2b brief alone (the full brief comes from `launchProfile('2b', {scope})`); no `run_in_background` |
+| 2 | `Workflow` | A background orchestrator agent; the director makes the one `Workflow` call | one `Agent` call from `launchProfile(2, {scope})`: `subagent_type` `task-orchestrator:orchestrator`, `run_in_background: true`, model/effort from the `coordinator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`; then the `Workflow` call `task-orchestrator:implement-wave` with `args.altitudeSafe: true` |
+| 2b | `REPL` and `Agent` (Code Mode) | A background Code Mode orchestrator subagent that runs the whole run, Method B; seat results stop at it | one `Agent` call from `launchProfile('2b', {scope})`: `subagent_type` `task-orchestrator:orchestrator`, model/effort from the `coordinator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`; no `run_in_background` |
 | 3 | The `claude` CLI on the host | A headless `claude -p` process, or `node scripts/ralph-loop.mjs` (a queue drain), started by a background agent | `claude -p <prompt> --allowedTools Workflow --max-budget-usd <X> --model <M> --effort <E>`, never `--bare` |
 | 4 | Nothing above | None: the run executes inline | `inline: true` with the altitude warning |
 
@@ -66,25 +66,22 @@ rather than relying on a remembered shape.
 A director session does not run run-wave itself: driving a run is an orchestrator's job (its writes
 are denied to the director), and the snapshot reads note bodies. So the work splits into five steps:
 
-1. The director dispatches one named background orchestrator agent (`run_in_background: true`,
-   `model` set, Agent `description` `coordinator:<target-short>`, see the post-run.md Label rule) for run-wave Steps 0-5a with `--altitude-safe --method A`. The orchestrator records
-   run phase `planned`, writes its run token to `tokens/coordinator.token` (the `tokenFile`
-   `run-ops --phase open` names), and returns the `planned` report plus `{runId, serverRunId, args}`.
+1. The director dispatches one named background orchestrator agent with the `Agent` call `launchProfile(2, {scope})` returns (`subagent_type` `task-orchestrator:orchestrator`,
+   `run_in_background: true`, `model` set, `description` `coordinator:<target-short>`, see the post-run.md Label rule). Its prompt is the line `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`. The orchestrator runs run-wave Steps 0-5a and returns the `planned` report plus `{runId, serverRunId, args}`.
 2. When that report says `needs: approve launch` (excluded items, degradations or missing allow rules), the
    director gets the user's approval first. When the line also reads `allow rules missing: <n> (<names>)`
    (the probe's `allow` members that are false: `workflow`, `mcp`, `bashGit`, `bashNode`; `workflow` is not named under Method B), the
    director shows the user those names with three answers: the user adds the rules (nobody edits
    settings for them), launch anyway and accept the permission prompts, or stop.
 3. The director calls `Workflow` with the `args`, then sends the orchestrator a `SendMessage`
-   `launched` carrying the Workflow call's taskId, run id and script path. Only then does the
-   orchestrator record phase `launched` (and those keys) in `state.json`. `args.altitudeSafe: true`
+   `launched` carrying the Workflow call's taskId, run id and script path. `args.altitudeSafe: true`
    makes implement-wave return the altitude-safe result: `rollup` counts, item and stage statuses,
    commit SHAs, file lists, note keys and seat-raised `decisionId`s, with every reason cut to 120
    characters and `redProofShape` cut to 200, the planner `sweep` entries (kind, hits, disposed, the unowned file names, and the grep cut to 120
    characters), the `testPlanScenarios` and `manifestScenarios` id lists, and no other seat prose.
 4. On the task notification, the director sends the orchestrator the result JSON verbatim. When the
    notification is cut short, the director sends the output file path the notification names
-   instead; it never reads that file. The orchestrator saves that message as the answer to the `wait` action `step` returned, a result-v1 or `{"outputFile": "<path>"}`, and runs post-run through `step` with the executor `{"contract": "run-wave/executor-v1", "kind": "background-agent", "workflow": <its F1 result>, "reissue": false, "reportTo": "main", "skills": [], "coordinatorLabel": "coordinator:<target-short>"}`. It carries out each batch per run-wave `post-run.md` **Carrying out a batch**.
+   instead; it never reads that file.
 5. The orchestrator reports per "Orchestrator reports" below.
 
 There is one implement-wave call per run. A queue/work split inside one run is not possible: work
@@ -98,37 +95,18 @@ results reach the orchestrator, not the director. When both 2 and 2b are availab
 Method A run and 2b when Method B suits: the plan exits 3 on `--method A` because `maxActiveSeats` is
 below the schema-seat count, or the director wants no `Workflow` call in its context.
 
-The director composes the one
-`Agent` call from line 1 of the 2b brief alone (model and effort from the `coordinator` class,
-`subagent_type` `general-purpose`, description `coordinator:<target-short>`, prompt the line `Run
-/task-orchestrator:run-wave <scope> --method B as a tier-2b orchestrator.`): the orchestrator's run-wave
-skill tells it to read this brief first and follow it. `launchProfile('2b', {scope})` returns the same call
-with the full brief for an orchestrator or background agent that needs it. There is no `launched` hand-off:
+The director makes the one `Agent` call `launchProfile('2b', {scope})` returns (model and effort from the `coordinator` class,
+`subagent_type` `task-orchestrator:orchestrator`, description `coordinator:<target-short>`, prompt the line `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`). The SubagentStart hook gives that agent type its `ORCHESTRATOR RULES` line and the run helper's path, and the agent body holds the rest. There is no `launched` hand-off:
 the orchestrator records `launched` itself, on its first dispatch round. The Code Mode `Agent` call is always
 background and takes no `run_in_background`.
 
-**Launch gate.** The orchestrator records phase `planned` and sends the `planned` report. When that report's
-`needs:` line is not `nothing` (excluded items, degradations or missing allow rules), the orchestrator holds (rule
-`protocol.orchestrator`, the root's served copy from `config` `rules`, else
-[bundled-rules/protocol.orchestrator.md](../../../bundled-rules/protocol.orchestrator.md)) until the director's message: the director gets the user's approval (the same three answers as
+A stale plugin cache answers the `Agent` call with an unknown agent type, at tier 2 and 2b alike. There is no `general-purpose` fallback (it would receive only the scope line): ask the user to refresh the plugin and start a new session.
+
+**Launch gate.** What the orchestrator holds on and when it launches is rule
+`protocol.orchestrator` (the root's served copy from `config` `rules`, else
+[bundled-rules/protocol.orchestrator.md](../../../bundled-rules/protocol.orchestrator.md)). When the `planned` report's `needs:` line is not `nothing`, the director gets the user's approval (the same three answers as
 tier 2 step 2: the user adds the rules, accept the permission prompts, or stop), then `SendMessage`s the
-orchestrator `approved` or `stop`. `approved` launches; `stop` closes the run `cancelled` and reports
-`closed`. With `needs: nothing` the orchestrator launches at once.
-
-### Tier 2b brief
-
-```
-Run /task-orchestrator:run-wave <scope> --method B as a tier-2b orchestrator.
-You are a tier-2b orchestrator: a Code Mode subagent. Run every step that skills/run-wave/references/code-mode.md covers through its recipe; you have no Workflow tool.
-Report to "main" with SendMessage. Stop on a director close and report closed.
-Run each round as a short script, always well under the ~600 s REPL script limit (it binds a subagent whatever its $ timeout), and never wait inside a script.
-Between rounds, wait on Poll with no script running: an idle orchestrator is woken by its seats' task notifications.
-Take each seat's envelope from its task-notification result text, never from the task .output file, which stays empty.
-Never use a standalone sleep: a shell guard blocks it.
-Follow rule protocol.orchestrator from the start: the root's served copy (config op rules), else the plugin's bundled-rules/protocol.orchestrator.md.
-At post-run set COORDINATOR_LABEL to coordinator:<target-short> in R7 and R12 (exact label only).
-From run-wave Step 3 on, follow the ORCHESTRATOR RULES line that explain prints for this run, and its ORCHESTRATOR SKILLS sentence when it has one.
-```
+orchestrator `approved` or `stop`.
 
 ## Tier 3: headless claude -p
 
@@ -162,26 +140,22 @@ decision only from a manual refresh.
   block. It is a fixed plain-text block (`TO report: run <label> (<run8>) <event>: <headline>`, then
   `run:`, `decisions:`, `items:`, `stopped:`, `close:`, `friction:` (a closed report with run friction), `routes:` (a decision report that asks for routes to be applied) and `needs:` lines) of ids cut to 8 hex,
   counts and reasons cut to 120 characters. What a report may carry is rule `protocol.orchestrator`.
-- **To whom.** Tier 1: `SendMessage` to the director session name the brief gives, never `"main"` (reply with the
-  `from` of its message). A background orchestrator or relay agent (tiers 2, 2b, 3 and 4): `SendMessage` with
-  `to: "main"` while it runs, and its final return for the event that ends its turn. With no
-  director (a user session runs run-wave), show the block to the user.
+- **To whom.** Rule `protocol.orchestrator`'s claude section.
 - **What the director sends back.** After `decision` or `paused`: the decision answered, the run resumed or
-  the run closed. A tier-2b orchestrator whose `planned` report's `needs:` line is not `nothing`: `approved`
+  the run closed. An orchestrator whose `planned` report's `needs:` line is not `nothing`: `approved`
   or `stop` (see the launch gate above). The orchestrator's wait is rule `protocol.orchestrator`.
 
 ### Orchestrator brief
 
-The `prompt` of `start_session` or the background `Agent`, verbatim at tiers 2 and 4; tier 1 uses the copy in the director skill, which carries the same rules without the budget and provenance lines (tier 2b has its own brief above). At tier 3 the
+The brief for tiers 3 and 4, as the `prompt` of the background `Agent`; tier 1 uses the copy in the director skill, which carries the same rules without the budget and provenance lines (tiers 2 and 2b use the one-line prompts above). At tier 3 the
 brief goes to the background agent that starts the process, not to the process: the process prompt
 carries only the plan's args.
 
 ```
-Run /task-orchestrator:run-wave <scope> --altitude-safe   (tier 2 also: --method A).
-Report to <director address> (tier 1: the director's session name; tiers 2, 3 and 4: "main") with SendMessage.
+Run /task-orchestrator:run-wave <scope> --altitude-safe.
+Report to <director address> (tier 1: the director's session name; tiers 3 and 4: "main") with SendMessage.
 Budget: <X>. Stop on a director close and report closed.
 Follow rule protocol.orchestrator from the start: the root's served copy (config op rules), else the plugin's bundled-rules/protocol.orchestrator.md.
-At post-run put coordinatorLabel coordinator:<target-short> in the step executor (tiers 2 and 2b; exact label only).
 ```
 
 ### Ralph as a tier-3 orchestrator

@@ -250,8 +250,8 @@ Poll pair.
 | Tier | Present | Meaning |
 |------|---------|---------|
 | 1 | `start_session` and `SendMessage` (or `send_message`) in your tool list | Orchestrators run as separate sessions; reach them with `SendMessage` |
-| 2 | The `Workflow` tool | A run executes as a background workflow; the director makes the one `Workflow` call and relays its args and result, since a background orchestrator may lack `Workflow` |
-| 2b | `REPL` and `Agent` (Code Mode) | A Code Mode orchestrator subagent runs the whole run, Method B; its `Agent` prompt is the line `Run /task-orchestrator:run-wave <scope> --method B as a tier-2b orchestrator.`; with 2 also present, 2 for Method A (coordinator-tiers.md) |
+| 2 | The `Workflow` tool | A run executes as a background workflow; the director dispatches the `task-orchestrator:orchestrator` agent (`launchProfile(2, {scope})`, prompt `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`), makes the one `Workflow` call and relays its args and result, since a background orchestrator may lack `Workflow` |
+| 2b | `REPL` and `Agent` (Code Mode) | A Code Mode `task-orchestrator:orchestrator` subagent runs the whole run, Method B; its `Agent` prompt is the line `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`; with 2 also present, 2 for Method A (coordinator-tiers.md) |
 | 3 | Neither, but `claude -p` is available on the host | Orchestrators run as headless `claude -p` processes started by a background agent |
 | 4 | None of the above | No separate orchestrator: every read and edit goes through background `Agent` dispatches from this session |
 
