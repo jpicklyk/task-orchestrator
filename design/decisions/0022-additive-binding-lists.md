@@ -1,4 +1,4 @@
-# 0021 A binding list may add to the defaults instead of replacing them
+# 0022 A binding list may add to the defaults instead of replacing them
 
 **Status:** Proposed | **Date:** 2026-11-30 | **Source:** the seams review in the agile journey walkthrough of 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md), "Seams open to you")
 

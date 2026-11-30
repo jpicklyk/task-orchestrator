@@ -1,6 +1,6 @@
-# 0020 The contract layer: every format Task Orchestrator parses is protocol
+# 0021 The contract layer: every format Task Orchestrator parses is protocol
 
-**Status:** Proposed | **Date:** 2026-11-30 | **Source:** the agile journey walkthrough of 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md)) and a review of the shipped defaults the same day (four read-only reviewers over the default seat skills, `decomposing-work`, `writing-documentation`, the default rules and the protocol rules, line references as of origin/main `d4321491c`)
+**Status:** Accepted | **Date:** 2026-11-30 | **Source:** the agile journey walkthrough of 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md)) and a review of the shipped defaults the same day (four read-only reviewers over the default seat skills, `decomposing-work`, `writing-documentation`, the default rules and the protocol rules, line references as of origin/main `d4321491c`)
 
 ## Decision
 
@@ -56,16 +56,17 @@ The defaults' method is otherwise clean: `planning-standards`, `designing-module
 - The server-config `reviewed` trait's guidance drops "number every finding once (B1.., O1..)" and the verdict lines, keeping the project's shape (acceptance-criterion lines, build state, size).
 - A **replace-everything test** keeps the layer honest: the run planner and verify run with every default skill and rule list declared empty and every note's guidance blank, and the run still works.
 - "Purpose contract" becomes a glossary entry when its code lands.
-- Amends, once accepted: [0018](0018-content-placement.md) "Note guidance says what a note must record and in what shape" (guidance keeps the project's shape; a parsed grammar moves to the purpose contract) and "A project may replace a protocol rule's text" (not for a contract, if open question 4 is settled as proposed); [0015](0015-note-purpose.md), whose purpose values gain a grammar where code parses the note.
+- Amends, once accepted: [0018](0018-content-placement.md) "Note guidance says what a note must record and in what shape" (guidance keeps the project's shape; a parsed grammar moves to the purpose contract) and "A project may replace a protocol rule's text" (not for a contract, answer 4); [0015](0015-note-purpose.md), whose purpose values gain a grammar where code parses the note; [0012](0012-acceptance-gate-note-form.md), whose claims gain the "no review phase" form (answer 5).
 
-## Open questions, settled before this record is accepted
+## Open questions, settled 2026-11-30 (owner answers)
 
-1. One findings register per item, or one per review seat; and the id scheme for a second register (for example `docs.O1`).
-2. One overall `Verdict:` line, or per-axis lines as the contract. One line changes the example schemas and the tests that pin `Spec: Pass`.
-3. The delivery form: a served rule keyed by purpose (proposed), or another channel.
-4. Whether a project may replace a contract's text. 0018 lets a project replace a protocol rule's text (its copy then stops receiving updates); a replaced contract can break the parser. Proposed: contract text is not replaceable.
-5. Acceptance claims on a gated type with no review phase. The claims carry a count of disposed findings ([0012](0012-acceptance-gate-note-form.md), S58), but such a type has no findings register. Proposed: the claim reads "no review phase", and the conditional grant's "review passed, findings disposed" hold trivially; this amends 0012's claims once settled.
+1. **One findings register per item.** A second review seat's finding ids carry its lane as a prefix (for example `docs.O1`), so the dispositions and the acceptance count read one note.
+2. **One overall verdict line:** `Verdict: Pass | Pass with observations | Fail`. Per-axis lines stay method. The example schemas and the tests that pin `Spec: Pass` change with it.
+3. **A purpose contract is a served rule keyed by its purpose** (for example `contract.findings-register`), added to a dispatch like a protocol rule, for the notes the served schema says the agent owns (S64).
+4. **Contract text is not replaceable.** A project adds its own shape in note guidance. This amends 0018 for contracts only; other protocol rules keep their replaceable text.
+5. **No review phase.** On a gated type with no review phase the acceptance claims carry "no review phase" in place of a count of disposed findings, and the conditional grant's "review passed, findings disposed" hold trivially. This amends the claims of [0012](0012-acceptance-gate-note-form.md) (S58).
+6. **No hook checks the findings register.** The schema check on the review-outcome answer stays the guard until a miss is observed.
 
 ## Journeys walked
 
-The light-touch and knowledge-base journeys were walked against this layer on 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md) records the agile one). Neither breaks. Light touch builds inline or with one implementer outside a run, where nothing parses a commit, and its types carry no review or closure note, so their mechanisms are off; its one gap is open question 5. The knowledge base has no seats, runs or phases, and its profile serves no `config`, so a protocol rule has no recipient there: the maturity rule's tag shape (S69) is a contract its knowledge mechanics hold, which is why a mechanics skill is a contract home. Neither journey gains a phase, gate, seat, decision class or detector.
+The light-touch and knowledge-base journeys were walked against this layer on 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md) records the agile one). Neither breaks. Light touch builds inline or with one implementer outside a run, where nothing parses a commit, and its types carry no review or closure note, so their mechanisms are off; its one gap is settled by answer 5. The knowledge base has no seats, runs or phases, and its profile serves no `config`, so a protocol rule has no recipient there: the maturity rule's tag shape (S69) is a contract its knowledge mechanics hold, which is why a mechanics skill is a contract home. Neither journey gains a phase, gate, seat, decision class or detector.
