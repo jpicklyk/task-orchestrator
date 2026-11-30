@@ -477,7 +477,8 @@ traits:
             "rank",
             "createTreeExistingDeps",
             "declaredTypes",
-            "orchestratorBinding"
+            "orchestratorBinding",
+            "bindingListAdd"
         )
 
     @Test

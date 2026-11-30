@@ -13,7 +13,9 @@
 import { isOrchestratorServerKey } from '../hooks/registration.mjs';
 import { forClass } from './lib/dispatch-policy.mjs';
 import { SEAT_SKILLS_FEATURE, seatSkillsFor, loadSeatSkillDefaults } from '../hooks/lib/seat-skills.mjs';
-import { loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, seatDefaultsRoleFor } from '../hooks/lib/seat-rules.mjs';
+import {
+  loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, seatDefaultsRoleFor, bindingListEntries, BINDING_LIST_ADD_FEATURE
+} from '../hooks/lib/seat-rules.mjs';
 import { loadWaveCore } from './lib/wave-core.mjs';
 import { ORCHESTRATOR_BINDING_FEATURE, orchestratorKeysFor, orchestratorLineText } from '../hooks/lib/orchestrator-binding.mjs';
 
@@ -245,13 +247,17 @@ function explicitBlockReason(entry) {
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isStringArray = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
+// A root binding list: an array of strings, or the add form {add: [strings]} (the shape bindingListEntries reads).
+const isRootBindingList = (v) => isStringArray(v) || (bindingListEntries(v, [], true).mode === 'added' && isStringArray(v.add));
+// Whether a seat declares a binding list (an array, or with addSupported an add form), for the no-defaults advisories.
+const declaresBindingList = (v, addSupported) => bindingListEntries(v, [], addSupported).mode !== 'default';
 
 // The errors of one schemas entry's served `orchestrator` member (an absent member is no error).
 function orchestratorMemberErrors(id, o) {
   if (!isPlainObject(o)) return [`item ${id}: orchestrator must be an object`];
   const errors = [];
   for (const k of ['rules', 'skills']) {
-    if (o[k] !== undefined && !isStringArray(o[k])) errors.push(`item ${id}: orchestrator.${k} must be an array of strings`);
+    if (o[k] !== undefined && !isRootBindingList(o[k])) errors.push(`item ${id}: orchestrator.${k} must be an array of strings`);
   }
   if (o.traits !== undefined) {
     if (!Array.isArray(o.traits) || !o.traits.every((t) => isPlainObject(t) && typeof t.name === 'string')) {
@@ -846,7 +852,7 @@ function reviewSeatsOf(schema, served) {
  * reviewRules is {<lane seat>: [keys]} over the seats of the schema's review-role notes (the lane seat expression
  * reviewWaveArgs uses), omitted keys with no rule; the seat's declared `rules` or the review-v1 defaults. null when no lane has one.
  */
-function reviewRulesOf(schema, servedKeys, table, served, seatsServed) {
+function reviewRulesOf(schema, servedKeys, table, served, seatsServed, addSupported) {
   const out = {};
   const degradations = [];
   const declaredSeats = schema.seats || [];
@@ -861,7 +867,7 @@ function reviewRulesOf(schema, servedKeys, table, served, seatsServed) {
     const laneRole = seatsServed ? seatDefaultsRoleFor(table, seat) : 'reviewer';
     const laneProtocol = seatsServed ? seatProtocolFor(table, { enters: false, writes: false }) : undefined;
     const laneDecl = declaredSeats.find((x) => x.name === seat && x.phase === 'review');
-    if (seatsServed && !laneRole && !(laneDecl && Array.isArray(laneDecl.rules) && Array.isArray(laneDecl.skills))) {
+    if (seatsServed && !laneRole && !(laneDecl && declaresBindingList(laneDecl.rules, addSupported) && declaresBindingList(laneDecl.skills, addSupported))) {
       degradations.push(noDefaultsAdvisory(seat, schema));
     }
     // The lane's review-note skills that name a served rule, read here only to report another role's protocol key:
@@ -874,7 +880,7 @@ function reviewRulesOf(schema, servedKeys, table, served, seatsServed) {
     const fromNotes = seatRulesFor(table, { role: laneRole, seat, noteRules: laneNoteRules, declared: [], served: servedKeys, protocol: laneProtocol });
     degradations.push(...fromNotes.degradations);
     const decl = declaredSeats.find((x) => x.name === seat && x.phase === 'review');
-    const r = seatRulesFor(table, { role: laneRole, seat, declared: decl ? decl.rules : undefined, served: servedKeys, protocol: laneProtocol });
+    const r = seatRulesFor(table, { role: laneRole, seat, declared: decl ? decl.rules : undefined, addSupported, served: servedKeys, protocol: laneProtocol });
     degradations.push(...r.degradations);
     if (r.rules.length) out[seat] = r.rules;
   }
@@ -900,6 +906,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
   const noteOwners = ctx.noteOwners || [];
   const skillOpts = {
     supported: Array.isArray(ctx.features) && ctx.features.includes(SEAT_SKILLS_FEATURE),
+    addSupported: Array.isArray(ctx.features) && ctx.features.includes(BINDING_LIST_ADD_FEATURE),
     defaults: ctx.seatSkillDefaults || loadSeatSkillDefaults()
   };
   const servedKeys = new Set(rulesServed.map((r) => r.key));
@@ -1039,11 +1046,11 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
       const role = seatsServed
         ? seatDefaultsRoleFor(seatRules, s.name)
         : seatRoleOf({ seat: s.name, phase: s.phase, output, enters, writes, notes: seatNotes });
-      if (seatsServed && !role && !(Array.isArray(s.rules) && Array.isArray(s.skills))) {
+      if (seatsServed && !role && !(declaresBindingList(s.rules, skillOpts.addSupported) && declaresBindingList(s.skills, skillOpts.addSupported))) {
         degradations.push(noDefaultsAdvisory(s.name, schema));
       }
       const stageRules = seatRulesFor(seatRules, {
-        role, seat: s.name, enters, declared: s.rules, noteRules: rulesSkills.rules, served: servedKeys, protocol
+        role, seat: s.name, enters, declared: s.rules, addSupported: skillOpts.addSupported, noteRules: rulesSkills.rules, served: servedKeys, protocol
       });
       degradations.push(...stageRules.degradations);
       const dispatch = resolveDispatch(schema, s.name, s.phase, { enters, implicitOwner: false });
@@ -1149,7 +1156,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
   }
 
   const review = hasReviewPhase
-    ? reviewRulesOf(schema, servedKeys, seatRules, ownerServed, seatsServed)
+    ? reviewRulesOf(schema, servedKeys, seatRules, ownerServed, seatsServed, skillOpts.addSupported)
     : { reviewRules: null, degradations: [] };
   degradations.push(...review.degradations);
   const reviewSeatSkills = hasReviewPhase ? reviewSeatSkillsOf(schema, skillOpts, ownerServed) : null;
@@ -1669,8 +1676,8 @@ export function planOrchestratorLine(snap, ids) {
   const first = planned.map((id) => schemas[id]).find((s) => isPlainObject(s) && s.status !== 'unavailable');
   const rootMember = first && isPlainObject(first.orchestrator) ? first.orchestrator : null;
   if (rootMember) {
-    if (Array.isArray(rootMember.rules)) binding.rules = rootMember.rules;
-    if (Array.isArray(rootMember.skills)) binding.skills = rootMember.skills;
+    if (declaresBindingList(rootMember.rules, true)) binding.rules = rootMember.rules;
+    if (declaresBindingList(rootMember.skills, true)) binding.skills = rootMember.skills;
   }
   const traits = [];
   for (const id of planned) {
@@ -1686,7 +1693,9 @@ export function planOrchestratorLine(snap, ids) {
     : null;
   const state = Array.isArray(snap && snap.features) && snap.features.includes(ORCHESTRATOR_BINDING_FEATURE) ? 'read' : 'not-advertised';
   return orchestratorLineText({
-    ...orchestratorKeysFor(loadSeatRules(), { binding, served, state }),
+    ...orchestratorKeysFor(loadSeatRules(), {
+      binding, served, state, addSupported: Array.isArray(snap && snap.features) && snap.features.includes(BINDING_LIST_ADD_FEATURE)
+    }),
     rootId: snap && snap.rootId,
     state
   });

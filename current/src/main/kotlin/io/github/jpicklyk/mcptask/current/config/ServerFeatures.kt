@@ -27,7 +27,8 @@ package io.github.jpicklyk.mcptask.current.config
  * ends `fromId` and `toId` may name existing items. `"declaredTypes"` advertises `items_read` `schema` with neither `type`
  * nor `itemId`: the declared type names and their lifecycle.
  * `"orchestratorBinding"` advertises the `orchestrator` member (`rules`, `skills`, per-trait `traits`) of `items_read` `schema`
- * in every form and of `config` `effective` (top level and per trait).
+ * in every form and of `config` `effective` (top level and per trait). `"bindingListAdd"` advertises that a seat's `rules` and
+ * `skills`, and the orchestrator's, may be served as the object `{add: [..]}` instead of a list.
  */
 object ServerFeatures {
     val ADVERTISED: List<String> =
@@ -48,6 +49,7 @@ object ServerFeatures {
             "rank",
             "createTreeExistingDeps",
             "declaredTypes",
-            "orchestratorBinding"
+            "orchestratorBinding",
+            "bindingListAdd"
         )
 }

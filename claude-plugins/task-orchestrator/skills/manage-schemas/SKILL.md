@@ -98,7 +98,7 @@ Add every `schemas[]` entry whose `configSource` is `global` and whose `type` th
 
 An empty `diff` (no added, removed or changed type, trait or setting) reads `in sync with head v<version>`. Otherwise name the changed keys and say that config-sync (on the next save or session start) or the Step 4 push puts the file on the server. A `not_found` from `get` means the root has no stored config yet.
 
-If the user specified a schema name, show that schema's full detail: each note with key, role, required, description, guidance, and skill (if set). Also show the schema's lifecycle mode and default_traits (if any). List the type's seats with their `rules` and `skills`, each with its source: `schema` (declared), `plugin default` or `none` (read the seats with `items_read` `schema` and `type` and `rootId`; see `references/audit-workflow.md` Stage 2 for the sources).
+If the user specified a schema name, show that schema's full detail: each note with key, role, required, description, guidance, and skill (if set). Also show the schema's lifecycle mode and default_traits (if any). List the type's seats with their `rules` and `skills`, each with its source: `schema` (declared), `plugin default`, `plugin default and schema` (an `{add}` form) or `none` (read the seats with `items_read` `schema` and `type` and `rootId`; see `references/audit-workflow.md` Stage 2 for the sources).
 
 If the config has a `traits:` section, show a separate traits summary table:
 

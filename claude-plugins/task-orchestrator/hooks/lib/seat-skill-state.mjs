@@ -22,10 +22,10 @@ export const NOTE_SKILL_REQUIRED_PREFIX = 'NOTE SKILL REQUIRED:';
 export const UNKNOWN_SKILL_TEXT =
   'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source.';
 
-const BINDING_SOURCE_LABELS = { declared: 'schema', default: 'plugin default' };
+const BINDING_SOURCE_LABELS = { declared: 'schema', default: 'plugin default', added: 'plugin default and schema' };
 const SOURCE_LABELS = new Set(Object.values(BINDING_SOURCE_LABELS));
 
-/** resolveSeatSkills' source as a label: 'declared' -> 'schema', 'default' -> 'plugin default', else null. */
+/** resolveSeatSkills' source as a label: 'declared' -> 'schema', 'default' -> 'plugin default', 'added' -> 'plugin default and schema', else null. */
 export function bindingSourceLabel(source) {
   return typeof source === 'string' && Object.prototype.hasOwnProperty.call(BINDING_SOURCE_LABELS, source)
     ? BINDING_SOURCE_LABELS[source]

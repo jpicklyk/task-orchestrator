@@ -7,6 +7,7 @@ import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.SchemaMatch
 import io.github.jpicklyk.mcptask.current.config.SchemaPinService
 import io.github.jpicklyk.mcptask.current.config.ServerFeatures
+import io.github.jpicklyk.mcptask.current.config.bindingListJson
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
@@ -174,8 +175,8 @@ object ItemSchemaView {
     }
 
     private fun JsonObjectBuilder.putBinding(binding: OrchestratorBinding) {
-        binding.rules?.let { rules -> put("rules", JsonArray(rules.map { JsonPrimitive(it) })) }
-        binding.skills?.let { skills -> put("skills", JsonArray(skills.map { JsonPrimitive(it) })) }
+        binding.rules?.let { rules -> put("rules", bindingListJson(rules, binding.rulesMode)) }
+        binding.skills?.let { skills -> put("skills", bindingListJson(skills, binding.skillsMode)) }
     }
 
     /** `{server?, root?, key?, layer?}`: the pinned config version numbers and base schema, each omitted when null. */
