@@ -168,6 +168,8 @@ These templates carry no `skill:` lines: add a `skill:` to a note only for a ski
 
 ### After showing the template
 
+For the bug fix template, first ask who writes the regression test, with the trade-off under "Who writes the regression test" in `example-schemas.md`: the implementer, test first (the template as shown), or a separate test author (add `needs-test-author` to `default_traits` and define it as the Traits Example there does, with a `test-author` seat if it should get one; that seat needs the schema's other seats declared, as the paragraph there says).
+
 Ask via `AskUserQuestion`:
 
 ```
@@ -180,8 +182,6 @@ Ask via `AskUserQuestion`:
 - **Use as-is:** Skip to Write Config (Step 4).
 - **Customize:** Show each note in a numbered list. Ask what to change (add a note, remove a note, edit description/guidance/skill, toggle required, change lifecycle). Apply changes, show the updated YAML, confirm, then proceed to Write Config (Step 4).
 - **Cancel:** Return to Step 1.
-
-For the bug fix template, also ask who writes the regression test, and explain the trade-off in `example-schemas.md` under "Who writes the regression test": the implementer, test first (the template as shown), or a separate test author (add `needs-test-author` to `default_traits` and define the trait).
 
 ---
 
