@@ -136,10 +136,13 @@ decision only from a manual refresh.
   stalled seat whose re-assign hit the attempt cap), `closed`
   (any close: completed, failed, cancelled, abandoned, or closed elsewhere).
 - **What.** Only the output of `node scripts/run-planner.mjs report --plan <plan.json> --event
-  <planned|decision|paused|closed> [--result F] [--run F] [--close F] [--paused F] [--needs TEXT]`, or ralph's own
-  block. It is a fixed plain-text block (`TO report: run <label> (<run8>) <event>: <headline>`, then
-  `run:`, `decisions:`, `items:`, `stopped:`, `close:`, `friction:` (a closed report with run friction), `routes:` (a decision report that asks for routes to be applied) and `needs:` lines) of ids cut to 8 hex,
-  counts and reasons cut to 120 characters. What a report may carry is rule `protocol.orchestrator`.
+  <planned|decision|paused|closed> [--result F] [--run F] [--close F] [--paused F] [--needs TEXT]`, the text of
+  a `step` report action, or ralph's own block. It is a fixed plain-text block (`TO report: run <label> (<run8>)
+  <event>: <headline>`, then `run:`, `decisions:`, `items:`, `stopped:`, `close:` and `needs:` lines) of ids cut
+  to 8 hex, counts and reasons cut to 120 characters. A report `step` builds can also carry `friction:` (a closed
+  report with run friction) and `routes:` (a decision report that asks for routes to be applied); the `report`
+  command has no input for either, so a report it prints, the Code Mode recipes' `sendReport` included, never has
+  them. What a report may carry is rule `protocol.orchestrator`.
 - **To whom.** Rule `protocol.orchestrator`'s claude section.
 - **What the director sends back.** After `decision` or `paused`: the decision answered, the run resumed or
   the run closed. An orchestrator whose `planned` report's `needs:` line is not `nothing`: `approved`

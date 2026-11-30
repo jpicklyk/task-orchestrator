@@ -38,6 +38,10 @@
 //   verbatim) and provenance.json ({items:{<short>: line}, layerMeters?}); once the run is closed the
 //   tokens/ directory is removed (io.removeDir, after state.json is written).
 // - The closed report carries a friction: line (the run's friction), between close: and needs:.
+// - A decision report that asks for routes carries a routes: line before needs: (<file> -> <owner>), listing only
+//   the routes step could not apply and the unconfirmed follow-ups; a follow-up route reads
+//   follow-up:<id8> not found (the item does not exist) or follow-up:<id8> error <code> (it could not be read);
+//   both wait for routed or stop.
 // - Item 15ea3798: an `amendment:<T>` route is applied by step when T is in review with planner and implementer
 //   stages (actions of existing kinds: a notes_write of carry-in-route-<hit> notes, then planner-a<n> and
 //   implementer-a<n> reseats with cause carry-in); any other amendment route keeps the [routed, stop] wait.
@@ -785,7 +789,12 @@ function stage5Entry(ctx) {
       const safe = m[1].replace(/[^A-Za-z0-9-]/g, '_')
       const got = ctx.call(`route-${safe}`, runTokenCall(ctx, { tool: 'items_read', args: { select: 'get', itemId: m[1] } }))
       if (got === PENDING) return false
-      if (firstError(got)) missing.push(r)
+      const err = firstError(got)
+      if (err) {
+        const fid = m[1].replace(/-/g, '').toLowerCase().slice(0, 8)
+        const code = err.code
+        missing.push({ route: r, mark: code === 'not_found' ? `follow-up:${fid} not found` : `follow-up:${fid} error ${code || 'unknown'}` })
+      }
     }
     if (!ctx.pr.routeApply) ctx.pr.routeApply = planRouteApply(ctx, routes, hits)
     if (!applyAmendmentRoutes(ctx, routes, hits)) return false
@@ -794,10 +803,10 @@ function stage5Entry(ctx) {
       const ra = m && ctx.pr.routeApply[m[1]]
       return Boolean(ra && !ra.failed)
     }
-    const needed = routes.filter((r) => (r.owner.startsWith('amendment:') && !applied(r)) || missing.includes(r))
+    const needed = routes.filter((r) => (r.owner.startsWith('amendment:') && !applied(r)) || missing.some((x) => x.route === r))
     if (needed.length > 0) {
       ctx.report('report-routes', 'decision', reportText(ctx, 'decision', {
-        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: r.owner })),
+        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: (missing.find((x) => x.route === r) || {}).mark || r.owner })),
       }))
       const w = ctx.ask('routes-wait', ['routed', 'stop'])
       if (w === PENDING) return false
