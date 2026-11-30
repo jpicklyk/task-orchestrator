@@ -320,12 +320,14 @@ test('2b launchProfile: the shape is the frozen Agent call and has no background
   assert.equal(JSON.stringify(p).includes('isolation'), false)
 })
 
-test('2b launchProfile: the prompt is 12 lines carrying the Code Mode rules and the launch gate', () => {
+test('2b launchProfile: the prompt is 10 lines carrying the Code Mode rules and the pointer to protocol.orchestrator', () => {
   const prompt = launchProfile('2b', { scope: 'S1', target: 'T1' }).agent.prompt
-  assert.equal(prompt.split(NL).length, 12)
+  assert.equal(prompt.split(NL).length, 10)
   assert.equal(prompt.split(NL)[0], 'Run /task-orchestrator:run-wave S1 --method B as a tier-2b orchestrator.')
   assert.equal(prompt.includes('--altitude-safe'), false)
-  assert.ok(prompt.includes("After a planned report whose needs: line is not nothing, wait for the director's message before the first dispatch round: approved launches, stop closes the run cancelled and reports closed."))
+  assert.ok(prompt.includes('Follow rule protocol.orchestrator from the start'))
+  assert.ok(prompt.includes('bundled-rules/protocol.orchestrator.md'))
+  assert.equal(prompt.includes('never answer a decision'), false)
   assert.equal(prompt.includes(String.fromCharCode(96)), false)
   for (const needle of [
     '~600 s REPL script limit', 'never wait inside a script', 'wait on Poll with no script running',

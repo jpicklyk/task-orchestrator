@@ -6,7 +6,7 @@ Tool call shapes are in [call-shapes-js.md](../../_generated/call-shapes-js.md):
 
 ## Rules every recipe follows
 
-- A token never leaves the script. A script reads a token with `(await file(path).text()).trim()`, writes one with `Write({file_path, content: tokenLine(token)})`, passes it as `seatToken`, and never calls `log()` on it.
+- A token never leaves the script (rule `protocol.orchestrator`). A script reads a token with `(await file(path).text()).trim()`, writes one with `Write({file_path, content: tokenLine(token)})`, passes it as `seatToken`, and never calls `log()` on it.
 - A script never returns a raw tool result, a note body, a seat prompt or a token. Each return is a projection built field by field.
 - `stage-result` calls stay serial: each reads the state the previous call wrote, so never run two at once, not even inside one script.
 - A failed write throws a top-level `partial_failure` for a non-atomic batch, whatever the element's own code is (it sits in `data.results[i].error`). The kit's `call` keeps that `data`, and `elementCode` (and `stop`) read the first failed element's code, so a one-op write can be branched on by its element code. For a write of several ops that tail holds only the failing entries, each with its `index` (at most 10): read it by `index`, never by position, and an op with no entry passed but its answer is not there (R8). A write of several ops whose failure the script branches on uses `atomic: true`, so a failure leaves nothing written (a non-atomic batch that fails midway would lose the tokens its good elements answered, since a token is answered once) and answers only the failing element's own error, with `error.index`. Otherwise read the state back after a failure.
@@ -1173,7 +1173,7 @@ The review-wave launch, the fix cycle after a Fail, the wave parent review and t
 
 ## R10: orchestrator report
 
-Sends one orchestrator report: the `report` helper prints the block, `SendMessage` carries it to `REPORT_TO` (`main`; with `REPORT_TO` null the block is returned for the user). The kit's `sendReport` reads the files its event needs from the run folder (`planned`: none; `decision`: `result.json` and the run view; `paused`: the run view and `paused.json`; `closed`: `result.json` and `close.json`) and never passes `--needs`: the helper builds the `needs:` line itself from the plan (`SKILL.md` Step 0 F6). The return is only `event`, `sent`, `needs` and `wait`; `wait` is true for `decision` and `paused`, and for `planned` when `needs` is not `nothing`: the orchestrator then waits for the director's message before anything else (for `planned`, `approved` goes on to R5 and `stop` goes to R11 with `REASON = 'cancelled'`).
+Sends one orchestrator report: the `report` helper prints the block, `SendMessage` carries it to `REPORT_TO` (`main`; with `REPORT_TO` null the block is returned for the user). The kit's `sendReport` reads the files its event needs from the run folder (`planned`: none; `decision`: `result.json` and the run view; `paused`: the run view and `paused.json`; `closed`: `result.json` and `close.json`) and never passes `--needs`: the helper builds the `needs:` line itself from the plan (`SKILL.md` Step 0 F6). The return is only `event`, `sent`, `needs` and `wait`; `wait` is true for `decision` and `paused`, and for `planned` when `needs` is not `nothing`: rule `protocol.orchestrator` says what it then waits for (for `planned`, `approved` goes on to R5 and `stop` goes to R11 with `REASON = 'cancelled'`).
 
 ```js
 async function r10() {

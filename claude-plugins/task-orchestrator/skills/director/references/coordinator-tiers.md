@@ -108,8 +108,9 @@ the orchestrator records `launched` itself, on its first dispatch round. The Cod
 background and takes no `run_in_background`.
 
 **Launch gate.** The orchestrator records phase `planned` and sends the `planned` report. When that report's
-`needs:` line is not `nothing` (excluded items, degradations or missing allow rules), the orchestrator makes no
-seat call until the director's message: the director gets the user's approval (the same three answers as
+`needs:` line is not `nothing` (excluded items, degradations or missing allow rules), the orchestrator holds (rule
+`protocol.orchestrator`, the root's served copy from `config` `rules`, else
+[bundled-rules/protocol.orchestrator.md](../../../bundled-rules/protocol.orchestrator.md)) until the director's message: the director gets the user's approval (the same three answers as
 tier 2 step 2: the user adds the rules, accept the permission prompts, or stop), then `SendMessage`s the
 orchestrator `approved` or `stop`. `approved` launches; `stop` closes the run `cancelled` and reports
 `closed`. With `needs: nothing` the orchestrator launches at once.
@@ -119,14 +120,12 @@ orchestrator `approved` or `stop`. `approved` launches; `stop` closes the run `c
 ```
 Run /task-orchestrator:run-wave <scope> --method B as a tier-2b orchestrator.
 You are a tier-2b orchestrator: a Code Mode subagent. Run every step that skills/run-wave/references/code-mode.md covers through its recipe; you have no Workflow tool.
-Report to "main" with SendMessage, only the output of the report helper (events planned, decision, paused, closed). Never send note bodies, diffs or tokens.
+Report to "main" with SendMessage. Stop on a director close and report closed.
 Run each round as a short script, always well under the ~600 s REPL script limit (it binds a subagent whatever its $ timeout), and never wait inside a script.
 Between rounds, wait on Poll with no script running: an idle orchestrator is woken by its seats' task notifications.
 Take each seat's envelope from its task-notification result text, never from the task .output file, which stays empty.
 Never use a standalone sleep: a shell guard blocks it.
-After decision or paused, wait for the director's message; never answer a decision yourself. Stop on a director close and report closed.
-After a planned report whose needs: line is not nothing, wait for the director's message before the first dispatch round: approved launches, stop closes the run cancelled and reports closed.
-Never ask the user anything: put what you need (a decision, a permission) on the report's needs: line.
+Follow rule protocol.orchestrator from the start: the root's served copy (config op rules), else the plugin's bundled-rules/protocol.orchestrator.md.
 At post-run set COORDINATOR_LABEL to coordinator:<target-short> in R7 and R12 (exact label only).
 From run-wave Step 3 on, follow the ORCHESTRATOR RULES line that explain prints for this run, and its ORCHESTRATOR SKILLS sentence when it has one.
 ```
@@ -162,15 +161,14 @@ decision only from a manual refresh.
   <planned|decision|paused|closed> [--result F] [--run F] [--close F] [--paused F] [--needs TEXT]`, or ralph's own
   block. It is a fixed plain-text block (`TO report: run <label> (<run8>) <event>: <headline>`, then
   `run:`, `decisions:`, `items:`, `stopped:`, `close:`, `friction:` (a closed report with run friction), `routes:` (a decision report that asks for routes to be applied) and `needs:` lines) of ids cut to 8 hex,
-  counts and reasons cut to 120 characters. Never hand-write it, and never send note text, diffs,
-  seat prose or a token.
+  counts and reasons cut to 120 characters. What a report may carry is rule `protocol.orchestrator`.
 - **To whom.** Tier 1: `SendMessage` to the director session name the brief gives, never `"main"` (reply with the
   `from` of its message). A background orchestrator or relay agent (tiers 2, 2b, 3 and 4): `SendMessage` with
   `to: "main"` while it runs, and its final return for the event that ends its turn. With no
   director (a user session runs run-wave), show the block to the user.
-- **After `decision` or `paused`** the orchestrator waits for the director's message (answered,
-  resume, close). It never answers a decision itself. A tier-2b orchestrator also waits after a `planned`
-  report whose `needs:` line is not `nothing`, for `approved` or `stop` (see the launch gate above).
+- **What the director sends back.** After `decision` or `paused`: the decision answered, the run resumed or
+  the run closed. A tier-2b orchestrator whose `planned` report's `needs:` line is not `nothing`: `approved`
+  or `stop` (see the launch gate above). The orchestrator's wait is rule `protocol.orchestrator`.
 
 ### Orchestrator brief
 
@@ -180,10 +178,9 @@ carries only the plan's args.
 
 ```
 Run /task-orchestrator:run-wave <scope> --altitude-safe   (tier 2 also: --method A).
-Report to <director address> (tier 1: the director's session name; tiers 2, 3 and 4: "main") with SendMessage, only the output of the report helper
-(events planned, decision, paused, closed). Never send note bodies, diffs or tokens.
+Report to <director address> (tier 1: the director's session name; tiers 2, 3 and 4: "main") with SendMessage.
 Budget: <X>. Stop on a director close and report closed.
-Never ask the user anything: put what you need (a decision, a permission) on the report's `needs:` line.
+Follow rule protocol.orchestrator from the start: the root's served copy (config op rules), else the plugin's bundled-rules/protocol.orchestrator.md.
 At post-run put coordinatorLabel coordinator:<target-short> in the step executor (tiers 2 and 2b; exact label only).
 ```
 

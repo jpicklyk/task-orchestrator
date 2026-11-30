@@ -185,6 +185,7 @@ const BUNDLED_KEYS = [
   'protocol.entry-seat',
   'protocol.in-phase-seat',
   'protocol.read-only-agent',
+  'protocol.orchestrator',
   'commit-discipline',
   'review-scoping',
   'closure-notes',
@@ -1243,7 +1244,7 @@ test('S7 probe (AC5): sequential - one docs_write in flight at a time, protocol.
     assert.equal(res.status, 0, res.stderr);
     const slugs = stub.upserts().map(putKeyOf);
     assert.equal(slugs.length, 2 + BUNDLED_KEYS.length, slugs.join(',')); // 2 workspace rules + every bundled rule
-    assert.deepEqual(new Set(slugs.slice(0, 3)), new Set(PROTOCOL_BUNDLED_KEYS), `protocol keys first: ${slugs}`);
+    assert.deepEqual(new Set(slugs.slice(0, PROTOCOL_BUNDLED_KEYS.length)), new Set(PROTOCOL_BUNDLED_KEYS), `protocol keys first: ${slugs}`);
     assert.deepEqual(stub.tools().slice(0, 2), ['config', 'docs_read']);
   });
 });
@@ -1562,7 +1563,7 @@ test('S15 / 75f0e354 S9 + S13 (AC5, AC6) SessionStart: shared 8000ms budget - pr
     assert.ok(wall < 9500, `wall time ${wall}ms must stay under the 8000ms budget plus margin`);
     const slugs = stub.upserts().map(putKeyOf);
     assert.ok(slugs.length >= 3, `received ${slugs.length} upserts`);
-    assert.deepEqual(new Set(slugs.slice(0, 3)), new Set(PROTOCOL_BUNDLED_KEYS), 'first three upserts are the protocol.* keys');
+    assert.deepEqual(new Set(slugs.slice(0, PROTOCOL_BUNDLED_KEYS.length)), new Set(PROTOCOL_BUNDLED_KEYS), 'first upserts are the protocol.* keys');
     const line = statusLine(assertEventContract(res, 'SessionStart'));
     assert.ok(!line.includes('failed'), `an aborted-in-flight upsert must not be reported as failed: ${line}`);
     const deferred = line.match(/(\d+) deferred to next session/);
@@ -2405,7 +2406,8 @@ test('4aee7d91 A2 O3: an unarchive that fails is reported once, gets no upsert, 
     assert.equal(line.split('closure-notes (forbidden: needs write-docs)').length - 1, 1, line);
     assert.deepEqual(stub.docWrites().filter((w) => w.slug === 'closure-notes').map((w) => w.op), ['unarchive']);
     assert.equal(stub.unarchives().length, BUNDLED_KEYS.length);
-    assert.equal(stub.upserts().length, BUNDLED_KEYS.length - 1);
+    // a key whose only manifest hash is the current one (protocol.orchestrator) is restored without an upsert
+    assert.equal(stub.upserts().length, BUNDLED_KEYS.filter((k) => REAL_MANIFEST[k].length > 1).length - 1);
     const restored = line.match(/unarchived: ([^;]+)/);
     assert.ok(restored, line);
     assert.equal(restored[1].split(', ').length, BUNDLED_KEYS.length - 1, line);
