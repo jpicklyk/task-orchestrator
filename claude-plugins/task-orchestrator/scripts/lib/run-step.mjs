@@ -729,7 +729,7 @@ function applyAmendmentRoutes(ctx, routes, hits) {
       const files = mine.filter((r) => hits.some((h) => h.short === hit && h.file === r.file)).map((r) => r.file)
       return { op: 'upsert', itemId: item.id, key, role: 'queue', expectedVersion: 0, body: routeNoteBody(ctx, hit, files, ra.n) }
     })
-    const ans = ctx.call(`${item.short}/route-carry-in`, runTokenCall(ctx, { tool: 'notes_write', ops, atomic: true }))
+    const ans = ctx.call(`${item.short}/route-carry-in`, runTokenCall(ctx, { tool: 'notes_write', args: { ops, atomic: true } }))
     if (ans === PENDING) return false
     if (ans === BAD || firstError(ans)) {
       ra.failed = true
@@ -789,7 +789,7 @@ function stage5Entry(ctx) {
     const needed = routes.filter((r) => (r.owner.startsWith('amendment:') && !applied(r)) || missing.includes(r))
     if (needed.length > 0) {
       ctx.report('report-routes', 'decision', reportText(ctx, 'decision', {
-        needs: 'apply the routes, then answer routed', routes: routes.map((r) => ({ file: r.file, owner: r.owner })),
+        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: r.owner })),
       }))
       const w = ctx.ask('routes-wait', ['routed', 'stop'])
       if (w === PENDING) return false
