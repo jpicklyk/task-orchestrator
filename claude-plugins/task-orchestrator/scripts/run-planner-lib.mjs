@@ -182,7 +182,7 @@ function normalizePostRun(postRun) {
 
 // Segment glob match for appliesTo: the appendOnlyFiles semantics (backslash to '/', leading './'
 // dropped, case-insensitive, '*' and '?' inside a segment, '**' any number of whole segments).
-function appliesToMatch(claim, patterns) {
+export function appliesToMatch(claim, patterns) {
   const canon = (x) => String(x).replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/{2,}/g, '/');
   const segs = canon(claim).toLowerCase().split('/');
   const segMatch = (pat, text) => {

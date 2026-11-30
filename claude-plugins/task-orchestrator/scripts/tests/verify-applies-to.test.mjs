@@ -179,11 +179,21 @@ test('run-exec verify echoes knownRed and appliesTo on orchestrator commands', (
     ],
   }
   const mk = (proj) => ({ contract: 'run-wave/plan-doc-v1', args: planFixture({ items: [item], project: proj }), meta: {} })
-  const out = verify(mk(project), { items: [] }, { exists: {}, commits: [] })
+  const commit = (files) => ({ sha: 'c'.repeat(40), subject: 'feat: x [aaaaaaaa]', body: '', files })
+  const out = verify(mk(project), { items: [] }, { exists: {}, commits: [commit(['current/src/X.kt'])] })
   assert.deepEqual(out.knownRed, knownRed)
   const cmds = out.items[0].redProof.commands
   assert.deepEqual(cmds[0], { name: 'scoped', command: 'a', appliesTo: ['current/**'] })
   assert.ok(!('appliesTo' in cmds[1]))
+  // a commit whose files match no appliesTo pattern drops that entry; an entry without appliesTo stays
+  const docsOnly = verify(mk(project), { items: [] }, { exists: {}, commits: [commit(['docs/readme.md'])] })
+  assert.deepEqual(docsOnly.items[0].redProof.commands, [{ name: 'plain', command: 'b' }])
+  // an item with no tagged commits changed nothing, so every scoped entry is dropped
+  const noCommits = verify(mk(project), { items: [] }, { exists: {}, commits: [] })
+  assert.deepEqual(noCommits.items[0].redProof.commands.map((c) => c.name), ['plain'])
+  // another item's commit does not count for this one
+  const foreign = verify(mk(project), { items: [] }, { exists: {}, commits: [{ ...commit(['current/src/X.kt']), subject: 'feat: y [bbbbbbbb]' }] })
+  assert.deepEqual(foreign.items[0].redProof.commands.map((c) => c.name), ['plain'])
   const bare = verify(mk({ shell: 'bash', searchScope: [], verify: [] }), { items: [] }, { exists: {}, commits: [] })
   assert.deepEqual(bare.knownRed, [])
 })

@@ -23,7 +23,7 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 // The dispatch policy and the seat rule table are the files read outside io: reseat escalates a fix cycle's
 // effort with the policy; the review prompt and review-wave args take the reviewer's keys from the table.
 import { escalate, ceilingReached, forClass, loadPolicy } from './lib/dispatch-policy.mjs'
-import { policyClassFor, selectPostRunSteps, laneSeatOf, ORCHESTRATOR_NOTES_FEATURE } from './run-planner-lib.mjs'
+import { policyClassFor, selectPostRunSteps, laneSeatOf, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
 
 export const STATE_CONTRACT = 'run-wave/state-v1'
@@ -1374,7 +1374,9 @@ export function scanTextEncoding(path, bytes) {
  * 'test-manifest misses plan scenario <id>'; manifest ids absent from the plan are ignored.
  * Optional priorResult (a raw earlier result-v1 or state-v1) supplies the planner output of an item
  * whose plan has no planner-v1 stage, see plannerOutputFor.
- * Each item's `redProof` is the budget redProofBudget builds.
+ * Each item's `redProof` is the budget redProofBudget builds. Its commands are the project's
+ * `orchestrator`-seat verify entries, less each entry whose appliesTo matches no file of the item's
+ * tagged commits (relativized; an entry without appliesTo is always kept).
  */
 export function verify(doc, result, gitFacts, priorResult) {
   const project = (doc.args && doc.args.project) || {}
@@ -1547,8 +1549,11 @@ export function verify(doc, result, gitFacts, priorResult) {
       }
     }
 
+    // An orchestrator entry with appliesTo is kept only when a file of this item's tagged commits matches it.
+    const changedFiles = [...new Set(itemCommits.flatMap((c) => c.files || []).map((f) => relativizePath(f, roots)).filter(Boolean))]
     const verifyCommands = (project.verify || [])
       .filter((v) => Array.isArray(v.seats) && v.seats.includes('orchestrator'))
+      .filter((v) => !Array.isArray(v.appliesTo) || v.appliesTo.length === 0 || changedFiles.some((f) => appliesToMatch(f, v.appliesTo)))
       .map((v) => (Array.isArray(v.appliesTo) ? { name: v.name, command: v.command, appliesTo: v.appliesTo } : { name: v.name, command: v.command }))
 
     const blobs = gitFacts && gitFacts.blobs && gitFacts.blobs[argItem.worktree]
@@ -1611,7 +1616,6 @@ export function verify(doc, result, gitFacts, priorResult) {
       findings,
       resolvedRefs,
       redProof: redProofBudget((plannerOut && plannerOut.redProofShape) || null, verifyCommands, project),
-
     }
   })
 

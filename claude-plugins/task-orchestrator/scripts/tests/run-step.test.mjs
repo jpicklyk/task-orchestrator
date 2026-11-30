@@ -1747,6 +1747,25 @@ test('red-proof budget: after a ruling-needed fix cycle a listed shape asks no r
   assert.equal(cycleDecides(asked).length, 1)
 })
 
+test('red-proof budget: an orchestrator verify entry whose appliesTo matches a file of the item\'s tagged commit asks the decide; one that matches none asks no decide', () => {
+  const commitB = (repo) => {
+    mkdirSync(join(repo, 'src'), { recursive: true })
+    writeFileSync(join(repo, 'src', 'bbbbbbbb.js'), 'x')
+    gitIn(repo, ['add', 'src/bbbbbbbb.js'])
+    return gitIn(repo, ['commit', '-q', '-m', 'feat: b [bbbbbbbb]', '-m', 'Seat: implementer'])
+  }
+  const scoped = (patterns) => (b) => { b.args.project.verify = [{ name: 'suite', command: 'run suite', seats: ['orchestrator'], appliesTo: patterns }] }
+  const run = (patterns) => runToDone({ shape: 'seat-proved', headRepo: true, baseFromRepo: true, commitB, mutatePlan: both(NO_TURN, scoped(patterns)) })
+  const matching = run(['src/**'])
+  const d = redProofDecides(matching)
+  assert.equal(d.length, 1, 'the matching entry is orchestrator work')
+  assert.deepEqual(d[0].inputs.items.map((i) => i.short), ['bbbbbbbb'], 'only the item whose commit matched is asked')
+  assert.deepEqual(d[0].inputs.items[0].commands.map((c) => c.name), ['suite'])
+  const other = run(['docs/**'])
+  assert.equal(redProofDecides(other).length, 0, 'no item matched the entry, so no decide')
+  assert.ok(other.readState().postRun.verify.items.every((it) => it.redProof.commands.length === 0))
+})
+
 // =============================================================================================
 // Item c6d76e29: an observation fix seats the seat the triage names, and a fix that goes beyond
 // the finding gets a re-review. Scenario ids OF-S1..OF-S9 are the item's frozen `test-plan` S1-S9

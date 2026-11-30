@@ -61,7 +61,9 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
   `expires` is before the plan date with a warning `knownRed <test> expired <date>`.
 - `profile.redProofShapesWithoutOrchestrator` - optional array of non-empty strings: the red-proof shapes that
   leave the orchestrator nothing to run. `plan` copies it, trimmed, to `args.project.redProofShapesWithoutOrchestrator`;
-  `verify` matches each item's shape against it (`methods/red-proof.md`).
+  `verify` matches each item's shape against it (`methods/red-proof.md`). The planner writes the shape as free
+  text, so a project that lists shapes must tell its planner, in its own rules, to write one as exactly `<entry>` or
+  `<entry>: <detail>`; any other wording takes an orchestrator turn.
 - `profile.postRun` - optional array of `{step, when, rule, command?, appliesTo?}`: the project's declared
   post-run and post-merge steps. `step` and `rule` are rule keys (lowercase letters, digits, dot, underscore,
   hyphen; start alphanumeric; 1-100 characters), `when` is `post-run` or `post-merge`, `command` a non-empty
@@ -200,7 +202,8 @@ paths are prefixed with the item worktree; directory and glob entries pass throu
 `appliesTo` is evaluated before `<ownedTests>` handling. When `args.project.knownRed` is non-empty, implementer
 and test-author VERIFY blocks also carry one `KNOWN RED (not a regression): <test> - <reason>` line per entry
 (the `VERIFY:` header renders even for a seat with no verify entry); other seats get none. `run-exec verify`
-echoes `knownRed` at the top level and `appliesTo` on `redProof.commands` entries; it filters nothing.
+echoes `knownRed` at the top level and `appliesTo` on `redProof.commands` entries, and keeps a scoped orchestrator
+entry in an item's `redProof.commands` only when a file of that item's tagged commits matches its `appliesTo`.
 
 An older cached `implement-wave.js` prints an `<ownedTests>` command verbatim and ignores `appliesTo`. This
 repo's profile carries `plugin-node-owned-tests` (`appliesTo` `claude-plugins/**`) beside the orchestrator's

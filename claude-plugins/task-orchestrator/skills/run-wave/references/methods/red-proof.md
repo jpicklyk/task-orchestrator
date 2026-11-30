@@ -4,13 +4,15 @@
 
 ## Shapes that need no orchestrator turn
 
-`orchestratorTurn` is false when the item has no shape, and when the shape matches an entry of the project's `run-profile.json` -> `redProofShapesWithoutOrchestrator`: the trimmed shape equals the entry, or starts with the entry followed by a colon (an entry `name` matches `name` and `name: anything`). List there the shapes for which the project's process leaves you nothing to run. With no list, every non-empty shape takes a turn. `verify` keeps the planner's shape string in `items[].redProof.shape` either way.
+`orchestratorTurn` is false when the item has no shape, and when the shape matches an entry of the project's `run-profile.json` -> `redProofShapesWithoutOrchestrator`: the trimmed shape equals the entry, or starts with the entry followed by a colon (an entry `name` matches `name` and `name: anything`). List there the shapes for which the project's process leaves you nothing to run. With no list, every non-empty shape takes a turn.
+
+The planner's shape is free text, so the match works only when the planner writes a listed shape in that form: exactly `<entry>`, or `<entry>: <detail>`. A project that lists shapes must say so to its planner in its own rules; any other wording takes a turn. `verify` keeps the planner's shape string in `items[].redProof.shape` either way.
 
 ## Red-proofs themselves are run by you, the orchestrator
 
 **Red-proofs themselves are run by you, the orchestrator**, not the helper — `verify` only
 returns the budget (`items[].redProof.shape` and `orchestratorTurn`, plus `items[].redProof.commands` for whichever
-of the project's `run-profile.json` -> `verify[]` entries name the `orchestrator` seat).
+of the project's `run-profile.json` -> `verify[]` entries name the `orchestrator` seat and apply to the item).
 
 ## The red-proof policy
 
@@ -25,9 +27,10 @@ carrying `ownedTestsPattern`), never as the whole suite.
 
 ## `appliesTo` and `knownRed`
 
-**`appliesTo` and `knownRed`.** `orchestrator`-seat entries in `redProof.commands` carry `appliesTo` when the
-profile declares it: run such an entry only when a path in `git diff --name-only <baseSha>..HEAD` matches one
-of its patterns. The verify output's top-level `knownRed` lists tests already known red (each with `expires` or
+**`appliesTo` and `knownRed`.** `verify` keeps an `orchestrator`-seat entry with `appliesTo` in an item's
+`redProof.commands` only when a file of that item's `[<short>]`-tagged commits matches one of its patterns; an
+entry without `appliesTo` applies to every item. A run where no item keeps a command and no shape takes a turn
+asks no red-proof judgement. Entries that reach you still carry their `appliesTo`. The verify output's top-level `knownRed` lists tests already known red (each with `expires` or
 `tracking`): report them once, do not triage them as regressions.
 
 ## Applying a mutation or a narrowest revert in the scratch copy
