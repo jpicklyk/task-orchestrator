@@ -26,6 +26,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -331,22 +332,14 @@ class OrchestratorBindingParseTest {
         assertEquals(ConfigKeyCatalog.ORCHESTRATOR_BINDING, properties.keys)
 
         val rulesProp = properties.getValue("rules").jsonObject
-        val rulesAlternatives = rulesProp.getValue("oneOf").jsonArray
-        assertEquals(2, rulesAlternatives.size, "rules is a list or an { add } object: $rulesProp")
-        val rules = rulesAlternatives[0].jsonObject
-        assertAddForm(rulesAlternatives[1].jsonObject, rules)
-        assertEquals("array", rules.getValue("type").jsonPrimitive.content)
-        val ruleItems = rules.getValue("items").jsonObject
+        assertListOrAddForm(rulesProp, "rules")
+        val ruleItems = rulesProp.getValue("items").jsonObject
         assertEquals("string", ruleItems.getValue("type").jsonPrimitive.content)
         assertEquals(RuleService.KEY_PATTERN.pattern, ruleItems.getValue("pattern").jsonPrimitive.content)
 
         val skillsProp = properties.getValue("skills").jsonObject
-        val skillsAlternatives = skillsProp.getValue("oneOf").jsonArray
-        assertEquals(2, skillsAlternatives.size, "skills is a list or an { add } object: $skillsProp")
-        val skills = skillsAlternatives[0].jsonObject
-        assertAddForm(skillsAlternatives[1].jsonObject, skills)
-        assertEquals("array", skills.getValue("type").jsonPrimitive.content)
-        val skillItems = skills.getValue("items").jsonObject
+        assertListOrAddForm(skillsProp, "skills")
+        val skillItems = skillsProp.getValue("items").jsonObject
         assertEquals("string", skillItems.getValue("type").jsonPrimitive.content)
         assertEquals("1", skillItems.getValue("minLength").jsonPrimitive.content)
 
@@ -354,15 +347,27 @@ class OrchestratorBindingParseTest {
         assertEquals(2, refs, "exactly the root property and the trait property reference the def")
     }
 
-    private fun assertAddForm(
-        addForm: JsonObject,
-        list: JsonObject
+    private fun assertListOrAddForm(
+        prop: JsonObject,
+        name: String
     ) {
-        assertEquals("object", addForm.getValue("type").jsonPrimitive.content)
-        assertEquals(JsonPrimitive(false), addForm["additionalProperties"], "the add form is closed")
-        assertEquals(listOf("add"), addForm.getValue("required").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(setOf("add"), addForm.getValue("properties").jsonObject.keys)
-        assertEquals(list, addForm.getValue("properties").jsonObject.getValue("add"), "add holds the same array rule")
+        assertFalse(prop.containsKey("oneOf"), "$name is one schema, not a oneOf: $prop")
+        assertEquals(
+            listOf("array", "object"),
+            prop.getValue("type").jsonArray.map { it.jsonPrimitive.content },
+            "$name is a list or an { add } object: $prop"
+        )
+        assertEquals(JsonPrimitive(false), prop["additionalProperties"], "the add form is closed")
+        assertEquals(listOf("add"), prop.getValue("required").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(setOf("add"), prop.getValue("properties").jsonObject.keys)
+        val add =
+            prop
+                .getValue("properties")
+                .jsonObject
+                .getValue("add")
+                .jsonObject
+        assertEquals("array", add.getValue("type").jsonPrimitive.content)
+        assertEquals(prop.getValue("items"), add.getValue("items"), "add holds the same item rule")
     }
 
     private fun countRefs(
