@@ -70,7 +70,11 @@ class BindingListAddServingTest {
     private fun schema(extra: String) = """{"select":"schema"$extra}"""
 
     private fun seatsByName(data: JsonObject): Map<String, JsonObject> =
-        data.getValue("seats").jsonArray.map { it.jsonObject }.associateBy { it.str("name") }
+        data
+            .getValue("seats")
+            .jsonArray
+            .map { it.jsonObject }
+            .associateBy { it.str("name") }
 
     private val perRootFiller = "work_item_schemas:\n  feature-task:\n    notes: []\n"
 
@@ -153,10 +157,20 @@ class BindingListAddServingTest {
         ) { rig ->
             val k = CfgKit(rig)
             k.root("R1", r1)
-            val server = k.call(effectiveOp()).okResult().getValue("orchestrator").jsonObject
+            val server =
+                k
+                    .call(effectiveOp())
+                    .okResult()
+                    .getValue("orchestrator")
+                    .jsonObject
             assertEquals(json("""["a"]"""), server["rules"], "effective, server set")
             assertEquals(json("""{"add":["s"]}"""), server["skills"], "effective, server set")
-            val perRoot = k.call(effectiveOp(r1)).okResult().getValue("orchestrator").jsonObject
+            val perRoot =
+                k
+                    .call(effectiveOp(r1))
+                    .okResult()
+                    .getValue("orchestrator")
+                    .jsonObject
             assertEquals(json("""["a"]"""), perRoot["rules"], "effective, root without a per-root document")
             assertEquals(json("""{"add":["s"]}"""), perRoot["skills"], "effective, root without a per-root document")
             val viaSchema = rootOrchestrator()
@@ -172,14 +186,24 @@ class BindingListAddServingTest {
             val k = CfgKit(rig)
             val root = k.root("R1", r1)
             k.call(pushOp(r1, "orchestrator:\n  rules: {add: [x, a]}\n" + perRootFiller)).okResult()
-            val effective = k.call(effectiveOp(r1)).okResult().getValue("orchestrator").jsonObject
+            val effective =
+                k
+                    .call(effectiveOp(r1))
+                    .okResult()
+                    .getValue("orchestrator")
+                    .jsonObject
             assertEquals(json("""["a","b","x"]"""), effective["rules"], "config effective")
             val byRoot = rootOrchestrator(r1)
             assertEquals(json("""["a","b","x"]"""), byRoot["rules"], "items_read schema by rootId")
             val child = rig.make("Child of R1", parent = root)
             val byItem = select(schema(""","itemId":"${child.id}"""")).data.getValue("orchestrator").jsonObject
             assertEquals(json("""["a","b","x"]"""), byItem["rules"], "items_read schema by itemId")
-            val server = k.call(effectiveOp()).okResult().getValue("orchestrator").jsonObject
+            val server =
+                k
+                    .call(effectiveOp())
+                    .okResult()
+                    .getValue("orchestrator")
+                    .jsonObject
             assertEquals(json("""["a","b"]"""), server["rules"], "control: the server set is not composed")
         }
 
@@ -191,7 +215,12 @@ class BindingListAddServingTest {
             val k = CfgKit(rig)
             k.root("R1", r1)
             k.call(pushOp(r1, "orchestrator:\n  skills: {add: [x]}\n" + perRootFiller)).okResult()
-            val effective = k.call(effectiveOp(r1)).okResult().getValue("orchestrator").jsonObject
+            val effective =
+                k
+                    .call(effectiveOp(r1))
+                    .okResult()
+                    .getValue("orchestrator")
+                    .jsonObject
             assertEquals(json("""{"add":["x"]}"""), effective["skills"], "config effective")
             assertFalse("rules" in effective, "no rules declared anywhere: $effective")
             assertEquals(json("""{"add":["x"]}"""), rootOrchestrator(r1)["skills"], "items_read schema")
@@ -203,7 +232,12 @@ class BindingListAddServingTest {
             val k = CfgKit(rig)
             k.root("R1", r1)
             k.call(pushOp(r1, "orchestrator:\n  skills: {add: [x, a]}\n" + perRootFiller)).okResult()
-            val effective = k.call(effectiveOp(r1)).okResult().getValue("orchestrator").jsonObject
+            val effective =
+                k
+                    .call(effectiveOp(r1))
+                    .okResult()
+                    .getValue("orchestrator")
+                    .jsonObject
             assertEquals(json("""{"add":["a","x"]}"""), effective["skills"], "config effective")
             assertEquals(json("""{"add":["a","x"]}"""), rootOrchestrator(r1)["skills"], "items_read schema")
         }
@@ -214,7 +248,12 @@ class BindingListAddServingTest {
             val k = CfgKit(rig)
             k.root("R1", r1)
             k.call(pushOp(r1, "orchestrator:\n  skills: [y]\n" + perRootFiller)).okResult()
-            val effective = k.call(effectiveOp(r1)).okResult().getValue("orchestrator").jsonObject
+            val effective =
+                k
+                    .call(effectiveOp(r1))
+                    .okResult()
+                    .getValue("orchestrator")
+                    .jsonObject
             assertEquals(json("""["y"]"""), effective["skills"], "config effective")
             assertEquals(json("""["y"]"""), rootOrchestrator(r1)["skills"], "items_read schema")
         }
@@ -269,7 +308,11 @@ class BindingListAddServingTest {
     fun `S8 the items_read schema features and GET api v1 info list bindingListAdd once, last`(): Unit =
         irApp(db.db, dir, yaml = seatServer) { _ ->
             val fromSchema =
-                select(schema("")).data.getValue("features").jsonArray.map { it.jsonPrimitive.content }
+                select(schema(""))
+                    .data
+                    .getValue("features")
+                    .jsonArray
+                    .map { it.jsonPrimitive.content }
             assertEquals(1, fromSchema.count { it == "bindingListAdd" }, "$fromSchema")
             assertEquals("bindingListAdd", fromSchema.last(), "$fromSchema")
 
