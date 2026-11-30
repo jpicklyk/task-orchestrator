@@ -23,6 +23,7 @@ These documents record design intent and the evidence behind it, and [decisions/
 | [run-execution.md](run-execution.md) | A run from front door to retrospective: plan, stages, verify, review hand-off, post-run, hold, rule outputs and label classes | - |
 | [enforcement-map.md](enforcement-map.md) | Every check and where it sits (server gates, hooks, scripts, prose to cut), including known bypasses and the seat-less run scope | - |
 | [orchestrator-design.md](orchestrator-design.md) | Proposed: one owner for every part of orchestration (the run helper's `step` contract, `protocol.orchestrator`, the orchestrator agent), with flows for each host and the decisions it needs | - |
+| [agile-journey-walkthrough.md](agile-journey-walkthrough.md) | One feature taken through the incremental-delivery journey against the target design: the four steps by lane, the rulings, specifications and decision records, and the template's schema as the journey needs it | [IDEA Loop Whiteboard](https://claude.ai/artifact/NtLVCWfUQz4ghLHvWqALQA) |
 | [journey-overlay.md](journey-overlay.md) | The user journeys walked over the target architecture as evidence, with the gap and leak list as a burn-down re-run after each package lands | - |
 | [decisions/](decisions/README.md) | Decision records: one dated record per architectural decision, edited in place until a release ships it and superseded by a later record after that | - |
 

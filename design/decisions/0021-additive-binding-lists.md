@@ -1,0 +1,28 @@
+# 0021 A binding list may add to the defaults instead of replacing them
+
+**Status:** Proposed | **Date:** 2026-11-30 | **Source:** the seams review in the agile journey walkthrough of 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md), "Seams open to you")
+
+## Decision
+
+A seat's `skills:` and `rules:` lists, and the orchestrator binding's root lists, accept an additive form beside today's list form: `skills: { add: [repo-architecture] }` keeps the defaults for that seat and adds the named entries (syntax proposed). The plain list keeps its meaning, replacing the defaults whole, so a project can still swap a default out. Protocol rules are untouched by either form ([0018](0018-content-placement.md)).
+
+## Context
+
+Every binding list replaces the defaults whole today: a declared `skills` list replaces the seat-defaults table (S12, "replaces, never merges"), a declared `rules` list replaces the seat's default rules (S11), and the orchestrator binding's root list replaces the plugin's orchestrator defaults (S13). Replacing is the right default for swapping a shipped default out, but extending is the commoner need: a team's coding standards, or a repository's architecture rules, sit beside `implementation-standards` and `review-method` rather than instead of them. To add one skill a project restates the defaults, and forgetting one drops the shipped method with no warning. This repository's own config already does it: its implementer seat lists `implementation-standards` only so that `repo-architecture` can be added.
+
+## Alternatives rejected
+
+- **Keep replace and warn when a declared list drops a shipped default.** Cheaper, and kept as the fallback if the additive form is refused, but it turns every extension into a warning to read and a list to maintain.
+- **Merge every declared list into the defaults.** Removes the only way to swap a default out.
+- **Additive traits.** A trait is replaced whole on purpose, so a project replaces a mechanism trait by name and never merges into it ([config-layering.md](../config-layering.md)); this record covers binding lists only.
+
+## Consequences
+
+- The config parser accepts the object form on seat `skills:` and `rules:` and on the orchestrator binding's root lists, and serves the resolved list; `config-reference.md` and the manage-schemas `config-format.md` document both forms. Seam S71 in [seams.md](../seams.md).
+- Amends, once accepted: 0018 "A declared list always replaces the table's defaults", and the contracts of S11, S12 and S13.
+- A trait's orchestrator binding already adds to the defaults for an item that carries it ([0017](0017-orchestrator-binding.md)); the root list gains the same choice.
+
+## Open questions, settled before this record is accepted
+
+1. Whether a `remove:` form is needed as well, or replacing the whole list covers it.
+2. Whether note `skill:` takes a list. "Several skills on one note" is held (S72) until a project needs two skills bound to one note.
