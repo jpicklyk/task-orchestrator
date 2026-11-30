@@ -413,7 +413,7 @@ work_item_schemas:
         }
 
     @Test
-    fun `S7 a director answer on an unrouted director-or-human class that declares autonomy ask records no basis, not within autonomy`(): Unit =
+    fun `S7 a director answer on an unrouted director-or-human class declaring autonomy ask records no basis, not within autonomy`(): Unit =
         runBlocking {
             val f = fixture()
             val d = f.raise("guarded")
@@ -427,7 +427,7 @@ work_item_schemas:
         }
 
     @Test
-    fun `S9 a director answer without decidedBy on an escalated decision of a root with no classes is invalid_request on decidedBy`(): Unit =
+    fun `S9 a director answer without decidedBy on an escalated decision of a classless root is invalid_request on decidedBy`(): Unit =
         runBlocking {
             val f = fixture(NO_CLASSES)
             val d = f.raise("deviation")
