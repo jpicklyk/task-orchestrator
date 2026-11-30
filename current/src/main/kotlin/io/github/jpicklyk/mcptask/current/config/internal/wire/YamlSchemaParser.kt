@@ -831,8 +831,8 @@ internal object YamlSchemaParser {
     }
 
     /**
-     * A seat's `rules:` list: null when absent (the plugin's default rules apply) or when not a list (a soft warning at
-     * `<entry>/rules`); otherwise the declared rule keys, duplicates collapsed in first order. An element that is not a
+     * A seat's `rules:` list: null when absent (the plugin's default rules apply) or when neither a list nor the `{add: [..]}`
+     * form (a soft warning at `<entry>/rules`); otherwise the declared rule keys, duplicates collapsed in first order. An element that is not a
      * string, or does not match [RuleService.KEY_PATTERN], is a soft warning at `<entry>/rules/<i>` and is dropped.
      * `[]` declares no rule at all. Existence is not checked: the parser has no store and rules are pushed separately.
      */
@@ -845,8 +845,8 @@ internal object YamlSchemaParser {
     ): ParsedBindingList? = parseRuleKeyList(entryMap, "$context seats (name='$seatName')", entryPath, warnings, allowAdd = true)
 
     /**
-     * A seat's `skills:` list: null when absent (the plugin's default skills apply) or when not a list (a soft warning at
-     * `<entry>/skills`); otherwise the declared skill names verbatim, duplicates collapsed in first order. An element that
+     * A seat's `skills:` list: null when absent (the plugin's default skills apply) or when neither a list nor the `{add: [..]}`
+     * form (a soft warning at `<entry>/skills`); otherwise the declared skill names verbatim, duplicates collapsed in first order. An element that
      * is not a string, or is blank, is a soft warning at `<entry>/skills/<i>` and is dropped. `[]` declares no skill at
      * all. Existence is not checked: a skill is resolved by the plugin, not the server.
      */

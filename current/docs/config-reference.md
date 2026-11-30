@@ -178,8 +178,8 @@ reports it as project-authored. Conduct for a seat is added with a project rule 
 A seat entry may declare `skills`, a list of skill names. It is absent when not declared (the plugin's defaults for that
 seat apply), `[]` declares no skill, and a declared list is served as written. Each name is kept verbatim (no trim, no
 pattern: a plugin skill carries a `plugin:` prefix, a project skill is bare). Duplicates collapse in first order; a
-non-string or blank element is a parser finding and is dropped, and a non-list value is a parser finding and the field
-is absent. Existence is not checked and nothing in the server enforces the list: the server only serves it, and only on
+non-string or blank element is a parser finding and is dropped, and a value that is neither a list nor the `{add: [..]}`
+object form is a parser finding and the field is absent. Existence is not checked and nothing in the server enforces the list: the server only serves it, and only on
 a seat that declares it. The `seatSkills` feature advertises it. `skills` takes the same `{add: [..]}` object form as `rules`
 (findings at `<seat>/skills/add`), served as declared.
 
