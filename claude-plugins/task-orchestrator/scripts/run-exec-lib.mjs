@@ -23,7 +23,7 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 // The dispatch policy and the seat rule table are the files read outside io: reseat escalates a fix cycle's
 // effort with the policy; the review prompt and review-wave args take the reviewer's keys from the table.
 import { escalate, ceilingReached, forClass, loadPolicy } from './lib/dispatch-policy.mjs'
-import { policyClassFor, selectPostRunSteps, laneSeatOf, ORCHESTRATOR_NOTES_FEATURE } from './run-planner-lib.mjs'
+import { policyClassFor, selectPostRunSteps, laneSeatOf, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
 
 export const STATE_CONTRACT = 'run-wave/state-v1'
@@ -1374,6 +1374,9 @@ export function scanTextEncoding(path, bytes) {
  * 'test-manifest misses plan scenario <id>'; manifest ids absent from the plan are ignored.
  * Optional priorResult (a raw earlier result-v1 or state-v1) supplies the planner output of an item
  * whose plan has no planner-v1 stage, see plannerOutputFor.
+ * Each item's `redProof` is the budget redProofBudget builds. Its commands are the project's
+ * `orchestrator`-seat verify entries, less each entry whose appliesTo matches no file of the item's
+ * tagged commits (relativized; an entry without appliesTo is always kept).
  */
 export function verify(doc, result, gitFacts, priorResult) {
   const project = (doc.args && doc.args.project) || {}
@@ -1546,8 +1549,11 @@ export function verify(doc, result, gitFacts, priorResult) {
       }
     }
 
+    // An orchestrator entry with appliesTo is kept only when a file of this item's tagged commits matches it.
+    const changedFiles = [...new Set(itemCommits.flatMap((c) => c.files || []).map((f) => relativizePath(f, roots)).filter(Boolean))]
     const verifyCommands = (project.verify || [])
       .filter((v) => Array.isArray(v.seats) && v.seats.includes('orchestrator'))
+      .filter((v) => !Array.isArray(v.appliesTo) || v.appliesTo.length === 0 || changedFiles.some((f) => appliesToMatch(f, v.appliesTo)))
       .map((v) => (Array.isArray(v.appliesTo) ? { name: v.name, command: v.command, appliesTo: v.appliesTo } : { name: v.name, command: v.command }))
 
     const blobs = gitFacts && gitFacts.blobs && gitFacts.blobs[argItem.worktree]
@@ -1609,14 +1615,33 @@ export function verify(doc, result, gitFacts, priorResult) {
       ok: findings.length === 0,
       findings,
       resolvedRefs,
-      redProof: {
-        shape: (plannerOut && plannerOut.redProofShape) || null,
-        commands: verifyCommands,
-      },
+      redProof: redProofBudget((plannerOut && plannerOut.redProofShape) || null, verifyCommands, project),
     }
   })
 
   return { ok: items.every((it) => it.ok), items, warnings, knownRed: Array.isArray(project.knownRed) ? project.knownRed : [] }
+}
+
+/**
+ * redProofBudget(shape, commands, project) -> {shape, commands, orchestratorTurn}. The planner's shape is
+ * kept verbatim. orchestratorTurn says whether the shape names work for the orchestrator: false for no
+ * shape, and false when an entry of project.redProofShapesWithoutOrchestrator equals the trimmed shape or
+ * is followed in it by a colon (`<entry>:<anything>`); true otherwise. The commands are not judged here:
+ * a non-empty list is orchestrator work whatever the shape says.
+ */
+export function redProofBudget(shape, commands, project) {
+  const listed = Array.isArray(project && project.redProofShapesWithoutOrchestrator) ? project.redProofShapesWithoutOrchestrator : []
+  const s = typeof shape === 'string' ? shape.trim() : ''
+  const noTurn = listed.some((e) => typeof e === 'string' && e.trim() !== '' && (s === e.trim() || s.startsWith(`${e.trim()}:`)))
+  return { shape: shape || null, commands, orchestratorTurn: s !== '' && !noTurn }
+}
+
+/** redProofHasWork(redProof) -> true when a red-proof decide has something for the orchestrator to run. */
+export function redProofHasWork(redProof) {
+  if (!redProof) return false
+  if (Array.isArray(redProof.commands) && redProof.commands.length > 0) return true
+  // A verify answer saved before orchestratorTurn existed carries no flag: its shape still counts.
+  return !!redProof.shape && redProof.orchestratorTurn !== false
 }
 
 /**

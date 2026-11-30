@@ -73,6 +73,7 @@ One file with one reader (the run-wave snapshot), so it is split by section, not
 |---|---|---|
 | `shell`, `verify[]` (`name`, `command`, `appliesTo`, `ownedTestsPattern`, the `<worktree>` and `<ownedTests>` placeholders), `searchScope`, `worktreeRoot`, `appendOnlyFiles`, `knownRed[]` | Z5 Project toolchain | What the project's work runs on |
 | `verify[].seats` | Z4 Project process | A process binding inside a toolchain entry, documented as such |
+| `redProofShapesWithoutOrchestrator` | Z4 Project process | Which red-proof shapes the project's process leaves the orchestrator nothing to run for |
 | `branchPrefix`, `maxItems` | Z4 Project process | |
 | `review.{mode, skill, onFail}` | Z4 Project process | **Target**: `review.step` is removed. Today it names a heading in project prose (`"wave.md Step 5"` in this repository), which breaks on any edit and no check sees; the named skill declares its own hand-off entry. See [run-execution.md](run-execution.md), "Review hand-off" |
 | `postRun[].{step, when, rule, command, appliesTo}` | Z4 Project process | **Target** adds `skill` (the step's procedure) beside `rule` (its must-dos), at least one of the two; `step` names also become meter label classes. See [run-execution.md](run-execution.md), "Post-run steps" |

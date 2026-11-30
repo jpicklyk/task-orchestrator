@@ -41,6 +41,7 @@
         },
         "searchScope": { "type": "array", "items": { "type": "string" } },
         "appendOnlyFiles": { "type": "array", "items": { "type": "string" } },
+        "redProofShapesWithoutOrchestrator": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "knownRed": {
           "type": "array",
           "items": { "type": "object", "required": ["test", "reason"], "properties": { "test": { "type": "string" }, "reason": { "type": "string" }, "expires": { "type": "string" }, "tracking": { "type": "string" } } }

@@ -182,7 +182,7 @@ function normalizePostRun(postRun) {
 
 // Segment glob match for appliesTo: the appendOnlyFiles semantics (backslash to '/', leading './'
 // dropped, case-insensitive, '*' and '?' inside a segment, '**' any number of whole segments).
-function appliesToMatch(claim, patterns) {
+export function appliesToMatch(claim, patterns) {
   const canon = (x) => String(x).replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/{2,}/g, '/');
   const segs = canon(claim).toLowerCase().split('/');
   const segMatch = (pat, text) => {
@@ -508,6 +508,12 @@ export function validateSnapshot(snap) {
             && (e.expires === undefined || okDate);
           if (!ok) errors.push(`profile.knownRed[${i}] must have test, reason and expires (YYYY-MM-DD) or tracking`);
         });
+      }
+    }
+    if ('redProofShapesWithoutOrchestrator' in snap.profile) {
+      const rs = snap.profile.redProofShapesWithoutOrchestrator;
+      if (!Array.isArray(rs) || !rs.every(isNonEmptyString)) {
+        errors.push('profile.redProofShapesWithoutOrchestrator must be an array of non-empty strings');
       }
     }
   }
@@ -1792,6 +1798,9 @@ export function assembleArgs(snap, planned, opts) {
   if (scratchDirValue) project.scratchDir = scratchDirValue;
   const knownRedLive = liveKnownRed(profile, now).live;
   if (knownRedLive) project.knownRed = knownRedLive.map((e) => ({ ...e }));
+  if (Array.isArray(profile.redProofShapesWithoutOrchestrator)) {
+    project.redProofShapesWithoutOrchestrator = profile.redProofShapesWithoutOrchestrator.map((s) => String(s).trim());
+  }
   if (Array.isArray(profile.appendOnlyFiles)) project.appendOnlyFiles = profile.appendOnlyFiles.map(canonAppendOnly);
 
   const capabilities = { features: snap.features || [], phase0Hooks: !!probe.phase0Hooks };
