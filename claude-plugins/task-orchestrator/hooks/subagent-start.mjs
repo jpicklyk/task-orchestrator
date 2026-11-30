@@ -12,7 +12,10 @@
 //      their own script-driven transition logic (see workflow-authoring), so no protocol text is
 //      injected for them at all, even if their dispatch happens to name an `implementer`/
 //      `reviewer` seat internally.
-//   5. The subagent's `agent_type` is not a phase-owner type (implementer/reviewer, bare or
+//   5. The subagent's `agent_type` names the orchestrator agent (`orchestrator`, bare or plugin-qualified):
+//      with a project or personal root it gets the resolved ORCHESTRATOR RULES line and the Run helper
+//      path, and never the phase protocol; without a root, or on any failure, it gets nothing.
+//   6. The subagent's `agent_type` is not a phase-owner type (implementer/reviewer, bare or
 //      plugin-qualified) — the protocol only applies to an agent that owns a work/review phase;
 //      injecting it into Explore/Plan/general-purpose/etc. tells agents that own no phase to
 //      call advance and commit, which is wrong for them.
@@ -23,22 +26,42 @@
 // It adds only what the rules cannot carry: the transition codes from the generated catalog.
 import { readHookInput } from './lib/stdin.mjs';
 import { emit } from './lib/emit.mjs';
-import { isHeadlessIteration, isPhaseOwnerAgentType } from './execution-mode.mjs';
+import { isHeadlessIteration, isPhaseOwnerAgentType, isOrchestratorAgentType } from './execution-mode.mjs';
 import { locateConfig } from './config-locator.mjs';
 import { ERROR_KINDS } from './lib/tool-names.mjs';
+import { loadSeatRules } from './lib/seat-rules.mjs';
+import { resolveOrchestratorLine } from './lib/orchestrator-binding.mjs';
 import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
 
 if (isHeadlessIteration()) {
   process.exit(0);
 }
 
-if (locateConfig().scope === 'none') {
+const location = locateConfig();
+
+if (location.scope === 'none') {
   process.exit(0);
 }
 
 const hookInput = readHookInput() ?? {};
 
 if (hookInput.agent_type === 'workflow-subagent') {
+  process.exit(0);
+}
+
+if (isOrchestratorAgentType(hookInput.agent_type)) {
+  // The agent body cannot rely on ${CLAUDE_PLUGIN_ROOT}, so the hook hands it the run helper's path.
+  try {
+    if (location.rootId) {
+      const line = await resolveOrchestratorLine(loadSeatRules(), { rootId: location.rootId, sessionId: hookInput.session_id });
+      const helper = fileURLToPath(new URL('../scripts/run-planner.mjs', import.meta.url)).replaceAll(String.fromCharCode(92), '/');
+      emit({ hookSpecificOutput: { hookEventName: 'SubagentStart', additionalContext: `${line}
+Run helper: ${helper}` } });
+    }
+  } catch {
+    // Fail-open: no context.
+  }
   process.exit(0);
 }
 

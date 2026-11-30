@@ -100,7 +100,7 @@ Keys vary per schema; take them from `schema[]`, never from assumption.
 
 ## Orchestrator and subagent responsibility
 
-**Protocol injection is agent-type gated.** The `subagent-start` hook injects the Agent-Owned-Phase Protocol only when the dispatched `agent_type` resolves to `implementer` or `reviewer` (bare or plugin-qualified, for example `task-orchestrator:implementer`). Any other agent type gets no injected protocol: dispatch the phase owner as `task-orchestrator:implementer` or `task-orchestrator:reviewer`, or paste the protocol text into the prompt. The hook is also silent for a headless ralph iteration (`TASK_ORCHESTRATOR_MODE=headless-iteration`).
+**Protocol injection is agent-type gated.** The `subagent-start` hook injects the Agent-Owned-Phase Protocol only when the dispatched `agent_type` resolves to `implementer` or `reviewer` (bare or plugin-qualified, for example `task-orchestrator:implementer`); the other injected type is `task-orchestrator:orchestrator`, which gets the orchestrator line and the run helper's path instead. Any other agent type gets no injected protocol: dispatch the phase owner as `task-orchestrator:implementer` or `task-orchestrator:reviewer`, or paste the protocol text into the prompt. The hook is also silent for a headless ralph iteration (`TASK_ORCHESTRATOR_MODE=headless-iteration`).
 
 **Orchestrator:**
 - fills queue notes during planning and dispatches with the item id;
