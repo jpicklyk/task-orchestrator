@@ -42,7 +42,7 @@ Open an HTML file directly in a browser, or use the published view. The publishe
 | [journey-config-critique.md](evidence/journey-config-critique.md) | The critic's re-grading against source, and R28-R34 |
 | [journey-config-sketches.md](evidence/journey-config-sketches.md) | One config sketch per development journey, shared blocks and composition traps |
 | [journey-knowledge-base.md](evidence/journey-knowledge-base.md) | The knowledge-base journey, its leaks (KL1-KL29), R35-R50 and the guard rails |
-| [orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) | Every point where a background orchestrator touches hooks, scripts, skills, the server and the host, and the decisions still in prose; input to the orchestrator agent design (item `a2d8f6bd`) |
+| [orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) | Every point where a background orchestrator touches hooks, scripts, skills, the server and the host, and the decisions still in prose; evidence behind the orchestrator design ([0020](decisions/0020-one-owner-per-orchestration-concern.md)) |
 
 ## Settled for the architecting phase
 
@@ -58,5 +58,6 @@ Each settled choice has a decision record; the [index](decisions/README.md) list
 - [0012](decisions/0012-acceptance-gate-note-form.md) The acceptance gate is a note satisfied by an answered decision.
 - [0015](decisions/0015-note-purpose.md), [0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0017](decisions/0017-orchestrator-binding.md), [0018](decisions/0018-content-placement.md) From the 2026-11-26 boundary analysis: note purpose; seat capability and orchestrator notes; the orchestrator binding; content placement and the two rule classes.
 - [0019](decisions/0019-learn-reads-upstream-sources.md) Learn reads Task Orchestrator's documents from GitHub at the installed version, plus the user's served schema and config; nothing is bundled.
+- [0020](decisions/0020-one-owner-per-orchestration-concern.md), [0021](decisions/0021-parsed-formats.md), [0022](decisions/0022-additive-binding-lists.md) One owner per orchestration concern; parsed formats and purpose grammars; additive binding lists.
 
 The [architecture breakdown](architecture-breakdown.md) turns these into work packages.

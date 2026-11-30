@@ -7,7 +7,7 @@ How configuration reaches Task Orchestrator: the server config (global floor) an
 - **Runtime config is stored, never read from a file.** The server reads the stored head per call. The server config file is imported at every boot; a project config is pushed per root. Editing either file changes nothing until it is imported or pushed ([repo-architecture](../.claude/skills/repo-architecture/SKILL.md) project skill, "Config traps").
 - **One precedence rule.** A specific declaration beats a generic one, and the root beats the server at the same level. The per-facet table is in [config-format.md, "How the layers combine"](../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#how-the-layers-combine); this document does not copy it.
 - **A trait is replaced whole.** When a root's `traits:` map names a trait, every dimension of it (notes, seats, resources, dispatch, `builds`) comes from the root's entry, and a dimension it omits is empty. So a project that overrides a server-config trait to add one line must restate the rest. This is what lets the server config ship mechanism traits safely: a project replaces one by name and never merges into it.
-- **The server stores what it does not act on.** `skill`, `skill_mode`, seat `rules` and `skills`, `extensions`, and in the target note `purpose`, seat `writes` and the orchestrator binding are parsed, validated and served, never enforced by the server. The plugin is their reader.
+- **The server stores what it does not act on.** `skill`, `skill_mode`, seat `rules` and `skills`, `extensions`, seat `writes` and the orchestrator binding (and, in the target, note `purpose`) are parsed, validated and served, never enforced by the server. The plugin is their reader.
 - **Client files never reach the server.** `run-profile.json`, `tier-policy.json` and the target dispatch overlay hold local paths and client choices; the plugin reads them from the checkout.
 
 ## The two server-side layers
@@ -35,16 +35,16 @@ The file `deploy/global-config/.taskorchestrator/config.yaml`, mounted as `AGENT
 
 One root's `.taskorchestrator/config.yaml`, pushed per root and layered over the server config for that root's items. It holds the project's workflow decisions (zone Z4 Project process): its types, phases, notes and guidance, seats, traits, decision classes and `extensions.claude-code`.
 
-**Target additions**, each parsed and served by the server, read only by the plugin:
+**Fields** parsed and served by the server, read only by the plugin (`purpose` and approval routing are not built):
 
 | Field | Where | Record or document |
 |---|---|---|
 | `purpose` on a note entry | Schema and trait notes | [0015](decisions/0015-note-purpose.md) |
-| `writes` on a seat entry (optional; default from phase) | Schema and trait seats | [0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [seat-model.md](seat-model.md) |
-| The orchestrator binding (`orchestrator:` with `rules`, `skills`) | Config root and traits only; a schema reaches a trait's binding through `default_traits` | [0017](decisions/0017-orchestrator-binding.md) |
+| `writes` on a seat entry (optional; default from phase; built) | Schema and trait seats | [0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [seat-model.md](seat-model.md) |
+| The orchestrator binding (`orchestrator:` with `rules`, `skills`; built) | Config root and traits only; a schema reaches a trait's binding through `default_traits` | [0017](decisions/0017-orchestrator-binding.md) |
 | Approval routing: what plan approval sets in motion | An `extensions.claude-code` key (name set when it lands); default today's behaviour; each setup template sets it | [run-execution.md](run-execution.md), "Front door" (boundary decision 16) |
 
-A seat named `orchestrator` or `coordinator` warns for one release and is then refused; `seat: orchestrator` on a note entry is unchanged and marks an orchestrator note ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)).
+A seat named `orchestrator` or `coordinator` already warns and is refused one release later; `seat: orchestrator` on a note entry is unchanged and marks an orchestrator note ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)).
 
 **The dogfood config in the target** (this repository's `.taskorchestrator/`): its phased `orchestrator` seat entries go; it inherits `container` and `has-carry-ins` from the server config and keeps overrides of `session-tracked`, `delegated` and `reviewed` only where it adds project lines, each override restating the `purpose` markers (a trait is replaced whole); `quick-fix` names the `session-tracked` trait instead of declaring a second closure record; its byte-identical copies of bundled rules in `.taskorchestrator/rules/` are removed (boundary decision 21), so it receives rule updates the way every other project does.
 
@@ -54,7 +54,7 @@ Data the plugin ships (zone Z3 Shipped defaults). A project replaces each defaul
 
 | Table | Holds | Today | Target |
 |---|---|---|---|
-| `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json` | Rule keys per seat | Rows by a role the plugin derives from seat name, phase and position; three columns (`protocol`, `pluginChosen`, `defaults`) | Two rule classes ([0018](decisions/0018-content-placement.md)): the protocol rule, chosen from the served `enters` and `writes` (including `protocol.commit` for every writing seat), and seat defaults keyed by seat name, which a declared `rules` list replaces; plus an `orchestrator` row, the defaults of the orchestrator binding. A seat whose name has no defaults row gets none. See [seat-model.md](seat-model.md) |
+| `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json` | Rule keys per seat | Two rule classes ([0018](decisions/0018-content-placement.md)): the protocol rule, chosen from the served `enters` and `writes` (`capabilities` block), and seat defaults keyed by seat name, which a declared `rules` list replaces; an `orchestrator` row holds the defaults of the orchestrator binding. The role derived from name and phase remains for a server without `seatWrites`. See [seat-model.md](seat-model.md) | Unchanged |
 | `claude-plugins/task-orchestrator/hooks/lib/seat-skill-defaults.json` | Skill names per seat | Keyed by seat name | Unchanged key; a declared `skills` list replaces it |
 | `claude-plugins/task-orchestrator/dispatch-policy.json` | `models` (host), `classes` (model and effort per class of work), `tiers` (sizing), `escalation` | No project seam for `classes`; one class is named `coordinator`; `tiers` replaceable through `tier-policy.json` | The `coordinator` class is renamed `orchestrator` first, with the old name accepted for one release, so no overlay is ever written against the retired word. Then a project dispatch overlay replaces `classes` and `tiers` (below) |
 | `claude-plugins/task-orchestrator/bundled-rules/` with its `manifest.json` | Rule text for protocol rules and conduct defaults | Authored in this repository's `.taskorchestrator/rules/` and mirrored by a parity test | The sole source; the parity test becomes "no unintended copies" (boundary decision 21). A project copy under a bundled key still replaces it and stops receiving updates |
@@ -116,7 +116,7 @@ flowchart LR
   BRules -->|by manifest hash, sole source| Sync
   Sync --> Store
   Store -->|stored head, read per call| Resolver
-  Resolver -->|schema with purposes, seats with writes, orchestrator binding| Readers
+  Resolver -->|schema, seats with writes, orchestrator binding| Readers
   Tables -->|protocol from enters and writes, seat defaults by name, orchestrator row| Readers
   Overlay -->|classes and tiers over dispatch-policy.json| Readers
   RunProf -->|read from the checkout, never delivered| Readers
@@ -125,7 +125,7 @@ flowchart LR
   class Overlay target
 ```
 
-The diagram shows the target. The server config's mechanism traits, the `purpose` and `writes` fields, the orchestrator binding and the dispatch overlay (dashed) are not built yet; the remaining nodes and edges are today's.
+The diagram shows the target. The server config's mechanism traits, the `purpose` field and the dispatch overlay (dashed) are not built yet; the remaining nodes and edges are today's.
 
 ## Who owns the contract
 

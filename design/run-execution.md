@@ -22,9 +22,8 @@ The `run-planner` helper turns a snapshot of server state into `plan.json`: the 
 |---|---|---|
 | Which seats become stages | Declared seats; on a seat-less schema, `assign`'s defaults | Unchanged; run-wave and ralph take seat names only from the schema |
 | Stage order | `after` within a phase | Unchanged; `after` is the one order, also for verify |
-| Protocol rule, rule and skill defaults | A role derived from seat name, phase and position (`seatRoleOf`, `claude-plugins/task-orchestrator/hooks/lib/seat-rules.mjs:58`); every review-phase seat is read-only (`:62`); `writes` is `phase === 'work'` (`claude-plugins/task-orchestrator/scripts/run-planner-lib.mjs:874`) | Protocol from the served `enters` and `writes`; defaults by seat name; a declared list replaces them ([seat-model.md](seat-model.md)) |
+| Protocol rule, rule and skill defaults | Protocol from the served `enters` and `writes`; defaults by seat name; a declared list replaces them ([seat-model.md](seat-model.md)) | Unchanged |
 | Output contract | By position and name: the first queue seat is the planner, a seat named `test-author` gets the test-author contract | By the seat's served facts and name, so a project can put a writing seat first (test-first) |
-| Which notes are orchestrator notes | Recomputed by the plugin; on a seat-less schema a fixed key list | The server serves each note entry's computed owner ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)) |
 | Which note does which job | Literal keys (`session-tracking`, `delegation-metadata`, `carry-in-dispositions`, `run-pointers` and others) | Resolved once per root and type by `purpose` ([0015](decisions/0015-note-purpose.md)); one release of key fallback, reported |
 | The orchestrator's rules | A RULES and SKILLS line resolved from the orchestrator binding (`claude-plugins/task-orchestrator/hooks/lib/orchestrator-binding.mjs`). SessionStart, and SubagentStart for the orchestrator agent type, carry the root binding only; the plan's line (`args.orchestratorLine`) adds the planned items' trait lists ([0017](decisions/0017-orchestrator-binding.md)) | Unchanged |
 
@@ -51,7 +50,7 @@ Every host runs the same loop: call `step`, carry out the batch, call `step` wit
 - **Tier 2, the same agent as a `background-agent`, with the `Workflow` call handed up.** A subagent cannot call `Workflow`, so after planning `step` returns a `workflow` action with `handoff: director` and a `wait` for `launched` or `stop`. The director makes the call and answers `launched`; when the workflow finishes it sends the agent the result, and the agent goes on into post-run (`skills/director/references/coordinator-tiers.md`, "Tier 2").
 - **Re-entry after a restart or compaction.** The executor calls `step --run <folder>` with no result, and `step` answers the next pending actions from `state.json` and the saved answers.
 
-The snapshot step also resumes each blocked item whose decision has been answered (run-wave Step 2); an answer never resumes the item itself. **Today** the server checks only the item's role on `resume` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/AdvanceService.kt:943-950`), so a resume while the decision is still pending is not refused. **Target**: a server gate refuses it, as [0003](decisions/0003-role-neutral-decisions-surface.md) already accepts.
+The snapshot step also resumes each blocked item whose decision has been answered (run-wave Step 2); an answer never resumes the item itself. The server refuses a `resume` while the item's blocking decision is pending (`DECISION_PENDING`, `current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/TransitionPolicy.kt`).
 
 ## Open, assign and dispatch
 
@@ -95,7 +94,7 @@ Post-run runs after the seats return. **Today** `step` owns its order, its phase
 | 2 Notes audit | All | | |
 | 3 Orchestrator notes | Writing the orchestrator's notes from the run | Writes `session-tracking` by key with its line shape restated | Notes found by `closure-record` and `dispatch-provenance`; the shape lives in the note's guidance (server config `session-tracked`); a type that declares no such note gets none |
 | 4 Batched advance | The advance call | Live-owed parsing (above) | `ruleOutputs.hold` |
-| 5 Review hand-off | Lanes, assignment | `review.step`; lanes always assigned as `reviewer` | Declared skill entry; lane seat names from the declared review seats |
+| 5 Review hand-off | Lanes, assignment | `review.step` | Declared skill entry |
 | 7 Close and loop | All | | |
 | 7a Declared post-merge steps | Selecting steps by `when` and `appliesTo`, the background runner, metering | Each step must name a `rule`, and the step fetches only that rule and follows its body, so a procedure has to be written as a rule (`run-planner-lib.mjs:367`; `post-run.md`, Step 7a item 2) | `postRun[].skill` names the step's procedure and `rule` its must-dos, at least one of the two; `when: accept` adds a ship step after acceptance |
 | 7b Feature closure | Cascade suppression, explicit `complete`, the merged range | The closure policy (one feature review, every finding disposed) is stated as fact | Policy in the conduct default `feature-closure` on the orchestrator binding; mechanics stay |
