@@ -245,11 +245,11 @@ work_item_schemas:
   feature-task:
     seats:
       - { name: planner,     phase: queue }
-      - { name: implementer, phase: work, enters: true, skills: [task-orchestrator:implementation-standards, ledger-standards] }
+      - { name: implementer, phase: work, enters: true, skills: {add: [ledger-standards]} }
       - { name: reviewer,    phase: review }
 ```
 
-A declared list replaces the plugin's defaults for that seat and never merges with them, so a default is kept only by listing it, as the implementer entry does here; to keep the defaults and append, write `skills: {add: [ledger-standards]}` (read only when the server lists `bindingListAdd`). The plugin reads a declared list only when the server lists the `seatSkills` feature; against a server without it the plugin's defaults apply and are hinted only. `skills: []` declares none. A seat with no `skills` list, like the planner and the reviewer above, keeps its defaults. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
+A declared list replaces the plugin's defaults for that seat and never merges with them, so a default is kept only by listing it; the add form `{add: [...]}`, as the implementer entry does here, keeps the defaults and appends its entries (read only when the server lists `bindingListAdd`; a server without it leaves the defaults). The plugin reads a declared list only when the server lists the `seatSkills` feature; against a server without it the plugin's defaults apply and are hinted only. `skills: []` declares none. A seat with no `skills` list, like the planner and the reviewer above, keeps its defaults. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
 
 **On a note.** A note's `skill:` binds the skill to whoever fills that note, here a review note added by a trait:
 
