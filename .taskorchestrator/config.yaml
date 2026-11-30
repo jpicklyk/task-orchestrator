@@ -60,7 +60,7 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked, reviewed]
     seats:
-      - { name: planner,      phase: queue }
+      - { name: planner,      phase: queue, rules: [red-first] }
       - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, zero-warnings] }
       - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, zero-warnings] }
     notes:
@@ -84,7 +84,7 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked, reviewed]
     seats:
-      - { name: planner,      phase: queue }
+      - { name: planner,      phase: queue, rules: [red-first] }
       - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, zero-warnings, red-first] }
       - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, zero-warnings, red-first] }
     notes:
