@@ -30,25 +30,17 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Records:** [0004](decisions/0004-next-means-startable.md).
 - **Layer:** server (`NextItemRecommender`, `EligibilityQuery`, the eligibility SQL), then plugin callers.
 - **Contents:**
-  - Phase 1: leaves only by default (`includeParents` opts out), and a `builds: false` property on a schema or trait, pinned on the item, that keeps questions and containers away from build seats. `claim` by selector shares the eligibility.
+  - Phase 1 (done, #784): leaves only by default (`includeParents` opts out), and a `builds: false` property on a schema or trait, pinned on the item, that keeps questions and containers away from build seats. `claim` by selector shares the eligibility.
   - Phase 2: `refined` computed by the server (every required queue-phase note filled), a `refined` filter on `next` and `list`.
   - Plugin: ralph, the run-wave frontier and post-plan route 3 drop their own filtering.
 - **Depends on:** nothing for phase 1. Phase 2 needs the refined storage (a filled flag on notes plus the pinned required keys).
-- **Size:** M. **Risk:** low; it is the fix every caller already works around. Traversal across parents stays held; the sibling rank that orders `next` lands in P8 ([0013](decisions/0013-sibling-rank.md)).
+- **Size:** M. **Risk:** low; it is the fix every caller already works around. Traversal across parents stays held; the sibling rank landed in P8 (#818, [0013](decisions/0013-sibling-rank.md)).
 
-### P2 Decisions surface
+### P2 Decisions surface (server half landed, #813; answer, ack and escalate still director-only)
 
 - **Records:** [0003](decisions/0003-role-neutral-decisions-surface.md), [0005](decisions/0005-renames-with-deprecated-aliases.md).
 - **Layer:** server (new tools, one additive migration), hooks.
-- **Contents:**
-  - `decisions_read list` and `decisions_write raise | ack | delegate | escalate | answer | withdraw`, on every profile that needs them. The `runs_*` decision ops stay as deprecated aliases.
-  - `waitingOn: director | user` with `waitingReason`; status unchanged.
-  - Authority from the class's `answerers` plus a credential that grants `decide` (the `director-or-human` test changes from "served on the director profile").
-  - Per-class `autonomy: answer | ask`, default ask.
-  - Answer provenance: `decidedBy`, `basis`, `relayed`, `withinAutonomy`, evidence links.
-  - `resume` refused while the item's blocking decision is pending: a decision gate on `resume`, which today checks only the blocked role and a restorable previous role (journey 4 step 22 in [journey-sequences.md](journey-sequences.md)).
-  - Profile sets: `decisions_read` and every `report` select served on the orchestration profile too, so an orchestrator reads the decision it acts on and the run rollup; `runs_write open` leaves the director profile ([0002](decisions/0002-director-on-orchestrator-tools.md)). Until this lands, director mode uses two connections, as 0002 records.
-  - Hooks: `decision-guard` covers `decisions_write`; `director-watch` follows `decisions_read` and the `decision.raised` event.
+- **Contents:** open: `decisions_write` `answer`, `ack` and `escalate` are still served on the director profile only, so director mode still uses two connections, as 0002 records. The rest landed in #813.
 - **Depends on:** P0 (server text and the run-token renames).
 - **Size:** L. **Risk:** the widest tool-contract change; needs an API-compatibility review.
 
@@ -58,7 +50,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Layer:** server (`report board`, every `report` select on the orchestration and director profiles), plugin (one board skill).
 - **Contents:**
   - A board read of ids, counts and a closed list of attention kinds (no score); one rendering shared by orchestration mode and director mode, with a way to hand work to the director.
-  - A knowledge root gets its own view, recent and untouched entries, and never shows as empty. The board skill composes it from the knowledge profile's own list reads (`items_read` `list` with `createdAfter`, `modifiedBefore` and `sort`, and `overview`), because the knowledge profile serves no `report` and every `report` select is director-only today (`report/internal/wire/ReportRollupSelect.kt:45`). No orphans while the root-wide orphan read is held (pass 10 decision G8).
+  - A knowledge root gets its own view, recent and untouched entries, and never shows as empty. The board skill composes it from the knowledge profile's own list reads (`items_read` `list` with `createdAfter`, `modifiedBefore` and `sort`, and `overview`), because the knowledge profile serves no `report`. No orphans while the root-wide orphan read is held (pass 10 decision G8).
 - **Depends on:** P2 for the decision inbox.
 - **Size:** M-L.
 
@@ -76,17 +68,12 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P2, since the gate reads answered decisions.
 - **Size:** M-L.
 
-### P5 Profile-aware hooks
+### P5 Profile-aware hooks (mostly done: #780, #790, #819)
 
 - **Records:** [0010](decisions/0010-two-domains.md) guard rails 1-3, 6, 9 and 11; pass 10 decisions G6, G7 and G10.
 - **Layer:** plugin hooks, three skills and the knowledge mechanics text.
 - **Contents:**
-  - Hooks learn which tool profile the session is connected through and name only what it serves, or stay silent: `session-start`, `orchestration-context`, the plan-mode hooks, the dispatch guard.
-  - `config-sync` pushes no bundled build rules to a root whose declared types are all `lifecycle: none`, and archives the copies pushed before (done: #780, #790).
-  - `create-item`, `work-summary` and `dependency-manager` stop framing a lifecycle-free root as bugs, backlog or blockers.
-  - Knowledge mechanics text (the knowledge session guidance and the prune moment): nothing deletes an entry or a page without the user's explicit yes, and pruning prefers the archive tag or another tag (guard rail 11). It is generic to every knowledge base, so it is mechanics, not a binding; a binding for project-specific knowledge conduct stays held ([0017](decisions/0017-orchestrator-binding.md)).
   - A write-up goes through the topic's synthesis note when its schema declares one, so the method that note's `skill:` binds is hinted when the note is written (S03).
-  - Retrieval and pruning honour the root's maturity rule when it has one (S69): its hidden tags stay out of retrieval, and its archive tag replaces a delete.
 - **Depends on:** nothing.
 - **Size:** M. **Risk:** low, and it protects real knowledge-base users today.
 
@@ -121,25 +108,21 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P1, P2, P3, P4 and P6 for the interfaces each skill calls, P8 for the provenance links and the declared-types read, P10 for note purposes, and P11 for the binding that carries shape's method into the main session. Learn and tune can start earlier.
 - **Size:** L.
 
-### P8 Shape support on the server
+### P8 Shape support on the server (done, #818)
 
 - **Records:** entry-skills server change table; [0013](decisions/0013-sibling-rank.md) (sibling rank).
 - **Layer:** server, then plugin callers.
-- **Contents:**
-  - `create_tree` dependency edges that name existing items (with scope, lifecycle and cycle checks before any write); `derived_from` provenance links on create; `runs_write reissue` for a lost run token; declared types readable on the knowledge profile: `items_read` `schema` with neither `type` nor `itemId` returns the root's declared type names and their `lifecycle`, no config body, on every profile that serves `schema` (S63, reopened by pass 10 decision G3; a `@Doc` edit, so both goldens and the api reference regenerate).
-  - Sibling rank (S70, [0013](decisions/0013-sibling-rank.md)): a migration adding a nullable integer `work_items.rank` (`ADD COLUMN`, no table rebuild), with the Exposed table object and the schema snapshot; `WorkItem.rank`, returned in the item JSON when set; a `rank` field with its `@Doc` on create, update and `create_tree` items, beside `complexity`; `next`'s default sort becomes priority, then rank ascending with unranked last, then complexity, `createdAt` and `id`, which `claim` by selector inherits; the `orderBy` `@Doc` and the `NextItemOrder` doc say so. Both goldens and the api reference regenerate. The sort sits in `SqliteClaimStore`, which P1 phase 1 also edits through `EligibilityQuery`: land it after P1 phase 1, or in the same worktree.
-  - Plugin: post-plan writes `rank` from the approved plan when it states an order among items that do not depend on each other; dependency-manager keeps `linear` for a chain of real dependencies, sends a stated order without a dependency to `rank` instead of a `blocks` chain, and stops calling `unblockAt: queue` "ordering only", since that edge never holds back and orders nothing; run-wave's frontier comparator and snapshot projection carry `rank` and `createdAt`, so a wave's order matches `next` (`skills/run-wave/references/snapshot.md`).
+- **Contents:** all landed in #818 (existing-item `create_tree` edges, `derived_from` on create, declared types read, sibling rank, the plugin `rank` callers); nothing open.
 - **Depends on:** nothing (the rank sort lands after P1 phase 1, see above).
 - **Size:** M.
 
-### P9 Seat model
+### P9 Seat model (server and dogfood done, #812)
 
 - **Records:** [0016](decisions/0016-seat-capability-and-orchestrator-notes.md); the design is [seat-model.md](seat-model.md).
 - **Layer:** server (seat contract, note ownership, run-token reads, refusal details), plugin (seat resolver, run planner and executor), dogfood config.
 - **Contents:**
-  - Server: an optional `writes` on seat entries (default from the phase), parsed and served, never enforced. `orchestrator` becomes a reserved note owner valid in every schema, and each note entry's computed owner is served in `items_read` `schema`. Seat names `orchestrator` and `coordinator` warn for one release, then are refused. `seat_forbidden` stops listing `coordinator` as a seat, and it and `note_owned_by_other` name the run. The `allowedSeats` change ships first (owner revision N-a). The required-kind value `coordinator` in `RunPermissions.kt` becomes `orchestrator` in the 5.0 sweep, not in this package. The run-token row is read through its own store method instead of being filtered out at each reader. Each facet is advertised by its own feature string; no migration.
-  - Plugin: the protocol rule is chosen from the served `enters` and `writes`; the dispatch lists the seat's effective `transitions`; the planner reads the served note owner instead of re-deriving it; verify order follows `after`; the fix-cycle commit line follows `writes`; review lanes and ralph take seat names from the declared seats; a seat whose name has no defaults row gets none.
-  - Dogfood config: its phased `orchestrator` seat entries go.
+  - Server (open): seat names `orchestrator` and `coordinator` already warn; they are refused one release later. The required-kind value `coordinator` in `RunPermissions.kt` becomes `orchestrator` in the 5.0 sweep, not in this package.
+  - Plugin (open): verify order follows `after`; a seat whose name has no defaults row gets none.
 - **Depends on:** P0.
 - **Size:** L. **Risk:** a config-contract change (refused seat names) and a behaviour change for `seat: orchestrator` notes in a seat-aware schema with no declared entry, each behind its own feature string.
 
@@ -156,14 +139,11 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P0.
 - **Size:** M-L.
 
-### P11 Orchestrator binding
+### P11 Orchestrator binding (done, #833, #834)
 
 - **Records:** [0017](decisions/0017-orchestrator-binding.md).
 - **Layer:** server (config contract), plugin (rule table row, delivery), dogfood config.
-- **Contents:**
-  - Server: the `orchestrator:` block (`rules`, `skills`) at config root and on a trait, parsed and served (JSON Schema, key catalog, `config` `effective`, `items_read` `schema`), never enforced; it is not a seat and never makes a type seat-aware.
-  - Plugin: an `orchestrator` row in the rule table with `protocol.orchestrator` first; one resolved rules and skills line at session start, in the background orchestrator's brief and in the run plan.
-  - Dogfood config: this repository's orchestrator rules move from skill prose to the root binding, or to the trait that needs them.
+- **Contents:** all landed (#833, #834); nothing open.
 - **Depends on:** P9.
 - **Size:** M.
 
@@ -172,8 +152,8 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Records:** [0018](decisions/0018-content-placement.md).
 - **Layer:** plugin data and bundled rules, plugin text, dogfood rules.
 - **Contents:**
-  - The rule table becomes a capability table (`enters` and `writes` to protocol keys), default rows by seat name and the `orchestrator` row; skill defaults stay keyed by seat name. Two rule classes: protocol rule and seat default.
-  - `commit-discipline` splits: the item tag, `Seat:` trailer and path-scoped commits become the protocol rule `protocol.commit` for every writing seat; the subject style and `Co-Authored-By` become the seat default `commit-message`. New bundled rules `protocol.orchestrator` and `feature-closure`.
+  - The capability table and the `orchestrator` row exist; skill defaults stay keyed by seat name. Two rule classes: protocol rule and seat default.
+  - `commit-discipline` splits: the item tag, `Seat:` trailer and path-scoped commits become the protocol rule `protocol.commit` for every writing seat; the subject style and `Co-Authored-By` become the seat default `commit-message`. New bundled rule `feature-closure` (`protocol.orchestrator` landed, #837).
   - Parsed formats out of the defaults ([0021](decisions/0021-parsed-formats.md)): the three seat protocol rules lose their style lines (report brevity, never start a background command, seat names) to seat defaults; the planner's `sweep` envelope moves from `planning-sweeps` to the planner's agent definition; a generic `declarations-extractor` rule ships.
   - The dogfood copies of bundled rules go, and the parity test checks for no unintended copies.
   - The `coordinator` dispatch class is renamed `orchestrator` (alias one release); then a project dispatch overlay, documented in config-format, folds in `tier-policy.json`.
@@ -193,7 +173,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P10 (post-run finds notes by purpose) and P12 (rule classes).
 - **Size:** L.
 
-### P14 Additive binding lists
+### P14 Additive binding lists (server and plugin done, #854)
 
 - **Records:** [0022](decisions/0022-additive-binding-lists.md).
 - **Layer:** server (config contract), plugin resolvers, docs; dogfood config after deploy.

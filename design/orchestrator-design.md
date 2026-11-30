@@ -1,6 +1,6 @@
 # Orchestrator design: one owner for every part of orchestration
 
-**Status:** Every decision D1-D9 ruled by the owner on 2026-11-28 (see "Decisions"), and built on main by 2026-11-30: the `step` contract, `protocol.orchestrator` and the orchestrator agent. The parts that are built are described in [run-execution.md](run-execution.md), [seat-model.md](seat-model.md), [seams.md](seams.md) (S45, S76, S77) and [enforcement-map.md](enforcement-map.md); this file keeps the reasons. The decision is recorded in [0020](decisions/0020-one-owner-per-orchestration-concern.md); the measurement planned before it was dropped (D7, amended 2026-11-30). Item `a2d8f6bd`, deliverable 2. [0017](decisions/0017-orchestrator-binding.md) is amended for the delivery to the agent type. It describes `28dd84ff3` as **today**, and its evidence is [evidence/orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) (cited as "map A1", "map E9" and so on). Terms follow [GLOSSARY.md](../GLOSSARY.md); the two new names this proposal needs are listed under "Vocabulary" for a decision.
+**Status:** Every decision D1-D9 ruled by the owner on 2026-11-28 (see "Decisions"), and built on main by 2026-11-30: the `step` contract, `protocol.orchestrator` and the orchestrator agent. The parts that are built are described in [run-execution.md](run-execution.md), [seat-model.md](seat-model.md), [seams.md](seams.md) (S45, S76, S77) and [enforcement-map.md](enforcement-map.md); this file keeps the reasons. The decision is recorded in [0020](decisions/0020-one-owner-per-orchestration-concern.md); the measurement planned before it was dropped (D7, amended 2026-11-30). Item `a2d8f6bd`, deliverable 2. [0017](decisions/0017-orchestrator-binding.md) is amended for the delivery to the agent type. It describes `28dd84ff3` as **today**, and its evidence is [evidence/orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) (cited as "map A1", "map E9" and so on). Terms follow [GLOSSARY.md](../GLOSSARY.md); the name left to decide is under "Vocabulary".
 
 ## The problem
 
@@ -128,8 +128,8 @@ One owner per concern. "Copies to remove" are the places that state it today and
 | Claude Code form of each must-do (`SendMessage` to `main`, token file paths) | M4's `## claude:` section | the agent body never restates it |
 | Host loop for a background agent (call `step`, carry out the action, feed the result back) | M6 | the orchestrator half of `coordinator-tiers.md` |
 | Host loop for a user's session | M7's front door | `SKILL.md` Steps table |
-| Tool list of the background orchestrator | M6 (frontmatter `tools`) | none today (`general-purpose` inherits all) |
-| Identity for hooks | M6's agent type | none today (map B: no hook can tell) |
+| Tool list of the background orchestrator | M6 (frontmatter `tools`) | none |
+| Identity for hooks | M6's agent type | none |
 | Delivery of the RULES and SKILLS line | M9 SubagentStart for the agent type; SessionStart for a user's session; the plan's `args.orchestratorLine` | S45 (built) |
 | Model and effort | M10; the dispatch always names both (guard) | agent frontmatter stays `model: inherit` with no `effort`, as the seat agents do |
 | Description label (`coordinator:<short>`, later `orchestrator:<short>`) | M2's label grammar (S40, S43) | `coordinator-tiers.md:105`, `coordinator-tiers.mjs:79, 128` |
@@ -250,7 +250,7 @@ Parallel change throughout (check 7): add the new owner beside the old, move the
 1. **`step` for post-run** (Steps 0 to 7b, the largest prose, map E11-E19). Add `step` with post-run only, behind the existing subcommands; the user session and tier 2b call it for post-run; then cut the post-run order from `post-run.md`, keeping the judgement sections.
 2. **`step` for the planning half** (Steps 0 to 5a and the Resume matrix, E1-E10), the same way.
 3. **`protocol.orchestrator` and the `orchestrator` row.** This is part of P12 in [architecture-breakdown.md](architecture-breakdown.md) (the two-class rule table, with `protocol.orchestrator` and `feature-closure` as new bundled rules). Move the five duplicated rules into it; turn each copy into a pointer. It does not need the server.
-4. **Delivery of the RULES and SKILLS line** (S45) at SessionStart, SubagentStart for the agent type, and the plan. The line built from the plugin's `orchestrator` defaults row alone can ship with step 3; the project's `orchestrator:` block joins it when the 0017 package lands, since the server does not parse that block yet.
+4. **Delivery of the RULES and SKILLS line** (S45) at SessionStart, SubagentStart for the agent type, and the plan. The line built from the plugin's `orchestrator` defaults row alone can ship with step 3; the project's `orchestrator:` block joined it with the 0017 package (the server serves it, feature `orchestratorBinding`).
 5. **The agent definition** and `launchProfile` returning it for tiers 2 and 2b; `coordinator-tiers.md` loses its orchestrator half.
 6. **Cut** what is left: the Code Mode sequence, the Steps table rows `step` now owns, the SessionStart copies of `orchestration-discipline`.
 
@@ -286,7 +286,6 @@ None of these conflicts with an accepted record. D2 and the delivery step carry 
 
 ## Vocabulary
 
-Two names need a decision; neither is in the glossary.
+One name is not in the glossary.
 
-- **Step action** (`run-wave/step-v1`): the one next thing the run helper tells an executor to do. Nearest neighbour: a seat's envelope, which goes the other way (a result, not an instruction).
 - **Executor**: whatever carries out step actions on a host (the user's session, the orchestrator agent, a REPL script). Nearest neighbour: orchestrator, which is the layer; the executor is how one host plays it. It may be a plain word that earns no entry.
