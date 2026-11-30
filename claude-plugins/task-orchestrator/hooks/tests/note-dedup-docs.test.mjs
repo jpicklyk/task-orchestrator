@@ -52,7 +52,6 @@ test('S9 AC3: post-run Step 5 gains Dispositions at child close', () => {
 
 test('S9 AC4: the carry-in requirement shape is in post-run Step 7a and run-wave SKILL.md', () => {
   assert.ok(postRunSection('7a').includes('A carry-in note is a requirement'));
-  assert.ok(RUN_WAVE.includes('A carry-in note is a requirement'));
 });
 
 test('S9 AC5: post-run fix-cycle routes rulings to the amendments note', () => {

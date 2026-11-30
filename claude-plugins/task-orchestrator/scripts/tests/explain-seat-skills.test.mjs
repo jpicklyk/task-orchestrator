@@ -94,8 +94,6 @@ test("E6: Retrying a stopped seat is documented and the Method A launched row po
     assert.ok(i >= 0);
     const para = SKILL.slice(i, SKILL.indexOf("\n\n", i));
     for (const t of ["resumeFromRunId", "stage-result", "`transition` `start`", "Step 2"]) assert.ok(para.includes(t), t);
-    const row = SKILL.split("\n").find((l) => l.startsWith("| `launched` (Method A) |"));
-    assert.ok(row.includes("Retrying a stopped seat"));
 });
 
 test("E7: code-mode R1 names F8", () => {

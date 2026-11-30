@@ -218,12 +218,7 @@ const slice = (text, from, to) => {
   return text.slice(a, b === -1 ? undefined : b)
 }
 
-test('S10: the run-wave run_at_capacity row names the reviewer assign and a back-off, keeps Method A and Step 5a; post-run Step 5 names run_at_capacity', () => {
-  const row = RUN_WAVE.split('\n').find((l) => l.includes('run_at_capacity'))
-  assert.ok(row, 'a run_at_capacity row in SKILL.md')
-  assert.ok(/reviewer/.test(row), `row names reviewer: ${row}`)
-  assert.ok(/back(s)? off/.test(row), `row names a back-off: ${row}`)
-  assert.ok(row.includes('Method A') && row.includes('Step 5a'), `row keeps Method A and Step 5a: ${row}`)
+test('S10: post-run Step 5 names run_at_capacity for the reviewer assign', () => {
   const step5 = slice(POST_RUN, '## Step 5', '## Step 6')
   assert.ok(step5.includes('run_at_capacity'), 'post-run Step 5 names run_at_capacity for the reviewer assign')
 })

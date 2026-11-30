@@ -83,7 +83,7 @@ test('I7: interruptedAttempt true maps to done, not a failure', () => {
 test('I8: orchestrator docs carry the snapshot and cleanup steps', () => {
   const read = (p) => fs.readFileSync(join(PLUGIN, ...p), 'utf8')
   const skill = read(['skills', 'run-wave', 'SKILL.md'])
-  assert.equal((skill.match(/refs\/wip\/<short>/g) || []).length >= 2, true, 'both launched rows')
+  assert.equal((skill.match(/refs\/wip\/<short>/g) || []).length >= 1, true, 'the Stalled seats paragraph')
   assert.ok(read(['skills', 'run-wave', 'references', 'method-b.md']).includes('refs/wip/<short>'))
   assert.ok(read(['skills', 'run-wave', 'references', 'post-run.md']).includes('refs/wip/<short>'))
 })

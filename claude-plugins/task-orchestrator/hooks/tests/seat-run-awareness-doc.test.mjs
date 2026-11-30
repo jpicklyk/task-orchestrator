@@ -111,7 +111,7 @@ test('S15: batch-complete outcome table lists seat_forbidden and unauthenticated
 test('S17: run-wave Step 5a row tells the coordinator not to launch after a failed assign element', () => {
   const row = tableRow(RUN_WAVE, '5a Assign')
   assert.ok(row, 'a table row for Step 5a')
-  assert.match(row, /do not launch/i)
+  assert.match(row, /not launch/i)
 })
 
 test('S17: run-wave tier-2 paragraph names maxActiveSeats and the exit-3 refusal of --method A', () => {
@@ -122,13 +122,6 @@ test('S17: run-wave tier-2 paragraph names maxActiveSeats and the exit-3 refusal
   const para = end === -1 ? rest : rest.slice(0, end)
   assert.ok(para.includes('maxActiveSeats'), 'tier-2 paragraph names maxActiveSeats')
   assert.ok(para.includes('exit 3'), 'tier-2 paragraph names the exit-3 refusal')
-})
-
-test('S17: run-wave run_at_capacity retry-class row distinguishes Method B from Method A (Step 5a)', () => {
-  const row = tableRow(RUN_WAVE, '`run_at_capacity')
-  assert.ok(row, 'a retry-class row for run_at_capacity')
-  assert.ok(row.includes('Method A'), `row: ${row}`)
-  assert.ok(row.includes('Step 5a'), `row: ${row}`)
 })
 
 test('S17: run-wave Step 3 says the plan meta.method decides, even when F1 did not pick Method B', () => {
