@@ -320,7 +320,7 @@ held items stay in work and are not advanced, and the Step 7 closed report's nee
 
 **Route every unowned docs hit.** Method: `methods/route-unowned.md`.
 
-An `amendment:` owner or a missing `follow-up:` item makes `step` send one `decision` report with a `routes:` line (`<file> -> <owner>`) and wait for `routed` or `stop` before any reviewer: apply the routes, then answer `routed`; `stop` stops each hit item.
+`step` applies an `amendment:<T>` route itself when T is a plan item in review with a planner stage and an implementer stage: it writes one carry-in note `carry-in-route-<hit>` per hit item on T (created, never overwritten; the body names the files and amendment A<n>), then reseats `planner-a<n>` with `--carry-in` for those keys and `implementer-a<n>`, before any reviewer. T's review cycles number after A<n>. An `amendment:` owner `step` cannot apply (T not a run member, not in review, or without a planner or implementer stage, or the note write failed) or a missing `follow-up:` item makes `step` send one `decision` report with a `routes:` line (`<file> -> <owner>`) listing only those routes and wait for `routed` or `stop` before any reviewer: apply them, then answer `routed`; `stop` stops the hit items of those files.
 
 **Under `meta.review.mode` `handoff`.** Method: `methods/project-step.md`.
 
@@ -403,7 +403,7 @@ The ruling-needed recipe runs four seats, in order, each scoped to one amendment
 
 **Late carry-ins and orchestrator-originated fixes.** A carry-in that arrives after planning, or a
 fix the orchestrator originates, is applied through an amendment: seat `planner-a<n>` with the
-helper's `reseat` command (`--cause carry-in`, see Fallback below); it reads the carry-in and the
+helper's `reseat` command (`--cause carry-in --carry-in <key,...>` naming the carry-in notes written after the plan, see Fallback below); it reads the carry-in and the
 cited source, writes the `A<n>` amendment with the exact text, and `implementer-a<n>` applies it
 (also `--cause carry-in`: not a failure, so the effort stays at the base seat's). On an item with no
 planner stage, dispatch the amendment planner by hand and record it with `--extra-seats` (see
@@ -467,7 +467,7 @@ Render the seat's prompt with the helper's `reseat` command instead of writing i
 ```
 node "<helper>" reseat --plan <plan.json> --run <runId> --result <result.json> \
   --item <short> --seat <seat>-a<n> --cause review|test|carry-in|breach \
-  [--findings <id,...>] [--declarations <file>] [--model <m>] [--tokens <n>] [--pre <sha>] [--assignment <uuid>]
+  [--findings <id,...>] [--carry-in <key,...>] [--declarations <file>] [--model <m>] [--tokens <n>] [--pre <sha>] [--assignment <uuid>]
 ```
 
 `--seat` must be a stage seat of the item plus `-a<n>` (n >= 1, no leading zero); a reviewer seat
@@ -479,11 +479,12 @@ replacement. Only `review` and `test` on an implementer or test-author base esca
 `escalation.ceiling` (`step` is 1 plus the earlier rows of the same base seat with cause `review` or
 `test`, see step 2 of the ruling-needed recipe); every other cause and base keeps the base effort. The
 output also carries `cycle`, `step`, `cause` and `ceilingReached` (true when the escalated cycle runs at the ceiling). A replay of a recorded seat returns the row's recorded `effort` and `step`.
+`--carry-in <key,...>` (cause `carry-in` on a planner base only; anything else, a key not starting `carry-in-`, `carry-in-dispositions` or an empty key exits 2) names carry-in notes written after the plan: CARRY-INS lists the plan's keys then these, the FIX CYCLE line names them (`write ruling A<n> in the item's amendments note for carry-in notes <keys>, and work only that ruling`, or the `## Amendment A<n>` section form), the row records them, and a replay without the flag renders the recorded keys.
 `--findings <id,...>` (cause `review` only; any other cause is refused) is the mechanical class: it records the ids on the ledger row and names them in the FIX CYCLE line. Dispatch the seat
 with the Agent `effort` parameter set to that `effort`. At the escalation ceiling the prompt also tells the seat to
 stop and report once the checks pass. The prompt is the base stage's prompt under the `<seat>-a<n>`
 commit trailer, with no ENTRY block, the base seat's token file and END SEAT on a bound plan
-(`tokenFile` in the output), and a `FIX CYCLE A<n>` line. Its ruling clause is one of three: with `--findings`, `work only blocking findings <ids> in the item's review register`; on a schema with an `amendments` note, `work only ruling A<n> in the item's amendments note and the blocking findings it cites`; otherwise `work only section "## Amendment A<n>" of the item's planning note and the blocking findings it cites`. The line then ends with a rewrite-in-full instruction for each of `implementation-notes` and `test-manifest` the base stage owns (replace superseded text, no per-cycle section, history only as a final `Amendments:` list; a base owning neither gets none), and with one sentence `<key> is limited to <n> characters; rewrite it in full within that limit.` for each note the line names (`amendments`, `implementation-notes`, `test-manifest`) that the base stage's `noteLimits` carries. A test-author base on an item with a
+(`tokenFile` in the output), and a `FIX CYCLE A<n>` line. Its ruling clause follows the flags and the schema: with `--findings`, `work only blocking findings <ids> in the item's review register`; with `--carry-in`, the carry-in form stated above; with neither, on a schema with an `amendments` note, `work only ruling A<n> in the item's amendments note and the blocking findings it cites`; otherwise `work only section "## Amendment A<n>" of the item's planning note and the blocking findings it cites`. The line then ends with a rewrite-in-full instruction for each of `implementation-notes` and `test-manifest` the base stage owns (replace superseded text, no per-cycle section, history only as a final `Amendments:` list; a base owning neither gets none), and with one sentence `<key> is limited to <n> characters; rewrite it in full within that limit.` for each note the line names (`amendments`, `implementation-notes`, `test-manifest`) that the base stage's `noteLimits` carries. A test-author base on an item with a
 declarations stage needs declarations from the result or `--declarations <file>` (plain text;
 `none` or empty counts as absent), else the command exits 3 with `missingDeclaration:`. The output
 JSON carries a `result` copy with the seat appended to `items[].reseats`

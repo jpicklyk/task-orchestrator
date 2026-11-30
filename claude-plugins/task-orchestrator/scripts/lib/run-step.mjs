@@ -38,6 +38,11 @@
 //   verbatim) and provenance.json ({items:{<short>: line}, layerMeters?}); once the run is closed the
 //   tokens/ directory is removed (io.removeDir, after state.json is written).
 // - The closed report carries a friction: line (the run's friction), between close: and needs:.
+// - Item 15ea3798: an `amendment:<T>` route is applied by step when T is in review with planner and implementer
+//   stages (actions of existing kinds: a notes_write of carry-in-route-<hit> notes, then planner-a<n> and
+//   implementer-a<n> reseats with cause carry-in); any other amendment route keeps the [routed, stop] wait.
+//   State gains postRun.routeApply {<T>: {n, keys, failed?}} and postRun.items[T].amendBase (the review
+//   cycles' amendment numbers are offset by it).
 
 import { resolve as resolvePath } from 'node:path'
 import {
@@ -677,6 +682,73 @@ function stage4(ctx) {
   return true
 }
 
+/**
+ * The amendment routes step applies itself, in plan order: {<T>: {n, keys}}. T must be a plan item in review
+ * with a planner-v1 planner stage and an implementer stage; n is the next amendment index of T (1 + the
+ * highest cycle of its reseat ledger); keys are one carry-in-route-<hit> per hit item whose file routes to T.
+ */
+function planRouteApply(ctx, routes, hits) {
+  const out = {}
+  for (const item of ctx.plan.items) {
+    const mine = routes.filter((r) => r.owner === `amendment:${item.short}`)
+    if (mine.length === 0 || ctx.item(item.short).status !== 'reviewing') continue
+    const planner = item.stages.find((x) => x.seat === 'planner')
+    if (!planner || planner.output !== 'planner-v1' || !item.stages.some((x) => x.seat === 'implementer')) continue
+    const keys = []
+    for (const h of hits) {
+      if (!mine.some((r) => r.file === h.file)) continue
+      const key = `carry-in-route-${h.short}`
+      if (!keys.includes(key)) keys.push(key)
+    }
+    const resItem = (ctx.result.items || []).find((r) => r.id === item.id) || {}
+    const cycles = (Array.isArray(resItem.reseats) ? resItem.reseats : []).map((e) => e.cycle).filter(Number.isInteger)
+    out[item.short] = { n: 1 + Math.max(0, ...cycles), keys }
+  }
+  return out
+}
+
+/** The carry-in note body for hit item `hit` routed to amendment A<n> of its target. */
+function routeNoteBody(ctx, hit, files, n) {
+  return `Source: run ${ctx.doc.args.runId} verify, docs sweep of item ${hit}: unowned ${files.join(', ')}. ` +
+    "Routed to this item's amendment by the route-unowned judgement.\n" +
+    `Do: in amendment A${n}, rule what each file needs to match ${hit}'s change (its planning notes and commits), or reject it with a reason.`
+}
+
+/**
+ * Per applied target, in order: write the carry-in notes (one atomic notes_write, created, never overwritten),
+ * then the planner-a<n> and implementer-a<n> carry-in reseats. A write error moves the target's routes to the
+ * human list. -> false while an answer is pending.
+ */
+function applyAmendmentRoutes(ctx, routes, hits) {
+  for (const item of ctx.plan.items) {
+    const ra = ctx.pr.routeApply[item.short]
+    if (!ra || ra.failed) continue
+    const mine = routes.filter((r) => r.owner === `amendment:${item.short}`)
+    const ops = ra.keys.map((key) => {
+      const hit = key.slice('carry-in-route-'.length)
+      const files = mine.filter((r) => hits.some((h) => h.short === hit && h.file === r.file)).map((r) => r.file)
+      return { op: 'upsert', itemId: item.id, key, role: 'queue', expectedVersion: 0, body: routeNoteBody(ctx, hit, files, ra.n) }
+    })
+    const ans = ctx.call(`${item.short}/route-carry-in`, runTokenCall(ctx, { tool: 'notes_write', args: { ops, atomic: true } }))
+    if (ans === PENDING) return false
+    if (ans === BAD || firstError(ans)) {
+      ra.failed = true
+      continue
+    }
+    const it = ctx.item(item.short)
+    if (it.amendBase === undefined) it.amendBase = ra.n
+    if (!fixSeat(ctx, item, 'planner', ra.n, 'carry-in', undefined, ra.keys)) {
+      if (it.status === 'stopped') continue
+      return false
+    }
+    if (!fixSeat(ctx, item, 'implementer', ra.n, 'carry-in', undefined, undefined)) {
+      if (it.status === 'stopped') continue
+      return false
+    }
+  }
+  return true
+}
+
 /** Step 5 entry: route the unowned docs hits, record the review phase. */
 function stage5Entry(ctx) {
   const files = []
@@ -695,7 +767,7 @@ function stage5Entry(ctx) {
       ctx.pr.routes = []
     } else ctx.pr.routes = out.routes
   }
-  // Applying a route stays a human step: an amendment route, or a follow-up item that does not exist, waits.
+  // An amendment route step cannot apply, or a follow-up item that does not exist, waits for a person.
   const routes = ctx.pr.routes || []
   if (routes.length > 0) {
     const missing = []
@@ -707,10 +779,17 @@ function stage5Entry(ctx) {
       if (got === PENDING) return false
       if (firstError(got)) missing.push(r)
     }
-    const needed = routes.filter((r) => r.owner.startsWith('amendment:') || missing.includes(r))
+    if (!ctx.pr.routeApply) ctx.pr.routeApply = planRouteApply(ctx, routes, hits)
+    if (!applyAmendmentRoutes(ctx, routes, hits)) return false
+    const applied = (r) => {
+      const m = /^amendment:([0-9a-f]{8})$/.exec(r.owner)
+      const ra = m && ctx.pr.routeApply[m[1]]
+      return Boolean(ra && !ra.failed)
+    }
+    const needed = routes.filter((r) => (r.owner.startsWith('amendment:') && !applied(r)) || missing.includes(r))
     if (needed.length > 0) {
       ctx.report('report-routes', 'decision', reportText(ctx, 'decision', {
-        needs: 'apply the routes, then answer routed', routes: routes.map((r) => ({ file: r.file, owner: r.owner })),
+        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: r.owner })),
       }))
       const w = ctx.ask('routes-wait', ['routed', 'stop'])
       if (w === PENDING) return false
@@ -809,7 +888,7 @@ function writeConfirmation(ctx, name, itemId, role, disp, tokened) {
 }
 
 /** One fix-cycle seat: re-assign the base seat, render with reseat, dispatch fresh. -> true when its answer is saved. */
-function fixSeat(ctx, item, base, cycle, cause, findings) {
+function fixSeat(ctx, item, base, cycle, cause, findings, carryIns) {
   const s = item.short
   const seat = `${base}-a${cycle}`
   if (!item.stages.some((x) => x.seat === base)) {
@@ -823,7 +902,7 @@ function fixSeat(ctx, item, base, cycle, cause, findings) {
   if (saved !== undefined) return true
   const el = elementsOf(a)[0] || {}
   const out = reseat(ctx.core, ctx.doc, ctx.result, s, seat, {
-    cause, findings, pre: headOf(ctx, item), assignment: typeof el.assignmentId === 'string' ? el.assignmentId : undefined,
+    cause, findings, carryIns, pre: headOf(ctx, item), assignment: typeof el.assignmentId === 'string' ? el.assignmentId : undefined,
   })
   if (!out.ok) {
     ctx.stop(s, out.error)
@@ -844,6 +923,8 @@ function reviewItem(ctx, item, reviewWave) {
   const s = item.short
   const it = ctx.item(s)
   const lane = laneOf(item)
+  // A carry-in amendment applied by step took A1..A<amendBase>: the review cycles number after it.
+  const off = it.amendBase || 0
   const onFail = (ctx.doc.meta && ctx.doc.meta.review && ctx.doc.meta.review.onFail) || 'fix-cycle'
   // Every register id of every cycle is disposed once; an id any cycle called blocking can only be fixed.
   const findings = []
@@ -857,12 +938,12 @@ function reviewItem(ctx, item, reviewWave) {
     if (k === 0 && reviewWave) {
       reviewAns = reviewWave
     } else {
-      const label = k === 0 ? `reviewer:${s}` : `reviewer-a${k}:${s}`
+      const label = k === 0 ? `reviewer:${s}` : `reviewer-a${off + k}:${s}`
       if (!assignedOk(ctx, item, ctx.call(`${s}/assign-${lane}-${k}`, assignCall(ctx, item, lane), { kind: 'assign' }))) return it.status === 'stopped'
       let prompt = reviewPrompt(ctx.core, ctx.doc, s, ctx.result, ctx.prior())
       if (k > 0) {
         const prev = (it.reviewedShas && it.reviewedShas[k - 1]) || ctx.plan.baseSha
-        prompt += `\nRE-REVIEW A${k}: judge only git diff ${prev}..HEAD of the owned files against blocking findings ${(it.blocking || []).join(', ')}.`
+        prompt += `\nRE-REVIEW A${off + k}: judge only git diff ${prev}..HEAD of the owned files against blocking findings ${(it.blocking || []).join(', ')}.`
       }
       recordReviewedSha(ctx, item, k)
       reviewAns = ctx.dispatch(`${s}/review-${k}`, reviewerDispatch(ctx, item, label, prompt))
@@ -882,7 +963,7 @@ function reviewItem(ctx, item, reviewWave) {
     addIds(blocking, outcome.blocking)
     if (outcome.verdict !== 'fail') {
       if (outcome.fixObservations.length > 0) {
-        const done = fixSeat(ctx, item, 'implementer', k + 1, 'review', outcome.fixObservations)
+        const done = fixSeat(ctx, item, 'implementer', off + k + 1, 'review', outcome.fixObservations)
         if (!done) return it.status === 'stopped'
       }
       const disp = ctx.decide(`${s}/dispositions`, 'dispositions', { short: s, findings, blocking, fixed: outcome.fixObservations })
@@ -911,7 +992,7 @@ function reviewItem(ctx, item, reviewWave) {
     let cls = outcome.class
     let fixBase = outcome.fixSeat || 'implementer'
     if (onFail === 'stop') {
-      ctx.report(`${s}/report-fail-${k}`, 'decision', reportText(ctx, 'decision', { needs: `rule the review fail class of ${s} (cycle A${k + 1}): mechanical [seat], ruling-needed or stop` }))
+      ctx.report(`${s}/report-fail-${k}`, 'decision', reportText(ctx, 'decision', { needs: `rule the review fail class of ${s} (cycle A${off + k + 1}): mechanical [seat], ruling-needed or stop` }))
       const ruling = ctx.ask(`${s}/ruling-${k}`, ['mechanical', 'ruling-needed', 'stop'])
       if (ruling === PENDING) return false
       if (ruling.word === 'stop') {
@@ -922,7 +1003,7 @@ function reviewItem(ctx, item, reviewWave) {
       const seatWord = ruling.text.split(/\s+/)[1]
       fixBase = ['implementer', 'test-author'].includes(String(seatWord).toLowerCase()) ? String(seatWord).toLowerCase() : 'implementer'
     }
-    const n = k + 1
+    const n = off + k + 1
     if (cls === 'mechanical') {
       if (!fixSeat(ctx, item, fixBase, n, 'review', outcome.blocking)) return it.status === 'stopped'
     } else {

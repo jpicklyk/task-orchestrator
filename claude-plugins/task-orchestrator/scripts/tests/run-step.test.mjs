@@ -45,7 +45,7 @@ const BS = String.fromCharCode(92)
 
 const norm = (p) => String(p).split(BS).join('/').toLowerCase()
 const isTool = (a, name) => a.kind === 'call' && new RegExp(name + '$').test(String(a.tool || ''))
-const opsOf = (a) => (Array.isArray(a.ops) ? a.ops : [])
+const opsOf = (a) => (Array.isArray(a.ops) ? a.ops : (a.args && Array.isArray(a.args.ops) ? a.args.ops : []))
 const hasOp = (a, tool, op) => isTool(a, tool) && opsOf(a).some((o) => o.op === op)
 const opOf = (a, op) => opsOf(a).find((o) => o.op === op)
 function collect(value, pred, out = []) {
@@ -97,7 +97,7 @@ function implementerOut() {
 }
 
 // A Method B run whose execution half is complete (every stage done), state phase `launched`.
-function completedMethodB(bound, { commitsB = false, sweepA = [], shape = 'none', postB } = {}) {
+function completedMethodB(bound, { commitsB = false, sweepA = [], sweepB = [], shape = 'none', postB } = {}) {
   const core = loadWaveCore()
   let state = initState(bound, 'B')
   for (let i = 0; i < 20; i += 1) {
@@ -105,7 +105,7 @@ function completedMethodB(bound, { commitsB = false, sweepA = [], shape = 'none'
     if (r.complete) break
     for (const d of r.dispatch) {
       const stage = bound.args.items.find((it) => it.short === d.item).stages.find((st) => st.seat === d.seat)
-      const out = d.seat === 'planner' ? plannerOut({ sweep: d.item === 'aaaaaaaa' ? sweepA : [], redProofShape: shape, short: d.item }) : implementerOut()
+      const out = d.seat === 'planner' ? plannerOut({ sweep: d.item === 'aaaaaaaa' ? sweepA : (d.item === 'bbbbbbbb' ? sweepB : []), redProofShape: shape, short: d.item }) : implementerOut()
       const extra = { notes: stage.notes.map((key) => ({ key })) }
       if (commitsB && d.item === 'bbbbbbbb' && d.seat === 'implementer') extra.commits = { pre: '', post: postB || SHA_B }
       const res = stageResult(core, bound, state, d.item, d.seat, JSON.stringify(envelope(out, extra)))
@@ -353,6 +353,7 @@ class Executor {
     const asked = (Array.isArray(inputs.items) ? inputs.items : it).map((i) => i.short)
     if (kind === 'closure-lines') return { items: asked.map((short) => ({ short, deviations: this.opts.deviations || 'none', friction: 'none' })), runFriction: this.opts.runFriction || 'none' }
     if (kind === 'red-proof') return { items: asked.map((short) => ({ short, ok: true, proofs: 1, gaps: 0, minutes: 1 })) }
+    if (kind === 'route-unowned' && this.opts.routes) return { routes: this.opts.routes }
     if (kind === 'route-unowned') return { routes: [{ file: 'docs/a.md', owner: this.opts.routeOwner || 'amendment:aaaaaaaa' }] }
     if (kind === 'review-outcome' && this.opts.reviewOutcomes && this.opts.reviewOutcomes.length) return this.opts.reviewOutcomes.shift()
     if (kind === 'dispositions' && this.opts.dispositionLines) return { lines: this.opts.dispositionLines, count: `${this.opts.dispositionLines.length} of ${this.opts.dispositionLines.length} disposed` }
@@ -1389,16 +1390,16 @@ test('AC5: a ruling-needed Fail with no planner stage reports a decision and wai
 
 test('AC6: an amendment route reports and waits [routed, stop] before the first reviewer assign; stop ends the hit item; a follow-up route to an existing item waits for nothing', () => {
   const sweep = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }]
-  const ex = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep })
+  const ex = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, routeOwner: 'amendment:cccccccc' })
   const wait = waitsOf(ex, /\/routes-wait\.json$/)[0]
   assert.ok(wait, 'the routes wait is emitted')
   assert.deepEqual(wait.accept, ['routed', 'stop'])
-  const report = ex.reports.find((r) => r.event === 'decision' && /routes: docs\/a\.md -> amendment:aaaaaaaa/.test(r.text))
+  const report = ex.reports.find((r) => r.event === 'decision' && /routes: docs\/a\.md -> amendment:cccccccc/.test(r.text))
   assert.ok(report, 'a decision report lists <file> -> <owner>')
   assert.match(report.text, /needs: apply the routes, then answer routed/)
   const firstAssign = ex.all.findIndex((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.seat === 'reviewer'))
   assert.ok(ex.all.indexOf(wait) < firstAssign, 'the wait comes before the first reviewer assign')
-  const stop = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) ? 'stop' : undefined) })
+  const stop = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, routeOwner: 'amendment:cccccccc', waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) ? 'stop' : undefined) })
   assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /route-unowned stopped by ruling/)
   const follow = runToDone({ reviewItems: ['aaaaaaaa'], sweepA: sweep, routeOwner: `follow-up:${B}` })
   assert.equal(waitsOf(follow, /routes-wait/).length, 0, 'an existing follow-up item needs no wait')
@@ -1523,4 +1524,155 @@ test('AC14: run_closed ends in a closed report and done with no second close; fo
   assert.ok(decisionTexts(abandoned).some((t) => /needs: close run 8f14e45f by hand/.test(t)))
   assert.equal(abandoned.reports.some((r) => r.event === 'closed'), false)
   assert.equal(existsSync(join(abandoned.runDir, 'tokens')), true)
+})
+
+// =============================================================================================
+// Item 15ea3798: step applies an amendment route itself (scenarios S6-S9 of its frozen test-plan).
+// Oracles: its task-scope Build 6-9 and AC5-AC8 and the test-plan literals, never the code's output.
+// The routed file docs/a.md comes from item aaaaaaaa's sweep; the default routeOwner is amendment:aaaaaaaa.
+// =============================================================================================
+
+const ROUTE_SWEEP = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }]
+const isCarryRouteWrite = (a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => String(o.key || '').startsWith('carry-in-route-'))
+const carryRouteOps = (ex) => ex.all.filter(isCarryRouteWrite).flatMap((a) => opsOf(a).filter((o) => String(o.key || '').startsWith('carry-in-route-')))
+const firstReviewerAssign = (ex) => ex.all.findIndex((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.seat === 'reviewer'))
+const routeSetup = (extra = {}) => ({ reviewItems: ['aaaaaaaa'], headRepo: true, sweepA: ROUTE_SWEEP, ...extra })
+
+test('S6 (AC5): a docs hit routed to amendment:aaaaaaaa, item in review: step upserts carry-in-route-aaaaaaaa, then dispatches planner-a1 and implementer-a1 in order, all before the first reviewer assign; no routes wait and no routes report', () => {
+  const ex = runToDone(routeSetup())
+  const writes = ex.all.filter(isCarryRouteWrite)
+  assert.equal(writes.length, 1, 'one carry-in write')
+  const ops = opsOf(writes[0]).filter((o) => String(o.key || '').startsWith('carry-in-route-'))
+  assert.equal(ops.length, 1)
+  const op = ops[0]
+  assert.equal(op.op, 'upsert')
+  assert.equal(op.key, 'carry-in-route-aaaaaaaa')
+  assert.ok(String(op.itemId).startsWith('aaaaaaaa'), String(op.itemId))
+  assert.equal(op.role, 'queue')
+  assert.equal(op.expectedVersion, 0)
+  assert.ok(op.body.includes('docs/a.md'), op.body)
+  assert.ok(op.body.includes('aaaaaaaa'), op.body)
+  assert.ok(op.body.includes('A1'), op.body)
+  assert.equal((writes[0].args || {}).atomic, true, 'one atomic write, atomic inside the call args')
+  assert.match(norm(writes[0].tokenFile || ''), /\/tokens\/coordinator\.token$/, 'under the run token')
+
+  const planner = dispatches(ex, 'planner-a1:aaaaaaaa')
+  const impl = dispatches(ex, 'implementer-a1:aaaaaaaa')
+  assert.equal(planner.length, 1)
+  assert.equal(impl.length, 1)
+  assert.ok(planner[0].agent.prompt.includes('CARRY-INS'), 'the planner prompt has the CARRY-INS part')
+  assert.ok(planner[0].agent.prompt.includes('carry-in-route-aaaaaaaa'), 'and names the routed key')
+  const at = (a) => ex.all.indexOf(a)
+  const assign = firstReviewerAssign(ex)
+  assert.ok(assign >= 0)
+  assert.ok(at(writes[0]) < at(planner[0]), 'the note is written before the planner dispatch')
+  assert.ok(at(planner[0]) < at(impl[0]), 'planner-a1 before implementer-a1')
+  assert.ok(at(impl[0]) < assign, 'implementer-a1 before the first reviewer assign')
+  assert.equal(waitsOf(ex, /routes-wait/).length, 0, 'no routes wait')
+  assert.equal(ex.reports.some((r) => r.event === 'decision' && /routes:/.test(r.text)), false, 'no routes decision report')
+  assert.equal(dispatches(ex, 'test-author-a').length, 0, 'no test-author-a<n> for a carry-in amendment')
+  assert.ok(ex.doneAction, 'the run still ends in done')
+})
+
+test('S7 (AC6): an owner that is not a run member, a target without a planner stage, and a target not in review each keep the report and the [routed, stop] wait, with no carry-in write and no planner-a dispatch', () => {
+  const noPlannerB = (b) => { const it = b.args.items.find((i) => i.short === 'bbbbbbbb'); it.stages = it.stages.filter((st) => st.seat !== 'planner') }
+  const cases = [
+    ['owner not a member', routeSetup({ routeOwner: 'amendment:cccccccc' }), 'amendment:cccccccc'],
+    ['target without a planner stage', routeSetup({ routeOwner: 'amendment:bbbbbbbb', reviewItems: ['aaaaaaaa', 'bbbbbbbb'], mutatePlan: noPlannerB }), 'amendment:bbbbbbbb'],
+    ['target not in review', { sweepA: ROUTE_SWEEP, headRepo: true }, 'amendment:aaaaaaaa'],
+  ]
+  for (const [label, opts, owner] of cases) {
+    const ex = runToDone(opts)
+    const waits = waitsOf(ex, /\/routes-wait\.json$/)
+    assert.equal(waits.length, 1, `${label}: one routes wait`)
+    assert.deepEqual(waits[0].accept, ['routed', 'stop'], label)
+    assert.ok(ex.reports.some((r) => r.event === 'decision' && r.text.includes(`routes: docs/a.md -> ${owner}`)), `${label}: the decision report lists the route`)
+    assert.equal(carryRouteOps(ex).length, 0, `${label}: no carry-in write`)
+    assert.equal(dispatches(ex, 'planner-a').length, 0, `${label}: no planner-a dispatch`)
+  }
+  // control: a follow-up route to an existing item writes no carry-in note and waits for nothing
+  const follow = runToDone(routeSetup({ routeOwner: `follow-up:${B}` }))
+  assert.equal(waitsOf(follow, /routes-wait/).length, 0)
+  assert.equal(carryRouteOps(follow).length, 0, 'a follow-up route writes no carry-in note')
+})
+
+test('S8 (AC7): a carry-in write answered with a version_conflict element error falls back to the routes wait: no planner-a1, no implementer-a1', () => {
+  const fault = (a) => (isCarryRouteWrite(a) ? partialFailure('version_conflict') : undefined)
+  const ex = runToDone(routeSetup({ fault }))
+  assert.equal(ex.all.filter(isCarryRouteWrite).length, 1, 'the write was attempted once')
+  const waits = waitsOf(ex, /\/routes-wait\.json$/)
+  assert.equal(waits.length, 1, 'the route moved to the human list')
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  assert.ok(ex.reports.some((r) => r.event === 'decision' && /routes: docs\/a\.md -> amendment:aaaaaaaa/.test(r.text)))
+  assert.equal(dispatches(ex, 'planner-a1').length, 0, 'no planner-a1')
+  assert.equal(dispatches(ex, 'implementer-a1').length, 0, 'no implementer-a1')
+})
+
+test('S9 (AC8): after the carry-in amendment A1, a mechanical review Fail dispatches implementer-a2 and then reviewer-a2 with RE-REVIEW A2; implementer-a1 ran once and there is no reviewer-a1', () => {
+  const ex = runToDone(routeSetup({ reviewOutcomes: [FAIL_B1(), PASS_O2()], dispositionLines: GOOD_LINES() }))
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1, 'the carry-in implementer ran once')
+  const fix = dispatches(ex, 'implementer-a2:aaaaaaaa')
+  assert.equal(fix.length, 1, 'the review fix is cycle A2')
+  assert.match(fix[0].agent.prompt, /FIX CYCLE A2/)
+  const re = dispatches(ex, 'reviewer-a2:aaaaaaaa')
+  assert.equal(re.length, 1)
+  assert.ok(re[0].agent.prompt.includes('RE-REVIEW A2'), 'the re-review prompt carries RE-REVIEW A2')
+  assert.equal(dispatches(ex, 'reviewer-a1').length, 0, 'no reviewer-a1')
+  const at = (a) => ex.all.indexOf(a)
+  assert.ok(at(dispatches(ex, 'implementer-a1:aaaaaaaa')[0]) < at(fix[0]) && at(fix[0]) < at(re[0]))
+  assert.equal(decidesOf(ex, 'review-outcome').length, 2, 'the Fail and the re-review verdict')
+})
+
+const ROUTE_SWEEP_B = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/b.md'] }]
+
+test('O1a: one route step can apply (amendment:aaaaaaaa) and one it cannot (amendment:cccccccc): the routes decision report lists only docs/b.md, the [routed, stop] wait stays, and aaaaaaaa still gets its planner-a1 and implementer-a1', () => {
+  const routes = [{ file: 'docs/a.md', owner: 'amendment:aaaaaaaa' }, { file: 'docs/b.md', owner: 'amendment:cccccccc' }]
+  const ex = runToDone(routeSetup({ sweepB: ROUTE_SWEEP_B, routes }))
+  const reports = ex.reports.filter((r) => r.event === 'decision' && /routes:/.test(r.text))
+  assert.equal(reports.length, 1, 'one routes decision report')
+  assert.ok(reports[0].text.includes('docs/b.md -> amendment:cccccccc'), reports[0].text)
+  assert.equal(reports[0].text.includes('docs/a.md'), false, 'the applied route is not listed: ' + reports[0].text)
+  assert.equal(reports[0].text.includes('amendment:aaaaaaaa'), false, 'the applied owner is not listed: ' + reports[0].text)
+  const waits = waitsOf(ex, /\/routes-wait\.json$/)
+  assert.equal(waits.length, 1, 'the unapplied route keeps the wait')
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  const planner = dispatches(ex, 'planner-a1:aaaaaaaa')
+  const impl = dispatches(ex, 'implementer-a1:aaaaaaaa')
+  assert.equal(planner.length, 1, 'the applied target still gets planner-a1')
+  assert.equal(impl.length, 1, 'and implementer-a1')
+  assert.ok(planner[0].agent.prompt.includes('carry-in-route-aaaaaaaa'), 'its prompt names the routed key')
+  const keys = carryRouteOps(ex).map((o) => o.key)
+  assert.deepEqual(keys, ['carry-in-route-aaaaaaaa'], 'only the applied route is written')
+  assert.equal(dispatches(ex, 'planner-a1:cccccccc').length, 0, 'the non-member owner is dispatched nothing')
+})
+
+test('O1b: two hit items (aaaaaaaa docs/a.md, bbbbbbbb docs/b.md) whose files route to one target aaaaaaaa: one atomic notes_write carries both carry-in-route keys, and the target gets a single planner-a1 naming both', () => {
+  const routes = [{ file: 'docs/a.md', owner: 'amendment:aaaaaaaa' }, { file: 'docs/b.md', owner: 'amendment:aaaaaaaa' }]
+  const ex = runToDone(routeSetup({ sweepB: ROUTE_SWEEP_B, routes }))
+  const writes = ex.all.filter(isCarryRouteWrite)
+  assert.equal(writes.length, 1, 'one notes_write action for the target')
+  assert.equal((writes[0].args || {}).atomic, true, 'atomic inside the call args')
+  const ops = opsOf(writes[0])
+  // the order of the two keys is not pinned: the task-scope says only `first-hit order` and defines no hit enumeration
+  assert.deepEqual(ops.map((o) => o.key).sort(), ['carry-in-route-aaaaaaaa', 'carry-in-route-bbbbbbbb'], 'one upsert per hit item')
+  for (const o of ops) {
+    assert.equal(o.op, 'upsert')
+    assert.ok(String(o.itemId).startsWith('aaaaaaaa'), String(o.itemId))
+    assert.equal(o.role, 'queue')
+    assert.equal(o.expectedVersion, 0)
+    assert.ok(o.body.includes('A1'), o.body)
+  }
+  const byKey = (k) => ops.find((o) => o.key === k)
+  assert.ok(byKey('carry-in-route-aaaaaaaa').body.includes('docs/a.md'), byKey('carry-in-route-aaaaaaaa').body)
+  assert.ok(byKey('carry-in-route-bbbbbbbb').body.includes('docs/b.md'), byKey('carry-in-route-bbbbbbbb').body)
+  assert.equal(byKey('carry-in-route-aaaaaaaa').body.includes('docs/b.md'), false, 'a hit note names only its own files')
+  assert.equal(byKey('carry-in-route-bbbbbbbb').body.includes('docs/a.md'), false, 'a hit note names only its own files')
+  assert.match(norm(writes[0].tokenFile || ''), /\/tokens\/coordinator\.token$/, 'under the run token')
+  const planner = dispatches(ex, 'planner-a1:aaaaaaaa')
+  assert.equal(planner.length, 1, 'one planner-a1 for the target')
+  assert.ok(planner[0].agent.prompt.includes('carry-in-route-aaaaaaaa'), 'names the first key')
+  assert.ok(planner[0].agent.prompt.includes('carry-in-route-bbbbbbbb'), 'and the second key')
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
+  assert.equal(waitsOf(ex, /routes-wait/).length, 0, 'no routes wait')
+  assert.equal(ex.reports.some((r) => r.event === 'decision' && /routes:/.test(r.text)), false, 'no routes decision report')
 })
