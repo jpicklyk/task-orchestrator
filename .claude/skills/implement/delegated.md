@@ -238,7 +238,7 @@ the item's review profile (Step 4 "Model and effort"), and `subagent_type` its `
 |---------|--------|
 | **Pass** | Proceed to Step 6 |
 | **Pass with observations** | Dispose each observation (below), then proceed to Step 6 |
-| **Fail — blocking issues** | Stop and report to the user with the full findings. Do not attempt to fix autonomously — bring the human into the loop. |
+| **Fail — blocking issues** | Run the fix pass without asking: a fresh implementer or test author scoped to the blocking findings, then the original reviewer re-checks the fix diff. Report to the user with the full findings only when that re-review fails again or a fix needs a scope or design ruling. |
 
 **Dispositions.** Before advancing, write the item's `orchestrator-confirmation` per its guidance
 and run-wave `references/post-run.md` Step 5 "Observation triage"; a `fixed` finding goes to a
