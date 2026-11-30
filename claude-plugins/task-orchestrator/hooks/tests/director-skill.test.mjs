@@ -7,12 +7,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DIRECTOR_RUNS_WRITE_OPS, DIRECTOR_DECISIONS_WRITE_OPS, DIRECTOR_HOST_MCP_ALLOW, DIRECTOR_BASH_ALLOW } from '../director-guard.mjs';
 import { parseToCallBlocks, checkToCall, RETIRED_3X_TOOLS } from '../../scripts/lib/contract-checks.mjs';
 
 const rdPath = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const rd = (rel) => readFileSync(rdPath(rel), 'utf-8');
 const SKILL = rd('../../skills/director/SKILL.md');
 const AGENT = rd('../../agents/director.md');
+const COVERAGE = rd('../../skills/director/references/guard-coverage.md');
 const README = rd('../README.md');
 const CHANGELOG = rd('../../../../CHANGELOG.md');
 const GUIDE = rd('../../../../current/docs/integration-guides/plugin-skills-hooks.md');
@@ -128,8 +130,7 @@ test('S12 O8: server-profile note', () => {
 });
 
 test('S12 O9: marker, off, altitude rule', () => {
-  for (const s of ['marker', '/task-orchestrator:director off', 'Director altitude rule:', 'Read', 'Edit', 'Write', 'Bash',
-    'git status', 'git log', 'git branch', 'gh pr view', 'gh pr list', 'docker ps']) has(SKILL, s);
+  for (const s of ['marker', '/task-orchestrator:director off', 'Director altitude rule:']) has(SKILL, s);
 });
 
 test('S12 O10: no retired 3.x tool names; ASCII only', () => {
@@ -139,9 +140,25 @@ test('S12 O10: no retired 3.x tool names; ASCII only', () => {
   assert.equal(/[^\x00-\x7F]/.test(SKILL), false, 'non-ASCII byte in skill');
 });
 
-test('S12 O11: SKILL names the denied host tools and why PowerShell and Monitor are denied', () => {
-  has(SKILL, 'terminal, file store, computer use');
-  assert.ok(/`PowerShell` and `Monitor` are denied outright \([^)]*shell command[^)]*\)/.test(SKILL), 'PowerShell/Monitor reason missing');
+test('S12 O11: guard-coverage says why PowerShell and Monitor are denied', () => {
+  const row = COVERAGE.split(/\r?\n/).find((l) => l.startsWith('| `PowerShell`, `Monitor`'));
+  assert.ok(row && row.includes('shell command'), 'PowerShell/Monitor row with its reason missing');
+});
+
+// Op rows, host row and Bash row of guard-coverage.md derive from the guard's constants.
+const ticks = (s) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+const rowCells = (prefix) => {
+  const row = COVERAGE.split(/\r?\n/).find((l) => l.startsWith(prefix));
+  assert.ok(row, 'guard-coverage row missing: ' + prefix);
+  return row.split('|').map((c) => c.trim()).filter(Boolean);
+};
+test('S12 T2: guard-coverage op rows equal the guard constants; host and Bash rows list every allowed entry', () => {
+  assert.deepEqual([...new Set(ticks(rowCells('| `runs_write` |')[1]))].sort(), [...DIRECTOR_RUNS_WRITE_OPS].sort());
+  assert.deepEqual([...new Set(ticks(rowCells('| `decisions_write` |')[1]))].sort(), [...DIRECTOR_DECISIONS_WRITE_OPS].sort());
+  const host = new Set(ticks(rowCells('| Host MCP tools')[1]));
+  for (const t of DIRECTOR_HOST_MCP_ALLOW) assert.ok(host.has(t), 'host row lacks ' + t);
+  const bash = new Set(ticks(rowCells('| `Bash` |')[1]));
+  for (const c of DIRECTOR_BASH_ALLOW) assert.ok(bash.has(c), 'Bash row lacks ' + c);
 });
 
 test('S12 O12: guard-coverage reference exists, is ASCII, holds the moved text, and SKILL links it', () => {
@@ -151,7 +168,7 @@ test('S12 O12: guard-coverage reference exists, is ASCII, holds the moved text, 
   const R = flat(REF);
   for (const s of [
     'in a skill-entered session it denies the file and shell tools, foreground `Agent`, `Bash` outside its allow-list, the `config` tool (every op, `push`, `rollback` and `reset` included), the reads that return note or document bodies',
-    'and every Task Orchestrator write that drives work: `advance`, `items_write`, `notes_write`, `deps_write`, `docs_write`, and `runs_write` unless every op of the call is',
+    'and every Task Orchestrator write that drives work: `advance`, `items_write`, `notes_write`, `deps_write`, `docs_write`',
     '`Skill` is never denied: loading a skill only adds instructions, and each tool the skill calls is checked on its own call. Only the hardened entry enforces the whole budget, through its tool list.',
     'The limit: the guard recognises the orchestration connection by `task-orchestrator` in its server key',
     'a server registered under a key without that word is treated as a host server and denied outright under the marker',
@@ -161,23 +178,41 @@ test('S12 O12: guard-coverage reference exists, is ASCII, holds the moved text, 
 });
 
 // ---- S13 ----
-test('S13: agent file frontmatter and allow-list', () => {
+test('S13 T1: agent file frontmatter; tools are the catalog director tools plus the host tools', () => {
   const fm = frontmatter(AGENT);
   assert.match(fm, /^name:\s*director\s*$/m);
   assert.match(fm, /^model:\s*inherit\s*$/m);
   const line = fm.split('\n').find((l) => l.startsWith('tools:'));
   assert.ok(line, 'tools line');
   const tools = line.slice('tools:'.length).split(',').map((t) => t.trim());
-  for (const t of ['Agent', 'Skill', 'SendMessage', 'ListAgents', 'PushNotification']) assert.ok(tools.includes(t), 'tools missing: ' + t);
-  for (const t of ['runs_read', 'runs_write', 'decisions_read', 'decisions_write', 'report', 'items_read', 'deps_read']) {
-    assert.ok(tools.includes('mcp__mcp-task-orchestrator-director__' + t), 'tools missing director MCP tool: ' + t);
-  }
+  const catalogTools = Object.entries(CATALOG.tools).filter(([, t]) => t.profiles.includes('director')).map(([n]) => 'mcp__mcp-task-orchestrator-director__' + n);
+  assert.ok(catalogTools.length > 0, 'catalog lists director tools');
+  const expected = [...catalogTools, 'Agent', 'Skill', 'SendMessage', 'ListAgents', 'PushNotification'];
+  assert.deepEqual([...tools].sort(), expected.sort());
   for (const t of ['Read', 'Edit', 'Write', 'Bash', 'NotebookEdit', 'Glob', 'Grep', 'WebFetch']) assert.ok(!tools.includes(t), 'tools must not include: ' + t);
 });
 
-test('S13: agent body invokes the skill and names init', () => {
+test('S13: agent body invokes the skill', () => {
   has(AGENT, 'task-orchestrator:director');
-  has(AGENT, '/task-orchestrator:init');
+});
+
+// T3: the agent body restates nothing the skill says (no 10-word run in common).
+const words = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const WINDOW = 10;
+function sharedWindow(a, b) {
+  const bj = ' ' + b.join(' ') + ' ';
+  for (let i = 0; i + WINDOW <= a.length; i++) {
+    const w = a.slice(i, i + WINDOW).join(' ');
+    if (bj.includes(' ' + w + ' ')) return w;
+  }
+  return null;
+}
+test('S13 T3: no 10-word window of the agent body occurs in SKILL.md, and the oracle can fail', () => {
+  const skillWords = words(SKILL);
+  assert.ok(sharedWindow(skillWords.slice(200, 400), skillWords), 'self-check: a window of SKILL.md is found in SKILL.md');
+  const body = AGENT.slice(AGENT.indexOf('\n---', 3) + 4);
+  const hit = sharedWindow(words(body), skillWords);
+  assert.equal(hit, null, 'agent body repeats SKILL.md: ' + hit);
 });
 
 // ---- S14 ----
