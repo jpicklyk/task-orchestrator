@@ -230,7 +230,13 @@ These concepts come from the user-journey work ([design/](design/README.md)) and
 
 ### IDEA loop
 
-The four moments where the user acts on a piece of work, in order: Intend (set the goal and bounds), Decide (rule on open questions), Evaluate (judge what came back, then accept it or send it back), Adapt (change the process). The agent does everything between them; Look, Learn and Setup sit outside the loop. It runs at every node of the tree.
+The four points where the user directs the agent's work: Intend, Decide, Evaluate, Adapt.
+- Intend: set the goal and its bounds.
+- Decide: make the calls the work raises.
+- Evaluate: judge the result, then accept it or send it back.
+- Adapt: change the process.
+
+Each point is called a moment. The agent does everything between them, and the loop runs at every node of the tree. Look, Learn and Setup sit outside it.
 
 Distinct from: an item's phases, which the server gates; a moment is the user's act, not a state. Evaluate is also distinct from review, the seat's check that comes before it.
 Don't call it: Accept or Improve for the moments (`accept` and `tune` stay the entry names).
