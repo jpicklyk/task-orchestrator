@@ -103,11 +103,6 @@ function stopWith(ctx, needs) {
   return done(ctx, text)
 }
 
-function frictionNeeds(ctx, base) {
-  const parts = [base || '', ...ctx.pr.friction].filter(Boolean)
-  return parts.join('; ')
-}
-
 // ---------------------------------------------------------------------------------------
 // The pre folder: root, F7, Step 2 (decisions, snapshot), F1-F3, Step 3 (the plan) and the move
 // ---------------------------------------------------------------------------------------
@@ -181,7 +176,7 @@ function stageF7(ctx) {
   }
   if (waiting) return false
   if (P.request.resume && own.length === 0) return done(ctx, `run-wave: no open or paused run has plan ${P.request.resume}`)
-  if (own.length > 1) return done(ctx, `run-wave: ${own.length} own runs are open (${own.map((r) => r.hints.plan).join(', ')}); re-enter with resume set to one of them`)
+  if (own.length > 1) return done(ctx, `run-wave: ${own.length} own runs are open (${own.map((r) => r.hints.plan).join(', ')}); run again with --resume <runId> naming one of them`)
   if (others.length > 0) friction(ctx, `other open runs left alone: ${others.join(', ')}`)
   P.f7 = { own: own[0] || null }
   return true
@@ -202,13 +197,20 @@ function stageResumeRead(ctx) {
   return { moved: { dir: normDir(doc.args.project.scratchDir || dir), doc, state, resume: { view: dataOf(reads[0]), frontier: dataOf(reads[1]), seats: dataOf(reads[2]) } } }
 }
 
-/** Step 2: resume each answered decision token-less and carry its ruling into a fix-decisions-<n> note. */
+/**
+ * Step 2: resume each answered decision and carry its ruling into a fix-decisions-<n> note: token-less before the
+ * plan; on a resume (a run folder), only the run's members, under the run token, and a Method B stage stopped on
+ * that decision goes back to pending so the loop re-dispatches it.
+ */
 function stageDecisions(ctx) {
   const P = ctx.pr
   if (P.decisionsDone) return true
-  const t = P.request.target
+  const member = !!ctx.doc
+  const t = (P.request && P.request.target) || {}
+  const wrap = (payload) => (member ? runTokenCall(ctx, payload) : payload)
   const args = { select: 'blocked', limit: 200 }
-  if (t.ancestorId) args.ancestorId = t.ancestorId
+  const scope = member ? ctx.doc.meta && ctx.doc.meta.scopeId : t.ancestorId
+  if (scope) args.ancestorId = scope
   const blocked = ctx.call('plan/blocked', { tool: 'items_read', args })
   if (blocked === PENDING) return false
   if (callError(blocked)) {
@@ -216,13 +218,13 @@ function stageDecisions(ctx) {
     P.decisionsDone = true
     return true
   }
-  const inTarget = (id) => !t.itemIds || t.itemIds.some((x) => sameId(x, id))
+  const inTarget = (id) => (member ? ctx.plan.items.some((it) => sameId(it.id, id)) : !t.itemIds || t.itemIds.some((x) => sameId(x, id)))
   const entries = (dataOf(blocked).items || []).filter((e) => e && e.reason === 'awaiting_decision' && e.resumable === true && inTarget(e.id))
   P.resumed = P.resumed || []
   let waiting = false
   for (const e of entries) {
     const s = idKey(e.id).slice(0, 8)
-    const r = ctx.call(`plan/resume-${s}`, { tool: 'advance', ops: [{ op: 'transition', itemId: e.id, trigger: 'resume' }] })
+    const r = ctx.call(`plan/resume-${s}`, wrap({ tool: 'advance', ops: [{ op: 'transition', itemId: e.id, trigger: 'resume' }] }))
     if (r === PENDING) {
       waiting = true
       continue
@@ -247,13 +249,18 @@ function stageDecisions(ctx) {
     const decisions = dataOf(cx).decisions || []
     const entry = decisions.find((d) => d && sameId(d.decisionId || d.id, e.decisionId)) || null
     const body = [`Decision: ${e.decisionId || 'unknown'}`, `Ruling: ${entry ? JSON.stringify(entry).slice(0, 1500) : 'answered or withdrawn; a withdrawn decision means proceed per the queue notes'}`].join('\n')
-    const w = ctx.call(`plan/resume-${s}-fix`, { tool: 'notes_write', ops: [{ op: 'upsert', itemId: e.id, key: `fix-decisions-${n}`, role: newRole, body }] })
+    const w = ctx.call(`plan/resume-${s}-fix`, wrap({ tool: 'notes_write', ops: [{ op: 'upsert', itemId: e.id, key: `fix-decisions-${n}`, role: newRole, body }] }))
     if (w === PENDING) {
       waiting = true
       continue
     }
     if (firstError(w)) friction(ctx, `fix-decisions-${n} of ${s} not written (${firstError(w).code})`)
     else if (!P.resumed.includes(s)) P.resumed.push(s)
+    if (member) {
+      for (const [key, entry] of Object.entries(ctx.state.stages || {})) {
+        if (key.startsWith(`${s}:`) && entry && entry.status === 'stopped' && sameId(entry.decisionId, e.decisionId)) ctx.state.stages[key] = { ...entry, status: undefined, reason: undefined }
+      }
+    }
   }
   if (waiting) return false
   P.decisionsDone = true
@@ -375,6 +382,8 @@ function stagePlan(ctx) {
   // a plan id taken in the same minute names the same folder: a folder that already holds a run is never overwritten
   const held = parseJsonText(ctx.io.readText(`${dir}/state.json`))
   if (held && held.phase && held.phase !== 'planned') throw refused(`step: ${dir} already holds a run in phase ${held.phase}`)
+  const heldPlan = parseJsonText(ctx.io.readText(`${dir}/plan.json`))
+  if (heldPlan && heldPlan.args && heldPlan.args.serverRunId) throw refused(`step: ${dir} already holds a plan bound to run ${String(heldPlan.args.serverRunId).slice(0, 8)}`)
   const state = {
     contract: STATE_CONTRACT, runId: doc.args.runId, phase: 'planned', method: doc.meta.method, turns: ctx.state.turns, stages: {}, outs: {},
     planning: freshSeq({
@@ -612,10 +621,18 @@ function stagePreEntered(ctx) {
     const ans = ctx.call('plan/pre-entered', runTokenCall(ctx, { tool: 'advance', ops: queue.map((it) => ({ op: 'transition', itemId: it.id, trigger: 'start' })) }))
     if (ans === PENDING) return false
     const top = callError(ans)
+    const failed = []
     queue.forEach((it, i) => {
       const e = top || elementError(elementsOf(ans)[i])
-      if (e) friction(ctx, `${it.short} did not enter work (${e.code || 'failed'})`)
+      if (!e) return
+      failed.push(`${it.short} (${e.code || 'failed'})`)
+      // Method B leaves the item out of the launch: its first stage settles stopped
+      const first = ctx.plan.items.find((x) => x.id === it.id).stages[0]
+      if (first) ctx.state.stages[`${it.short}:${first.seat}`] = { status: 'stopped', reason: `did not enter work (${e.code || 'failed'})` }
     })
+    // Method A pre-assigns and launches every item together, so an item that did not enter stops the launch
+    if (failed.length > 0 && ctx.doc.meta.method !== 'B') return stopWith(ctx, `not launched: did not enter work: ${failed.join(', ')}`)
+    if (failed.length > 0) friction(ctx, `did not enter work, left out of the launch: ${failed.join(', ')}`)
   }
   P.preEnteredDone = true
   return true
@@ -724,11 +741,11 @@ function stageAdoptA(ctx) {
   return true
 }
 
-/** The planned report: its needs line from the plan, the run's friction after it. */
+/** The planned report: its needs line from the plan (missing allow rules, a human look), then extraNeeds. */
 function plannedReport(ctx, extraNeeds) {
   const base = reportFields(ctx.doc, { event: 'planned' }).needs
   const needs = [base, extraNeeds].filter(Boolean).join('; ')
-  return { needs, text: reportBlock(ctx.doc, { event: 'planned', needs: frictionNeeds(ctx, needs) || undefined }) }
+  return { needs, text: reportBlock(ctx.doc, { event: 'planned', needs: needs || undefined }) }
 }
 
 /** `k=v` words of a launched message: taskId, runId (the Workflow run) and scriptPath. */
@@ -856,7 +873,7 @@ function collectStage(ctx, key) {
     return false
   }
   // unknown agent type: once more as general-purpose, recorded as a fallback
-  const failed = ans && ans.ok === false ? (ans.error || {}) : null
+  const failed = ans && (ans.ok === false || ans.error) ? (ans.error || {}) : null
   if (failed && failed.code === 'unknown_agent_type') {
     const fb = `${name}.fallback`
     const again = ctx.read(ctx.file(fb))
@@ -1082,6 +1099,29 @@ function stageResume(ctx) {
   if (P.kind !== 'resume') return true
   const phase = ctx.state.phase || 'planned'
   const method = ctx.doc.meta && ctx.doc.meta.method === 'B' ? 'B' : 'A'
+  if (!P.resumeChecked) {
+    // a paused run is surfaced first: its pause decision is a director's or a human's
+    const view = (P.resume && P.resume.view) || {}
+    const run = view.run && typeof view.run === 'object' ? view.run : view
+    if (run.status === 'paused') {
+      const text = reportBlock(ctx.doc, { event: 'paused', run: view })
+      ctx.report('plan/report-paused', 'paused', text)
+      return done(ctx, text)
+    }
+    // a missing run token is reissued (director profile) before the run goes on; an executor without reissue reports it
+    if (!ctx.io.exists(ctx.runToken)) {
+      if (!ctx.executor.reissue) return stopWith(ctx, `reissue run token ${String(ctx.doc.args.serverRunId).slice(0, 8)}, then re-enter`)
+      const ans = ctx.call('plan/reissue', {
+        tool: 'runs_write', ops: [{ op: 'reissue', runId: ctx.doc.args.serverRunId }], profile: 'director',
+        tokenOut: [{ path: ctx.runToken, field: 'data.results.0.orchestratorToken' }, { path: ctx.runToken, field: 'data.results.0.coordinatorToken' }],
+      })
+      if (ans === PENDING) return false
+      if (firstError(ans)) return stopWith(ctx, `the run token reissue failed ${firstError(ans).code || 'failed'}`)
+    }
+    P.resumeChecked = true
+  }
+  // a member whose decision is answered is resumed under the run token and its ruling carried
+  if (!stageDecisions(ctx)) return false
   if (phase === 'planned') {
     if (!P.validated) {
       const v = validatePlanDoc(ctx.doc, null)
@@ -1192,11 +1232,17 @@ function drive(env) {
     }
     const ctx = makeCtx({ io, runDir: dir, doc, core, plan, state, executor, justAnswered, seq, decide: deps.decide })
     ctx.result = null
+    if (seq.gen) {
+      // Method B's dispatch answers (plan/b/) stay shared across generations: a resume collects them
+      const base = ctx.file
+      ctx.file = (name) => base(name.startsWith('plan/') && !name.startsWith('plan/b/') ? `plan/g${seq.gen}/${name.slice(5)}` : name)
+    }
     ctx.helper = (name, argv) => {
       const path = ctx.file(name)
       const ans = ctx.read(path)
       if (ans !== undefined) {
-        const exit = Number.isInteger(ans.exit) ? ans.exit : Number.isInteger(ans.status) ? ans.status : ans.ok === false ? 1 : 0
+        // a failed action with nothing saved reads as {error}: a failed run, never exit 0
+        const exit = Number.isInteger(ans.exit) ? ans.exit : Number.isInteger(ans.status) ? ans.status : ans.ok === false || ans.error ? 1 : 0
         return { ...ans, exit }
       }
       return ctx.emit({ kind: 'helper', script: HELPER, argv, saveAs: path })
@@ -1239,7 +1285,10 @@ function drive(env) {
         next.contract = next.contract || STATE_CONTRACT
         next.runId = next.runId || m.doc.args.runId
         next.turns = Number.isInteger(next.turns) ? next.turns : 0
-        next.planning = freshSeq({ kind: 'resume', request: state.planning.request, rootId: state.planning.rootId, now: state.planning.now, friction: [...seq.friction], resume: m.resume, from: dir })
+        const earlier = (m.state.planning && m.state.planning.friction) || []
+        // a new generation: answers an earlier resume of this run saved under plan/ are not read again
+        const gen = ((m.state.planning && m.state.planning.gen) || 0) + 1
+        next.planning = freshSeq({ kind: 'resume', gen, request: state.planning.request, rootId: state.planning.rootId, now: state.planning.now, friction: [...earlier, ...seq.friction.filter((f) => !earlier.includes(f))], resume: m.resume, from: dir })
       }
       dir = m.dir
       doc = m.doc

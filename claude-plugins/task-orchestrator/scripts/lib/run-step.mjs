@@ -1147,7 +1147,10 @@ function stage7(ctx) {
     })
   }
   // The run's friction joins the parent's session-tracking Friction line, per run, so an earlier run's stays.
-  const friction = String(ctx.pr.runFriction || '').replace(/\s+/g, ' ').trim()
+  // the planning half's friction (fallbacks, other runs left alone, scan hits) joins the judged run friction
+  const planned = ((ctx.state.planning && ctx.state.planning.friction) || []).filter((x) => typeof x === 'string' && x)
+  const judged = String(ctx.pr.runFriction || '').replace(/\s+/g, ' ').trim()
+  const friction = [/^none$/i.test(judged) ? '' : judged, ...planned].filter(Boolean).join('; ') || judged
   if (friction && !/^none$/i.test(friction)) {
     const run8 = ctx.plan.serverRunId.slice(0, 8)
     const edit = (body) => {
@@ -1164,7 +1167,7 @@ function stage7(ctx) {
     }
     if (!parentMerge(ctx, 'session-tracking', edit)) return false
   }
-  const text = reportText(ctx, 'closed', { close, friction: ctx.pr.runFriction, needs: closedNeeds(ctx, close).join('; ') })
+  const text = reportText(ctx, 'closed', { close, friction: planned.length > 0 ? friction : ctx.pr.runFriction, needs: closedNeeds(ctx, close).join('; ') })
   ctx.report('report-closed', 'closed', text)
   ctx.pr.closedReport = text
   ctx.removeDirs.push(`${ctx.runDir}/tokens`)
