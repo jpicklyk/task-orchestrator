@@ -421,6 +421,8 @@ orchestrator gives each one an owner before the next dispatch.
 
 **Observation triage.** Method: `methods/review-outcome.md`.
 
+**Re-review after an observation fix.** Method: `methods/observation-fix.md`.
+
 **Fallback.** Resume-by-name works in Method B or when seats are dispatched by hand, and is kept
 for the amending planner and the re-review; an escalated implementer or test-author cycle is always
 a fresh seat (step 2 above). Method A seats run inside the implement-wave Workflow and generally

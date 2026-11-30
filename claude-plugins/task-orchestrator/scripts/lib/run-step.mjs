@@ -43,6 +43,10 @@
 //   implementer-a<n> reseats with cause carry-in); any other amendment route keeps the [routed, stop] wait.
 //   State gains postRun.routeApply {<T>: {n, keys, failed?}} and postRun.items[T].amendBase (the review
 //   cycles' amendment numbers are offset by it).
+// - Item c6d76e29: an observation fix is seated by outcome.fixSeat (default implementer); once its answer is saved a
+//   decide of kind observation-fix {beyondFinding, reason?} says whether the fix diff changes behaviour beyond the
+//   fixed observations; true re-reviews it (reviewer-a<n>, RE-REVIEW against fixed observations), false goes to
+//   dispositions. The dispositions' fixed ids accumulate across cycles.
 
 import { resolve as resolvePath } from 'node:path'
 import {
@@ -66,6 +70,7 @@ export const EXECUTOR_KINDS = ['user-session', 'background-agent', 'repl']
 export const DECIDE_KINDS = [
   'red-proof', 'closure-lines', 'route-unowned', 'review-outcome', 'dispositions', 'project-step',
   'scopes', 'late-carry-ins', 'snapshot-by-hand', 'workflow-status',
+  'observation-fix',
 ]
 const REVIEW_NOTE_RULE = 'Review: pending - verdict in'
 const CHECKPOINT_NEEDS = 'reissue run token'
@@ -181,6 +186,9 @@ export const DECIDE_SCHEMAS = {
   },
   'workflow-status': {
     type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['running', 'gone'] } },
+  },
+  'observation-fix': {
+    type: 'object', required: ['beyondFinding'], properties: { beyondFinding: { type: 'boolean' }, reason: STR },
   },
 }
 
@@ -929,6 +937,9 @@ function reviewItem(ctx, item, reviewWave) {
   // Every register id of every cycle is disposed once; an id any cycle called blocking can only be fixed.
   const findings = []
   const blocking = []
+  // Observation ids fixed in any cycle, and the ones the previous cycle's fix sent to a re-review (null after a Fail).
+  const fixed = []
+  let reviewedFixed = null
   const addIds = (into, ids) => {
     for (const id of ids) if (!into.includes(id)) into.push(id)
   }
@@ -943,7 +954,8 @@ function reviewItem(ctx, item, reviewWave) {
       let prompt = reviewPrompt(ctx.core, ctx.doc, s, ctx.result, ctx.prior())
       if (k > 0) {
         const prev = (it.reviewedShas && it.reviewedShas[k - 1]) || ctx.plan.baseSha
-        prompt += `\nRE-REVIEW A${off + k}: judge only git diff ${prev}..HEAD of the owned files against blocking findings ${(it.blocking || []).join(', ')}.`
+        const target = reviewedFixed ? `fixed observations ${reviewedFixed.join(', ')}` : `blocking findings ${(it.blocking || []).join(', ')}`
+        prompt += `\nRE-REVIEW A${off + k}: judge only git diff ${prev}..HEAD of the owned files against ${target}.`
       }
       recordReviewedSha(ctx, item, k)
       reviewAns = ctx.dispatch(`${s}/review-${k}`, reviewerDispatch(ctx, item, label, prompt))
@@ -963,10 +975,22 @@ function reviewItem(ctx, item, reviewWave) {
     addIds(blocking, outcome.blocking)
     if (outcome.verdict !== 'fail') {
       if (outcome.fixObservations.length > 0) {
-        const done = fixSeat(ctx, item, 'implementer', off + k + 1, 'review', outcome.fixObservations)
+        const done = fixSeat(ctx, item, outcome.fixSeat || 'implementer', off + k + 1, 'review', outcome.fixObservations)
         if (!done) return it.status === 'stopped'
+        addIds(fixed, outcome.fixObservations)
+        const base = (it.reviewedShas && it.reviewedShas[k]) || ctx.plan.baseSha
+        const beyond = ctx.decide(`${s}/observation-fix-${k}`, 'observation-fix', { short: s, cycle: off + k + 1, findings: outcome.fixObservations, base, worktree: item.worktree })
+        if (beyond === PENDING) return false
+        if (beyond === BAD) {
+          ctx.stop(s, 'observation-fix judgement invalid twice')
+          return true
+        }
+        if (beyond.beyondFinding) {
+          reviewedFixed = outcome.fixObservations
+          continue
+        }
       }
-      const disp = ctx.decide(`${s}/dispositions`, 'dispositions', { short: s, findings, blocking, fixed: outcome.fixObservations })
+      const disp = ctx.decide(`${s}/dispositions`, 'dispositions', { short: s, findings, blocking, fixed })
       if (disp === PENDING) return false
       if (disp === BAD) {
         ctx.stop(s, 'dispositions judgement invalid twice')
@@ -988,6 +1012,7 @@ function reviewItem(ctx, item, reviewWave) {
       return true
     }
     it.blocking = outcome.blocking
+    reviewedFixed = null
     // The ruling replaces the judged class when onFail is stop: mechanical [implementer|test-author], ruling-needed or stop.
     let cls = outcome.class
     let fixBase = outcome.fixSeat || 'implementer'
