@@ -17,7 +17,7 @@ const read = (...p) => readFileSync(join(PLUGIN, ...p), 'utf8');
 
 const REVIEWER = read('agents', 'reviewer.md');
 const POST_RUN = read('skills', 'run-wave', 'references', 'post-run.md');
-const RUN_WAVE = read('skills', 'run-wave', 'SKILL.md');
+const LATE_CARRY_INS = read('skills', 'run-wave', 'references', 'methods', 'late-carry-ins.md');
 const CONFIG_FORMAT = read('skills', 'manage-schemas', 'references', 'config-format.md');
 const WORK_SUMMARY = read('skills', 'work-summary', 'SKILL.md');
 const RETRO = read('skills', 'session-retrospective', 'SKILL.md');
@@ -50,8 +50,9 @@ test('S9 AC3: post-run Step 5 gains Dispositions at child close', () => {
   assert.ok(postRunSection('5').includes('Dispositions at child close'));
 });
 
-test('S9 AC4: the carry-in requirement shape is in post-run Step 7a and run-wave SKILL.md', () => {
+test('S9 AC4: the carry-in requirement shape is in post-run Step 7a and references/methods/late-carry-ins.md', () => {
   assert.ok(postRunSection('7a').includes('A carry-in note is a requirement'));
+  assert.ok(LATE_CARRY_INS.includes('A carry-in note is a requirement'));
 });
 
 test('S9 AC5: post-run fix-cycle routes rulings to the amendments note', () => {
