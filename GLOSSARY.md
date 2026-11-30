@@ -228,6 +228,20 @@ Example: after a user answers a decision on a red test, the orchestrator's re-di
 
 These concepts come from the user-journey work ([design/](design/README.md)) and are not yet in code. Each entry fixes the word before the code that introduces it. Method words such as epic, story, charter or increment are not Task Orchestrator concepts: a project's schema may name its item types and notes that way, and the tool reads them only as types and notes.
 
+### IDEA loop
+
+The four points where the user directs the agent's work: Intend, Decide, Evaluate, Adapt.
+- Intend: set the goal and its bounds.
+- Decide: make the calls the work raises.
+- Evaluate: judge the result, then accept it or send it back.
+- Adapt: change the process.
+
+Each point is called a moment. The agent does everything between them, and the loop runs at every node of the tree. Look, Learn and Setup sit outside it.
+
+Distinct from: an item's phases, which the server gates; a moment is the user's act, not a state. Evaluate is also distinct from review, the seat's check that comes before it.
+Don't call it: Accept or Improve for the moments (`accept` and `tune` stay the entry names).
+In code: none.
+
 ### Building item
 
 An item whose work a build seat does, which is the default for a type with a lifecycle. An item marked to build nothing, such as a question to be ruled or a container, is never handed to a build seat by `next`; its `blocks` edges hold back the items that wait on it.

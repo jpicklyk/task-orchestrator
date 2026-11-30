@@ -25,7 +25,7 @@ Some leaks recorded in [evidence/journey-knowledge-base.md](evidence/journey-kno
 
 ## 1. Plan acceptance on a harness without plan mode
 
-**Confirmed against the map.** The map has no journey of this name. It is stage 7.3 "Agree the plan" of Light touch (`design/user-journey-map.html:365`) and the Accept stages 2.5 and 6.8, run on a harness that has no plan mode, as [0008](decisions/0008-acceptance-is-a-server-gate.md) requires ("a skill on a harness with no plan mode"). The user and the agent agree a plan in discussion, the plan is materialized into items, and acceptance is a server gate ([0012](decisions/0012-acceptance-gate-note-form.md)).
+**Confirmed against the map.** The map has no journey of this name. It is stage 7.3 "Agree the plan" of Light touch (`design/user-journey-map.html:365`) and the Evaluate stages 2.5 and 6.8, run on a harness that has no plan mode, as [0008](decisions/0008-acceptance-is-a-server-gate.md) requires ("a skill on a harness with no plan mode"). The user and the agent agree a plan in discussion, the plan is materialized into items, and acceptance is a server gate ([0012](decisions/0012-acceptance-gate-note-form.md)).
 
 ```mermaid
 sequenceDiagram
@@ -253,7 +253,7 @@ sequenceDiagram
 
 ## 4. Build to learn
 
-**Confirmed against the map.** Stage 6.4 "Build to learn" of journey "Incremental delivery" (`design/user-journey-map.html:348-358`): a small node runs Intend, Decide and Accept inside a story node; its finding settles a question and can reshape, reparent or cancel the nodes below; the agent judges which of its code is kept. A spike is not a type: it is a small node run through the same moments (`design/user-journey-map.html:443`).
+**Confirmed against the map.** Stage 6.4 "Build to learn" of journey "Incremental delivery" (`design/user-journey-map.html:348-358`): a small node runs Intend, Decide and Evaluate inside a story node; its finding settles a question and can reshape, reparent or cancel the nodes below; the agent judges which of its code is kept. A spike is not a type: it is a small node run through the same moments (`design/user-journey-map.html:443`).
 
 ```mermaid
 sequenceDiagram

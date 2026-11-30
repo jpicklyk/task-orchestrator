@@ -43,7 +43,7 @@ Principles carried from the discussion: the schema defines the journey; Task Orc
 |---|---|---|
 | R17 | How work is ordered for "what first" (priority, complexity, dependency order). HELD: the user asked not to extend next yet; record fit only | 1.3, 2.2, 7.4 |
 
-## Improve
+## Adapt
 
 | # | The config must be able to say | Stages |
 |---|---|---|

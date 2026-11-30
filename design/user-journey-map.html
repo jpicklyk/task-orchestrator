@@ -64,6 +64,8 @@ code,.sk{font-family:var(--mono);font-size:12.5px}
 .moment .q{font-size:14px}
 .moment .lbl{font:500 10.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .moment .decs{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.idea{display:flex;flex-wrap:wrap;gap:6px 22px;font:500 20px/1.2 var(--display);color:var(--muted)}
+.idea b{color:var(--c);font-size:28px;font-weight:700}
 .return{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-top:12px}
 .return .bar{flex:1;border-top:2px dashed var(--m-m)}
 .between{grid-column:1/-1;margin-top:14px;background:var(--m-g-bg);border:1px dashed var(--line);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
@@ -133,13 +135,14 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
 <header style="display:flex;flex-direction:column;gap:14px">
   <div class="eyebrow">Task Orchestrator · user-callable skills</div>
   <h1>Strategic Journey Map</h1>
-  <p class="lede">The development journeys turned out to be one loop, and a knowledge base runs a lighter version of it. You <b>intend</b>, <b>decide</b>, <b>accept</b> and <b>improve</b>, and you <b>look</b> at where things stand whenever you need to. At any point you can <b>learn</b> the system from an agent that knows your own setup. The agent handles everything between those moments. The journeys only differ in where three dials are set (scope, certainty, autonomy) and in what the loop is pointed at: the product, its defects, or the process itself.</p>
-  <div class="updated"><span class="sk new">v9</span>Methodology words (epic, story, charter, increment) are schema vocabulary, not Task Orchestrator concepts, so the map now speaks of nodes, their goal notes and the work-item graph. New: the loop repeats at every node of the tree (discovery), tree depth sits on the Scope dial, and a node's content is either internal or referenced. Entry names are unchanged: <code>shape</code>, <code>tune</code>, user-only <code>audit</code>.</div>
+  <p class="lede">The development journeys turned out to be one loop, and a knowledge base runs a lighter version of it. You <b>intend</b>, <b>decide</b>, <b>evaluate</b> and <b>adapt</b> (the IDEA loop), and you <b>look</b> at where things stand whenever you need to. At any point you can <b>learn</b> the system from an agent that knows your own setup. The agent handles everything between those moments. The journeys only differ in where three dials are set (scope, certainty, autonomy) and in what the loop is pointed at: the product, its defects, or the process itself.</p>
+  <div class="updated"><span class="sk new">v10</span><span>The four moments are now the IDEA loop: Intend, Decide, Evaluate, Adapt, so the loop is easy to remember and to teach. Evaluate was Accept and Adapt was Improve; don't use the old names for the moments. Entry names are unchanged: <code>accept</code> is the entry for Evaluate (the action you take), <code>tune</code> the entry for Adapt. Look and Learn stay outside the acronym, as moments you use any time.</span></div>
 </header>
 
 <section>
   <div class="eyebrow">The root</div>
-  <h2>One loop, four moments that are yours</h2>
+  <h2>The IDEA loop: four moments that are yours</h2>
+  <div class="idea" aria-label="IDEA: Intend, Decide, Evaluate, Adapt"><span class="m-I"><b>I</b>ntend</span><span class="m-D"><b>D</b>ecide</span><span class="m-A"><b>E</b>valuate</span><span class="m-M"><b>A</b>dapt</span></div>
   <p class="lede"><b>Seats do the work, the orchestrator drives it, and you decide, or the director decides for you.</b> Each moment has a few entries, and each of the thirteen user decisions belongs to exactly one moment.</p>
   <div class="scroll"><div class="loopwrap">
     <div style="display:flex;flex-direction:column;gap:12px">
@@ -153,7 +156,7 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
 <section>
   <div class="eyebrow">The loop at every level</div>
   <h2>Discovery: the moments repeat at every node</h2>
-  <p class="lede">Work is a tree. A top node holds the goal, the nodes below it are pieces that can each be accepted on their own, and under each sits its work-item graph. The same moments run at every node, so exploring a design needs no new concept: a spike is Intend, Decide and Accept on a small node. For example, an incremental-delivery schema calls these levels epic and story, and the goal note a charter; the tool itself names none of them.</p>
+  <p class="lede">Work is a tree. A top node holds the goal, the nodes below it are pieces that can each be accepted on their own, and under each sits its work-item graph. The same moments run at every node, so exploring a design needs no new concept: a spike is Intend, Decide and Evaluate on a small node. For example, an incremental-delivery schema calls these levels epic and story, and the goal note a charter; the tool itself names none of them.</p>
   <div class="cols2">
     <div class="card"><h3>Decide settles a question three ways</h3><ul>
       <li><b>Ask:</b> a decision, answered by you or by the director.</li>
@@ -264,16 +267,16 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
 <script>
 const S=a=>a.map(x=>`<span class="sk">${x}</span>`).join('');
 const N=a=>a.map(x=>`<span class="sk new">${x}</span>`).join('');
-const MN={I:'Intend',D:'Decide',A:'Accept',M:'Improve',L:'Look',E:'Learn',G:'Agent',S:'Setup'};
+const MN={I:'Intend',D:'Decide',A:'Evaluate',M:'Adapt',L:'Look',E:'Learn',G:'Agent',S:'Setup'};
 
 const moments=[
  {k:'I',name:'Intend',q:'"What do we build or fix, what comes first, and what do we drop?" Improving the code happens here.',entries:['shape','audit'],plain:['plan mode'],
   decs:['1 Goal and bounds','2 Break the goal into nodes','4 Start on the refined part','8 Change scope mid-way','11 What to spend on looking']},
  {k:'D',name:'Decide',q:'"What needs a call, and what is your recommendation?"',entries:['board','director'],plain:[],
   decs:['3 Which questions are shared','5 Make each call','6 Proceed on an assumption, or block','7 Revise an earlier ruling']},
- {k:'A',name:'Accept',q:'"Is this what I asked for? Ship it or send it back."',entries:['accept'],plain:[],
+ {k:'A',name:'Evaluate',q:'"Is this what I asked for? Ship it or send it back."',entries:['accept'],plain:[],
   decs:['9 Accept or send back','10 Ship or not']},
- {k:'M',name:'Improve',q:'"Is our process working, and what do we change?"',entries:['tune'],plain:[],
+ {k:'M',name:'Adapt',q:'"Is our process working, and what do we change?"',entries:['tune'],plain:[],
   decs:['12 Change the process','13 How much autonomy']}
 ];
 document.getElementById('loop').innerHTML=
@@ -283,10 +286,10 @@ document.getElementById('loop').innerHTML=
  `<div class="between"><b style="color:var(--ink)">Between the moments, the agent handles it</b><span>Shaping, sizing, dispatching seats, building, testing, reviewing, resuming and closing. ${S(['pre/post-plan','orchestrate','run-wave','ralph','status-progression','create-item','dependency-manager','batch-complete','session-retrospective','review phase'])}</span></div>`;
 
 const dials=[
- {n:'Scope',lo:'one node',hi:'a deep tree across runs',what:['Tree depth is this dial: a vibe coder has one node, and larger work grows levels as it needs them. The schema defines the levels; with no such config everything lives in the graph.','Intend: plan mode for one change; shape for anything bigger.','Between: one implementer, a wave, or several waves.','Accept: any node, from one item to the top of the tree.']},
+ {n:'Scope',lo:'one node',hi:'a deep tree across runs',what:['Tree depth is this dial: a vibe coder has one node, and larger work grows levels as it needs them. The schema defines the levels; with no such config everything lives in the graph.','Intend: plan mode for one change; shape for anything bigger.','Between: one implementer, a wave, or several waves.','Evaluate: any node, from one item to the top of the tree.']},
  {n:'Certainty',lo:'all known up front',hi:'decide as you go',what:['This dial is judgement, not config: you or the agent set it in conversation from domain knowledge and experience, clarified through questions. Its outcomes are recorded as rulings, assumptions and acceptance grants; human-only decision classes are the limits a project sets.','Intend: decide only the goal, shared interfaces and irreversible choices; the rest becomes nodes to build, small nodes that build to learn, or stated assumptions.','Decide: an item that builds nothing blocks only the items it gates.','Leans decide-first when most items are blocked, there are no interfaces yet, choices are irreversible, or a ruling was reversed.']},
  {n:'Autonomy',lo:'orchestration mode',hi:'director mode',what:['Decide: you answer inline, or the director answers what its class allows and escalates the rest.','Look: the board is always your view. In orchestration mode you act on it yourself; in director mode you tell the director what to handle.','Set per decision class in config.']},
- {n:'Subject',lo:'the product',hi:'the process',what:['Product from an idea: journeys 1 and 2.','Product from defects and audit findings: journey 4. Findings feed Intend.','The process itself: journey 5. Schemas and rules are the product; retros and proposals are its Decide and Accept.','Knowledge, not code: journey 8, on the knowledge endpoint. Nothing is built; entries are captured, linked, found and revisited.']}
+ {n:'Subject',lo:'the product',hi:'the process',what:['Product from an idea: journeys 1 and 2.','Product from defects and audit findings: journey 4. Findings feed Intend.','The process itself: journey 5. Schemas and rules are the product; retros and proposals are its Decide and Evaluate.','Knowledge, not code: journey 8, on the knowledge endpoint. Nothing is built; entries are captured, linked, found and revisited.']}
 ];
 document.getElementById('dials').innerHTML=dials.map(d=>`<div class="dial"><h3>${d.n}</h3><div class="range"><span>${d.lo}</span><div class="track"></div><span>${d.hi}</span></div><ul>${d.what.map(w=>`<li>${w}</li>`).join('')}</ul></div>`).join('');
 
@@ -302,7 +305,7 @@ const J=[
      ["Progress","Is v1 on track? What needs me?","board with the decision inbox",["work-summary","director"],"partial","L"],
      ["Ship v1","Is v1 done? Ship it.","readiness against v1, then go/no-go",[],"missing","A"],
      ["Learn","That felt slow. Change how we work.","one retro inbox",["session-retrospective","review-retrospectives","review-proposals","manage-schemas"],"partial","M"]]},
- {n:"Steady-state cadence",subj:"product, from an idea",scope:"a feature or two a week",cert:"medium",auto:"orchestration",stress:"The loop at its default setting, repeated. Accept is the biggest gap.",
+ {n:"Steady-state cadence",subj:"product, from an idea",scope:"a feature or two a week",cert:"medium",auto:"orchestration",stress:"The loop at its default setting, repeated. Evaluate is the biggest gap.",
   p:"A product owner on an established codebase: a daily check-in, a feature or two a week, a weekly release.",
   ins:"Three human decisions recur: what to build, whether to accept it, and what to change in the process.",
   s:[["Re-entry briefing","Where did I leave off? What needs me?","a digest at session start",["work-summary","director"],"partial","L"],
@@ -335,7 +338,7 @@ const J=[
      ["Untangle","What blocks what?","a plain question",["dependency-manager"],"too-tactical","L"],
      ["Dispatch","Fix the Act-now set.","run-wave or director",["run-wave","director"],"good","G"],
      ["Close and learn","Did spend match the plan?","cost by meter and model, against the run's sizing tier",["batch-complete","session-retrospective"],"partial","M"]]},
- {n:"Process evolution",subj:"the process",scope:"proposal to profile",cert:"medium",auto:"either",stress:"The loop pointed at itself. All its stages sit in Improve, which has its own Intend, Decide and Accept.",
+ {n:"Process evolution",subj:"the process",scope:"proposal to profile",cert:"medium",auto:"either",stress:"The loop pointed at itself. All its stages sit in Adapt, which has its own Intend, Decide and Evaluate.",
   p:"The owner of the project's process, asking whether it works, what it costs and what to change.",
   ins:"The loop already exists (retro, trends, proposals, adoption) but is spread over four commands. One entry, tune, to review the process and change it.",
   s:[["Run closes","Tell me whether the run was healthy.","a one-line health note on the board",["session-retrospective","retro-analysis"],"good","M"],
@@ -351,7 +354,7 @@ const J=[
   s:[["Frame","Roughly here. Keep it small.","shape: goal, bounds and non-goals in the top node's goal note",[],"missing","I"],
      ["Shape","What are the pieces, and what must be decided?","the agent classifies each choice; you confirm only the shared ones",["create-item","dependency-manager","planning-standards"],"partial","I"],
      ["Decide shared calls","Settle what gates every piece.","card in orchestration mode; the director's loop in director mode",["director"],"partial","D"],
-     ["Build to learn","Try it and see before we commit.","a small node runs Intend, Decide and Accept; its finding settles the question and can reshape, reparent or cancel the nodes below. The agent judges which of its code is kept",["decomposing-work"],"partial","D"],
+     ["Build to learn","Try it and see before we commit.","a small node runs Intend, Decide and Evaluate; its finding settles the question and can reshape, reparent or cancel the nodes below. The agent judges which of its code is kept",["decomposing-work"],"partial","D"],
      ["Start","Build the refined ones; research the rest.","approval builds the refined, unblocked items",["post-plan (all-or-nothing)","run-wave"],"partial","G"],
      ["Decide as they surface","Ask me only when it matters; keep the rest moving.","a blocking raise stops only that item",["run-wave","decisions.md","director"],"partial","D"],
      ["Adjust scope","Drop Z, add W. That call was wrong.","plain talk: reshape, reparent or cancel the nodes a ruling touched",["items_write","runs_write"],"partial","I"],
@@ -413,7 +416,7 @@ const gaps=[
  ["D","Human identity on stdio","med","Human-only can't be answered on stdio.","Elicitation, or recorded user provenance.","server + host"],
  ["M","Process loop split across commands; adoption outcomes invisible","med","No skill reads the retro's outcome-verification.","tune.","skill"],
  ["M","Process editing framed as schema CRUD","med","No entry edits rules or run-profile.","tune.","skill"],
- ["E","No way to learn the system from an agent, in context","med","quick-start is a one-time tutorial. How-to and why questions go to the docs, or to a general agent that doesn't read your board, schema or rules.","A learn entry: an agent front end to the docs and glossary that keeps the discussion's terms right, and answers how-to and why questions against your own state. Learn changes what you know; Improve changes the process.","skill"],
+ ["E","No way to learn the system from an agent, in context","med","quick-start is a one-time tutorial. How-to and why questions go to the docs, or to a general agent that doesn't read your board, schema or rules.","A learn entry: an agent front end to the docs and glossary that keeps the discussion's terms right, and answers how-to and why questions against your own state. Learn changes what you know; Adapt changes the process.","skill"],
  ["A","No release seam","med","run-profile is read only inside run-wave.","A run-profile release key.","plugin script"],
  ["L","Too much tactical exposure","med","About six ways to say \"build\".","Demote per the fate table.","frontmatter"],
  ["I","Fragmented audit entry","low","Three entries; required run arguments; nothing stops the agent launching an expensive audit by itself.","audit: user-only, analysis and report only, with funded findings handed to shape.","skill"],
@@ -431,7 +434,7 @@ const gaps=[
 document.querySelector('#gaps tbody').innerHTML=gaps.map((g,i)=>`<tr><td class="num">${i+1}</td><td><span class="pill m-${g[0]}">${MN[g[0]]}</span></td><td><b>${g[1]}</b></td><td><span class="sev ${g[2]}">${g[2]}</span></td><td>${g[3]}</td><td>${g[4]}</td><td class="kind">${g[5]}</td></tr>`).join('');
 
 const fates=[
- ["Entries, by moment",[["start","Setup"],["shape","Intend (new)"],["audit","Intend input (new front, user-only)"],["board","Look and Decide (new): your view in both modes"],["director","Decide (kept)"],["accept","Accept (new)"],["tune","Improve (merge)"],["learn","Learn (new)"]]],
+ ["Entries, by moment",[["start","Setup"],["shape","Intend (new)"],["audit","Intend input (new front, user-only)"],["board","Look and Decide (new): your view in both modes"],["director","Decide (kept)"],["accept","Evaluate (new)"],["tune","Adapt (merge)"],["learn","Learn (new)"]]],
  ["Merged into an entry",[["quick-start","split: setup to start, teaching to learn"],["work-summary","board"],["review-retrospectives","tune"],["review-proposals","tune"],["manage-schemas","tune"],["deep-codebase-audit","audit"]]],
  ["Expert override",[["init","start calls it"],["configure-server",""],["run-wave","resume, hand-launched waves"],["ralph","until standing work exists"],["auditing-codebase","method for audit"],["auditing-documentation","method for audit"]]],
  ["Agent-internal",[["create-item","called by shape"],["dependency-manager","called by shape"],["status-progression",""],["batch-complete","called by shape and accept"],["adopt-project-scope","init offers it"],["session-retrospective","after the nudge text changes"]]]];
