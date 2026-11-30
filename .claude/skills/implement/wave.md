@@ -111,7 +111,7 @@ Who runs gradle, and when: rule `test-author` section 5 point 1; the table keeps
 | Orchestrator `verify` entries (front door "Verification command"), incremental | once per wave, after the last writer commits, before any PR | orchestrator |
 | `--rerun-tasks` | only the run after a dependency or Gradle upgrade | orchestrator |
 | Bug-fix regression test, red then green (rule `red-first`) | before the fix, then after it | implementer |
-| Reviewer | reads the recorded build state; runs nothing (a doubted red-first result is re-run scoped) | — |
+| Reviewer | reads the recorded build state; runs nothing (a doubted red-first result is a finding, rule `red-first` point 6) | — |
 
 A seat prompt never carries a suite command: it points at the contract's Compile self-check slot.
 

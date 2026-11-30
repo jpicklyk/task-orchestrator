@@ -6,10 +6,10 @@ no revert, no mutation run. This rule is the single statement of the red-proof p
 item gets no red-proof.
 
 1. **Test first.** Before any production edit, write the regression test from the `diagnosis`
-   reproduction, in an existing test file the planner names as an existing-test edit (a run gives
-   the implementer only those test files; a new test file needs a test-author seat, so a bug fix
-   with no fitting test file is raised to the user before work starts). Test through a surface
-   that exists today: a bug is visible through existing behaviour. When the fix must add a
+   reproduction, in the existing test file the `diagnosis` names (a run gives the implementer only
+   the test files its planner names as existing-test edits; a new test file needs a test-author
+   seat, so the `diagnosis` says when no test file fits and the item goes to the user before work
+   starts). Test through a surface that exists today: a bug is visible through existing behaviour. When the fix must add a
    declaration the test needs, add it first as a stub that keeps the current (buggy) behaviour.
 2. **See it red.** Run the test scoped to its own test classes against the unfixed code. It must
    fail on the behaviour it asserts; a compile or setup failure is not red. A test that passes

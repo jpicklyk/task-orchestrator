@@ -150,7 +150,7 @@ and when; this table keeps this repo's mechanics (lock helper, `-TestFiles`, `TO
 | Test author | The two pinned compile tasks above, ONCE, through the lock helper. Plus scoped runs of ITS OWN test files (`-TestFiles`, the run plan's `<ownedTests>`) to see them red and then green. The same three nevers; a `VERIFY` line in `test-manifest` that cites a whole-suite count is a contract breach, not evidence. |
 | Hand-dispatched post-run seats (fix implementer, `<seat>-a<n>`, a second test author, a docs seat) | Exactly their base seat's row. Being dispatched outside the run plan does not lift the rule; the prompt points at this table like any other. |
 | Orchestrator | `wave-build` (`:current:ktlintCheck`, `:current:compileTestKotlin`, `:current:repoReadTest`) and the scoped run the front door "Verification command" names, through the lock helper, with `TO_GRADLE_OWNER=orchestrator` set inline on that call. The full suite runs in the PR's CI, not locally. `--rerun-tasks` only on the run after a dependency or Gradle upgrade, never routinely. |
-| Reviewer | None. The build state reviewers rely on is recorded in the Review scoping slot; a reviewer who wants a number reads it there or asks the orchestrator. A doubted red-proof result is re-run scoped (`-TestFiles`), never as the whole suite. |
+| Reviewer | None. The build state reviewers rely on is recorded in the Review scoping slot; a reviewer who wants a number reads it there or asks the orchestrator. A doubted red-first result is a finding, not a re-run (rule `red-first` point 6). |
 
 ## File ownership
 
