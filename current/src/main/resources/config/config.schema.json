@@ -183,42 +183,28 @@
           "items": { "enum": ["complete", "block", "hold", "resume", "cancel", "reopen"] }
         },
         "rules": {
-          "oneOf": [
-            {
+          "type": ["array", "object"],
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
+          "additionalProperties": false,
+          "required": ["add"],
+          "properties": {
+            "add": {
               "type": "array",
               "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["add"],
-              "properties": {
-                "add": {
-                  "type": "array",
-                  "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
-                }
-              }
             }
-          ]
+          }
         },
         "skills": {
-          "oneOf": [
-            {
+          "type": ["array", "object"],
+          "items": { "type": "string", "minLength": 1 },
+          "additionalProperties": false,
+          "required": ["add"],
+          "properties": {
+            "add": {
               "type": "array",
               "items": { "type": "string", "minLength": 1 }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["add"],
-              "properties": {
-                "add": {
-                  "type": "array",
-                  "items": { "type": "string", "minLength": 1 }
-                }
-              }
             }
-          ]
+          }
         }
       }
     },
@@ -227,42 +213,28 @@
       "additionalProperties": false,
       "properties": {
         "rules": {
-          "oneOf": [
-            {
+          "type": ["array", "object"],
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
+          "additionalProperties": false,
+          "required": ["add"],
+          "properties": {
+            "add": {
               "type": "array",
               "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["add"],
-              "properties": {
-                "add": {
-                  "type": "array",
-                  "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
-                }
-              }
             }
-          ]
+          }
         },
         "skills": {
-          "oneOf": [
-            {
+          "type": ["array", "object"],
+          "items": { "type": "string", "minLength": 1 },
+          "additionalProperties": false,
+          "required": ["add"],
+          "properties": {
+            "add": {
               "type": "array",
               "items": { "type": "string", "minLength": 1 }
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["add"],
-              "properties": {
-                "add": {
-                  "type": "array",
-                  "items": { "type": "string", "minLength": 1 }
-                }
-              }
             }
-          ]
+          }
         }
       }
     },
