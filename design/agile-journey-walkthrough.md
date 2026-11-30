@@ -112,8 +112,8 @@ work_item_schemas:
     seats:
       - { name: test-author, phase: work, enters: true, writes: true, reads_exclude: [implementation-notes] }
       - { name: implementer, phase: work, after: [test-author], writes: true,
-          skills: { add: [repo-architecture] } }          # proposed, 0022; project's
-      - { name: reviewer, phase: review, skills: { add: [review-quality] } }   # proposed, 0022; project's
+          skills: { add: [repo-architecture] } }          # 0022; project's
+      - { name: reviewer, phase: review, skills: { add: [review-quality] } }   # 0022; project's
     notes:
       - { key: task-scope, role: queue, required: true, skill: spec-quality }   # project's
       - { key: implementation-notes, role: work, required: true, seat: implementer }

@@ -56,7 +56,7 @@ The defaults' method is otherwise clean: `planning-standards`, `designing-module
 - The server-config `reviewed` trait's guidance drops "number every finding once (B1.., O1..)" and the verdict lines, keeping the project's shape (acceptance-criterion lines, build state, size).
 - A **replace-everything test** keeps the layer honest: the run planner and verify run with every default skill and rule list declared empty and every note's guidance blank, and the run still works.
 - "Purpose contract" becomes a glossary entry when its code lands.
-- Amends, once accepted: [0018](0018-content-placement.md) "Note guidance says what a note must record and in what shape" (guidance keeps the project's shape; a parsed grammar moves to the purpose contract) and "A project may replace a protocol rule's text" (not for a contract, answer 4); [0015](0015-note-purpose.md), whose purpose values gain a grammar where code parses the note; [0012](0012-acceptance-gate-note-form.md), whose claims gain the "no review phase" form (answer 5).
+- Amends: [0018](0018-content-placement.md) "Note guidance says what a note must record and in what shape" (guidance keeps the project's shape; a parsed grammar moves to the purpose contract) and "A project may replace a protocol rule's text" (not for a contract, answer 4); [0015](0015-note-purpose.md), whose purpose values gain a grammar where code parses the note; [0012](0012-acceptance-gate-note-form.md), whose claims gain the "no review phase" form (answer 5).
 
 ## Open questions, settled 2026-11-30 (owner answers)
 
