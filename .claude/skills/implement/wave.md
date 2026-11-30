@@ -92,8 +92,8 @@ run per topological layer:
 
 The run plan dispatches the planner-v1, implementer, declarations-extractor and test-author seats
 (Steps 3-4b describe what they do), then runs post-run: verify (ownership, SHAs), the notes audit and the batched advance. This repo's `run-profile.json` sets `review` to
-`{mode: "handoff", skill: "implement", step: "wave.md Step 5", onFail: "stop"}` (`onFail` `stop`: a review
-Fail waits for the user, as Step 5 below already does): the run stays open, a reviewer seat is assigned per item, and control comes
+`{mode: "handoff", skill: "implement", step: "wave.md Step 5", onFail: "fix-cycle"}` (`onFail` `fix-cycle`: a review
+Fail gets a fix pass without asking, as Step 5 below says): the run stays open, a reviewer seat is assigned per item, and control comes
 back to Step 5 here. The run closes after Step 5's verdicts (`post-run.md` Step 5, then Step 7).
 A run already open on the root is resumed instead (`--resume <runId>`, run-wave preflight F7).
 
@@ -282,13 +282,13 @@ from line 3 on, a prose pointer to that child instead. The session coverage coun
 |---------|--------|
 | **Pass** | Proceed to Step 6 |
 | **Pass with observations** | Proceed to Step 6; dispose observations per Dispositions at child close (`fixed` only under run-wave `post-run.md` Step 5 "Observation triage") |
-| **Fail — blocking issues** | Stop and report to the user with the full findings. Do not attempt to fix autonomously — bring the human into the loop. |
+| **Fail — blocking issues** | Run the fix pass without asking: a fix seat scoped to the blocking findings (run-wave `post-run.md` Step 5 "Fix cycle after a Fail"), then the original reviewer re-checks the fix diff. Report to the user with the full findings only when the attempt cap stops the cycle or a fix needs a scope or design ruling. |
 
 A child's review failure does not stop its siblings (their commits are already on the feature
 branch): continue them and report every failure together. Each failed child then blocks parent
 finalization (fix and re-review), is descoped (cancelled), or has its commits reverted.
 
-Once the user rules a fix on a run-wave item under `review: "handoff"`, the fix cycle takes the still-open-run branch of run-wave `post-run.md` Step 5 "Fallback" (re-assign the base seat, reseat with the run's own `plan.json`, and after the re-review rewrite `session-tracking` and re-upsert `delegation-metadata` as that Fallback's step 5 says, under the run's coordinator token); it opens no `<runId>-a<n>` run, and the numbered steps 1-6 apply only once the run has closed.
+A fix cycle on a run-wave item under `review: "handoff"` takes the still-open-run branch of run-wave `post-run.md` Step 5 "Fallback" (re-assign the base seat, reseat with the run's own `plan.json`, and after the re-review rewrite `session-tracking` and re-upsert `delegation-metadata` as that Fallback's step 5 says, under the run's coordinator token); it opens no `<runId>-a<n>` run, and the numbered steps 1-6 apply only once the run has closed.
 
 **Dispositions at child close.** When a child's review returns Pass or Pass with observations,
 write the child's `orchestrator-confirmation` before advancing it, per its guidance and run-wave
