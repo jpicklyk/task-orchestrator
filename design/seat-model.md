@@ -169,9 +169,9 @@ Today it is stored as the one `run_seats` row with no item, whose `seat` value i
 
 ## The orchestrator binding
 
-Today the orchestrator's own conduct rules and skills reach it only as prose in hooks and skills; no config binds them, and the role function returns nothing for `orchestrator` (`seat-rules.mjs:61`).
+The `orchestrator:` config block (`rules`, `skills`) at config root and on a trait binds the orchestrator's own conduct rules and skills; a schema reaches a trait's binding through `default_traits`. It is not a seat and never makes a type seat-aware. The server serves the block behind the `orchestratorBinding` feature and never enforces it. `protocol.orchestrator` is always given first; with no root list, the defaults come from the orchestrator row of the rule table (`PLUG/hooks/lib/seat-rules.json`, `roles.orchestrator`), which is not a seat row.
 
-Target: the `orchestrator:` config block (`rules`, `skills`) at config root and on a trait binds them; a schema reaches a trait's binding through `default_traits`. It is not a seat and never makes a type seat-aware. `protocol.orchestrator` is always given first. The plugin delivers one resolved rules and skills line at SessionStart, in the background orchestrator's brief and in the run plan. Its levels, merge and the held knowledge-session question: [0017](decisions/0017-orchestrator-binding.md) and [config-layering.md](config-layering.md).
+Today the plugin resolves one rules and skills line (`PLUG/hooks/lib/orchestrator-binding.mjs`) and delivers it at three places: SessionStart, for an orchestrator in the user's own session; SubagentStart, for the orchestrator agent type (`task-orchestrator:orchestrator`), which also gets the run helper's path and never the seat phase protocol; and the run plan (`args.orchestratorLine`). A background orchestrator launched as any other agent type gets no line. Its levels, merge and the held knowledge-session question: [0017](decisions/0017-orchestrator-binding.md) and [config-layering.md](config-layering.md).
 
 ## Related documents
 

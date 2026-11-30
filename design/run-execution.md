@@ -1,6 +1,6 @@
 # Run execution
 
-How a run goes from plan approval to the retrospective: approval routing, the run plan and its stages, dispatch, verify, the review hand-off, the post-run steps, the rule outputs (`ruleOutputs`, including `hold`), declared post-merge steps with `postRun[].skill`, meter label classes, and the retrospective trigger. It is for contributors changing `run-wave`, its scripts or its workflow, and for agents running a wave who need to know which part of a run is mechanics and which part is the project's process. It describes origin/main at `ce75ca2a8` on 2026-11-26; each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked). Config fields named here are placed in [config-layering.md](config-layering.md); seat facts in [seat-model.md](seat-model.md); the checks in [enforcement-map.md](enforcement-map.md).
+How a run goes from plan approval to the retrospective: approval routing, the run plan and its stages, dispatch, verify, the review hand-off, the post-run steps, the rule outputs (`ruleOutputs`, including `hold`), declared post-merge steps with `postRun[].skill`, meter label classes, and the retrospective trigger. It is for contributors changing `run-wave`, its scripts or its workflow, and for agents running a wave who need to know which part of a run is mechanics and which part is the project's process. It describes origin/main at `ce75ca2a8` on 2026-11-26, except the `step` contract, the hosts of the loop and the post-run order, which describe `1db291636` on 2026-11-30; each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked). Config fields named here are placed in [config-layering.md](config-layering.md); seat facts in [seat-model.md](seat-model.md); the checks in [enforcement-map.md](enforcement-map.md).
 
 ## The rule this document holds to
 
@@ -12,7 +12,7 @@ What plan approval sets in motion is a process choice. **Today** plugin text mak
 
 **Target** (boundary decision 16): an `extensions.claude-code` key (name set when it lands) says what approval sets in motion: materialize the items only, materialize and build inline, or materialize and dispatch. Its default is today's behaviour, and each setup template sets it ([0009](decisions/0009-setup-applies-tested-templates.md)). The post-plan hook and skill read it. Also target (boundary decision 26): the skill that agreed the plan stores it as a plan document before `create_tree` on every host; plan mode stays the fast path on Claude Code.
 
-`run-wave` is the front door for a wave over items whose queue notes exist (its Steps table, `claude-plugins/task-orchestrator/skills/run-wave/SKILL.md`, "Steps 1-9"): scope, snapshot, plan, worktrees, open, assign, launch, post-run, review, post-merge steps, feature closure, loop.
+`run-wave` is the front door for a wave over items whose queue notes exist: scope, snapshot, plan, worktrees, open, assign, launch, post-run, review, post-merge steps, feature closure, loop. The run helper's `step` subcommand owns that order (next section); the skill's Steps table (`claude-plugins/task-orchestrator/skills/run-wave/SKILL.md`, "Steps 1-9") names the owner of each step id `step` reports.
 
 ## Plan and stages
 
@@ -26,7 +26,30 @@ The `run-planner` helper turns a snapshot of server state into `plan.json`: the 
 | Output contract | By position and name: the first queue seat is the planner, a seat named `test-author` gets the test-author contract | By the seat's served facts and name, so a project can put a writing seat first (test-first) |
 | Which notes are orchestrator notes | Recomputed by the plugin; on a seat-less schema a fixed key list | The server serves each note entry's computed owner ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)) |
 | Which note does which job | Literal keys (`session-tracking`, `delegation-metadata`, `carry-in-dispositions`, `run-pointers` and others) | Resolved once per root and type by `purpose` ([0015](decisions/0015-note-purpose.md)); one release of key fallback, reported |
-| The orchestrator's rules | Prose in the core hook and in project skills | One resolved RULES line from the orchestrator binding, in the plan (`args.orchestratorRules`), the background orchestrator brief and SessionStart ([0017](decisions/0017-orchestrator-binding.md)) |
+| The orchestrator's rules | One resolved RULES and SKILLS line from the orchestrator binding (`claude-plugins/task-orchestrator/hooks/lib/orchestrator-binding.mjs`), delivered at SessionStart, at SubagentStart to the orchestrator agent type, and in the plan (`args.orchestratorLine`) ([0017](decisions/0017-orchestrator-binding.md)) | Unchanged |
+
+### The `step` contract
+
+**Today.** The run helper's `step` subcommand turns the run sequence into a state machine: the planning half (Steps 0-5a), the launch, Method B's dispatch loop, post-run (Steps 0-7b), the phases and turns, and resume after a restart or compaction. The planning half is `claude-plugins/task-orchestrator/scripts/lib/run-step-plan.mjs`; the entry and post-run are `scripts/lib/run-step.mjs`, whose header holds the full contract.
+
+- **Invocation.** `step --start <request> --executor <file>` begins a run; `step --run <folder> --executor <file> [--result <file>]` goes on. Every output names the `run` folder the next call takes.
+- **Executor capabilities** (`run-wave/executor-v1`, written once by the executor): `kind` (`user-session`, `background-agent` or `repl`), `workflow`, `reissue`, `reportTo`, `skills`, optional `coordinatorLabel`. Every branch that depends on the host is decided from them inside `step`: who sees Checkpoint 1, whether Method A is possible, whether a lost run token is reissued or reported, the tier-2 `Workflow` hand-off and the seat-skill match.
+- **Batches** (`run-wave/step-v1`). Each output is a batch of actions whose inputs are already saved; a batch ends at the first `decide`, `wait` or `done`. The kinds are `call`, `dispatch`, `workflow`, `git`, `helper`, `report`, `wait`, `decide` and `done`. The executor saves each answer at the action's `saveAs` and passes one result per action back with `--result`. How an executor carries out each kind is `skills/run-wave/references/post-run.md`, "Carrying out a batch".
+- **Judgements.** A `decide` names in `method` the one file under `skills/run-wave/references/methods/` that holds its judgement, and `step` checks the answer against the action's `outputSchema`.
+- **Sole writer.** `step` is the only writer of `state.json` and `result.json`. A re-entry with no `--result` re-derives the pending actions from the saved answers, so resume needs no memory of the run.
+- **Tokens never enter it.** A call that returns a token names `tokenOut`: the executor writes the value to its file and strips it before saving the answer; `step` exits 3 on a saved answer that holds a token.
+- **Exit codes** 0, 2 (invalid input) and 3 (refused), as the other subcommands.
+
+`step` performs no side effect and calls no host tool, so the boundary "side effects stay in the skill prose, never in the helper" still holds: a new host is a new executor, not an edit to the sequence. Why the sequence moved into a script: [orchestrator-design.md](orchestrator-design.md).
+
+### Hosts of the loop
+
+Every host runs the same loop: call `step`, carry out the batch, call `step` with the results, until `done`. Only the executor differs.
+
+- **The user's own session.** run-wave's front door is the executor (`kind` `user-session`). The session shows the user each `report` text, Checkpoint 1 included, and dispatches seats in the foreground.
+- **Tier 2b, a background orchestrator.** The director launches the `task-orchestrator:orchestrator` agent with the call `launchProfile('2b', {scope})` returns (`scripts/coordinator-tiers.mjs`); its prompt is one scope line. SubagentStart hands it the RULES and SKILLS line and the run helper's path. It runs the loop as a `background-agent`, sends each `report` to `main` with `SendMessage`, and ends its turn at a `wait` until the director answers. In Code Mode it runs the loop through the recipes of `code-mode.md`.
+- **Tier 2, the same agent with the `Workflow` call handed up.** A subagent cannot call `Workflow`, so after planning `step` returns a `workflow` action with `handoff: director` and a `wait` for `launched` or `stop`. The director makes the call and answers `launched`; when the workflow finishes it sends the agent the result, and the agent goes on into post-run (`skills/director/references/coordinator-tiers.md`, "Tier 2").
+- **Re-entry after a restart or compaction.** The executor calls `step --run <folder>` with no result, and `step` answers the next pending actions from `state.json` and the saved answers.
 
 The snapshot step also resumes each blocked item whose decision has been answered (run-wave Step 2); an answer never resumes the item itself. **Today** the server checks only the item's role on `resume` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/AdvanceService.kt:943-950`), so a resume while the decision is still pending is not refused. **Target**: a server gate refuses it, as [0003](decisions/0003-role-neutral-decisions-surface.md) already accepts.
 
@@ -55,7 +78,7 @@ Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Ag
 
 **Target** (boundary decision 25, with `hold` folded in after pass 9). A seat's envelope, and the orchestrator's own report for its rules, carry `ruleOutputs: { <rule key>: value }`. A key is required only when a rule bound to that stage (or to the orchestrator) declares an output; the plugin carries the value forward and reads it only where a mechanism needs it. One release reads `redProofShape` as `ruleOutputs['red-proofs']`.
 
-**`hold`** is the one output a mechanism reads: a list of item ids the orchestrator holds out of the Step 4 batched advance, as its rules require. **Today** the plugin implements this repository's `live-checks` rule itself: post-run Step 4 reads a `**Live-owed**:` line from each item's `session-tracking` note, then the spec note's State matrix (`claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md:295-300`, and the Code Mode copy in `code-mode.md`). On any other project those reads find nothing. **Target**: the project's rule declares the output `hold`, the orchestrator fills `ruleOutputs.hold`, and post-run holds exactly those items. The plugin parses no note for it.
+**`hold`** is the one output a mechanism reads: a list of item ids the orchestrator holds out of the Step 4 batched advance, as its rules require. **Today** the plugin implements this repository's `live-checks` rule itself: `step` writes and reads a `**Live-owed**:` line in each item's `session-tracking` note, else the spec note's State matrix, and holds an item with an open entry out of the Step 4 advance (`liveOwedOpen`, `claude-plugins/task-orchestrator/scripts/lib/run-step.mjs`, and the Code Mode copy in `code-mode.md`). On any other project those reads find nothing. **Target**: the project's rule declares the output `hold`, the orchestrator fills `ruleOutputs.hold`, and post-run holds exactly those items. The plugin parses no note for it.
 
 ## Review hand-off
 
@@ -63,7 +86,7 @@ Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Ag
 
 ## Post-run steps
 
-The post-run protocol (`claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md`) runs after the seats return. Its steps and what changes:
+Post-run runs after the seats return. **Today** `step` owns its order, its phase and the helper calls it makes; each `## Step` heading of `claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md` is a step id `step` reports, with what that step does, and each judgement in it is a method file a `decide` action names. The steps and what changes:
 
 | Step | Mechanics that stay | Today's leak | Target |
 |---|---|---|---|
@@ -100,8 +123,8 @@ Token cost is read from Claude Code transcripts after a run by label ([0001](dec
 sequenceDiagram
   autonumber
   actor User
-  participant Orch as Orchestrator
-  participant Planner as run-planner helper
+  participant Orch as Executor (user session, orchestrator agent or REPL)
+  participant Planner as run helper step
   participant Server
   participant Exec as Workflow or direct dispatch
   participant Seat as Seat agents
@@ -112,9 +135,12 @@ sequenceDiagram
   User->>Orch: approves the plan
   Note over Orch: approval routing read from extensions.claude-code
   Orch->>Server: store the plan document, create_tree
+  Note over Orch,Planner: from here on the executor calls step, carries out each batch it returns and passes back the results. Every arrow from Orch below is an action step emitted
+  Orch->>Planner: step --start
+  Planner-->>Orch: snapshot calls
   Orch->>Server: snapshot reads (schema with purposes, seats with writes, note owners)
-  Orch->>Planner: plan
-  Planner-->>Orch: stages from declared seats and after, protocol from enters and writes, orchestrator RULES line
+  Orch->>Planner: step --run with the saved answers
+  Planner-->>Orch: plan: stages from declared seats and after, protocol from enters and writes, orchestrator RULES line
   Orch->>Server: runs_write open (run token), then assign (seat tokens)
   Orch->>Exec: launch Method A or Method B
   Exec->>Seat: dispatch with model, effort, label, rules, effective transitions, resolved note keys

@@ -1,6 +1,6 @@
 # Orchestrator design: one owner for every part of orchestration
 
-**Status:** Proposed; every decision D1-D9 ruled by the owner on 2026-11-28 (see "Decisions"). It becomes decision record 0020 after the measurement (D7). Item `a2d8f6bd`, deliverable 2. Nothing here is built and no accepted record is changed by it. It describes `28dd84ff3` as **today**, and its evidence is [evidence/orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) (cited as "map A1", "map E9" and so on). Terms follow [GLOSSARY.md](../GLOSSARY.md); the two new names this proposal needs are listed under "Vocabulary" for a decision.
+**Status:** Every decision D1-D9 ruled by the owner on 2026-11-28 (see "Decisions"), and built on main by 2026-11-30: the `step` contract, `protocol.orchestrator` and the orchestrator agent. The parts that are built are described in [run-execution.md](run-execution.md), [seat-model.md](seat-model.md), [seams.md](seams.md) (S45, S76, S77) and [enforcement-map.md](enforcement-map.md); this file keeps the reasons. It becomes decision record 0020 after the measurement (D7, item `dc517829`), which has not run. Item `a2d8f6bd`, deliverable 2. No accepted record is changed by it. It describes `28dd84ff3` as **today**, and its evidence is [evidence/orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) (cited as "map A1", "map E9" and so on). Terms follow [GLOSSARY.md](../GLOSSARY.md); the two new names this proposal needs are listed under "Vocabulary" for a decision.
 
 ## The problem
 
