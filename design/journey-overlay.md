@@ -189,7 +189,7 @@ The knowledge-base guard rails on [journey-config-fit.html](journey-config-fit.h
 
 ## The journey map at stage level
 
-Moments: I Intend, D Decide, A Accept, M Improve, L Look, E Learn, S Setup, G between the moments (the agent).
+Moments: I Intend, D Decide, A Evaluate, M Adapt, L Look, E Learn, S Setup, G between the moments (the agent).
 
 | Stage | Moment | Verdict | Rests on |
 |---|---|---|---|
