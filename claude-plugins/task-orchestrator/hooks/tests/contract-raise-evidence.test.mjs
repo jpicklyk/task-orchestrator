@@ -96,6 +96,8 @@ test('E4: the rules that bind raisers require the evidence', () => {
   assert.ok(po.includes('raise each choice you cannot settle as a decision'), 'protocol.orchestrator tells the orchestrator to raise a choice');
   assert.ok(po.includes('`context`') && po.includes('`links`'), 'protocol.orchestrator names context and links');
   assert.ok(po.includes('never a question on the `needs:` line'), 'protocol.orchestrator keeps choices off needs:');
+  assert.ok(po.includes('`needs:` is limited to a permission or a host action'), 'protocol.orchestrator limits its own needs: to permissions and host actions');
+  assert.ok(po.includes('is not a question: do it and report it'), 'protocol.orchestrator says a settled step is done and reported, not asked');
   const od = rule('orchestration-discipline');
   assert.ok(od.includes('**A decision you raise carries its evidence.**'), 'orchestration-discipline has the point');
   assert.ok(od.includes('`context`') && od.includes('`links`'), 'orchestration-discipline names context and links');

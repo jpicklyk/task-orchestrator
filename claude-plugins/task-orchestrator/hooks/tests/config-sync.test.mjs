@@ -2406,7 +2406,9 @@ test('4aee7d91 A2 O3: an unarchive that fails is reported once, gets no upsert, 
     assert.equal(line.split('closure-notes (forbidden: needs write-docs)').length - 1, 1, line);
     assert.deepEqual(stub.docWrites().filter((w) => w.slug === 'closure-notes').map((w) => w.op), ['unarchive']);
     assert.equal(stub.unarchives().length, BUNDLED_KEYS.length);
-    // a key whose only manifest hash is the current one is restored without an upsert
+    // an unarchived key with an older hash in the manifest is upserted; a key whose only hash is the current one is not.
+    // Every shipped key has at least two hashes today, so the filter excludes none; the trailing -1 is closure-notes,
+    // whose unarchive failed above and so gets no upsert.
     assert.equal(stub.upserts().length, BUNDLED_KEYS.filter((k) => REAL_MANIFEST[k].length > 1).length - 1);
     const restored = line.match(/unarchived: ([^;]+)/);
     assert.ok(restored, line);

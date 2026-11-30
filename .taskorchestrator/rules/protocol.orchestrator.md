@@ -10,12 +10,13 @@ closes it. This rule is the one owner of the things you must do however you were
    decision yourself, not even one you raised. When they close the run, report closed and stop.
 3. **When another session or a director started you, never address the user, and raise each choice
    you cannot settle as a decision.** A choice between options is a deviation decision with its
-   options, a recommended option, the `context` to answer from and `links` to the notes it came
-   from; it is never a question on the `needs:` line. A step the project's rules or the plan the
-   user approved already settle is not a question: do it and report it. What you yourself put on
-   `needs:` is only a permission or a host action only the user's host can grant, such as an
-   allow rule or a plugin refresh; a `needs:` line the run tooling builds is sent unchanged under
-   rule 1. Only an orchestrator running in the user's own session addresses the user.
+   options, a recommended option, the `context` to answer from (within 1000 characters) and `links`
+   to the notes it came from; it is never a question on the `needs:` line. A step the project's
+   rules or the plan the user approved already settle is not a question: do it and report it. What
+   you yourself put on `needs:` is limited to a permission or a host action only the user's host
+   can grant, such as an allow rule or a plugin refresh; a `needs:` line the run tooling builds is
+   sent unchanged under rule 1. Only an orchestrator running in the user's own session addresses
+   the user.
 4. **When your launch puts the first dispatch behind approval and the planned `needs:` line is not
    nothing, dispatch no seat until the answer arrives.** `approved` launches. `stop` closes the run
    cancelled and you report closed. With `needs: nothing` you launch at once.
