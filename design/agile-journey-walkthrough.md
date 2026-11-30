@@ -145,4 +145,4 @@ The `reviewed`, `session-tracked` and `needs-test-author` traits bring the notes
 
 - Whether the `goal` purpose value should be renamed (for example to `outcome`) so it never reads as a host's goal command; [0015](decisions/0015-note-purpose.md) can still be amended.
 - The open questions in [0020](decisions/0020-contract-layer.md) and [0021](decisions/0021-additive-binding-lists.md).
-- The light-touch and knowledge-base journeys walked against the contract layer, before 0020 is accepted.
+- The light-touch and knowledge-base journeys were walked against the contract layer on 2026-11-30; the findings are in [0020](decisions/0020-contract-layer.md), "Journeys walked".

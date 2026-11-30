@@ -4,11 +4,13 @@
 
 ## Decision
 
-A format that Task Orchestrator's own code parses, or that a judgement it schema-checks must read, is a **contract**. A contract reaches an agent only as a protocol rule, which no schema, declared list or replaced default can drop. Protocol rules are chosen three ways:
+A format that Task Orchestrator's own code parses, or that a judgement it schema-checks must read, is a **contract**. A contract lives only where no schema, declared list or replaced default can drop it: in a protocol rule, or in a mechanics skill, which is plugin-owned and never a binding target. A mechanics skill holds the contracts it reads itself (the entry skills such as `shape` and `accept`, the knowledge mechanics such as capture and prune), and it is the only home where no seat or orchestrator exists to receive a protocol rule. Protocol rules are chosen three ways:
 
 - **By capability:** from the seat's served facts, `enters` and `writes`, and for the orchestrator `protocol.orchestrator` ([0016](0016-seat-capability-and-orchestrator-notes.md), [0018](0018-content-placement.md)). `protocol.commit` belongs here.
 - **By purpose (new):** each note `purpose` value that carries a grammar ([0015](0015-note-purpose.md)) has a **purpose contract**, delivered to whichever seat or orchestrator owns a note of that purpose.
 - **By role in the run:** a format an agent returns to the run helper (the planner's answer, the declarations extractor's output) is stated in that agent's definition or the run plan.
+
+Contracts attach by presence: a type with no note of a purpose gets no purpose contract, and that mechanism is off ([0015](0015-note-purpose.md)), so a light or knowledge template carries no contract text.
 
 Defaults never carry a contract, and a contract never carries taste. Engineering skills hold method, conduct defaults hold style, note guidance holds the project's own shape on top of the contract, and each may point at a contract but never restates it.
 
@@ -62,4 +64,8 @@ The defaults' method is otherwise clean: `planning-standards`, `designing-module
 2. One overall `Verdict:` line, or per-axis lines as the contract. One line changes the example schemas and the tests that pin `Spec: Pass`.
 3. The delivery form: a served rule keyed by purpose (proposed), or another channel.
 4. Whether a project may replace a contract's text. 0018 lets a project replace a protocol rule's text (its copy then stops receiving updates); a replaced contract can break the parser. Proposed: contract text is not replaceable.
-5. The light-touch and knowledge-base journeys are not yet walked against this layer: a type with no seats, or the knowledge profile with no phases, may leave a contract with nothing to attach to.
+5. Acceptance claims on a gated type with no review phase. The claims carry a count of disposed findings ([0012](0012-acceptance-gate-note-form.md), S58), but such a type has no findings register. Proposed: the claim reads "no review phase", and the conditional grant's "review passed, findings disposed" hold trivially; this amends 0012's claims once settled.
+
+## Journeys walked
+
+The light-touch and knowledge-base journeys were walked against this layer on 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md) records the agile one). Neither breaks. Light touch builds inline or with one implementer outside a run, where nothing parses a commit, and its types carry no review or closure note, so their mechanisms are off; its one gap is open question 5. The knowledge base has no seats, runs or phases, and its profile serves no `config`, so a protocol rule has no recipient there: the maturity rule's tag shape (S69) is a contract its knowledge mechanics hold, which is why a mechanics skill is a contract home. Neither journey gains a phase, gate, seat, decision class or detector.
