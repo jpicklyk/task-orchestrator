@@ -5,6 +5,10 @@ written and seen failing against the unfixed code, then the fix makes it pass. N
 no revert, no mutation run. This rule is the single statement of the red-proof policy; every other
 item gets no red-proof.
 
+**Planner.** Write the item's red-proof shape as exactly `red-first` on a bug fix and
+`skip: <category>` on any other item, with no other wording. `run-profile.json` lists both as
+shapes that leave the orchestrator nothing to run; any other text asks it for a red-proof turn.
+
 1. **Test first.** Before any production edit, write the regression test from the `diagnosis`
    reproduction, in the existing test file the `diagnosis` names (a run gives the implementer only
    the test files its planner names as existing-test edits; a new test file needs a test-author
