@@ -2,8 +2,9 @@
 // Scenario ids S1-S17 and the probes match the item's frozen `test-plan` note; S18 was dropped by the plan
 // (moved to ffb4fb7d) and has no test here.
 //
-// BLIND test author: no production source (scripts/run-planner.mjs, scripts/lib/run-step.mjs,
-// scripts/run-exec-lib.mjs, scripts/run-planner-lib.mjs) was opened by any tool. Oracles are
+// BLIND test author (this header covers only the 003298a6 scenarios above the 4d338a11 banner: S1-S17, the probes,
+// FC1-FC7 and O12; commits 7e3b08a7e and 172364ea2): no production source (scripts/run-planner.mjs,
+// scripts/lib/run-step.mjs, scripts/run-exec-lib.mjs, scripts/run-planner-lib.mjs) was opened by any tool. Oracles are
 // design/orchestrator-design.md "The `step` contract" (D), post-run.md at 276871f31 (P), the task-scope
 // items (T) and the existing tests/fixtures named in the test-manifest. Every expected value is a literal
 // derived from those, never from running the code under test.
@@ -140,10 +141,24 @@ const EXECUTOR = { contract: 'run-wave/executor-v1', kind: 'user-session', workf
 
 class Executor {
   constructor(opts = {}) {
-    this.opts = opts
+    // answer queues are consumed per executor, so a setup object shared by several executors stays whole
+    this.opts = { ...opts }
+    for (const k of ['reviewOutcomes', 'observationFixes']) if (Array.isArray(opts[k])) this.opts[k] = [...opts[k]]
     this.dir = mkdtempSync(join(tmpdir(), 'run-step-'))
     const method = opts.method || 'B'
     let mutate = opts.mutatePlan
+    if (opts.testAuthorStage) {
+      // item aaaaaaaa gets a full copy of its implementer stage under seat test-author (dispatch, contract and notes kept)
+      const inner = mutate
+      mutate = (b) => {
+        if (inner) inner(b)
+        const it = b.args.items.find((i) => i.short === 'aaaaaaaa')
+        const copy = { ...JSON.parse(JSON.stringify(it.stages.find((st) => st.seat === 'implementer'))), seat: 'test-author' }
+        delete copy.enters
+        delete copy.implicitOwner
+        it.stages.push(copy)
+      }
+    }
     if (opts.headRepo) {
       // every item's worktree is one real git repo the test controls; `this.heads` lists its HEADs in order
       this.repo = join(this.dir, 'repo')
@@ -205,7 +220,8 @@ class Executor {
       args.push('--result', rp)
     }
     if (extra) args.push(...extra)
-    const r = spawnSync(process.execPath, args, { encoding: 'utf8' })
+    const home = this.opts.home
+    const r = spawnSync(process.execPath, args, { encoding: 'utf8', ...(home ? { env: { ...process.env, HOME: home, USERPROFILE: home } } : {}) })
     let out = null
     try { out = JSON.parse(r.stdout) } catch { /* not JSON */ }
     return { code: r.status, out, stdout: r.stdout, stderr: r.stderr }
@@ -359,6 +375,7 @@ class Executor {
     if (kind === 'dispositions' && this.opts.dispositionLines) return { lines: this.opts.dispositionLines, count: `${this.opts.dispositionLines.length} of ${this.opts.dispositionLines.length} disposed` }
     if (kind === 'review-outcome') return { verdict: 'pass-with-observations', blocking: [], observations: ['o1'], fixObservations: [] }
     if (kind === 'dispositions') return { lines: ['o1: accepted: noted'], count: '1 of 1 disposed' }
+    if (kind === 'observation-fix') return (this.opts.observationFixes && this.opts.observationFixes.length) ? this.opts.observationFixes.shift() : { beyondFinding: false }
     if (kind === 'project-step') return { step: (inputs.step && (inputs.step.step || inputs.step)) || 'live-acceptance', outcome: 'done' }
     return {}
   }
@@ -432,7 +449,7 @@ test('declared constants: contract names, executor kinds and decide kinds are th
   assert.equal(STEP_CONTRACT, 'run-wave/step-v1')
   assert.equal(EXECUTOR_CONTRACT, 'run-wave/executor-v1')
   assert.deepEqual([...EXECUTOR_KINDS].sort(), ['background-agent', 'repl', 'user-session'])
-  assert.deepEqual([...DECIDE_KINDS].sort(), ['closure-lines', 'dispositions', 'late-carry-ins', 'project-step', 'red-proof', 'review-outcome', 'route-unowned', 'scopes', 'snapshot-by-hand', 'workflow-status'])
+  assert.deepEqual([...DECIDE_KINDS].sort(), ['closure-lines', 'dispositions', 'late-carry-ins', 'observation-fix', 'project-step', 'red-proof', 'review-outcome', 'route-unowned', 'scopes', 'snapshot-by-hand', 'workflow-status'])
   assert.deepEqual(Object.keys(DECIDE_SCHEMAS).sort(), [...DECIDE_KINDS].sort())
 })
 
@@ -682,6 +699,7 @@ const DECIDE_SETUPS = {
   'route-unowned': { opts: { sweepA: [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }] }, bad: { routes: [] } },
   'review-outcome': { opts: { reviewItems: ['aaaaaaaa'] }, bad: { verdict: 'maybe', blocking: [], observations: [], fixObservations: [] } },
   dispositions: { opts: { reviewItems: ['aaaaaaaa'] }, bad: { lines: ['o1: accepted: noted'], count: '2 of 2 disposed' } },
+  'observation-fix': { opts: { reviewItems: ['aaaaaaaa'], headRepo: true, reviewOutcomes: [{ verdict: 'pass-with-observations', blocking: [], observations: ['O1'], fixSeat: 'implementer', fixObservations: ['O1'] }], dispositionLines: ['O1: fixed abc1234'] }, bad: { beyondFinding: 'yes' } },
 }
 
 for (const [kind, setup] of Object.entries(DECIDE_SETUPS)) {
@@ -1237,6 +1255,8 @@ test('O12 (project-step): a bad project-step output (broken outcome enum) is re-
 
 // =============================================================================================
 // Item 4d338a11: the post-run follow-ups of the 003298a6 review. AC<n> labels are the item's task-scope.
+// NOT blind: this section was written by that item's implementer and implementer-a1 with the production
+// source open (commits ec4a59843, ab9a7353e, 596bd659e). Other sections claim nothing beyond their own banner.
 // =============================================================================================
 
 const PARENT = 'cccccccc-9999-4999-8999-999999999999'
@@ -1384,7 +1404,7 @@ test('AC5: a ruling-needed Fail with no planner stage reports a decision and wai
   assert.notEqual(ex.readState().postRun.items.aaaaaaaa.status, 'stopped')
   const stop = runToDone(opts('stop'))
   assert.equal(dispatches(stop, 'implementer-a1').length, 0)
-  assert.equal(ex.readState().phase, 'closed')
+  assert.equal(stop.readState().phase, 'closed')
   assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /stopped by ruling/)
 })
 
@@ -1407,8 +1427,10 @@ test('AC6: an amendment route reports and waits [routed, stop] before the first 
   assert.equal(waitsOf(missing, /routes-wait\.json$/).length, 1, 'a follow-up that does not exist waits')
 })
 
-test('AC7: tokens/ is gone after done and stays after a refused close', () => {
+test('AC7: tokens/ is gone after done', () => {
   const ex = runToDone({ reviewItems: ['aaaaaaaa'] })
+  const tokensDir = norm(join(ex.runDir, 'tokens')) + '/'
+  assert.ok(ex.tokenOuts.some((t) => norm(t.path).startsWith(tokensDir)), 'a token file was written under tokens/ first')
   assert.equal(existsSync(join(ex.runDir, 'tokens')), false)
   assert.equal(ex.readState().phase, 'closed')
 })
@@ -1509,7 +1531,9 @@ test('AC12 and AC13: the feature reviewer takes model and effort from the parent
 })
 
 test('AC14: run_closed ends in a closed report and done with no second close; forbidden then abandon ends in done with a decision report, the phase unchanged and tokens/ kept', () => {
-  const closedElsewhere = runToDone({ fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('run_closed') : undefined) })
+  const closedElsewhere = runToDone({ reviewItems: ['aaaaaaaa'], fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('run_closed') : undefined) })
+  const closedTokens = norm(join(closedElsewhere.runDir, 'tokens')) + '/'
+  assert.ok(closedElsewhere.tokenOuts.some((t) => norm(t.path).startsWith(closedTokens)), 'a token file was written under tokens/ first')
   assert.equal(closedElsewhere.readState().phase, 'closed')
   assert.equal(closedElsewhere.all.filter((a) => hasOp(a, 'runs_write', 'close')).length, 1)
   assert.match(closedText(closedElsewhere), /needs: run 8f14e45f was closed elsewhere/)
@@ -1675,4 +1699,398 @@ test('O1b: two hit items (aaaaaaaa docs/a.md, bbbbbbbb docs/b.md) whose files ro
   assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
   assert.equal(waitsOf(ex, /routes-wait/).length, 0, 'no routes wait')
   assert.equal(ex.reports.some((r) => r.event === 'decision' && /routes:/.test(r.text)), false, 'no routes decision report')
+})
+
+// =============================================================================================
+// Item c6d76e29: an observation fix seats the seat the triage names, and a fix that goes beyond
+// the finding gets a re-review. Scenario ids OF-S1..OF-S9 are the item's frozen `test-plan` S1-S9
+// (prefixed here because S1-S17 name an earlier item's scenarios in this file; S10 is in
+// observation-triage-docs.test.mjs, S11 is the second half of OF-S2). Oracles: rule
+// orchestration-discipline point 3 (R), the method text of review-outcome.md at 793acd257^ (H) and the
+// item's task-scope acceptance criteria (T). BLIND test author: no implementation source was opened.
+// =============================================================================================
+
+const OBS = (seat, ids = ['O1']) => ({ verdict: 'pass-with-observations', blocking: [], observations: ids, ...(seat ? { fixSeat: seat } : {}), fixObservations: ids })
+const PASS_NONE = () => ({ verdict: 'pass', blocking: [], observations: [], fixObservations: [] })
+const FAIL_MECH = (seat = 'implementer') => ({ verdict: 'fail', blocking: ['B1'], observations: [], class: 'mechanical', fixSeat: seat, fixObservations: [] })
+const obsOpts = (extra = {}) => ({ reviewItems: ['aaaaaaaa'], headRepo: true, dispositionLines: ['O1: fixed abc1234'], ...extra })
+const promptLines = (a, needle) => a.agent.prompt.split(String.fromCharCode(10)).filter((l) => l.includes(needle))
+const assignsOf = (ex, seat) => ex.all.filter((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.op === 'assign' && o.seat === seat && String(o.itemId).startsWith('aaaaaaaa')))
+const stoppedText = (ex) => JSON.stringify([ex.reports, ex.doneAction])
+
+test('OF-S1 (AC1): an observation fix with fixSeat test-author seats test-author-a1 after a test-author assign, names the observation, and seats no implementer-a1', () => {
+  const ex = runToDone(obsOpts({ testAuthorStage: true, reviewOutcomes: [OBS('test-author')] }))
+  const fix = dispatches(ex, 'test-author-a1:aaaaaaaa')
+  assert.equal(fix.length, 1)
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 0)
+  const outcomeAt = ex.all.indexOf(decidesOf(ex, 'review-outcome')[0])
+  const assign = assignsOf(ex, 'test-author').find((a) => ex.all.indexOf(a) > outcomeAt)
+  assert.ok(assign, 'a test-author assign follows the verdict')
+  assert.ok(ex.all.indexOf(assign) < ex.all.indexOf(fix[0]), 'the assign precedes the dispatch')
+  assert.ok(fix[0].agent.prompt.includes('O1'), 'the prompt names the observation')
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('OF-S2 (AC2, S11): no fixSeat seats implementer-a1 even when a test-author stage exists; an empty fixObservations seats no fix seat and asks no observation-fix', () => {
+  const ex = runToDone(obsOpts({ testAuthorStage: true, reviewOutcomes: [OBS(undefined)] }))
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 0)
+  const none = runToDone(obsOpts({ testAuthorStage: true, reviewOutcomes: [{ verdict: 'pass-with-observations', blocking: [], observations: ['O1'], fixSeat: 'test-author', fixObservations: [] }], dispositionLines: ['O1: accepted: noted'] }))
+  assert.equal(dispatches(none, 'implementer-a1').length + dispatches(none, 'test-author-a1').length, 0, 'no fix seat for an empty fixObservations')
+  assert.equal(decidesOf(none, 'observation-fix').length, 0)
+})
+
+test('OF-S3 (AC3): fixSeat test-author on an item without a test-author stage seats nothing and stops the item with the named reason', () => {
+  const ex = runToDone(obsOpts({ reviewOutcomes: [OBS('test-author')] }))
+  assert.equal(dispatches(ex, 'test-author-a1').length + dispatches(ex, 'implementer-a1').length, 0)
+  assert.equal(decidesOf(ex, 'observation-fix').length, 0)
+  assert.ok(stoppedText(ex).includes('fix seat test-author is not a stage of aaaaaaaa'), stoppedText(ex))
+})
+
+test('OF-S4 (AC4, AC5): after the fix seat answers, one observation-fix decide carries the findings, a base and the worktree; false seats no reviewer and the dispositions carry the fixed id', () => {
+  const ex = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer')], observationFixes: [{ beyondFinding: false }] }))
+  const asks = decidesOf(ex, 'observation-fix')
+  assert.equal(asks.length, 1)
+  assert.ok(norm(asks[0].method).endsWith('/methods/observation-fix.md'))
+  const fix = dispatches(ex, 'implementer-a1:aaaaaaaa')
+  assert.equal(fix.length, 1)
+  assert.ok(ex.all.indexOf(fix[0]) < ex.all.indexOf(asks[0]), 'the decide follows the fix dispatch')
+  assert.deepEqual(asks[0].inputs.findings, ['O1'])
+  assert.ok(String(asks[0].inputs.base).startsWith(ex.heads[0].slice(0, 8)), 'base is the HEAD the reviewer judged: ' + asks[0].inputs.base)
+  assert.equal(asks[0].inputs.short, 'aaaaaaaa')
+  assert.equal(asks[0].inputs.cycle, 1)
+  assert.equal(norm(asks[0].inputs.worktree), norm(ex.repo))
+  assert.equal(dispatches(ex, 'reviewer-a1').length, 0)
+  assert.equal(decidesOf(ex, 'review-outcome').length, 1)
+  const disp = decidesOf(ex, 'dispositions')
+  assert.equal(disp.length, 1)
+  assert.ok(JSON.stringify(disp[0].inputs.fixed).includes('O1'), JSON.stringify(disp[0].inputs))
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('OF-S5 (AC6): beyondFinding true seats reviewer-a1 with exactly one RE-REVIEW line naming the previous reviewer HEAD and the fixed observations, then a second review-outcome', () => {
+  const ex = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer'), PASS_NONE()], observationFixes: [{ beyondFinding: true, reason: 'changes an output' }] }))
+  const fix = dispatches(ex, 'implementer-a1:aaaaaaaa')
+  const re = dispatches(ex, 'reviewer-a1:aaaaaaaa')
+  assert.equal(fix.length, 1)
+  assert.equal(re.length, 1)
+  const [first, second] = decidesOf(ex, 'review-outcome')
+  const ask = decidesOf(ex, 'observation-fix')
+  assert.equal(ask.length, 1)
+  assert.ok(second, 'a second review-outcome')
+  const at = (a) => ex.all.indexOf(a)
+  assert.ok(at(first) < at(fix[0]) && at(fix[0]) < at(ask[0]) && at(ask[0]) < at(re[0]) && at(re[0]) < at(second), 'verdict, fix, judgement, re-review, second verdict')
+  const lines = promptLines(re[0], 'RE-REVIEW')
+  assert.equal(lines.length, 1)
+  assert.ok(lines[0].includes('RE-REVIEW A1'), lines[0])
+  assert.ok(lines[0].includes(ex.heads[0].slice(0, 8)), lines[0])
+  assert.ok(!lines[0].includes(ex.heads[1].slice(0, 8)), 'never the HEAD after the fix: ' + lines[0])
+  assert.ok(lines[0].includes('fixed observations'), lines[0])
+  assert.ok(lines[0].includes('O1'), lines[0])
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('OF-S6 (AC7): after a re-review Pass with a new observation the dispositions findings carry the ids of both cycles and fixed keeps the earlier-cycle id', () => {
+  const ex = runToDone(obsOpts({
+    reviewOutcomes: [OBS('implementer'), { verdict: 'pass-with-observations', blocking: [], observations: ['O2'], fixObservations: [] }],
+    observationFixes: [{ beyondFinding: true }], dispositionLines: ['O1: fixed abc1234', 'O2: accepted: noted'],
+  }))
+  const disp = decidesOf(ex, 'dispositions')
+  assert.equal(disp.length, 1)
+  const findings = JSON.stringify(disp[0].inputs.findings)
+  assert.ok(findings.includes('O1') && findings.includes('O2'), findings)
+  assert.ok(JSON.stringify(disp[0].inputs.fixed).includes('O1'), JSON.stringify(disp[0].inputs))
+  assert.equal(disp[0].reason, undefined, 'the complete register is accepted at the first ask')
+})
+
+test('OF-S7 (AC7): a mechanical Fail after an observation re-review runs implementer-a2 then reviewer-a2 whose RE-REVIEW A2 line names B1 and not the fixed observations', () => {
+  const ex = runToDone(obsOpts({
+    reviewOutcomes: [OBS('implementer'), FAIL_MECH(), PASS_NONE()], observationFixes: [{ beyondFinding: true }], dispositionLines: ['O1: fixed abc1234', 'B1: fixed abc1234'],
+  }))
+  const fix2 = dispatches(ex, 'implementer-a2:aaaaaaaa')
+  const re2 = dispatches(ex, 'reviewer-a2:aaaaaaaa')
+  assert.equal(fix2.length, 1)
+  assert.equal(re2.length, 1)
+  assert.ok(ex.all.indexOf(fix2[0]) < ex.all.indexOf(re2[0]))
+  const lines = promptLines(re2[0], 'RE-REVIEW')
+  assert.equal(lines.length, 1)
+  assert.ok(lines[0].includes('RE-REVIEW A2'), lines[0])
+  assert.ok(lines[0].includes('B1'), lines[0])
+  assert.ok(!lines[0].includes('fixed observations'), lines[0])
+  assert.equal(decidesOf(ex, 'observation-fix').length, 1, 'a Fail fix is not judged for beyondFinding')
+})
+
+test('OF-S8 (AC8): a bad observation-fix answer is re-asked once with a reason and then accepted; a second bad one stops the item with no reviewer', () => {
+  const once = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer')], badDecide: { 'observation-fix': { beyondFinding: 'yes' }, times: 1 } }))
+  const asks = decidesOf(once, 'observation-fix')
+  assert.equal(asks.length, 2)
+  assert.equal(asks[0].reason, undefined)
+  assert.equal(typeof asks[1].reason, 'string')
+  assert.ok(asks[1].reason.length > 0)
+  assert.equal(decidesOf(once, 'dispositions').length, 1, 'the good second answer proceeds')
+  const twice = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer')], badDecide: { 'observation-fix': { beyondFinding: 'yes' }, times: 2 } }))
+  assert.equal(decidesOf(twice, 'observation-fix').length, 2, 'never a third ask')
+  assert.equal(dispatches(twice, 'reviewer-a1').length, 0)
+  assert.ok(stoppedText(twice).includes('observation-fix judgement invalid twice'), stoppedText(twice))
+})
+
+test('OF-S9 (AC9): observation-fix is a decide kind whose schema requires beyondFinding and types it boolean', () => {
+  assert.ok(DECIDE_KINDS.includes('observation-fix'))
+  assert.deepEqual(DECIDE_SCHEMAS['observation-fix'].required, ['beyondFinding'])
+  assert.equal(DECIDE_SCHEMAS['observation-fix'].properties.beyondFinding.type, 'boolean')
+})
+
+test('OF probe: a second observation cycle seats implementer-a2 and asks a second observation-fix', () => {
+  const ex = runToDone(obsOpts({
+    reviewOutcomes: [OBS('implementer'), OBS('implementer', ['O2']), PASS_NONE()],
+    observationFixes: [{ beyondFinding: true }, { beyondFinding: false }], dispositionLines: ['O1: fixed abc1234', 'O2: fixed abc1234'],
+  }))
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'implementer-a2:aaaaaaaa').length, 1)
+  assert.equal(decidesOf(ex, 'observation-fix').length, 2)
+  assert.equal(dispatches(ex, 'reviewer-a2').length, 0, 'the second judgement was false')
+})
+
+test('OF probe: fixSeat test-author on a mechanical Fail still seats test-author-a1 then reviewer-a1 and asks no observation-fix', () => {
+  const ex = runToDone(obsOpts({ testAuthorStage: true, reviewOutcomes: [FAIL_MECH('test-author'), PASS_NONE()], dispositionLines: ['B1: fixed abc1234'] }))
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'reviewer-a1:aaaaaaaa').length, 1)
+  assert.equal(decidesOf(ex, 'observation-fix').length, 0)
+})
+
+test('OF probe: re-entering step with no --result after the observation-fix ask re-emits that ask under the same id and seats no reviewer-a1', () => {
+  const ex = new Executor(obsOpts({ reviewOutcomes: [OBS('implementer'), PASS_NONE()], observationFixes: [{ beyondFinding: true }] }))
+  const res = ex.run({ until: (batch, e) => batch.some((a) => a.kind === 'decide' && e.kindOf(a) === 'observation-fix') })
+  assert.equal(res.code, 0, res.stderr)
+  const ask = res.out.actions.find((a) => a.kind === 'decide' && ex.kindOf(a) === 'observation-fix')
+  const again = ex.step()
+  assert.equal(again.code, 0, again.stderr)
+  const asks = again.out.actions.filter((a) => a.kind === 'decide' && ex.kindOf(a) === 'observation-fix')
+  assert.equal(asks.length, 1)
+  assert.equal(asks[0].id, ask.id)
+  assert.equal(again.out.actions.filter((a) => a.kind === 'dispatch' && String(a.agent.description).startsWith('reviewer-a1')).length, 0)
+})
+
+// =============================================================================================
+// Item e3ee784c: the follow-ups of the 4d338a11 review. Scenario ids FU-S4..FU-S12 are the item's frozen
+// `test-plan` S4-S12 (prefixed because S1-S17 name an earlier item's scenarios in this file; S1-S3 are the
+// edits to the AC5, AC7 and AC14 tests above). Oracles: the item's task-scope (Build, Fixtures, D1),
+// 4d338a11's task-scope items 4, 6, 9 and 12, and methods/review-outcome.md. BLIND test author: no
+// implementation source was opened by any tool.
+// =============================================================================================
+
+const FU_SWEEP = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }]
+const FU_ID = 'dddddddd-4444-4444-8444-444444444444'
+const followFault = (answer) => (a) => (isTool(a, 'items_read') && (a.args || {}).select === 'get' && String((a.args || {}).itemId).startsWith('dddddddd') ? answer(a) : undefined)
+const routesLines = (ex) => decisionTexts(ex).flatMap((t) => t.split('\n')).filter((l) => l.startsWith('routes:'))
+const followOpts = (owner, answer, extra = {}) => ({ reviewItems: ['aaaaaaaa'], sweepA: FU_SWEEP, routeOwner: owner, fault: followFault(answer), ...extra })
+
+test('FU-S4: a follow-up route whose item answers not_found is listed with the owner "follow-up:<id8> not found", waits [routed, stop] once, and stop ends the item', () => {
+  const ex = runToDone(followOpts('follow-up:dddddddd', () => errorAnswer('not_found')))
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('routes: docs/a.md -> follow-up:dddddddd not found'), lines[0])
+  const waits = waitsOf(ex, /routes-wait\.json$/)
+  assert.equal(waits.length, 1)
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  const stop = runToDone(followOpts('follow-up:dddddddd', () => errorAnswer('not_found'), { waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) ? 'stop' : undefined) }))
+  assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /route-unowned stopped by ruling/)
+  let asked = 0
+  const again = runToDone(followOpts('follow-up:dddddddd', () => errorAnswer('not_found'), { waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) && asked++ < 1 ? 'dunno' : undefined) }))
+  assert.equal(waitsOf(again, /routes-wait\.r1\.json$/).length, 1, 'a word outside accept is asked again as .r1')
+})
+
+test('FU-S5: a follow-up route whose item read answers forbidden is listed as "follow-up:<id8> error forbidden" and waits once', () => {
+  const ex = runToDone(followOpts('follow-up:dddddddd', () => errorAnswer('forbidden')))
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('docs/a.md -> follow-up:dddddddd error forbidden'), lines[0])
+  assert.ok(!lines[0].includes('not found'), lines[0])
+  assert.equal(waitsOf(ex, /routes-wait\.json$/).length, 1)
+})
+
+test('FU-S6: an unavailable answer on every read is listed as "error unavailable" and waits once; one unavailable then an ok answer waits for nothing and lists no routes line', () => {
+  const shed = () => errorAnswer('unavailable', { kind: 'shedding', retryAfterMs: 5, detail: { retryAfterMs: 5 } })
+  const always = runToDone(followOpts('follow-up:dddddddd', shed))
+  const lines = routesLines(always)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('docs/a.md -> follow-up:dddddddd error unavailable'), lines[0])
+  assert.equal(waitsOf(always, /routes-wait\.json$/).length, 1)
+  let seen = 0
+  const once = runToDone(followOpts('follow-up:dddddddd', () => (++seen === 1 ? shed() : undefined)))
+  assert.ok(seen >= 2, 'the read was repeated after the unavailable answer: ' + seen)
+  assert.equal(waitsOf(once, /routes-wait/).length, 0)
+  assert.equal(routesLines(once).length, 0)
+})
+
+test('FU-S7: the follow-up id is cut to 8 characters in the route owner', () => {
+  const ex = runToDone(followOpts(`follow-up:${FU_ID}`, () => errorAnswer('not_found')))
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('docs/a.md -> follow-up:dddddddd not found'), lines[0])
+  assert.ok(!lines[0].includes('4444'), lines[0])
+})
+
+test('FU-S8: a route to an existing follow-up item is not listed beside an amendment route that waits', () => {
+  const sweep = [{ kind: 'docs', grep: 'g', hits: 2, disposed: 2, unowned: ['docs/a.md', 'docs/b.md'] }]
+  const ex = runToDone({
+    reviewItems: ['aaaaaaaa'], sweepA: sweep,
+    routes: [{ file: 'docs/a.md', owner: 'amendment:cccccccc' }, { file: 'docs/b.md', owner: `follow-up:${B}` }],
+  })
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('docs/a.md'), lines[0])
+  assert.ok(!lines[0].includes('docs/b.md'), lines[0])
+  assert.equal(waitsOf(ex, /routes-wait\.json$/).length, 1)
+})
+
+test('FU-S9: the run provenance carries the session meters summed from the session transcript of the home folder over the run window', () => {
+  const home = mkdtempSync(join(tmpdir(), 'run-step-home-'))
+  const proj = join(home, '.claude', 'projects', 'p')
+  mkdirSync(join(proj, 's1', 'subagents'), { recursive: true })
+  writeFileSync(join(proj, 's1', 'subagents', 'agent-x.meta.json'), JSON.stringify({ description: 'implementer:aaaaaaaa' }))
+  writeFileSync(join(proj, 's1', 'subagents', 'agent-x.jsonl'), '')
+  const line = (id, timestamp, i, cc, cr, o) => JSON.stringify({ type: 'assistant', timestamp, message: { id, usage: { input_tokens: i, cache_creation_input_tokens: cc, cache_read_input_tokens: cr, output_tokens: o } } })
+  writeFileSync(join(proj, 's1.jsonl'), [
+    line('m0', '2026-09-28T11:00:00Z', 1, 1, 1, 1),
+    line('m1', '2026-09-28T12:05:00Z', 10, 20, 30, 40),
+    line('m2', '2026-09-28T12:06:00Z', 1, 2, 3, 4),
+  ].join('\n') + '\n')
+  const ex = runToDone({ home })
+  const prov = JSON.parse(readFileSync(join(ex.runDir, 'provenance.json'), 'utf8'))
+  assert.equal(prov.layerMeters, `layer-meters=session:11/22/33/44 run=${ex.bound.args.runId} session-window=run`)
+})
+
+test('FU-S10: a feature reviewer whose parent schema names an agent override is dispatched under that subagent_type with no agent key', () => {
+  const ex = runToDone({
+    mutatePlan: withParent,
+    fault: parentFault({ feature: true, dispatchBySeat: { review: { reviewer: { agent: 'custom:feature-reviewer', model: 'opus', effort: 'high' } } } }),
+  })
+  const d = mergeFlow(ex).find((a) => a.kind === 'dispatch' && a.agent.description === `reviewer:${P8}`)
+  assert.ok(d, 'the feature reviewer is dispatched')
+  assert.equal(d.agent.subagent_type, 'custom:feature-reviewer')
+  assert.equal('agent' in d.agent, false)
+})
+
+test('FU-S11: under onFail stop a ruling of "mechanical test-author" seats test-author-a1 and neither implementer-a1 nor planner-a1', () => {
+  const onFailStop = (b) => { b.meta.review = { ...(b.meta.review || {}), onFail: 'stop' } }
+  const ex = runToDone(fixCycleOpts({
+    testAuthorStage: true, mutatePlan: onFailStop,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed' }, PASS_O2()],
+    waitText: (a) => (/\/aaaaaaaa\/ruling-0(\.r\d+)?\.json$/.test(norm(a.saveAs)) ? 'mechanical test-author' : undefined),
+  }))
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'implementer-a1').length, 0)
+  assert.equal(dispatches(ex, 'planner-a1').length, 0)
+})
+
+test('FU-S12: a mechanical Fail whose fixSeat is test-author seats test-author-a1 and no implementer-a1', () => {
+  const ex = runToDone(fixCycleOpts({ testAuthorStage: true, reviewOutcomes: [{ ...FAIL_B1(), fixSeat: 'test-author' }, PASS_O2()] }))
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'implementer-a1').length, 0)
+})
+
+// =============================================================================================
+// Item c48dcbbb: a route target that step's own fix seat stops falls back to the routes wait (scenarios S1-S4, S9
+// of its frozen `test-plan`). Oracles: its task-scope D1, AC1, AC2, AC5, AC6 and the test-plan literals, never the
+// code's output. BLIND test author: no implementation source was opened by any tool.
+// Setup: items aaaaaaaa and bbbbbbbb are in review; the hit is bbbbbbbb's docs/b.md routed to amendment:aaaaaaaa.
+// =============================================================================================
+
+const STOP_SWEEP_B = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/b.md'] }]
+const isAssignOf = (a, seatRe, short) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.op === 'assign' && seatRe.test(String(o.seat)) && String(o.itemId).startsWith(short))
+// The first assign of a fix seat (planner or implementer) on aaaaaaaa that is sent once `after(ex)` holds answers an element error.
+function stopFault(seatRe, after, code = 'forbidden') {
+  let fired = false
+  return (a, ex) => {
+    if (fired || !isAssignOf(a, seatRe, 'aaaaaaaa') || !after(ex)) return undefined
+    fired = true
+    return partialFailure(code)
+  }
+}
+const routeWritten = (ex) => ex.all.some(isCarryRouteWrite)
+const plannerDispatched = (ex) => dispatches(ex, 'planner-a1:aaaaaaaa').length > 0
+const stopOpts = (fault, extra = {}) => ({
+  reviewItems: ['aaaaaaaa', 'bbbbbbbb'], headRepo: true, sweepB: STOP_SWEEP_B,
+  routes: [{ file: 'docs/b.md', owner: 'amendment:aaaaaaaa' }], fault, ...extra,
+})
+const stateItem = (ex, short) => JSON.stringify(ex.readState().postRun.items[short])
+const reviewerAssignsOf = (ex, short) => ex.all.filter((a) => isAssignOf(a, /^reviewer/, short))
+const stoppedRoutesLines = (ex) => routesLines(ex).filter((l) => l.includes('docs/b.md -> amendment:aaaaaaaa stopped'))
+
+test('S1 (AC1): the planner-a1 assign on the route target answers an element error: one routes report names "amendment:aaaaaaaa stopped", one [routed, stop] wait precedes the first reviewer assign, nothing more goes to aaaaaaaa, and its stop reason stays `assign forbidden`', () => {
+  const ex = runToDone(stopOpts(stopFault(/^planner/, routeWritten)))
+  assert.equal(ex.all.filter((a) => isAssignOf(a, /^planner/, 'aaaaaaaa')).length >= 1, true, 'fixture condition: the planner assign on aaaaaaaa was sent (so the fault was reachable)')
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.equal(stoppedRoutesLines(ex).length, 1, lines.join('|'))
+  const waits = waitsOf(ex, /\/routes-wait\.json$/)
+  assert.equal(waits.length, 1, 'one routes wait')
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  const reviewer = firstReviewerAssign(ex)
+  assert.ok(reviewer >= 0, 'bbbbbbbb reaches review after routed')
+  assert.ok(ex.all.indexOf(waits[0]) < reviewer, 'the wait precedes the first reviewer assign')
+  assert.equal(dispatches(ex, 'planner-a1:aaaaaaaa').length, 0, 'no planner-a1 dispatch')
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 0, 'no implementer-a1 dispatch')
+  assert.match(stateItem(ex, 'aaaaaaaa'), /assign forbidden/)
+})
+
+test('S2 (AC1): the implementer-a1 assign answers an element error after planner-a1 ran: the same routes line and one wait, planner-a1 dispatched once, no implementer-a1 dispatch', () => {
+  const ex = runToDone(stopOpts(stopFault(/^implementer/, plannerDispatched)))
+  assert.equal(stoppedRoutesLines(ex).length, 1, routesLines(ex).join('|'))
+  assert.equal(routesLines(ex).length, 1)
+  const waits = waitsOf(ex, /\/routes-wait\.json$/)
+  assert.equal(waits.length, 1, 'one routes wait')
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  const reviewer = firstReviewerAssign(ex)
+  assert.ok(reviewer >= 0 && ex.all.indexOf(waits[0]) < reviewer, 'the wait precedes the first reviewer assign')
+  assert.equal(dispatches(ex, 'planner-a1:aaaaaaaa').length, 1, 'planner-a1 ran once')
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 0, 'no implementer-a1 dispatch')
+  assert.match(stateItem(ex, 'aaaaaaaa'), /assign forbidden/)
+})
+
+test('S3 (AC2): answering stop stops bbbbbbbb with `route-unowned stopped by ruling` and leaves aaaaaaaa on `assign forbidden`; answering routed gives bbbbbbbb its reviewer assign', () => {
+  const isRoutesWait = (a) => /routes-wait\.json$/.test(norm(a.saveAs))
+  const stop = runToDone(stopOpts(stopFault(/^planner/, routeWritten), { waitText: (a) => (isRoutesWait(a) ? 'stop' : undefined) }))
+  assert.match(stateItem(stop, 'bbbbbbbb'), /route-unowned stopped by ruling/)
+  assert.match(stateItem(stop, 'aaaaaaaa'), /assign forbidden/)
+  assert.equal(stateItem(stop, 'aaaaaaaa').includes('route-unowned stopped by ruling'), false, 'the target keeps its first stop reason')
+  assert.equal(reviewerAssignsOf(stop, 'bbbbbbbb').length, 0, 'a stopped hit item gets no reviewer')
+  const routed = runToDone(stopOpts(stopFault(/^planner/, routeWritten), { waitText: (a) => (isRoutesWait(a) ? 'routed' : undefined) }))
+  assert.ok(reviewerAssignsOf(routed, 'bbbbbbbb').length >= 1, 'routed moves bbbbbbbb on to its reviewer')
+  assert.equal(stateItem(routed, 'bbbbbbbb').includes('route-unowned stopped by ruling'), false)
+  assert.match(stateItem(routed, 'aaaaaaaa'), /assign forbidden/)
+})
+
+test('S4 (AC2): across every step entry the faulted assign and the routes decision report are each sent once; control: with no fault the same routes produce no routes wait', () => {
+  const ex = runToDone(stopOpts(stopFault(/^planner/, routeWritten)))
+  assert.equal(ex.all.filter((a) => isAssignOf(a, /^planner/, 'aaaaaaaa') && a.kind === 'call').length, 1, 'the faulted assign is sent once')
+  assert.equal(ex.reports.filter((r) => r.event === 'decision' && /routes:/.test(r.text)).length, 1, 'one routes decision report')
+  assert.equal(waitsOf(ex, /routes-wait/).length, 1, 'one routes wait')
+  const control = runToDone(stopOpts(undefined))
+  assert.equal(waitsOf(control, /routes-wait/).length, 0, 'control: no routes wait without a stop')
+  assert.equal(dispatches(control, 'planner-a1:aaaaaaaa').length, 1, 'control: the target gets its planner-a1')
+})
+
+// ---- S9 (AC5, AC6): the process text, read from the document files ---------------------------------------------
+
+const RUN_WAVE_REFS = join(PLUGIN_ROOT, 'skills', 'run-wave', 'references')
+const sectionOf = (text, startRe, endRe) => {
+  const from = text.search(startRe)
+  assert.ok(from >= 0, `section start ${startRe}`)
+  const rest = text.slice(from + 1)
+  const to = rest.search(endRe)
+  return to < 0 ? text.slice(from) : text.slice(from, from + 1 + to)
+}
+
+test('S9 (AC5, AC6): post-run.md Step 5 lists the three wait marks, Step 7 says the `report` command prints no `friction:`, and route-unowned.md covers a stopped target', () => {
+  const post = readFileSync(join(RUN_WAVE_REFS, 'post-run.md'), 'utf8')
+  const step5 = sectionOf(post, /^## Step 5 /m, /^## Step 6 /m)
+  for (const mark of ['amendment:<T> stopped', 'not found', 'error <code>']) assert.ok(step5.includes(mark), `Step 5 names ${mark}`)
+  const step7 = sectionOf(post, /^## Step 7 /m, /^## Step 7a /m)
+  const sentences = step7.split(/(?<=[.!?])\s+/)
+  assert.ok(sentences.some((s) => s.includes('`report` command') && s.includes('`friction:`') && /\b(neither|no|not)\b/.test(s)), 'a Step 7 sentence says the `report` command prints no `friction:`')
+  assert.equal(/`report --event closed`[^.]*\bcarries\b[^.]*`friction:`/.test(step7), false, 'Step 7 no longer says the `report --event closed` block carries `friction:`')
+  const unowned = readFileSync(join(RUN_WAVE_REFS, 'methods', 'route-unowned.md'), 'utf8')
+  assert.ok(unowned.includes('stopped'), 'route-unowned.md names a stopped target')
 })

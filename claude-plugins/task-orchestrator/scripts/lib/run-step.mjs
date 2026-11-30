@@ -38,11 +38,22 @@
 //   verbatim) and provenance.json ({items:{<short>: line}, layerMeters?}); once the run is closed the
 //   tokens/ directory is removed (io.removeDir, after state.json is written).
 // - The closed report carries a friction: line (the run's friction), between close: and needs:.
+// - A decision report that asks for routes carries a routes: line before needs: (<file> -> <owner>), listing only
+//   the routes step could not apply and the unconfirmed follow-ups; a follow-up route reads
+//   follow-up:<id8> not found (the item does not exist) or follow-up:<id8> error <code> (it could not be read);
+//   both wait for routed or stop.
 // - Item 15ea3798: an `amendment:<T>` route is applied by step when T is in review with planner and implementer
 //   stages (actions of existing kinds: a notes_write of carry-in-route-<hit> notes, then planner-a<n> and
 //   implementer-a<n> reseats with cause carry-in); any other amendment route keeps the [routed, stop] wait.
-//   State gains postRun.routeApply {<T>: {n, keys, failed?}} and postRun.items[T].amendBase (the review
+//   State gains postRun.routeApply {<T>: {n, keys, failed?, stopped?}} and postRun.items[T].amendBase (the review
 //   cycles' amendment numbers are offset by it).
+// - Item c6d76e29: an observation fix is seated by outcome.fixSeat (default implementer); once its answer is saved a
+//   decide of kind observation-fix {beyondFinding, reason?} says whether the fix diff changes behaviour beyond the
+//   fixed observations; true re-reviews it (reviewer-a<n>, RE-REVIEW against fixed observations), false goes to
+//   dispositions. The dispositions' fixed ids accumulate across cycles.
+// - Item c48dcbbb: a target stopped while step applies its amendment route (a planner-a<n> or implementer-a<n>
+//   assign error) sets postRun.routeApply[T].stopped on every entry; its routes are not applied: they wait for
+//   routed or stop with the owner mark amendment:<T> stopped (T is the 8-hex short).
 
 import { resolve as resolvePath } from 'node:path'
 import {
@@ -66,6 +77,7 @@ export const EXECUTOR_KINDS = ['user-session', 'background-agent', 'repl']
 export const DECIDE_KINDS = [
   'red-proof', 'closure-lines', 'route-unowned', 'review-outcome', 'dispositions', 'project-step',
   'scopes', 'late-carry-ins', 'snapshot-by-hand', 'workflow-status',
+  'observation-fix',
 ]
 const REVIEW_NOTE_RULE = 'Review: pending - verdict in'
 const CHECKPOINT_NEEDS = 'reissue run token'
@@ -181,6 +193,9 @@ export const DECIDE_SCHEMAS = {
   },
   'workflow-status': {
     type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['running', 'gone'] } },
+  },
+  'observation-fix': {
+    type: 'object', required: ['beyondFinding'], properties: { beyondFinding: { type: 'boolean' }, reason: STR },
   },
 }
 
@@ -738,11 +753,17 @@ function applyAmendmentRoutes(ctx, routes, hits) {
     const it = ctx.item(item.short)
     if (it.amendBase === undefined) it.amendBase = ra.n
     if (!fixSeat(ctx, item, 'planner', ra.n, 'carry-in', undefined, ra.keys)) {
-      if (it.status === 'stopped') continue
+      if (it.status === 'stopped') {
+        ra.stopped = true
+        continue
+      }
       return false
     }
     if (!fixSeat(ctx, item, 'implementer', ra.n, 'carry-in', undefined, undefined)) {
-      if (it.status === 'stopped') continue
+      if (it.status === 'stopped') {
+        ra.stopped = true
+        continue
+      }
       return false
     }
   }
@@ -767,7 +788,8 @@ function stage5Entry(ctx) {
       ctx.pr.routes = []
     } else ctx.pr.routes = out.routes
   }
-  // An amendment route step cannot apply, or a follow-up item that does not exist, waits for a person.
+  // A person is asked for: an amendment route step cannot apply, one whose target stopped while step applied it,
+  // and a follow-up item that does not exist or cannot be read.
   const routes = ctx.pr.routes || []
   if (routes.length > 0) {
     const missing = []
@@ -777,19 +799,29 @@ function stage5Entry(ctx) {
       const safe = m[1].replace(/[^A-Za-z0-9-]/g, '_')
       const got = ctx.call(`route-${safe}`, runTokenCall(ctx, { tool: 'items_read', args: { select: 'get', itemId: m[1] } }))
       if (got === PENDING) return false
-      if (firstError(got)) missing.push(r)
+      const err = firstError(got)
+      if (err) {
+        const fid = m[1].replace(/-/g, '').toLowerCase().slice(0, 8)
+        const code = err.code
+        missing.push({ route: r, mark: code === 'not_found' ? `follow-up:${fid} not found` : `follow-up:${fid} error ${code || 'unknown'}` })
+      }
     }
     if (!ctx.pr.routeApply) ctx.pr.routeApply = planRouteApply(ctx, routes, hits)
     if (!applyAmendmentRoutes(ctx, routes, hits)) return false
     const applied = (r) => {
       const m = /^amendment:([0-9a-f]{8})$/.exec(r.owner)
       const ra = m && ctx.pr.routeApply[m[1]]
-      return Boolean(ra && !ra.failed)
+      return Boolean(ra && !ra.failed && !ra.stopped)
     }
-    const needed = routes.filter((r) => (r.owner.startsWith('amendment:') && !applied(r)) || missing.includes(r))
+    const markOf = (r) => {
+      const m = /^amendment:([0-9a-f]{8})$/.exec(r.owner)
+      const ra = m && ctx.pr.routeApply[m[1]]
+      return ra && ra.stopped ? `${r.owner} stopped` : r.owner
+    }
+    const needed = routes.filter((r) => (r.owner.startsWith('amendment:') && !applied(r)) || missing.some((x) => x.route === r))
     if (needed.length > 0) {
       ctx.report('report-routes', 'decision', reportText(ctx, 'decision', {
-        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: r.owner })),
+        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: (missing.find((x) => x.route === r) || {}).mark || markOf(r) })),
       }))
       const w = ctx.ask('routes-wait', ['routed', 'stop'])
       if (w === PENDING) return false
@@ -929,6 +961,9 @@ function reviewItem(ctx, item, reviewWave) {
   // Every register id of every cycle is disposed once; an id any cycle called blocking can only be fixed.
   const findings = []
   const blocking = []
+  // Observation ids fixed in any cycle, and the ones the previous cycle's fix sent to a re-review (null after a Fail).
+  const fixed = []
+  let reviewedFixed = null
   const addIds = (into, ids) => {
     for (const id of ids) if (!into.includes(id)) into.push(id)
   }
@@ -943,7 +978,8 @@ function reviewItem(ctx, item, reviewWave) {
       let prompt = reviewPrompt(ctx.core, ctx.doc, s, ctx.result, ctx.prior())
       if (k > 0) {
         const prev = (it.reviewedShas && it.reviewedShas[k - 1]) || ctx.plan.baseSha
-        prompt += `\nRE-REVIEW A${off + k}: judge only git diff ${prev}..HEAD of the owned files against blocking findings ${(it.blocking || []).join(', ')}.`
+        const target = reviewedFixed ? `fixed observations ${reviewedFixed.join(', ')}` : `blocking findings ${(it.blocking || []).join(', ')}`
+        prompt += `\nRE-REVIEW A${off + k}: judge only git diff ${prev}..HEAD of the owned files against ${target}.`
       }
       recordReviewedSha(ctx, item, k)
       reviewAns = ctx.dispatch(`${s}/review-${k}`, reviewerDispatch(ctx, item, label, prompt))
@@ -963,10 +999,22 @@ function reviewItem(ctx, item, reviewWave) {
     addIds(blocking, outcome.blocking)
     if (outcome.verdict !== 'fail') {
       if (outcome.fixObservations.length > 0) {
-        const done = fixSeat(ctx, item, 'implementer', off + k + 1, 'review', outcome.fixObservations)
+        const done = fixSeat(ctx, item, outcome.fixSeat || 'implementer', off + k + 1, 'review', outcome.fixObservations)
         if (!done) return it.status === 'stopped'
+        addIds(fixed, outcome.fixObservations)
+        const base = (it.reviewedShas && it.reviewedShas[k]) || ctx.plan.baseSha
+        const beyond = ctx.decide(`${s}/observation-fix-${k}`, 'observation-fix', { short: s, cycle: off + k + 1, findings: outcome.fixObservations, base, worktree: item.worktree })
+        if (beyond === PENDING) return false
+        if (beyond === BAD) {
+          ctx.stop(s, 'observation-fix judgement invalid twice')
+          return true
+        }
+        if (beyond.beyondFinding) {
+          reviewedFixed = outcome.fixObservations
+          continue
+        }
       }
-      const disp = ctx.decide(`${s}/dispositions`, 'dispositions', { short: s, findings, blocking, fixed: outcome.fixObservations })
+      const disp = ctx.decide(`${s}/dispositions`, 'dispositions', { short: s, findings, blocking, fixed })
       if (disp === PENDING) return false
       if (disp === BAD) {
         ctx.stop(s, 'dispositions judgement invalid twice')
@@ -988,6 +1036,7 @@ function reviewItem(ctx, item, reviewWave) {
       return true
     }
     it.blocking = outcome.blocking
+    reviewedFixed = null
     // The ruling replaces the judged class when onFail is stop: mechanical [implementer|test-author], ruling-needed or stop.
     let cls = outcome.class
     let fixBase = outcome.fixSeat || 'implementer'

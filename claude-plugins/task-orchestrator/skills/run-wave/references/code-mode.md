@@ -1237,21 +1237,23 @@ After a successful close the script deletes `<scratchpad>/run-wave/<runId>/token
 
 ## R12: post-run through step
 
-Runs post-run (`post-run.md`, Steps 0 to 7b, and `SKILL.md` Steps 7, 8, 8a and 8b) by calling the run helper's `step` subcommand and carrying out each batch it returns, one round per script (see "Rules every recipe follows"). `EXECUTOR` is the executor document of a Code Mode orchestrator: written once to `<scratchpad>/run-wave/<runId>/executor.json`, it has `reissue` false (a REPL has no director profile, so a lost run token ends the run's orchestration with a `decision` report) and `workflow` false (review runs by dispatched reviewers), and `coordinatorLabel` only when `COORDINATOR_LABEL` is set (the exact dispatch label; null exits 2). A retry sets `PRIOR_RESULT`, sent as `--prior-result` on each call. `ANSWERS` maps the id of an action the last round left open to its answer, a JSON value or `{fromFile: <path>}`: a `wait`'s notification or output file (a message `wait` takes `{"text": "<answer>"}`, its first word lowercased one of the `accept` words the stop names; any other answer comes back as a new `wait` with a `reason`), a `decide`'s judgement (the method file its `method` names says how to make it, and its `inputs` and `outputSchema` are in `<scratchpad>/run-wave/<runId>/step-batch.json`), or a finished dispatch's envelope. The script saves each answer at that action's `saveAs` before it calls `step`. `EVENT` stays null except on a closed run: `{event: "merged", sha: "<merged sha>"}` starts Step 7a and `{event: "closure"}` Step 7b.
+Runs post-run (`post-run.md`, Steps 0 to 7b, and `SKILL.md` Steps 7, 8, 8a and 8b) by calling the run helper's `step` subcommand and carrying out each batch it returns, one round per script (see "Rules every recipe follows"). `EXECUTOR` is the executor document of a Code Mode orchestrator: written on every run to `<scratchpad>/run-wave/<runId>/executor.json`, so a changed `REPORT_TO` or `COORDINATOR_LABEL` reaches `step`, it has `reissue` false (a REPL has no director profile, so a lost run token ends the run's orchestration with a `decision` report) and `workflow` false (review runs by dispatched reviewers), `reportTo` is `REPORT_TO`, or `user` when it is null (each report's text then comes back in `reports`), and `coordinatorLabel` only when `COORDINATOR_LABEL` is set (the exact dispatch label; null exits 2). A retry sets `PRIOR_RESULT`, sent as `--prior-result` on each call. `ANSWERS` maps the id of an action the last round left open to its answer, a JSON value or `{fromFile: <path>}`: a `wait`'s notification or output file (a message `wait` takes `{"text": "<answer>"}`, its first word lowercased one of the `accept` words the stop names; any other answer comes back as a new `wait` with a `reason`), a `decide`'s judgement (the method file its `method` names says how to make it, and its `inputs` and `outputSchema` are in `<scratchpad>/run-wave/<runId>/step-batch.json`), or a finished dispatch's answer in the form `post-run.md` "Carrying out a batch" gives (`agentId` from its notification). The script saves each answer at that action's `saveAs` before it calls `step`. `EVENT` stays null except on a closed run: `{event: "merged", sha: "<merged sha>"}` starts Step 7a and `{event: "closure"}` Step 7b.
 
-Each round calls `step` (the first call with no `--result`, later ones with the result file of the last batch) and carries out its actions: a `call` is sent as `tools[...]` with its `tokenFile` read by `readToken` as `seatToken`, and every `tokenOut` value is written by `writeToken` to its file and its field deleted before the answer is saved; a `git` runs its `argv`; a `report` goes to `to` with `SendMessage`; a `dispatch` starts the Agent in the background and saves nothing. Every answer is saved at its `saveAs`, errors too, and the script writes `[{id, ok, error?}]` for the batch. It repeats until a `decide`, a `wait` or `done` ends the batch, or a dispatch has been started. The return is only `{stop: {kind, id, decideKind?, method?, saveAs, for?, accept?, reason?}, pending: [dispatch ids], done}`: never an answer body, a prompt or a token. A `call` that names a director `profile` and a `workflow` action are not carried out here and return `{failed: true, code: "unsupported_action"}`. Run only Step 7's run report (items with reasons) by hand, as `post-run.md` says; `step` deletes the `refs/wip` snapshots of items not stopped and removes `tokens/` once the run is closed.
+Each round calls `step` (the first call with no `--result`, later ones with the result file of the last batch) and carries out its actions: a `call` is sent as `tools[...]` with its `tokenFile` read by `readToken` as `seatToken`, and every `tokenOut` value is written by `writeToken` to its file and its field deleted before the answer is saved; a `git` runs its `argv` and is answered `{status, stdout}`; a `report` goes to `to` with `SendMessage`, or, with `REPORT_TO` null, is not sent and its text is added to `reports`; a `dispatch` starts the Agent in the background and saves nothing. Every answer is saved at its `saveAs`, errors too, and the script writes `[{id, ok, error?}]` for the batch. It repeats until a `decide`, a `wait` or `done` ends the batch, or a dispatch has been started. The return is only `{stop: {kind, id, decideKind?, method?, saveAs, for?, accept?, reason?}, pending: [dispatch ids], done, reports?}`: never an answer body, a prompt or a token. A `call` that names a director `profile` and a `workflow` action are not carried out here and return `{failed: true, code: "unsupported_action"}`. Run only Step 7's run report (items with reasons) by hand, as `post-run.md` says; `step` deletes the `refs/wip` snapshots of items not stopped and removes `tokens/` once the run is closed.
 
 ```js
 async function r12() {
   const COORDINATOR_LABEL = null; // tier 2b: the exact label the director dispatched this orchestrator under (coordinator:<target-short>), else null
   const PRIOR_RESULT = null; // a retry: the retried run's result.json path, else null
-  const EXECUTOR = { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'main', skills: [] };
+  const EXECUTOR = { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: REPORT_TO || 'user', skills: [] };
   if (COORDINATOR_LABEL !== null) EXECUTOR.coordinatorLabel = COORDINATOR_LABEL;
   const ANSWERS = {}; // id of an open wait, decide or dispatch -> its answer: a JSON value, or {fromFile: path}
   const EVENT = null; // a closed run only: {event: 'merged', sha: '<merged sha>'} (Step 7a) or {event: 'closure'} (Step 7b)
   const exFile = RUN_DIR + '/executor.json';
   const batchFile = RUN_DIR + '/step-batch.json';
-  if (!(await file(exFile).exists())) await writeJson(exFile, EXECUTOR);
+  await writeJson(exFile, EXECUTOR);
+  const reports = []; // report texts for the user, when REPORT_TO is null
+  const withReports = (o) => (reports.length ? Object.assign(o, { reports }) : o);
   const dig = (obj, path) => {
     const parts = path.split('.');
     let o = obj;
@@ -1282,10 +1284,11 @@ async function r12() {
         await writeJson(a.saveAs, ans);
       } else if (a.kind === 'git') {
         const g = await sh('git ' + a.argv.map(q).join(' '));
-        await writeJson(a.saveAs, g.ref ? { ok: false, error: { code: 'refused', fix: g.ref.reason } } : { ok: g.code === 0, exitCode: g.code });
+        await writeJson(a.saveAs, g.ref ? { ok: false, error: { code: 'refused', fix: g.ref.reason } } : { status: g.code, stdout: g.out });
       } else if (a.kind === 'report') {
-        await SendMessage({ to: a.to, message: a.text });
-        await writeJson(a.saveAs, { ok: true, sent: true });
+        if (REPORT_TO) await SendMessage({ to: a.to, message: a.text });
+        else reports.push(a.text);
+        await writeJson(a.saveAs, { ok: true, sent: !!REPORT_TO });
       } else if (a.kind === 'dispatch') {
         await Agent(a.agent);
       } else {
@@ -1353,12 +1356,12 @@ async function r12() {
     }
     if (batch.some((a) => a.kind === 'done')) {
       await writeJson(batchFile, []);
-      return { done: true };
+      return withReports({ done: true });
     }
     const slim = batch.map((a) => (a.kind === 'decide' || a.kind === 'wait' ? a : { id: a.id, kind: a.kind, saveAs: a.saveAs }));
     await writeJson(batchFile, slim);
     const open = await unanswered(slim);
-    if (open.length) return view(open);
+    if (open.length) return withReports(view(open));
     resultsPath = await writeResults(slim);
   }
   return { failed: true, step: 'step', code: 'round_limit' };
