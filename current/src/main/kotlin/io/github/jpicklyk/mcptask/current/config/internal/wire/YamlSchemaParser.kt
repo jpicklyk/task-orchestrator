@@ -937,14 +937,20 @@ internal object YamlSchemaParser {
                 }
             }
             if (raw.isEmpty()) {
-                warnings.soft(fieldPath, "$subject has empty '$field' mapping (expected '${ConfigKeyCatalog.BINDING_LIST_ADD}: [..]'); ignoring")
+                warnings.soft(
+                    fieldPath,
+                    "$subject has empty '$field' mapping (expected '${ConfigKeyCatalog.BINDING_LIST_ADD}: [..]'); ignoring"
+                )
                 return null
             }
             if (!raw.containsKey(ConfigKeyCatalog.BINDING_LIST_ADD)) return null
             val addRaw = raw[ConfigKeyCatalog.BINDING_LIST_ADD]
             list = addRaw as? List<*>
             if (list == null) {
-                warnings.soft("$fieldPath/${ConfigKeyCatalog.BINDING_LIST_ADD}", "$subject has non-list '$field' add value '$addRaw'; ignoring")
+                warnings.soft(
+                    "$fieldPath/${ConfigKeyCatalog.BINDING_LIST_ADD}",
+                    "$subject has non-list '$field' add value '$addRaw'; ignoring"
+                )
                 return null
             }
             mode = BindingListMode.ADD
