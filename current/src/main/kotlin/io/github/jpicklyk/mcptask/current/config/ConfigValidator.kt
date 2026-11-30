@@ -7,6 +7,7 @@ import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.note.OwningSeat
+import io.github.jpicklyk.mcptask.current.model.schema.BindingListMode
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 
 /**
@@ -226,6 +227,14 @@ class ConfigValidator(
             notes: List<NoteSchemaEntry>,
         ): Boolean = OwningSeat.keysOf(seat.name, notes, listOf(seat)).isNotEmpty()
 
+        fun rawBindingList(raw: Any?): List<*>? = raw as? List<*> ?: (raw as? Map<*, *>)?.get("add") as? List<*>
+
+        fun bindingListPath(
+            seatPath: Array<String>,
+            field: String,
+            mode: BindingListMode
+        ): Array<String> = if (mode == BindingListMode.ADD) arrayOf(*seatPath, field, "add") else arrayOf(*seatPath, field)
+
         fun seatChecks(
             seats: List<SeatDefinition>,
             rawSeats: List<*>?,
@@ -236,14 +245,17 @@ class ConfigValidator(
                 val rawSeat = rawSeats?.getOrNull(i) as? Map<*, *>
                 // The parser collapses a repeated rule or skill, so a kept entry's index in the parsed list is not its
                 // position in the document: point at its first occurrence in the raw list.
-                val rawRules = rawSeat?.get("rules") as? List<*>
-                val rawSkills = rawSeat?.get("skills") as? List<*>
+                // The object form `{add: [..]}` keeps its entries under `add`, so the pointer gains that segment.
+                val rawRules = rawBindingList(rawSeat?.get("rules"))
+                val rawSkills = rawBindingList(rawSeat?.get("skills"))
+                val rulesPath = bindingListPath(seatPath, "rules", seat.rulesMode)
+                val skillsPath = bindingListPath(seatPath, "skills", seat.skillsMode)
                 seat.rules.orEmpty().forEachIndexed { parsedIndex, rule ->
                     val j = rawRules?.indexOf(rule)?.takeIf { it >= 0 } ?: parsedIndex
                     if (rule !in servedRuleKeys) {
                         out.add(
                             ConfigViolation(
-                                pointer(*seatPath, "rules", j.toString()),
+                                pointer(*rulesPath, j.toString()),
                                 "seat '${seat.name}' names rule '$rule', which this root does not serve"
                             )
                         )
@@ -254,7 +266,7 @@ class ConfigValidator(
                     if (skill in servedRuleKeys) {
                         out.add(
                             ConfigViolation(
-                                pointer(*seatPath, "skills", j.toString()),
+                                pointer(*skillsPath, j.toString()),
                                 "seat '${seat.name}' lists '$skill' under skills, but it is a served rule; consider listing it under rules"
                             )
                         )

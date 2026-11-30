@@ -62,6 +62,9 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
  * @property skills The skill names this seat works under, served so a dispatching plugin can load them for the seat; null
  *   when not declared (the plugin's defaults apply), `[]` when the seat declares none. Names are kept verbatim (a plugin
  *   skill carries a `plugin:` prefix). Never enforced by the server and not checked for existence.
+ * @property rulesMode [BindingListMode.ADD] when `rules` was declared as `{ add: [..] }` (the entries extend the plugin's
+ *   defaults), else [BindingListMode.REPLACE]; ADD never pairs with a null [rules].
+ * @property skillsMode The same for [skills].
  * @property writes Declared capability: this seat changes files in the item's worktree and commits them. Served on every
  *   seat, never enforced (the server sees no commits); null when not declared ([effectiveWrites] then follows the phase:
  *   true in the work phase, false elsewhere). Every seat writes its own notes whatever this says.
@@ -75,8 +78,15 @@ data class SeatDefinition(
     val transitions: List<String>? = null,
     val rules: List<String>? = null,
     val skills: List<String>? = null,
-    val writes: Boolean? = null
+    val writes: Boolean? = null,
+    val rulesMode: BindingListMode = BindingListMode.REPLACE,
+    val skillsMode: BindingListMode = BindingListMode.REPLACE
 ) {
+    init {
+        require(rulesMode == BindingListMode.REPLACE || rules != null) { "rulesMode ADD needs a rules list" }
+        require(skillsMode == BindingListMode.REPLACE || skills != null) { "skillsMode ADD needs a skills list" }
+    }
+
     /** The triggers (other than `start`) this seat may send: [transitions] when declared, else [DEFAULT_TRANSITIONS]. */
     val effectiveTransitions: List<String> get() = transitions ?: DEFAULT_TRANSITIONS
 

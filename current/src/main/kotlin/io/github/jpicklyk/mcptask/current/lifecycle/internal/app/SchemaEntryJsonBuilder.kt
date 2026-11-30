@@ -5,6 +5,7 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.note.OwningSeat
+import io.github.jpicklyk.mcptask.current.config.bindingListJson
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.SkillMode
@@ -234,8 +235,8 @@ fun buildSeatsJson(seats: List<SeatDefinition>): JsonArray? {
                     put("readsExclude", JsonArray(seat.readsExclude.map { JsonPrimitive(it) }))
                 }
                 seat.transitions?.let { declared -> put("transitions", JsonArray(declared.map { JsonPrimitive(it) })) }
-                seat.rules?.let { declared -> put("rules", JsonArray(declared.map { JsonPrimitive(it) })) }
-                seat.skills?.let { declared -> put("skills", JsonArray(declared.map { JsonPrimitive(it) })) }
+                seat.rules?.let { declared -> put("rules", bindingListJson(declared, seat.rulesMode)) }
+                seat.skills?.let { declared -> put("skills", bindingListJson(declared, seat.skillsMode)) }
             }
         }
     )

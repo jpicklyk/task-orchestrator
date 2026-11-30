@@ -11,6 +11,7 @@ import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
+import io.github.jpicklyk.mcptask.current.config.bindingListJson
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.SkillMode
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
@@ -154,7 +155,14 @@ private fun traitDto(
 
 /** Null when the binding declares nothing, so the member is omitted. */
 private fun OrchestratorBinding.toDto(): OrchestratorBindingDto? =
-    if (isEmpty) null else OrchestratorBindingDto(rules = rules, skills = skills)
+    if (isEmpty) {
+        null
+    } else {
+        OrchestratorBindingDto(
+            rules = rules?.let { bindingListJson(it, rulesMode) },
+            skills = skills?.let { bindingListJson(it, skillsMode) }
+        )
+    }
 
 private fun SchemaMatch.toDto(queriedType: String): EffectiveSchemaDto =
     EffectiveSchemaDto(

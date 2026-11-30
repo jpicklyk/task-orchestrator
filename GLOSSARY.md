@@ -73,7 +73,7 @@ Example: `session-tracking` labelled `seat: orchestrator` is written by whoever 
 
 ### Orchestrator binding
 
-The `orchestrator:` block of a config, with `rules` (rule keys) and `skills` (skill names), declared at the config root or under a trait and never at schema level; a schema reaches a trait's binding through its `default_traits`. It names what binds the orchestrator, the way a seat's `rules` and `skills` name what binds that seat, without making a type seat-aware. An absent list means the plugin's defaults apply and `[]` means none. The root binding resolves per field (per-root, then server); a trait's binding replaces the server trait's whole, and an item's traits each keep their own.
+The `orchestrator:` block of a config, with `rules` (rule keys) and `skills` (skill names), declared at the config root or under a trait and never at schema level; a schema reaches a trait's binding through its `default_traits`. It names what binds the orchestrator, the way a seat's `rules` and `skills` name what binds that seat, without making a type seat-aware. An absent list means the plugin's defaults apply and `[]` means none. The root binding resolves per field (per-root, then server); a per-root `{add: [..]}` list composes on the server list (server entries first, duplicates dropped); a trait's binding replaces the server trait's whole, and an item's traits each keep their own. In code: `OrchestratorBinding` with a `BindingListMode` (`REPLACE` or `ADD`) per list.
 
 Distinct from: seat. A seat is a position a dispatched agent fills; the binding is declared for the orchestrator, which fills no seat.
 Don't call it: orchestrator seat.
