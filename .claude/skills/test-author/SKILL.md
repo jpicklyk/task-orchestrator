@@ -1,6 +1,6 @@
 ---
 name: test-author
-description: This codebase's supplements to the served rule test-author. Holds the numbered stubs that point at the rule, the tool-ban list, the claim-fixture instance, the red-proof shape strings, and the Kotlin, JUnit and MockK forbidden-pattern examples.
+description: This codebase's supplements to the served rule test-author. Holds the numbered stubs that point at the rule, the tool-ban list, the claim-fixture instance, and the Kotlin, JUnit and MockK forbidden-pattern examples.
 user-invocable: false
 ---
 
@@ -19,16 +19,15 @@ rule wins.
 
 ## 1. When This Applies - The Two Seats
 
-Rule `test-author` section 1. Here the single-item exception is a Direct-tier dispatch (section 11).
+Rule `test-author` section 1. Its single-item exception, when it applies, is section 11.
 
 ---
 
 ## 2. Deriving Numbered Scenarios From Acceptance Criteria
 
 Rule `test-author` section 2 (happy / failure / edge partition, stable S-ids,
-`EXISTING-SURFACE` / `NEW-SURFACE` labels and narrowest-revert recipes). The `declarationModules:`
-line is rule `test-author` section 1 (the extractor consumes it: rule `declarations-extractor`); the `red-proof-shape` field is the closing paragraph
-of rule `test-author` section 5. The enumerated-surface `sweep:` line is rule `planning-sweeps` point 2.
+`EXISTING-SURFACE` / `NEW-SURFACE` labels). The `declarationModules:`
+line is rule `test-author` section 1 (the extractor consumes it: rule `declarations-extractor`). The enumerated-surface `sweep:` line is rule `planning-sweeps` point 2.
 
 ---
 
@@ -50,9 +49,9 @@ queries, stop and ask, self-disclosure). Claude addendum:
 
 ---
 
-## 5. Red-First Check and the Red-Proof Budget
+## 5. Red-Proofs and Who Runs Gradle
 
-Rule `test-author` section 5 (read it there). The manifest carries no mandatory per-scenario
+Rule `test-author` section 5 (read it there): a test author runs no red-proof. The manifest carries no mandatory per-scenario
 "what wrong behavior" line: see rule `test-assertion-vacuity` point 4, where an assertion that
 cannot name a bug it would catch is strengthened or marked `not-covered: <reason>`.
 
@@ -89,16 +88,12 @@ Rule `test-author` section 9.
 
 Rule `test-author` section 10 and the `test-manifest` guidance (`items_read` `schema`, `fields`
 `["guidance"]`). A later pass rewrites the note in full, ending with a final `Amendments:` list.
-Red-proof shape strings:
-
-- `behavioral-red (narrowest revert: <what was reverted>)`
-- `compile-red only - substitute verification: <what the reviewer does instead>`
 
 ---
 
 ## 11. Degraded Modes
 
-Rule `test-author` section 1 names the Direct-tier temporal-only mode; the separation that remains
+Rule `test-author` section 1 names the single-item temporal-only mode; the separation that remains
 is in the shipped `test-authoring` skill's `references/blindness.md`, "Same-author work". Note
 formats for it:
 

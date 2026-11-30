@@ -624,7 +624,9 @@ function escalationStep(ledger, seat, baseSeat, cycle) {
  * token to the base seat's token file); the prompt names that file (tokenFile, null when unbound).
  * `result` in the return is a copy with items[i].reseats upserted {seat, baseSeat, cycle, step, model,
  * tokens, effort, cause, findings?, carryIns?, pre, assignment?}: model/tokens/assignment update only when
- * passed; a replay without opts.carryIns renders the row's recorded carryIns;
+ * passed; a replay without opts.carryIns renders the row's recorded carryIns; a replay whose opts.carryIns or
+ * opts.findings differs (ordered, after normalization) from the row's recorded list throws invalid args, an equal list
+ * or a row with no recorded list does not;
  * pre, step, effort, cause, findings and carryIns are recorded once (filled on an older row that lacks them); the
  * input is not mutated. Throws 'invalid args: ...' for argument errors; returns {ok:false} for a
  * missing declaration.
@@ -679,6 +681,13 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
     throw new Error(`invalid args: --carry-in is valid only for a planner-v1 base seat, ${baseSeat} is not`)
   }
   const priorRow = (Array.isArray(resItem.reseats) ? resItem.reseats : []).find((e) => e.seat === seat)
+  const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
+  if (givenCarryIns && priorRow && Array.isArray(priorRow.carryIns) && priorRow.carryIns.length > 0 && !sameList(givenCarryIns, priorRow.carryIns)) {
+    throw new Error(`invalid args: ${seat} was recorded with --carry-in ${priorRow.carryIns.join(', ')}; a different list is a different amendment and takes the next cycle seat`)
+  }
+  if (findings && priorRow && Array.isArray(priorRow.findings) && priorRow.findings.length > 0 && !sameList(findings, priorRow.findings)) {
+    throw new Error(`invalid args: ${seat} was recorded with --findings ${priorRow.findings.join(', ')}; a different list is a different cycle and takes the next cycle seat`)
+  }
   const carryIns = givenCarryIns || (priorRow && Array.isArray(priorRow.carryIns) && priorRow.carryIns.length > 0 ? priorRow.carryIns : null)
 
   const outs = Object.assign({}, resItem.outputs || {})

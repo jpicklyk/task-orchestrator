@@ -31,18 +31,18 @@ test('run-wave post-run no longer asks for files touched', () => {
   assert.ok(!POST_RUN.includes('files touched'), 'post-run.md must not contain "files touched"');
 });
 
-test('run-wave post-run Step 3 teaches the closure-notes line formats and run friction once', () => {
+test('run-wave post-run Step 3 teaches the closure-notes line formats', () => {
   const start = POST_RUN.indexOf('## Step 3');
   const end = POST_RUN.indexOf('\n## ', start + 1);
   const step3 = POST_RUN.slice(start, end);
-  for (const needle of ['green at <sha>', 'closure-notes', 'once']) {
+  for (const needle of ['green at <sha>', 'closure-notes']) {
     assert.ok(step3.includes(needle), 'post-run Step 3 must contain "' + needle + '"');
   }
 });
 
 test('run-wave closure-lines method file returns run-level friction once', () => {
   const method = read('skills', 'run-wave', 'references', 'methods', 'closure-lines.md');
-  for (const needle of ['runFriction', 'once']) {
+  for (const needle of ['runFriction', 'is returned once as `runFriction`']) {
     assert.ok(method.includes(needle), 'methods/closure-lines.md must contain "' + needle + '"');
   }
 });

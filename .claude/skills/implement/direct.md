@@ -37,9 +37,7 @@ or refactoring.
 ## Step 3 — Queue Phase: Planning
 
 No plan mode. Fill any note `items_read` `context` lists in `gateStatus.missing`, then call
-`advance` `transition` with `trigger: "start"` to move the item to work. **Exception:** a bug-fix
-carrying `needs-test-author` (temporal-only degraded mode, rule `trait-selection`) fills
-`test-plan` before this advance (front door "Planning rules", seat timing). A gate or lease
+`advance` `transition` with `trigger: "start"` to move the item to work. A gate or lease
 refusal: front door "Planning rules".
 
 ---
@@ -49,10 +47,8 @@ refusal: front door "Planning rules".
 Implement directly: edit the files, then run front door "Verification command" on the branch's
 checkout.
 
-**A bug-fix carrying `needs-test-author`** runs test-first-then-fix per rule `test-author`
-section 5 point 1, in the Direct degraded mode (section 1, single-item exception), recording the
-red and green evidence in `test-manifest`. `test-manifest` declares the single seat; no two-range
-check applies.
+**A bug-fix** runs test-first-then-fix per rule `red-first`, recording its `Red-first:` line in
+`implementation-notes`.
 
 ---
 
@@ -85,10 +81,6 @@ check applies.
   No separate review agent: the overhead exceeds the risk for 1-2 file changes with known fixes.
   This inline, orchestrator-written review applies only outside a run (Direct never runs under
   one).
-
-**On a bug-fix carrying `needs-test-author`**, fill `test-independence-audit` per its guidance and
-`skillPointer` (a served rule key is fetched as a rule, any other pointer is invoked as a skill). Direct is temporal-only: the verdict is at best `independent-degraded`, and the
-two-range check is recorded as `N/A: temporal-only, single seat`.
 
 Write the review note; do not advance until Step 6.
 
@@ -128,7 +120,6 @@ Write the review note; do not advance until Step 6.
    ```to-call
    {"tool":"advance","op":"transition","args":{"itemId":"4b7d0e19","trigger":"complete"}}
    ```
-5. Front door "After merge" (red-proofs, with the item as the wave parent), then
-   "Retrospective".
+5. Front door "Retrospective".
 
 Report the PR URL and a summary.

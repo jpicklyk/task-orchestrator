@@ -1,6 +1,6 @@
 # red-proof
 
-`step` asks for this judgement (a `decide` action with `decideKind` `red-proof`) after verify, once per run, for the items whose `verify` budget has work for you: `items[].redProof.commands` is non-empty, or `items[].redProof.orchestratorTurn` is true. It asks again for an item after a ruling-needed fix cycle unless that item's shape matches the project's list below. `inputs` holds `baseSha`, `knownRed` and `items`, one `{short, worktree, shape, commands}` row per item.
+`step` asks for this judgement (a `decide` action with `decideKind` `red-proof`) after verify, once per run, for the items whose `verify` budget has work for you: `items[].redProof.commands` is non-empty, or `items[].redProof.orchestratorTurn` is true. It asks again for an item after a ruling-needed fix cycle unless that item's shape matches the project's list below. `inputs` holds `baseSha` and `items`, one `{short, worktree, shape, commands}` row per item, plus `knownRed` on the ask after verify; the ask after a fix cycle has no `knownRed` and empty `commands`.
 
 ## Shapes that need no orchestrator turn
 

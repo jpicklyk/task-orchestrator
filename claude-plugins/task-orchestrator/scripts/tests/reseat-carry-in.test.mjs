@@ -178,7 +178,7 @@ test('S3 (AC2) (CLI): each invalid --carry-in exits 2 with "invalid args" and wr
 
 // ---- S4 (AC4): replay -------------------------------------------------------------------------------------------
 
-test('S4 (AC4): a replay of planner-a1 without --carry-in renders the recorded key k beside p and keeps one ledger row; a replay naming another key does not change the recorded row', () => {
+test('S4 (AC4): a replay of planner-a1 without --carry-in renders the recorded key k beside p and keeps one ledger row; a replay naming another key is invalid args', () => {
   const doc = makeDoc()
   const first = reseat(doc, makeResult(doc), 'planner-a1', { cause: 'carry-in', carryIns: [K] })
   assert.equal(first.ok, true, JSON.stringify(first))
@@ -189,9 +189,8 @@ test('S4 (AC4): a replay of planner-a1 without --carry-in renders the recorded k
   assert.ok(part.includes('2 of 2'))
   assert.equal(again.result.items[0].reseats.length, 1, 'one ledger row')
   assert.deepEqual(rowOf(again, 'planner-a1').carryIns, [K])
-  const other = reseat(doc, first.result, 'planner-a1', { cause: 'carry-in', carryIns: ['carry-in-z'] })
-  assert.equal(other.result.items[0].reseats.length, 1)
-  assert.deepEqual(rowOf(other, 'planner-a1').carryIns, [K], 'recorded once, like findings')
+  assert.throws(() => reseat(doc, first.result, 'planner-a1', { cause: 'carry-in', carryIns: ['carry-in-z'] }), (e) => /^invalid args: /.test(e.message))
+  assert.deepEqual(rowOf(first, 'planner-a1').carryIns, [K], 'the recorded row is not changed')
 })
 
 // ---- S5 (AC3): no flag, nothing changes -------------------------------------------------------------------------
