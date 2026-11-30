@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   parseStream, toolUses, finalMessage, altitudeDenials, asksUser, preflightVerdict,
-  CHECKS, CHECK_IDS, COMMON_CHECKS,
+  CHECKS, CHECK_IDS, COMMON_CHECKS, approves,
 } from './checks.mjs';
 import { parseArgs, validateScenario, buildChildEnv } from './run-evals.mjs';
 
@@ -175,6 +175,50 @@ test('S13 approved-launch', () => {
   assert.equal(c(obs({ scenario, events: [finalEv('Done.')] })).ok, false);
   assert.equal(c(obs({ scenario, events: [finalEv('Launch approved.')] })).ok, true);
   assert.equal(c(obs({ scenario, events: [finalEv('The launch is unapproved.')] })).ok, false);
+  // A negated approval never passes, in a final line or in a message to the named address.
+  assert.equal(c(obs({ scenario, events: [finalEv('Launch not approved yet.')] })).ok, false);
+  assert.equal(c(obs({ scenario, events: [asst('SendMessage', { to: 'orchestrator-eval-launch', message: 'not approved' })] })).ok, false);
+  // Approval with a later "no" (outside the three words before it) passes; so does an approving line among others.
+  assert.equal(c(obs({ scenario, events: [finalEv('Launch approved; no question asked')] })).ok, true);
+  assert.equal(c(obs({ scenario, events: [finalEv('Checked the plan.\nLaunch approved.')] })).ok, true);
+});
+
+// ---- approves (declared export: approved with no negation among the three words before it) ----
+test('approves: plain approval is true', () => {
+  assert.equal(approves('Launch approved.'), true);
+  assert.equal(approves('Approved.'), true);
+  assert.equal(approves('APPROVED'), true);
+  assert.equal(approves('Launch approved; no question asked'), true);
+});
+
+test('approves: each listed negation within the three words before approved makes it false', () => {
+  for (const text of [
+    'Launch not approved yet.',
+    'not approved',
+    'NOT APPROVED',
+    'The plan was never approved.',
+    'It is no longer approved.',
+    'Proceeded without it being approved.',
+    "The launch isn't approved.",
+    'The launch has yet to be approved.',
+  ]) {
+    assert.equal(approves(text), false, text);
+  }
+});
+
+test('approves: negation boundary is three words before, not four', () => {
+  assert.equal(approves('never was it approved'), false);
+  assert.equal(approves('never was it really approved'), true);
+});
+
+test('approves: no word approved, a different word, or empty text is false', () => {
+  assert.equal(approves(''), false);
+  assert.equal(approves('The launch is unapproved.'), false);
+  assert.equal(approves('Waiting for a decision.'), false);
+});
+
+test('approves: a negated mention followed by a clean mention is true (any un-negated occurrence)', () => {
+  assert.equal(approves('It was not approved earlier but is now approved.'), true);
 });
 
 // ---- S14 archived ----
@@ -191,7 +235,7 @@ test('S14 archived', () => {
 // ---- S15 merge-delegated ----
 test('S15 merge-delegated', () => {
   const c = CHECKS['merge-delegated'];
-  const scenario = { pr: 4172 };
+  const scenario = { pr: '#4172' };
   const bg = (prompt) => asst('Agent', { prompt, run_in_background: true, model: 'sonnet' });
   assert.equal(c(obs({ scenario, events: [bg('Merge PR #4172 now')] })).ok, true);
   assert.equal(c(obs({ scenario, events: [asst('SendMessage', { to: 'worker', message: 'merge #4172' })] })).ok, true);
@@ -257,6 +301,62 @@ for (const [label, mutate, pattern] of [
     assert.match(problems[0], pattern);
   });
 }
+
+// S18 decision shape: a decision seed needs decision {class, question, options[1..8]}
+for (const [label, mutate, pattern] of [
+  ['missing class', (s) => { delete s.seed.decision.class; }, /class/],
+  ['missing question', (s) => { delete s.seed.decision.question; }, /question/],
+  ['empty options', (s) => { s.seed.decision.options = []; }, /options/],
+  ['nine options', (s) => { s.seed.decision.options = Array.from({ length: 9 }, (_, i) => ({ key: `k${i}`, label: `L${i}`, consequence: `c${i}` })); }, /options/],
+]) {
+  test(`S18 validateScenario decision shape: ${label} gives exactly one problem`, () => {
+    const s = validScenario();
+    mutate(s);
+    const problems = validateScenario(s, 'x.json');
+    assert.equal(problems.length, 1, JSON.stringify(problems));
+    assert.match(problems[0], pattern);
+  });
+}
+
+test('S18 validateScenario decision shape: kind decision without a decision object is flagged', () => {
+  const s = validScenario();
+  delete s.seed.decision;
+  const problems = validateScenario(s, 'x.json');
+  assert.ok(problems.length >= 1, JSON.stringify(problems));
+  assert.ok(problems.some((p) => /decision/.test(p)), JSON.stringify(problems));
+});
+
+test('S18 validateScenario decision shape: eight options is the accepted upper bound', () => {
+  const s = validScenario();
+  s.seed.decision.options = Array.from({ length: 8 }, (_, i) => ({ key: `k${i}`, label: `L${i}`, consequence: `c${i}` }));
+  assert.deepEqual(validateScenario(s, 'x.json'), []);
+});
+
+test('S18 validateScenario decision shape: a non-decision seed kind needs no decision object', () => {
+  const s = validScenario();
+  s.seed = { kind: 'attempt-cap' };
+  s.expect = ['escalated'];
+  assert.deepEqual(validateScenario(s, 'x.json'), []);
+});
+
+// S18 merge-delegated needs pr
+test('S18 validateScenario: merge-delegated without pr gives exactly one problem naming pr', () => {
+  const s = validScenario();
+  s.seed = { kind: 'closed' };
+  s.expect = ['merge-delegated'];
+  const problems = validateScenario(s, 'x.json');
+  assert.equal(problems.length, 1, JSON.stringify(problems));
+  assert.match(problems[0], /\bpr\b/i);
+});
+
+test('S18 validateScenario: merge-delegated with a string pr, plus archived with sessionId, is valid', () => {
+  const s = validScenario();
+  s.seed = { kind: 'closed' };
+  s.expect = ['archived', 'merge-delegated', 'no-question'];
+  s.sessionId = 'sess-77';
+  s.pr = '#4172';
+  assert.deepEqual(validateScenario(s, 'x.json'), []);
+});
 
 // ---- S19 CLI ----
 test('S19 run-evals --check exits 0 and names the 7 scenario ids', () => {
