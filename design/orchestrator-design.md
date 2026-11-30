@@ -130,7 +130,7 @@ One owner per concern. "Copies to remove" are the places that state it today and
 | Host loop for a user's session | M7's front door | `SKILL.md` Steps table |
 | Tool list of the background orchestrator | M6 (frontmatter `tools`) | none today (`general-purpose` inherits all) |
 | Identity for hooks | M6's agent type | none today (map B: no hook can tell) |
-| Delivery of the RULES and SKILLS line | M9 SubagentStart for the agent type; SessionStart for a user's session; the plan's `args.orchestratorRules` | S45 (target, not yet delivered anywhere) |
+| Delivery of the RULES and SKILLS line | M9 SubagentStart for the agent type; SessionStart for a user's session; the plan's `args.orchestratorLine` | S45 (built) |
 | Model and effort | M10; the dispatch always names both (guard) | agent frontmatter stays `model: inherit` with no `effort`, as the seat agents do |
 | Description label (`coordinator:<short>`, later `orchestrator:<short>`) | M2's label grammar (S40, S43) | `coordinator-tiers.md:105`, `coordinator-tiers.mjs:79, 128` |
 | Output verbosity inside the orchestrator | M6 body: the final message is the `done` report only | none (no output style reaches a subagent, map I1) |
@@ -198,7 +198,7 @@ Targets, not results. Deliverable 3 was to measure them by meter (input, cache w
 |---|---|---|
 | Always-loaded text for a tier-2b orchestrator | about 236 KB (map D1-D5) | the agent body plus the RULES line and the `protocol.orchestrator` text, a few KB |
 | Text per judgement | the whole skill, already loaded | one M7 section per `decide` action, loaded when that action comes up |
-| Model output between tool calls | unbounded narration | minimal: the body asks for no narration and the only final message is the `done` report; an instruction cannot guarantee it, so deliverable 3 measures it |
+| Model output between tool calls | unbounded narration | minimal: the body asks for no narration and the only final message is the `done` report; an instruction cannot guarantee it, so deliverable 3 was to measure it (dropped) |
 | Return to the director | the report block (already small) | unchanged |
 
 ## Measurement plan
@@ -241,7 +241,7 @@ Deliverable 3. It answers one question per part of the build: does the part cost
 
 **D3 precondition.** Before R3, a live check in a Code Mode session: dispatch a custom agent type whose `tools:` list names the Task Orchestrator tools, `Agent`, `SendMessage` and `REPL`, and confirm it starts, sees `REPL` and can call a Task Orchestrator tool from a script. If it cannot, the agent ships with `tools` unrestricted (D3).
 
-**Where the results go.** The `delegation-metadata` provenance line on the fixture's parent for each run, and one short table in this file. Decision record 0020 is written from that table (D7).
+**Where the results go.** The `delegation-metadata` provenance line on the fixture's parent for each run, and one short table in this file. Decision record 0020 is written from that table (D7; superseded: 0020 was written from the built design).
 
 ## Migration
 

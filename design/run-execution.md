@@ -12,7 +12,7 @@ What plan approval sets in motion is a process choice. **Today** plugin text mak
 
 **Target** (boundary decision 16): an `extensions.claude-code` key (name set when it lands) says what approval sets in motion: materialize the items only, materialize and build inline, or materialize and dispatch. Its default is today's behaviour, and each setup template sets it ([0009](decisions/0009-setup-applies-tested-templates.md)). The post-plan hook and skill read it. Also target (boundary decision 26): the skill that agreed the plan stores it as a plan document before `create_tree` on every host; plan mode stays the fast path on Claude Code.
 
-`run-wave` is the front door for a wave over items whose queue notes exist: scope, snapshot, plan, worktrees, open, assign, launch, post-run, review, post-merge steps, feature closure, loop. The run helper's `step` subcommand owns that order (next section); the skill's Steps table (`claude-plugins/task-orchestrator/skills/run-wave/SKILL.md`, "Steps 1-9") names the owner of each step id `step` reports.
+`run-wave` is the front door for a wave over items whose queue notes exist: scope, snapshot, plan, worktrees, open, assign, launch, post-run, review, post-merge steps, feature closure, loop. The run helper's `step` subcommand owns that order (next section); the skill's Steps table (`claude-plugins/task-orchestrator/skills/run-wave/SKILL.md`, "Steps 1-9") names the owner of each stage of that sequence.
 
 ## Plan and stages
 
@@ -26,14 +26,14 @@ The `run-planner` helper turns a snapshot of server state into `plan.json`: the 
 | Output contract | By position and name: the first queue seat is the planner, a seat named `test-author` gets the test-author contract | By the seat's served facts and name, so a project can put a writing seat first (test-first) |
 | Which notes are orchestrator notes | Recomputed by the plugin; on a seat-less schema a fixed key list | The server serves each note entry's computed owner ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)) |
 | Which note does which job | Literal keys (`session-tracking`, `delegation-metadata`, `carry-in-dispositions`, `run-pointers` and others) | Resolved once per root and type by `purpose` ([0015](decisions/0015-note-purpose.md)); one release of key fallback, reported |
-| The orchestrator's rules | One resolved RULES and SKILLS line from the orchestrator binding (`claude-plugins/task-orchestrator/hooks/lib/orchestrator-binding.mjs`), delivered at SessionStart, at SubagentStart to the orchestrator agent type, and in the plan (`args.orchestratorLine`) ([0017](decisions/0017-orchestrator-binding.md)) | Unchanged |
+| The orchestrator's rules | A RULES and SKILLS line resolved from the orchestrator binding (`claude-plugins/task-orchestrator/hooks/lib/orchestrator-binding.mjs`). SessionStart, and SubagentStart for the orchestrator agent type, carry the root binding only; the plan's line (`args.orchestratorLine`) adds the planned items' trait lists ([0017](decisions/0017-orchestrator-binding.md)) | Unchanged |
 
 ### The `step` contract
 
 **Today.** The run helper's `step` subcommand turns the run sequence into a state machine: the planning half (Steps 0-5a), the launch, Method B's dispatch loop, post-run (Steps 0-7b), the phases and turns, and resume after a restart or compaction. The planning half is `claude-plugins/task-orchestrator/scripts/lib/run-step-plan.mjs`; the entry and post-run are `scripts/lib/run-step.mjs`, whose header holds the full contract.
 
 - **Invocation.** `step --start <request> --executor <file>` begins a run; `step --run <folder> --executor <file> [--result <file>]` goes on. Every output names the `run` folder the next call takes.
-- **Executor capabilities** (`run-wave/executor-v1`, written once by the executor): `kind` (`user-session`, `background-agent` or `repl`), `workflow`, `reissue`, `reportTo`, `skills`, optional `coordinatorLabel`. Every branch that depends on the host is decided from them inside `step`: who sees Checkpoint 1, whether Method A is possible, whether a lost run token is reissued or reported, the tier-2 `Workflow` hand-off and the seat-skill match.
+- **Executor capabilities** (`run-wave/executor-v1`, a file the executor passes on every call; a later entry, such as a resume, may come from another host): `kind` (`user-session`, `background-agent` or `repl`), `workflow`, `reissue`, `reportTo`, `skills`, optional `coordinatorLabel`. Every branch that depends on the host is decided from them inside `step`: who sees Checkpoint 1, whether Method A is possible, whether a lost run token is reissued or reported, the tier-2 `Workflow` hand-off and the seat-skill match.
 - **Batches** (`run-wave/step-v1`). Each output is a batch of actions whose inputs are already saved; a batch ends at the first `decide`, `wait` or `done`. The kinds are `call`, `dispatch`, `workflow`, `git`, `helper`, `report`, `wait`, `decide` and `done`. The executor saves each answer at the action's `saveAs` and passes one result per action back with `--result`. How an executor carries out each kind is `skills/run-wave/references/post-run.md`, "Carrying out a batch".
 - **Judgements.** A `decide` names in `method` the one file under `skills/run-wave/references/methods/` that holds its judgement, and `step` checks the answer against the action's `outputSchema`.
 - **Sole writer.** `step` is the only writer of `state.json` and `result.json`. A re-entry with no `--result` re-derives the pending actions from the saved answers, so resume needs no memory of the run.
@@ -47,8 +47,8 @@ The `run-planner` helper turns a snapshot of server state into `plan.json`: the 
 Every host runs the same loop: call `step`, carry out the batch, call `step` with the results, until `done`. Only the executor differs.
 
 - **The user's own session.** run-wave's front door is the executor (`kind` `user-session`). The session shows the user each `report` text, Checkpoint 1 included, and dispatches seats in the foreground.
-- **Tier 2b, a background orchestrator.** The director launches the `task-orchestrator:orchestrator` agent with the call `launchProfile('2b', {scope})` returns (`scripts/coordinator-tiers.mjs`); its prompt is one scope line. SubagentStart hands it the RULES and SKILLS line and the run helper's path. It runs the loop as a `background-agent`, sends each `report` to `main` with `SendMessage`, and ends its turn at a `wait` until the director answers. In Code Mode it runs the loop through the recipes of `code-mode.md`.
-- **Tier 2, the same agent with the `Workflow` call handed up.** A subagent cannot call `Workflow`, so after planning `step` returns a `workflow` action with `handoff: director` and a `wait` for `launched` or `stop`. The director makes the call and answers `launched`; when the workflow finishes it sends the agent the result, and the agent goes on into post-run (`skills/director/references/coordinator-tiers.md`, "Tier 2").
+- **Tier 2b, a Code Mode orchestrator.** The director launches the `task-orchestrator:orchestrator` agent with the call `launchProfile('2b', {scope})` returns (`scripts/coordinator-tiers.mjs`); its prompt is one scope line. SubagentStart hands it the RULES and SKILLS line and the run helper's path. It runs the loop through the recipes of `skills/run-wave/references/code-mode.md` with executor kind `repl`, sends each `report` to `main` with `SendMessage`, and ends its turn at a `wait` until the director answers.
+- **Tier 2, the same agent as a `background-agent`, with the `Workflow` call handed up.** A subagent cannot call `Workflow`, so after planning `step` returns a `workflow` action with `handoff: director` and a `wait` for `launched` or `stop`. The director makes the call and answers `launched`; when the workflow finishes it sends the agent the result, and the agent goes on into post-run (`skills/director/references/coordinator-tiers.md`, "Tier 2").
 - **Re-entry after a restart or compaction.** The executor calls `step --run <folder>` with no result, and `step` answers the next pending actions from `state.json` and the saved answers.
 
 The snapshot step also resumes each blocked item whose decision has been answered (run-wave Step 2); an answer never resumes the item itself. **Today** the server checks only the item's role on `resume` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/AdvanceService.kt:943-950`), so a resume while the decision is still pending is not refused. **Target**: a server gate refuses it, as [0003](decisions/0003-role-neutral-decisions-surface.md) already accepts.
@@ -86,7 +86,7 @@ Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Ag
 
 ## Post-run steps
 
-Post-run runs after the seats return. **Today** `step` owns its order, its phase and the helper calls it makes; each `## Step` heading of `claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md` is a step id `step` reports, with what that step does, and each judgement in it is a method file a `decide` action names. The steps and what changes:
+Post-run runs after the seats return. **Today** `step` owns its order, its phase and the helper calls it makes; each `## Step` heading of `claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md` names a stage of the sequence `step` runs and describes what it does, and each judgement in it is a method file a `decide` action names. The steps and what changes:
 
 | Step | Mechanics that stay | Today's leak | Target |
 |---|---|---|---|
@@ -135,7 +135,7 @@ sequenceDiagram
   User->>Orch: approves the plan
   Note over Orch: approval routing read from extensions.claude-code
   Orch->>Server: store the plan document, create_tree
-  Note over Orch,Planner: from here on the executor calls step, carries out each batch it returns and passes back the results. Every arrow from Orch below is an action step emitted
+  Note over Orch,Planner: from here on the executor calls step, carries out each batch it returns and passes back the results. Every arrow from Orch to a participant other than the run helper is an action step emitted
   Orch->>Planner: step --start
   Planner-->>Orch: snapshot calls
   Orch->>Server: snapshot reads (schema with purposes, seats with writes, note owners)
