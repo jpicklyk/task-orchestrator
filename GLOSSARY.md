@@ -79,6 +79,13 @@ Distinct from: seat. A seat is a position a dispatched agent fills; the binding 
 Don't call it: orchestrator seat.
 In code: `OrchestratorBinding`, `ConfigDocument.orchestrator`, `ConfigDocument.traitOrchestrator`.
 
+### Purpose grammar
+
+The format of a note whose `purpose` Task Orchestrator's code reads, such as the finding ids and verdict line of a findings register. It reaches whichever seat or orchestrator owns a note of that purpose as a served rule, and no project, default or note guidance replaces it; a type with no note of that purpose has none.
+
+Distinct from: note guidance, which holds the project's own shape on top of it; a protocol rule chosen by a seat's capability; and the tool contract, what a tool and its parameters do.
+In code: none yet ([0021](design/decisions/0021-parsed-formats.md)).
+
 ### Run token
 
 The credential `runs_write` `open` returns and `reissue` replaces: the server's only proof that a caller is a run's orchestrator. It may send any trigger on any member of its run, write orchestrator notes, assign seats and close the run. It fills no seat.
@@ -86,6 +93,21 @@ The credential `runs_write` `open` returns and `reissue` replaces: the server's 
 Distinct from: seat token, which a member seat of one item holds and which `assign` returns.
 Don't call it: coordinator pseudo-seat.
 In code: `orchestratorToken` (`coordinatorToken` is its deprecated alias until 5.0), `RunSeat.ORCHESTRATOR` (its stored value is still `coordinator`), `RunPermissions`.
+
+## Skills and defaults
+
+### Mechanics skill
+
+A plugin skill that says how Task Orchestrator works: its tools, phases, gates, runs and dispatch, and the entry skills such as `shape` and `accept`. It is never a binding target, so no project replaces it, and it holds the parsed formats it reads itself.
+
+Distinct from: an engineering skill, which holds method for a seat's work and which a project's binding may replace ([0018](design/decisions/0018-content-placement.md)).
+
+### Shipped default
+
+Generic policy the tool author ships and a project may replace: an engineering skill or conduct rule a seat gets by its name, a mechanism trait in the server config, a setup template. It reaches a project through the same seam the project uses to replace it, and it never carries a format Task Orchestrator parses.
+
+Distinct from: the project's own process and skills; and Task Orchestrator's mechanics, protocol rules and purpose grammars, which no project replaces.
+In code: the defaults tables `hooks/lib/seat-skill-defaults.json` and `hooks/lib/seat-rules.json`; the server config under `deploy/global-config/`.
 
 ## Session layers
 
@@ -221,7 +243,7 @@ How it relates to `on_expiry: escalate`: the server only marks an overdue decisi
 
 A settled choice recorded on the work it governs: the option taken and the reason, written where the next seat reads it.
 
-Distinct from: decision, the server record that asked; and from a review verdict, which judges finished work rather than settling a choice.
+Distinct from: decision, the server record that asked; from a review verdict, which judges finished work rather than settling a choice; and from a decision record (ADR), a project's own durable write-up of a ruling, which a skill the project binds may write.
 Example: after a user answers a decision on a red test, the orchestrator's re-dispatch carries the ruling, and the test author's next pass follows it.
 
 ## Readiness and acceptance
@@ -256,6 +278,14 @@ An item whose required queue-phase notes are all filled, so the queue gate lets 
 Distinct from: ready, which in run-wave and `next` means unblocked and claimable.
 Don't call it: ready.
 In code: none yet (proposed `refined`, which `next` filters on).
+
+### Goal note
+
+The note a node is judged against when it is accepted: its schema entry carries `purpose: goal`, and `shape` fills it when it shapes the node. It holds the goal, its bounds and non-goals, and what done looks like.
+
+Distinct from: the plan document, which records an agreed breakdown.
+Don't call it: charter (a template's own name for its goal note, [0006](design/decisions/0006-method-words-are-schema-vocabulary.md)). Text addressed to the user names the note by its schema key, never "the goal", so a host's own goal command is never triggered by it.
+In code: none yet (`purpose: goal`, [0015](design/decisions/0015-note-purpose.md)).
 
 ### Acceptance
 

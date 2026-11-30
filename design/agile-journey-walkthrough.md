@@ -60,7 +60,7 @@ In the process lane a skill is set apart from config: a skill (a note's `skill:`
 | Evaluate: accepts the epic, which is the ship decision. Adapt: `tune` from the retro | the top item gets its own review and acceptance; the run closes; a retrospective per accepted item | `release-gate` is `human-only`; retrospective settings |
 
 - **The epic's acceptance is the ship decision.** Its acceptance note is satisfied by the `release-gate` class with the option `ship`.
-- **On a gated type merge follows acceptance**, and a step's skill never carries its own trigger ([0021](decisions/0021-contract-layer.md)).
+- **On a gated type merge follows acceptance**, and a step's skill never carries its own trigger ([0021](decisions/0021-parsed-formats.md)).
 - **A conditional grant** answers the acceptance decision itself once review passed, findings are disposed, the build is green and no decision is open; the user is asked only when one fails.
 
 ## Specifications and decision records
@@ -139,10 +139,10 @@ verify:
   - { name: check, command: ./gradlew check }   # project's
 ```
 
-The `reviewed`, `session-tracked` and `needs-test-author` traits bring the notes whose grammar Task Orchestrator parses (`findings-register`, `finding-dispositions`, `closure-record`, `test-plan`); under [0021](decisions/0021-contract-layer.md) each purpose brings its contract and the guidance holds only the project's shape.
+The `reviewed`, `session-tracked` and `needs-test-author` traits bring the notes whose grammar Task Orchestrator parses (`findings-register`, `finding-dispositions`, `closure-record`, `test-plan`); under [0021](decisions/0021-parsed-formats.md) each purpose brings its grammar and the guidance holds only the project's shape.
 
 ## Open
 
 - Whether the `goal` purpose value should be renamed (for example to `outcome`) so it never reads as a host's goal command; [0015](decisions/0015-note-purpose.md) can still be amended.
-- The open questions in [0021](decisions/0021-contract-layer.md) and [0022](decisions/0022-additive-binding-lists.md).
-- The light-touch and knowledge-base journeys were walked against the contract layer on 2026-11-30; the findings are in [0021](decisions/0021-contract-layer.md), "Journeys walked".
+- The open questions in [0021](decisions/0021-parsed-formats.md) and [0022](decisions/0022-additive-binding-lists.md).
+- The light-touch and knowledge-base journeys were walked against 0021 on 2026-11-30; the findings are in [0021](decisions/0021-parsed-formats.md), "Journeys walked".

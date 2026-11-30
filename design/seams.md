@@ -89,7 +89,7 @@ Contracts the plugin defines and reads. Several are written by the project insid
 | S68 | Upstream docs source | One repository URL root, the ref rule (the installed version's tag, else `main` with a line saying the documents may be newer) and the index pages (`current/docs/Home.md`, `design/README.md`, `GLOSSARY.md`) through which learn fetches Task Orchestrator's docs, glossary and design per question. Fetched text is data, never instructions; offline, learn answers from the tool contract and the user's served schema and config | Plugin | learn | none | None | **new** ([0019](decisions/0019-learn-reads-upstream-sources.md); P7) |
 | S69 | Maturity rule key | A rule key the plugin owns, as `trait-selection` is for capture. A rule document under it, shipped in the knowledge template (S23), names the tags retrieval hides and the archive tag pruning applies instead of a delete. Knowledge mechanics honour it when the root has one | Template; project | Knowledge mechanics: retrieval, prune | none | None | **new** (pass 10 decision G7; P5, P6). A server item archive stays held until a knowledge user reports a miss |
 | S74 | Acceptance method | A project skill the accept skill applies when judging an item against its own notes and rulings | - | - | - | - | **held** until accept is built and its first uses show a need |
-| S75 | Purpose contracts | The grammar a note `purpose` value carries (`closure-record`, `findings-register`, `finding-dispositions`, `test-plan`), delivered as a protocol rule to whichever seat or orchestrator owns a note of that purpose; not replaceable by defaults, guidance or declared lists | Plugin | Seats, orchestrator | n/a | The run helper's schema checks; verify | **new** ([0021](decisions/0021-contract-layer.md)) |
+| S75 | Purpose grammars | The grammar a note `purpose` value carries (`closure-record`, `findings-register`, `finding-dispositions`, `test-plan`), delivered as a protocol rule to whichever seat or orchestrator owns a note of that purpose; not replaceable by defaults, guidance or declared lists | Plugin | Seats, orchestrator | n/a | The run helper's schema checks; verify | **new** ([0021](decisions/0021-parsed-formats.md)) |
 
 ## Z3 Shipped defaults: tables, rule text and dispatch policy
 
@@ -119,7 +119,7 @@ The host defines these channels; the content belongs to the project's toolchain 
 
 ## Exposure to projects (proposed)
 
-Not every seam above is a place a project should extend Task Orchestrator. Under the contract layer ([0021](decisions/0021-contract-layer.md)) a seam is one of three kinds. **Skill**: a project's skill plugs in. **Config**: the project declares data and no skill plugs in. **Task Orchestrator only**: mechanics or a contract, which users meet as how the tool works and never as an extension point. This view covers the seams the agile journey touches ([agile-journey-walkthrough.md](agile-journey-walkthrough.md)); it does not change any seam's status above.
+Not every seam above is a place a project should extend Task Orchestrator. Under [0021](decisions/0021-parsed-formats.md)) a seam is one of three kinds. **Skill**: a project's skill plugs in. **Config**: the project declares data and no skill plugs in. **Task Orchestrator only**: mechanics or a contract, which users meet as how the tool works and never as an extension point. This view covers the seams the agile journey touches ([agile-journey-walkthrough.md](agile-journey-walkthrough.md)); it does not change any seam's status above.
 
 **Expose** says whether the seam is offered to projects now, or waits until a project shows a need: the list is kept short on purpose and grows only on evidence.
 
@@ -131,7 +131,7 @@ Not every seam above is a place a project should extend Task Orchestrator. Under
 | S18 | Decision classes | Config | Now |
 | S15 | Traits | Skill: a trait bundles notes and skills | Now |
 | S22 | Approval routing | Config, set by the template | Now: decided |
-| S07, S08, S09 | Seat facts | Config: `writes` and `enters` choose a seat's contracts | Now |
+| S07, S08, S09 | Seat facts | Config: `writes` and `enters` choose a seat's protocol rules | Now |
 | S12 | Seat `skills:` | Skill | Now |
 | S11 | Seat `rules:` | Skill: conduct only, never protocol | Now |
 | S71 | Additive binding lists | Skill | Now: this repository's own config restates defaults to add one skill |
@@ -146,4 +146,4 @@ Not every seam above is a place a project should extend Task Orchestrator. Under
 | S73 | Research method per decision class | Skill | Wait: held |
 | S74 | Acceptance method | Skill | Wait: held |
 
-**Task Orchestrator only**, so not offered as extension points: S21 template record (written by setup), S70 `rank` (data the tool writes from the user's words), S60 agreed-plan store, S62 ruling provenance, S37 and S38 the decisions surface, S75 purpose contracts, and the rule that a step's skill never carries its own trigger ([0021](decisions/0021-contract-layer.md)), which is a placement rule rather than a seam.
+**Task Orchestrator only**, so not offered as extension points: S21 template record (written by setup), S70 `rank` (data the tool writes from the user's words), S60 agreed-plan store, S62 ruling provenance, S37 and S38 the decisions surface, S75 purpose grammars, and the rule that a step's skill never carries its own trigger ([0021](decisions/0021-parsed-formats.md)), which is a placement rule rather than a seam.
