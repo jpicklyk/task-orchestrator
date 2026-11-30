@@ -441,7 +441,7 @@ Follow these steps in order:
 
 1. Open a run over that one item, label `<runId>-a<n>`. `open` carries no `seatToken`; save the returned
    `orchestratorToken` (`coordinatorToken` before 4.1) as one line to its own token file beside the run's (for example
-   `tokens/coordinator-a<n>.token`, never over `tokens/coordinator.token`), and never echo it.
+   `tokens/coordinator-a<n>.token`, never over `tokens/coordinator.token`) (rule `protocol.orchestrator`).
 
 ```to-call
 {"tool": "runs_write", "op": "open", "args": {"rootId": "<rootId>", "items": ["<itemId>"], "label": "<runId>-a<n>"}}

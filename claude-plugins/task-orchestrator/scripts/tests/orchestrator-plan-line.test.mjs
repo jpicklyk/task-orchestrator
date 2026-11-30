@@ -153,13 +153,13 @@ test("PL8: projectSchema copies orchestrator in the ok and not-found forms, and 
     assert.equal("orchestrator" in projectSchema({ ok: true, data: { type: "t", notes: [] } }), false);
 });
 
-test("PL9: the tier-2b brief is 12 lines, the last points at the explain line", () => {
+test("PL9: the tier-2b brief is 10 lines, the last points at the explain line", () => {
     const prompt = launchProfile("2b", { scope: "S1", target: "T1" }).agent.prompt;
     const lines = prompt.split("\n");
-    assert.equal(lines.length, 12);
+    assert.equal(lines.length, 10);
     assert.ok(!prompt.includes(String.fromCharCode(96)));
-    assert.ok(lines[11].includes(ORCHESTRATOR_RULES_PREFIX.replace(":", "")));
-    assert.ok(lines[11].includes(ORCHESTRATOR_SKILLS_PREFIX.replace(":", "")));
+    assert.ok(lines[lines.length - 1].includes(ORCHESTRATOR_RULES_PREFIX.replace(":", "")));
+    assert.ok(lines[lines.length - 1].includes(ORCHESTRATOR_SKILLS_PREFIX.replace(":", "")));
 });
 
 test("PL10: a plan with the member validates against args-v1 and building twice gives equal docs", () => {

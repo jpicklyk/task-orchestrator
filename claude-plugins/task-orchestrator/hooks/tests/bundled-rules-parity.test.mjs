@@ -14,6 +14,7 @@ const KEYS = [
   'protocol.entry-seat',
   'protocol.in-phase-seat',
   'protocol.read-only-agent',
+  'protocol.orchestrator',
   'commit-discipline',
   'review-scoping',
   'closure-notes',

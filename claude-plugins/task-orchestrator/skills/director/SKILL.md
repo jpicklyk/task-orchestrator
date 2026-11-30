@@ -260,9 +260,8 @@ summary, not raw file content, so ask each agent for a short summary.
 
 How to launch an orchestrator at each tier is in [references/coordinator-tiers.md](references/coordinator-tiers.md).
 Tier 1 `start_session` brief: `Run /task-orchestrator:run-wave <scope> --altitude-safe. Report to
-<address> with SendMessage, only the report helper's output, never
-"main". Send no note bodies, diffs or tokens. Never ask the user: put any need on the needs: line.
-Stop on a director close and report closed.` `<address>`: this session's name, the first `ListAgents`
+<address> with SendMessage, never
+"main". Follow rule protocol.orchestrator from the start: the root's served copy (config op rules), else the plugin's bundled-rules/protocol.orchestrator.md. Stop on a director close and report closed.` `<address>`: this session's name, the first `ListAgents`
 line (`This session is <name> [<ref>]`); if absent, ask the user.
 `scripts/coordinator-tiers.mjs` has the same probe rule and prints each launch profile; run it with
 `node` by its absolute path (the plugin folder is this skill's base directory, two folders up). A run of one or two items needs no

@@ -63,19 +63,17 @@ export function selectTier({ tools = [], claudeCli = false } = {}) {
   return { tier: 4, warning: TIER4_WARNING };
 }
 
-/** The tier-2b orchestrator brief: 12 lines, pinned verbatim in skills/director/references/coordinator-tiers.md. */
+/** The tier-2b orchestrator brief: 10 lines, pinned verbatim in skills/director/references/coordinator-tiers.md. */
 function tier2bPrompt(scope, target) {
   return [
     `Run /task-orchestrator:run-wave ${scope} --method B as a tier-2b orchestrator.`,
     'You are a tier-2b orchestrator: a Code Mode subagent. Run every step that skills/run-wave/references/code-mode.md covers through its recipe; you have no Workflow tool.',
-    'Report to "main" with SendMessage, only the output of the report helper (events planned, decision, paused, closed). Never send note bodies, diffs or tokens.',
+    'Report to "main" with SendMessage. Stop on a director close and report closed.',
     'Run each round as a short script, always well under the ~600 s REPL script limit (it binds a subagent whatever its $ timeout), and never wait inside a script.',
     "Between rounds, wait on Poll with no script running: an idle orchestrator is woken by its seats' task notifications.",
     "Take each seat's envelope from its task-notification result text, never from the task .output file, which stays empty.",
     'Never use a standalone sleep: a shell guard blocks it.',
-    "After decision or paused, wait for the director's message; never answer a decision yourself. Stop on a director close and report closed.",
-    "After a planned report whose needs: line is not nothing, wait for the director's message before the first dispatch round: approved launches, stop closes the run cancelled and reports closed.",
-    "Never ask the user anything: put what you need (a decision, a permission) on the report's needs: line.",
+    "Follow rule protocol.orchestrator from the start: the root's served copy (config op rules), else the plugin's bundled-rules/protocol.orchestrator.md.",
     `At post-run set COORDINATOR_LABEL to coordinator:${target} in R7 and R12 (exact label only).`,
     'From run-wave Step 3 on, follow the ORCHESTRATOR RULES line that explain prints for this run, and its ORCHESTRATOR SKILLS sentence when it has one.',
   ].join('\n');

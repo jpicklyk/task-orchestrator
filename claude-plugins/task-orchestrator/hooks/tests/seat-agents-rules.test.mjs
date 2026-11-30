@@ -20,6 +20,7 @@ const MANIFEST = JSON.parse(readFileSync(join(PLUGIN, 'bundled-rules', 'manifest
 
 const SEAT_AGENTS = ['planner', 'implementer', 'reviewer', 'test-author'];
 const PROTOCOL_KEYS = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent'];
+const RULE_TEXT_KEYS = [...PROTOCOL_KEYS, 'protocol.orchestrator'];
 const TICK = String.fromCharCode(96);
 const NL = String.fromCharCode(10);
 const CRLF = String.fromCharCode(13) + NL;
@@ -137,7 +138,7 @@ test('S1: no retired 3.x tool name (complete_tree aside), invalid_actor, rejecte
 });
 
 test('S1: no retired 3.x tool name, invalid_actor, rejected_by_policy or actor in bundled-rules/protocol.*.md', () => {
-  for (const key of PROTOCOL_KEYS) {
+  for (const key of RULE_TEXT_KEYS) {
     const hits = retiredHits(readText(rulePath(key)));
     assert.deepEqual(hits, [], `bundled-rules/${key}.md`);
   }
@@ -211,7 +212,7 @@ test('S4: every to-call block in agents/*.md parses and passes checkToCall again
 });
 
 test('S4: every to-call block in bundled-rules/protocol.*.md parses and passes checkToCall', () => {
-  for (const key of PROTOCOL_KEYS) assert.deepEqual(toCallErrors(rulePath(key)), [], `bundled-rules/${key}.md`);
+  for (const key of RULE_TEXT_KEYS) assert.deepEqual(toCallErrors(rulePath(key)), [], `bundled-rules/${key}.md`);
 });
 
 test('S4: the validator wiring rejects an unknown tool and a missing required field (so an empty error list means something)', () => {
@@ -235,7 +236,7 @@ test('S5: the entry-seat claude section names every error code of advance.transi
 
 // ---- S6: every snake_case token in the claude sections is a catalog name -----------------------------
 
-for (const key of PROTOCOL_KEYS) {
+for (const key of RULE_TEXT_KEYS) {
   test(`S6: every backticked snake_case token in the ${key} claude section is a catalog tool, entry, field, error or enum value`, () => {
     const tokens = claudeSnakeTokens(readText(rulePath(key)));
     const unknown = [...new Set(tokens)].filter((t) => !VOCAB.has(t));

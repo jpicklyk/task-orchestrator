@@ -57,8 +57,7 @@ seat's `seatToken` once. Write each seat token, and nothing else, as one line to
 `run-ops assign` names (`<scratchpad>/run-wave/<runId>/tokens/<short>.<seat>.token`); the seat prompt
 names that path and the seat reads it. Write the run token the same way, as one line to the
 `tokenFile` that `run-ops --phase open` names (`tokens/coordinator.token`), so a restart, `--resume`
-or compaction can read it back; pass it as `seatToken` from that file, and delete `tokens/` at close. Never put a token in a prompt, a note, a log line, a commit, the plan or a helper
-input, and never echo one back to the user. A lost run token (no file, or the file's token is
+or compaction can read it back; pass it as `seatToken` from that file, and delete `tokens/` at close. Where a token may appear is rule `protocol.orchestrator`'s (the root's served copy from `config` `rules`, else [bundled-rules/protocol.orchestrator.md](../../bundled-rules/protocol.orchestrator.md)). A lost run token (no file, or the file's token is
 refused) of an open or paused run is reissued on the director profile's connection (no `seatToken`) or
 with a human credential; the old token is refused from then on. A closed run cannot be reissued (`run_closed`). Write the answer's `orchestratorToken` to `tokens/coordinator.token`:
 
@@ -93,10 +92,8 @@ never a reason to raise: see Stalled seats below. Answered decisions are resumed
 **Reporting.** An orchestrator reports to the director (or shows the user, when none runs this skill) on
 exactly four events: `planned` (end of Step 5a; for a tier-2 orchestrator, its return), `decision` (a
 stage stopped `awaiting_decision`, or this skill raised one), `paused` (`run_paused`, or a stalled seat whose re-assign hit the attempt cap) and `closed`
-(any close). Send only the block a `report` action carries, or `node "<helper>" report --plan <plan.json> --event <e> [--result F]
-[--run F] [--close F] [--paused F] [--needs TEXT]` prints, never a hand-written one and never note text, diffs or a
-token. Contract, addressing and the brief: `skills/director/references/coordinator-tiers.md`. After
-`decision` or `paused`, wait for the answer; never answer a decision yourself. A run's orchestrator that runs as a subagent (of a director or of the user's session) never addresses the user: its questions and permission needs go up on the report's `needs:` line. Only the user's own session, running this skill as the orchestrator, shows the user the report, Checkpoint 1 and Step 5's gate keys.
+(any close). A report is the block a `report` action carries, or what `node "<helper>" report --plan <plan.json> --event <e> [--result F]
+[--run F] [--close F] [--paused F] [--needs TEXT]` prints. Contract, addressing and the brief: `skills/director/references/coordinator-tiers.md`. How an orchestrator reports, waits and asks is rule `protocol.orchestrator`. Only the user's own session, running this skill as the orchestrator, shows the user the report, Checkpoint 1 and Step 5's gate keys.
 
 ---
 
@@ -163,7 +160,7 @@ Each `argument-hint` flag maps to a request field one-for-one:
 
 **Director tier 2.** (Needs director mode entered through the `/task-orchestrator:director` skill in a normal session: the hardened `claude --agent director` entry has neither `Workflow` nor `start_session`, so it probes tier 3 or 4.) When a director session drives the run, it does not run these steps itself (driving a run is an orchestrator's job, and the snapshot reads note bodies). It dispatches one named background orchestrator agent (`run_in_background: true`, `model` set) with `--altitude-safe --method A`; its executor file says `background-agent` with `workflow` false, and `step` hands the `Workflow` call to the director at launch. The plan refuses `--method A` (exit 3) when `runBudget.maxActiveSeats` is below the schema-seat count; the orchestrator returns that refusal instead of a `planned` report, and the director raises `maxActiveSeats` or drives tier 2b (Code Mode) or 3. Decisions land between runs. See `skills/director/references/coordinator-tiers.md`.
 
-**Director tier 2b.** A tier-2b orchestrator is a Code Mode subagent: it runs Steps 0-9 and post-run itself with `--method B` per `references/code-mode.md` and sends each report to `"main"`. A prompt that is only the line `Run /task-orchestrator:run-wave <scope> --method B as a tier-2b orchestrator.` means: read the Tier 2b brief in `skills/director/references/coordinator-tiers.md` first and follow it. Its launch gate applies: a `planned` report whose `needs:` line is not `nothing` waits for the director's `approved` or `stop` (`stop` closes the run `cancelled` and reports `closed`) before the first dispatch round, which records `launched`; with `needs: nothing` it launches at once.
+**Director tier 2b.** A tier-2b orchestrator is a Code Mode subagent: it runs Steps 0-9 and post-run itself with `--method B` per `references/code-mode.md` and sends each report to `"main"`. A prompt that is only the line `Run /task-orchestrator:run-wave <scope> --method B as a tier-2b orchestrator.` means: read the Tier 2b brief in `skills/director/references/coordinator-tiers.md` first and follow it. Its launch gate is rule `protocol.orchestrator`'s; the director answers it with `approved` or `stop`, and the first dispatch round records `launched`.
 
 ---
 
