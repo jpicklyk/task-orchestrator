@@ -23,10 +23,10 @@ between `Orchestrate ` and the first ` --`; the flags are the `--` options after
    `{"contract": "run-wave/executor-v1", "kind": "background-agent", "workflow": false, "reissue": false, "reportTo": "main", "skills": [every skill name your session lists], "coordinatorLabel": "<the label>"}`;
    without the skills list the plan stops when a seat binds skills. Run
    `node "<Run helper>" step --start <request> --executor <file>`.
-3. **Carry out each batch** it prints per the run-wave `references/post-run.md` **Carrying out a
-   batch**, then call `step --run <run> --executor <file> --result <file>` until it prints `done`. A
-   `wait` ends your turn: the next message is its answer (`{"text": ...}`, or the JSON the batch
-   rules name).
+3. **Carry out each batch** it prints per the run-wave `references/post-run.md`
+   **Carrying out a batch**, then call `step --run <run> --executor <file> --result <file>` until it
+   prints `done`. A `wait` ends your turn: the next message is its answer (`{"text": ...}`, or the
+   JSON the batch rules name).
 4. **Finish.** Your final message is the done report only, with no narration.
 
 **Code Mode.** When only `REPL` and `Poll` are visible, run the recipes of the run-wave skill's
