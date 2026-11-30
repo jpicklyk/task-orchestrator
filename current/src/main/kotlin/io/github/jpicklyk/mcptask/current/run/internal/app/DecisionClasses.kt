@@ -31,9 +31,9 @@ data class DecisionClass(
  * Built-ins: `run-budget` and `attempt-cap` (director-or-human, high, server-raised), `deviation` (director-or-human,
  * normal, expires after 14,400 s, escalate) and `question` (any-actor, low, freeform). A configured entry overrides a
  * built-in per FIELD (an unset field keeps the built-in value); a configured class that is not built in takes the
- * defaults director-or-human, normal, no expiry, not freeform, autonomy answer (a human-only class is always ask). The answerers of `run-budget` and `attempt-cap` can be
- * raised to human-only but never lowered to any-actor: the validator rejects it, and [resolve] ignores it should it
- * ever reach here.
+ * defaults director-or-human, normal, no expiry, not freeform, autonomy answer (a human-only class is always ask). The
+ * answerers of `run-budget` and `attempt-cap` can be raised to human-only but never lowered to any-actor: the validator
+ * rejects it, and [resolve] ignores it should it ever reach here.
  */
 object DecisionClasses {
     const val RUN_BUDGET = RunLimitDecisions.RUN_BUDGET
