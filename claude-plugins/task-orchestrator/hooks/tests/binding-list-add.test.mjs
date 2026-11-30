@@ -1,5 +1,6 @@
 // Item e2e5d87a: the plugin resolves a { add: [...] } binding list onto the plugin defaults (record 0022, plugin half).
-// Scenarios S1-S10 and S14 of the frozen test-plan note, plus composer checks filed under S1 (the declared bindingListEntries).
+// Scenarios S1-S10 and S14 of the frozen test-plan note, plus composer checks filed under S1 (the declared bindingListEntries)
+// and the S8 session-start path through resolveOrchestratorLine (review finding O3).
 //
 // Oracles: record 0022 and the item's task-scope decisions D1-D7 and acceptance criteria AC1-AC6: a plain list replaces the
 // defaults and [] means none; an add form is the defaults then the add entries, an entry that duplicates a default keeps the
@@ -27,7 +28,7 @@ import { randomUUID } from 'node:crypto';
 import { BINDING_LIST_ADD_FEATURE, loadSeatRules, seatRulesFor, bindingListEntries } from '../lib/seat-rules.mjs';
 import { seatSkillsFor, resolveSeatSkills } from '../lib/seat-skills.mjs';
 import { bindingSourceLabel, bindingSourceText } from '../lib/seat-skill-state.mjs';
-import { orchestratorKeysFor, readRootOrchestratorBinding } from '../lib/orchestrator-binding.mjs';
+import { orchestratorKeysFor, readRootOrchestratorBinding, resolveOrchestratorLine } from '../lib/orchestrator-binding.mjs';
 
 const TABLE = loadSeatRules();
 const HINT = fileURLToPath(new URL('../seat-skill-hint.mjs', import.meta.url));
@@ -222,7 +223,7 @@ test('S9: a plain root list is never composed again, including one a server comp
 
 // ---- S10: the reader -------------------------------------------------------------------------------------------------
 
-function startServer({ features, orchestrator }) {
+function startServer({ features, orchestrator, rules = [] }) {
   const srv = createServer((req, res) => {
     let body = '';
     req.on('data', (c) => (body += c));
@@ -237,6 +238,7 @@ function startServer({ features, orchestrator }) {
         if (orchestrator) data.orchestrator = orchestrator;
         return send(200, { ok: true, data });
       }
+      if (req.url === '/api/v1/ops/config') return send(200, { ok: true, data: { results: [{ ok: true, rootId: ROOT, rules: rules.map((key) => ({ key, rulesVersion: '1' })) }] } });
       return send(404, {});
     });
   });
@@ -270,6 +272,52 @@ test('S10 probes: skills add form follows the same gate; a plain list crosses wi
   const mixed = { rules: ['a'], skills: { add: ['s'] } };
   assert.deepEqual(await readWith({ features: ['orchestratorBinding'], orchestrator: mixed }), { state: 'read', binding: { rules: ['a'] } });
   assert.deepEqual(await readWith({ features: ['orchestratorBinding', 'bindingListAdd'], orchestrator: mixed }), { state: 'read', binding: { rules: ['a'], skills: { add: ['s'] } } });
+});
+
+// ---- S8 at the session-start path: resolveOrchestratorLine (finding O3) -----------------------------------------------
+// Oracle: record 0022 and the item's D1-D7: the root add form is the orchestrator defaults then the add entries, read only
+// when the server advertises bindingListAdd. The sentences are written out as the existing orchestrator-binding tests write
+// them (hooks/tests/orchestrator-binding.test.mjs); the key order is the seat-rules.json orchestrator row: protocol.orchestrator,
+// then the defaults orchestration-discipline, closure-notes, then the add entries.
+// Fixture condition for the absence assertions: the twin with bindingListAdd advertised passes the same member and adds x.
+
+const LINE_HEAD = `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: `;
+const LINE_SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: ';
+const LINE_SERVED = ['protocol.orchestrator', ...ORCH_DEFAULTS, 'x', 'y', 'a'];
+const GATE = ['orchestratorBinding', 'bindingListAdd'];
+
+async function lineWith(opts) {
+  const s = await startServer({ rules: LINE_SERVED, ...opts });
+  try {
+    process.env.TASK_ORCHESTRATOR_API_URL = s.url;
+    return await resolveOrchestratorLine(TABLE, { rootId: ROOT, sessionId: `o3-${randomUUID()}` });
+  } finally {
+    delete process.env.TASK_ORCHESTRATOR_API_URL;
+    await stop(s);
+  }
+}
+
+test('S8 session start: a served root rules add form resolves to the defaults followed by the added entries', async () => {
+  const line = await lineWith({ features: GATE, orchestrator: { rules: { add: ['x'] } } });
+  assert.equal(line, `${LINE_HEAD}protocol.orchestrator, orchestration-discipline, closure-notes, x.`);
+  // twin: the same member from a server that does not advertise bindingListAdd is the defaults only
+  const noGate = await lineWith({ features: ['orchestratorBinding'], orchestrator: { rules: { add: ['x'] } } });
+  assert.equal(noGate, `${LINE_HEAD}protocol.orchestrator, orchestration-discipline, closure-notes.`);
+});
+
+test('S8 session start probes: skills add, duplicate and unserved entries, a plain list and a malformed object', async () => {
+  const both = await lineWith({ features: GATE, orchestrator: { rules: { add: ['x', 'y'] }, skills: { add: ['s'] } } });
+  assert.equal(both, `${LINE_HEAD}protocol.orchestrator, orchestration-discipline, closure-notes, x, y. ${LINE_SKILLS_HEAD}s.`);
+  const dup = await lineWith({ features: GATE, orchestrator: { rules: { add: ['closure-notes', 'x', 'x'] } } });
+  assert.equal(dup, `${LINE_HEAD}protocol.orchestrator, orchestration-discipline, closure-notes, x.`);
+  const gone = await lineWith({ features: GATE, orchestrator: { rules: { add: ['gone'] } } });
+  assert.equal(gone, `${LINE_HEAD}protocol.orchestrator, orchestration-discipline, closure-notes. Skipped: orchestrator rule gone not served.`);
+  const empty = await lineWith({ features: GATE, orchestrator: { rules: { add: [] } } });
+  assert.equal(empty, `${LINE_HEAD}protocol.orchestrator, orchestration-discipline, closure-notes.`);
+  const plain = await lineWith({ features: GATE, orchestrator: { rules: ['a'] } });
+  assert.equal(plain, `${LINE_HEAD}protocol.orchestrator, a.`, 'a plain list replaces the defaults');
+  const bad = await lineWith({ features: GATE, orchestrator: { rules: { add: 'x' } } });
+  assert.equal(bad, `${LINE_HEAD}protocol.orchestrator, orchestration-discipline, closure-notes.`, 'malformed reads as absent');
 });
 
 // ---- S14: the spawned seat hint --------------------------------------------------------------------------------------
