@@ -1,9 +1,13 @@
-// run-step.mjs - the run helper's `step` subcommand: the post-run sequence (post-run Steps 0 to 7b)
-// as a state machine that answers batches of actions (contract run-wave/step-v1) for an executor to
-// carry out. It is the only writer of the run folder's state.json and result.json from post-run
-// entry to `done`.
+// run-step.mjs - the run helper's `step` subcommand: the run sequence as a state machine that answers
+// batches of actions (contract run-wave/step-v1) for an executor to carry out. The planning half (Steps
+// 0-5a, the launch, Method B's loop, the Resume matrix) is run-step-plan.mjs; this file is the entry and
+// the post-run sequence (post-run Steps 0 to 7b). It is the only writer of state.json and result.json.
 //
-//   step --run <run folder> --executor <capabilities file> [--result <file>] [--prior-result <file>]
+//   step --start <request.json> --executor <capabilities file> [--now <iso>]
+//   step --run <folder> --executor <capabilities file> [--result <file>] [--prior-result <file>]
+//
+// Every output carries `run`: the folder the next --run takes. A run folder at phase planned, with an
+// unfinished planning record, or a Method B run whose `next` is not complete goes to the planning half.
 //
 // Pure except through the injected io (run-planner.mjs EXEC_IO): readText, writeFile, writeOut, fail,
 // exit, git, gitBytes, walkMeta, homeDir, loadCore, removeDir. It performs no side effect on the server and
@@ -44,15 +48,19 @@ import {
 import { selectPostRunSteps, resolveDispatch } from '../run-planner-lib.mjs'
 import {
   StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
-  elementError, firstError, waitWord, readJsonFile, reportText, PENDING, BAD, makeCtx, TokenLost,
+  elementError, firstError, waitWord, readJsonFile, reportText, PENDING, BAD, makeCtx, TokenLost, checkResults,
 } from './run-step-ctx.mjs'
+import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
 
-export { findTokenKey, waitWord }
+export { findTokenKey, waitWord, REQUEST_CONTRACT, validateRequest }
 
 export const STEP_CONTRACT = 'run-wave/step-v1'
 export const EXECUTOR_CONTRACT = 'run-wave/executor-v1'
 export const EXECUTOR_KINDS = ['user-session', 'background-agent', 'repl']
-export const DECIDE_KINDS = ['red-proof', 'closure-lines', 'route-unowned', 'review-outcome', 'dispositions', 'project-step']
+export const DECIDE_KINDS = [
+  'red-proof', 'closure-lines', 'route-unowned', 'review-outcome', 'dispositions', 'project-step',
+  'scopes', 'late-carry-ins', 'snapshot-by-hand', 'workflow-status',
+]
 const TERMINAL_KINDS = new Set(['decide', 'wait', 'done'])
 const REVIEW_NOTE_RULE = 'Review: pending - verdict in'
 const CHECKPOINT_NEEDS = 'reissue run token'
@@ -156,7 +164,22 @@ export const DECIDE_SCHEMAS = {
   'project-step': {
     type: 'object', required: ['step', 'outcome'], properties: { step: STR, outcome: { type: 'string', enum: ['done', 'not-run'] }, reason: STR },
   },
+  scopes: {
+    type: 'object', required: ['scopes'], properties: { scopes: { type: 'object' } },
+  },
+  'late-carry-ins': {
+    type: 'object', required: ['lines'],
+    properties: { lines: { type: 'array', items: { type: 'object', required: ['itemId', 'key', 'line'], properties: { itemId: STR, key: STR, line: STR } } } },
+  },
+  'snapshot-by-hand': {
+    type: 'object', required: ['out'], properties: { out: STR },
+  },
+  'workflow-status': {
+    type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['running', 'gone'] } },
+  },
 }
+
+const LATE_LINE_RE = /^(\S+): (in scope \(AC \d+\)|deferred to \S+|rejected because \S.*)$/
 
 const DISPOSITION_RE = /^(\S+): (fixed \S+|follow-up \S+|accepted: \S.*)$/
 
@@ -195,6 +218,26 @@ export function checkDecide(kind, inputs, output) {
     if (output.count !== `${n} of ${n} disposed`) problems.push(`count: must be "${n} of ${n} disposed"`)
   } else if (kind === 'project-step') {
     if (output.step !== inputs.step) problems.push(`step: must be ${inputs.step}`)
+  } else if (kind === 'scopes') {
+    const got = Object.keys(output.scopes)
+    for (const id of inputs.ids || []) if (!got.includes(id)) problems.push(`scopes: ${id} must appear once`)
+    for (const id of got) {
+      if (!(inputs.ids || []).includes(id)) problems.push(`scopes: ${id} was not asked`)
+      const v = output.scopes[id]
+      if (!v || typeof v !== 'object' || Array.isArray(v) || !Array.isArray(v.files) || v.files.some((f) => typeof f !== 'string')) problems.push(`scopes: ${id}.files must be an array of paths`)
+      else if (v.dependsOn !== undefined && (!Array.isArray(v.dependsOn) || v.dependsOn.some((d) => typeof d !== 'string'))) problems.push(`scopes: ${id}.dependsOn must be an array of ids`)
+    }
+  } else if (kind === 'late-carry-ins') {
+    const pair = (x) => `${x.itemId} ${x.key}`
+    const got = output.lines.map(pair)
+    for (const a of inputs.items || []) if (got.filter((g) => g === pair(a)).length !== 1) problems.push(`lines: ${a.short || a.itemId} ${a.key} must appear once`)
+    for (const l of output.lines) {
+      if (!(inputs.items || []).some((a) => pair(a) === pair(l))) problems.push(`lines: ${l.itemId} ${l.key} was not asked`)
+      const m = LATE_LINE_RE.exec(l.line)
+      if (!m || m[1] !== l.key) problems.push(`lines: "${l.line}" is not ${l.key}: in scope (AC n) | deferred to <item-id> | rejected because <reason>`)
+    }
+  } else if (kind === 'snapshot-by-hand') {
+    if (output.out !== inputs.out) problems.push(`out: must be ${inputs.out}`)
   }
   return problems
 }
@@ -1236,44 +1279,65 @@ function resultFromNotification(io, n) {
   return null
 }
 
-function checkResults(results, pending) {
-  if (!Array.isArray(results)) throw invalid('--result must be a JSON array')
-  if (results.length !== pending.length) throw invalid(`--result has ${results.length} entries for ${pending.length} actions`)
-  results.forEach((r, i) => {
-    if (!r || typeof r !== 'object') throw invalid(`--result[${i}] is not an object`)
-    if (r.id !== pending[i].id) throw invalid(`--result[${i}].id ${JSON.stringify(r.id)} is not ${pending[i].id}`)
-    if (typeof r.ok !== 'boolean') throw invalid(`--result[${i}].ok must be a boolean`)
-  })
-}
-
 /**
  * step(argv, io) -> {code, out, writes:[{path, text}]} - computes the next batch without side effects;
  * execStep performs the writes and prints. Throws StepExit for exit 2 and 3.
  */
 export function step(argv, io) {
   const runFlag = flagValue(argv, '--run')
+  const startFlag = flagValue(argv, '--start')
   const exFlag = flagValue(argv, '--executor')
-  if (!runFlag || !exFlag) throw invalid('step: --run and --executor are required')
-  const runDir = normDir(runFlag)
-  if (!isAbsolute(runDir)) throw invalid('step: --run must be an absolute path')
+  if (!exFlag || !(runFlag || startFlag) || (runFlag && startFlag)) throw invalid('step: --executor and one of --start or --run are required')
   const executor = readJsonFile(io, exFlag, '--executor')
   const exProblem = validateExecutor(executor)
   if (exProblem) throw invalid(`step: executor ${exProblem}`)
-  const doc = readJsonFile(io, `${runDir}/plan.json`, 'plan')
-  if (!doc || !doc.args) throw refused('step: no plan.json in the run folder')
-  const state = readJsonFile(io, `${runDir}/state.json`, 'state')
-  if (!state || typeof state !== 'object') throw refused('step: no state.json: the run was never launched')
-  if (state.contract !== undefined && state.contract !== STATE_CONTRACT) throw invalid(`step: state contract ${state.contract}`)
-  if (state.runId !== undefined && state.runId !== doc.args.runId) throw invalid('step: state runId mismatch')
+  const resultFlag = flagValue(argv, '--result')
+  const results = resultFlag !== undefined ? readJsonFile(io, resultFlag, '--result') : undefined
+  if (resultFlag !== undefined && results === undefined) throw invalid(`--result ${resultFlag} could not be read`)
+  const deps = { decide: { schemas: DECIDE_SCHEMAS, check: checkDecide } }
+  let planned
+  if (startFlag) {
+    if (resultFlag !== undefined) throw invalid('step: --start takes no --result')
+    planned = startPlanning(argv, io, executor, deps)
+  } else {
+    const runDir = normDir(runFlag)
+    if (!isAbsolute(runDir)) throw invalid('step: --run must be an absolute path')
+    const state = readJsonFile(io, `${runDir}/state.json`, 'state')
+    if (!state || typeof state !== 'object') throw refused('step: no state.json: the run was never launched')
+    if (state.contract !== undefined && state.contract !== STATE_CONTRACT) throw invalid(`step: state contract ${state.contract}`)
+    if (state.phase === 'planning' || state.phase === 'moved') {
+      planned = continuePlanning({ argv, io, executor, deps, dir: runDir, state, doc: null, results })
+    } else {
+      const doc = readJsonFile(io, `${runDir}/plan.json`, 'plan')
+      if (!doc || !doc.args) throw refused('step: no plan.json in the run folder')
+      if (state.runId !== undefined && state.runId !== doc.args.runId) throw invalid('step: state runId mismatch')
+      const phase = state.phase || 'planned'
+      const method = state.method || (doc.meta && doc.meta.method) || 'A'
+      // the planning half owns planned, an unfinished planning record, and Method B's dispatch loop
+      const open = state.planning && !state.planning.finished
+      const bLoop = phase === 'launched' && method === 'B' && !next(io.loadCore(), doc, state).complete
+      if (phase === 'planned' || open || bLoop) planned = continuePlanning({ argv, io, executor, deps, dir: runDir, state, doc, results })
+      else return postRunStep(argv, io, { runDir, executor, doc, state, results })
+    }
+  }
+  if (planned.handoff) {
+    const h = planned.handoff
+    const r = postRunStep(argv, io, { runDir: h.dir, executor, doc: h.doc, state: h.state, results: undefined, handoff: true })
+    return { ...r, files: [...h.files, ...(r.files || [])] }
+  }
+  return {
+    out: { contract: STEP_CONTRACT, run: planned.dir, actions: planned.out.actions }, stateDir: planned.dir, state: planned.state,
+    result: null, files: planned.files, removeDirs: [], preRemoveDirs: planned.preRemoveDirs || [],
+  }
+}
+
+/** The post-run sequence over a launched run folder; `handoff` is an entry the planning half passed on this turn. */
+function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff }) {
   const phase = state.phase || 'planned'
-  if (phase === 'planned') throw refused('step: the run is planned, not launched')
   if (!['launched', 'notified', 'post-run', 'review', 'closed'].includes(phase)) throw refused(`step: phase ${phase}`)
   const core = io.loadCore()
   const { plan } = resolvePlan(core, doc)
   if (!plan.serverRunId) throw refused('step: the plan is not bound to a server run')
-  const resultFlag = flagValue(argv, '--result')
-  const results = resultFlag !== undefined ? readJsonFile(io, resultFlag, '--result') : undefined
-  if (resultFlag !== undefined && results === undefined) throw invalid(`--result ${resultFlag} could not be read`)
 
   const st = JSON.parse(JSON.stringify(state))
   st.contract = STATE_CONTRACT
@@ -1329,7 +1393,8 @@ export function step(argv, io) {
       justAnswered = pr.pending
       if (pr.pending.some((a) => a.kind === 'wait')) st.turns += 1
     } else {
-      st.turns += 1
+      // a hand-off from the planning half was counted there
+      if (!handoff) st.turns += 1
       if (pr.pending.length > 0) {
         const absent = pr.pending.filter((a) => a.saveAs && typeof io.readText(a.saveAs) !== 'string')
         if (absent.length > 0) reEmit = absent
@@ -1341,7 +1406,7 @@ export function step(argv, io) {
 
   if (reEmit) {
     st.postRun.pending = reEmit
-    return { out: { contract: STEP_CONTRACT, actions: reEmit }, state: st, result: null, files: [], removeDirs: [] }
+    return { out: { contract: STEP_CONTRACT, run: runDir, actions: reEmit }, stateDir: runDir, state: st, result: null, files: [], removeDirs: [] }
   }
 
   // Load or build result.json.
@@ -1355,7 +1420,7 @@ export function step(argv, io) {
         pr.seq += 1
         const actions = [{ id: `${pr.seq}.0`, ...action }]
         pr.pending = actions
-        return { out: { contract: STEP_CONTRACT, actions }, state: st, result: null, files: [], removeDirs: [] }
+        return { out: { contract: STEP_CONTRACT, run: runDir, actions }, stateDir: runDir, state: st, result: null, files: [], removeDirs: [] }
       }
       result = resultFromNotification(io, n)
       if (!result) throw invalid('step: notification.json carries no implement-wave/result-v1')
@@ -1456,10 +1521,16 @@ export function step(argv, io) {
   // After a done the executor reports no results: nothing stays pending.
   pr.pending = actions.some((a) => a.kind === 'done') ? [] : actions
   const removeDirs = finished && !event && st.phase === 'closed' ? ctx.removeDirs : []
-  return { out: { contract: STEP_CONTRACT, actions }, state: st, result: writes.result || ctx.resultDirty ? ctx.result : null, files: ctx.files, removeDirs }
+  return {
+    out: { contract: STEP_CONTRACT, run: runDir, actions }, stateDir: runDir, state: st,
+    result: writes.result || ctx.resultDirty ? ctx.result : null, files: ctx.files, removeDirs,
+  }
 }
 
-/** execStep(argv, io): the `step` subcommand. Writes state.json (and result.json) only on exit 0. */
+/**
+ * execStep(argv, io): the `step` subcommand. Writes only on exit 0: a --start first clears its pre folder's step/,
+ * then result.json, the other files, and state.json of the folder the output names as `run`.
+ */
 export function execStep(argv, io) {
   let r
   try {
@@ -1471,10 +1542,11 @@ export function execStep(argv, io) {
     }
     throw e
   }
-  const runDir = normDir(flagValue(argv, '--run'))
+  const runDir = r.stateDir
+  for (const d of r.preRemoveDirs || []) io.removeDir(d)
   if (r.result) io.writeFile(`${runDir}/result.json`, JSON.stringify(r.result))
   for (const f of r.files || []) io.writeFile(f.path, f.text)
-  io.writeFile(`${runDir}/state.json`, JSON.stringify(r.state))
+  if (r.state) io.writeFile(`${runDir}/state.json`, JSON.stringify(r.state))
   // tokens/ goes only after the state that records the close is on disk
   for (const d of r.removeDirs || []) io.removeDir(d)
   io.writeOut(JSON.stringify(r.out))

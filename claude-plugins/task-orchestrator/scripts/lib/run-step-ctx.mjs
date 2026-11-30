@@ -100,6 +100,17 @@ export function waitWord(ans, accept) {
   return word && accept.includes(word) ? word : null
 }
 
+/** checkResults(results, pending): the --result array holds one {id, ok, error?} per pending action, in order. */
+export function checkResults(results, pending) {
+  if (!Array.isArray(results)) throw invalid('--result must be a JSON array')
+  if (results.length !== pending.length) throw invalid(`--result has ${results.length} entries for ${pending.length} actions`)
+  results.forEach((r, i) => {
+    if (!r || typeof r !== 'object') throw invalid(`--result[${i}] is not an object`)
+    if (r.id !== pending[i].id) throw invalid(`--result[${i}].id ${JSON.stringify(r.id)} is not ${pending[i].id}`)
+    if (typeof r.ok !== 'boolean') throw invalid(`--result[${i}].ok must be a boolean`)
+  })
+}
+
 export function readJsonFile(io, path, what) {
   const text = io.readText(path)
   if (typeof text !== 'string') return undefined
@@ -244,8 +255,15 @@ export function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnsw
     }
     return ctx.priorDoc
   }
-  /** decide(name, kind, inputs) -> the checked output, PENDING, or BAD (the second bad answer). */
-  ctx.decide = (name, kind, inputs) => {
+  /**
+   * decide(name, kind, inputs, extra?) -> the checked output, PENDING, or BAD (the second bad answer). `extra(output)`
+   * returns the problems of a check that needs io (a file the judgement wrote), after the schema check passed.
+   */
+  ctx.decide = (name, kind, inputs, extra) => {
+    const check = (k, i, o) => {
+      const p = decide.check(k, i, o)
+      return p.length === 0 && extra ? extra(o) : p
+    }
     const first = ctx.read(ctx.file(name))
     const action = (path, reason) => {
       const a = { kind: 'decide', decideKind: kind, inputs, method: `${PLUGIN_ROOT}/skills/run-wave/references/methods/${kind}.md`, outputSchema: decide.schemas[kind], saveAs: path }
@@ -253,11 +271,11 @@ export function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnsw
       return a
     }
     if (first === undefined) return ctx.emit(action(ctx.file(name)))
-    const p1 = decide.check(kind, inputs, first)
+    const p1 = check(kind, inputs, first)
     if (p1.length === 0) return first
     const second = ctx.read(ctx.file(`${name}.r1`))
     if (second === undefined) return ctx.emit(action(ctx.file(`${name}.r1`), p1.join('; ')))
-    return decide.check(kind, inputs, second).length === 0 ? second : BAD
+    return check(kind, inputs, second).length === 0 ? second : BAD
   }
   ctx.item = (short) => {
     if (!pr.items[short]) pr.items[short] = { status: 'active', reason: '', cycle: 0 }
