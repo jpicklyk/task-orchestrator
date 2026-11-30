@@ -34,8 +34,9 @@ File `NNNN-short-title.md`, numbered in order. Fields: **Status** (Accepted, Sup
 | [0014](0014-director-reads-skills-runs-plugin-scripts.md) | The director reads skill and plugin files and runs a plugin's scripts (amends 0002) | Accepted, amended 2026-11-26 | 2026-11-26 |
 | [0015](0015-note-purpose.md) | The note purpose field and its values; acceptance evidence lives on the decision | Accepted | 2026-11-26 |
 | [0016](0016-seat-capability-and-orchestrator-notes.md) | Seats declare `writes`; the protocol rule is chosen from `enters` and `writes`; `kind` held; the orchestrator is never a seat (orchestrator notes) | Accepted | 2026-11-26 |
-| [0017](0017-orchestrator-binding.md) | The orchestrator binding at config root and trait level | Accepted | 2026-11-26 |
+| [0017](0017-orchestrator-binding.md) | The orchestrator binding at config root and trait level | Accepted, amended 2026-11-30 | 2026-11-26 |
 | [0018](0018-content-placement.md) | Content placement: the layers and concepts, binding, and the two rule classes | Accepted | 2026-11-26 |
 | [0019](0019-learn-reads-upstream-sources.md) | Learn reads Task Orchestrator's docs, glossary and design from GitHub at the installed version, plus the user's served schema and config; nothing is bundled | Accepted | 2026-11-26 |
+| [0020](0020-one-owner-per-orchestration-concern.md) | One owner per orchestration concern: the run helper's `step` owns the run sequence, `protocol.orchestrator` the must-dos, the `orchestrator` agent type the background role; the R0-R3 measurement was dropped | Accepted | 2026-11-30 |
 | [0021](0021-parsed-formats.md) | Every format Task Orchestrator parses lives in a protocol rule (chosen by capability, by note purpose or by role in the run) or in a mechanics skill; defaults never carry one | Accepted | 2026-11-30 |
 | [0022](0022-additive-binding-lists.md) | A seat's `skills:` and `rules:` lists and the orchestrator binding may add to the defaults instead of replacing them | Accepted | 2026-11-30 |

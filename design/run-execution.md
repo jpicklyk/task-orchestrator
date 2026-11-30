@@ -40,7 +40,7 @@ The `run-planner` helper turns a snapshot of server state into `plan.json`: the 
 - **Tokens never enter it.** A call that returns a token names `tokenOut`: the executor writes the value to its file and strips it before saving the answer; `step` exits 3 on a saved answer that holds a token.
 - **Exit codes** 0, 2 (invalid input) and 3 (refused), as the other subcommands.
 
-`step` performs no side effect and calls no host tool, so the boundary "side effects stay in the skill prose, never in the helper" still holds: a new host is a new executor, not an edit to the sequence. Why the sequence moved into a script: [orchestrator-design.md](orchestrator-design.md).
+`step` performs no side effect and calls no host tool, so the boundary "side effects stay in the skill prose, never in the helper" still holds: a new host is a new executor, not an edit to the sequence. Why the sequence moved into a script: [0020](decisions/0020-one-owner-per-orchestration-concern.md).
 
 ### Hosts of the loop
 
