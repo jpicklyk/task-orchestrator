@@ -140,10 +140,24 @@ const EXECUTOR = { contract: 'run-wave/executor-v1', kind: 'user-session', workf
 
 class Executor {
   constructor(opts = {}) {
-    this.opts = opts
+    // answer queues are consumed per executor, so a setup object shared by several executors stays whole
+    this.opts = { ...opts }
+    for (const k of ['reviewOutcomes', 'observationFixes']) if (Array.isArray(opts[k])) this.opts[k] = [...opts[k]]
     this.dir = mkdtempSync(join(tmpdir(), 'run-step-'))
     const method = opts.method || 'B'
     let mutate = opts.mutatePlan
+    if (opts.testAuthorStage) {
+      // item aaaaaaaa gets a full copy of its implementer stage under seat test-author (dispatch, contract and notes kept)
+      const inner = mutate
+      mutate = (b) => {
+        if (inner) inner(b)
+        const it = b.args.items.find((i) => i.short === 'aaaaaaaa')
+        const copy = { ...JSON.parse(JSON.stringify(it.stages.find((st) => st.seat === 'implementer'))), seat: 'test-author' }
+        delete copy.enters
+        delete copy.implicitOwner
+        it.stages.push(copy)
+      }
+    }
     if (opts.headRepo) {
       // every item's worktree is one real git repo the test controls; `this.heads` lists its HEADs in order
       this.repo = join(this.dir, 'repo')
@@ -359,6 +373,7 @@ class Executor {
     if (kind === 'dispositions' && this.opts.dispositionLines) return { lines: this.opts.dispositionLines, count: `${this.opts.dispositionLines.length} of ${this.opts.dispositionLines.length} disposed` }
     if (kind === 'review-outcome') return { verdict: 'pass-with-observations', blocking: [], observations: ['o1'], fixObservations: [] }
     if (kind === 'dispositions') return { lines: ['o1: accepted: noted'], count: '1 of 1 disposed' }
+    if (kind === 'observation-fix') return (this.opts.observationFixes && this.opts.observationFixes.length) ? this.opts.observationFixes.shift() : { beyondFinding: false }
     if (kind === 'project-step') return { step: (inputs.step && (inputs.step.step || inputs.step)) || 'live-acceptance', outcome: 'done' }
     return {}
   }
@@ -432,7 +447,7 @@ test('declared constants: contract names, executor kinds and decide kinds are th
   assert.equal(STEP_CONTRACT, 'run-wave/step-v1')
   assert.equal(EXECUTOR_CONTRACT, 'run-wave/executor-v1')
   assert.deepEqual([...EXECUTOR_KINDS].sort(), ['background-agent', 'repl', 'user-session'])
-  assert.deepEqual([...DECIDE_KINDS].sort(), ['closure-lines', 'dispositions', 'late-carry-ins', 'project-step', 'red-proof', 'review-outcome', 'route-unowned', 'scopes', 'snapshot-by-hand', 'workflow-status'])
+  assert.deepEqual([...DECIDE_KINDS].sort(), ['closure-lines', 'dispositions', 'late-carry-ins', 'observation-fix', 'project-step', 'red-proof', 'review-outcome', 'route-unowned', 'scopes', 'snapshot-by-hand', 'workflow-status'])
   assert.deepEqual(Object.keys(DECIDE_SCHEMAS).sort(), [...DECIDE_KINDS].sort())
 })
 
@@ -682,6 +697,7 @@ const DECIDE_SETUPS = {
   'route-unowned': { opts: { sweepA: [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }] }, bad: { routes: [] } },
   'review-outcome': { opts: { reviewItems: ['aaaaaaaa'] }, bad: { verdict: 'maybe', blocking: [], observations: [], fixObservations: [] } },
   dispositions: { opts: { reviewItems: ['aaaaaaaa'] }, bad: { lines: ['o1: accepted: noted'], count: '2 of 2 disposed' } },
+  'observation-fix': { opts: { reviewItems: ['aaaaaaaa'], headRepo: true, reviewOutcomes: [{ verdict: 'pass-with-observations', blocking: [], observations: ['O1'], fixSeat: 'implementer', fixObservations: ['O1'] }], dispositionLines: ['O1: fixed abc1234'] }, bad: { beyondFinding: 'yes' } },
 }
 
 for (const [kind, setup] of Object.entries(DECIDE_SETUPS)) {
@@ -1675,4 +1691,174 @@ test('O1b: two hit items (aaaaaaaa docs/a.md, bbbbbbbb docs/b.md) whose files ro
   assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
   assert.equal(waitsOf(ex, /routes-wait/).length, 0, 'no routes wait')
   assert.equal(ex.reports.some((r) => r.event === 'decision' && /routes:/.test(r.text)), false, 'no routes decision report')
+})
+
+// =============================================================================================
+// Item c6d76e29: an observation fix seats the seat the triage names, and a fix that goes beyond
+// the finding gets a re-review. Scenario ids OF-S1..OF-S9 are the item's frozen `test-plan` S1-S9
+// (prefixed here because S1-S17 name an earlier item's scenarios in this file; S10 is in
+// observation-triage-docs.test.mjs, S11 is the second half of OF-S2). Oracles: rule
+// orchestration-discipline point 3 (R), the method text of review-outcome.md at 793acd257^ (H) and the
+// item's task-scope acceptance criteria (T). BLIND test author: no implementation source was opened.
+// =============================================================================================
+
+const OBS = (seat, ids = ['O1']) => ({ verdict: 'pass-with-observations', blocking: [], observations: ids, ...(seat ? { fixSeat: seat } : {}), fixObservations: ids })
+const PASS_NONE = () => ({ verdict: 'pass', blocking: [], observations: [], fixObservations: [] })
+const FAIL_MECH = (seat = 'implementer') => ({ verdict: 'fail', blocking: ['B1'], observations: [], class: 'mechanical', fixSeat: seat, fixObservations: [] })
+const obsOpts = (extra = {}) => ({ reviewItems: ['aaaaaaaa'], headRepo: true, dispositionLines: ['O1: fixed abc1234'], ...extra })
+const promptLines = (a, needle) => a.agent.prompt.split(String.fromCharCode(10)).filter((l) => l.includes(needle))
+const assignsOf = (ex, seat) => ex.all.filter((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.op === 'assign' && o.seat === seat && String(o.itemId).startsWith('aaaaaaaa')))
+const stoppedText = (ex) => JSON.stringify([ex.reports, ex.doneAction])
+
+test('OF-S1 (AC1): an observation fix with fixSeat test-author seats test-author-a1 after a test-author assign, names the observation, and seats no implementer-a1', () => {
+  const ex = runToDone(obsOpts({ testAuthorStage: true, reviewOutcomes: [OBS('test-author')] }))
+  const fix = dispatches(ex, 'test-author-a1:aaaaaaaa')
+  assert.equal(fix.length, 1)
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 0)
+  const outcomeAt = ex.all.indexOf(decidesOf(ex, 'review-outcome')[0])
+  const assign = assignsOf(ex, 'test-author').find((a) => ex.all.indexOf(a) > outcomeAt)
+  assert.ok(assign, 'a test-author assign follows the verdict')
+  assert.ok(ex.all.indexOf(assign) < ex.all.indexOf(fix[0]), 'the assign precedes the dispatch')
+  assert.ok(fix[0].agent.prompt.includes('O1'), 'the prompt names the observation')
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('OF-S2 (AC2, S11): no fixSeat seats implementer-a1 even when a test-author stage exists; an empty fixObservations seats no fix seat and asks no observation-fix', () => {
+  const ex = runToDone(obsOpts({ testAuthorStage: true, reviewOutcomes: [OBS(undefined)] }))
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 0)
+  const none = runToDone(obsOpts({ testAuthorStage: true, reviewOutcomes: [{ verdict: 'pass-with-observations', blocking: [], observations: ['O1'], fixSeat: 'test-author', fixObservations: [] }], dispositionLines: ['O1: accepted: noted'] }))
+  assert.equal(dispatches(none, 'implementer-a1').length + dispatches(none, 'test-author-a1').length, 0, 'no fix seat for an empty fixObservations')
+  assert.equal(decidesOf(none, 'observation-fix').length, 0)
+})
+
+test('OF-S3 (AC3): fixSeat test-author on an item without a test-author stage seats nothing and stops the item with the named reason', () => {
+  const ex = runToDone(obsOpts({ reviewOutcomes: [OBS('test-author')] }))
+  assert.equal(dispatches(ex, 'test-author-a1').length + dispatches(ex, 'implementer-a1').length, 0)
+  assert.equal(decidesOf(ex, 'observation-fix').length, 0)
+  assert.ok(stoppedText(ex).includes('fix seat test-author is not a stage of aaaaaaaa'), stoppedText(ex))
+})
+
+test('OF-S4 (AC4, AC5): after the fix seat answers, one observation-fix decide carries the findings, a base and the worktree; false seats no reviewer and the dispositions carry the fixed id', () => {
+  const ex = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer')], observationFixes: [{ beyondFinding: false }] }))
+  const asks = decidesOf(ex, 'observation-fix')
+  assert.equal(asks.length, 1)
+  assert.ok(norm(asks[0].method).endsWith('/methods/observation-fix.md'))
+  const fix = dispatches(ex, 'implementer-a1:aaaaaaaa')
+  assert.equal(fix.length, 1)
+  assert.ok(ex.all.indexOf(fix[0]) < ex.all.indexOf(asks[0]), 'the decide follows the fix dispatch')
+  assert.deepEqual(asks[0].inputs.findings, ['O1'])
+  assert.ok(String(asks[0].inputs.base).startsWith(ex.heads[0].slice(0, 8)), 'base is the HEAD the reviewer judged: ' + asks[0].inputs.base)
+  assert.equal(asks[0].inputs.short, 'aaaaaaaa')
+  assert.equal(asks[0].inputs.cycle, 1)
+  assert.equal(norm(asks[0].inputs.worktree), norm(ex.repo))
+  assert.equal(dispatches(ex, 'reviewer-a1').length, 0)
+  assert.equal(decidesOf(ex, 'review-outcome').length, 1)
+  const disp = decidesOf(ex, 'dispositions')
+  assert.equal(disp.length, 1)
+  assert.ok(JSON.stringify(disp[0].inputs.fixed).includes('O1'), JSON.stringify(disp[0].inputs))
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('OF-S5 (AC6): beyondFinding true seats reviewer-a1 with exactly one RE-REVIEW line naming the previous reviewer HEAD and the fixed observations, then a second review-outcome', () => {
+  const ex = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer'), PASS_NONE()], observationFixes: [{ beyondFinding: true, reason: 'changes an output' }] }))
+  const fix = dispatches(ex, 'implementer-a1:aaaaaaaa')
+  const re = dispatches(ex, 'reviewer-a1:aaaaaaaa')
+  assert.equal(fix.length, 1)
+  assert.equal(re.length, 1)
+  const [first, second] = decidesOf(ex, 'review-outcome')
+  const ask = decidesOf(ex, 'observation-fix')
+  assert.equal(ask.length, 1)
+  assert.ok(second, 'a second review-outcome')
+  const at = (a) => ex.all.indexOf(a)
+  assert.ok(at(first) < at(fix[0]) && at(fix[0]) < at(ask[0]) && at(ask[0]) < at(re[0]) && at(re[0]) < at(second), 'verdict, fix, judgement, re-review, second verdict')
+  const lines = promptLines(re[0], 'RE-REVIEW')
+  assert.equal(lines.length, 1)
+  assert.ok(lines[0].includes('RE-REVIEW A1'), lines[0])
+  assert.ok(lines[0].includes(ex.heads[0].slice(0, 8)), lines[0])
+  assert.ok(!lines[0].includes(ex.heads[1].slice(0, 8)), 'never the HEAD after the fix: ' + lines[0])
+  assert.ok(lines[0].includes('fixed observations'), lines[0])
+  assert.ok(lines[0].includes('O1'), lines[0])
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('OF-S6 (AC7): after a re-review Pass with a new observation the dispositions findings carry the ids of both cycles and fixed keeps the earlier-cycle id', () => {
+  const ex = runToDone(obsOpts({
+    reviewOutcomes: [OBS('implementer'), { verdict: 'pass-with-observations', blocking: [], observations: ['O2'], fixObservations: [] }],
+    observationFixes: [{ beyondFinding: true }], dispositionLines: ['O1: fixed abc1234', 'O2: accepted: noted'],
+  }))
+  const disp = decidesOf(ex, 'dispositions')
+  assert.equal(disp.length, 1)
+  const findings = JSON.stringify(disp[0].inputs.findings)
+  assert.ok(findings.includes('O1') && findings.includes('O2'), findings)
+  assert.ok(JSON.stringify(disp[0].inputs.fixed).includes('O1'), JSON.stringify(disp[0].inputs))
+  assert.equal(disp[0].reason, undefined, 'the complete register is accepted at the first ask')
+})
+
+test('OF-S7 (AC7): a mechanical Fail after an observation re-review runs implementer-a2 then reviewer-a2 whose RE-REVIEW A2 line names B1 and not the fixed observations', () => {
+  const ex = runToDone(obsOpts({
+    reviewOutcomes: [OBS('implementer'), FAIL_MECH(), PASS_NONE()], observationFixes: [{ beyondFinding: true }], dispositionLines: ['O1: fixed abc1234', 'B1: fixed abc1234'],
+  }))
+  const fix2 = dispatches(ex, 'implementer-a2:aaaaaaaa')
+  const re2 = dispatches(ex, 'reviewer-a2:aaaaaaaa')
+  assert.equal(fix2.length, 1)
+  assert.equal(re2.length, 1)
+  assert.ok(ex.all.indexOf(fix2[0]) < ex.all.indexOf(re2[0]))
+  const lines = promptLines(re2[0], 'RE-REVIEW')
+  assert.equal(lines.length, 1)
+  assert.ok(lines[0].includes('RE-REVIEW A2'), lines[0])
+  assert.ok(lines[0].includes('B1'), lines[0])
+  assert.ok(!lines[0].includes('fixed observations'), lines[0])
+  assert.equal(decidesOf(ex, 'observation-fix').length, 1, 'a Fail fix is not judged for beyondFinding')
+})
+
+test('OF-S8 (AC8): a bad observation-fix answer is re-asked once with a reason and then accepted; a second bad one stops the item with no reviewer', () => {
+  const once = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer')], badDecide: { 'observation-fix': { beyondFinding: 'yes' }, times: 1 } }))
+  const asks = decidesOf(once, 'observation-fix')
+  assert.equal(asks.length, 2)
+  assert.equal(asks[0].reason, undefined)
+  assert.equal(typeof asks[1].reason, 'string')
+  assert.ok(asks[1].reason.length > 0)
+  assert.equal(decidesOf(once, 'dispositions').length, 1, 'the good second answer proceeds')
+  const twice = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer')], badDecide: { 'observation-fix': { beyondFinding: 'yes' }, times: 2 } }))
+  assert.equal(decidesOf(twice, 'observation-fix').length, 2, 'never a third ask')
+  assert.equal(dispatches(twice, 'reviewer-a1').length, 0)
+  assert.ok(stoppedText(twice).includes('observation-fix judgement invalid twice'), stoppedText(twice))
+})
+
+test('OF-S9 (AC9): observation-fix is a decide kind whose schema requires beyondFinding and types it boolean', () => {
+  assert.ok(DECIDE_KINDS.includes('observation-fix'))
+  assert.deepEqual(DECIDE_SCHEMAS['observation-fix'].required, ['beyondFinding'])
+  assert.equal(DECIDE_SCHEMAS['observation-fix'].properties.beyondFinding.type, 'boolean')
+})
+
+test('OF probe: a second observation cycle seats implementer-a2 and asks a second observation-fix', () => {
+  const ex = runToDone(obsOpts({
+    reviewOutcomes: [OBS('implementer'), OBS('implementer', ['O2']), PASS_NONE()],
+    observationFixes: [{ beyondFinding: true }, { beyondFinding: false }], dispositionLines: ['O1: fixed abc1234', 'O2: fixed abc1234'],
+  }))
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'implementer-a2:aaaaaaaa').length, 1)
+  assert.equal(decidesOf(ex, 'observation-fix').length, 2)
+  assert.equal(dispatches(ex, 'reviewer-a2').length, 0, 'the second judgement was false')
+})
+
+test('OF probe: fixSeat test-author on a mechanical Fail still seats test-author-a1 then reviewer-a1 and asks no observation-fix', () => {
+  const ex = runToDone(obsOpts({ testAuthorStage: true, reviewOutcomes: [FAIL_MECH('test-author'), PASS_NONE()], dispositionLines: ['B1: fixed abc1234'] }))
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'reviewer-a1:aaaaaaaa').length, 1)
+  assert.equal(decidesOf(ex, 'observation-fix').length, 0)
+})
+
+test('OF probe: re-entering step with no --result after the observation-fix ask re-emits that ask under the same id and seats no reviewer-a1', () => {
+  const ex = new Executor(obsOpts({ reviewOutcomes: [OBS('implementer'), PASS_NONE()], observationFixes: [{ beyondFinding: true }] }))
+  const res = ex.run({ until: (batch, e) => batch.some((a) => a.kind === 'decide' && e.kindOf(a) === 'observation-fix') })
+  assert.equal(res.code, 0, res.stderr)
+  const ask = res.out.actions.find((a) => a.kind === 'decide' && ex.kindOf(a) === 'observation-fix')
+  const again = ex.step()
+  assert.equal(again.code, 0, again.stderr)
+  const asks = again.out.actions.filter((a) => a.kind === 'decide' && ex.kindOf(a) === 'observation-fix')
+  assert.equal(asks.length, 1)
+  assert.equal(asks[0].id, ask.id)
+  assert.equal(again.out.actions.filter((a) => a.kind === 'dispatch' && String(a.agent.description).startsWith('reviewer-a1')).length, 0)
 })
