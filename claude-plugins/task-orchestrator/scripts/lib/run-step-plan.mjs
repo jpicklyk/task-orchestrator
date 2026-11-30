@@ -322,7 +322,16 @@ function stageSnapshot(ctx) {
   return true
 }
 
-/** F1-F3: the method and tier from the executor and the snapshot's served facts. */
+/**
+ * F1 for a Method A launch, read from the executor of this entry (a resume may run under another one): `inline`
+ * with the Workflow tool, `tier2` for a background agent without it (the director makes the call), else null.
+ */
+function methodATier(executor) {
+  if (executor.workflow) return 'inline'
+  return executor.kind === 'background-agent' ? 'tier2' : null
+}
+
+/** F1-F3: the method from the executor and the snapshot's served facts. */
 function stageGates(ctx) {
   const P = ctx.pr
   if (P.gates) return true
@@ -340,14 +349,11 @@ function stageGates(ctx) {
   const ex = ctx.executor
   const flags = P.request.flags
   let method = flags.method
-  let tier = 'inline'
   if (!ex.workflow) {
-    if (flags.method === 'A') {
-      if (ex.kind !== 'background-agent') return done(ctx, 'run-wave: Method A needs the Workflow tool, which this executor lacks; re-enter with method B')
-      tier = 'tier2'
-    } else method = 'B'
+    if (flags.method !== 'A') method = 'B'
+    else if (!methodATier(ex)) return done(ctx, 'run-wave: Method A needs the Workflow tool, which this executor lacks; re-enter with method B')
   }
-  P.gates = { method, tier }
+  P.gates = { method }
   return true
 }
 
@@ -378,7 +384,7 @@ function stagePlan(ctx) {
   const state = {
     contract: STATE_CONTRACT, runId: doc.args.runId, phase: 'planned', method: doc.meta.method, turns: ctx.state.turns, stages: {}, outs: {},
     planning: freshSeq({
-      kind: 'launch', request: P.request, rootId: P.rootId, now: P.now, tier: P.gates.tier, resumed: P.resumed || [],
+      kind: 'launch', request: P.request, rootId: P.rootId, now: P.now, resumed: P.resumed || [],
       friction: [...P.friction], from: ctx.runDir,
     }),
   }
@@ -761,7 +767,10 @@ function stageLaunch(ctx) {
   if (P.launchDone) return true
   const method = ctx.doc.meta.method === 'B' ? 'B' : 'A'
   const background = ctx.executor.kind === 'background-agent'
-  if (method === 'A' && P.tier !== 'tier2') {
+  const tier = method === 'A' ? methodATier(ctx.executor) : null
+  // a resumed plan's method is bound: an executor without Workflow that cannot hand over stops with the run open
+  if (method === 'A' && !tier) return stopWith(ctx, 'Method A needs the Workflow tool, which this executor lacks: re-enter on this run folder from a session that has it')
+  if (tier === 'inline') {
     if (!ctx.state.taskId) {
       const upd = ctx.call('plan/launched', updatePhaseOps(ctx, 'launched'))
       ctx.report('plan/report-planned', 'planned', plannedReport(ctx).text)
@@ -1143,6 +1152,8 @@ function stageResume(ctx) {
       return { handoff: true }
     }
     if (!keys.wfRunId || !keys.wfScriptPath) return closeWith(ctx, 'plan/close-abandoned', 'abandoned', `the Workflow run of ${ctx.doc.args.runId} is gone with no resume keys: re-plan the target`)
+    // the relaunch is a Workflow call this executor must make (a director's guard denies a resume): without the tool, stop with the keys kept
+    if (!ctx.executor.workflow) return stopWith(ctx, `the Workflow run of ${ctx.doc.args.runId} is gone and this executor lacks the Workflow tool: re-enter on this run folder from a session that has it, which relaunches it from state.wfRunId`)
     if (!stageWip(ctx)) return false
     if (!stageReassign(ctx)) return false
     const path = ctx.file('plan/workflow-resume')
