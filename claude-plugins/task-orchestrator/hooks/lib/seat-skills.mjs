@@ -3,8 +3,10 @@
 // parse failure yields an empty table, never a throw.
 //
 // Resolution: a seat's declared `skills` list is used as is (`[]` means none) when the server supports it,
-// otherwise the plugin's defaults for that seat (hooks/lib/seat-skill-defaults.json), otherwise none.
+// otherwise the plugin's defaults for that seat (hooks/lib/seat-skill-defaults.json), otherwise none. When the
+// server serves bindingListAdd, an `{add: [...]}` form extends the defaults (bindingListEntries in seat-rules.mjs).
 import { readFileSync } from 'node:fs';
+import { bindingListEntries } from './seat-rules.mjs';
 
 export const SEAT_SKILLS_FEATURE = 'seatSkills';
 
@@ -40,15 +42,16 @@ function cleanList(list) {
 }
 
 /**
- * seatSkillsFor(declared, seatName, {supported, defaults}) -> string[]
- * The declared list when supported and an array, else the defaults for the seat, else [].
+ * seatSkillsFor(declared, seatName, {supported, defaults, addSupported}) -> string[]
+ * The declared list when supported and an array; with addSupported, the defaults then the entries of an
+ * `{add: [...]}` form; else the defaults for the seat, else [].
  */
 export function seatSkillsFor(declared, seatName, opts) {
-  const { supported = true, defaults } = opts ?? {};
-  if (supported && Array.isArray(declared)) return cleanList(declared);
+  const { supported = true, defaults, addSupported = false } = opts ?? {};
   const table = defaults === undefined ? loadSeatSkillDefaults() : defaults;
   const list = table && Array.isArray(table[seatName]) ? table[seatName] : [];
-  return cleanList(list);
+  if (!supported) return cleanList(list);
+  return cleanList(bindingListEntries(declared, list, addSupported).entries.map((e) => e.k));
 }
 
 /** The seat a caller plays: its seat, else the agent type's last segment, else the phase's owner, else null. Null options act as {}. */
@@ -62,18 +65,18 @@ export function seatNameFor(opts) {
   return PHASE_SEAT[phase] || null;
 }
 
-/** resolveSeatSkills({seats, supported, callerSeat, agentType, phase, defaults}) -> {seat, skills, source} */
+/** resolveSeatSkills({seats, supported, addSupported, callerSeat, agentType, phase, defaults}) -> {seat, skills, source} */
 export function resolveSeatSkills(input) {
-  const { seats, supported, callerSeat, agentType, phase, defaults } = input ?? {};
+  const { seats, supported, addSupported, callerSeat, agentType, phase, defaults } = input ?? {};
   const seat = seatNameFor({ callerSeat, agentType, phase });
   if (!seat) return { seat: null, skills: [], source: 'none' };
   const named = Array.isArray(seats) ? seats.filter((s) => s && s.name === seat) : [];
   const entry = named.find((s) => s.phase === phase) || named[0];
   const declared = entry ? entry.skills : undefined;
-  const opts = { supported: supported === undefined ? true : supported };
+  const opts = { supported: supported === undefined ? true : supported, addSupported: addSupported === true };
   if (defaults !== undefined) opts.defaults = defaults;
   const skills = seatSkillsFor(declared, seat, opts);
-  const usedDeclared = opts.supported && Array.isArray(declared);
-  const source = usedDeclared ? 'declared' : skills.length ? 'default' : 'none';
+  const mode = opts.supported ? bindingListEntries(declared, [], opts.addSupported).mode : 'default';
+  const source = mode === 'declared' ? 'declared' : mode === 'added' ? 'added' : skills.length ? 'default' : 'none';
   return { seat, skills, source };
 }

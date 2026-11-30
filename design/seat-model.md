@@ -33,7 +33,7 @@ The orchestrator is never a seat in the target. What today is called the orchest
 | Protocol rule | Derived from a role the plugin works out from name, phase, output contract and position (`seat-rules.mjs:58-75`), then looked up by role (`PLUG/hooks/lib/seat-rules.json`) | Chosen from served `enters` and `writes` only (next section) |
 | Rule defaults | Keyed by the derived role (`seat-rules.json`) | Keyed by seat name |
 | Skill defaults | Keyed by seat name (`PLUG/hooks/lib/seat-skill-defaults.json`, `PLUG/hooks/lib/seat-skills.mjs:46-52`) | Unchanged key |
-| Declared `rules`, `skills` | Declared, served; a declared list replaces the defaults (`seat-rules.mjs:104-133`, `seat-skills.mjs:46-52`) | Unchanged |
+| Declared `rules`, `skills` | Declared, served; a declared list replaces the defaults, and an `{add: [...]}` form extends them when the server lists `bindingListAdd` (`seat-rules.mjs` `bindingListEntries`; `seat-rules.mjs:104-133`, `seat-skills.mjs:46-52`) | Unchanged |
 | Owned notes | Derived by the server from the note entry's `seat` (`OwningSeat.kt:20-28`), and derived again by the plugin (`run-planner-lib.mjs:602-612`); in a seat-less schema the plugin keeps its own key list (`run-planner-lib.mjs:546-551`) | The server serves each note entry's computed owner in `items_read` `schema`; the plugin reads it in every schema |
 | Output contract | Derived from position, `enters` and the name `test-author` (`run-planner-lib.mjs:871-881`) | By seat name, then `enters` |
 | Dispatch class | By seat name, then phase (`run-planner-lib.mjs:631-641`) | Unchanged rule; the class for a run's orchestrator is renamed from `coordinator` to `orchestrator` |
@@ -131,7 +131,7 @@ What moves for the dogfood config: the planner declares no `writes`, so it moves
 
 ## Defaults by seat name, replaced by a declared list
 
-Target: the plugin's rule defaults and skill defaults are both keyed by seat name. A seat that declares `rules:` or `skills:` replaces the defaults for that list, and no declared list removes a protocol rule. A seat whose name has no defaults row gets no rule or skill defaults and draws a lint advisory; its dispatch class still falls back to its phase. A project with its own seat names declares `rules:`, `skills:` and a trait dispatch override, all of which exist today.
+Target: the plugin's rule defaults and skill defaults are both keyed by seat name. A seat that declares `rules:` or `skills:` as a list replaces the defaults for that list (an `{add: [...]}` form keeps them and appends), and no declared list removes a protocol rule. A seat whose name has no defaults row gets no rule or skill defaults and draws a lint advisory; its dispatch class still falls back to its phase. A project with its own seat names declares `rules:`, `skills:` and a trait dispatch override, all of which exist today.
 
 There is no `kind` field: a second name for a seat that only selects defaults is held until a project asks for one name to inherit another's defaults ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), Reopen when). Where the plugin's defaults tables and the project's lists sit among the config layers is in [config-layering.md](config-layering.md).
 
