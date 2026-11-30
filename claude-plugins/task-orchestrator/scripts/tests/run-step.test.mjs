@@ -2,8 +2,9 @@
 // Scenario ids S1-S17 and the probes match the item's frozen `test-plan` note; S18 was dropped by the plan
 // (moved to ffb4fb7d) and has no test here.
 //
-// BLIND test author: no production source (scripts/run-planner.mjs, scripts/lib/run-step.mjs,
-// scripts/run-exec-lib.mjs, scripts/run-planner-lib.mjs) was opened by any tool. Oracles are
+// BLIND test author (this header covers only the 003298a6 scenarios above the 4d338a11 banner: S1-S17, the probes,
+// FC1-FC7 and O12; commits 7e3b08a7e and 172364ea2): no production source (scripts/run-planner.mjs,
+// scripts/lib/run-step.mjs, scripts/run-exec-lib.mjs, scripts/run-planner-lib.mjs) was opened by any tool. Oracles are
 // design/orchestrator-design.md "The `step` contract" (D), post-run.md at 276871f31 (P), the task-scope
 // items (T) and the existing tests/fixtures named in the test-manifest. Every expected value is a literal
 // derived from those, never from running the code under test.
@@ -219,7 +220,8 @@ class Executor {
       args.push('--result', rp)
     }
     if (extra) args.push(...extra)
-    const r = spawnSync(process.execPath, args, { encoding: 'utf8' })
+    const home = this.opts.home
+    const r = spawnSync(process.execPath, args, { encoding: 'utf8', ...(home ? { env: { ...process.env, HOME: home, USERPROFILE: home } } : {}) })
     let out = null
     try { out = JSON.parse(r.stdout) } catch { /* not JSON */ }
     return { code: r.status, out, stdout: r.stdout, stderr: r.stderr }
@@ -1253,6 +1255,8 @@ test('O12 (project-step): a bad project-step output (broken outcome enum) is re-
 
 // =============================================================================================
 // Item 4d338a11: the post-run follow-ups of the 003298a6 review. AC<n> labels are the item's task-scope.
+// NOT blind: this section was written by that item's implementer and implementer-a1 with the production
+// source open (commits ec4a59843, ab9a7353e, 596bd659e). Other sections claim nothing beyond their own banner.
 // =============================================================================================
 
 const PARENT = 'cccccccc-9999-4999-8999-999999999999'
@@ -1400,7 +1404,7 @@ test('AC5: a ruling-needed Fail with no planner stage reports a decision and wai
   assert.notEqual(ex.readState().postRun.items.aaaaaaaa.status, 'stopped')
   const stop = runToDone(opts('stop'))
   assert.equal(dispatches(stop, 'implementer-a1').length, 0)
-  assert.equal(ex.readState().phase, 'closed')
+  assert.equal(stop.readState().phase, 'closed')
   assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /stopped by ruling/)
 })
 
@@ -1423,8 +1427,10 @@ test('AC6: an amendment route reports and waits [routed, stop] before the first 
   assert.equal(waitsOf(missing, /routes-wait\.json$/).length, 1, 'a follow-up that does not exist waits')
 })
 
-test('AC7: tokens/ is gone after done and stays after a refused close', () => {
+test('AC7: tokens/ is gone after done', () => {
   const ex = runToDone({ reviewItems: ['aaaaaaaa'] })
+  const tokensDir = norm(join(ex.runDir, 'tokens')) + '/'
+  assert.ok(ex.tokenOuts.some((t) => norm(t.path).startsWith(tokensDir)), 'a token file was written under tokens/ first')
   assert.equal(existsSync(join(ex.runDir, 'tokens')), false)
   assert.equal(ex.readState().phase, 'closed')
 })
@@ -1525,7 +1531,9 @@ test('AC12 and AC13: the feature reviewer takes model and effort from the parent
 })
 
 test('AC14: run_closed ends in a closed report and done with no second close; forbidden then abandon ends in done with a decision report, the phase unchanged and tokens/ kept', () => {
-  const closedElsewhere = runToDone({ fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('run_closed') : undefined) })
+  const closedElsewhere = runToDone({ reviewItems: ['aaaaaaaa'], fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('run_closed') : undefined) })
+  const closedTokens = norm(join(closedElsewhere.runDir, 'tokens')) + '/'
+  assert.ok(closedElsewhere.tokenOuts.some((t) => norm(t.path).startsWith(closedTokens)), 'a token file was written under tokens/ first')
   assert.equal(closedElsewhere.readState().phase, 'closed')
   assert.equal(closedElsewhere.all.filter((a) => hasOp(a, 'runs_write', 'close')).length, 1)
   assert.match(closedText(closedElsewhere), /needs: run 8f14e45f was closed elsewhere/)
@@ -1861,4 +1869,123 @@ test('OF probe: re-entering step with no --result after the observation-fix ask 
   assert.equal(asks.length, 1)
   assert.equal(asks[0].id, ask.id)
   assert.equal(again.out.actions.filter((a) => a.kind === 'dispatch' && String(a.agent.description).startsWith('reviewer-a1')).length, 0)
+})
+
+// =============================================================================================
+// Item e3ee784c: the follow-ups of the 4d338a11 review. Scenario ids FU-S4..FU-S12 are the item's frozen
+// `test-plan` S4-S12 (prefixed because S1-S17 name an earlier item's scenarios in this file; S1-S3 are the
+// edits to the AC5, AC7 and AC14 tests above). Oracles: the item's task-scope (Build, Fixtures, D1),
+// 4d338a11's task-scope items 4, 6, 9 and 12, and methods/review-outcome.md. BLIND test author: no
+// implementation source was opened by any tool.
+// =============================================================================================
+
+const FU_SWEEP = [{ kind: 'docs', grep: 'g', hits: 1, disposed: 1, unowned: ['docs/a.md'] }]
+const FU_ID = 'dddddddd-4444-4444-8444-444444444444'
+const followFault = (answer) => (a) => (isTool(a, 'items_read') && (a.args || {}).select === 'get' && String((a.args || {}).itemId).startsWith('dddddddd') ? answer(a) : undefined)
+const routesLines = (ex) => decisionTexts(ex).flatMap((t) => t.split('\n')).filter((l) => l.startsWith('routes:'))
+const followOpts = (owner, answer, extra = {}) => ({ reviewItems: ['aaaaaaaa'], sweepA: FU_SWEEP, routeOwner: owner, fault: followFault(answer), ...extra })
+
+test('FU-S4: a follow-up route whose item answers not_found is listed with the owner "follow-up:<id8> not found", waits [routed, stop] once, and stop ends the item', () => {
+  const ex = runToDone(followOpts('follow-up:dddddddd', () => errorAnswer('not_found')))
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('routes: docs/a.md -> follow-up:dddddddd not found'), lines[0])
+  const waits = waitsOf(ex, /routes-wait\.json$/)
+  assert.equal(waits.length, 1)
+  assert.deepEqual(waits[0].accept, ['routed', 'stop'])
+  const stop = runToDone(followOpts('follow-up:dddddddd', () => errorAnswer('not_found'), { waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) ? 'stop' : undefined) }))
+  assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /route-unowned stopped by ruling/)
+  let asked = 0
+  const again = runToDone(followOpts('follow-up:dddddddd', () => errorAnswer('not_found'), { waitText: (a) => (/routes-wait\.json$/.test(norm(a.saveAs)) && asked++ < 1 ? 'dunno' : undefined) }))
+  assert.equal(waitsOf(again, /routes-wait\.r1\.json$/).length, 1, 'a word outside accept is asked again as .r1')
+})
+
+test('FU-S5: a follow-up route whose item read answers forbidden is listed as "follow-up:<id8> error forbidden" and waits once', () => {
+  const ex = runToDone(followOpts('follow-up:dddddddd', () => errorAnswer('forbidden')))
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('docs/a.md -> follow-up:dddddddd error forbidden'), lines[0])
+  assert.ok(!lines[0].includes('not found'), lines[0])
+  assert.equal(waitsOf(ex, /routes-wait\.json$/).length, 1)
+})
+
+test('FU-S6: an unavailable answer on every read is listed as "error unavailable" and waits once; one unavailable then an ok answer waits for nothing and lists no routes line', () => {
+  const shed = () => errorAnswer('unavailable', { kind: 'shedding', retryAfterMs: 5, detail: { retryAfterMs: 5 } })
+  const always = runToDone(followOpts('follow-up:dddddddd', shed))
+  const lines = routesLines(always)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('docs/a.md -> follow-up:dddddddd error unavailable'), lines[0])
+  assert.equal(waitsOf(always, /routes-wait\.json$/).length, 1)
+  let seen = 0
+  const once = runToDone(followOpts('follow-up:dddddddd', () => (++seen === 1 ? shed() : undefined)))
+  assert.ok(seen >= 2, 'the read was repeated after the unavailable answer: ' + seen)
+  assert.equal(waitsOf(once, /routes-wait/).length, 0)
+  assert.equal(routesLines(once).length, 0)
+})
+
+test('FU-S7: the follow-up id is cut to 8 characters in the route owner', () => {
+  const ex = runToDone(followOpts(`follow-up:${FU_ID}`, () => errorAnswer('not_found')))
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('docs/a.md -> follow-up:dddddddd not found'), lines[0])
+  assert.ok(!lines[0].includes('4444'), lines[0])
+})
+
+test('FU-S8: a route to an existing follow-up item is not listed beside an amendment route that waits', () => {
+  const sweep = [{ kind: 'docs', grep: 'g', hits: 2, disposed: 2, unowned: ['docs/a.md', 'docs/b.md'] }]
+  const ex = runToDone({
+    reviewItems: ['aaaaaaaa'], sweepA: sweep,
+    routes: [{ file: 'docs/a.md', owner: 'amendment:cccccccc' }, { file: 'docs/b.md', owner: `follow-up:${B}` }],
+  })
+  const lines = routesLines(ex)
+  assert.equal(lines.length, 1, lines.join('|'))
+  assert.ok(lines[0].includes('docs/a.md'), lines[0])
+  assert.ok(!lines[0].includes('docs/b.md'), lines[0])
+  assert.equal(waitsOf(ex, /routes-wait\.json$/).length, 1)
+})
+
+test('FU-S9: the run provenance carries the session meters summed from the session transcript of the home folder over the run window', () => {
+  const home = mkdtempSync(join(tmpdir(), 'run-step-home-'))
+  const proj = join(home, '.claude', 'projects', 'p')
+  mkdirSync(join(proj, 's1', 'subagents'), { recursive: true })
+  writeFileSync(join(proj, 's1', 'subagents', 'agent-x.meta.json'), JSON.stringify({ description: 'implementer:aaaaaaaa' }))
+  writeFileSync(join(proj, 's1', 'subagents', 'agent-x.jsonl'), '')
+  const line = (id, timestamp, i, cc, cr, o) => JSON.stringify({ type: 'assistant', timestamp, message: { id, usage: { input_tokens: i, cache_creation_input_tokens: cc, cache_read_input_tokens: cr, output_tokens: o } } })
+  writeFileSync(join(proj, 's1.jsonl'), [
+    line('m0', '2026-09-28T11:00:00Z', 1, 1, 1, 1),
+    line('m1', '2026-09-28T12:05:00Z', 10, 20, 30, 40),
+    line('m2', '2026-09-28T12:06:00Z', 1, 2, 3, 4),
+  ].join('\n') + '\n')
+  const ex = runToDone({ home })
+  const prov = JSON.parse(readFileSync(join(ex.runDir, 'provenance.json'), 'utf8'))
+  assert.equal(prov.layerMeters, `layer-meters=session:11/22/33/44 run=${ex.bound.args.runId} session-window=run`)
+})
+
+test('FU-S10: a feature reviewer whose parent schema names an agent override is dispatched under that subagent_type with no agent key', () => {
+  const ex = runToDone({
+    mutatePlan: withParent,
+    fault: parentFault({ feature: true, dispatchBySeat: { review: { reviewer: { agent: 'custom:feature-reviewer', model: 'opus', effort: 'high' } } } }),
+  })
+  const d = mergeFlow(ex).find((a) => a.kind === 'dispatch' && a.agent.description === `reviewer:${P8}`)
+  assert.ok(d, 'the feature reviewer is dispatched')
+  assert.equal(d.agent.subagent_type, 'custom:feature-reviewer')
+  assert.equal('agent' in d.agent, false)
+})
+
+test('FU-S11: under onFail stop a ruling of "mechanical test-author" seats test-author-a1 and neither implementer-a1 nor planner-a1', () => {
+  const onFailStop = (b) => { b.meta.review = { ...(b.meta.review || {}), onFail: 'stop' } }
+  const ex = runToDone(fixCycleOpts({
+    testAuthorStage: true, mutatePlan: onFailStop,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed' }, PASS_O2()],
+    waitText: (a) => (/\/aaaaaaaa\/ruling-0(\.r\d+)?\.json$/.test(norm(a.saveAs)) ? 'mechanical test-author' : undefined),
+  }))
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'implementer-a1').length, 0)
+  assert.equal(dispatches(ex, 'planner-a1').length, 0)
+})
+
+test('FU-S12: a mechanical Fail whose fixSeat is test-author seats test-author-a1 and no implementer-a1', () => {
+  const ex = runToDone(fixCycleOpts({ testAuthorStage: true, reviewOutcomes: [{ ...FAIL_B1(), fixSeat: 'test-author' }, PASS_O2()] }))
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 1)
+  assert.equal(dispatches(ex, 'implementer-a1').length, 0)
 })
