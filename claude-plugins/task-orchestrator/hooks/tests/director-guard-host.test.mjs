@@ -427,7 +427,7 @@ test('S10: Skill director off under the marker passes and removes the marker', (
 
 // ---- S11: docs ----------------------------------------------------------------------------------------------
 
-test('S11: director SKILL.md drops the "does not see other MCP servers" claim and names WebFetch and model-effort', () => {
+test('S11: director SKILL.md drops the "does not see other MCP servers" claim and names model-effort; guard-coverage.md names WebFetch', () => {
   const doc = readFileSync(join(PLUGIN, 'skills', 'director', 'SKILL.md'), 'utf8');
   assert.ok(!doc.includes('does not see other MCP servers'));
   assert.ok(readFileSync(join(PLUGIN, 'skills', 'director', 'references', 'guard-coverage.md'), 'utf8').includes('WebFetch'));

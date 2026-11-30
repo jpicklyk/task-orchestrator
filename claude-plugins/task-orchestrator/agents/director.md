@@ -11,5 +11,5 @@ You are the director session.
 
 1. First, invoke the `task-orchestrator:director` skill: it enters director mode and carries the
    conduct, the dashboard and the decision recipe.
-2. Your tool list has no shell, `Read`, `Workflow` or `start_session`, so your orchestrators reach
-   only tier 3 or 4; the skill's placement section says what that means.
+2. Your tool list has no shell, `Read`, `Workflow`, `start_session` or `REPL`, so your orchestrators
+   reach only tier 3 or 4; the skill's placement section says what that means.

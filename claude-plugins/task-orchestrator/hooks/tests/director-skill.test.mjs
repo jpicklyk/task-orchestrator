@@ -211,6 +211,7 @@ test('S13 T3: no 10-word window of the agent body occurs in SKILL.md, and the or
   const skillWords = words(SKILL);
   assert.ok(sharedWindow(skillWords.slice(200, 400), skillWords), 'self-check: a window of SKILL.md is found in SKILL.md');
   const body = AGENT.slice(AGENT.indexOf('\n---', 3) + 4);
+  assert.ok(words(body).length >= 20, 'agent body has at least 20 words, so an empty body cannot pass');
   const hit = sharedWindow(words(body), skillWords);
   assert.equal(hit, null, 'agent body repeats SKILL.md: ' + hit);
 });

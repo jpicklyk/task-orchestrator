@@ -40,13 +40,13 @@ Tool by tool (constants in `hooks/director-guard.mjs`):
 | Host MCP tools (a name without `task-orchestrator`) | Only `start_session`, `send_message`, `update_plan`, `wrap_up`, `mark_chapter`, `archive_session`, `get_settings`, `set_session_output_style` (`DIRECTOR_HOST_MCP_ALLOW`): `archive_session` ends a finished orchestrator's session, `get_settings` and `set_session_output_style` are the tier-1 launch profile calls, `update_plan`, `wrap_up` and `mark_chapter` are desktop UI tools. |
 | `Skill`, `SendMessage`, `ListAgents` | Never denied. |
 
-## The marker
-
-The guard writes `<tmp>/task-orchestrator/<session>/director.json` when it sees the director `Skill` call; a repeat
-call refreshes it and `/task-orchestrator:director off` removes it.
-
 A call from a subagent (`agent_id` present) is exempt, and a headless ralph iteration is never guarded. Under the
 marker the guard fails closed: an internal error is a deny. Without the marker it does nothing.
+
+## The marker
+
+The guard writes `<tmp>/task-orchestrator/<session>/director.json` when it sees the director `Skill` call in the main
+session; a repeat call refreshes it and `/task-orchestrator:director off` removes it.
 
 ## Skill and plugin files
 
@@ -68,4 +68,4 @@ The limit: the guard recognises the orchestration connection by `task-orchestrat
 
 ## Flag lists
 
-`SKILL.md` names the common flags only. The whole lists are the guard's constants in `hooks/director-guard.mjs`: `GIT_LOG_FLAGS`, `GIT_LOG_VALUE_PREFIXES`, `GIT_STATUS_FLAGS`, `GIT_BRANCH_LIST_FLAGS` and the `gh pr` sets.
+The flag lists are the guard's constants in `hooks/director-guard.mjs`: `GIT_LOG_FLAGS`, `GIT_LOG_VALUE_PREFIXES`, `GIT_STATUS_FLAGS`, `GIT_BRANCH_LIST_FLAGS` and the `gh pr` sets.

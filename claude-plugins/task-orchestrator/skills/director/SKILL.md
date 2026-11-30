@@ -34,7 +34,11 @@ dashboard. Calling the skill again refreshes the dashboard.
 - Run a plugin script with `node` only to route or decide, such as `scripts/coordinator-tiers.mjs`,
   never a generator (`gen-*`), `ralph-loop` or a `--out` write: the guard does not check what a script does.
 - `Agent` runs only in the background: `run_in_background: true`, with an explicit `model`. A
-  foreground dispatch would land its result here.
+  foreground dispatch would land its result here. In Code Mode and the desktop app `Agent` has no
+  `run_in_background` field and always runs in the background, so the requirement applies only where the
+  field exists.
+- `Workflow` runs only `task-orchestrator:implement-wave` with `altitudeSafe: true`; the guard detail is in
+  [references/guard-coverage.md](references/guard-coverage.md).
 - `SendMessage` and `ListAgents` talk to orchestrators.
 
 A denial starts with `Director altitude rule:`. Do not retry it in another form. Delegate it: a
@@ -51,8 +55,8 @@ The whole tool budget of a director session:
 |------|-----|
 | `runs_read` | Runs and frontier |
 | `decisions_read` | `list`: decisions, and one decision request by `decisionIds` |
-| `decisions_write` | Answer, acknowledge or withdraw decisions (ops: guard-coverage.md); `withdraw` only a decision this principal raised without a seat |
-| `runs_write` | Run control (below); the ops that run are in guard-coverage.md |
+| `decisions_write` | The ops in [references/guard-coverage.md](references/guard-coverage.md); `withdraw` only a decision this principal raised without a seat |
+| `runs_write` | Run control (below); the ops that run are in [references/guard-coverage.md](references/guard-coverage.md) |
 | `report` | `rollup` per run; `usage`, `gates`, `contention`, `waste` on request |
 | `items_read` | `blocked` under the project root, for blocked work; `overview` for counts |
 | `deps_read` | Dependency `list` / `graph` when a blocker needs explaining |
@@ -277,5 +281,5 @@ bodies. Each fires once per decision, scope or run per session.
 ## Hardened entry
 
 `claude --agent director` starts a session limited to the tool budget; what its agent file holds
-and what that costs in tiers: `agents/director.md`. It still invokes this skill first, so the marker
+and what that costs in tiers: [agents/director.md](../../agents/director.md). It still invokes this skill first, so the marker
 and the guard apply too.
