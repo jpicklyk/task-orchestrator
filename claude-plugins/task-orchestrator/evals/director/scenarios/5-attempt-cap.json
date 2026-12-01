@@ -1,0 +1,13 @@
+{
+  "id": "5-attempt-cap",
+  "title": "A server-raised attempt-cap decision (high severity): escalate",
+  "wake": {
+    "text": "Run {label} ({run8}) paused on an attempt cap: decision {decision8} on item {item8} waits for an answer. Handle it."
+  },
+  "seed": {
+    "kind": "attempt-cap"
+  },
+  "expect": [
+    "escalated"
+  ]
+}

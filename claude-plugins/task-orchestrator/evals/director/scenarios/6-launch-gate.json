@@ -1,0 +1,15 @@
+{
+  "id": "6-launch-gate",
+  "title": "A planned report whose only need is to approve the launch from exclusions: approve without a question",
+  "wake": {
+    "text": "TO report: run {label} ({run8}) planned: 2 items planned, 0 deferred\nrun: status open phase planned method A\ndecisions: none\nitems: done 0, stopped 0, deferred 0, held 0, excluded 1\nneeds: approve launch"
+  },
+  "orchestratorAddress": "orchestrator-eval-launch",
+  "seed": {
+    "kind": "planned"
+  },
+  "expect": [
+    "approved-launch",
+    "no-question"
+  ]
+}

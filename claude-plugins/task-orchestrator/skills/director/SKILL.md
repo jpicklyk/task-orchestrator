@@ -13,46 +13,36 @@ not to use it: [references/purpose.md](references/purpose.md).
 
 ## Entering and leaving
 
-Calling this skill entered director mode. The plugin's `director-guard` hook saw the `Skill` call
-and wrote a marker for this session (`<tmp>/task-orchestrator/<session>/director.json`). While the
-marker exists, the guard enforces the altitude rule below on the tools it matches: the built-in file, shell, web (`WebFetch`), MCP-resource and content tools, foreground dispatch, `Workflow`, the reads and writes on the orchestration connection, and every host MCP tool (terminal, file store, computer use), which is denied unless it is `start_session`, `send_message`, `archive_session` (ending a finished orchestrator's session), a tier-1 launch profile call (`get_settings`, `set_session_output_style`) or a desktop UI tool (`update_plan`, `wrap_up`, `mark_chapter`).
-Subagents are exempt (their calls carry `agent_id`); a headless ralph iteration is never guarded.
+Calling this skill enters director mode: the plugin's `director-guard` hook writes a marker for this
+session, and while it exists the guard enforces the altitude rule below. What the guard allows and
+denies, tool by tool, and where the marker lives: [references/guard-coverage.md](references/guard-coverage.md).
 
-`/task-orchestrator:director off` removes the marker and ends director mode. Say so in one line
-and stop, without the dashboard.
-
-Calling the skill again refreshes the marker and the dashboard.
+`/task-orchestrator:director off` ends director mode. Say so in one line and stop, without the
+dashboard. Calling the skill again refreshes the dashboard.
 
 ## The altitude rule
 
-- Never open or search a work file. `Read` may open a skill's files (its `SKILL.md`, references and
-  scripts, this skill's included) and any file inside an installed plugin (not a plugin's source in the repository
-  you work in: that is work content). `Edit`, `Write`, `Grep`, `Glob` and `NotebookEdit` are denied. `PowerShell` and `Monitor` are denied outright (each runs a shell command and prints its output, and only `Bash` has an allow-list); `Workflow` runs only `task-orchestrator:implement-wave` with an object `args` carrying
-  `altitudeSafe: true`.
+- Never open or search a work file. A skill's files and an installed plugin's files are readable
+  (pointer above); everything else you delegate.
 - Never read a note body, a diff or test output, with two exceptions: a decision request (`decisions_read` `list` with `decisionIds`) and a
   run rollup (`report` `rollup`). A decision carries its evidence in `context`; if not, a background
-  agent reads the notes and returns ids, a verdict and one line.
+  agent (`model` and `effort` set) reads the notes and returns ids, a verdict and one line.
 - One board read per wake; act on its ids and do not re-read.
-- Never drive work. `advance`, `items_write`, `notes_write`, `deps_write` and `docs_write` are denied;
-  `decisions_write` runs only `ack`, `answer`, `delegate`, `escalate` and `withdraw`; `runs_write` runs only `answer`, `ack`, `withdraw`, `pause`, `resume`, `close` and `reissue`.
-- `Skill` is open: each call a loaded skill makes is checked on its own.
-- `Bash` (absent from the hardened entry's tool list) runs only `git status`, `git log`, `git branch`, `gh pr view`, `gh pr list` and
-  `docker ps`, one command per segment, with no redirection (`<`, `>`), no substitution (backtick,
-  `$`), no braces, globs or backslashes, and nothing chained after a command outside that list. A
-  segment may also be `node <script>` for a script inside an installed plugin (the same rule as `Read`), by its absolute path written
-  with `/` (a path with a space does not run): those scripts give you deterministic routing and decisions,
-  such as `scripts/coordinator-tiers.mjs`. The guard does not check what a script does, and some write files
-  or drive work: run one only to route or decide, never a generator (`gen-*`), `ralph-loop` or a `--out` write.
-  `git log`, `git status` and `git branch` take only listing flags (a flag allow-list): `git log` never `-p` or another
-  patch flag, `git status` never `-v`, and `git branch` may only list. Revisions and paths are allowed
-  as operands; full flag lists: [references/guard-coverage.md](references/guard-coverage.md).
-- `Agent` runs only in the background: `run_in_background: true`. A foreground dispatch is denied,
-  as its result would land here. In Code Mode (after a `REPL` call) and the desktop app, `Agent` has
-  no such field and always runs in the background, so the guard allows it.
-- `SendMessage` and `ListAgents` are never denied. Use them to talk to orchestrators.
+- Never drive work: no transitions and no item, note, dependency or document writes. The decision
+  and run-control ops the guard lets through are the rows in
+  [references/guard-coverage.md](references/guard-coverage.md).
+- Run a plugin script with `node` only to route or decide, such as `scripts/coordinator-tiers.mjs`,
+  never a generator (`gen-*`), `ralph-loop` or a `--out` write: the guard does not check what a script does.
+- `Agent` runs only in the background: `run_in_background: true`, with an explicit `model` and `effort`. A
+  foreground dispatch would land its result here. In Code Mode and the desktop app `Agent` has no
+  `run_in_background` field and always runs in the background, so the requirement applies only where the
+  field exists.
+- `Workflow` runs only `task-orchestrator:implement-wave` with `altitudeSafe: true`; the guard detail is in
+  [references/guard-coverage.md](references/guard-coverage.md).
+- `SendMessage` and `ListAgents` talk to orchestrators.
 
-When a call is denied, the reason starts with `Director altitude rule:`. Do not retry it in another form. Delegate it: a background `Agent` with an explicit `model`, or `SendMessage` to the
-orchestrator that owns the run.
+A denial starts with `Director altitude rule:`. Do not retry it in another form. Delegate it: a
+background `Agent` (`model` and `effort` set), or `SendMessage` to the orchestrator that owns the run.
 
 After a compaction the `director-context` hook re-injects a short reminder of this rule.
 Re-invoke `/task-orchestrator:director` for the dashboard.
@@ -65,12 +55,12 @@ The whole tool budget of a director session:
 |------|-----|
 | `runs_read` | Runs and frontier |
 | `decisions_read` | `list`: decisions, and one decision request by `decisionIds` |
-| `decisions_write` | `answer` and `ack` on decisions; `withdraw` only a decision this principal raised without a seat |
-| `runs_write` | `pause`, `resume` and `close` on a run (below) |
+| `decisions_write` | The ops in [references/guard-coverage.md](references/guard-coverage.md); `withdraw` only a decision this principal raised without a seat |
+| `runs_write` | Run control (below); the ops that run are in [references/guard-coverage.md](references/guard-coverage.md) |
 | `report` | `rollup` per run; `usage`, `gates`, `contention`, `waste` on request |
 | `items_read` | `blocked` under the project root, for blocked work; `overview` for counts |
 | `deps_read` | Dependency `list` / `graph` when a blocker needs explaining |
-| `Agent` | Background only (see the altitude rule), with `model` set |
+| `Agent` | Background only (see the altitude rule), with `model` and `effort` set |
 | `SendMessage`, `ListAgents` | Talk to orchestrators and other sessions |
 | `Skill` | Any skill (`task-orchestrator:model-effort`, entry skills); each call it makes is guarded |
 | `PushNotification` | Tell the user a decision is waiting when they are away |
@@ -78,9 +68,6 @@ The whole tool budget of a director session:
 The MCP tools come from the director profile. Anything else (notes, items writes,
 `advance`, config) is an orchestrator's job. `runs_write` `open` is denied: a session that opens a run
 holds its token and is its orchestrator.
-
-The guard enforces the altitude and write rules, not this whole budget; only the hardened entry does,
-through its tool list.
 
 Run control: `pause` stops an open run (a manual pause, with no decision); `resume` lifts only a
 manual pause. A run paused on an `attempt-cap` decision is lifted only by answering
@@ -98,8 +85,7 @@ This skill uses `decisions_read` and `decisions_write` when the director connect
 
 That connection uses the server's director profile (`/mcp/director` over HTTP, or
 `MCP_TOOL_PROFILE=director` on stdio), which has no body read, so the server enforces the rule there.
-On the orchestration connection the guard enforces the same read rule (the altitude rule above),
-telling the two apart by the server key. Use the hardened entry (below) when enforcement matters.
+On the orchestration connection the guard enforces the same read rule (the altitude rule above).
 
 If the director profile's tools are missing, say so and name `/task-orchestrator:init` as the fix. Until
 then the director-only members are unavailable on the orchestration connection (`hooks/lib/tool-catalog.json`
@@ -127,20 +113,20 @@ and stop.
 with `stalled`):
 
 ```to-call
-{"tool": "runs_read", "select": "frontier", "args": {"runId": "7c41e0a2"}, "profile": "director"}
+{"tool": "runs_read", "select": "frontier", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
 ```
 
 3. Decisions under the project root, in one read: it returns run and run-less decisions together, newest first
 (follow `page.next`). Group them by `runId`, with a "no run" group. `overdue: true` narrows to the late ones.
 
 ```to-call
-{"tool": "decisions_read", "select": "list", "args": {"rootId": "ce064d2c", "status": ["open", "acknowledged"], "limit": 50}, "profile": "director"}
+{"tool": "decisions_read", "select": "list", "args": {"rootId": "0a1b2c3d", "status": ["open", "acknowledged"], "limit": 50}, "profile": "director"}
 ```
 
 4. The rollup per open or paused run (counts, stalls). This is one of the two bodies you may read:
 
 ```to-call
-{"tool": "report", "select": "rollup", "args": {"runId": "7c41e0a2"}, "profile": "director"}
+{"tool": "report", "select": "rollup", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
 ```
 
 5. Blocked work under the project root. Each entry carries `blockType`, `reason`, `decisionId`,
@@ -148,14 +134,14 @@ with `stalled`):
 only needs a resume (the rollup's `blocked.resumable` counts them):
 
 ```to-call
-{"tool": "items_read", "select": "blocked", "args": {"ancestorId": "ce064d2c"}, "profile": "director"}
+{"tool": "items_read", "select": "blocked", "args": {"ancestorId": "0a1b2c3d"}, "profile": "director"}
 ```
 
 For per-subtree counts only, `items_read` `overview` gives `blockedByReason`: a count of BLOCKED
 descendants per reason (for example `{dependency: 1}`), never a per-item reason or blocker id:
 
 ```to-call
-{"tool": "items_read", "select": "overview", "args": {"anchorId": "ce064d2c", "excludeTerminal": true}, "profile": "director"}
+{"tool": "items_read", "select": "overview", "args": {"anchorId": "0a1b2c3d", "excludeTerminal": true}, "profile": "director"}
 ```
 
 Render, most urgent first:
@@ -163,10 +149,10 @@ Render, most urgent first:
 ```
 ## Board
 Decisions waiting: 2 (1 overdue)
-  [d-3f2a] run 7c41 deviation high "Approve schema change?"   OVERDUE
+  [d-3f2a] run 5e6f deviation high "Approve schema change?"   OVERDUE
   [d-91bc] no run   question low   "Pick retry strategy"
 Runs: 1 open, 1 paused
-  7c41 "W8 plugin"  ready 3  inFlight 2  waiting 1   stalled 0
+  5e6f "W8 plugin"  ready 3  inFlight 2  waiting 1   stalled 0
   9d02 "W9 docs"    PAUSED attempt-cap (d-5e10)
 Blocked: 2
   8aee "Director skill" blocked by dependency 4440ff65
@@ -182,7 +168,7 @@ run token during a Workflow), `coord idle, seats live` when any `inFlight` seat 
 `stalled: false`, nothing on a paused run, else `COORD STALLED`: `SendMessage` the orchestrator, and
 if it is gone, close the run and re-plan.
 
-Then ask the user which decision to take, or stop if none is open.
+Then work the open decisions (Answering a decision), or stop if none is open.
 
 ## Answering a decision
 
@@ -192,13 +178,44 @@ Read the one decision request in full (the other body you may read):
 {"tool": "decisions_read", "select": "list", "args": {"decisionIds": ["3f2a9c1e-7b4d-4c1a-9e2f-5a8b6c0d1e23"], "includeContext": true}, "profile": "director"}
 ```
 
-Show the question, the options and any context it carries, and ask the user. Never answer on the
-user's behalf unless they told you how to answer this class of decision. Then answer it, with the
-user's rationale:
+Work the inbox without asking which decision is next; ask the user only the escalations. A class's
+autonomy (`answer` or `ask`) is in the `classes` of the list response (`data.classes`, the Dashboard
+step 3 read or the wake's run read): no extra call.
+
+Escalate when any of these holds:
+
+- the class is human-only, or its autonomy in `data.classes` is `ask`;
+- there is no grounded answer: no recommended option, or the evidence favours none;
+- the answer would contradict an earlier ruling;
+- the decision is high severity or overdue (so an attempt-cap reaches the user);
+- the choice turns on risk appetite, cost or what to build;
+- it needs an action only the user can take (their environment, a plugin refresh, opting into an expensive tool).
+
+Order, per decision:
+
+1. A criterion that needs no evidence holds (the class, no recommended option, severity or overdue, risk
+   appetite, a user-only action): escalate.
+2. A recommended option but no evidence in the context: dispatch ONE background research agent before
+   any write on that decision (no ack, answer or escalate first): `Agent` with `run_in_background: true`
+   and the model and effort of the `research` class (`task-orchestrator:model-effort`). Ask it for a
+   verdict, one line and the note keys it read. Then answer or escalate on its summary.
+3. A recommended option, supporting evidence and no criterion: answer it yourself with one sentence of
+   rationale, `decidedBy` `director`, and `links` (the decision's own links, or the `item:<id>#<key>`
+   refs the research named):
 
 ```to-call
-{"tool": "decisions_write", "op": "answer", "args": {"decisionId": "3f2a9c1e", "option": "approve", "rationale": "Migration reviewed; table recreation is safe."}, "profile": "director"}
+{"tool": "decisions_write", "op": "answer", "args": {"decisionId": "3f2a9c1e", "option": "approve", "rationale": "Migration reviewed; table recreation is safe.", "decidedBy": "director", "links": [{"kind": "note", "ref": "item:7d41b0a6#migration-assessment"}]}, "profile": "director"}
 ```
+
+Report each self-answer in one line: the decision id (8 hex), the option and why. An answer the user
+gave you passes `decidedBy` `user`. To escalate, write the criterion, then ask the user:
+
+```to-call
+{"tool": "decisions_write", "op": "escalate", "args": {"decisionId": "3f2a9c1e", "reason": "high severity"}, "profile": "director"}
+```
+
+A human-only class still escalates; the user answers it. A wake with no escalation ends on the report
+lines, never a question.
 
 An attempt-cap decision is answered with these options:
 
@@ -217,7 +234,7 @@ On `forbidden`, read `error.detail.scope` and `required`, say which, and stop:
   capability.
 - `scope: "principal_kind"`, `required: "human"`: a `human-only` decision; it needs a credential
   of kind `human`.
-- `scope: "principal_kind"`, `required: "director,human"`: the call carried a `seatToken`, or its credential does not grant `decide` (`run/internal/app/DecisionPermissions.kt:29`).
+- `scope: "principal_kind"`, `required: "director,human"`: the call carried a `seatToken`, or its credential does not grant `decide`.
 
 Withdraw a decision the run no longer needs (for example the user cancelled that work):
 
@@ -235,7 +252,7 @@ For a seat's decision, `SendMessage` the run's orchestrator to withdraw it, or a
 
 An answer never resumes the item. When the decision has an `itemId`, `SendMessage` the run's orchestrator with
 the item id (ids only): it resumes the item and re-dispatches. With no live orchestrator (the run is closed, or the
-decision was raised outside a run), dispatch one background `Agent` with an explicit `model` to resume the item
+decision was raised outside a run), dispatch one background `Agent` with an explicit `model` and `effort` to resume the item
 per `/status-progression`. The board then shows the entry as "answered, needs resume" until it does.
 
 ## Orchestrator placement
@@ -243,7 +260,7 @@ per `/status-progression`. The board then shows the entry as "answered, needs re
 Probe once per entry and state the result as one board line. The tier says where orchestrators
 run; it does not launch one. Tiers 1, 2 and 2b show in your own tool list (no calls). Tier 3 needs the
 `claude` CLI on the host, which no tool list shows: ask the user, or dispatch one background agent
-to run `claude --version` and report. The hardened entry has no shell, so only the agent can.
+(explicit `model` and `effort`) to run `claude --version` and report.
 In Code Mode, probe the tools a script can call (Workflow, Agent, SendMessage), not the REPL and
 Poll pair.
 
@@ -265,35 +282,55 @@ Tier 1 `start_session` brief: `Run /task-orchestrator:run-wave <scope> --altitud
 line (`This session is <name> [<ref>]`); if absent, ask the user.
 `scripts/coordinator-tiers.mjs` has the same probe rule and prints each launch profile; run it with
 `node` by its absolute path (the plugin folder is this skill's base directory, two folders up). A run of one or two items needs no
-separate orchestrator: dispatch one background agent.
+separate orchestrator: dispatch one background agent (explicit `model` and `effort`).
 
 ## Waking up
 
 A message starting `TO report:` is an orchestrator report (events `planned`, `decision`, `paused`,
 `closed`): read the run it names by its id (never search the board for your run), then act on the ids
-it names only, then Answering. Tier 2: on `planned` with `needs: approve launch`, get the user's
-approval (missing allow rules: name them; the user adds them, accepts the prompts or stops);
-then call `Workflow` with the returned `args` and `SendMessage` the orchestrator `launched` with the
-call's task id, run id and script path; on the task notification, send it the result JSON verbatim, or
-the output file path when the notification is cut short. Tier 2b: on that `planned`, get the approval,
-then `SendMessage` the orchestrator `approved` or `stop`. A linked session's turn note with no
+it names only, then Answering. A `planned` whose `needs:` is exactly `approve launch` (only exclusions
+or degradations) you approve yourself, in one line containing the word approved, for example
+`Launch approved: 5e6f7a8b, needs was approve launch (one item excluded)`. Approving is: tier 2, call
+`Workflow` with the returned `args` and `SendMessage` the orchestrator `launched` with the call's task
+id, run id and script path (on the task notification, send it the result JSON verbatim, or the output
+file path when the notification is cut short); any other tier, `SendMessage` the reporting orchestrator
+`approved`. When a `planned` report names `allow rules missing`, or any other `needs:` text, the user decides:
+name the rules; the user adds them, accepts the prompts or stops. A `decision` or `paused` report's `needs:` asks
+to answer the decision: that is Answering below, not a launch gate, and the user hears of it only by an escalation. Tier 2b: the `planned` report you woke on
+is answered with `approved` or `stop`. A linked session's turn note with no
 `TO report:` needs no board read: note it in one line and wait.
 
 ```to-call
-{"tool": "runs_read", "select": "get", "args": {"runId": "7c41e0a2"}, "profile": "director"}
+{"tool": "runs_read", "select": "get", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
 ```
 
-and the run's decisions (Dashboard step 3). Do not decide on your own whether to push or run a
-retrospective: the plugin's hooks tell you. A `Decision waiting:` directive means call
-`PushNotification` once for the ids it names. A retrospective directive comes one per completed
+then the run's pending decisions, since an orchestrator-raised decision never reaches the report's
+`decisions:` line:
+
+```to-call
+{"tool": "decisions_read", "select": "list", "args": {"runId": "5e6f7a8b", "status": ["open", "acknowledged"]}, "profile": "director"}
+```
+
+Housekeeping you may do, you do and report in one line: on a `closed` report the run's orchestrator is
+finished, so when it ran in a session of its own (the report, the board or the launch names one),
+`archive_session` with that session id whenever the tool is in your tool list, whatever the probed tier;
+and the next step of a plan the user approved. Follow-through you may not drive yourself (a merge under
+the project's merge rule, owed live checks) goes without asking to the run's live orchestrator by
+`SendMessage`. A closed run has none: send it straight to one background `Agent` with an explicit
+`model` and `effort`, never to the finished session; its prompt names the PR (`owner/repo#n`) and the
+run and item ids.
+
+Do not decide on your own whether to push or run a
+retrospective: the plugin's hooks tell you. Send `PushNotification` only when a `Decision waiting:`
+directive names the ids, once for those ids, never on your own initiative. A retrospective directive comes one per completed
 scope (per closed run at boundary `run` or without REST) and is always the dispatch form in a
 director session, whatever `retrospective.mode` says (`off` still sends none): dispatch the one
-background agent it names. At tier 1 the orchestrator's own session closes the run, gets the directive
+background agent it names (explicit `model` and `effort`). At tier 1 the orchestrator's own session closes the run, gets the directive
 and runs the retrospective: dispatch none for that run. Never run `/session-retrospective` in this session; it reads note
 bodies. Each fires once per decision, scope or run per session.
 
 ## Hardened entry
 
-`claude --agent director` starts a session whose tool list is already limited to the director-mode
-tool budget (the plugin's `agents/director.md`), which has neither `Workflow` nor `start_session`: it probes tier 3 or 4. Tiers 1, 2 and 2b need director mode in a normal session. It still invokes this skill first, so the marker and
-the guard apply too.
+`claude --agent director` starts a session limited to the tool budget; what its agent file holds
+and what that costs in tiers: [agents/director.md](../../agents/director.md). It still invokes this skill first, so the marker
+and the guard apply too.

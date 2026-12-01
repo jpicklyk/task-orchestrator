@@ -67,14 +67,17 @@ test('S5: the hooks README has a director-watch row and the director-guard row n
   assert.ok(guard.some((l) => l.includes('Grep') && l.includes('Glob') && l.includes('NotebookEdit')), 'the director-guard row names Grep, Glob and NotebookEdit')
 })
 
-test('A1: SKILL.md, hooks/README.md and CHANGELOG.md state the "flag allow-list" and drop the old deny-list wording', () => {
+test('A1: guard-coverage.md, hooks/README.md and CHANGELOG.md state the "flag allow-list"; SKILL.md, guard-coverage.md, hooks/README.md and CHANGELOG.md drop the old deny-list wording', () => {
   const docs = {
     'skills/director/SKILL.md': read('skills', 'director', 'SKILL.md'),
+    'skills/director/references/guard-coverage.md': read('skills', 'director', 'references', 'guard-coverage.md'),
     'hooks/README.md': read('hooks', 'README.md'),
     'CHANGELOG.md': readFileSync(join(PLUGIN, '..', '..', 'CHANGELOG.md'), 'utf8'),
   }
+  for (const name of ['skills/director/references/guard-coverage.md', 'hooks/README.md', 'CHANGELOG.md']) {
+    assert.ok(docs[name].includes('flag allow-list'), `${name} contains "flag allow-list"`)
+  }
   for (const [name, t] of Object.entries(docs)) {
-    assert.ok(t.includes('flag allow-list'), `${name} contains "flag allow-list"`)
     assert.ok(!t.includes('prints patches'), `${name} has no "prints patches"`)
     assert.ok(!t.includes('may not print patches'), `${name} has no "may not print patches"`)
   }

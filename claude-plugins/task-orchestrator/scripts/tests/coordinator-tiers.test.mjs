@@ -474,7 +474,7 @@ test('2b launch gate: the director skill and run-wave SKILL.md state the tier-2b
   const line1 = 'Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.'
   const director = readFileSync(DIRECTOR_SKILL, 'utf8')
   assert.ok(director.includes(line1), 'director skill row 2b names the one-line Agent prompt')
-  assert.ok(/Tier 2b: on that `planned`[^.]*`approved` or `stop`/.test(director), 'Waking up names approved and stop')
+  assert.ok(/Tier 2b: the `planned` report you woke on\s+is answered with `approved` or `stop`/.test(director), 'Waking up names approved and stop')
   const runWave = readFileSync(join(dirname(DIRECTOR_SKILL), '..', 'run-wave', 'SKILL.md'), 'utf8')
   assert.ok(!runWave.includes('never the tier-2 `planned` wait'), 'the old no-wait sentence is gone')
   assert.ok(runWave.includes(line1) && runWave.includes('`approved` or `stop`'))

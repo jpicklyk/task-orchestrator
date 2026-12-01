@@ -86,7 +86,6 @@ code,.sk{font-family:var(--mono);font-size:12.5px}
 .lbox ol{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
 .arrowcol{display:flex;align-items:center;justify-content:center;color:var(--m-d);font-size:20px}
 .gap{color:var(--missing);font-size:13px}
-.esc{border-left:3px solid var(--missing);padding-left:10px}
 
 /* Journeys */
 .jcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:0;overflow:hidden}
@@ -201,13 +200,13 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
     <div class="arrowcol">→</div>
     <div class="lcol">
       <div class="lbox you"><span class="who">Orchestration mode</span><b>You answer inline</b><span>A question card in your session. <code>decisions_write answer</code> carries your words verbatim and records that you decided.</span><span class="gap">Missing today: the card, <code>answer</code> on the orchestration profile (<code>answer</code>, <code>ack</code> and <code>escalate</code> are still served on the director profile only), and anything that acts on <code>decision.raised</code>. The orchestration profile already reads, raises, delegates and withdraws decisions (#813).</span></div>
-      <div class="lbox"><span class="who">Director mode</span><b>The director runs the loop</b><ol><li>Works through the decision inbox, reading one decision in full at a time.</li><li>Sends a background research or prototype agent when the answer needs evidence; only its summary comes back.</li><li>Answers the classes it may.</li><li>Escalates the rest to you.</li></ol><span class="gap">Missing today: the research dispatch, and a director skill that reads the class's <code>autonomy</code>. The server has the field and records <code>withinAutonomy</code> (#813); the skill still answers alone only for classes you explained in conversation.</span></div>
+      <div class="lbox"><span class="who">Director mode</span><b>The director runs the loop</b><ol><li>Works through the decision inbox, reading one decision in full at a time.</li><li>Sends a background research or prototype agent when the answer needs evidence; only its summary comes back.</li><li>Answers the classes it may.</li><li>Escalates the rest to you.</li></ol><span style="color:var(--good);font-size:13px">Landed: the director skill reads the class's <code>autonomy</code>, answers what the class allows when the decision carries a recommendation and evidence, sends a research agent first when the evidence is missing, and escalates on the criteria in <code>GLOSSARY.md</code> Escalation.</span></div>
     </div>
     <div class="arrowcol">→</div>
     <div class="lcol"><div class="lbox"><span class="who">Resume</span><b>Orchestrator</b><span>An answer never resumes the item. The orchestrator resumes it, either your session or the run's orchestrator, and re-dispatches the seat with the ruling.</span><span style="color:var(--good);font-size:13px">The server now refuses a resume while the decision is still open (#813).</span><span class="gap">Gap: a decision raised outside any run has no run orchestrator, so in director mode a background orchestrator or the next shape pass has to resume it.</span></div></div>
   </div></div>
   <h3>When the director hands a decision to you</h3>
-  <div class="tbl"><div class="scroll"><table><thead><tr><th>Criterion</th><th>Owner</th></tr></thead><tbody id="esc"></tbody></table></div></div>
+  <p style="font-size:13.5px">The criteria are stated once, in the Escalation entry of <code>GLOSSARY.md</code>. The class rows (human-only, autonomy <code>ask</code>) are schema config, enforced by the server for human-only over HTTP and returned with the decision as the class&#8217;s autonomy; the rest is the director skill. Cost is expressed as scope (new nodes, a wider tree), never as money.</p>
 </section>
 
 <section>
@@ -323,7 +322,7 @@ const J=[
      ["Launch","Start wave 1, then keep going.","a single go at plan approval",["run-wave --method/--mode","implement-wave"],"too-tactical","G"],
      ["Stay free","Run it in the background so I can keep talking.","director mode",["director"],"good","D"],
      ["Watch the board","What's at risk? What's waiting on me?","one attention-first board",["work-summary","director"],"partial","L"],
-     ["Decisions","Decide what you can; bring me only the hard ones.","the director's own answer loop",["director"],"partial","D"],
+     ["Decisions","Decide what you can; bring me only the hard ones.","the director's own answer loop",["director"],"good","D"],
      ["Steer","Pause that, cut scope, reprioritise.","plain talk",["director","dependency-manager","status-progression"],"too-tactical","I"],
      ["Drain unattended","Burn down the small stuff overnight.","a standing-work policy",["ralph"],"too-tactical","G"],
      ["Close and improve","What went wrong, and what should change?","a review prompt after each run",["session-retrospective","review-proposals","manage-schemas"],"partial","M"]]},
@@ -393,18 +392,9 @@ document.getElementById('journeys').innerHTML=J.map((j,i)=>`<details class="jcar
  <div class="lbl">Today</div><div>${s[3].length?S(s[3]):'<span class="gap">nothing</span>'}</div><span class="fit fit-${s[4]}">● ${s[4]}</span></div>`).join('')}</div></div>
  <div class="insight">${j.ins}</div></div></details>`).join('');
 
-const esc=[
- ["The class is human-only","Schema config (answerers). The server enforces it over HTTP; on stdio it can't."],
- ["The class is marked ask: goal or bounds change, irreversible choice, release","Schema config: the class's autonomy (answer or ask, default ask), returned with the decision (#813)"],
- ["Which class the raiser picks","A rule covering seat conduct"],
- ["No recommendation, or the research favours no option","Director skill"],
- ["It contradicts an earlier ruling","The research agent flags it; the director skill escalates on the flag"],
- ["High severity, or overdue","Director skill, using effectiveSeverity. on_expiry: escalate raises an overdue decision's severity, which meets this criterion"],
- ["Cost","Expressed as scope (new nodes, a wider tree), never as money"]];
-document.getElementById('esc').innerHTML=esc.map(e=>`<tr><td class="esc">${e[0]}</td><td>${e[1]}</td></tr>`).join('');
 
 const gaps=[
- ["D","Decision answering doesn't fit the session layers","high","partial","Landed in #813: role-neutral decisions_read and decisions_write (the runs_* members are deprecated aliases), authority from class plus a decide credential, a record of who decided, and decisions read on the orchestration profile. Still missing: answer, ack and escalate are served on the director profile only, nothing in orchestration mode shows you a decision, and nothing acts on decision.raised; director-watch pushes a decision only when a decisions read lists it.","Answer on the orchestration profile and a question card in orchestration mode; the director's answer loop in director mode, woken by decision.raised.","server + skill + hook"],
+ ["D","Decision answering doesn't fit the session layers","high","partial","Landed in #813: role-neutral decisions_read and decisions_write (the runs_* members are deprecated aliases), authority from class plus a decide credential, a record of who decided, and decisions read on the orchestration profile. The director's answer loop has landed too. Still missing: answer, ack and escalate are served on the director profile only, nothing in orchestration mode shows you a decision, and nothing acts on decision.raised.","Answer on the orchestration profile and a question card in orchestration mode; wake the director on a new open decision (decision.raised).","server + skill + hook"],
  ["D","No line between deciding and building, and no refined selection","high","partial","next and claim honour builds: false and hand out leaves only (#784). There is still no refined filter, and post-plan hands off to run-wave only when every leaf's queue notes are filled, so one unrefined leaf sends the whole plan to hand dispatch.","A refined filter on next and list; post-plan routes the refined subset; plugin callers drop their own filtering.","server + skill"],
  ["A","No accept step, and no send-back trigger","high","open","The only user gate is plan approval; review has no send-back. The acceptance gate is decided (0008, 0012) but not built.","accept for any node; send-back runs as a fix cycle; the gate as a note satisfied by an answered decision.","skill + server"],
  ["I","No shape entry (goal, breakdown, ordering, for work of any size)","high","open","Found in journeys 1, 2, 4 and 6. Its server support has landed: create_tree edges to existing items, derived_from links, sibling rank (#818). Finding the goal, finding and ruling notes by purpose (0015) is not built.","shape, reading whatever the schema declares; the incremental-delivery profile is one opt-in example.","skill + schema example"],

@@ -227,15 +227,17 @@ The named kind a decision is raised under. It sets who may answer it (`answerers
 
 The server tests the caller's credential, never its role.
 
-In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` admits a human, or a seat-less caller whose credential grants decide (`DecisionCallers.of`). A class also carries `autonomy` (`answer` or `ask`), the director's own answer-or-ask posture, recorded as `withinAutonomy`.
+In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` admits a human, or a seat-less caller whose credential grants decide (`DecisionCallers.of`). A class also carries `autonomy` (`answer` or `ask`), the director's own answer-or-ask posture, recorded as `withinAutonomy`; the default is `answer`, and a `human-only` class is always `ask`.
 
 ### Escalation
 
 Handing a decision to the user because the director may not or should not settle it. That happens when:
-- its class is human-only or marked for the user;
+- its class is human-only, or its autonomy is `ask`;
 - the director has no grounded answer: there is no recommended option, or the evidence favours no option;
 - the answer would contradict an earlier ruling;
-- the decision is high severity or overdue.
+- the decision is high severity or overdue;
+- the choice turns on risk appetite, cost or what to build;
+- it needs an action only the user can take.
 
 How it relates to `on_expiry: escalate`: the server only marks an overdue decision for escalation by raising its reported severity. Because an overdue decision meets the criteria above, the director then hands it to the user. In orchestration mode the user already decides, so the raised severity only orders the inbox.
 
