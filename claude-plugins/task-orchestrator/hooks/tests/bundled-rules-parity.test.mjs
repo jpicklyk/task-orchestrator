@@ -23,6 +23,7 @@ const KEYS = [
   'review-cited-claims',
   'planning-sweeps',
   'orchestration-discipline',
+  'declarations-extractor',
 ];
 const BUNDLED_DIR = fileURLToPath(new URL('../../bundled-rules/', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -122,7 +123,7 @@ test('75f0e354 S17: manifest.json is append-only across released history (commit
 // directory is absent) and planBundledSync's case-sensitive key match.
 
 // Later items append the project keys that deliberately replace a bundled rule.
-const INTENDED_OVERRIDES = [];
+const INTENDED_OVERRIDES = ['declarations-extractor'];
 
 function unintendedOverrides(rulesDir, bundledKeys, allowList) {
   let entries;
@@ -166,7 +167,9 @@ function withTempRules(files, fn) {
 
 test('75147ad1 S1: .taskorchestrator/rules holds no file for a bundled key beyond the intended overrides', () => {
   assert.deepEqual(unintendedOverrides(REPO_RULES_DIR, KEYS, INTENDED_OVERRIDES), []);
-  assert.deepEqual(INTENDED_OVERRIDES, []);
+  // Without the allow-list the project's full override of the generic extractor rule is reported.
+  assert.deepEqual(unintendedOverrides(REPO_RULES_DIR, KEYS, []), ['declarations-extractor']);
+  assert.deepEqual(INTENDED_OVERRIDES, ['declarations-extractor']);
 });
 
 test('75147ad1 S2: a file named after a bundled key, not allow-listed, is reported; a project-only key is not', () => {
