@@ -7,9 +7,8 @@
 // document to <path> instead of stdout, creating any missing parent folders; it refuses (exit 3) to overwrite a launched run's existing file
 // (a sibling state.json past 'planned', or a bound plan.json) unless --force. A shell redirect
 // (`> plan.json`, as the run-wave SKILL.md save still does) bypasses the guard. This file is the place that reads the clock,
-// the filesystem, the network (probe's server check) and environment variables; run-planner-lib.mjs stays
-// pure except for one read: its default dispatch lookup (projectForClass) reads the plugin dispatch-policy.json
-// and the project dispatch overlay, located from the process cwd and env.
+// the filesystem, the network (probe's server check) and environment variables; run-planner-lib.mjs reads files only through
+// default lookups of the plugin's bundled data files and the project dispatch overlay (see its header).
 //
 // run-exec-lib.mjs adds rows to the subcommand table below: next, prompt, stage-result,
 // scan-declarations, verify, notes-audit, dispatch-meta, provenance, session-meters, review-prompt, reseat, run-ops, follow-ups, report, review-args, post-run-steps.
