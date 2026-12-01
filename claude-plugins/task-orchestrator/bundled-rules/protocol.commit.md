@@ -29,8 +29,8 @@ work. This rule is how a writing seat commits.
 
 ## Seat trailer
 
-Verification reads one line of the commit message that names your seat, as a paragraph of its own
-with nothing before or after it on the line. Use the first form; a fix-cycle seat uses the second,
+Verification reads one line of the commit message that names your seat, alone on its line, in the
+message's trailer block (the last paragraph, beside any other trailer). Use the first form; a fix-cycle seat uses the second,
 with its attempt number:
 
 ```
@@ -41,7 +41,8 @@ Seat: <seat>-a<n>
 ## claude:
 
 - `git -C <worktree> add <owned paths>`, then
-  `git -C <worktree> commit --only -m "<subject> [<short-uuid>]" <the remaining message parts your style rules give, each a separate -m> -m "Seat: <seat>" -- <owned paths>`.
+  `git -C <worktree> commit --only -m "<subject> [<short-uuid>]" <the remaining message parts your style rules give, each a separate -m> --trailer "Seat: <seat>" -- <owned paths>`.
+  `--trailer` puts the `Seat:` line into the message's trailer block, beside any other trailer.
   `--only` is the safe form; never a bare `git commit`.
 - Verify with `git -C <worktree> show --stat HEAD` -- it must list exactly your owned files.
 - On mismatch: `git -C <worktree> reset --soft HEAD~1`, re-stage your paths, re-commit with

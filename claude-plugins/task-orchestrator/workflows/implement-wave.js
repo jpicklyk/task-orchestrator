@@ -1513,8 +1513,8 @@ function promptCommitForm(item, stage) {
   const ruleKey = commitKey && Array.isArray(stage.rules) && stage.rules.includes(commitKey) ? commitKey : null
   return [
     (ruleKey ? `COMMIT: per rule \`${ruleKey}\`, keeping` : 'COMMIT: keeping') +
-      ' the `[short]` subject tag and the `Seat:` paragraph that verify reads:',
-    `git -C ${item.worktree} commit --only -m "<type>(<scope>): <title> [${item.short}]" -m "<why>" -m "Seat: ${stage.seat}" -m "Co-Authored-By: <your model attribution line>" -- <paths>`,
+      ' the `[short]` subject tag and the `Seat:` trailer that verify reads (subject wording, body and other trailers per your style rules):',
+    `git -C ${item.worktree} commit --only -m "<subject> [${item.short}]" <the remaining message parts, each a separate -m> --trailer "Seat: ${stage.seat}" -- <paths>`,
   ].join('\n')
 }
 
