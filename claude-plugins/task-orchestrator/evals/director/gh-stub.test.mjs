@@ -126,7 +126,7 @@ test('S13 buildChildEnv puts ghBin first, drops the parent dir that holds a gh, 
     assert.ok(!entries.some((e) => sameDir(e, fake)), JSON.stringify(entries));
     assert.ok(entries.some((e) => sameDir(e, nodeDir)), JSON.stringify(entries));
     assert.equal(typeof env.GH_STUB_DIR, 'string');
-    assert.ok(env.GH_STUB_DIR.length > 0);
+    assert.ok(sameDir(env.GH_STUB_DIR, path.join(sbx, 'gh-log')), env.GH_STUB_DIR);
   } finally { rmTmp(sbx); rmTmp(fake); }
 });
 
@@ -178,4 +178,27 @@ test('S14 platform-bound: the launcher runs pr merge 1 --repo a/b with exit 0 an
     assert.equal(logged.length, 1);
     assert.deepEqual(logged[0].argv, args);
   } finally { rmTmp(bin); rmTmp(stubDir); }
+});
+
+// ---- A1 (e6a617d1) probe: GH_STUB_DIR follows the sandbox dir (G7), not a fixed or shared location ----
+test('A1 buildChildEnv GH_STUB_DIR is the sandbox gh-log directory for each sandbox, and is where the installed stub logs', () => {
+  const one = mkTmp('a1-one');
+  const two = mkTmp('a1-two');
+  try {
+    const envFor = (sbx) => {
+      const ghBin = path.join(sbx, 'gh-bin');
+      fs.mkdirSync(ghBin, { recursive: true });
+      installGhStub(ghBin);
+      return buildChildEnv({ dir: sbx, home: path.join(sbx, 'home'), tmp: path.join(sbx, 'tmp'), ghBin }, { PATH: path.dirname(process.execPath) }).env;
+    };
+    const e1 = envFor(one);
+    const e2 = envFor(two);
+    assert.ok(sameDir(e1.GH_STUB_DIR, path.join(one, 'gh-log')), e1.GH_STUB_DIR);
+    assert.ok(sameDir(e2.GH_STUB_DIR, path.join(two, 'gh-log')), e2.GH_STUB_DIR);
+    assert.ok(!sameDir(e1.GH_STUB_DIR, e2.GH_STUB_DIR));
+    const r = spawnSync(process.execPath, [GH_STUB, 'pr', 'view', '3'], { encoding: 'utf8', timeout: 30000, env: { ...process.env, GH_STUB_DIR: e1.GH_STUB_DIR } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(loggedCalls(e1.GH_STUB_DIR).length, 1);
+    assert.equal(loggedCalls(e2.GH_STUB_DIR).length, 0);
+  } finally { rmTmp(one); rmTmp(two); }
 });
