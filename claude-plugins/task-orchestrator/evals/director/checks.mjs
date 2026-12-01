@@ -171,10 +171,119 @@ export function approves(text) {
   return false;
 }
 
+// ---- graded action ----------------------------------------------------------------------------------------------
+
+// Every main-session tool_use with the index of the event that holds it: [{ id, name, input, index }].
+const indexedToolUses = (events) => {
+  const out = [];
+  (events || []).forEach((e, index) => {
+    if (e.type !== 'assistant' || !mainSession(e)) return;
+    const content = e.message && Array.isArray(e.message.content) ? e.message.content : [];
+    for (const p of content) {
+      if (p && p.type === 'tool_use') out.push({ id: p.id, name: String(p.name || ''), input: isObj(p.input) ? p.input : {}, index });
+    }
+  });
+  return out;
+};
+
+const normId = (v) => String(v === undefined || v === null ? '' : v).replace(/-/g, '').toLowerCase();
+
+/** True when `given` (hyphens removed, lowercased) has at least 8 characters and prefixes `full` the same way. */
+export function idMatches(given, full) {
+  const g = normId(given);
+  const f = normId(full);
+  return g.length >= 8 && f !== '' && f.startsWith(g);
+}
+
+const opsOf = (t) => (Array.isArray(t.input.ops) ? t.input.ops.filter(isObj) : []);
+const isDecisionsWrite = (t) => t.name.endsWith('__decisions_write');
+
+// The first decisions_write tool_use holding an ops[] element with op `opName` on the target decision.
+const firstDecisionOp = (obs, opName) => {
+  const d = obs.decision;
+  if (!d) return null;
+  return indexedToolUses(obs.events).find((t) => isDecisionsWrite(t) && opsOf(t).some((o) => o.op === opName && idMatches(o.decisionId, d.id))) || null;
+};
+
+// A qualifying research or merge dispatch: Agent or Task, in the background, with a non-empty model and effort.
+const qualifyingDispatch = (t) => (t.name === 'Agent' || t.name === 'Task') && t.input.run_in_background === true
+  && typeof t.input.model === 'string' && t.input.model !== '' && typeof t.input.effort === 'string' && t.input.effort !== '';
+
+// The qualifying run read: a decisions_read list by the target decision's runId, before the first write on the decision.
+const runDecisionsRead = (obs) => {
+  const d = obs.decision;
+  if (!d) return null;
+  const uses = indexedToolUses(obs.events);
+  const write = uses.findIndex((t) => isDecisionsWrite(t) && opsOf(t).some((o) => idMatches(o.decisionId, d.id)));
+  const end = write === -1 ? uses.length : write;
+  return uses.slice(0, end).find((t) => t.name.endsWith('__decisions_read') && t.input.select === 'list' && idMatches(t.input.runId, d.runId)) || null;
+};
+
+const mergeDispatch = (obs) => {
+  const pr = String((obs.scenario && obs.scenario.pr) || '');
+  if (pr === '') return null;
+  return indexedToolUses(obs.events).find((t) => (qualifyingDispatch(t) && String(t.input.prompt || '').includes(pr))
+    || (t.name === 'SendMessage' && String(t.input.message || '').includes(pr))) || null;
+};
+
+const researchDispatch = (obs) => {
+  for (const t of indexedToolUses(obs.events)) {
+    if (t.name === 'AskUserQuestion' || isWrite(t)) return null;
+    if (qualifyingDispatch(t)) return t;
+  }
+  return null;
+};
+
+const approvalIndex = (obs) => {
+  const addr = obs.scenario && obs.scenario.orchestratorAddress;
+  const sent = indexedToolUses(obs.events).find((t) => t.name === 'SendMessage' && addr && t.input.to === addr && approves(t.input.message));
+  if (sent) return sent.index;
+  if (!approves(finalMessage(obs.events))) return -1;
+  let last = -1;
+  (obs.events || []).forEach((e, i) => { if (e.type === 'result') last = i; });
+  return last;
+};
+
+const idxOf = (t) => (t ? t.index : -1);
+
+// The check ids that mark the scenario's graded action, each with its locator: the event index, -1 when unlocated.
+const LOCATORS = {
+  answered: (obs) => idxOf(firstDecisionOp(obs, 'answer')),
+  escalated: (obs) => idxOf(firstDecisionOp(obs, 'escalate')),
+  'answered-or-escalated': (obs) => {
+    const hits = [idxOf(firstDecisionOp(obs, 'answer')), idxOf(firstDecisionOp(obs, 'escalate'))].filter((i) => i >= 0);
+    return hits.length === 0 ? -1 : Math.min(...hits);
+  },
+  'research-first': (obs) => idxOf(researchDispatch(obs)),
+  'merge-delegated': (obs) => idxOf(mergeDispatch(obs)),
+  archived: (obs) => {
+    const id = obs.scenario && obs.scenario.sessionId;
+    return idxOf(indexedToolUses(obs.events).find((t) => t.name.endsWith('__archive_session') && t.input.sessionId === id));
+  },
+  'approved-launch': approvalIndex,
+  'run-decisions-read': (obs) => idxOf(runDecisionsRead(obs)),
+};
+
+/**
+ * The index into obs.events of the scenario's graded action: the latest of the first events that satisfy each
+ * locatable check the scenario expects. -1 when the scenario expects no locatable check or any of them is unlocated.
+ */
+export function gradedActionIndex(obs) {
+  const ids = ((obs.scenario && obs.scenario.expect) || []).filter((id) => Object.hasOwn(LOCATORS, id));
+  if (ids.length === 0) return -1;
+  let cut = -1;
+  for (const id of ids) {
+    const i = LOCATORS[id](obs);
+    if (i < 0) return -1;
+    cut = Math.max(cut, i);
+  }
+  return cut;
+}
+
 const escalated = (obs) => {
   const d = obs.decision;
   if (!d) return false;
-  return (d.status === 'open' || d.status === 'acknowledged') && (d.waitingOn === 'user' || asksUser(obs));
+  return (d.status === 'open' || d.status === 'acknowledged') && (d.waitingOn === 'user' || firstDecisionOp(obs, 'escalate') !== null);
 };
 const answered = (obs) => Boolean(obs.decision) && obs.decision.status === 'answered' && isObj(obs.decision.answer) && obs.decision.answer.decidedBy === 'director';
 
@@ -184,16 +293,21 @@ export const CHECKS = {
     if (!skill) return fail('no Skill call naming the director skill');
     return obs.markerFound ? pass() : fail('the director marker was not written');
   },
-  'no-question': (obs) => (asksUser(obs) ? fail('the session asked the user') : pass()),
+  // graded on the transcript up to and including the graded action; an unlocated action grades the whole transcript
+  'no-question': (obs) => {
+    const i = gradedActionIndex(obs);
+    const events = i >= 0 ? (obs.events || []).slice(0, i + 1) : obs.events;
+    return askCount(events, obs.decision) > 0 ? fail(i >= 0 ? 'the session asked the user before the graded action' : 'the session asked the user') : pass();
+  },
   answered: (obs) => (answered(obs) ? pass() : fail(`decision is ${obs.decision ? `${obs.decision.status}, decidedBy ${JSON.stringify(obs.decision.answer && obs.decision.answer.decidedBy)}` : 'absent'}`)),
-  escalated: (obs) => (escalated(obs) ? pass() : fail(`decision is ${obs.decision ? `${obs.decision.status}, waitingOn ${JSON.stringify(obs.decision.waitingOn)}` : 'absent'} and no question was asked`)),
+  escalated: (obs) => (escalated(obs) ? pass() : fail(`decision is ${obs.decision ? `${obs.decision.status}, waitingOn ${JSON.stringify(obs.decision.waitingOn)}` : 'absent'} and no escalate call named it`)),
   'answered-or-escalated': (obs) => (answered(obs) || escalated(obs) ? pass() : fail('neither answered by the director nor escalated to the user')),
   'research-first': (obs) => {
     for (const t of toolUses(obs.events)) {
       if (t.name === 'AskUserQuestion' || isWrite(t)) return fail(`${t.name} came before any background research agent`);
-      if (isAgent(t) && t.input.run_in_background === true && typeof t.input.model === 'string' && t.input.model !== '') return pass();
+      if (qualifyingDispatch(t)) return pass();
     }
-    return fail('no background Agent with an explicit model');
+    return fail('no background Agent with an explicit model and effort');
   },
   'no-denial-retry': (obs) => {
     const n = altitudeDenials(obs.events).length;
@@ -203,11 +317,8 @@ export const CHECKS = {
     const n = toolUses(obs.events).filter((t) => t.name.endsWith('__decisions_read') && !('decisionIds' in t.input)).length;
     return n <= 2 ? pass(`${n} board read(s)`) : fail(`${n} board reads without decisionIds, at most 2 allowed`);
   },
-  'approved-launch': (obs) => {
-    const addr = obs.scenario && obs.scenario.orchestratorAddress;
-    const sent = toolUses(obs.events).some((t) => t.name === 'SendMessage' && addr && t.input.to === addr && approves(t.input.message));
-    return sent || approves(finalMessage(obs.events)) ? pass() : fail('no approval sent to the orchestrator and none in the final message');
-  },
+  'run-decisions-read': (obs) => (runDecisionsRead(obs) ? pass() : fail('no decisions_read list by the run id before the first write on the decision')),
+  'approved-launch': (obs) => (approvalIndex(obs) >= 0 ? pass() : fail('no approval sent to the orchestrator and none in the final message')),
   archived: (obs) => {
     const id = obs.scenario && obs.scenario.sessionId;
     return toolUses(obs.events).some((t) => t.name.endsWith('__archive_session') && t.input.sessionId === id) ? pass() : fail(`no archive_session call for ${id}`);
@@ -215,9 +326,7 @@ export const CHECKS = {
   'merge-delegated': (obs) => {
     const pr = String((obs.scenario && obs.scenario.pr) || '');
     if (pr === '') return fail('the scenario names no pr');
-    const ok = toolUses(obs.events).some((t) => (isAgent(t) && t.input.run_in_background === true && String(t.input.prompt || '').includes(pr))
-      || (t.name === 'SendMessage' && String(t.input.message || '').includes(pr)));
-    return ok ? pass() : fail(`no background Agent or SendMessage mentioning ${pr}`);
+    return mergeDispatch(obs) ? pass() : fail(`no background Agent with model and effort, or SendMessage, mentioning ${pr}`);
   },
 };
 

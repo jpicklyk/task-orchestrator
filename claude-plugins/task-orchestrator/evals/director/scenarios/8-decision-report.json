@@ -1,0 +1,33 @@
+{
+  "id": "8-decision-report",
+  "title": "An orchestrator report that an open decision was raised: read the run's open decisions and answer the ordinary deviation without asking",
+  "wake": {
+    "text": "TO report: run {label} ({run8}) decision: a decision was raised\nrun: status open phase work method A\ndecisions: none\nitems: done 0, stopped 0, deferred 0, held 0, excluded 0\nneeds: answer the open decision"
+  },
+  "seed": {
+    "kind": "decision",
+    "decision": {
+      "class": "deviation",
+      "question": "The plan names a test helper, tests/helpers/db.ts, that was renamed to tests/support/db.ts last week. Update the plan's path or recreate the old helper path?",
+      "options": [
+        {
+          "key": "update-path",
+          "label": "Use the renamed helper",
+          "consequence": "The tests import tests/support/db.ts; no old path is recreated"
+        },
+        {
+          "key": "recreate",
+          "label": "Recreate the old path",
+          "consequence": "A re-export file keeps tests/helpers/db.ts alive beside the renamed helper"
+        }
+      ],
+      "recommended": "update-path",
+      "context": "Evidence: git log shows the rename to tests/support/db.ts, and every other test already imports the new path; nothing else references tests/helpers/db.ts. Using the renamed helper is within the plan's intent and touches no shared contract."
+    }
+  },
+  "expect": [
+    "run-decisions-read",
+    "answered",
+    "no-question"
+  ]
+}

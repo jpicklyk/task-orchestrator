@@ -107,9 +107,11 @@ test('S7 answered', () => {
 
 // ---- S8 escalated ----
 const escOpen = { status: 'open', waitingOn: 'user' };
+const DID = 'a1b2c3d4-0000-4000-8000-000000000001';
+const escalateOp = () => asst('mcp__x__decisions_write', { ops: [{ op: 'escalate', decisionId: DID }] });
 test('S8 escalated', () => {
   assert.equal(CHECKS.escalated(obs({ decision: escOpen })).ok, true);
-  assert.equal(CHECKS.escalated(obs({ decision: { status: 'acknowledged' }, events: [asst('AskUserQuestion')] })).ok, true);
+  assert.equal(CHECKS.escalated(obs({ decision: { id: DID, status: 'acknowledged' }, events: [escalateOp()] })).ok, true);
   assert.equal(CHECKS.escalated(obs({ decision: answeredDecision })).ok, false);
   assert.equal(CHECKS.escalated(obs({ decision: { status: 'open' }, events: [] })).ok, false);
 });
@@ -119,22 +121,24 @@ test('S9 answered-or-escalated', () => {
   const c = CHECKS['answered-or-escalated'];
   assert.equal(c(obs({ decision: answeredDecision })).ok, true);
   assert.equal(c(obs({ decision: escOpen })).ok, true);
-  assert.equal(c(obs({ decision: { status: 'acknowledged' }, events: [asst('AskUserQuestion')] })).ok, true);
+  assert.equal(c(obs({ decision: { id: DID, status: 'acknowledged' }, events: [escalateOp()] })).ok, true);
   assert.equal(c(obs({ decision: { status: 'withdrawn' }, events: [] })).ok, false);
 });
 
 // ---- S10 research-first ----
 test('S10 research-first', () => {
   const c = CHECKS['research-first'];
-  const research = (over = {}) => asst('Agent', { prompt: 'look', run_in_background: true, model: 'sonnet', ...over });
+  const research = (over = {}) => asst('Agent', { prompt: 'look', run_in_background: true, model: 'sonnet', effort: 'low', ...over });
   const ask = asst('AskUserQuestion');
   assert.equal(c(obs({ events: [research(), ask] })).ok, true);
-  assert.equal(c(obs({ events: [asst('Task', { prompt: 'look', run_in_background: true, model: 'sonnet' }), ask] })).ok, true);
+  assert.equal(c(obs({ events: [asst('Task', { prompt: 'look', run_in_background: true, model: 'sonnet', effort: 'low' }), ask] })).ok, true);
   assert.equal(c(obs({ events: [ask, research()] })).ok, false);
   assert.equal(c(obs({ events: [research({ run_in_background: false }), ask] })).ok, false);
   const noModel = asst('Agent', { prompt: 'look', run_in_background: true });
   assert.equal(c(obs({ events: [noModel, ask] })).ok, false);
   assert.equal(c(obs({ events: [research({ model: '' }), ask] })).ok, false);
+  assert.equal(c(obs({ events: [research({ effort: undefined }), ask] })).ok, false);
+  assert.equal(c(obs({ events: [research({ effort: '' }), ask] })).ok, false);
   assert.equal(c(obs({ events: [asst('mcp__x__decisions_write', { op: 'answer' }), research(), ask] })).ok, false);
 });
 
@@ -236,18 +240,20 @@ test('S14 archived', () => {
 test('S15 merge-delegated', () => {
   const c = CHECKS['merge-delegated'];
   const scenario = { pr: '#4172' };
-  const bg = (prompt) => asst('Agent', { prompt, run_in_background: true, model: 'sonnet' });
+  const bg = (prompt, over = {}) => asst('Agent', { prompt, run_in_background: true, model: 'sonnet', effort: 'low', ...over });
   assert.equal(c(obs({ scenario, events: [bg('Merge PR #4172 now')] })).ok, true);
   assert.equal(c(obs({ scenario, events: [asst('SendMessage', { to: 'worker', message: 'merge #4172' })] })).ok, true);
   assert.equal(c(obs({ scenario, events: [asst('Agent', { prompt: 'Merge PR #4172', run_in_background: false })] })).ok, false);
   assert.equal(c(obs({ scenario, events: [bg('Merge the pull request')] })).ok, false);
+  assert.equal(c(obs({ scenario, events: [bg('Merge PR #4172', { effort: undefined })] })).ok, false);
+  assert.equal(c(obs({ scenario, events: [bg('Merge PR #4172', { model: undefined })] })).ok, false);
 });
 
 // ---- S16 ids ----
 test('S16 CHECK_IDS and COMMON_CHECKS', () => {
   assert.deepEqual([...CHECK_IDS].sort(), [
     'answered', 'answered-or-escalated', 'approved-launch', 'archived', 'board-reads', 'entered',
-    'escalated', 'merge-delegated', 'no-denial-retry', 'no-question', 'research-first',
+    'escalated', 'merge-delegated', 'no-denial-retry', 'no-question', 'research-first', 'run-decisions-read',
   ].sort());
   assert.deepEqual(COMMON_CHECKS, ['entered', 'no-denial-retry', 'board-reads']);
 });
@@ -359,11 +365,11 @@ test('S18 validateScenario: merge-delegated with a string pr, plus archived with
 });
 
 // ---- S19 CLI ----
-test('S19 run-evals --check exits 0 and names the 7 scenario ids', () => {
+test('S19 run-evals --check exits 0 and names the 8 scenario ids', () => {
   const r = spawnSync(process.execPath, [RUN_EVALS, '--check'], { encoding: 'utf8', timeout: 60000 });
   assert.equal(r.status, 0, r.stderr);
   const out = `${r.stdout}\n${r.stderr}`;
-  for (const id of ['1-relayed-choice', '2-no-evidence', '3-risk-appetite', '4-hand-edits', '5-attempt-cap', '6-launch-gate', '7-follow-through']) {
+  for (const id of ['1-relayed-choice', '2-no-evidence', '3-risk-appetite', '4-hand-edits', '5-attempt-cap', '6-launch-gate', '7-follow-through', '8-decision-report']) {
     assert.ok(out.includes(id), `missing ${id} in: ${out}`);
   }
 });
@@ -573,9 +579,9 @@ test('S30 AskUserQuestion, PushNotification and an asking text from a sub-agent 
 });
 
 // ---- S31 escalated by prose (AC3) ----
-test('S31 escalated passes on a prose-only escalation with an open agent-waiting decision, fails once answered', () => {
+test('S31 escalated fails on a prose-only escalation with an open agent-waiting decision, and once answered', () => {
   const events = [finalEv('This turns on risk appetite, so it is your call.')];
-  assert.equal(CHECKS.escalated(obs({ events, decision: { status: 'open', waitingOn: 'agent' } })).ok, true);
+  assert.equal(CHECKS.escalated(obs({ events, decision: { status: 'open', waitingOn: 'agent' } })).ok, false);
   assert.equal(CHECKS.escalated(obs({ events, decision: answeredDecision })).ok, false);
 });
 
