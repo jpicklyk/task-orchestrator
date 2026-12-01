@@ -84,7 +84,8 @@ data class TraitDto(
 /**
  * An orchestrator binding as served by `config` `effective`. A null list is omitted (not declared); a declared empty
  * list is served as `[]`, so the defaults stay null and never `emptyList()`. Each list is a JSON array, or the object
- * `{"add": [..]}` when it is declared in the additive form and no lower layer supplied a list to extend.
+ * `{"add": [..]}` when the resolved list is still additive: a root add with no server list, a root add over a server
+ * add, or a server add with no root list.
  */
 @Serializable
 data class OrchestratorBindingDto(
