@@ -182,25 +182,14 @@ test('S4: phase-owner agent_type (plugin-qualified implementer) gets the protoco
   assert.ok(text.includes('Agent-Owned-Phase Protocol'));
 });
 
-// -- c71ff3cb / #356: leave nothing running, now in every protocol rule (boundary pass 1, P19 / D9) --
+// -- c71ff3cb / #356: verbatim artifacts go through bodyFromFile in every protocol rule (the conduct text moved to seat-conduct) --
 
 for (const key of PROTOCOL_KEYS) {
-  test(`#356 / P19: ${key} ## claude: carries leave-nothing-running, the bounded search and bodyFromFile`, () => {
+  test(`#356 / P19: ${key} ## claude: routes verbatim artifacts through bodyFromFile`, () => {
     const section = claudeSection(key);
-    const idx = section.indexOf('**Leave nothing running.**');
-    assert.ok(idx >= 0, 'expected the leave-nothing-running bullet');
-    const item = section.slice(idx);
-    assert.ok(item.includes('can outlive your return'), 'expected the no-outliving-background-command rule');
-    assert.ok(item.includes('never search from `/` or a drive root'), 'expected the bounded-search rule');
     assert.ok(section.includes('`bodyFromFile`'), 'expected verbatim artifacts routed through bodyFromFile');
   });
 }
-
-test('P19: protocol.entry-seat ## claude: carries notes-are-the-report and the short return', () => {
-  const section = claudeSection('protocol.entry-seat');
-  assert.ok(section.includes('**Notes are the report.**'));
-  assert.ok(section.includes('never restate note content'));
-});
 
 test('P18 / C7: the hook no longer tells any seat to commit; the discipline list is gone', () => {
   for (const agentType of ['task-orchestrator:implementer', 'reviewer']) {

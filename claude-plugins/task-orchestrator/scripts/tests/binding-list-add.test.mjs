@@ -219,9 +219,9 @@ for (const rel of ['workflows/implement-wave.js', 'workflows/review-wave.js']) {
   test(`S15: ${rel} generated seatRulesFor composes the add form like S1 and reads it as absent without the gate`, () => {
     const core = loadCoreNamed(join(PLUGIN, rel), ['SEAT_RULES', 'seatRulesFor'])
     const base = { role: 'implementer', seat: 'implementer', enters: true, noteRules: ['n'], served: null }
-    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['x'] }, addSupported: true }).rules, ['n', 'closure-notes', 'commit-message', 'x'])
-    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message'], 'gate absent')
+    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['x'] }, addSupported: true }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct', 'x'])
+    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct'], 'gate absent')
     assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: ['x'], addSupported: true }).rules, ['n', 'x'], 'a list replaces')
-    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['closure-notes', 'x', 'x'] }, addSupported: true }).rules, ['n', 'closure-notes', 'commit-message', 'x'])
+    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['closure-notes', 'x', 'x'] }, addSupported: true }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct', 'x'])
   })
 }

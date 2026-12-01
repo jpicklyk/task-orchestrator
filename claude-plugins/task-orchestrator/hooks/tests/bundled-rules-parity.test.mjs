@@ -27,6 +27,7 @@ const KEYS = [
   'protocol.commit',
   'commit-message',
   'feature-closure',
+  'seat-conduct',
 ];
 const BUNDLED_DIR = fileURLToPath(new URL('../../bundled-rules/', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));

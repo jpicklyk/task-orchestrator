@@ -67,26 +67,26 @@ test('S2: loadSeatRules gives capabilities.commit and rows without pluginChosen'
   assert.equal(TABLE.capabilities.commit, PC)
   assert.deepEqual(Object.keys(TABLE.capabilities).sort(), ['commit', 'entry', 'inPhase', 'readOnly', 'seatRows'])
   for (const [name, row] of Object.entries(TABLE.roles)) assert.equal(Object.hasOwn(row, 'pluginChosen'), false, name)
-  assert.deepEqual(TABLE.roles.implementer, { protocol: 'protocol.entry-seat', defaults: ['closure-notes', CM] })
+  assert.deepEqual(TABLE.roles.implementer, { protocol: 'protocol.entry-seat', defaults: ['closure-notes', CM, 'seat-conduct'] })
 })
 
 // ---- S3-S6: seatRulesFor with writes --------------------------------------------------------------------------------
 
 test('S3: a writing implementer with served unknown gets protocol.commit first, then the note rules, the defaults; no degradation', () => {
   const r = impl({})
-  assert.deepEqual(r.rules, [PC, 'n', 'closure-notes', CM])
+  assert.deepEqual(r.rules, [PC, 'n', 'closure-notes', CM, 'seat-conduct'])
   assert.deepEqual(r.degradations, [])
 })
 
 test('S4: without writes, or with writes false, protocol.commit is absent; a non-writer declaring it has it dropped and reported', () => {
-  assert.deepEqual(impl({ writes: undefined }).rules, ['n', 'closure-notes', CM], 'writes absent')
-  assert.deepEqual(impl({ writes: false }).rules, ['n', 'closure-notes', CM], 'writes false')
+  assert.deepEqual(impl({ writes: undefined }).rules, ['n', 'closure-notes', CM, 'seat-conduct'], 'writes absent')
+  assert.deepEqual(impl({ writes: false }).rules, ['n', 'closure-notes', CM, 'seat-conduct'], 'writes false')
   const planner = (over) => seatRulesFor(TABLE, { role: 'planner', seat: 'planner', writes: false, declared: undefined, noteRules: [], served: null, ...over })
   const declared = planner({ declared: [PC, 'x'] })
   assert.deepEqual(declared.rules, ['x'])
   assert.deepEqual(declared.degradations, [`seat rule ${PC} dropped: protocol rule of another role (planner)`])
   const viaNote = planner({ noteRules: [PC] })
-  assert.deepEqual(viaNote.rules, ['planning-sweeps', 'review-cited-claims'])
+  assert.deepEqual(viaNote.rules, ['planning-sweeps', 'review-cited-claims', 'seat-conduct'])
   assert.deepEqual(viaNote.degradations, [`seat rule ${PC} dropped: protocol rule of another role (planner)`])
   // twin: the same declaration on a writing seat is kept (no degradation)
   const writer = impl({ declared: [PC, 'x'] })
@@ -105,7 +105,7 @@ test('S5: a served Set without protocol.commit drops it with exactly one degrada
   assert.deepEqual(noCm.rules, [PC, 'n', 'closure-notes'])
   assert.deepEqual(noCm.degradations, [], 'an unserved seat default is dropped silently')
   assert.deepEqual(impl({ served: set(PC, 'n', 'closure-notes', CM) }).rules, [PC, 'n', 'closure-notes', CM])
-  assert.deepEqual(impl({ served: null }).rules, [PC, 'n', 'closure-notes', CM], 'served null keeps it')
+  assert.deepEqual(impl({ served: null }).rules, [PC, 'n', 'closure-notes', CM, 'seat-conduct'], 'served null keeps it')
   // a non-entering writer names its own seat in the report
   const fix = impl({ seat: 'implementer-a1', enters: false, served: set('n') })
   assert.deepEqual(fix.degradations, [`seat rule ${PC} not served (implementer-a1)`])
@@ -113,7 +113,7 @@ test('S5: a served Set without protocol.commit drops it with exactly one degrada
 
 test('S6: a plain declared list follows protocol.commit; an add form keeps the defaults; a declared protocol.commit is listed once', () => {
   assert.deepEqual(impl({ declared: ['x'], noteRules: [] }).rules, [PC, 'x'])
-  assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: true, noteRules: [] }).rules, [PC, 'closure-notes', CM, 'x'])
+  assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: true, noteRules: [] }).rules, [PC, 'closure-notes', CM, 'seat-conduct', 'x'])
   const own = impl({ declared: [PC, 'x'], noteRules: [] })
   assert.deepEqual(own.rules, [PC, 'x'])
   assert.deepEqual(own.degradations, [])
@@ -128,7 +128,7 @@ test('probes: a table without capabilities.commit (absent or null) gives no prot
     const t = structuredClone(TABLE)
     mutate(t.capabilities)
     const r = seatRulesFor(t, { role: 'implementer', seat: 'implementer', enters: true, writes: true, noteRules: ['n'], served: null })
-    assert.deepEqual(r.rules, ['n', 'closure-notes', CM])
+    assert.deepEqual(r.rules, ['n', 'closure-notes', CM, 'seat-conduct'])
     assert.deepEqual(r.degradations, [])
   }
   const before = JSON.stringify(TABLE)

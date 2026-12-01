@@ -80,7 +80,7 @@ test('S1 composer: a list is the declared entries; an add form with the gate is 
 // ---- S1, S2: seatRulesFor with the add form --------------------------------------------------------------------------
 
 test('S1: an implementer add form is the note rules, the defaults, then the add entries', () => {
-  assert.deepEqual(impl({ declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'x']);
+  assert.deepEqual(impl({ declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct', 'x']);
   assert.deepEqual(impl({ declared: { add: ['x'] } }).degradations, []);
 });
 
@@ -100,11 +100,11 @@ test('S2: an unserved add entry is reported; an unserved default is dropped sile
 
 test('S3: without the gate an add form gives the defaults; a plain list replaces them; [] means none', () => {
   for (const gate of [undefined, false]) {
-    assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: gate }).rules, ['n', 'closure-notes', 'commit-message'], `gate ${gate}`);
+    assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: gate }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct'], `gate ${gate}`);
     assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: gate }).degradations, [], `gate ${gate}`);
   }
   // twin: the gate on composes the same value
-  assert.deepEqual(impl({ declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'x']);
+  assert.deepEqual(impl({ declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct', 'x']);
   for (const gate of [undefined, false, true]) {
     assert.deepEqual(impl({ declared: ['x'], addSupported: gate }).rules, ['n', 'x'], `list, gate ${gate}`);
     assert.deepEqual(impl({ declared: [], addSupported: gate }).rules, ['n'], `[], gate ${gate}`);
@@ -114,23 +114,23 @@ test('S3: without the gate an add form gives the defaults; a plain list replaces
 // ---- S4: duplicates and empty add ------------------------------------------------------------------------------------
 
 test('S4: an add entry that duplicates a default appears once at the default position; a repeated add entry once; add [] is the defaults', () => {
-  assert.deepEqual(impl({ declared: { add: ['closure-notes', 'x', 'x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'x']);
-  assert.deepEqual(impl({ declared: { add: [] } }).rules, ['n', 'closure-notes', 'commit-message']);
+  assert.deepEqual(impl({ declared: { add: ['closure-notes', 'x', 'x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct', 'x']);
+  assert.deepEqual(impl({ declared: { add: [] } }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct']);
   // order sensitivity: the default keeps its place even when the add lists it after another entry
-  assert.deepEqual(impl({ declared: { add: ['x', 'closure-notes'] } }).rules, ['n', 'closure-notes', 'commit-message', 'x']);
+  assert.deepEqual(impl({ declared: { add: ['x', 'closure-notes'] } }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct', 'x']);
   // a note rule that is also an add entry is kept at the note rule's position
-  assert.deepEqual(impl({ declared: { add: ['n'] }, noteRules: ['n'] }).rules, ['n', 'closure-notes', 'commit-message']);
+  assert.deepEqual(impl({ declared: { add: ['n'] }, noteRules: ['n'] }).rules, ['n', 'closure-notes', 'commit-message', 'seat-conduct']);
 });
 
 // ---- S5: protocol keys of another role -------------------------------------------------------------------------------
 
 test('S5: an add entry that is the protocol key of another role is dropped with today\'s text', () => {
   const r = seatRulesFor(TABLE, { role: 'planner', seat: 'planner', declared: { add: ['protocol.entry-seat'] }, addSupported: true, noteRules: [], served: null });
-  assert.deepEqual(r.rules, ['planning-sweeps', 'review-cited-claims']);
+  assert.deepEqual(r.rules, ['planning-sweeps', 'review-cited-claims', 'seat-conduct']);
   assert.deepEqual(r.degradations, ['seat rule protocol.entry-seat dropped: protocol rule of another role (planner)']);
   // twin: the planner's own protocol key in the add form is kept once
   const own = seatRulesFor(TABLE, { role: 'planner', seat: 'planner', declared: { add: ['protocol.in-phase-seat'] }, addSupported: true, noteRules: [], served: null });
-  assert.deepEqual(own.rules, ['planning-sweeps', 'review-cited-claims', 'protocol.in-phase-seat']);
+  assert.deepEqual(own.rules, ['planning-sweeps', 'review-cited-claims', 'seat-conduct', 'protocol.in-phase-seat']);
   assert.deepEqual(own.degradations, []);
 });
 

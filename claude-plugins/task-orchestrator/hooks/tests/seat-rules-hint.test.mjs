@@ -36,6 +36,7 @@ const R = '11111111-1111-1111-1111-111111111111'
 const U1 = '4a468f6c-9434-4cbf-97e8-b6c546c1b112'
 const P = ['protocol.in-phase-seat', 'planning-sweeps', 'review-cited-claims']
 const I = ['protocol.entry-seat', 'protocol.commit', 'closure-notes', 'commit-message']
+const I_CONDUCT = [...I, 'seat-conduct']  // unfiltered (served null): the seat default seat-conduct follows the role defaults
 const V = ['protocol.read-only-agent', 'review-scoping', 'review-cited-claims']
 const ALL_SERVED = ['protocol.commit', 'commit-message', 'commit-discipline', 'planning-sweeps', 'review-cited-claims', 'closure-notes', 'review-scoping', 'declarations-extractor', 'x-rule',
   'protocol.in-phase-seat', 'protocol.entry-seat', 'protocol.read-only-agent']
@@ -306,7 +307,7 @@ test('S7: a served read that fails leaves the keys unfiltered and adds the not_f
     await withStub({ rules }, async (server, fx) => {
       const res = await run(HINT, ctxCall(sid('s7d')), fx, { apiUrl: server.origin })
       assert.equal(res.status, 0, res.stderr)
-      assertRulesText(contextOf(res), { seat: 'implementer', keys: I, answered: false })
+      assertRulesText(contextOf(res), { seat: 'implementer', keys: I_CONDUCT, answered: false })
     })
   }
 })
@@ -322,7 +323,7 @@ test('S7: a served read that answers without closure-notes filters it out and ne
 test('S7: a project with no rootId says "(rootId: your project root)"', async () => {
   await withStub({}, async (server, fx) => {
     const text = contextOf(await run(HINT, ctxCall(sid('s7f')), fx, { apiUrl: server.origin }))
-    assertRulesText(text, { seat: 'implementer', keys: I, rootId: null })
+    assertRulesText(text, { seat: 'implementer', keys: I_CONDUCT, rootId: null })
   }, { rootId: null })
 })
 
@@ -362,7 +363,7 @@ test('S7 (budget): a served read that hangs past its own timeout still lets the 
     const res = await run(HINT, ctxCall(sid('s7t')), fx, { apiUrl: server.origin })
     assert.equal(res.status, 0, res.stderr)
     assert.ok(res.ms < 5000, `took ${res.ms} ms`)
-    assertRulesText(contextOf(res), { seat: 'implementer', keys: I, answered: false })
+    assertRulesText(contextOf(res), { seat: 'implementer', keys: I_CONDUCT, answered: false })
   })
 })
 

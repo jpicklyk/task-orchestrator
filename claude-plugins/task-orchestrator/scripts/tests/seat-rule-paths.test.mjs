@@ -55,14 +55,14 @@ test('D1: the table holds the rows of the frozen design: protocol key and defaul
       seatRows: ['planner', 'implementer', 'test-author', 'reviewer', 'declarations-extractor'],
     },
     roles: {
-      planner: row('protocol.in-phase-seat', ['planning-sweeps', 'review-cited-claims']),
-      implementer: row('protocol.entry-seat', ['closure-notes', 'commit-message']),
-      'test-author': row('protocol.in-phase-seat', ['commit-message']),
-      reviewer: row('protocol.read-only-agent', ['review-scoping', 'review-cited-claims']),
-      'declarations-extractor': row('protocol.read-only-agent', ['declarations-extractor']),
-      'work-seat': row('protocol.in-phase-seat', ['commit-message']),
-      'queue-seat': row('protocol.in-phase-seat', []),
-      'read-only': row('protocol.read-only-agent', []),
+      planner: row('protocol.in-phase-seat', ['planning-sweeps', 'review-cited-claims', 'seat-conduct']),
+      implementer: row('protocol.entry-seat', ['closure-notes', 'commit-message', 'seat-conduct']),
+      'test-author': row('protocol.in-phase-seat', ['commit-message', 'seat-conduct']),
+      reviewer: row('protocol.read-only-agent', ['review-scoping', 'review-cited-claims', 'seat-conduct']),
+      'declarations-extractor': row('protocol.read-only-agent', ['declarations-extractor', 'seat-conduct']),
+      'work-seat': row('protocol.in-phase-seat', ['commit-message', 'seat-conduct']),
+      'queue-seat': row('protocol.in-phase-seat', ['seat-conduct']),
+      'read-only': row('protocol.read-only-agent', ['seat-conduct']),
       orchestrator: row('protocol.orchestrator', ['orchestration-discipline', 'closure-notes', 'feature-closure']),
     },
   })
@@ -134,10 +134,10 @@ test('S5 (R4, D2): planner rules [protocol.entry-seat, x-rule] -> [x-rule] and t
 
 test('S6 (R4, D2): a note skill that is a protocol key of another role is dropped with one degradation each', () => {
   const impl = call({ role: 'implementer', seat: 'implementer', enters: true, noteRules: ['protocol.read-only-agent', 'x-rule'] })
-  assert.deepEqual(impl.rules, ['x-rule', 'closure-notes', 'commit-message'], 'note rules first, then the defaults')
+  assert.deepEqual(impl.rules, ['x-rule', 'closure-notes', 'commit-message', 'seat-conduct'], 'note rules first, then the defaults')
   assert.deepEqual(impl.degradations, ['seat rule protocol.read-only-agent dropped: protocol rule of another role (implementer)'])
   const rev = call({ role: 'reviewer', seat: 'reviewer', noteRules: ['protocol.in-phase-seat'] })
-  assert.deepEqual(rev.rules, ['review-scoping', 'review-cited-claims'])
+  assert.deepEqual(rev.rules, ['review-scoping', 'review-cited-claims', 'seat-conduct'])
   assert.deepEqual(rev.degradations, ['seat rule protocol.in-phase-seat dropped: protocol rule of another role (reviewer)'])
 })
 
@@ -175,8 +175,8 @@ test('probe: implementer-a1 (not entering) declaring protocol.entry-seat has it 
 })
 
 test('probe: declared absent, null and [] are three states for defaults; absent and null give the defaults, [] gives none', () => {
-  assert.deepEqual(call({ declared: undefined }).rules, ['planning-sweeps', 'review-cited-claims'])
-  assert.deepEqual(call({ declared: null }).rules, ['planning-sweeps', 'review-cited-claims'])
+  assert.deepEqual(call({ declared: undefined }).rules, ['planning-sweeps', 'review-cited-claims', 'seat-conduct'])
+  assert.deepEqual(call({ declared: null }).rules, ['planning-sweeps', 'review-cited-claims', 'seat-conduct'])
   assert.deepEqual(call({ declared: [] }).rules, [])
 })
 

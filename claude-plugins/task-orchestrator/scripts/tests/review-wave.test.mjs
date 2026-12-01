@@ -198,7 +198,7 @@ test('T-schema: constants match the declared literals verbatim', () => {
   assert.deepEqual(VERDICTS, ['pass', 'pass-with-observations', 'fail-blocking'])
   assert.deepEqual(INDEPENDENCE_MODES, ['independent', 'independent-degraded', 'not-independent', 'n/a'])
   assert.equal(SEAT_RULES.roles.reviewer.protocol, 'protocol.read-only-agent')
-  assert.deepEqual(SEAT_RULES.roles.reviewer.defaults, ['review-scoping', 'review-cited-claims'])
+  assert.deepEqual(SEAT_RULES.roles.reviewer.defaults, ['review-scoping', 'review-cited-claims', 'seat-conduct'])
   assert.deepEqual(REQUIRED_FEATURES, ['seats', 'dispatchBySeat', 'rules'])
 })
 
