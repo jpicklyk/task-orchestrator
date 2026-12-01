@@ -73,7 +73,7 @@ checkout.
   (`seats[]`), or, when it declares none, the plugin defaults the hook names on the `advance`
   result that entered review, before the first review-note write; inline, nothing is refused.
   Fetch rule `protocol.read-only-agent`, plus the reviewer seat's `rules` likewise, or
-  `review-scoping` and `review-cited-claims` when it has none, with `config` op `rules`, and
+  `review-scoping`, `review-cited-claims` and `seat-conduct` when it has none, with `config` op `rules`, and
   follow them. If the review-phase note has a
   `skillPointer` (in the `advance` result or via `items_read` `context`): a pointer that is a
   served rule key is fetched as a rule (`config` op `rules`), any other pointer is invoked as a

@@ -24,7 +24,7 @@ import { directorMarkerPath } from '../execution-mode.mjs';
 const HOOK = fileURLToPath(new URL('../session-start.mjs', import.meta.url));
 const ROOT = '11111111-1111-1111-1111-111111111111';
 const TABLE = loadSeatRules();
-const DEFAULTS = ['orchestration-discipline', 'closure-notes'];
+const DEFAULTS = ['orchestration-discipline', 'closure-notes', 'feature-closure'];
 const FEATURE = 'orchestratorBinding';
 const set = (...k) => new Set(k);
 
@@ -35,7 +35,7 @@ const NO_RULES = "ORCHESTRATOR RULES: no rule keys are bound to this session's o
 const SKIP = ' A not_found answer for a key: skip that key.';
 const NOT_READ =
   " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): these keys are the plugin defaults.";
-const DEFAULTS_SENTENCE = `${HEAD}orchestration-discipline, closure-notes.`;
+const DEFAULTS_SENTENCE = `${HEAD}orchestration-discipline, closure-notes, feature-closure.`;
 
 const tracked = [];
 after(() => {
@@ -50,7 +50,7 @@ const tmp = (p) => {
 // ---- the key resolver ---------------------------------------------------------------------------------------------
 
 test('row: the orchestrator row holds protocol.orchestrator and the defaults, and is not a seat row', () => {
-  assert.deepEqual(TABLE.roles.orchestrator, { protocol: 'protocol.orchestrator', pluginChosen: [], defaults: DEFAULTS });
+  assert.deepEqual(TABLE.roles.orchestrator, { protocol: 'protocol.orchestrator', defaults: DEFAULTS });
   assert.equal(TABLE.capabilities.seatRows.includes('orchestrator'), false);
 });
 

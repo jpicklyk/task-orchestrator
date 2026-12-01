@@ -2,7 +2,7 @@
 // Scenarios AC1 and AC2 of the item's specification on the hint, as spawned node hook runs against a stub server.
 //
 // Oracles: the specification's literal lists (planner: protocol.read-only-agent, planning-sweeps, review-cited-claims; implementer:
-// protocol.entry-seat, commit-discipline, closure-notes; a review seat with writes true: protocol.in-phase-seat, commit-discipline; a seat
+// protocol.entry-seat, protocol.commit, closure-notes, commit-message; a review seat with writes true: protocol.in-phase-seat, protocol.commit; a seat
 // with no defaults row: its protocol key only). The old-path twin proves the same schema without seatWrites keeps the role path.
 // Forbidden-construct declaration: none.
 
@@ -29,9 +29,9 @@ const ADVANCE_TOOL = 'mcp__mcp-task-orchestrator__advance'
 const R = '11111111-1111-1111-1111-111111111111'
 const U1 = '4a468f6c-9434-4cbf-97e8-b6c546c1b112'
 const P = ['protocol.in-phase-seat', 'planning-sweeps', 'review-cited-claims']
-const I = ['protocol.entry-seat', 'commit-discipline', 'closure-notes']
+const I = ['protocol.entry-seat', 'protocol.commit', 'closure-notes', 'commit-message']
 const V = ['protocol.read-only-agent', 'review-scoping', 'review-cited-claims']
-const ALL_SERVED = ['commit-discipline', 'planning-sweeps', 'review-cited-claims', 'closure-notes', 'review-scoping', 'declarations-extractor', 'x-rule',
+const ALL_SERVED = ['protocol.commit', 'commit-message', 'commit-discipline', 'planning-sweeps', 'review-cited-claims', 'closure-notes', 'review-scoping', 'declarations-extractor', 'x-rule',
   'protocol.in-phase-seat', 'protocol.entry-seat', 'protocol.read-only-agent']
 
 const tracked = []
@@ -207,7 +207,7 @@ test('AC1 (hint): served planner (writes false) is read-only with its defaults; 
   const plannerText = await hintFor({ seats, features: SERVED_FEATURES, ctx: ROLE_CTX.planner })
   assertRulesText(plannerText, { seat: 'planner', keys: [READ_ONLY, 'planning-sweeps', 'review-cited-claims'] })
   const implText = await hintFor({ seats, features: SERVED_FEATURES, ctx: ROLE_CTX.implementer })
-  assertRulesText(implText, { seat: 'implementer', keys: [ENTRY, 'commit-discipline', 'closure-notes'] })
+  assertRulesText(implText, { seat: 'implementer', keys: [ENTRY, 'protocol.commit', 'closure-notes', 'commit-message'] })
 })
 
 test('AC1 (hint): the same schema without seatWrites keeps the role path: the planner gets the in-phase protocol', async () => {
@@ -217,12 +217,12 @@ test('AC1 (hint): the same schema without seatWrites keeps the role path: the pl
   assert.equal(text.includes(READ_ONLY), false, 'fixture condition: the served twin names read-only-agent')
 })
 
-test('AC2 (hint): a served test-author that enters with writes gets the entry protocol and commit-discipline; a review seat fixer with writes gets in-phase and commit-discipline', async () => {
+test('AC2 (hint): a served test-author that enters with writes gets the entry protocol, protocol.commit and commit-message; a review seat fixer with writes gets in-phase and protocol.commit', async () => {
   const seats = [planner({ writes: false }), { name: 'test-author', phase: 'work', enters: true, writes: true }, { name: 'fixer', phase: 'review', writes: true }]
   const author = await hintFor({ seats, features: SERVED_FEATURES, ctx: { agentType: 'task-orchestrator:test-author', role: 'work', callerSeat: 'test-author' } })
-  assertRulesText(author, { seat: 'test-author', keys: [ENTRY, 'commit-discipline'] })
+  assertRulesText(author, { seat: 'test-author', keys: [ENTRY, 'protocol.commit', 'commit-message'] })
   const fixer = await hintFor({ seats, features: SERVED_FEATURES, ctx: { agentType: 'task-orchestrator:reviewer', role: 'review', callerSeat: 'fixer' } })
-  assertRulesText(fixer, { seat: 'fixer', keys: [IN_PHASE, 'commit-discipline'] })
+  assertRulesText(fixer, { seat: 'fixer', keys: [IN_PHASE, 'protocol.commit'] })
 })
 
 test('AC2 (hint): a served queue seat with no defaults row and no declared rules gets its protocol key only', async () => {

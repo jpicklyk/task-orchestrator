@@ -656,6 +656,8 @@ files or lines goes in a `page` document the note names by slug. Target under 12
 
 ## Step 7b - Feature closure
 
+The policy is the rule `feature-closure`; this step is how run-wave carries it out.
+
 Applies to a parent with 2 or more children whose resolved schema has a review phase (for example a
 `feature-implementation` type), once EVERY child is terminal (a child a declared post-merge step moves out, such as a live
 check that needs a refreshed plugin cache or a user opt-in, is the exception: see "Post-merge steps"
@@ -665,8 +667,7 @@ independent parent review runs) and a
 parent whose schema has no review phase (it cascades to terminal when its last child completes and
 its required notes are filled).
 
-**Why every child first.** The feature review judges the whole merged range, so it waits for the
-last child. On 4.0 the old hazard is gone: a terminal cascade into a parent in `review` is always
+On 4.0 the old hazard is gone: a terminal cascade into a parent in `review` is always
 suppressed (`blocked: gate`, reason `review-pending`), so finishing a child never closes a
 review-role parent, and the parent leaves review only by the explicit advance in item 4.
 
@@ -700,12 +701,11 @@ review-role parent, and the parent leaves review only by the explicit advance in
    `delegation-metadata`. Because a review-role parent no longer cascades to terminal, a child fix
    path is also allowed when the finding belongs to one child's files: `reopen` that child, let its
    own seats fix it, and complete it again — the parent stays in review. Prefer the parent seat
-   unless the fix clearly belongs to one child. The SAME feature reviewer then re-checks only the
-   fixed findings (a fresh reviewer seat when the original cannot be resumed). A blocking finding
-   can only be disposed `fixed`.
+   unless the fix clearly belongs to one child. Then resume the feature reviewer on the fix diff with
+   the fixed finding ids.
 3. **Dispose every finding.** Method: `methods/dispositions.md`.
-4. **Complete.** The orchestrator's explicit `advance` `transition` `complete` on the parent, only
-   after N of N.
+4. **Complete.** The orchestrator's explicit `advance` `transition` `complete` on the parent, once
+   the rule `feature-closure` allows it.
 
 **Post-merge steps.** After the feature PR has merged, run Step 7a's declared post-merge steps before item 4's
 complete. A step that moves children out of the feature (the rule it names says whether it does) runs before

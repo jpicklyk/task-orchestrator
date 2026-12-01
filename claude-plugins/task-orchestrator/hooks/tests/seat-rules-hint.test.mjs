@@ -35,9 +35,10 @@ const ADVANCE_TOOL = 'mcp__mcp-task-orchestrator__advance'
 const R = '11111111-1111-1111-1111-111111111111'
 const U1 = '4a468f6c-9434-4cbf-97e8-b6c546c1b112'
 const P = ['protocol.in-phase-seat', 'planning-sweeps', 'review-cited-claims']
-const I = ['protocol.entry-seat', 'commit-discipline', 'closure-notes']
+const I = ['protocol.entry-seat', 'protocol.commit', 'closure-notes', 'commit-message']
+const I_CONDUCT = [...I, 'seat-conduct']  // unfiltered (served null): the seat default seat-conduct follows the role defaults
 const V = ['protocol.read-only-agent', 'review-scoping', 'review-cited-claims']
-const ALL_SERVED = ['commit-discipline', 'planning-sweeps', 'review-cited-claims', 'closure-notes', 'review-scoping', 'declarations-extractor', 'x-rule',
+const ALL_SERVED = ['protocol.commit', 'commit-message', 'commit-discipline', 'planning-sweeps', 'review-cited-claims', 'closure-notes', 'review-scoping', 'declarations-extractor', 'x-rule',
   'protocol.in-phase-seat', 'protocol.entry-seat', 'protocol.read-only-agent']
 
 const tracked = []
@@ -306,15 +307,15 @@ test('S7: a served read that fails leaves the keys unfiltered and adds the not_f
     await withStub({ rules }, async (server, fx) => {
       const res = await run(HINT, ctxCall(sid('s7d')), fx, { apiUrl: server.origin })
       assert.equal(res.status, 0, res.stderr)
-      assertRulesText(contextOf(res), { seat: 'implementer', keys: I, answered: false })
+      assertRulesText(contextOf(res), { seat: 'implementer', keys: I_CONDUCT, answered: false })
     })
   }
 })
 
 test('S7: a served read that answers without closure-notes filters it out and needs no skip clause', async () => {
-  await withStub({ rules: rulesOk(['commit-discipline', 'protocol.entry-seat']) }, async (server, fx) => {
+  await withStub({ rules: rulesOk(['protocol.commit', 'commit-message', 'protocol.entry-seat']) }, async (server, fx) => {
     const text = contextOf(await run(HINT, ctxCall(sid('s7e')), fx, { apiUrl: server.origin }))
-    assertRulesText(text, { seat: 'implementer', keys: ['protocol.entry-seat', 'commit-discipline'] })
+    assertRulesText(text, { seat: 'implementer', keys: ['protocol.entry-seat', 'protocol.commit', 'commit-message'] })
     assert.equal(text.includes('closure-notes'), false, text)
   })
 })
@@ -322,7 +323,7 @@ test('S7: a served read that answers without closure-notes filters it out and ne
 test('S7: a project with no rootId says "(rootId: your project root)"', async () => {
   await withStub({}, async (server, fx) => {
     const text = contextOf(await run(HINT, ctxCall(sid('s7f')), fx, { apiUrl: server.origin }))
-    assertRulesText(text, { seat: 'implementer', keys: I, rootId: null })
+    assertRulesText(text, { seat: 'implementer', keys: I_CONDUCT, rootId: null })
   }, { rootId: null })
 })
 
@@ -362,7 +363,7 @@ test('S7 (budget): a served read that hangs past its own timeout still lets the 
     const res = await run(HINT, ctxCall(sid('s7t')), fx, { apiUrl: server.origin })
     assert.equal(res.status, 0, res.stderr)
     assert.ok(res.ms < 5000, `took ${res.ms} ms`)
-    assertRulesText(contextOf(res), { seat: 'implementer', keys: I, answered: false })
+    assertRulesText(contextOf(res), { seat: 'implementer', keys: I_CONDUCT, answered: false })
   })
 })
 
@@ -390,8 +391,8 @@ test('S11: a main-session advance to review names the reviewer keys V once; the 
 
 // ---- S15 / S16 (amendment A1): on a schema without seats the seat's phase is the seat's own, not the item's ---------------
 //
-// Oracle: amendment A1 B1 (AC2, D2, D4, D6): the implicit implementer is a work seat that enters (D6, so protocol.entry-seat, commit-discipline,
-// closure-notes) and a reviewer is a review seat (D4), whatever phase the item is in; note rules come from the notes of the seat's own phase.
+// Oracle: amendment A1 B1 (AC2, D2, D4, D6): the implicit implementer is a work seat that enters (D6, so protocol.entry-seat, protocol.commit,
+// closure-notes, commit-message) and a reviewer is a review seat (D4), whatever phase the item is in; note rules come from the notes of the seat's own phase.
 // Fixture condition for each absence assertion: the twin right after it serves the same key on a note of the seat's own phase, with the same
 // schema, item phase and agent, and the hint then lists it. Without the fix the item phase picks the notes, so the absence assertion fails.
 // Forbidden-construct declaration: none.

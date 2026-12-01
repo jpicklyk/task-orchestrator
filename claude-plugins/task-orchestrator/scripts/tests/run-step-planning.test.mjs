@@ -46,7 +46,7 @@ const text = (a) => JSON.stringify(a)
 
 function snapshotFrom(fixture, mutate) {
   const s = JSON.parse(readFileSync(join(FIXTURES, fixture), 'utf8'))
-  s.rulesServed = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent', 'commit-discipline'].map((key) => ({ key, rulesVersion: '1' }))
+  s.rulesServed = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent', 'commit-discipline', 'protocol.commit'].map((key) => ({ key, rulesVersion: '1' }))
   if (mutate) mutate(s)
   return s
 }

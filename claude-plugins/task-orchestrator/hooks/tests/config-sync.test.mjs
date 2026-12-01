@@ -192,6 +192,11 @@ const BUNDLED_KEYS = [
   'review-cited-claims',
   'planning-sweeps',
   'orchestration-discipline',
+  'declarations-extractor',
+  'protocol.commit',
+  'commit-message',
+  'feature-closure',
+  'seat-conduct',
 ];
 const PROTOCOL_BUNDLED_KEYS = BUNDLED_KEYS.filter((k) => k.startsWith('protocol.'));
 function bundledNormalizedBytes(key) {

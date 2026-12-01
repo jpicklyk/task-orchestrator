@@ -30,9 +30,7 @@ const SEAT_RULES = Object.freeze({
     "entry": "protocol.entry-seat",
     "inPhase": "protocol.in-phase-seat",
     "readOnly": "protocol.read-only-agent",
-    "writerChosen": [
-      "commit-discipline"
-    ],
+    "commit": "protocol.commit",
     "seatRows": [
       "planner",
       "implementer",
@@ -44,66 +42,67 @@ const SEAT_RULES = Object.freeze({
   "roles": {
     "planner": {
       "protocol": "protocol.in-phase-seat",
-      "pluginChosen": [],
       "defaults": [
         "planning-sweeps",
-        "review-cited-claims"
+        "review-cited-claims",
+        "seat-conduct"
       ]
     },
     "implementer": {
       "protocol": "protocol.entry-seat",
-      "pluginChosen": [
-        "commit-discipline"
-      ],
       "defaults": [
-        "closure-notes"
+        "closure-notes",
+        "commit-message",
+        "seat-conduct"
       ]
     },
     "test-author": {
       "protocol": "protocol.in-phase-seat",
-      "pluginChosen": [
-        "commit-discipline"
-      ],
-      "defaults": []
+      "defaults": [
+        "commit-message",
+        "seat-conduct"
+      ]
     },
     "reviewer": {
       "protocol": "protocol.read-only-agent",
-      "pluginChosen": [],
       "defaults": [
         "review-scoping",
-        "review-cited-claims"
+        "review-cited-claims",
+        "seat-conduct"
       ]
     },
     "declarations-extractor": {
       "protocol": "protocol.read-only-agent",
-      "pluginChosen": [],
       "defaults": [
-        "declarations-extractor"
+        "declarations-extractor",
+        "seat-conduct"
       ]
     },
     "work-seat": {
       "protocol": "protocol.in-phase-seat",
-      "pluginChosen": [
-        "commit-discipline"
-      ],
-      "defaults": []
+      "defaults": [
+        "commit-message",
+        "seat-conduct"
+      ]
     },
     "queue-seat": {
       "protocol": "protocol.in-phase-seat",
-      "pluginChosen": [],
-      "defaults": []
+      "defaults": [
+        "seat-conduct"
+      ]
     },
     "read-only": {
       "protocol": "protocol.read-only-agent",
-      "pluginChosen": [],
-      "defaults": []
+      "defaults": [
+        "seat-conduct"
+      ]
     },
     "orchestrator": {
       "protocol": "protocol.orchestrator",
-      "pluginChosen": [],
       "defaults": [
         "orchestration-discipline",
-        "closure-notes"
+        "closure-notes",
+        "feature-closure"
       ]
     }
   }
@@ -205,8 +204,10 @@ function seatRulesIsProtocol(k) {
 }
 
 /**
- * seatRulesFor(table, {role, seat, enters, declared, addSupported, noteRules, served, protocol}) -> {rules, degradations}
- * The note-derived rules first, then the seat's declared list (an array, `[]` is none; with addSupported an
+ * seatRulesFor(table, {role, seat, enters, writes, declared, addSupported, noteRules, served, protocol}) -> {rules, degradations}
+ * With writes true and capabilities.commit set, the commit protocol rule comes first (a writing seat that also
+ * declares it lists it once; a non-writing seat that declares it gets the another-role drop below; an unserved
+ * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then the note-derived rules, then the seat's declared list (an array, `[]` is none; with addSupported an
  * `{add: [...]}` form extends the defaults) or else the role's defaults, deduped with order kept. A protocol key other than the role's own is dropped and reported as
  * `seat rule <k> dropped: protocol rule of another role (<seat>)`. served (a Set) filters: an unserved
  * declared key is reported as `seat rule <k> not served (<seat>)`, an unserved default is dropped silently;
@@ -220,7 +221,9 @@ function seatRulesFor(table, opts) {
   const own = typeof o.protocol === 'string' ? o.protocol : seatRulesOwnProtocol(table, o.role, o.enters);
   const served = o.served instanceof Set ? o.served : null;
   const seat = o.seat || o.role || 'seat';
+  const commitKey = o.writes === true && table && table.capabilities ? table.capabilities.commit : null;
   const wanted = [];
+  if (commitKey) wanted.push({ k: commitKey, from: 'declared' });
   for (const k of Array.isArray(o.noteRules) ? o.noteRules : []) wanted.push({ k, from: 'note' });
   for (const e of bindingListEntries(o.declared, row ? row.defaults : [], o.addSupported).entries) wanted.push({ k: e.k, from: e.from });
   const rules = [];
@@ -230,7 +233,7 @@ function seatRulesFor(table, opts) {
     const k = w.k;
     if (typeof k !== 'string' || k === '' || seen.includes(k)) continue;
     seen.push(k);
-    if (seatRulesIsProtocol(k) && k !== own) {
+    if (seatRulesIsProtocol(k) && k !== own && k !== commitKey) {
       degradations.push(`seat rule ${k} dropped: protocol rule of another role (${seat})`);
       continue;
     }
@@ -244,38 +247,37 @@ function seatRulesFor(table, opts) {
 }
 
 /**
- * promptKeysFor(table, stage) -> string[]: the stage's own protocol key, the role's plugin-chosen keys, then
- * stage.rules without any other role's protocol key, deduped with order kept.
+ * promptKeysFor(table, stage) -> string[]: the stage's own protocol key, then stage.rules without any other
+ * protocol key (the commit protocol, capabilities.commit, is kept for a writing stage), deduped with order kept.
+ * It adds no key: the commit protocol is resolved into stage.rules by seatRulesFor.
  */
 function promptKeysFor(table, stage) {
   const s = stage && typeof stage === 'object' ? stage : {};
   if (typeof s.protocol === 'string') {
     // served path: the planner recorded the protocol key on the stage
     const c = (table && table.capabilities) || null;
+    const commitKey = s.writes && c ? c.commit : null;
     const keys = [];
     const add = (k) => {
       if (typeof k === 'string' && k !== '' && !keys.includes(k)) keys.push(k);
     };
     add(s.protocol);
-    if (s.writes) for (const k of c ? c.writerChosen : []) add(k);
     for (const k of Array.isArray(s.rules) ? s.rules : []) {
-      if (seatRulesIsProtocol(k) && k !== s.protocol) continue;
+      if (seatRulesIsProtocol(k) && k !== s.protocol && k !== commitKey) continue;
       add(k);
     }
     return keys;
   }
   const role = seatRoleOf(s);
-  const roles = (table && table.roles) || {};
-  const row = role ? roles[role] : null;
   const own = seatRulesOwnProtocol(table, role, s.enters);
+  const oldCommit = s.writes && table && table.capabilities ? table.capabilities.commit : null;
   const keys = [];
   const add = (k) => {
     if (typeof k === 'string' && k !== '' && !keys.includes(k)) keys.push(k);
   };
   add(own);
-  for (const k of row ? row.pluginChosen : []) add(k);
   for (const k of Array.isArray(s.rules) ? s.rules : []) {
-    if (seatRulesIsProtocol(k) && k !== own) continue;
+    if (seatRulesIsProtocol(k) && k !== own && k !== oldCommit) continue;
     add(k);
   }
   return keys;

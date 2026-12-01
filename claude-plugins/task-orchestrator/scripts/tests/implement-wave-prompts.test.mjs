@@ -16,7 +16,7 @@ import { validateAgainst } from '../run-exec-lib.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN = path.resolve(HERE, '..', '..')
 const REPO = path.resolve(PLUGIN, '..', '..')
-const RULES = path.join(REPO, '.taskorchestrator', 'rules')
+const RULES = [path.join(REPO, '.taskorchestrator', 'rules'), path.join(PLUGIN, 'bundled-rules')]
 const SCRIPT_PATH = path.join(PLUGIN, 'workflows', 'implement-wave.js')
 const IMPLEMENTER_MD = path.join(PLUGIN, 'agents', 'implementer.md')
 const TARGET_PATHS = [
@@ -92,16 +92,18 @@ function removeSubsequence(tokens, sub) {
 
 /**
  * checkRuleLeaks({rulesDir, implementerMdPath, targetPaths}) -> {mdCount, windowsCompared, leaks}
+ * rulesDir is one directory or an array of directories (default: the repo rules dir and bundled-rules).
  * Exported so a red-proof run can point rulesDir at an empty temp dir.
  */
 export function checkRuleLeaks({ rulesDir = RULES, implementerMdPath = IMPLEMENTER_MD, targetPaths = TARGET_PATHS } = {}) {
-  const mdFiles = fs.readdirSync(rulesDir).filter((f) => f.endsWith('.md'))
+  const dirs = Array.isArray(rulesDir) ? rulesDir : [rulesDir]
+  const mdPaths = dirs.flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => path.join(d, f)))
   const implementerText = fs.readFileSync(implementerMdPath, 'utf8')
   const allowedTokens = tokenize(extractP08Sentence(implementerText))
 
   const ruleWindowSet = new Set()
-  for (const f of mdFiles) {
-    const text = fs.readFileSync(path.join(rulesDir, f), 'utf8')
+  for (const f of mdPaths) {
+    const text = fs.readFileSync(f, 'utf8')
     for (const w of windows8(tokenize(text))) ruleWindowSet.add(w)
   }
 
@@ -116,7 +118,7 @@ export function checkRuleLeaks({ rulesDir = RULES, implementerMdPath = IMPLEMENT
       if (ruleWindowSet.has(w)) leaks.push({ target: tp, window: w })
     }
   }
-  return { mdCount: mdFiles.length, windowsCompared, leaks }
+  return { mdCount: mdPaths.length, windowsCompared, leaks }
 }
 
 // ---- fixtures shared across tests ----

@@ -105,7 +105,7 @@ A violation is reverted (`git -C <FEATURE_WORKTREE> revert` the offending commit
 
 ## Committing in a shared worktree
 
-One worktree means one shared git index. Every seat commits per rule `commit-discipline`, in the
+One worktree means one shared git index. Every seat commits per rules `protocol.commit` (the commit form) and `commit-message` (the message parts), in the
 wave-specific form of the **Commit discipline** slot of
 [`references/dispatch-contract-template.md`](references/dispatch-contract-template.md); dispatch
 prompts point at that slot rather than restating it.

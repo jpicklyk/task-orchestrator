@@ -145,8 +145,8 @@ for (const rel of WORKFLOW_FILES) {
     assert.equal(Object.isFrozen(core.SEAT_RULES), true, 'D3: Object.freeze')
     const planner = { seat: 'planner', phase: 'queue', writes: false, notes: ['task-scope'], rules: ['planning-sweeps', 'review-cited-claims'] }
     assert.deepEqual(core.promptKeysFor(core.SEAT_RULES, planner), ['protocol.in-phase-seat', 'planning-sweeps', 'review-cited-claims'])
-    const impl = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: ['n'], rules: ['closure-notes'] }
-    assert.deepEqual(core.promptKeysFor(core.SEAT_RULES, impl), ['protocol.entry-seat', 'commit-discipline', 'closure-notes'])
+    const impl = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: ['n'], rules: ['protocol.commit', 'closure-notes'] }
+    assert.deepEqual(core.promptKeysFor(core.SEAT_RULES, impl), ['protocol.entry-seat', 'protocol.commit', 'closure-notes'])
     const reviewer = { seat: 'reviewer', phase: 'review', writes: false, notes: ['review-checklist'], rules: [] }
     assert.deepEqual(core.promptKeysFor(core.SEAT_RULES, reviewer), ['protocol.read-only-agent'])
     assert.equal(core.seatRoleOf({ seat: 'orchestrator', phase: 'work', writes: true, notes: ['n'] }), null)

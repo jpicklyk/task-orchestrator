@@ -16,7 +16,7 @@ Run only in the main session with the `Workflow` tool callable. The director gua
 
 Resolve `<scriptsDir>` once and reuse it:
 
-1. Try `${CLAUDE_PLUGIN_ROOT}/scripts`. Confirm the literal string `${CLAUDE_PLUGIN_ROOT}` did not survive into the path, and that `<scriptsDir>/audit-report-html.mjs`, `<scriptsDir>/audit-confirm.mjs`, `<scriptsDir>/audit-metrics.mjs` and `<scriptsDir>/audit-scope.mjs` all exist.
+1. Try `${CLAUDE_PLUGIN_ROOT}/scripts`. Confirm the literal string `${CLAUDE_PLUGIN_ROOT}` did not survive into the path, and that `<scriptsDir>/audit-report-html.mjs`, `<scriptsDir>/audit-confirm.mjs`, `<scriptsDir>/audit-metrics.mjs` `<scriptsDir>/audit-scope.mjs` and `<scriptsDir>/run-planner.mjs` all exist.
 2. Otherwise use `<git toplevel>/claude-plugins/task-orchestrator/scripts` when that directory exists.
 3. Otherwise stop and tell the user to refresh the plugin cache (`claude-plugins/CLAUDE.md`, "Plugin Discovery and Cache Refresh"). Every plugin file reaches an installed session only through that forced refresh.
 
@@ -39,7 +39,7 @@ Build one `audit/args-v2` object:
 | `items.rootId` | the project root id: the session's `## Project Scope` section or the config's `project.rootId`. Omit `items` when there is none; a personal root never sets it |
 | `backlog` | `items_read` `list` with `ancestorId` the root id, `tags` `["bug", "tech-debt", "audit"]`, `limit` 200; drop terminal rows; map each to `{id: <short id>, title}`. First page only: the workflow's triage step still searches unscoped |
 | `measured` | the parsed `<workDir>/digest.json` of Step 3; omitted when Step 3 did not produce it |
-| `dispatchClasses` | the `classes` object of `<scriptsDir>/../dispatch-policy.json`, passed unchanged |
+| `dispatchClasses` | the JSON object printed by `node "<scriptsDir>/run-planner.mjs" dispatch-classes`: the classes of the plugin's `dispatch-policy.json` with the project dispatch overlay applied, passed unchanged. A non-zero exit stops the skill with its message |
 
 `models` and `efforts` are set only for a per-phase-key override the user names. A named override replaces the class's model or effort for that phase key only, and the table shown at Step 4 gives the overridden value for that key. Set `allowLarge: true` only for `full`, and only after the user confirms the projected agent count. Never write a model or effort value in this skill or invent one: they come from `dispatchClasses`.
 

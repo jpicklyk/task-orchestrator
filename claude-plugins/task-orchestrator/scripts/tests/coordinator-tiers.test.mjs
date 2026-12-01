@@ -112,14 +112,14 @@ test('S2: matching is case-sensitive and the send alternative is also suffix-mat
 test('S3: tier 3 argv is the headless non-bare Workflow-only command with the budget cap', () => {
   const p = launchProfile(3, { prompt: 'p', budgetUsd: 5 })
   assert.equal(p.tier, 3)
-  const c = forClass('coordinator')
+  const c = forClass('orchestrator')
   assert.deepEqual(p.argv, ['claude', '-p', 'p', '--allowedTools', 'Workflow', '--max-budget-usd', '5', '--model', c.model, '--effort', c.effort])
   assert.ok(!p.argv.includes('--bare'))
 })
 
 test('S3: a model option appends --model <model> and the command stays non-bare', () => {
   const p = launchProfile(3, { prompt: 'p', budgetUsd: 2.5, model: 'sonnet' })
-  assert.deepEqual(p.argv, ['claude', '-p', 'p', '--allowedTools', 'Workflow', '--max-budget-usd', '2.5', '--model', 'sonnet', '--effort', forClass('coordinator').effort])
+  assert.deepEqual(p.argv, ['claude', '-p', 'p', '--allowedTools', 'Workflow', '--max-budget-usd', '2.5', '--model', 'sonnet', '--effort', forClass('orchestrator').effort])
   assert.ok(!p.argv.includes('--bare'))
 })
 
@@ -162,7 +162,7 @@ test('S4: tier 1 profile carries the desktop start_session shape and accepts cro
 const T2_PROMPT = 'Orchestrate d5592535-aa --altitude-safe --method A at tier 2 as coordinator:d5592535.'
 
 test('S1: tier 2 profile is the orchestrator agent call (background, one-line prompt) beside the implement-wave workflow and altitudeSafe true', () => {
-  const c = forClass('coordinator')
+  const c = forClass('orchestrator')
   assert.deepEqual(launchProfile(2, { scope: 'd5592535-aa' }), {
     tier: 2,
     agent: {
@@ -297,7 +297,7 @@ test('A1 O6: CLI profile --tier 3 --budget-usd 5 with no --prompt-file exits non
 })
 
 test('policy: tier 1 and tier 3 default model and effort to the coordinator class', () => {
-  const c = forClass('coordinator')
+  const c = forClass('orchestrator')
   const p1 = launchProfile(1, {})
   assert.equal(p1.startSession.model, c.model)
   assert.equal(p1.startSession.effort, c.effort)
@@ -368,7 +368,7 @@ test('2b selectTier: Agent alone, REPL alone, lowercase repl and REPL+Poll are n
 })
 
 test('S3: 2b launchProfile shape is the frozen Agent call to the orchestrator agent type and has no background key', () => {
-  const c = forClass('coordinator')
+  const c = forClass('orchestrator')
   const p = launchProfile('2b', { scope: 'd5592535-d78a-4881-adec-3923ba455b95' })
   assert.deepEqual(Object.keys(p), ['tier', 'agent', 'method', 'reportTo', 'messaging'])
   assert.equal(p.tier, '2b')

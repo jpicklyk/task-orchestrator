@@ -12,7 +12,7 @@ edited. This table is generated from it.
 <!-- BEGIN GENERATED:dispatch-policy (do not edit; run _fragments/generate.mjs) -->
 | Class | Model | Effort | Use |
 |---|---|---|---|
-| `coordinator` | opus | medium | A run's orchestrator, orchestration sessions |
+| `orchestrator` | opus | medium | A run's orchestrator, orchestration sessions |
 | `planning` | opus | high | Planner seats, specifications, task scope |
 | `planning-high-stakes` | fable | high | Architecture decisions and other high-stakes planning |
 | `implementation` | sonnet | medium | Well-specified implementation work |
@@ -33,8 +33,9 @@ Models are Claude Code aliases (`opus`, `sonnet`, `haiku`, `fable`); each resolv
 ## Decision order
 
 For an item's seat: seat `dispatch`, then phase `dispatch`, then the policy class for that seat. Trait
-`dispatch` answers "this item needs more than its class". Work with no item seat (orchestrators,
-retrospectives, bulk writes): the class alone decides.
+`dispatch` answers "this item needs more than its class". The class is the project overlay's value
+when the overlay sets one, else the plugin's. Work with no item seat (orchestrators, retrospectives,
+bulk writes): the class alone decides.
 
 ## Tuning
 
@@ -60,8 +61,12 @@ Work that would overflow one context (wide sweeps, many independent files) does 
 
 ## Changing the policy
 
-Edit `dispatch-policy.json`, then run `node claude-plugins/task-orchestrator/_fragments/generate.mjs`
-(CI runs it with `--check`). Scripts read values through `scripts/lib/dispatch-policy.mjs`
+The plugin's `dispatch-policy.json` holds the defaults: edit it, then run
+`node claude-plugins/task-orchestrator/_fragments/generate.mjs` (CI runs it with `--check`). A project
+changes a class's model or effort in its dispatch overlay, `.taskorchestrator/dispatch-policy.json`
+([config-format.md](../manage-schemas/references/config-format.md#dispatch-overlay)); the generated table above
+always shows the plugin defaults. Scripts resolve a class through `projectForClass` in
+`scripts/lib/dispatch-overlay.mjs`, and `run-planner.mjs dispatch-classes` prints the classes in force (overlay applied); `scripts/lib/dispatch-policy.mjs` holds the plugin data
 (`forClass`, `escalate`).
 
 ## Sources

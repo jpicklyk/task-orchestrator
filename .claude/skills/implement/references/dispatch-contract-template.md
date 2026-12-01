@@ -102,8 +102,8 @@ trimming a field to fit a target length is the failure this seat exists to preve
 
 ## Commit discipline
 
-Fetch rule `commit-discipline` with `docs_read` `get` (`rootId` the project root, `kind` `rule`, `slug` `commit-discipline`)
-for the full rule. Inline here only what the rule cannot supply — the wave-specific form:
+Fetch rules `protocol.commit` (the commit form) and `commit-message` (the message parts) with `docs_read` `get` (`rootId` the project root, `kind` `rule`, `slug` the key)
+for the full rules. Inline here only what the rule cannot supply — the wave-specific form:
 
 - `<wt>` = the feature worktree path (Header, above).
 - Commit subject form: `<type>(<scope>): <title> [<short-uuid>]`.

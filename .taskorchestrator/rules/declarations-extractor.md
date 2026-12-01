@@ -1,8 +1,7 @@
 # declarations-extractor
 
-A trait-gated item's test author is blind to the implementation by design (rule `test-author`,
-section 4). That boundary only holds if someone supplies the author's inputs mechanically instead
-of asking the author to look them up -- this rule defines the seat that supplies them: a
+A trait-gated item's test author is blind to the implementation by design. That boundary only holds if someone supplies the author's inputs mechanically
+instead of asking the author to look them up -- this rule defines the seat that supplies them: a
 read-only, non-author extractor, dispatched after the item's implementer returns, that writes one
 declarations block per item to a file before the author is dispatched.
 
@@ -13,10 +12,10 @@ declarations block per item to a file before the author is dispatched.
   writes production code, test code, or any note the author later reads as guidance.
 - **Dispatched after the implementer returns**, so it extracts from the real, now-existing
   surface rather than a predicted one.
-- **Extract for the union of two lists**: the files the implementer changed, plus the planner's
-  `declarationModules` (modules the test scenarios touch even when nobody edited them). Report the
-  paths actually covered in `output.modules`; the dispatcher compares that list against
-  `declarationModules` and refuses the author dispatch with `missingDeclaration: <paths>` on a gap.
+- **Extract for the union of two lists**: the files the implementer changed, plus the modules the
+  planner declares for the test scenarios (modules they touch even when nobody edited them). Report
+  the paths you actually covered; the run refuses the test author's dispatch when they miss a
+  declared module.
 - **One block per item, written to a file**, not pasted inline into a chat turn -- the file is
   what the orchestrator scans (section 3) before the author ever sees it.
 
@@ -31,12 +30,12 @@ function/method signatures, constants, named values, and any pre-existing doc co
 oracle or stating an invariant -- including whatever validation rule fixtures must satisfy>
 harness: <fully-qualified test-support helper that builds the system under test, with its
 file:line -- or NONE plus the exact plugin/module list production installs>
-runtime call order: <the pinned, frozen call-order statement for this surface -- see the addendum
-for this repo's exact text>
+runtime call order: <the pinned, frozen call-order statement for this surface -- see the project's
+addendum for its exact text>
 ```
 
-No Kotlin, Java, or any other language-specific type name belongs in this generic shape --
-concrete names live only where a specific repo's addendum states them.
+No language-specific type name belongs in this generic shape -- concrete names live only in
+the project's addendum.
 
 **Accuracy contract** -- six rules, all mandatory:
 
@@ -86,3 +85,4 @@ because "the extractor was told not to" reproduces that failure.
   route it is the route's check order, copied from the frozen error table.
 - Orchestration tool names: `Grep` for the scan step; `SendMessage` to report a missing or
   unresolvable declaration back to the orchestrator rather than guessing one.
+- The blindness boundary in this repo is rule `test-author`, section 4.

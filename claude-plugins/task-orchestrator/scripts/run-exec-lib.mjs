@@ -23,6 +23,7 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 // The dispatch policy and the seat rule table are the files read outside io: reseat escalates a fix cycle's
 // effort with the policy; the review prompt and review-wave args take the reviewer's keys from the table.
 import { escalate, ceilingReached, forClass, loadPolicy } from './lib/dispatch-policy.mjs'
+import { projectForClass } from './lib/dispatch-overlay.mjs'
 import { policyClassFor, selectPostRunSteps, laneSeatOf, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
 
@@ -770,7 +771,9 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   let entry = ledger.find((e) => e.seat === seat)
 
   const baseEffort = (baseStage.dispatch && baseStage.dispatch.effort) ||
-    forClass(policyClassFor(baseSeat, baseStage.phase), opts.policyPath).effort
+    (opts.policyPath
+      ? forClass(policyClassFor(baseSeat, baseStage.phase), opts.policyPath)
+      : projectForClass(policyClassFor(baseSeat, baseStage.phase))).effort
   const escalates = ESCALATING_CAUSES.has(cause) && ESCALATING_OUTPUTS.has(baseStage.output)
   // A replay returns what the row recorded; a new row (or an old row lacking step) computes it.
   const step = entry && Number.isInteger(entry.step) && entry.step >= 1

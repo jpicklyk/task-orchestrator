@@ -21,8 +21,8 @@
 // Output: additionalContext beginning `SEAT SKILLS:` when a skill is required, naming the binding source
 // (`Binding source: schema.` or `Binding source: plugin default.`) and telling an agent whose skill cannot
 // load to stop and report; then, whenever the seat's role resolves in the seat rule table (lib/seat-rules.mjs,
-// hooks/lib/seat-rules.json), a `SEAT RULES:` line naming its rule keys in order: the role's protocol key, its
-// plugin-chosen keys, then the seat's own rules (note-derived, then declared or the role's defaults). Served
+// hooks/lib/seat-rules.json), a `SEAT RULES:` line naming its rule keys in order: the role's protocol key, the
+// commit protocol for a writing seat, then the seat's own rules (note-derived, then declared or the role's defaults). Served
 // keys come from one `config` op `rules` read (lib/served-rules.mjs) for the located config's project.rootId,
 // in the same time budget; when that read does not answer, the keys are not filtered and the line says to skip
 // another key that answers not_found. Rule keys are hint only: nothing is recorded or refused for a rule.
@@ -171,7 +171,7 @@ async function rulesText(input, facts, seat, phase, itemId) {
   if (served) {
     for (const n of owned) for (const k of noteSkillNames(n)) if (served.has(k) && !noteRules.includes(k)) noteRules.push(k);
   }
-  const { rules } = seatRulesFor(table, { role, seat, enters, declared: entry ? entry.rules : undefined, addSupported: facts.addSupported === true, noteRules, served, protocol });
+  const { rules } = seatRulesFor(table, { role, seat, enters, writes, declared: entry ? entry.rules : undefined, addSupported: facts.addSupported === true, noteRules, served, protocol });
   const keys = promptKeysFor(table, { ...stage, rules });
   if (keys.length === 0) return null;
   const protocolKey = keys[0];

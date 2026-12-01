@@ -31,8 +31,8 @@ rest), not the visible REPL and Poll pair.
 | Tier | Needs | Orchestrator | Launch profile |
 |------|-------|-------------|----------------|
 | 1 | `start_session` and `SendMessage` (or `send_message`) | A separate desktop session | `start_session` with `initiation: "user_asked"`, `context: "fresh"`, `model`, `effort`, `permission_mode`; output style set after start; `crossSessionInbound: "accept"`; talk with `SendMessage` |
-| 2 | `Workflow` | A background orchestrator agent; the director makes the one `Workflow` call | one `Agent` call from `launchProfile(2, {scope})`: `subagent_type` `task-orchestrator:orchestrator`, `run_in_background: true`, model/effort from the `coordinator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`; then the `Workflow` call `task-orchestrator:implement-wave` with `args.altitudeSafe: true` |
-| 2b | `REPL` and `Agent` (Code Mode) | A background Code Mode orchestrator subagent that runs the whole run, Method B; seat results stop at it | one `Agent` call from `launchProfile('2b', {scope})`: `subagent_type` `task-orchestrator:orchestrator`, model/effort from the `coordinator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`; no `run_in_background` |
+| 2 | `Workflow` | A background orchestrator agent; the director makes the one `Workflow` call | one `Agent` call from `launchProfile(2, {scope})`: `subagent_type` `task-orchestrator:orchestrator`, `run_in_background: true`, model/effort from the `orchestrator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`; then the `Workflow` call `task-orchestrator:implement-wave` with `args.altitudeSafe: true` |
+| 2b | `REPL` and `Agent` (Code Mode) | A background Code Mode orchestrator subagent that runs the whole run, Method B; seat results stop at it | one `Agent` call from `launchProfile('2b', {scope})`: `subagent_type` `task-orchestrator:orchestrator`, model/effort from the `orchestrator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`; no `run_in_background` |
 | 3 | The `claude` CLI on the host | A headless `claude -p` process, or `node scripts/ralph-loop.mjs` (a queue drain), started by a background agent | `claude -p <prompt> --allowedTools Workflow --max-budget-usd <X> --model <M> --effort <E>`, never `--bare` |
 | 4 | Nothing above | None: the run executes inline | `inline: true` with the altitude warning |
 
@@ -43,7 +43,7 @@ nor `start_session`, and its tool list has no `REPL`, so it probes tier 3 or 4, 
 ## Tier 1: desktop session
 
 `start_session` takes `model`, `effort` and `permission_mode`. For tiers 1, 2b and 3, model and effort
-default to the dispatch policy's `coordinator` class (see `task-orchestrator:model-effort`); a given
+default to the dispatch policy's `orchestrator` class, with the project dispatch overlay applied (see `task-orchestrator:model-effort`); a given
 value overrides each. Set the output style after the
 session starts, with `set_session_output_style`.
 
@@ -95,7 +95,7 @@ results reach the orchestrator, not the director. When both 2 and 2b are availab
 Method A run and 2b when Method B suits: the plan exits 3 on `--method A` because `maxActiveSeats` is
 below the schema-seat count, or the director wants no `Workflow` call in its context.
 
-The director makes the one `Agent` call `launchProfile('2b', {scope})` returns (model and effort from the `coordinator` class,
+The director makes the one `Agent` call `launchProfile('2b', {scope})` returns (model and effort from the `orchestrator` class,
 `subagent_type` `task-orchestrator:orchestrator`, description `coordinator:<target-short>`, prompt the line `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`). The SubagentStart hook gives that agent type its `ORCHESTRATOR RULES` line and the run helper's path, and the agent body holds the rest. There is no `launched` hand-off:
 the orchestrator records `launched` itself, on its first dispatch round. The Code Mode `Agent` call is always
 background and takes no `run_in_background`.

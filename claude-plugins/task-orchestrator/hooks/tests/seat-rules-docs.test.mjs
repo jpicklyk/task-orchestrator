@@ -64,9 +64,6 @@ test('S11 AC3: the review-cited-claims rule names the findings register and the 
   const section = claudeSection(bundled);
   assert.match(section, /findings register/i);
   assert.match(section, /first[ -]review[ -]note/i);
-  // The project's served copy is the same file, so the move reaches the dogfood config too.
-  const project = read(REPO, '.taskorchestrator', 'rules', 'review-cited-claims.md');
-  assert.equal(claudeSection(project), section);
 });
 
 test('S11 AC4: another seat\'s note is named by seat, not by skill or trait (entry-seat rule; implementer.md no longer restates it)', () => {

@@ -1,0 +1,48 @@
+# Which layer a process change belongs to
+
+A process change goes to exactly one layer, and each layer has one owner file. Try the layers in this order and stop at the first whose question is answered yes; the owner is the file to read before editing.
+
+## 1. Schema
+
+Question: does it change which types, phases, notes or seats exist, their order, what a note must record (its `guidance`), or what is bound to which seat or note?
+Goes in: `.taskorchestrator/config.yaml`, through this skill's CREATE or EDIT.
+Owner: [config-format.md](config-format.md) "YAML Structure", "Seats (Trait & Schema Dimension)", "`guidance` vs `skill` - when to use which".
+
+## 2. Project rule
+
+Question: is it a short must-do on how a seat, or the orchestrator, conducts itself for every item that uses it?
+Goes in: `.taskorchestrator/rules/<key>.md`, listed on the seat's `rules`, or in the `orchestrator:` block of the config root or of a trait.
+Owner: [config-format.md](config-format.md) "Rule text", "Orchestrator Binding (`orchestrator:`)".
+
+## 3. Client file
+
+Question: is it a local path, a toolchain command or a client choice the server never needs, such as the verify commands of a run?
+Goes in: `.taskorchestrator/run-profile.json`, read from the checkout.
+Owner: [snapshot.md](../../run-wave/references/snapshot.md) "`validateSnapshot` errors this shape introduces".
+A model or effort is not a `run-profile.json` field: the profile never supplies one and ignores a `defaultModels` key. What an item's seat needs above its class is a trait's `dispatch.<phase>` (agent, model, effort) or `dispatch.<phase>.seats.<seat>`, layer 1; the seat form wins over the phase form, and either wins over the class. The model and effort of a whole class of work are values of the plugin's `dispatch-policy.json`, which the project dispatch overlay `.taskorchestrator/dispatch-policy.json` (a client file, layer 3) replaces per class: [config-format.md](config-format.md#dispatch-overlay). Owner: [config-format.md](config-format.md) "Per-seat dispatch overrides (`dispatch.<phase>.seats.<seat>`)" and [model-effort/SKILL.md](../../model-effort/SKILL.md) "Changing the policy".
+
+## 4. Bound skill
+
+Question: is it how to do a seat's work well (method, criteria) in this project?
+Goes in: a skill the project owns, named on the seat's `skills` or on a note's `skill`.
+Owner: [config-format.md](config-format.md) "Seat-entry fields (`seats[]`, schema-level or trait-level)" (the `skills` row), "`skill` - exact-name rule".
+
+## 5. Seat default
+
+Question: is it a shipped default, a skill or a rule a seat gets by its name, that this project keeps, drops or extends for one seat?
+Goes in: that seat's `skills` or `rules`. A plain list replaces the defaults, `[]` declares none, `{add: [...]}` keeps them and appends. Never an edit of the plugin's tables.
+Owner: [config-format.md](config-format.md) "Seat-entry fields (`seats[]`, schema-level or trait-level)" (the `rules` and `skills` rows); the tables are `hooks/lib/seat-rules.json` and `hooks/lib/seat-skill-defaults.json` in the plugin root; [audit-workflow.md](audit-workflow.md) "Stage 2 - Pointer (skill names)" shows where each binding comes from.
+
+## 6. Protocol rule
+
+Question: does the tool's own machinery break without it?
+Not a project's to add or remove: no schema or declared list removes one. A project may replace its text by serving its own copy under the same key, and that copy then stops receiving plugin updates. Conduct to add goes to layer 2.
+Owner: [config-format.md](config-format.md) "Seat-entry fields (`seats[]`, schema-level or trait-level)" (the `rules` row); [audit-workflow.md](audit-workflow.md) "Stage 2 - Pointer (skill names)" flags a project copy of a protocol rule.
+
+## 7. Plugin mechanics
+
+Question: is it how Task Orchestrator itself works: tools, phases, gates, runs, hooks, scripts, mechanics skills?
+Not configurable from a project; a change here is a plugin change. Engineering skills are not here: they are layers 4 and 5.
+Owner: [README.md](../../../hooks/README.md) "Plugin hooks".
+
+The why of the order is decision 0018, which resolves in a source checkout: [0018-content-placement.md](../../../../../design/decisions/0018-content-placement.md).

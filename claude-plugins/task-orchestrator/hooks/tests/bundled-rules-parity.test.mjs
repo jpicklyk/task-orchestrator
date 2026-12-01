@@ -1,11 +1,13 @@
-// S14/S15 (19bbe0b7 test-plan): the plugin's bundled rules mirror this repo's rules and carry a
-// hash manifest whose last entry is the current hash. Oracle: task-scope TS2 and TS5.
+// S14/S15 (19bbe0b7 test-plan): the plugin's bundled-rules/ directory is the sole source of the
+// bundled rules and carries a hash manifest whose last entry is the current hash. Oracle: task-scope
+// TS2 and TS5.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { normalizeForFingerprint } from '../config-sync.mjs';
@@ -21,6 +23,11 @@ const KEYS = [
   'review-cited-claims',
   'planning-sweeps',
   'orchestration-discipline',
+  'declarations-extractor',
+  'protocol.commit',
+  'commit-message',
+  'feature-closure',
+  'seat-conduct',
 ];
 const BUNDLED_DIR = fileURLToPath(new URL('../../bundled-rules/', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -40,12 +47,6 @@ test('bundled-rules holds exactly the rule files named in KEYS and the manifest 
 });
 
 for (const key of KEYS) {
-  test(`bundled ${key}: body equals the repo rule after normalization`, () => {
-    const bundled = normalizeForFingerprint(readFileSync(join(BUNDLED_DIR, `${key}.md`)));
-    const repo = normalizeForFingerprint(readFileSync(join(REPO_RULES_DIR, `${key}.md`)));
-    assert.deepEqual(bundled, repo);
-  });
-
   test(`manifest ${key}: non-empty, duplicate-free lowercase sha256 hexes, current hash last`, () => {
     const hashes = manifest[key];
     assert.ok(Array.isArray(hashes) && hashes.length > 0);
@@ -116,4 +117,121 @@ test('75f0e354 S17: manifest.json is append-only across released history (commit
       );
     }
   }
+});
+
+// ---- 75147ad1 (P12 G): no workspace copy of a bundled key, unless intended ----
+//
+// A workspace rule file named after a bundled key wins the key (planBundledSync: exact Set.has on the
+// key), so the project would stop receiving the bundled rule. Oracle for "would override": listRuleFiles
+// (direct *.md files only, case-sensitive suffix, key = name minus .md, no recursion, [] when the
+// directory is absent) and planBundledSync's case-sensitive key match.
+
+// Later items append the project keys that deliberately replace a bundled rule.
+const INTENDED_OVERRIDES = ['declarations-extractor'];
+
+function unintendedOverrides(rulesDir, bundledKeys, allowList) {
+  let entries;
+  try {
+    entries = readdirSync(rulesDir, { withFileTypes: true });
+  } catch (err) {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  }
+  const bundled = new Set(bundledKeys);
+  const allowed = new Set(allowList);
+  const keys = entries
+    .filter((e) => e.isFile() && e.name.endsWith('.md'))
+    .map((e) => e.name.slice(0, -3))
+    .filter((k) => bundled.has(k) && !allowed.has(k));
+  return [...new Set(keys)].sort();
+}
+
+function staleOverrides(allowList, bundledKeys) {
+  const bundled = new Set(bundledKeys);
+  return [...new Set(allowList)].filter((k) => !bundled.has(k)).sort();
+}
+
+function withTempRules(files, fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'bundled-parity-'));
+  try {
+    for (const rel of files) {
+      const target = join(dir, ...rel.split('/'));
+      if (rel.endsWith('/')) {
+        mkdirSync(target, { recursive: true });
+      } else {
+        mkdirSync(join(target, '..'), { recursive: true });
+        writeFileSync(target, 'placeholder rule body');
+      }
+    }
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('75147ad1 S1: .taskorchestrator/rules holds no file for a bundled key beyond the intended overrides', () => {
+  assert.deepEqual(unintendedOverrides(REPO_RULES_DIR, KEYS, INTENDED_OVERRIDES), []);
+  // Without the allow-list the project's full override of the generic extractor rule is reported.
+  assert.deepEqual(unintendedOverrides(REPO_RULES_DIR, KEYS, []), ['declarations-extractor']);
+  assert.deepEqual(INTENDED_OVERRIDES, ['declarations-extractor']);
+});
+
+test('75147ad1 S2: a file named after a bundled key, not allow-listed, is reported; a project-only key is not', () => {
+  withTempRules(['commit-discipline.md', 'live-checks.md'], (dir) => {
+    assert.deepEqual(unintendedOverrides(dir, KEYS, []), ['commit-discipline']);
+  });
+});
+
+test('75147ad1 S3: an allow-listed bundled key passes', () => {
+  withTempRules(['commit-discipline.md', 'live-checks.md'], (dir) => {
+    assert.deepEqual(unintendedOverrides(dir, KEYS, ['commit-discipline']), []);
+  });
+});
+
+test('75147ad1 S4: a directory holding only project keys has no override', () => {
+  withTempRules(['live-checks.md', 'red-first.md'], (dir) => {
+    assert.deepEqual(unintendedOverrides(dir, KEYS, []), []);
+  });
+});
+
+test('75147ad1 S5: an empty directory and an absent directory both report no override and do not throw', () => {
+  withTempRules([], (dir) => {
+    assert.deepEqual(unintendedOverrides(dir, KEYS, []), []);
+    assert.deepEqual(unintendedOverrides(join(dir, 'does-not-exist'), KEYS, []), []);
+  });
+});
+
+test('75147ad1 S6: an allow-list entry for a non-bundled key is stale; the real allow-list has none', () => {
+  assert.deepEqual(staleOverrides(['not-a-bundled-key', 'commit-discipline'], KEYS), ['not-a-bundled-key']);
+  assert.deepEqual(staleOverrides(INTENDED_OVERRIDES, KEYS), []);
+});
+
+test('75147ad1 S7: names that cannot override a bundled key are not reported (case, extension, directory, nesting)', () => {
+  withTempRules(
+    [
+      'Protocol.Entry-Seat.md',
+      'review-scoping.MD',
+      'closure-notes.md.bak',
+      'planning-sweeps.md/',
+      'sub/commit-discipline.md',
+      'commit-discipline .md',
+    ],
+    (dir) => {
+      assert.deepEqual(unintendedOverrides(dir, KEYS, []), []);
+    },
+  );
+});
+
+test('75147ad1 probes: duplicate allow-list entries, order independence, replay', () => {
+  withTempRules(['review-scoping.md', 'closure-notes.md', 'commit-discipline.md'], (dir) => {
+    const first = unintendedOverrides(dir, KEYS, []);
+    assert.deepEqual(first, ['closure-notes', 'commit-discipline', 'review-scoping']);
+    assert.deepEqual(unintendedOverrides(dir, KEYS, []), first);
+    assert.deepEqual(unintendedOverrides(dir, KEYS, ['closure-notes', 'closure-notes']), ['commit-discipline', 'review-scoping']);
+    assert.deepEqual(
+      unintendedOverrides(dir, [...KEYS].reverse(), ['review-scoping', 'commit-discipline']),
+      ['closure-notes'],
+    );
+  });
+  assert.deepEqual(staleOverrides(['x', 'x'], KEYS), ['x']);
 });

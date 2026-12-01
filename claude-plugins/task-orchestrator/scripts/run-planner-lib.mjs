@@ -1,9 +1,13 @@
-// run-planner-lib.mjs — pure planner core for the run-wave front door.
+// run-planner-lib.mjs — planner core for the run-wave front door.
 //
-// No wall-clock reads, no non-deterministic randomness, no filesystem or process access, and
-// no CommonJS-style module loading of Node builtins. The one read is the plugin's own
-// dispatch-policy.json, through lib/dispatch-policy.mjs (static, cached, deterministic).
-// Every function is a pure function of its arguments — the CLI (run-planner.mjs) supplies
+// No wall-clock reads, no non-deterministic randomness, no process access of its own, and no CommonJS-style module
+// loading of Node builtins. Its only file reads are default lookups: the plugin's bundled data files
+// (dispatch-policy.json and hooks/lib/seat-skill-defaults.json and seat-rules.json, through lib/dispatch-overlay.mjs,
+// seat-skills.mjs and seat-rules.mjs, and workflows/implement-wave.js, through lib/wave-core.mjs) and the project
+// dispatch overlay (.taskorchestrator/dispatch-policy.json, through lib/dispatch-overlay.mjs, located from the process
+// cwd and env). A caller may replace each by passing its own, except planOrchestratorLine's read of seat-rules.json,
+// which takes no parameter.
+// Every other function is a pure function of its arguments — the CLI (run-planner.mjs) supplies
 // the clock (`--now`), reads files, and writes stdout/stderr. This module never branches on
 // an item-type string; it only reads declared seats, dispatch tables and note schemas from
 // the snapshot it is given.
@@ -11,7 +15,7 @@
 // Contract: run-wave/snapshot-v1 in, implement-wave/args-v1 + run-wave/plan-doc-v1 out.
 
 import { isOrchestratorServerKey } from '../hooks/registration.mjs';
-import { forClass } from './lib/dispatch-policy.mjs';
+import { projectForClass } from './lib/dispatch-overlay.mjs';
 import { SEAT_SKILLS_FEATURE, seatSkillsFor, loadSeatSkillDefaults } from '../hooks/lib/seat-skills.mjs';
 import {
   loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, seatDefaultsRoleFor, bindingListEntries, BINDING_LIST_ADD_FEATURE
@@ -753,10 +757,10 @@ export function policyClassFor(seat, phase) {
  * resolveDispatch(schema, seat, phase, {enters, implicitOwner}, policyFor?) -> {agent|null, model, effort}
  * Field-wise precedence: dispatchBySeat[phase][seat] -> dispatch[phase] (entry/implicit only)
  * -> the policy class for the seat (policyClassFor). policyFor(className) -> {model, effort}
- * defaults to dispatch-policy.mjs forClass. An explicit null agent is kept; model and effort are
+ * defaults to dispatch-overlay.mjs projectForClass. An explicit null agent is kept; model and effort are
  * always set (an explicit null in a trait still falls back to the class).
  */
-export function resolveDispatch(schema, seat, phase, entryInfo = {}, policyFor = forClass) {
+export function resolveDispatch(schema, seat, phase, entryInfo = {}, policyFor = projectForClass) {
   const { enters, implicitOwner } = entryInfo;
   const bySeat = (schema && schema.dispatchBySeat && schema.dispatchBySeat[phase] && schema.dispatchBySeat[phase][seat]) || {};
   const eligibleForPhase = !!(enters || implicitOwner);
@@ -808,7 +812,7 @@ function deriveRulesSkills(ownedKeys, allNotes, servedKeys) {
  * A stage's rules come from the seat rule table (hooks/lib/seat-rules.mjs seatRulesFor): the note-derived rules, then
  * the seat's declared `rules` list or, when it declares none, its role's defaults, filtered by the served keys. A
  * declared key that is not served, and another role's protocol key, are reported as degradations; an unserved
- * default is dropped silently. The role's protocol and plugin-chosen keys are added at prompt time (promptKeysFor).
+ * default is dropped silently. The role's protocol key is added at prompt time (promptKeysFor); the commit protocol of a writing seat is resolved here (seatRulesFor writes).
  */
 
 /**
@@ -932,6 +936,10 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
       output: 'implementer-v1'
     };
     if (seatsServed) stage.protocol = seatProtocolFor(seatRules, { enters: true, writes: true });
+    // No schema: the implementer row resolves as on a hand dispatch (protocol rules, then the row defaults).
+    const freeRules = seatRulesFor(seatRules, { role: 'implementer', seat: 'implementer', enters: true, writes: true, served: servedKeys, protocol: stage.protocol });
+    stage.rules = freeRules.rules;
+    degradations.push(...freeRules.degradations);
     const freeSkills = seatSkillsFor(undefined, 'implementer', skillOpts);
     if (freeSkills.length) stage.seatSkills = freeSkills;
     warnings.push('/manage-schemas suggestion');
@@ -1050,7 +1058,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
         degradations.push(noDefaultsAdvisory(s.name, schema));
       }
       const stageRules = seatRulesFor(seatRules, {
-        role, seat: s.name, enters, declared: s.rules, addSupported: skillOpts.addSupported, noteRules: rulesSkills.rules, served: servedKeys, protocol
+        role, seat: s.name, enters, writes, declared: s.rules, addSupported: skillOpts.addSupported, noteRules: rulesSkills.rules, served: servedKeys, protocol
       });
       degradations.push(...stageRules.degradations);
       const dispatch = resolveDispatch(schema, s.name, s.phase, { enters, implicitOwner: false });
@@ -1121,7 +1129,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
     // The implicit implementer takes its role's defaults, like a declared one that lists no rules.
     const implementerProtocol = seatsServed ? seatProtocolFor(seatRules, { enters: true, writes: true }) : undefined;
     const implementerRules = seatRulesFor(seatRules, {
-      role: 'implementer', seat: 'implementer', enters: true, noteRules: rulesSkillsW.rules, served: servedKeys, protocol: implementerProtocol
+      role: 'implementer', seat: 'implementer', enters: true, writes: true, noteRules: rulesSkillsW.rules, served: servedKeys, protocol: implementerProtocol
     });
     degradations.push(...implementerRules.degradations);
     const implementerStage = {

@@ -34,36 +34,36 @@ const FIXTURES = join(HERE, 'fixtures', 'run-planner')
 const NOW = '2026-09-28T12:00:00Z'
 
 const P = ['protocol.in-phase-seat', 'planning-sweeps', 'review-cited-claims']
-const I = ['protocol.entry-seat', 'commit-discipline', 'closure-notes']
+const I = ['protocol.entry-seat', 'protocol.commit', 'closure-notes', 'commit-message']
 const V = ['protocol.read-only-agent', 'review-scoping', 'review-cited-claims']
 
 const served = (...keys) => keys.map((key) => ({ key, rulesVersion: '1' }))
-const ALL = ['commit-discipline', 'planning-sweeps', 'review-cited-claims', 'closure-notes', 'review-scoping', 'declarations-extractor', 'x-rule', 'y-rule']
+const ALL = ['protocol.commit', 'commit-message', 'commit-discipline', 'planning-sweeps', 'review-cited-claims', 'closure-notes', 'review-scoping', 'declarations-extractor', 'x-rule', 'y-rule']
 const SERVED = served(...ALL)
 const TABLE = loadSeatRules()
 
 // ---- the table (D1) -----------------------------------------------------------------------------------------------
 
-test('D1: the table holds the rows of the frozen design: protocol key, plugin-chosen keys and defaults per role', () => {
-  const row = (protocol, pluginChosen, defaults) => ({ protocol, pluginChosen, defaults })
+test('D1: the table holds the rows of the frozen design: protocol key and defaults per role, and the commit capability', () => {
+  const row = (protocol, defaults) => ({ protocol, defaults })
   assert.deepEqual(TABLE, {
     capabilities: {
       entry: 'protocol.entry-seat',
       inPhase: 'protocol.in-phase-seat',
       readOnly: 'protocol.read-only-agent',
-      writerChosen: ['commit-discipline'],
+      commit: 'protocol.commit',
       seatRows: ['planner', 'implementer', 'test-author', 'reviewer', 'declarations-extractor'],
     },
     roles: {
-      planner: row('protocol.in-phase-seat', [], ['planning-sweeps', 'review-cited-claims']),
-      implementer: row('protocol.entry-seat', ['commit-discipline'], ['closure-notes']),
-      'test-author': row('protocol.in-phase-seat', ['commit-discipline'], []),
-      reviewer: row('protocol.read-only-agent', [], ['review-scoping', 'review-cited-claims']),
-      'declarations-extractor': row('protocol.read-only-agent', [], ['declarations-extractor']),
-      'work-seat': row('protocol.in-phase-seat', ['commit-discipline'], []),
-      'queue-seat': row('protocol.in-phase-seat', [], []),
-      'read-only': row('protocol.read-only-agent', [], []),
-      orchestrator: row('protocol.orchestrator', [], ['orchestration-discipline', 'closure-notes']),
+      planner: row('protocol.in-phase-seat', ['planning-sweeps', 'review-cited-claims', 'seat-conduct']),
+      implementer: row('protocol.entry-seat', ['closure-notes', 'commit-message', 'seat-conduct']),
+      'test-author': row('protocol.in-phase-seat', ['commit-message', 'seat-conduct']),
+      reviewer: row('protocol.read-only-agent', ['review-scoping', 'review-cited-claims', 'seat-conduct']),
+      'declarations-extractor': row('protocol.read-only-agent', ['declarations-extractor', 'seat-conduct']),
+      'work-seat': row('protocol.in-phase-seat', ['commit-message', 'seat-conduct']),
+      'queue-seat': row('protocol.in-phase-seat', ['seat-conduct']),
+      'read-only': row('protocol.read-only-agent', ['seat-conduct']),
+      orchestrator: row('protocol.orchestrator', ['orchestration-discipline', 'closure-notes', 'feature-closure']),
     },
   })
   assert.equal(TABLE.capabilities.seatRows.includes('orchestrator'), false, 'D1: the orchestrator row is not a seat row')
@@ -94,9 +94,9 @@ test('D2 seatRoleOf: no writes and no notes is read-only; a work seat is impleme
 
 // ---- promptKeysFor (D2) -------------------------------------------------------------------------------------------
 
-test('D2 promptKeysFor: own protocol key, plugin-chosen keys, then the stage rules, once each', () => {
-  const impl = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: ['n'], rules: ['x-rule', 'commit-discipline'] }
-  assert.deepEqual(promptKeysFor(TABLE, impl), ['protocol.entry-seat', 'commit-discipline', 'x-rule'])
+test('D2 promptKeysFor: own protocol key, then the stage rules (protocol.commit among them for a writer), once each', () => {
+  const impl = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: ['n'], rules: ['protocol.commit', 'x-rule', 'protocol.commit'] }
+  assert.deepEqual(promptKeysFor(TABLE, impl), ['protocol.entry-seat', 'protocol.commit', 'x-rule'])
   const planner = { seat: 'planner', phase: 'queue', writes: false, notes: ['task-scope'], rules: [...P.slice(1)] }
   assert.deepEqual(promptKeysFor(TABLE, planner), P)
   const reviewer = { seat: 'reviewer', phase: 'review', writes: false, notes: ['review-checklist'], rules: [...V.slice(1)] }
@@ -104,13 +104,16 @@ test('D2 promptKeysFor: own protocol key, plugin-chosen keys, then the stage rul
 })
 
 test('D2 promptKeysFor probes: test author, orchestrator, extractor and the non-entering implementer', () => {
-  const author = { seat: 'test-author', phase: 'work', output: 'test-author-v1', writes: true, notes: ['test-manifest'], rules: [] }
-  assert.deepEqual(promptKeysFor(TABLE, author), ['protocol.in-phase-seat', 'commit-discipline'])
+  const author = { seat: 'test-author', phase: 'work', output: 'test-author-v1', writes: true, notes: ['test-manifest'], rules: ['protocol.commit', 'commit-message'] }
+  assert.deepEqual(promptKeysFor(TABLE, author), ['protocol.in-phase-seat', 'protocol.commit', 'commit-message'])
+  assert.deepEqual(promptKeysFor(TABLE, { ...author, rules: [] }), ['protocol.in-phase-seat'], 'a writer whose stage rules lack protocol.commit is not given it')
   assert.deepEqual(promptKeysFor(TABLE, { seat: 'orchestrator', phase: 'work', writes: true, notes: ['session-tracking'], rules: [] }), [])
   const extractor = { seat: 'declarations-extractor', phase: 'work', output: 'declarations-v1', writes: false, notes: [], rules: ['declarations-extractor'] }
   assert.deepEqual(promptKeysFor(TABLE, extractor), ['protocol.read-only-agent', 'declarations-extractor'])
-  const fix = { seat: 'implementer-a1', phase: 'work', enters: false, writes: true, notes: ['implementation-notes'], rules: ['closure-notes'] }
-  assert.deepEqual(promptKeysFor(TABLE, fix), ['protocol.in-phase-seat', 'commit-discipline', 'closure-notes'])
+  const fix = { seat: 'implementer-a1', phase: 'work', enters: false, writes: true, notes: ['implementation-notes'], rules: ['protocol.commit', 'closure-notes'] }
+  assert.deepEqual(promptKeysFor(TABLE, fix), ['protocol.in-phase-seat', 'protocol.commit', 'closure-notes'])
+  const nonWriter = { seat: 'planner', phase: 'queue', writes: false, notes: ['task-scope'], rules: ['protocol.commit', 'x-rule'] }
+  assert.deepEqual(promptKeysFor(TABLE, nonWriter), ['protocol.in-phase-seat', 'x-rule'], 'protocol.commit is left out of a non-writer')
 })
 
 test('D2 promptKeysFor (R4): a stage rule that is a protocol key of another role is left out of the Keys; the own one stays once', () => {
@@ -131,10 +134,10 @@ test('S5 (R4, D2): planner rules [protocol.entry-seat, x-rule] -> [x-rule] and t
 
 test('S6 (R4, D2): a note skill that is a protocol key of another role is dropped with one degradation each', () => {
   const impl = call({ role: 'implementer', seat: 'implementer', enters: true, noteRules: ['protocol.read-only-agent', 'x-rule'] })
-  assert.deepEqual(impl.rules, ['x-rule', 'closure-notes'], 'note rules first, then the defaults')
+  assert.deepEqual(impl.rules, ['x-rule', 'closure-notes', 'commit-message', 'seat-conduct'], 'note rules first, then the defaults')
   assert.deepEqual(impl.degradations, ['seat rule protocol.read-only-agent dropped: protocol rule of another role (implementer)'])
   const rev = call({ role: 'reviewer', seat: 'reviewer', noteRules: ['protocol.in-phase-seat'] })
-  assert.deepEqual(rev.rules, ['review-scoping', 'review-cited-claims'])
+  assert.deepEqual(rev.rules, ['review-scoping', 'review-cited-claims', 'seat-conduct'])
   assert.deepEqual(rev.degradations, ['seat rule protocol.in-phase-seat dropped: protocol rule of another role (reviewer)'])
 })
 
@@ -172,8 +175,8 @@ test('probe: implementer-a1 (not entering) declaring protocol.entry-seat has it 
 })
 
 test('probe: declared absent, null and [] are three states for defaults; absent and null give the defaults, [] gives none', () => {
-  assert.deepEqual(call({ declared: undefined }).rules, ['planning-sweeps', 'review-cited-claims'])
-  assert.deepEqual(call({ declared: null }).rules, ['planning-sweeps', 'review-cited-claims'])
+  assert.deepEqual(call({ declared: undefined }).rules, ['planning-sweeps', 'review-cited-claims', 'seat-conduct'])
+  assert.deepEqual(call({ declared: null }).rules, ['planning-sweeps', 'review-cited-claims', 'seat-conduct'])
   assert.deepEqual(call({ declared: [] }).rules, [])
 })
 
@@ -247,7 +250,7 @@ test('S2 (R5): a seatless schema gives the implicit planner P and the implicit i
   const impl = dispatchKeys(seatlessSchema(), 'implementer')
   assert.deepEqual(impl.workflow, I)
   assert.deepEqual(impl.exec, I)
-  assert.deepEqual(impl.stage.rules, ['closure-notes'], 'carry-in-7d6144e9: the seatless implementer stage is told to fetch closure-notes')
+  assert.deepEqual(impl.stage.rules, ['protocol.commit', 'closure-notes', 'commit-message'], 'carry-in-7d6144e9: the seatless implementer stage is told to fetch closure-notes, after protocol.commit')
 })
 
 test('S5 (R4, D5): a planner declaring [protocol.entry-seat, x-rule] has the stage rules [x-rule], one degradation, and no entry-seat in either Keys', () => {
@@ -274,13 +277,13 @@ test('S6 (R4, D5): a served protocol key named as a note skill on a note of anot
   assert.deepEqual(out.exec, I)
 })
 
-test('S9 (R5, D6): a declared implementer list replaces the default on both prompts; a schema that is not found yields no closure-notes', () => {
+test('S9 (R5, D6): a declared implementer list replaces the default on both prompts; a schema that is not found yields the implementer defaults, closure-notes included', () => {
   const declared = seatSchema({ seats: [{ name: 'planner', phase: 'queue' }, { name: 'implementer', phase: 'work', enters: true, rules: ['x-rule'] }] })
   const out = dispatchKeys(declared, 'implementer')
-  assert.deepEqual(out.workflow, ['protocol.entry-seat', 'commit-discipline', 'x-rule'])
-  assert.deepEqual(out.exec, ['protocol.entry-seat', 'commit-discipline', 'x-rule'])
+  assert.deepEqual(out.workflow, ['protocol.entry-seat', 'protocol.commit', 'x-rule'])
+  assert.deepEqual(out.exec, ['protocol.entry-seat', 'protocol.commit', 'x-rule'])
   const missing = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: SERVED, noteOwners: [] })
-  for (const stage of missing.stages) assert.equal((stage.rules ?? []).includes('closure-notes'), false, stage.seat)
+  for (const stage of missing.stages) assert.equal((stage.rules ?? []).includes('closure-notes'), true, stage.seat)
 })
 
 test('probe: an extractor stage gets its accuracy rule when served and the run records the gap when not (protocol.read-only-agent first)', () => {
@@ -378,7 +381,7 @@ test('S6 (R4, D5): a review note whose skill is the in-phase protocol key is dro
 
 // ---- S14 (AC1): no path states its own list -----------------------------------------------------------------------
 
-const IN_PLAY = [...new Set(Object.values(TABLE.roles).flatMap((r) => [r.protocol, ...r.pluginChosen, ...r.defaults]))]
+const IN_PLAY = [...new Set([...Object.values(TABLE.roles).flatMap((r) => [r.protocol, ...r.defaults]), TABLE.capabilities.commit])]
 const REGION_BEGIN = '// @generated:seat-rules-begin'
 const REGION_END = '// @generated:seat-rules-end'
 
@@ -417,4 +420,20 @@ test('S14 control: the literal scan finds a key that is present (so an empty res
   assert.equal(literalsEqualTo("const k = 'commit-discipline'", 'commit-discipline').length, 1)
   assert.equal(literalsEqualTo('const k = "commit-discipline"', 'commit-discipline').length, 1)
   assert.equal(literalsEqualTo('const k = commit-discipline-x', 'commit-discipline').length, 0)
+})
+
+// P12-B1: a schema-free run stage resolves what a hand dispatch of the implementer seat resolves (owner ruling reverses D6).
+test('P12-B1: a schema-free (not-found) stage gets protocol.commit then the implementer row defaults, filtered by the served set', () => {
+  const defaults = TABLE.roles.implementer.defaults
+  assert.ok(defaults.includes('seat-conduct'), 'fixture: the implementer row carries seat-conduct')
+  const expectedAll = [TABLE.capabilities.commit, ...defaults]
+  const allServed = served(TABLE.roles.implementer.protocol, ...expectedAll)
+  const full = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: allServed, noteOwners: [], features: ['seats', 'dispatchBySeat', 'rules', 'seatWrites', 'orchestratorNotes'] })
+  assert.equal(full.stages.length, 1)
+  assert.deepEqual(full.stages[0].rules, expectedAll)
+  assert.equal(full.stages[0].protocol, TABLE.roles.implementer.protocol)
+
+  const lacking = served(TABLE.roles.implementer.protocol, ...expectedAll.filter((k) => k !== 'seat-conduct'))
+  const withSet = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: lacking, noteOwners: [] })
+  assert.deepEqual(withSet.stages[0].rules, expectedAll.filter((k) => k !== 'seat-conduct'))
 })

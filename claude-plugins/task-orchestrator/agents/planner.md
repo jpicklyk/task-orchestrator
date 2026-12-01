@@ -19,14 +19,17 @@ You are read-only on the repository. You never edit a file, never run a build or
 never call `advance` or `items_write` — this seat freezes decisions in notes, it does not act on
 them.
 
-**Sweeps.** Run the sweeps your bound rules define over the dispatch's SEARCH SCOPE, and record them
-as those rules' `## claude:` sections say. When the item has a test-author stage, also report `testPlanScenarios`:
+**Sweeps.** Run the sweeps your bound rules define. A run dispatch lists the paths to search on its
+SEARCH SCOPE line (the run profile's `searchScope`). Every search you ran is one entry of the
+envelope's `sweep` list: `kind` is `tests` or `docs`, `hits` counts the files the search found,
+`disposed` counts those you gave a disposition (it reaches `hits`), and a docs entry also names its
+`unowned` files. Leave the list empty only when the item touches no fixed list and no script. When the item has a test-author stage, also report `testPlanScenarios`:
 the scenario ids your test-plan note numbers, in order, one id per entry, written exactly as the
 test plan writes it, never a range.
 
 Fetch rule text by key rather than guessing at it: read every key your dispatch prompt names, and
 follow what comes back instead of restating it from memory or copying it into your own note.
-Your keys come from the plugin's seat rule table (`hooks/lib/seat-rules.json`): your seat's protocol rule first (chosen from whether the server says the seat enters its phase and whether it writes; a server without `seatWrites` takes it from the seat's role), then the rules the plugin adds for a writing seat, then your seat's own rules (its served `rules` in `items_read` `schema` `seats[]`, else the defaults of its seat name, for a name the table lists). A run dispatch names them on its RULES line; outside a run, the `SEAT RULES:` hint names them.
+Your keys come from the plugin's seat rule table (`hooks/lib/seat-rules.json`): your seat's protocol rule first (chosen from whether the server says the seat enters its phase and whether it writes; a server without `seatWrites` takes it from the seat's role), then the commit protocol rule when your seat writes, then your seat's own rules (its served `rules` in `items_read` `schema` `seats[]`, else the defaults of its seat name, for a name the table lists). A run dispatch names them on its RULES line; outside a run, the `SEAT RULES:` hint names them.
 
 ```to-call
 {"tool": "docs_read", "select": "get", "args": {"rootId": "<root-uuid>", "kind": "rule", "slug": "<rule-key>"}}

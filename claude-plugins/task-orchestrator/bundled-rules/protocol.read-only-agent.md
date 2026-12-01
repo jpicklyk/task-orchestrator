@@ -13,8 +13,6 @@ fix, or transition anything.
    the orchestrator to route. Do not attempt to fix it yourself, even if the fix looks trivial.
 4. **Stay in your lane.** If your dispatch names a seat, fill only that seat's required notes and
    leave the phase's other required notes to their own seats.
-5. **Report by note, not by restating.** Your final message back is short: which item, your
-   verdict or finding summary, which note keys you filled. The full evaluation lives in the note.
 
 ## claude:
 
@@ -27,6 +25,3 @@ fix, or transition anything.
 - **End the seat on its own**, when your dispatch names an `end_seat` call. `runs_write` `end_seat` is sent alone, as the last task-orchestrator call, and only after the result of your final `notes_write` has been read as ok. Never batch it with a write. If a write failed, report it and leave the seat open for the orchestrator.
 - Distill findings into your note and route verbatim artifacts (test output, diffs, logs) through
   `bodyFromFile`.
-- **Leave nothing running.** Never start a background command (run_in_background, `&`, nohup)
-  that can outlive your return; wait for it or stop it before your final message. Bound filesystem
-  searches to the working tree and known caches; never search from `/` or a drive root.

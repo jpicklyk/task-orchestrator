@@ -7,7 +7,7 @@
 // the c1-dispatch-contract.md Appendix A frozen signatures (a planning artifact, not
 // implementation source — self-resolved per test-author skill §8's non-src/main carve-out, see
 // the arbitration notes inline), phase-c-workflows.md §1, .taskorchestrator/config.yaml, and
-// .taskorchestrator/rules/{review-scoping,protocol.read-only-agent}.md.
+// bundled-rules/{review-scoping,protocol.read-only-agent}.md.
 //
 // Scenario ids (S1-S14 + probes + T-*) match the item's `test-plan` note and c1-dispatch-contract
 // Appendix A's RED-PROOF list.
@@ -44,7 +44,7 @@ const SCRIPT_PATH = join(PLUGIN, 'workflows', 'review-wave.js')
 // still reached only through loadCoreNamed's public export surface, per the coordinator's ask,
 // never opened directly.
 const IMPLEMENT_SCRIPT_PATH = join(PLUGIN, 'workflows', 'implement-wave.js')
-const RULES_DIR = join(REPO, '.taskorchestrator', 'rules')
+const RULES_DIR = [join(REPO, '.taskorchestrator', 'rules'), join(PLUGIN, 'bundled-rules')]
 
 // ── Core, loaded once by name (Appendix A "Core names for loadCoreNamed") ──
 const CORE_NAMES = [
@@ -198,7 +198,7 @@ test('T-schema: constants match the declared literals verbatim', () => {
   assert.deepEqual(VERDICTS, ['pass', 'pass-with-observations', 'fail-blocking'])
   assert.deepEqual(INDEPENDENCE_MODES, ['independent', 'independent-degraded', 'not-independent', 'n/a'])
   assert.equal(SEAT_RULES.roles.reviewer.protocol, 'protocol.read-only-agent')
-  assert.deepEqual(SEAT_RULES.roles.reviewer.defaults, ['review-scoping', 'review-cited-claims'])
+  assert.deepEqual(SEAT_RULES.roles.reviewer.defaults, ['review-scoping', 'review-cited-claims', 'seat-conduct'])
   assert.deepEqual(REQUIRED_FEATURES, ['seats', 'dispatchBySeat', 'rules'])
 })
 
@@ -815,7 +815,7 @@ test('S8 (4.0): a testAuthorActors entry spelled like a lane id no longer refuse
 // S9 — RW5: lane prompt content (diff command, keys=, READ-ONLY, protocol key, actor id,
 // no <sha>..<sha> content diff, no advance_item/manage_items).
 // Direct lanePrompt() calls pass outs={}; no lane carries `after` (preflight refuses it).
-// Oracle: test-plan S9; .taskorchestrator/rules/review-scoping.md:24-27; P §1.4; F7, F8.
+// Oracle: test-plan S9; bundled-rules/review-scoping.md:24-27; P §1.4; F7, F8.
 // =============================================================================
 
 function promptFor(mutateRaw, stageIndex = 0) {

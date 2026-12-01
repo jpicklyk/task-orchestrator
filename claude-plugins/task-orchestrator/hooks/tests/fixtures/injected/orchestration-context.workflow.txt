@@ -16,7 +16,7 @@ An item's `type` selects its schema in `.taskorchestrator/config.yaml`: per-root
 4. **Include the item UUID in every delegation** - subagents start fresh with no ambient context. Always pass `model` and `effort` explicitly on every Agent dispatch - the shipped agents use `model: inherit` and carry no `effort`, so omitting them silently runs the phase owner on your own model at the model's default effort (a guard denies the dispatch otherwise). Values: the item's dispatch profile, else the work's class in `task-orchestrator:model-effort`.
 5. **Know current state** - query MCP (`items_read`) before deciding.
 6. **Communicate concisely** - status first, action second.
-7. **Close a multi-child feature through one feature-level review** - a parent with a review phase is reviewed once, in `review`, after every child is terminal; findings are disposed per the `orchestrator-confirmation` guidance, and after fixes the original reviewer re-checks the fix diff (a fresh reviewer seat only when it cannot be resumed), per the rule `orchestration-discipline`. A parent in `review` never cascades to terminal: complete it explicitly once the review passes.
+7. **Feature closure** - close a parent that has a review phase by the rule `feature-closure`.
 
 ## Core Calls
 

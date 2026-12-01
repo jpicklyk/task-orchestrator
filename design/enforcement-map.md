@@ -83,7 +83,7 @@ These bind nothing; each is either a hint for something enforced above, or condu
 | T4 | An answer never resumes the item, never while pending, and a seat never resumes it | Core hook | **move** to `protocol.orchestrator`; it is the hint for the server's refusal of a resume while the decision is pending |
 | T5 | Never rewrite a seat-owned note | Core hook | **move** to `protocol.orchestrator` |
 | T6 | Always pass `model` and `effort` on every Agent dispatch | Core hook (`MODEL_LINE`), `hooks/dispatch-hint.mjs` | keep, worded to H1's narrowed reach |
-| T7 | Feature closure: one feature-level review, every finding disposed | Core hook (`PRINCIPLE_FEATURE_CLOSURE`), run-wave post-run Step 7b | **move** to the conduct default `feature-closure` on the orchestrator binding |
+| T7 | Feature closure: one feature-level review, every finding disposed | Core hook (`PRINCIPLE_FEATURE_CLOSURE`), run-wave post-run Step 7b | **done** (P12): the conduct default `feature-closure` on the orchestrator defaults row; the hook principle and Step 7b point at it |
 | T8 | No emoji unless the user asks; status presentation | Core hook | **move** to the shared presentation reference that the rendering skills cite; an output style overrides it |
 | T9 | Schema steering: no tiers, no process the schema does not call for | Core hook | keep: it defines the `schema` steering mode |
 | T10 | "Do not retry or spin" | `hooks/subagent-start.mjs` | **move**: the protocol rules own it (H9) |

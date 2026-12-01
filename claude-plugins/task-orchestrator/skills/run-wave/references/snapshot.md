@@ -35,7 +35,7 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
   into `args.project.appendOnlyFiles`; see post-run.md) — the skill never fills those defaults in by hand before writing the
   snapshot.
   Stage `dispatch` model and effort never come from the profile: the seat's dispatch, then the
-  phase's, then its `dispatch-policy.json` class (see `task-orchestrator:model-effort`). A profile
+  phase's, then its class (`dispatch-policy.json` with the project dispatch overlay applied; see `task-orchestrator:model-effort`). A profile
   that still carries `defaultModels` gets one plan warning and the key is ignored.
 - `probe` — the verbatim JSON the `probe` subcommand prints (`pluginVersion`, `phase0Hooks`,
   `hookMarkers`, `workflowSizeGuideline`, `allow`, `serverCompat`, `mcpServerKey`, and whatever else

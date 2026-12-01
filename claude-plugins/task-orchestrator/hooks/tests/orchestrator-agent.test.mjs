@@ -25,7 +25,7 @@ const CONFIG = `project:\n  rootId: ${ROOT}\n  name: "Bound"\n`;
 
 // O2 written out: the bullet at SessionStart for a configured project with no REST API (no served set, no binding).
 const O2 =
-  `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: orchestration-discipline, closure-notes.` +
+  `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: orchestration-discipline, closure-notes, feature-closure.` +
   ' A not_found answer for a key: skip that key.' +
   " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): these keys are the plugin defaults.";
 

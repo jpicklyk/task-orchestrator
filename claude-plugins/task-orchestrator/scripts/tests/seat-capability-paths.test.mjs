@@ -28,7 +28,7 @@ const TABLE = loadSeatRules()
 const SERVED_FEATURES = ['seats', 'dispatchBySeat', 'rules', 'seatWrites', 'orchestratorNotes']
 const OLD_FEATURES = ['seats', 'dispatchBySeat', 'rules']
 const served = (...keys) => keys.map((key) => ({ key, rulesVersion: '1' }))
-const RULES = served('planning-sweeps', 'review-cited-claims', 'commit-discipline', 'closure-notes', 'zero-warnings', 'review-scoping')
+const RULES = served('planning-sweeps', 'review-cited-claims', 'protocol.commit', 'commit-message', 'commit-discipline', 'closure-notes', 'zero-warnings', 'review-scoping')
 
 const candidate = () => ({
   id: 'b0000000-0000-4000-8000-000000000001', short: 'b0000000', title: 'Item b0000000', priority: 'high', complexity: 2,
@@ -80,7 +80,7 @@ test('AC1: served dogfood feature-task: planner is read-only with its defaults, 
   const planner = prompts(result, 'planner')
   const impl = prompts(result, 'implementer')
   const P = ['protocol.read-only-agent', 'planning-sweeps', 'review-cited-claims']
-  const I = ['protocol.entry-seat', 'commit-discipline', 'closure-notes', 'zero-warnings']
+  const I = ['protocol.entry-seat', 'protocol.commit', 'closure-notes', 'zero-warnings']
   assert.deepEqual(keysOf(planner.workflow), P)
   assert.deepEqual(keysOf(planner.exec), P)
   assert.deepEqual(keysOf(impl.workflow), I)
@@ -101,12 +101,17 @@ test('AC2: protocol from enters and writes, defaults by seat name (resolver leve
   assert.equal(seatDefaultsRoleFor(TABLE, 'work-seat'), null, 'a roles row that is not a seat row gives no defaults')
   // an entering work seat named test-author with writes true; a review seat fixer with writes true
   assert.deepEqual(
-    promptKeysFor(TABLE, { seat: 'test-author', phase: 'work', enters: true, writes: true, protocol: seatProtocolFor(TABLE, { enters: true, writes: true }), rules: [] }),
-    ['protocol.entry-seat', 'commit-discipline']
+    promptKeysFor(TABLE, { seat: 'test-author', phase: 'work', enters: true, writes: true, protocol: seatProtocolFor(TABLE, { enters: true, writes: true }), rules: ['protocol.commit'] }),
+    ['protocol.entry-seat', 'protocol.commit']
   )
   assert.deepEqual(
-    promptKeysFor(TABLE, { seat: 'fixer', phase: 'review', writes: true, protocol: seatProtocolFor(TABLE, { enters: false, writes: true }), rules: [] }),
-    ['protocol.in-phase-seat', 'commit-discipline']
+    promptKeysFor(TABLE, { seat: 'test-author', phase: 'work', enters: true, writes: true, protocol: seatProtocolFor(TABLE, { enters: true, writes: true }), rules: [] }),
+    ['protocol.entry-seat'],
+    'promptKeysFor passes protocol.commit through from the stage rules and never adds it'
+  )
+  assert.deepEqual(
+    promptKeysFor(TABLE, { seat: 'fixer', phase: 'review', writes: true, protocol: seatProtocolFor(TABLE, { enters: false, writes: true }), rules: ['protocol.commit'] }),
+    ['protocol.in-phase-seat', 'protocol.commit']
   )
   assert.deepEqual(
     promptKeysFor(TABLE, { seat: 'drafter', phase: 'queue', writes: false, protocol: seatProtocolFor(TABLE, { enters: false, writes: false }), rules: [] }),
@@ -144,7 +149,7 @@ test('AC2: a queue seat drafter with no row and no rules or skills gets only its
   assert.deepEqual(derive(declared).degradations.filter((d) => d.includes('drafter')), [])
 })
 
-test('AC2: a served test-author seat that enters with writes true gets the entry protocol first and commit-discipline', () => {
+test('AC2: a served test-author seat that enters with writes true gets the entry protocol first, then protocol.commit and commit-message', () => {
   const entry = dogfood({
     notes: [
       { key: 'specification', role: 'queue', required: true, owningSeat: 'planner' },
@@ -160,7 +165,7 @@ test('AC2: a served test-author seat that enters with writes true gets the entry
   const result = derive(entry)
   const author = result.stages.find((s) => s.seat === 'test-author')
   assert.equal(author.protocol, 'protocol.entry-seat')
-  assert.deepEqual(keysOf(prompts(result, 'test-author').workflow).slice(0, 2), ['protocol.entry-seat', 'commit-discipline'])
+  assert.deepEqual(keysOf(prompts(result, 'test-author').workflow).slice(0, 3), ['protocol.entry-seat', 'protocol.commit', 'commit-message'])
   const impl = result.stages.find((s) => s.seat === 'implementer')
   assert.equal(impl.protocol, 'protocol.in-phase-seat')
   assert.deepEqual(result.stages.filter((s) => s.writes).map((s) => s.seat), ['test-author', 'implementer'])
@@ -373,7 +378,7 @@ test('AC7: reseat of a non-writing base has no commit sentence, a writing base k
   const plannerStage = list.find((s) => s.seat === 'planner')
   const implStage = list.find((s) => s.seat === 'implementer')
   Object.assign(plannerStage, { writes: false, protocol: 'protocol.read-only-agent', transitions: ['complete'] })
-  Object.assign(implStage, { writes: true, protocol: 'protocol.entry-seat', transitions: ['start', 'block', 'hold'] })
+  Object.assign(implStage, { writes: true, protocol: 'protocol.entry-seat', transitions: ['start', 'block', 'hold'], rules: ['protocol.commit', 'closure-notes'] })
   const item = itemFixture({ short: 'aaaaaaaa', stages: list })
   const doc = { contract: 'run-wave/plan-doc-v1', args: planFixture({ items: [item] }), meta: {} }
   const result = {
@@ -395,7 +400,7 @@ test('AC7: reseat of a non-writing base has no commit sentence, a writing base k
   assert.ok(line(i.prompt).includes('Commit your owned paths'), line(i.prompt))
   assert.ok(line(i.prompt).endsWith('never the whole tree.'))
   assert.match(i.prompt, /^TRANSITIONS: .* from your seat on item aaaaaaaa: block, hold\./m)
-  assert.deepEqual(keysOf(i.prompt).slice(0, 2), ['protocol.in-phase-seat', 'commit-discipline'])
+  assert.deepEqual(keysOf(i.prompt).slice(0, 3), ['protocol.in-phase-seat', 'protocol.commit', 'closure-notes'])
   assert.deepEqual(keysOf(p.prompt)[0], 'protocol.read-only-agent')
 })
 

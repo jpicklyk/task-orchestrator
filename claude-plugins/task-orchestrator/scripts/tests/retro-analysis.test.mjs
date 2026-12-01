@@ -28,7 +28,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const SCRIPT_PATH = join(HERE, '..', '..', 'workflows', 'retro-analysis.js')
 const PLUGIN = resolve(HERE, '..', '..')
 const REPO = resolve(PLUGIN, '..', '..')
-const RULES_DIR = join(REPO, '.taskorchestrator', 'rules')
+const RULES_DIR = [join(REPO, '.taskorchestrator', 'rules'), join(PLUGIN, 'bundled-rules')]
 const SKILL_PATH = join(PLUGIN, 'skills', 'session-retrospective', 'SKILL.md')
 
 const CORE_NAMES = [

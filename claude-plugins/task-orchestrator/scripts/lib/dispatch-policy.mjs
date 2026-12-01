@@ -41,8 +41,56 @@ export function classNames(path) {
   return Object.keys(loadPolicy(path).classes);
 }
 
+/** Old class names still accepted for one release, mapped to the class that replaced them. */
+export const CLASS_ALIASES = Object.freeze({ coordinator: 'orchestrator' });
+
+/** The class a name stands for: the alias target for an alias name, else the name unchanged. */
+export function canonicalClassName(name) {
+  return Object.prototype.hasOwnProperty.call(CLASS_ALIASES, name) ? CLASS_ALIASES[name] : name;
+}
+
+const CLASS_FIELDS = ['model', 'effort'];
+
+/**
+ * A new classes object: each overlay entry's `model` / `effort` replaces the plugin class's field,
+ * `use` stays the plugin's. Neither input is mutated. Errors name `source` and `classes.<key>[.<field>]`.
+ */
+export function mergeClassOverlay(policy, overlayClasses, source = 'overlay') {
+  const fail = (path, msg) => { throw new Error(`dispatch overlay ${source}: ${path} ${msg}`); };
+  const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  if (!isPlain(overlayClasses)) fail('classes', 'is not an object');
+  const out = JSON.parse(JSON.stringify(policy.classes));
+  const seen = new Map();
+  for (const key of Object.keys(overlayClasses)) {
+    const name = canonicalClassName(key);
+    if (seen.has(name)) fail(`classes.${key}`, `and classes.${seen.get(name)} name the same class "${name}"; keep one`);
+    seen.set(name, key);
+    if (!Object.prototype.hasOwnProperty.call(out, name)) {
+      fail(`classes.${key}`, `is an unknown class; known classes: ${Object.keys(out).join(', ')}`);
+    }
+    const entry = overlayClasses[key];
+    if (!isPlain(entry)) fail(`classes.${key}`, 'is not an object');
+    for (const f of Object.keys(entry)) if (!CLASS_FIELDS.includes(f)) fail(`classes.${key}.${f}`, 'is an unknown field; only model and effort');
+    if (Object.keys(entry).length === 0) fail(`classes.${key}`, 'sets neither model nor effort');
+    if (Object.prototype.hasOwnProperty.call(entry, 'model')) {
+      if (typeof entry.model !== 'string' || !policy.models.includes(entry.model)) {
+        fail(`classes.${key}.model`, `"${entry.model}" is not one of the models: ${policy.models.join(', ')}`);
+      }
+      out[name].model = entry.model;
+    }
+    if (Object.prototype.hasOwnProperty.call(entry, 'effort')) {
+      if (typeof entry.effort !== 'string' || !policy.escalation.levels.includes(entry.effort)) {
+        fail(`classes.${key}.effort`, `"${entry.effort}" is not one of the levels: ${policy.escalation.levels.join(', ')}`);
+      }
+      out[name].effort = entry.effort;
+    }
+  }
+  return out;
+}
+
 export function forClass(name, path) {
   const classes = loadPolicy(path).classes;
+  name = canonicalClassName(name);
   if (!Object.prototype.hasOwnProperty.call(classes, name)) {
     throw new Error(`unknown dispatch class "${name}"; known classes: ${Object.keys(classes).join(', ')}`);
   }
@@ -202,8 +250,8 @@ function effectText(e) {
 
 const POINTER =
   'Thresholds and signals are data: `tiers` in the plugin\'s `dispatch-policy.json`. ' +
-  'When `.taskorchestrator/tier-policy.json` exists beside the project config, the table in force is the output of ' +
-  '`node <plugin root>/scripts/tier-policy.mjs`.';
+  'When the project dispatch overlay `.taskorchestrator/dispatch-policy.json` sets `tiers` beside the project config, ' +
+  'the table in force is the output of `node <plugin root>/scripts/tier-policy.mjs`.';
 
 /** The tier-classification block, with exactly one trailing newline. Input must be valid tiers. */
 export function renderTierBlock(tiers) {

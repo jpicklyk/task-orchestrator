@@ -145,11 +145,11 @@ test("S6: implementation-notes carrying skill closure-notes still yields exactly
     assert.equal(countOf(stageOf(result, "implementer").rules, CLOSURE), 1);
 });
 
-test("S7: not-found schema entry -> the sole stage has no closure-notes", () => {
+test("S7: not-found schema entry -> the sole stage has closure-notes (implementer defaults)", () => {
     const result = deriveStages(candidate(), { status: "not-found" }, { rulesServed: SERVED, noteOwners: [] });
     assert.ok(result.stages.length >= 1, "a not-found schema still yields a stage");
     for (const stage of result.stages) {
-        assert.equal(countOf(stage.rules ?? [], CLOSURE), 0, `${stage.seat} rules`);
+        assert.equal(countOf(stage.rules ?? [], CLOSURE), 1, `${stage.seat} rules`);
     }
 });
 

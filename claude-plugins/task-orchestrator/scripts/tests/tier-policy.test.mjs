@@ -22,7 +22,7 @@ const POLICY_JSON = join(PLUGIN, 'dispatch-policy.json');
 
 const POINTER =
   'Thresholds and signals are data: `tiers` in the plugin\'s `dispatch-policy.json`. '
-  + 'When `.taskorchestrator/tier-policy.json` exists beside the project config, '
+  + 'When the project dispatch overlay `.taskorchestrator/dispatch-policy.json` sets `tiers` beside the project config, '
   + 'the table in force is the output of `node <plugin root>/scripts/tier-policy.mjs`.';
 
 const tmpDirs = [];
