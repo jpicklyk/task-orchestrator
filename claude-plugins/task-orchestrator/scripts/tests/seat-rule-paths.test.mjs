@@ -277,13 +277,13 @@ test('S6 (R4, D5): a served protocol key named as a note skill on a note of anot
   assert.deepEqual(out.exec, I)
 })
 
-test('S9 (R5, D6): a declared implementer list replaces the default on both prompts; a schema that is not found yields no closure-notes', () => {
+test('S9 (R5, D6): a declared implementer list replaces the default on both prompts; a schema that is not found yields the implementer defaults, closure-notes included', () => {
   const declared = seatSchema({ seats: [{ name: 'planner', phase: 'queue' }, { name: 'implementer', phase: 'work', enters: true, rules: ['x-rule'] }] })
   const out = dispatchKeys(declared, 'implementer')
   assert.deepEqual(out.workflow, ['protocol.entry-seat', 'protocol.commit', 'x-rule'])
   assert.deepEqual(out.exec, ['protocol.entry-seat', 'protocol.commit', 'x-rule'])
   const missing = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: SERVED, noteOwners: [] })
-  for (const stage of missing.stages) assert.equal((stage.rules ?? []).includes('closure-notes'), false, stage.seat)
+  for (const stage of missing.stages) assert.equal((stage.rules ?? []).includes('closure-notes'), true, stage.seat)
 })
 
 test('probe: an extractor stage gets its accuracy rule when served and the run records the gap when not (protocol.read-only-agent first)', () => {
@@ -422,16 +422,18 @@ test('S14 control: the literal scan finds a key that is present (so an empty res
   assert.equal(literalsEqualTo('const k = commit-discipline-x', 'commit-discipline').length, 0)
 })
 
-// P12-B1: a schema-free run stage resolves what a hand dispatch of the implementer seat resolves.
-test('P12-B1: a schema-free (not-found) stage gets the protocol rule, protocol.commit, then the implementer row defaults', () => {
+// P12-B1: a schema-free run stage resolves what a hand dispatch of the implementer seat resolves (owner ruling reverses D6).
+test('P12-B1: a schema-free (not-found) stage gets protocol.commit then the implementer row defaults, filtered by the served set', () => {
   const defaults = TABLE.roles.implementer.defaults
   assert.ok(defaults.includes('seat-conduct'), 'fixture: the implementer row carries seat-conduct')
-  const expectedAll = [TABLE.roles.implementer.protocol, TABLE.capabilities.commit, ...defaults]
-  const noSet = deriveStages(candidate(), { status: 'not-found' }, { noteOwners: [] })
-  assert.equal(noSet.stages.length, 1)
-  assert.deepEqual(noSet.stages[0].rules, expectedAll)
+  const expectedAll = [TABLE.capabilities.commit, ...defaults]
+  const allServed = served(TABLE.roles.implementer.protocol, ...expectedAll)
+  const full = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: allServed, noteOwners: [], features: ['seats', 'dispatchBySeat', 'rules', 'seatWrites', 'orchestratorNotes'] })
+  assert.equal(full.stages.length, 1)
+  assert.deepEqual(full.stages[0].rules, expectedAll)
+  assert.equal(full.stages[0].protocol, TABLE.roles.implementer.protocol)
 
-  const servedSet = served(TABLE.roles.implementer.protocol, TABLE.capabilities.commit, ...defaults.filter((k) => k !== 'seat-conduct'))
-  const withSet = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: servedSet, noteOwners: [] })
+  const lacking = served(TABLE.roles.implementer.protocol, ...expectedAll.filter((k) => k !== 'seat-conduct'))
+  const withSet = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: lacking, noteOwners: [] })
   assert.deepEqual(withSet.stages[0].rules, expectedAll.filter((k) => k !== 'seat-conduct'))
 })
