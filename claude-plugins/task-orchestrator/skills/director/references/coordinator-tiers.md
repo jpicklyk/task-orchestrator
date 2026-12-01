@@ -67,10 +67,10 @@ A director session does not run run-wave itself: driving a run is an orchestrato
 are denied to the director), and the snapshot reads note bodies. So the work splits into five steps:
 
 1. The director dispatches one named background orchestrator agent with the `Agent` call `launchProfile(2, {scope})` returns (`subagent_type` `task-orchestrator:orchestrator`,
-   `run_in_background: true`, `model` set, `description` `coordinator:<target-short>`, see the post-run.md Label rule). Its prompt is the line `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`. The orchestrator runs run-wave Steps 0-5a and returns the `planned` report plus `{runId, serverRunId, args}`.
-2. When that report says `needs: approve launch` (excluded items, degradations or missing allow rules), the
-   director gets the user's approval first. When the line also reads `allow rules missing: <n> (<names>)`
-   (the probe's `allow` members that are false: `workflow`, `mcp`, `bashGit`, `bashNode`; `workflow` is not named under Method B), the
+   `run_in_background: true`, `model` and `effort` set, `description` `coordinator:<target-short>`, see the post-run.md Label rule). Its prompt is the line `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`. The orchestrator runs run-wave Steps 0-5a and returns the `planned` report plus `{runId, serverRunId, args}`.
+2. When that report says exactly `needs: approve launch` (only excluded items or degradations), the
+   director approves it itself and reports one line containing the word approved. When the line also reads `allow rules missing: <n> (<names>)`
+   (the probe's `allow` members that are false: `workflow`, `mcp`, `bashGit`, `bashNode`; `workflow` is not named under Method B), or the `needs:` text is anything else, the
    director shows the user those names with three answers: the user adds the rules (nobody edits
    settings for them), launch anyway and accept the permission prompts, or stop.
 3. The director calls `Workflow` with the `args`, then sends the orchestrator a `SendMessage`
@@ -104,7 +104,8 @@ A stale plugin cache answers the `Agent` call with an unknown agent type, at tie
 
 **Launch gate.** What the orchestrator holds on and when it launches is rule
 `protocol.orchestrator` (the root's served copy from `config` `rules`, else
-[bundled-rules/protocol.orchestrator.md](../../../bundled-rules/protocol.orchestrator.md)). When the `planned` report's `needs:` line is not `nothing`, the director gets the user's approval (the same three answers as
+[bundled-rules/protocol.orchestrator.md](../../../bundled-rules/protocol.orchestrator.md)). When the `planned` report's `needs:` line is exactly `approve launch`, the director `SendMessage`s the
+orchestrator `approved` itself. When it names `allow rules missing`, or any other text that is not `nothing`, the director gets the user's answer (the same three answers as
 tier 2 step 2: the user adds the rules, accept the permission prompts, or stop), then `SendMessage`s the
 orchestrator `approved` or `stop`.
 
@@ -150,7 +151,7 @@ decision only from a manual refresh.
 
 ### Orchestrator brief
 
-The brief for tiers 3 and 4, as the `prompt` of the background `Agent`; tier 1 uses the copy in the director skill, which carries the same rules without the budget and provenance lines (tiers 2 and 2b use the one-line prompts above). At tier 3 the
+The brief for tiers 3 and 4, as the `prompt` of the background `Agent` (explicit `model` and `effort`); tier 1 uses the copy in the director skill, which carries the same rules without the budget and provenance lines (tiers 2 and 2b use the one-line prompts above). At tier 3 the
 brief goes to the background agent that starts the process, not to the process: the process prompt
 carries only the plan's args.
 
@@ -195,4 +196,4 @@ re-plan.
 With no orchestrator placement available, the run executes in the director session. Warn the user once:
 this breaks the altitude rule, because the director then reads and dispatches seats itself. Keep
 the run small, or make the `Workflow` tool or the `claude` CLI available. A small run (one or two
-items) needs no separate orchestrator at any tier: dispatch it as one background agent.
+items) needs no separate orchestrator at any tier: dispatch it as one background agent (explicit `model` and `effort`).

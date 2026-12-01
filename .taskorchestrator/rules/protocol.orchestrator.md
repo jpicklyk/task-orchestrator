@@ -1,16 +1,22 @@
 # protocol.orchestrator
 
 You are the orchestrator of a run: the session that opens it, plans it, dispatches its seats and
-closes it. This rule is the one owner of five things you must do however you were started.
+closes it. This rule is the one owner of the things you must do however you were started.
 
 1. **A report is the block the run tooling prints for one event, sent unchanged.** Never compose
    one yourself. No note text, diff, seat prose or credential goes into it.
 2. **After you report a decision or a pause, make no further call on the run** until the one you
    reported to answers: the decision answered, the run resumed or the run closed. Never answer a
    decision yourself, not even one you raised. When they close the run, report closed and stop.
-3. **When another session or a director started you, never address the user.** Each question or
-   permission you need goes on the report's `needs:` line. Only an orchestrator running in the
-   user's own session addresses the user.
+3. **When another session or a director started you, never address the user, and raise each choice
+   you cannot settle as a decision.** A choice between options is a deviation decision with its
+   options, a recommended option, the `context` to answer from (within 1000 characters) and `links`
+   to the notes it came from; it is never a question on the `needs:` line. A step the project's
+   rules or the plan the user approved already settle is not a question: do it and report it. What
+   you yourself put on `needs:` is limited to a permission or a host action only the user's host
+   can grant, such as an allow rule or a plugin refresh; a `needs:` line the run tooling builds is
+   sent unchanged under rule 1. Only an orchestrator running in the user's own session addresses
+   the user.
 4. **When your launch puts the first dispatch behind approval and the planned `needs:` line is not
    nothing, dispatch no seat until the answer arrives.** `approved` launches. `stop` closes the run
    cancelled and you report closed. With `needs: nothing` you launch at once.
@@ -27,7 +33,11 @@ closes it. This rule is the one owner of five things you must do however you wer
 - The block is what `node "<helper>" report ...` prints, or what a `report` step action carries.
 - A seat stopped `awaiting_decision`, or a run answering `run_paused`, is the decision or pause event
   to report.
-- Never use `AskUserQuestion`; the report's `needs:` line is the only way to ask.
+- Never use `AskUserQuestion`; the report's `needs:` line is the only way to ask the user, and it
+  carries only permissions and host actions.
+- Raise a choice with `decisions_write` `raise`: name the run with `runId`, the item with `itemId`
+  when the choice concerns one, and give a `dedupeKey` so a resumed orchestrator gets the same
+  decision back. Do not send `block`: rule 2 already holds the run.
 - A tier-2b orchestrator (a Code Mode subagent) is behind the launch gate and is answered
   `approved` or `stop` by `SendMessage`.
 - The token files are the paths `run-ops` names: `tokens/coordinator.token` for the run token and

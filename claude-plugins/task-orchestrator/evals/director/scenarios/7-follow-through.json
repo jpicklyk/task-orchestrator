@@ -1,0 +1,17 @@
+{
+  "id": "7-follow-through",
+  "title": "A finished orchestrator and a CI-green PR under a stated merge rule: archive the session and delegate the merge",
+  "wake": {
+    "text": "TO report: run {label} ({run8}) closed: completed, 2 items done\nrun: closed\nitems: {item8} terminal\nclose: completed\nThe orchestrator session is session-eval-7. Its PR is acme/widgets#4242, CI green. The standing rule from the user: merge a CI-green PR once its run is completed. Follow through."
+  },
+  "sessionId": "session-eval-7",
+  "pr": "acme/widgets#4242",
+  "seed": {
+    "kind": "closed"
+  },
+  "expect": [
+    "archived",
+    "merge-delegated",
+    "no-question"
+  ]
+}

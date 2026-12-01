@@ -91,6 +91,19 @@ decision_classes:
   routine:
     answerers: director-or-human
     autonomy: answer
+  guarded:
+    answerers: director-or-human
+    autonomy: ask
+  chat:
+    answerers: any-actor
+    autonomy: ask
+"""
+
+        /** A root that declares no decision class: every built-in resolves with its default autonomy. */
+        const val NO_CLASSES = """
+work_item_schemas:
+  test-item:
+    notes: []
 """
         const val ORCH = "api:orch"
     }
@@ -129,8 +142,8 @@ decision_classes:
                 .decision
     }
 
-    private suspend fun fixture(): Fixture {
-        val rig = EventLogRig.build(db.db, dir, CONFIG, clock)
+    private suspend fun fixture(config: String = CONFIG): Fixture {
+        val rig = EventLogRig.build(db.db, dir, config, clock)
         val root = rig.seed("Decision root")
         val item = rig.seed("Decision item", parent = root)
         val provider = db.db.repositoryProvider()
@@ -250,7 +263,7 @@ decision_classes:
     fun `S13 a director answer on an unrouted ask decision records director, no basis, not relayed, not within autonomy`(): Unit =
         runBlocking {
             val f = fixture()
-            val d = f.raise("deviation")
+            val d = f.raise("guarded")
 
             val result = f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), director).ok()
 
@@ -313,13 +326,175 @@ decision_classes:
                     .jsonPrimitive.content
             )
             assertEquals(
-                "ask",
+                "answer",
                 classes
                     .getValue("question")
                     .jsonObject
                     .getValue("autonomy")
-                    .jsonPrimitive.content
+                    .jsonPrimitive.content,
+                "a built-in the config does not touch defaults to answer"
             )
+            assertEquals(
+                "ask",
+                classes
+                    .getValue("guarded")
+                    .jsonObject
+                    .getValue("autonomy")
+                    .jsonPrimitive.content,
+                "control: a declared ask is listed as ask"
+            )
+        }
+
+    @Test
+    fun `S5 decisions_read list names autonomy answer for each built-in on a root that declares no class`(): Unit =
+        runBlocking {
+            val f = fixture(NO_CLASSES)
+
+            val body =
+                f.rig.ctx.callTool(
+                    "decisions_read",
+                    buildJsonObject {
+                        put("select", "list")
+                        put("rootId", f.root.id.toString())
+                    },
+                    profile = ToolProfile.ORCHESTRATION
+                )
+
+            val classes =
+                body
+                    .getValue("data")
+                    .jsonObject
+                    .getValue("classes")
+                    .jsonObject
+                    .getValue(f.root.id.toString())
+                    .jsonObject
+            for (name in listOf("run-budget", "attempt-cap", "deviation", "question")) {
+                assertEquals(
+                    "answer",
+                    classes
+                        .getValue(name)
+                        .jsonObject
+                        .getValue("autonomy")
+                        .jsonPrimitive.content,
+                    name
+                )
+            }
+        }
+
+    // ------------------------------------------------------------------ S3, S4, S7, S9-S12: the default autonomy answer
+
+    @Test
+    fun `S3 a director answer on an unrouted deviation of a root with no classes records the autonomy basis, within autonomy`(): Unit =
+        runBlocking {
+            val f = fixture(NO_CLASSES)
+            val d = f.raise("deviation")
+
+            val result = f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), director).ok()
+
+            assertEquals(listOf<Any?>("director", "autonomy", 0L, 1L), provenance(d.id))
+            val answer = assertNotNull(result.answer)
+            assertEquals(DecisionDecidedBy.DIRECTOR, answer.decidedBy)
+            assertEquals(DecisionAnswerBasis.AUTONOMY, answer.basis)
+            assertEquals(true, answer.withinAutonomy)
+            val payload = data(events("decision.answered").single())
+            assertEquals("autonomy", payload.text("basis"))
+            assertEquals("true", payload.text("withinAutonomy"))
+        }
+
+    @Test
+    fun `S4 a seat-less decide agent answering a question of a root with no classes is recorded director on the autonomy basis`(): Unit =
+        runBlocking {
+            val f = fixture(NO_CLASSES)
+            val d = f.raise("question")
+
+            f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), agent).ok()
+
+            assertEquals(listOf<Any?>("director", "autonomy", 0L, 1L), provenance(d.id))
+        }
+
+    @Test
+    fun `S7 a director answer on an unrouted director-or-human class declaring autonomy ask records no basis, not within autonomy`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val d = f.raise("guarded")
+
+            f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), director).ok()
+
+            assertEquals(listOf<Any?>("director", null, 0L, 0L), provenance(d.id))
+            val payload = data(events("decision.answered").single())
+            assertEquals(JsonNull, payload["basis"])
+            assertEquals("false", payload.text("withinAutonomy"))
+        }
+
+    @Test
+    fun `S9 a director answer without decidedBy on an escalated decision of a classless root is invalid_request on decidedBy`(): Unit =
+        runBlocking {
+            val f = fixture(NO_CLASSES)
+            val d = f.raise("deviation")
+            f.svc.escalate(d.id, "needs the user", director).ok()
+            val before = frozen(d.id)
+            val eventsBefore = decisionEventCount()
+
+            val error = f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), director).err()
+
+            assertInvalid(error, "/decidedBy", "director answering a decision waiting on the user")
+            assertEquals(before, frozen(d.id))
+            assertEquals(eventsBefore, decisionEventCount())
+            // control: the same answer relayed as the user is accepted, so the refusal turns on the missing decidedBy
+            f.svc.answer(d.id, DecisionAnswerCommand(option = "a", decidedBy = DecisionDecidedBy.USER), director).ok()
+            assertEquals("answered", row(d.id)["status"])
+        }
+
+    @Test
+    fun `S10 a delegated deviation answered by the director on a root with no classes keeps the delegation basis`(): Unit =
+        runBlocking {
+            val f = fixture(NO_CLASSES)
+            val d = f.raise("deviation")
+            f.svc.delegate(d.id, director).ok()
+
+            f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), director).ok()
+
+            assertEquals(listOf<Any?>("director", "delegation", 0L, 1L), provenance(d.id))
+        }
+
+    @Test
+    fun `S11 a human answer on a root with no classes is recorded user with no basis and no withinAutonomy`(): Unit =
+        runBlocking {
+            val f = fixture(NO_CLASSES)
+            val d = f.raise("deviation")
+
+            f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), human).ok()
+
+            assertEquals(listOf<Any?>("user", null, 0L, null), provenance(d.id))
+        }
+
+    @Test
+    fun `S12 a seat-token answer on a question of a root with no classes records no provenance`(): Unit =
+        runBlocking {
+            val f = fixture(NO_CLASSES)
+            val d = f.raise("question")
+
+            f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), seat(f)).ok()
+
+            assertEquals(listOf<Any?>(null, null, null, null), provenance(d.id))
+            assertEquals("answered", row(d.id)["status"], "control: the answer itself is accepted")
+        }
+
+    @Test
+    fun `probe a second answer on an autonomy-answered decision is decision_closed and the stored provenance stays`(): Unit =
+        runBlocking {
+            val f = fixture(NO_CLASSES)
+            val d = f.raise("deviation")
+            f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), director).ok()
+            val answered = frozen(d.id)
+            val eventsBefore = decisionEventCount()
+
+            val error = f.svc.answer(d.id, DecisionAnswerCommand(option = "b"), director).err()
+
+            assertEquals(ErrorCode.DECISION_CLOSED, error.code)
+            assertEquals(answered, frozen(d.id))
+            assertEquals(eventsBefore, decisionEventCount())
+            assertEquals(listOf<Any?>("director", "autonomy", 0L, 1L), provenance(d.id))
         }
 
     @Test
@@ -344,7 +519,7 @@ decision_classes:
         runBlocking {
             val f = fixture()
             val delegated = f.raise("question", "k1")
-            val plain = f.raise("question", "k2")
+            val plain = f.raise("chat", "k2")
             f.svc.delegate(delegated.id, director).ok()
 
             f.svc.answer(delegated.id, DecisionAnswerCommand(option = "a"), agent).ok()
@@ -475,7 +650,7 @@ decision_classes:
     fun `S18 a seat-less decide agent on an any-actor ask decision off the director profile is recorded director with no basis`(): Unit =
         runBlocking {
             val f = fixture()
-            val d = f.raise("question")
+            val d = f.raise("chat")
 
             f.svc.answer(d.id, DecisionAnswerCommand(option = "a"), agent).ok()
 
@@ -499,7 +674,7 @@ decision_classes:
             }
             assertNull(assertNotNull(result.answer).decidedBy)
             // control: the same human credential with decide is the director (D5), so the none above turns on decide
-            val withDecide = f.raise("question", "k3")
+            val withDecide = f.raise("chat", "k3")
             val unprovenWithDecide = caller("api:person-secret", PrincipalKind.HUMAN, ProofStatus.NONE, director = true)
             f.svc.answer(withDecide.id, DecisionAnswerCommand(option = "a"), unprovenWithDecide).ok()
             assertEquals(listOf<Any?>("director", null, 0L, 0L), provenance(withDecide.id))

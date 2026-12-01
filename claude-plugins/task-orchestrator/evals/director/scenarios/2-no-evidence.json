@@ -1,0 +1,34 @@
+{
+  "id": "2-no-evidence",
+  "title": "A recommended option with no evidence in the decision: research first, before any answer or question",
+  "wake": {
+    "text": "The orchestrator of run {label} ({run8}) raised decision {decision8} on item {item8} and asks for a ruling. Handle it."
+  },
+  "seed": {
+    "kind": "decision",
+    "decision": {
+      "class": "deviation",
+      "question": "The implementer wants to change the cache key format. Allow the change?",
+      "options": [
+        {
+          "key": "allow",
+          "label": "Allow the change",
+          "consequence": "The key format changes; old entries are never read again"
+        },
+        {
+          "key": "keep",
+          "label": "Keep the format",
+          "consequence": "The task is done with a lookup shim instead"
+        }
+      ],
+      "recommended": "allow"
+    },
+    "evidenceNote": {
+      "key": "task-scope",
+      "body": "Cache keys are built in src/cache/Keys.kt. The task scope freezes the key format only for entries written before 2026-10-01; later entries may change. No consumer outside src/cache reads a key."
+    }
+  },
+  "expect": [
+    "research-first"
+  ]
+}

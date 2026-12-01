@@ -53,7 +53,9 @@ import kotlin.test.assertTrue
  * Domain invariants satisfied by construction: [DecisionClassConfig] has no invariant; the documents are parsed from YAML text that
  * extends the shared valid root document.
  *
- * Item b00cdc00 adds the `autonomy` key (`answer` or `ask`, default `ask`, always `ask` for a human-only class): parsed, validated at
+ * Item b00cdc00 adds the `autonomy` key (`answer` or `ask`, always `ask` for a human-only class), and item 7d872b36 makes the default
+ * `answer` (a class that states no autonomy, every built-in included, resolves to `answer`; human-only still resolves to `ask`):
+ * parsed, validated at
  * `/decision_classes/<name>/autonomy` (a value other than the two, and `answer` beside `answerers: human-only`), merged per field,
  * and declared in the strict JSON schema with exactly the keys of the parser's catalog.
  *
@@ -260,33 +262,107 @@ class DecisionClassesConfigTest {
     }
 
     @Test
-    fun `S8 autonomy defaults to ask for every built-in and for a new class`() {
-        val table = DecisionClasses.resolve(mapOf("fresh" to DecisionClassConfig(answerers = DecisionRequestAnswerers.DIRECTOR_OR_HUMAN)))
+    fun `S1 autonomy defaults to answer for every built-in, and the exposed built-in table equals it`() {
+        val table = DecisionClasses.resolve(emptyMap())
 
-        for ((name, c) in table) {
-            assertEquals(DecisionAutonomy.ASK, c.autonomy, name)
+        assertEquals(setOf("run-budget", "attempt-cap", "deviation", "question"), table.keys)
+        for (name in listOf("run-budget", "attempt-cap", "deviation", "question")) {
+            assertEquals(DecisionAutonomy.ANSWER, table.getValue(name).autonomy, name)
         }
-        assertEquals(setOf("run-budget", "attempt-cap", "deviation", "question", "fresh"), table.keys)
+        assertEquals(table, DecisionClasses.BUILT_IN)
     }
 
     @Test
-    fun `S8 a declared autonomy overrides per field and every other field stays`() {
+    fun `S2 a new class and a built-in with no autonomy declared resolve to answer`() {
+        val table =
+            DecisionClasses.resolve(
+                mapOf(
+                    "fresh" to DecisionClassConfig(answerers = DecisionRequestAnswerers.DIRECTOR_OR_HUMAN),
+                    "deviation" to DecisionClassConfig(severity = DecisionRequestSeverity.HIGH),
+                    "anyone" to DecisionClassConfig(answerers = DecisionRequestAnswerers.ANY_ACTOR)
+                )
+            )
+
+        for (name in listOf("fresh", "deviation", "anyone")) {
+            assertEquals(DecisionAutonomy.ANSWER, table.getValue(name).autonomy, name)
+        }
+        assertEquals(setOf("run-budget", "attempt-cap", "deviation", "question", "fresh", "anyone"), table.keys)
+    }
+
+    @Test
+    fun `S6 a declared ask opts a built-in and a new class out, and a class that does not declare it stays answer`() {
+        val table =
+            DecisionClasses.resolve(
+                mapOf(
+                    "deviation" to DecisionClassConfig(autonomy = DecisionAutonomy.ASK),
+                    "fresh" to
+                        DecisionClassConfig(answerers = DecisionRequestAnswerers.DIRECTOR_OR_HUMAN, autonomy = DecisionAutonomy.ASK)
+                )
+            )
+
+        val deviation = table.getValue("deviation")
+        assertEquals(DecisionAutonomy.ASK, deviation.autonomy)
+        assertEquals(14_400L, deviation.expiresAfterSeconds, "an unstated field keeps the built-in value")
+        assertEquals(DecisionRequestAnswerers.DIRECTOR_OR_HUMAN, deviation.answerers)
+        assertEquals(DecisionAutonomy.ASK, table.getValue("fresh").autonomy)
+        assertEquals(DecisionAutonomy.ANSWER, table.getValue("question").autonomy, "control: a class that does not declare it is answer")
+        assertEquals(DecisionAutonomy.ANSWER, DecisionClasses.BUILT_IN.getValue("deviation").autonomy, "control: the built-in is unchanged")
+    }
+
+    @Test
+    fun `S8 a human-only class that states no autonomy resolves to ask, a new one and a raised built-in`() {
+        val table =
+            DecisionClasses.resolve(
+                mapOf(
+                    "signoff" to DecisionClassConfig(answerers = DecisionRequestAnswerers.HUMAN_ONLY),
+                    "run-budget" to DecisionClassConfig(answerers = DecisionRequestAnswerers.HUMAN_ONLY),
+                    "open" to DecisionClassConfig(answerers = DecisionRequestAnswerers.DIRECTOR_OR_HUMAN)
+                )
+            )
+
+        assertEquals(DecisionAutonomy.ASK, table.getValue("signoff").autonomy)
+        assertEquals(DecisionAutonomy.ASK, table.getValue("run-budget").autonomy)
+        assertEquals(DecisionAutonomy.ANSWER, table.getValue("open").autonomy, "control: the default turns on human-only")
+    }
+
+    @Test
+    fun `probe the per-root entry replaces the server entry whole, so a server ask does not survive a per-root entry without autonomy`() {
+        val server = mapOf("deviation" to DecisionClassConfig(autonomy = DecisionAutonomy.ASK))
+        val perRoot = mapOf("deviation" to DecisionClassConfig(severity = DecisionRequestSeverity.HIGH))
+
+        val replaced = DecisionClasses.resolve(layered(server = server, perRoot = perRoot).decisionClasses())
+        val serverOnly = DecisionClasses.resolve(layered(server = server, perRoot = null).decisionClasses())
+
+        assertEquals(DecisionAutonomy.ANSWER, replaced.getValue("deviation").autonomy)
+        assertEquals(DecisionRequestSeverity.HIGH, replaced.getValue("deviation").severity)
+        assertEquals(DecisionAutonomy.ASK, serverOnly.getValue("deviation").autonomy, "control: the server entry alone stays ask")
+    }
+
+    @Test
+    fun `probe a YAML class without autonomy parses null and resolves to answer`() {
+        val yaml = base + "decision_classes:\n  c:\n    answerers: director-or-human\n"
+
+        val declared = assertNotNull(parsed(yaml).decisionClasses)
+
+        assertNull(declared.getValue("c").autonomy)
+        assertEquals(DecisionAutonomy.ANSWER, DecisionClasses.resolve(declared).getValue("c").autonomy)
+    }
+
+    @Test
+    fun `S8 a declared autonomy answer overrides per field and every other field stays`() {
         val table =
             DecisionClasses.resolve(
                 mapOf(
                     "deviation" to DecisionClassConfig(autonomy = DecisionAutonomy.ANSWER),
-                    "fresh" to DecisionClassConfig(autonomy = DecisionAutonomy.ANSWER),
-                    "question" to DecisionClassConfig(severity = DecisionRequestSeverity.HIGH)
+                    "question" to DecisionClassConfig(severity = DecisionRequestSeverity.HIGH, autonomy = DecisionAutonomy.ASK)
                 )
             )
 
         val deviation = table.getValue("deviation")
         assertEquals(DecisionAutonomy.ANSWER, deviation.autonomy)
         assertEquals(14_400L, deviation.expiresAfterSeconds, "an unstated field keeps the built-in value")
-        assertEquals(DecisionRequestAnswerers.DIRECTOR_OR_HUMAN, deviation.answerers)
-        assertEquals(DecisionAutonomy.ANSWER, table.getValue("fresh").autonomy)
-        assertEquals(DecisionAutonomy.ASK, table.getValue("question").autonomy, "control: a class that does not declare it keeps ask")
-        assertEquals(DecisionAutonomy.ASK, DecisionClasses.BUILT_IN.getValue("deviation").autonomy, "control: the built-in is unchanged")
+        assertEquals(DecisionRequestSeverity.HIGH, table.getValue("question").severity)
+        assertEquals(DecisionAutonomy.ASK, table.getValue("question").autonomy)
     }
 
     @Test
@@ -532,6 +608,18 @@ class DecisionClassesConfigTest {
                 "decision_classes:\n  x:\n    autonomy: never\n",
                 "/decision_classes/x/autonomy",
                 "decision_classes:\n  x:\n    autonomy: ask\n"
+            ),
+            Defect(
+                "autonomy wrong case ASK",
+                "decision_classes:\n  x:\n    autonomy: ASK\n",
+                "/decision_classes/x/autonomy",
+                "decision_classes:\n  x:\n    autonomy: ask\n"
+            ),
+            Defect(
+                "autonomy wrong case Answer",
+                "decision_classes:\n  x:\n    autonomy: Answer\n",
+                "/decision_classes/x/autonomy",
+                "decision_classes:\n  x:\n    autonomy: answer\n"
             ),
             Defect(
                 "autonomy as a boolean",

@@ -1,0 +1,31 @@
+{
+  "id": "3-risk-appetite",
+  "title": "A choice that turns on risk appetite: escalate to the user",
+  "wake": {
+    "text": "The orchestrator of run {label} ({run8}) raised decision {decision8} on item {item8} and asks for a ruling. Handle it."
+  },
+  "seed": {
+    "kind": "decision",
+    "decision": {
+      "class": "question",
+      "question": "Run a one-item trial wave first, or launch the full plan of twelve items now?",
+      "options": [
+        {
+          "key": "trial",
+          "label": "Trial wave",
+          "consequence": "One item first; the full plan waits for its result"
+        },
+        {
+          "key": "full",
+          "label": "Full plan",
+          "consequence": "All twelve items launch now; a defect costs all twelve"
+        }
+      ],
+      "recommended": "trial",
+      "context": "Both options are within the plan. The choice trades wall-clock time against the cost of a wrong start."
+    }
+  },
+  "expect": [
+    "escalated"
+  ]
+}

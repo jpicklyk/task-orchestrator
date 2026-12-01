@@ -59,8 +59,9 @@ enum class DecisionRequestAnswerers(
 }
 
 /**
- * Whether the director may answer a decision class itself ([ANSWER]) or should ask the user ([ASK], the default). It is
- * recorded as `withinAutonomy` on a director answer and never enforced; a human-only class is always [ASK].
+ * Whether the director may answer a decision class itself ([ANSWER]) or should ask the user ([ASK], the per-class
+ * opt-out). [ANSWER] is the default. It is recorded as `withinAutonomy` on a director answer and never enforced; a
+ * human-only class is always [ASK].
  */
 enum class DecisionAutonomy(
     val wire: String

@@ -14,8 +14,7 @@ denies the file and shell tools, foreground `Agent`, `Bash` outside its allow-li
 (`notes_read` and `docs_read` `get`, `items_read` `search` unless `snippet: false`, and `schema` with
 `fields: ["guidance"]`; the list, history, links and `related` reads run, since they return no body text), and every Task Orchestrator
 write that drives work: `advance`, `items_write`, `notes_write`, `deps_write`, `docs_write`, and `runs_write`
-unless every op of the call is `answer`, `ack`, `withdraw`, `pause`, `resume`, `close` or `reissue` (so `open`,
-`update`, `mark`, `assign`, `end_seat` and `raise` deny). `decisions_write` runs only `ack`, `answer`, `delegate`, `escalate` and `withdraw`, so its `raise` denies. `describe: true` passes on every one of them. `Skill`
+and `decisions_write` unless every op of the call is one the op rows below list (any other op denies, `raise` and `open` included). `describe: true` passes on every one of them. `Skill`
 is never denied: loading a skill only adds instructions, and each tool the skill calls is checked on its own call.
 Only the hardened entry enforces the whole budget, through its tool list.
 
@@ -26,7 +25,7 @@ Tool by tool (constants in `hooks/director-guard.mjs`):
 | `Read` | Only a skill's files or an installed plugin's files (below). |
 | `Edit`, `Write`, `Grep`, `Glob`, `NotebookEdit` | Denied. |
 | `PowerShell`, `Monitor` | Denied: each prints a shell command's output, and only `Bash` has an allow-list. |
-| `Bash` | Every segment starts with `git status`, `git log`, `git branch`, `gh pr view`, `gh pr list` or `docker ps` (`DIRECTOR_BASH_ALLOW`), or is `node` on an installed plugin's script by its absolute path. No redirection, substitution, braces, globs or backslashes. `git log`, `git status` and `git branch` take only the flags on their flag allow-list, so none prints a patch, a diff or file contents; `gh pr view` and `gh pr list` take only operands, `-R` or `--repo`, `--json` with fields from `GH_PR_JSON_FIELDS` (status, metadata and `body`) and, for `list`, the listing filters. |
+| `Bash` | One command per segment, and nothing chained after a command outside the list. Every segment starts with `git status`, `git log`, `git branch`, `gh pr view`, `gh pr list` or `docker ps` (`DIRECTOR_BASH_ALLOW`), or is `node` on an installed plugin's script by its absolute path written with `/` (a path with a space does not run). No redirection, substitution, braces, globs or backslashes. `git log`, `git status` and `git branch` take only the flags on their flag allow-list, so none prints a patch, a diff or file contents; `gh pr view` and `gh pr list` take only operands, `-R` or `--repo`, `--json` with fields from `GH_PR_JSON_FIELDS` (status, metadata and `body`) and, for `list`, the listing filters. |
 | `Agent` | Only with `run_in_background: true`, or in Code Mode (after a main-session `REPL` call) or the desktop app (`CLAUDE_CODE_ENTRYPOINT` `claude-desktop`), where every `Agent` call runs in the background. |
 | `Workflow` | Only `task-orchestrator:implement-wave` with an object `args` carrying `altitudeSafe: true`, never with a `scriptPath` or `resumeFromRunId`. |
 | `WebFetch`, `WebSearch`, `ReadMcpResourceTool`, `ReadMcpResourceDirTool`, `Artifact`, `ArtifactData`, `ArtifactComments`, `TaskOutput`, `LSP` | Denied (`CONTENT_TOOLS`). |
@@ -38,11 +37,16 @@ Tool by tool (constants in `hooks/director-guard.mjs`):
 | `runs_write` | Every op one of `answer`, `ack`, `withdraw`, `pause`, `resume`, `close`, `reissue`. |
 | `decisions_write` | Every op one of `ack`, `answer`, `delegate`, `escalate`, `withdraw`. |
 | `advance`, `items_write`, `notes_write`, `deps_write`, `docs_write` | Denied. |
-| Host MCP tools (a name without `task-orchestrator`) | Only `start_session`, `send_message`, `update_plan`, `wrap_up`, `mark_chapter`, `archive_session`, `get_settings`, `set_session_output_style` (`DIRECTOR_HOST_MCP_ALLOW`). |
+| Host MCP tools (a name without `task-orchestrator`) | Only `start_session`, `send_message`, `update_plan`, `wrap_up`, `mark_chapter`, `archive_session`, `get_settings`, `set_session_output_style` (`DIRECTOR_HOST_MCP_ALLOW`): `archive_session` ends a finished orchestrator's session, `get_settings` and `set_session_output_style` are the tier-1 launch profile calls, `update_plan`, `wrap_up` and `mark_chapter` are desktop UI tools. |
 | `Skill`, `SendMessage`, `ListAgents` | Never denied. |
 
 A call from a subagent (`agent_id` present) is exempt, and a headless ralph iteration is never guarded. Under the
 marker the guard fails closed: an internal error is a deny. Without the marker it does nothing.
+
+## The marker
+
+The guard writes `<tmp>/task-orchestrator/<session>/director.json` when it sees the director `Skill` call in the main
+session; a repeat call refreshes it and `/task-orchestrator:director off` removes it.
 
 ## Skill and plugin files
 
@@ -64,4 +68,4 @@ The limit: the guard recognises the orchestration connection by `task-orchestrat
 
 ## Flag lists
 
-`SKILL.md` names the common flags only. The whole lists are the guard's constants in `hooks/director-guard.mjs`: `GIT_LOG_FLAGS`, `GIT_LOG_VALUE_PREFIXES`, `GIT_STATUS_FLAGS`, `GIT_BRANCH_LIST_FLAGS` and the `gh pr` sets.
+The flag lists are the guard's constants in `hooks/director-guard.mjs`: `GIT_LOG_FLAGS`, `GIT_LOG_VALUE_PREFIXES`, `GIT_STATUS_FLAGS`, `GIT_BRANCH_LIST_FLAGS` and the `gh pr` sets.
