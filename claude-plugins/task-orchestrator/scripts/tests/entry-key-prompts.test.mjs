@@ -371,8 +371,9 @@ function rerunRepo() {
     gitOut(env, ['-C', wt, 'add', 'f.txt'])
     const subject = `test(plugin): ${id} change [${short}]`
     const args = ['-C', wt, 'commit', '--only', '-m', subject, '-m', `${BODY_MARKER} why ${id}`]
-    if (seat) args.push('-m', `Seat: ${seat}`)
-    args.push('-m', COAUTHOR, '--', 'f.txt')
+    args.push('-m', COAUTHOR)
+    if (seat) args.push('--trailer', `Seat: ${seat}`)
+    args.push('--', 'f.txt')
     gitOut(env, args)
     subjects[id] = subject
     return gitOut(env, ['-C', wt, 'rev-parse', 'HEAD']).trim()
@@ -385,9 +386,9 @@ function rerunRepo() {
   hash.C4 = commitAs('C4', { seat: 'test-author', short: OTHER_SHORT })
   hash.C5 = commitAs('C5', { seat: null, short: RERUN_SHORT })
 
-  // The fixture must reproduce the shape that blinded the old form: git parses no Seat trailer here, only Co-Authored-By.
-  const seatTrailers = gitOut(env, ['-C', wt, 'log', '--format=%(trailers:key=Seat,valueonly)'])
-  assert.equal(seatTrailers.trim(), '', 'no commit has a parsed Seat trailer')
+  // The fixture is the plugin COMMIT form: --trailer puts the Seat line in the same trailer block as Co-Authored-By, so git parses it.
+  const seatTrailers = gitOut(env, ['-C', wt, 'log', '--format=%(trailers:key=Seat,valueonly)']).split('\n').filter((l) => l.trim() !== '')
+  assert.equal(seatTrailers.length, 5, 'every commit but the one without a Seat line has a parsed Seat trailer')
   const coAuthors = gitOut(env, ['-C', wt, 'log', '--format=%(trailers:key=Co-Authored-By,valueonly)']).split('\n').filter((l) => l.trim() !== '')
   assert.equal(coAuthors.length, 6, 'every commit has a parsed Co-Authored-By trailer')
 
@@ -461,11 +462,13 @@ function assertNoBody(text, where) {
   assert.equal(text.includes('Seat:'), false, `${where}: a commit body (Seat line) is shown`)
 }
 
-test('S13 (R1 fixture): the temp repository is built from the plugin COMMIT form - Seat and Co-Authored-By are separate -m paragraphs - and the rendered COMMIT line says so', () => {
+test('S13 (R1 fixture): the temp repository is built from the plugin COMMIT form - Seat is a --trailer beside the Co-Authored-By paragraph - and the rendered COMMIT line says so', () => {
   const repo = rerunRepo()
   const prompt = seatPromptFor(repo, 'test-author')
-  assert.ok(prompt.includes('-m "Seat: test-author" -m "Co-Authored-By: '), 'the COMMIT form gives Seat its own -m paragraph before Co-Authored-By')
-  assert.ok(prompt.includes(`[${RERUN_SHORT}]" -m "<why>"`), 'the COMMIT form is subject [short], why, Seat, Co-Authored-By')
+  assert.ok(prompt.includes('--trailer "Seat: test-author"'), 'the COMMIT form carries the Seat line as a --trailer')
+  assert.ok(!prompt.includes('-m "Seat: test-author"'), 'the Seat line is no longer its own -m paragraph')
+  const message = gitOut(repo.env, ['-C', repo.wt, 'log', '-1', '--format=%B', repo.hash.C2])
+  assert.ok(execLib.hasSeatLine(message, 'test-author'), 'the verify seat-line check finds the Seat trailer of a commit made in this form')
 })
 
 test('S13 (R1): at least one of POSIX sh and pwsh is installed to run the rendered command', () => {

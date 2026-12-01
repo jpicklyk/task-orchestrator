@@ -156,7 +156,7 @@ test('S1: reseat implementer-a1 renders an in-phase fix-cycle prompt with the -a
   assert.ok(p.includes(`SEAT: implementer-a1 for item item-${SHORT}`), 'seat line')
   assert.equal(/\bactor\b/i.test(p), false, 'no actor word anywhere in the prompt (AC1): ' + (p.match(/.{0,60}\bactor\b.{0,60}/i) || [''])[0])
   assert.equal(p.includes('ACTOR:'), false, 'no ACTOR line')
-  assert.ok(p.includes('-m "Seat: implementer-a1"'), 'commit trailer')
+  assert.ok(p.includes('--trailer "Seat: implementer-a1"'), 'commit trailer')
   assert.ok(p.includes('with trailer "Seat: implementer-a1"'), 'RERUN CHECK trailer')
   assert.ok(
     p.includes('FIX CYCLE A1: work only section "## Amendment A1" of the item\'s planning note and the blocking findings it cites.'),
@@ -258,7 +258,7 @@ test('S3: test-author-a1 with --declarations text replaces the extractor declara
   assert.equal(out.ok, true, JSON.stringify(out))
   assert.ok(out.prompt.includes(`declarations: ${text}`))
   assert.ok(out.prompt.includes('harnessPointers: ptr-kept'), 'other declarations-v1 fields are kept')
-  assert.ok(out.prompt.includes('-m "Seat: test-author-a1"'))
+  assert.ok(out.prompt.includes('--trailer "Seat: test-author-a1"'))
   assert.ok(out.prompt.includes('FIX CYCLE A1'))
   // parity with the in-run test-author prompt: only the seat name and the fix-cycle line differ
   const inRun = inRunTestAuthorPrompt(core, doc, text)
