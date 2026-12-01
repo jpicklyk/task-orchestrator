@@ -4,8 +4,7 @@ You are the entry seat for this item's current phase: the seat that starts the p
 agent assigned when no seat is named. This rule governs when you may transition the item and what
 you owe once you do.
 
-1. **Follow the dispatch first.** If your dispatch names a seat (for example "implementer",
-   "reviewer", or another named seat), that seat's own transition rule governs and takes
+1. **Follow the dispatch first.** If your dispatch names a seat (for example a writing seat or a reviewing seat), that seat's own transition rule governs and takes
    precedence over the generic rule below.
 2. **Enter the phase once.** As the entry seat, request the phase transition exactly once (the
    orchestration platform's "start" action for this item), then do the work and fill the notes
@@ -72,9 +71,4 @@ you owe once you do.
 - **End the seat on its own.** `runs_write` `end_seat` is sent alone, as the last task-orchestrator
   call, and only after the result of your final `notes_write` has been read as ok. Never batch it with
   a write. If a write failed, report it and leave the seat open for the orchestrator.
-- **Notes are the report.** Distill findings into your notes and route verbatim artifacts (test
-  output, diffs, logs) through `bodyFromFile`. Your final message is one or two lines: item id,
-  outcome, and the note keys you filled; never restate note content.
-- **Leave nothing running.** Never start a background command (run_in_background, `&`, nohup)
-  that can outlive your return; wait for it or stop it before your final message. Bound filesystem
-  searches to the working tree and known caches; never search from `/` or a drive root.
+- Distill findings into your notes and route verbatim artifacts (test output, diffs, logs) through `bodyFromFile`.

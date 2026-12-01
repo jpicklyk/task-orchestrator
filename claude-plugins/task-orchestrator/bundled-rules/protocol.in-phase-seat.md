@@ -17,9 +17,6 @@ ownership.
    even if you can see what it should say.
 4. **Report, don't backfill.** If another seat's required note is missing, wrong, or looks
    incomplete, record that as a finding in your own note rather than editing or creating theirs.
-5. **Report by note, not by restating.** Your final message back is short: which item, what
-   outcome, which note keys you filled. Do not repeat note content in the report -- the notes are
-   the record.
 
 ## claude:
 
@@ -40,6 +37,3 @@ ownership.
   a write. If a write failed, report it and leave the seat open for the orchestrator.
 - Distill findings into your notes and route verbatim artifacts (test output, diffs, logs) through
   `bodyFromFile`.
-- **Leave nothing running.** Never start a background command (run_in_background, `&`, nohup)
-  that can outlive your return; wait for it or stop it before your final message. Bound filesystem
-  searches to the working tree and known caches; never search from `/` or a drive root.

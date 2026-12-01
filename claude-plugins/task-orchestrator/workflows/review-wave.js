@@ -44,48 +44,58 @@ const SEAT_RULES = Object.freeze({
       "protocol": "protocol.in-phase-seat",
       "defaults": [
         "planning-sweeps",
-        "review-cited-claims"
+        "review-cited-claims",
+        "seat-conduct"
       ]
     },
     "implementer": {
       "protocol": "protocol.entry-seat",
       "defaults": [
         "closure-notes",
-        "commit-message"
+        "commit-message",
+        "seat-conduct"
       ]
     },
     "test-author": {
       "protocol": "protocol.in-phase-seat",
       "defaults": [
-        "commit-message"
+        "commit-message",
+        "seat-conduct"
       ]
     },
     "reviewer": {
       "protocol": "protocol.read-only-agent",
       "defaults": [
         "review-scoping",
-        "review-cited-claims"
+        "review-cited-claims",
+        "seat-conduct"
       ]
     },
     "declarations-extractor": {
       "protocol": "protocol.read-only-agent",
       "defaults": [
-        "declarations-extractor"
+        "declarations-extractor",
+        "seat-conduct"
       ]
     },
     "work-seat": {
       "protocol": "protocol.in-phase-seat",
       "defaults": [
-        "commit-message"
+        "commit-message",
+        "seat-conduct"
       ]
     },
     "queue-seat": {
       "protocol": "protocol.in-phase-seat",
-      "defaults": []
+      "defaults": [
+        "seat-conduct"
+      ]
     },
     "read-only": {
       "protocol": "protocol.read-only-agent",
-      "defaults": []
+      "defaults": [
+        "seat-conduct"
+      ]
     },
     "orchestrator": {
       "protocol": "protocol.orchestrator",

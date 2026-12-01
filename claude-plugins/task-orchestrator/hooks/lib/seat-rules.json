@@ -9,35 +9,35 @@
   "roles": {
     "planner": {
       "protocol": "protocol.in-phase-seat",
-      "defaults": ["planning-sweeps", "review-cited-claims"]
+      "defaults": ["planning-sweeps", "review-cited-claims", "seat-conduct"]
     },
     "implementer": {
       "protocol": "protocol.entry-seat",
-      "defaults": ["closure-notes", "commit-message"]
+      "defaults": ["closure-notes", "commit-message", "seat-conduct"]
     },
     "test-author": {
       "protocol": "protocol.in-phase-seat",
-      "defaults": ["commit-message"]
+      "defaults": ["commit-message", "seat-conduct"]
     },
     "reviewer": {
       "protocol": "protocol.read-only-agent",
-      "defaults": ["review-scoping", "review-cited-claims"]
+      "defaults": ["review-scoping", "review-cited-claims", "seat-conduct"]
     },
     "declarations-extractor": {
       "protocol": "protocol.read-only-agent",
-      "defaults": ["declarations-extractor"]
+      "defaults": ["declarations-extractor", "seat-conduct"]
     },
     "work-seat": {
       "protocol": "protocol.in-phase-seat",
-      "defaults": ["commit-message"]
+      "defaults": ["commit-message", "seat-conduct"]
     },
     "queue-seat": {
       "protocol": "protocol.in-phase-seat",
-      "defaults": []
+      "defaults": ["seat-conduct"]
     },
     "read-only": {
       "protocol": "protocol.read-only-agent",
-      "defaults": []
+      "defaults": ["seat-conduct"]
     },
     "orchestrator": {
       "protocol": "protocol.orchestrator",
