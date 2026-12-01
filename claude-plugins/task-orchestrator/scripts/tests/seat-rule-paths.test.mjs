@@ -63,7 +63,7 @@ test('D1: the table holds the rows of the frozen design: protocol key and defaul
       'work-seat': row('protocol.in-phase-seat', ['commit-message']),
       'queue-seat': row('protocol.in-phase-seat', []),
       'read-only': row('protocol.read-only-agent', []),
-      orchestrator: row('protocol.orchestrator', ['orchestration-discipline', 'closure-notes']),
+      orchestrator: row('protocol.orchestrator', ['orchestration-discipline', 'closure-notes', 'feature-closure']),
     },
   })
   assert.equal(TABLE.capabilities.seatRows.includes('orchestrator'), false, 'D1: the orchestrator row is not a seat row')

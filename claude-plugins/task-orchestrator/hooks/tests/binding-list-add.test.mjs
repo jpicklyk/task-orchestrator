@@ -7,7 +7,8 @@
 // default's position, and the add form is read only when the caller passes the bindingListAdd gate (addSupported); with the
 // gate, a malformed object is read as absent. Every expected list below is written out from the seat table rows
 // (hooks/lib/seat-rules.json: implementer defaults [closure-notes, commit-message], planner defaults [planning-sweeps, review-cited-claims],
-// orchestrator defaults [orchestration-discipline, closure-notes]) and the shipped skill defaults table, never from a
+// orchestrator defaults [orchestration-discipline, closure-notes, feature-closure]; the served sets below omit feature-closure,
+// so it is dropped as unserved and these lists hold the first two) and the shipped skill defaults table, never from a
 // resolver's output.
 // BLIND test author: no implementation source was opened; only the supplied declarations, data tables and existing tests.
 // Fixture condition for each absence assertion: the twin in the same test passes the gate (or the plain list form) and the
@@ -278,7 +279,8 @@ test('S10 probes: skills add form follows the same gate; a plain list crosses wi
 // Oracle: record 0022 and the item's D1-D7: the root add form is the orchestrator defaults then the add entries, read only
 // when the server advertises bindingListAdd. The sentences are written out as the existing orchestrator-binding tests write
 // them (hooks/tests/orchestrator-binding.test.mjs); the key order is the seat-rules.json orchestrator row: protocol.orchestrator,
-// then the defaults orchestration-discipline, closure-notes, then the add entries.
+// then the defaults orchestration-discipline, closure-notes, feature-closure (outside the served set here, so absent), then the
+// add entries.
 // Fixture condition for the absence assertions: the twin with bindingListAdd advertised passes the same member and adds x.
 
 const LINE_HEAD = `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: `;

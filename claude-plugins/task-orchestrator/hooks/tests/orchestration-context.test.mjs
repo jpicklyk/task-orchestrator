@@ -11,7 +11,7 @@
 //     `retryAfterMs`; blocked items carry `blockedReason` (`awaiting_decision` + `decisionId`, decisions
 //     via `runs_write` `raise`); `items_write` `create_tree`; `items_read` `context`; cascade lifecycle
 //     rules (auto parents only; a parent in review is never cascaded, reported `review-pending`; blocked
-//     items never move); last numbered principle is the P36 feature-closure principle; at least one fenced
+//     items never move); last numbered principle is the one-line pointer to the rule `feature-closure`; at least one fenced
 //     to-call block and every block passes checkToCall against the tool catalog; each variant < 9000 chars.
 //   - tool names and arg shapes: hooks/lib/tool-catalog.json and current/docs/api-reference.md.
 
@@ -334,21 +334,16 @@ test('S5: no sentence says trait order selects the dispatch model (model-selecti
   }
 });
 
-test('S5: the last numbered principle is the P36 feature-closure principle, in both variants', () => {
+test('S5: the last numbered principle is a one-line pointer to the rule `feature-closure`, in both variants', () => {
   for (const [name, cfg] of VARIANTS) {
     const c = textOf(cfg);
     const starts = [...c.matchAll(/^[ \t]*\d+\.[ \t]/gm)].map((m) => m.index);
     assert.ok(starts.length >= 2, `${name}: expected a numbered list of principles`);
-    const last = starts[starts.length - 1];
-    const tail = c.slice(last);
-    for (const needle of ['orchestrator-confirmation', '`orchestration-discipline`']) {
-      assert.ok(tail.includes(needle), `${name}: last numbered principle lacks "${needle}"`);
+    const tail = c.slice(starts[starts.length - 1]).split('\n')[0];
+    assert.ok(tail.includes('`feature-closure`'), `${name}: last numbered principle lacks the rule name: ${tail}`);
+    for (const needle of ['orchestrator-confirmation', 'orchestration-discipline', 'cascade', 'terminal', 're-check']) {
+      assert.ok(!tail.includes(needle), `${name}: last numbered principle holds "${needle}", the policy lives in the rule: ${tail}`);
     }
-    assert.ok(!tail.includes('N of N disposed'), `${name}: the disposition format lives in the rule, not the tail`);
-    assert.match(tail, /feature-level review|feature review|review of the feature/i, name);
-    assert.match(tail, /terminal/i, name);
-    assert.match(tail, /explicit/i, name);
-    assert.match(tail, /no cascade|not cascade|never cascade|does not cascade|without cascad/i, name);
   }
 });
 
@@ -454,7 +449,7 @@ test('CM5: the section keeps the to-call, retired-name and last-numbered-princip
       assert.ok(!new RegExp('(?<![A-Za-z0-9_])' + t + '(?![A-Za-z0-9_])').test(section), `${name}: ${t}`);
     }
     const starts = [...c.matchAll(/^[ \t]*\d+\.[ \t]/gm)].map((m) => m.index);
-    assert.ok(c.slice(starts[starts.length - 1]).includes('orchestrator-confirmation'), name);
+    assert.ok(c.slice(starts[starts.length - 1]).includes('`feature-closure`'), name);
     assert.ok(!section.includes('mcp__'), name);
     for (const ch of section) assert.ok(ch.charCodeAt(0) < 128, `${name}: non-ASCII`);
   }

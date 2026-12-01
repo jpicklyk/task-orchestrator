@@ -195,6 +195,7 @@ const BUNDLED_KEYS = [
   'declarations-extractor',
   'protocol.commit',
   'commit-message',
+  'feature-closure',
 ];
 const PROTOCOL_BUNDLED_KEYS = BUNDLED_KEYS.filter((k) => k.startsWith('protocol.'));
 function bundledNormalizedBytes(key) {

@@ -23,7 +23,7 @@ An item's `type` selects its schema in `.taskorchestrator/config.yaml`: per-root
 5. **Know current state** - query MCP (`items_read`) before deciding.
 6. **Communicate concisely** - status first, action second.
 7. **Run multi-item plans through run-wave** - a plan whose materialized items meet the post-plan hand-off condition runs through `/task-orchestrator:run-wave`; otherwise dispatch or implement as the schema directs.
-8. **Close a multi-child feature through one feature-level review** - a parent with a review phase is reviewed once, in `review`, after every child is terminal; findings are disposed per the `orchestrator-confirmation` guidance, and after fixes the original reviewer re-checks the fix diff (a fresh reviewer seat only when it cannot be resumed), per the rule `orchestration-discipline`. A parent in `review` never cascades to terminal: complete it explicitly once the review passes.
+8. **Feature closure** - close a parent that has a review phase by the rule `feature-closure`.
 
 ## Core Calls
 

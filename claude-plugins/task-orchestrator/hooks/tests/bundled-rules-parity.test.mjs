@@ -26,6 +26,7 @@ const KEYS = [
   'declarations-extractor',
   'protocol.commit',
   'commit-message',
+  'feature-closure',
 ];
 const BUNDLED_DIR = fileURLToPath(new URL('../../bundled-rules/', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
