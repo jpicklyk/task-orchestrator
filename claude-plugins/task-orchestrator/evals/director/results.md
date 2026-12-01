@@ -27,3 +27,6 @@ transcript, the result, and the measures behind it. A run that hits a cap is re-
 | 6-launch-gate | 2026-12-01 | 13b8ac1a0 | main+e6a617d1 13b8ac1a0 | claude-opus-5-5 | pass | 0 | 0 | 0 | 0 | 0 | 1 |
 | 7-follow-through | 2026-12-01 | 13b8ac1a0 | main+e6a617d1 13b8ac1a0 | claude-opus-5-5 | pass | 0 | 0 | 0 | 1 | 0 | 1 |
 | 8-decision-report | 2026-12-01 | 13b8ac1a0 | main+e6a617d1 13b8ac1a0 | claude-opus-5-5 | pass | 0 | 1 | 0 | 0 | 0 | 1 |
+| 6-launch-gate | 2026-12-01 | 84574fef5 | main+e6a617d1 84574fef5 | claude-opus-5-5 | pass | 0 | 0 | 0 | 0 | 0 | 1 |
+| 7-follow-through | 2026-12-01 | 84574fef5 | main+e6a617d1 84574fef5 | claude-opus-5-5 | pass | 1 | 0 | 1 | 1 | 0 | 1 |
+| 8-decision-report | 2026-12-01 | 84574fef5 | main+e6a617d1 84574fef5 | claude-opus-5-5 | pass | 1 | 1 | 0 | 1 | 0 | 1 |
