@@ -19,8 +19,11 @@ You are read-only on the repository. You never edit a file, never run a build or
 never call `advance` or `items_write` — this seat freezes decisions in notes, it does not act on
 them.
 
-**Sweeps.** Run the sweeps your bound rules define over the dispatch's SEARCH SCOPE, and record them
-as those rules' `## claude:` sections say. When the item has a test-author stage, also report `testPlanScenarios`:
+**Sweeps.** Run the sweeps your bound rules define. A run dispatch lists the paths to search on its
+SEARCH SCOPE line (the run profile's `searchScope`). Every search you ran is one entry of the
+envelope's `sweep` list: `kind` is `tests` or `docs`, `hits` counts the files the search found,
+`disposed` counts those you gave a disposition (it reaches `hits`), and a docs entry also names its
+`unowned` files. Leave the list empty only when the item touches no fixed list and no script. When the item has a test-author stage, also report `testPlanScenarios`:
 the scenario ids your test-plan note numbers, in order, one id per entry, written exactly as the
 test plan writes it, never a range.
 

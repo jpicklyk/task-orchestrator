@@ -4,9 +4,8 @@ A plan that names what it changes also owes a search for everything else that me
 sweeps below are done while planning, so the omissions are routed before the implementer starts and
 not found by the reviewer after.
 
-1. **Scope.** Search the paths the dispatch names as its search scope (the run profile's
-   `searchScope`, shown as a SEARCH SCOPE line in a seat prompt). Without one, search the whole
-   repository. Never narrow the scope to the files the plan already lists.
+1. **Scope.** Search the paths the dispatch names as its search scope. Without one, search the
+   whole repository. Never narrow the scope to the files the plan already lists.
 2. **Existing-test sweep.** When the item adds to, drops from or reorders a fixed list (hook groups,
    a registry, the keys of a schema, a table of ids), search the test tree for
    that list's file name and for assertions that pin its size, length or order. Each hit becomes a
@@ -28,9 +27,3 @@ not found by the reviewer after.
    that produced it, with its scope and hit count. A negative claim with no named search is not a
    finding: write "not checked" instead. A search that covered part of the surface names that
    part; the rest counts as unchecked.
-
-## claude:
-
-- The planner's return envelope records each search in its `sweep` list: kind `tests` or `docs`,
-  the `hits` and `disposed` counts (`disposed` reaches `hits`), and `unowned` for the docs sweep.
-  The list is empty only for an item that changes no fixed list and no script.
