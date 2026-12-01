@@ -1529,7 +1529,7 @@ partial result.
 
 **`effective`** is one layered read. With `rootId` it is that root's config over the server's; without it, the
 server config alone (no scope check, `read` only). `schemas` lists every registered type resolved (`configSource`
-is `per-root` or `global`), `traits` carries `dispatch` and `resources` when declared, `orchestrator` (top level, and per trait that declares one) is `{rules?, skills?}` (arrays, or `{add: [..]}` for an additive list with no server list under it), `statusGraph` is the
+is `per-root` or `global`), `traits` carries `dispatch` and `resources` when declared, `orchestrator` (top level, and per trait that declares one) is `{rules?, skills?}` (arrays, or `{add: [..]}` when the resolved list is still additive: a root add with no server list, a root add over a server add, or a server add with no root list), `statusGraph` is the
 structural transition graph for those types, and the two fingerprints are omitted when that layer has none. The
 status graph is structural: it shows which triggers are valid per role, not whether an item's gates would pass.
 

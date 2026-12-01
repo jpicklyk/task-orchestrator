@@ -1,6 +1,6 @@
 # 0018 Content placement: every statement has one layer and one concept
 
-**Status:** Accepted | **Date:** 2026-11-26 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 13 and 20; the former root `CLAUDE.md` section "Domains and responsibilities", whose substance this record took over
+**Status:** Accepted, amended by [0022](0022-additive-binding-lists.md) | **Date:** 2026-11-26, amended 2026-11-30 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 13 and 20; the former root `CLAUDE.md` section "Domains and responsibilities", whose substance this record took over
 
 ## Decision
 
@@ -44,13 +44,13 @@ Example, test blindness: how to derive a test's expected result from the specifi
 Binding is declared in config, from these sources:
 
 - **For a seat:** the seat entry's `rules:` and `skills:`, and a note's `skill:` or `skillPointer`, in the project's schema.
-- **For the orchestrator:** the orchestrator binding, the `orchestrator:` block (`rules`, `skills`) at config root and on a trait; a schema reaches a trait's binding through `default_traits` ([0017](0017-orchestrator-binding.md)). The root list replaces the plugin's orchestrator defaults; a trait's list adds to them for an item that carries the trait.
-- **Where config is silent:** the plugin's defaults tables, which are data only (default keys by seat name, and an `orchestrator` row: rule defaults in `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`, skill defaults in `claude-plugins/task-orchestrator/hooks/lib/seat-skill-defaults.json`), never prose in a skill or a hook. A seat whose name has no defaults row gets no defaults. A declared list always replaces the table's defaults for that seat.
+- **For the orchestrator:** the orchestrator binding, the `orchestrator:` block (`rules`, `skills`) at config root and on a trait; a schema reaches a trait's binding through `default_traits` ([0017](0017-orchestrator-binding.md)). The root list replaces the plugin's orchestrator defaults, or with `{add: [...]}` extends the list beneath it ([0022](0022-additive-binding-lists.md)); a trait's list adds to them for an item that carries the trait.
+- **Where config is silent:** the plugin's defaults tables, which are data only (default keys by seat name, and an `orchestrator` row: rule defaults in `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`, skill defaults in `claude-plugins/task-orchestrator/hooks/lib/seat-skill-defaults.json`), never prose in a skill or a hook. A seat whose name has no defaults row gets no defaults. A declared plain list replaces the table's defaults for that seat; a declared `{add: [...]}` keeps them and appends ([0022](0022-additive-binding-lists.md)).
 
 A rule key reaches a seat or the orchestrator in exactly one of two classes, from one plugin table (`claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`):
 
 - **Protocol rule:** a rule the tool's own machinery breaks without. It is tool mechanics outside binding, chosen by the plugin from the seat's served facts, `enters` and `writes` ([0016](0016-seat-capability-and-orchestrator-notes.md)), and for the orchestrator `protocol.orchestrator`. Every writing seat gets `protocol.commit`: the item tag, the `Seat:` trailer and path-scoped commits, the commit form verify reads. No schema or declared list removes a protocol rule; a declared protocol key that does not match the seat's facts is dropped and reported. A project may replace a protocol rule's text, and its copy then stops receiving plugin updates.
-- **Seat default:** applies only where the seat declares no `rules` list, which replaces it. `review-scoping` is one; `commit-message` (subject style, `Co-Authored-By`) is one on the defaults rows of the seats that write.
+- **Seat default:** applies only where the seat declares no plain `rules` list, which replaces it; an `{add: [...]}` list keeps it. `review-scoping` is one; `commit-message` (subject style, `Co-Authored-By`) is one on the defaults rows of the seats that write.
 
 Conduct a project adds goes in a project rule on the seat's `rules` list or in the orchestrator binding. Note guidance says what a note must record and in what shape; how to do the work belongs in the skill bound to the note or seat.
 
