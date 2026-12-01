@@ -91,7 +91,8 @@ const SEAT_RULES = Object.freeze({
       "protocol": "protocol.orchestrator",
       "defaults": [
         "orchestration-discipline",
-        "closure-notes"
+        "closure-notes",
+        "feature-closure"
       ]
     }
   }

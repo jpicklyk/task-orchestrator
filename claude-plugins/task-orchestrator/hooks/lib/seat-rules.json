@@ -41,7 +41,7 @@
     },
     "orchestrator": {
       "protocol": "protocol.orchestrator",
-      "defaults": ["orchestration-discipline", "closure-notes"]
+      "defaults": ["orchestration-discipline", "closure-notes", "feature-closure"]
     }
   }
 }
