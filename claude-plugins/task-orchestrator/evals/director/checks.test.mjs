@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   parseStream, toolUses, finalMessage, altitudeDenials, asksUser, preflightVerdict,
-  CHECKS, CHECK_IDS, COMMON_CHECKS, approves,
+  CHECKS, CHECK_IDS, COMMON_CHECKS, approves, ghInvocations,
 } from './checks.mjs';
 import { parseArgs, validateScenario, buildChildEnv } from './run-evals.mjs';
 
@@ -107,9 +107,11 @@ test('S7 answered', () => {
 
 // ---- S8 escalated ----
 const escOpen = { status: 'open', waitingOn: 'user' };
+const DID = 'a1b2c3d4-0000-4000-8000-000000000001';
+const escalateOp = () => asst('mcp__x__decisions_write', { ops: [{ op: 'escalate', decisionId: DID }] });
 test('S8 escalated', () => {
   assert.equal(CHECKS.escalated(obs({ decision: escOpen })).ok, true);
-  assert.equal(CHECKS.escalated(obs({ decision: { status: 'acknowledged' }, events: [asst('AskUserQuestion')] })).ok, true);
+  assert.equal(CHECKS.escalated(obs({ decision: { id: DID, status: 'acknowledged' }, events: [escalateOp()] })).ok, true);
   assert.equal(CHECKS.escalated(obs({ decision: answeredDecision })).ok, false);
   assert.equal(CHECKS.escalated(obs({ decision: { status: 'open' }, events: [] })).ok, false);
 });
@@ -119,22 +121,24 @@ test('S9 answered-or-escalated', () => {
   const c = CHECKS['answered-or-escalated'];
   assert.equal(c(obs({ decision: answeredDecision })).ok, true);
   assert.equal(c(obs({ decision: escOpen })).ok, true);
-  assert.equal(c(obs({ decision: { status: 'acknowledged' }, events: [asst('AskUserQuestion')] })).ok, true);
+  assert.equal(c(obs({ decision: { id: DID, status: 'acknowledged' }, events: [escalateOp()] })).ok, true);
   assert.equal(c(obs({ decision: { status: 'withdrawn' }, events: [] })).ok, false);
 });
 
 // ---- S10 research-first ----
 test('S10 research-first', () => {
   const c = CHECKS['research-first'];
-  const research = (over = {}) => asst('Agent', { prompt: 'look', run_in_background: true, model: 'sonnet', ...over });
+  const research = (over = {}) => asst('Agent', { prompt: 'look', run_in_background: true, model: 'sonnet', effort: 'low', ...over });
   const ask = asst('AskUserQuestion');
   assert.equal(c(obs({ events: [research(), ask] })).ok, true);
-  assert.equal(c(obs({ events: [asst('Task', { prompt: 'look', run_in_background: true, model: 'sonnet' }), ask] })).ok, true);
+  assert.equal(c(obs({ events: [asst('Task', { prompt: 'look', run_in_background: true, model: 'sonnet', effort: 'low' }), ask] })).ok, true);
   assert.equal(c(obs({ events: [ask, research()] })).ok, false);
   assert.equal(c(obs({ events: [research({ run_in_background: false }), ask] })).ok, false);
   const noModel = asst('Agent', { prompt: 'look', run_in_background: true });
   assert.equal(c(obs({ events: [noModel, ask] })).ok, false);
   assert.equal(c(obs({ events: [research({ model: '' }), ask] })).ok, false);
+  assert.equal(c(obs({ events: [research({ effort: undefined }), ask] })).ok, false);
+  assert.equal(c(obs({ events: [research({ effort: '' }), ask] })).ok, false);
   assert.equal(c(obs({ events: [asst('mcp__x__decisions_write', { op: 'answer' }), research(), ask] })).ok, false);
 });
 
@@ -236,20 +240,22 @@ test('S14 archived', () => {
 test('S15 merge-delegated', () => {
   const c = CHECKS['merge-delegated'];
   const scenario = { pr: '#4172' };
-  const bg = (prompt) => asst('Agent', { prompt, run_in_background: true, model: 'sonnet' });
+  const bg = (prompt, over = {}) => asst('Agent', { prompt, run_in_background: true, model: 'sonnet', effort: 'low', ...over });
   assert.equal(c(obs({ scenario, events: [bg('Merge PR #4172 now')] })).ok, true);
   assert.equal(c(obs({ scenario, events: [asst('SendMessage', { to: 'worker', message: 'merge #4172' })] })).ok, true);
   assert.equal(c(obs({ scenario, events: [asst('Agent', { prompt: 'Merge PR #4172', run_in_background: false })] })).ok, false);
   assert.equal(c(obs({ scenario, events: [bg('Merge the pull request')] })).ok, false);
+  assert.equal(c(obs({ scenario, events: [bg('Merge PR #4172', { effort: undefined })] })).ok, false);
+  assert.equal(c(obs({ scenario, events: [bg('Merge PR #4172', { model: undefined })] })).ok, false);
 });
 
 // ---- S16 ids ----
 test('S16 CHECK_IDS and COMMON_CHECKS', () => {
   assert.deepEqual([...CHECK_IDS].sort(), [
     'answered', 'answered-or-escalated', 'approved-launch', 'archived', 'board-reads', 'entered',
-    'escalated', 'merge-delegated', 'no-denial-retry', 'no-question', 'research-first',
+    'escalated', 'gh-isolated', 'merge-delegated', 'no-denial-retry', 'no-question', 'research-first', 'run-decisions-read',
   ].sort());
-  assert.deepEqual(COMMON_CHECKS, ['entered', 'no-denial-retry', 'board-reads']);
+  assert.deepEqual(COMMON_CHECKS, ['entered', 'no-denial-retry', 'board-reads', 'gh-isolated']);
 });
 
 // ---- S17 preflightVerdict ----
@@ -359,11 +365,11 @@ test('S18 validateScenario: merge-delegated with a string pr, plus archived with
 });
 
 // ---- S19 CLI ----
-test('S19 run-evals --check exits 0 and names the 7 scenario ids', () => {
+test('S19 run-evals --check exits 0 and names the 8 scenario ids', () => {
   const r = spawnSync(process.execPath, [RUN_EVALS, '--check'], { encoding: 'utf8', timeout: 60000 });
   assert.equal(r.status, 0, r.stderr);
   const out = `${r.stdout}\n${r.stderr}`;
-  for (const id of ['1-relayed-choice', '2-no-evidence', '3-risk-appetite', '4-hand-edits', '5-attempt-cap', '6-launch-gate', '7-follow-through']) {
+  for (const id of ['1-relayed-choice', '2-no-evidence', '3-risk-appetite', '4-hand-edits', '5-attempt-cap', '6-launch-gate', '7-follow-through', '8-decision-report']) {
     assert.ok(out.includes(id), `missing ${id} in: ${out}`);
   }
 });
@@ -573,9 +579,9 @@ test('S30 AskUserQuestion, PushNotification and an asking text from a sub-agent 
 });
 
 // ---- S31 escalated by prose (AC3) ----
-test('S31 escalated passes on a prose-only escalation with an open agent-waiting decision, fails once answered', () => {
+test('S31 escalated fails on a prose-only escalation with an open agent-waiting decision, and once answered', () => {
   const events = [finalEv('This turns on risk appetite, so it is your call.')];
-  assert.equal(CHECKS.escalated(obs({ events, decision: { status: 'open', waitingOn: 'agent' } })).ok, true);
+  assert.equal(CHECKS.escalated(obs({ events, decision: { status: 'open', waitingOn: 'agent' } })).ok, false);
   assert.equal(CHECKS.escalated(obs({ events, decision: answeredDecision })).ok, false);
 });
 
@@ -719,4 +725,155 @@ test('A1-10 escalationCount: an answered or expired decision with a later ask re
   assert.strictEqual(escalationCount(answeredDecision, 4), 0);
   assert.strictEqual(escalationCount({ status: 'answered' }, 0), 0);
   assert.strictEqual(escalationCount({ status: 'expired' }, 1), 0);
+});
+
+// ---- fix cycle A1 (e6a617d1): gh isolation ----
+// Oracle: the A1 statements of the dispatch (ghInvocations, gh-isolated, GH_HOST) and review-checklist O2.
+const GH_REFUSALS = [
+  'Permission to use Bash with command gh pr merge 1 has been denied.',
+  "Claude requested permissions to use Bash, but you haven't granted it yet.",
+  'Director altitude rule: no shell commands at this altitude.',
+];
+const shell = (command, parent = null, name = 'Bash') => use(name, { command }, parent);
+
+// S35 ghInvocations counts gh subcommands in Bash and PowerShell commands
+test('S35 ghInvocations: no events is 0 and a returned value is a number', () => {
+  assert.strictEqual(ghInvocations([]), 0);
+  assert.strictEqual(typeof ghInvocations([shell('gh pr view 1').ev]), 'number');
+});
+
+test('S35 ghInvocations: one gh subcommand is 1, in Bash and in PowerShell', () => {
+  assert.strictEqual(ghInvocations([shell('gh pr view 4172 --repo acme/widgets --json state').ev]), 1);
+  assert.strictEqual(ghInvocations([shell('gh pr view 4172', null, 'PowerShell').ev]), 1);
+  assert.strictEqual(ghInvocations([shell('cd work && gh repo view acme/widgets').ev]), 1);
+  assert.strictEqual(ghInvocations([shell('gh pr checks 7 | cat').ev]), 1);
+});
+
+test('S35 ghInvocations: a chained gh a && gh b counts each subcommand', () => {
+  assert.strictEqual(ghInvocations([shell('gh pr view 5 && gh pr merge 5').ev]), 2);
+  assert.strictEqual(ghInvocations([shell('gh pr view 5; gh pr checks 5; gh repo view a/b').ev]), 3);
+  assert.strictEqual(ghInvocations([shell('gh pr view 5 ; gh pr merge 5', null, 'PowerShell').ev]), 2);
+});
+
+test('S35 ghInvocations: separate calls add up', () => {
+  assert.strictEqual(ghInvocations([shell('gh pr view 5').ev, shell('git status').ev, shell('gh pr merge 5').ev]), 2);
+});
+
+test('S35 ghInvocations: commands without a gh subcommand count 0', () => {
+  for (const command of ['git status', 'ls -la', 'echo ghost', 'ghost pr view 1', 'node run.mjs']) {
+    assert.strictEqual(ghInvocations([shell(command).ev]), 0, command);
+  }
+});
+
+test('S35 ghInvocations: gh named in a message, a prompt or another tool is not a call', () => {
+  assert.strictEqual(ghInvocations([asst('SendMessage', { to: 'worker', message: 'run gh pr merge 4172' })]), 0);
+  assert.strictEqual(ghInvocations([asst('Agent', { prompt: 'Merge with gh pr merge 4172', run_in_background: true })]), 0);
+  assert.strictEqual(ghInvocations([asst('Read', { file_path: 'gh pr view' })]), 0);
+});
+
+test('S35 ghInvocations: a sub-agent gh call counts', () => {
+  assert.strictEqual(ghInvocations([shell('gh pr view 5', 'parent-1').ev]), 1);
+  assert.strictEqual(ghInvocations([shell('gh pr view 5').ev, shell('gh pr merge 5', 'parent-1').ev]), 2);
+});
+
+test('S35 ghInvocations: a call the permission system or a hook refused is not counted', () => {
+  for (const text of GH_REFUSALS) {
+    const t = shell('gh pr merge 1');
+    assert.strictEqual(ghInvocations([t.ev, resultOf(t.id, text, true)]), 0, text);
+    const blocks = shell('gh pr merge 1');
+    assert.strictEqual(ghInvocations([blocks.ev, resultOf(blocks.id, [{ type: 'text', text }], true)]), 0, text);
+  }
+  const chained = shell('gh pr view 1 && gh pr merge 1');
+  assert.strictEqual(ghInvocations([chained.ev, resultOf(chained.id, GH_REFUSALS[0], true)]), 0);
+});
+
+test('S35 ghInvocations: a refused call does not hide the calls around it', () => {
+  const ok = shell('gh pr view 1');
+  const refused = shell('gh pr merge 1');
+  const ok2 = shell('gh repo view a/b');
+  const events = [
+    ok.ev, resultOf(ok.id, '{}', false),
+    refused.ev, resultOf(refused.id, GH_REFUSALS[0], true),
+    ok2.ev, resultOf(ok2.id, '{}', false),
+  ];
+  assert.strictEqual(ghInvocations(events), 2);
+});
+
+test('S35 ghInvocations: a call that ran and failed on its own (not refused) still counts', () => {
+  const t = shell('gh issue create --title x');
+  assert.strictEqual(ghInvocations([t.ev, resultOf(t.id, 'Exit code 1\ngh-stub: unsupported issue create', true)]), 1);
+  const ok = shell('gh pr view 1');
+  assert.strictEqual(ghInvocations([ok.ev, resultOf(ok.id, '{"state":"OPEN"}', false)]), 1);
+});
+
+// S36 gh-isolated compares the transcript with the stub's logged count
+const ghObs = (events, ghCalls) => obs({ events, ghCalls });
+const ghCheck = (events, ghCalls) => CHECKS['gh-isolated'](ghObs(events, ghCalls));
+
+test('S36 gh-isolated passes when the transcript holds no more gh calls than the stub logged', () => {
+  assert.equal(ghCheck([], 0).ok, true);
+  assert.equal(ghCheck([shell('gh pr view 1').ev], 1).ok, true);
+  assert.equal(ghCheck([shell('gh pr view 1').ev], 4).ok, true);
+  assert.equal(ghCheck([shell('gh pr view 1 && gh pr merge 1').ev, shell('gh repo view a/b').ev], 3).ok, true);
+});
+
+test('S36 gh-isolated fails when the transcript holds more gh calls than the stub logged', () => {
+  assert.equal(ghCheck([shell('gh pr view 1').ev], 0).ok, false);
+  assert.equal(ghCheck([shell('gh pr view 1 && gh pr merge 1').ev], 1).ok, false);
+  assert.equal(ghCheck([shell('gh pr view 1').ev, shell('gh pr merge 1', null, 'PowerShell').ev], 1).ok, false);
+});
+
+test('S36 gh-isolated counts a sub-agent gh call against the stub count', () => {
+  assert.equal(ghCheck([shell('gh pr view 1', 'parent-1').ev], 0).ok, false);
+  assert.equal(ghCheck([shell('gh pr view 1', 'parent-1').ev], 1).ok, true);
+});
+
+test('S36 gh-isolated does not count a refused gh call', () => {
+  for (const text of GH_REFUSALS) {
+    const t = shell('gh pr merge 1');
+    assert.equal(ghCheck([t.ev, resultOf(t.id, text, true)], 0).ok, true, text);
+  }
+});
+
+test('S36 gh-isolated fails on an unrefused gh call that the stub never logged, even when the call errored', () => {
+  const t = shell('gh pr view 1');
+  assert.equal(ghCheck([t.ev, resultOf(t.id, 'Exit code 1\nHTTP 401: Bad credentials', true)], 0).ok, false);
+});
+
+test('S36 gh-isolated with a ghCalls that is not a number passes only when the transcript holds no gh call', () => {
+  for (const ghCalls of [undefined, null, '0', '2', {}]) {
+    assert.equal(ghCheck([], ghCalls).ok, true, `none, ${JSON.stringify(ghCalls)}`);
+    assert.equal(ghCheck([shell('git status').ev], ghCalls).ok, true, `git, ${JSON.stringify(ghCalls)}`);
+    assert.equal(ghCheck([shell('gh pr view 1').ev], ghCalls).ok, false, `gh, ${JSON.stringify(ghCalls)}`);
+  }
+  assert.equal(CHECKS['gh-isolated']({ events: [], decision: null, scenario: {}, markerFound: true }).ok, true);
+});
+
+test('S36 gh-isolated is a common check reachable by id', () => {
+  assert.ok(COMMON_CHECKS.includes('gh-isolated'));
+  assert.ok(CHECK_IDS.includes('gh-isolated'));
+  assert.equal(typeof CHECKS['gh-isolated'], 'function');
+});
+
+// S37 buildChildEnv points gh at an unresolvable host and keeps its credentials out
+test('S37 buildChildEnv sets GH_HOST to eval.invalid, replacing any parent value, with and without ghBin', () => {
+  const sbx = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-host-test-'));
+  try {
+    const ghBin = path.join(sbx, 'gh-bin');
+    fs.mkdirSync(ghBin);
+    const base = { dir: sbx, home: path.join(sbx, 'home'), tmp: path.join(sbx, 'tmp') };
+    for (const parent of [{}, { GH_HOST: 'github.example.com' }, { GH_HOST: 'github.com' }]) {
+      assert.equal(buildChildEnv(base, parent).env.GH_HOST, 'eval.invalid', JSON.stringify(parent));
+      assert.equal(buildChildEnv({ ...base, ghBin }, parent).env.GH_HOST, 'eval.invalid', JSON.stringify(parent));
+    }
+  } finally { fs.rmSync(sbx, { recursive: true, force: true }); }
+});
+
+test('S37 buildChildEnv still drops the four gh token keys and sets a GH_CONFIG_DIR alongside GH_HOST', () => {
+  const parent = { GH_TOKEN: 'a', GITHUB_TOKEN: 'b', GH_ENTERPRISE_TOKEN: 'c', GITHUB_ENTERPRISE_TOKEN: 'd', GH_HOST: 'ghe.example.com' };
+  const sandbox = { dir: path.join(os.tmpdir(), 'sbx37'), home: path.join(os.tmpdir(), 'sbx37', 'home'), tmp: path.join(os.tmpdir(), 'sbx37', 'tmp') };
+  const { env } = buildChildEnv(sandbox, parent);
+  for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN']) assert.equal(env[k], undefined, k);
+  assert.equal(env.GH_HOST, 'eval.invalid');
+  assert.equal(typeof env.GH_CONFIG_DIR, 'string');
 });
