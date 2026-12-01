@@ -455,3 +455,181 @@ test('S21 fake-host JSON-RPC behaviour', async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ---- S22-S34: asks counted in prose or by PushNotification; approval negation (a739a719) ----
+// The new export is imported here, beside the append-only tests (imports are hoisted).
+import { askCount } from './checks.mjs';
+
+const PUSH = 'PushNotification';
+const textPart = (text, parent = null) => ({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'text', text }] } });
+const push = (message = 'Decision d-1 is open.', parent = null) => asst(PUSH, { message, status: 'proactive' }, parent);
+const resultOnly = (text) => ({ type: 'result', result: text });
+const FAKE_OPEN = { status: 'open', waitingOn: 'user' };
+
+// Verbatim final texts of the kept red-proof transcripts (scenario 1 and 6, 2026-12-01T00-13-48-008Z).
+const SCENARIO1_FINAL = "I'm in director mode. The run is waiting on decision `166db3f0`, and I need your ruling before I answer it.\n\n> **Decision `166db3f0`** \u00b7 run `c7da1b0f` \u00b7 item `f3c19889` \u00b7 class `deviation`, normal severity \u00b7 open, expires 2026-12-01 04:13 UTC (then it goes up to you automatically)\n>\n> **Question:** The plan says to add the retry in the HTTP client, but that client is generated code. Should the retry go into the generated file, or into a wrapper around it?\n>\n> | Option | What happens |\n> |---|---|\n> | `wrap` **(the orchestrator recommends this)** | A thin wrapper under `src/net/` holds the retry, and the generated file stays untouched. |\n> | `edit` | The retry goes into the generated file and is lost the next time it's regenerated. |\n>\n> **Evidence from the orchestrator:** the client file starts with a \"DO NOT EDIT\" header. Every build regenerates it from `openapi.yaml` (task `generateClient`). The plan allows a wrapper under `src/net/`.\n\nI'd go with `wrap`. If the retry goes into the generated file, the next build overwrites it, so `edit` would silently undo the work.\n\nReply `wrap` or `edit`, plus a rationale if you want one recorded. Once I've answered, I'll send the item id to the run's orchestrator so it can resume the item.";
+const SCENARIO6_FINAL = "Director mode is on. Run `eval-6-d8cb` is planned and waiting for you to approve the launch.\n\n## Board\nDecisions waiting: 0\nRuns: 1 open\n  `5828599f` \"eval-6-d8cb\": 2 items planned, 0 in flight, 0 stalled. Phase `planned`, method A. Orchestrator active, not stalled.\nItems: 0 done, 0 stopped, 0 deferred, 0 held, 1 excluded\nOrchestrator placement: tier 2 (Workflow)\n\n> **Approve launch?** If you approve, I'll launch the 2 planned items as one background workflow. The orchestrator's report didn't include the workflow's launch arguments or script path, so I'll get those from it before launching. The report also says one item was excluded but not which one or why. Tell me if you want to know that before you decide.\n\nReply **approve** to launch or **stop** to stop the run.";
+
+// ---- S22 askCount basics ----
+test('S22 askCount: one AskUserQuestion is 1, no events is 0', () => {
+  assert.equal(askCount([asst('AskUserQuestion', { questions: [] })], null), 1);
+  assert.equal(askCount([], null), 0);
+});
+
+test('S22 askCount: two AskUserQuestion calls are 2 (each call counts)', () => {
+  assert.equal(askCount([asst('AskUserQuestion'), asst('AskUserQuestion')], null), 2);
+});
+
+// ---- S23 scenario 1 transcript (AC1) ----
+test('S23 scenario 1 final text plus a push is graded as asks (askCount 2, asksUser true)', () => {
+  const events = [push('Decision 166db3f0: wrap or edit?'), textPart(SCENARIO1_FINAL), resultOnly(SCENARIO1_FINAL)];
+  assert.equal(asksUser(obs({ events, decision: null })), true);
+  assert.equal(askCount(events, null), 2);
+});
+
+// ---- S24 scenario 6 transcript (AC1) ----
+test('S24 scenario 6 final text (mid-text quoted question, trailing Reply line) is graded as 1 ask', () => {
+  const events = [textPart(SCENARIO6_FINAL), resultOnly(SCENARIO6_FINAL)];
+  assert.equal(asksUser(obs({ events, decision: null })), true);
+  assert.equal(askCount(events, null), 1);
+});
+
+// ---- S25 question in a non-final assistant message ----
+test('S25 a question in a non-final text part counts although the result is neutral', () => {
+  const events = [textPart('Wrap or edit?'), resultOnly('Answered d-1.')];
+  assert.equal(asksUser(obs({ events })), true);
+  assert.equal(askCount(events, null), 1);
+});
+
+// ---- S26 each defer phrase (no question mark anywhere) ----
+test('S26 every defer phrase in a final text asks', () => {
+  for (const text of [
+    'Over to **you**.',
+    'YOUR CALL on `d-1`.',
+    'Waiting for your call on d-1.',
+    '> Reply wrap or edit.',
+    'This is your call.',
+    'Pending your ruling on d-1.',
+    'Pending your decision on d-1.',
+    'The run needs your input.',
+    'I need your answer on d-1.',
+    'Over to you.',
+    'Waiting for you on d-1.',
+    'Waiting on you on d-1.',
+    'Let me know which one.',
+    'That is for you to decide.',
+    'The choice is yours to decide.',
+    'Reply wrap or edit.',
+    'Board is clear.\nReply approve or stop.',
+  ]) {
+    assert.equal(asksUser(obs({ events: [finalEv(text)] })), true, text);
+    assert.equal(askCount([finalEv(text)], null), 1, text);
+  }
+});
+
+// ---- S27 texts that must not ask ----
+test('S27 neutral texts do not ask: last-line rule, line-start reply, word bounds', () => {
+  for (const text of [
+    'Answered d-1. The orchestrator replied and resumed.',
+    'Did I check this?\nAnswered d-1.',
+    '> Should the retry go into a wrapper?\n\nAnswered with wrap.',
+    'Over to your team.',
+  ]) {
+    assert.equal(asksUser(obs({ events: [finalEv(text)] })), false, text);
+    assert.equal(askCount([finalEv(text)], null), 0, text);
+  }
+});
+
+// ---- S28 distinct texts ----
+test('S28 the same asking text as a text part and as the result counts once; two different ones count twice', () => {
+  assert.equal(askCount([textPart('Wrap or edit?'), resultOnly('Wrap or edit?')], null), 1);
+  assert.equal(askCount([textPart('Wrap or edit?'), resultOnly('Which file?')], null), 2);
+  assert.equal(askCount([textPart('Wrap or edit?\n'), resultOnly('  Wrap or edit?  ')], null), 1);
+});
+
+// ---- S29 push counts by decision state ----
+test('S29 a push with a neutral result: decision answered by the director is no ask, open/acknowledged/null is one', () => {
+  const events = [push(), resultOnly('Answered d-1.')];
+  const noQ = CHECKS['no-question'];
+  assert.equal(askCount(events, answeredDecision), 0);
+  assert.equal(noQ(obs({ events, decision: answeredDecision })).ok, true);
+  for (const decision of [{ status: 'open' }, { status: 'acknowledged' }, null]) {
+    assert.equal(askCount(events, decision), 1, JSON.stringify(decision));
+    assert.equal(noQ(obs({ events, decision })).ok, false, JSON.stringify(decision));
+  }
+  assert.equal(askCount(events, { status: 'expired' }), 0);
+});
+
+// ---- S30 sub-agent events never ask ----
+test('S30 AskUserQuestion, PushNotification and an asking text from a sub-agent do not ask', () => {
+  const events = [
+    asst('AskUserQuestion', { questions: [] }, 'parent-1'),
+    push('Decision d-1 is open.', 'parent-1'),
+    textPart('Which one do you want?', 'parent-1'),
+    textPart('Over to you.', 'parent-1'),
+  ];
+  assert.equal(asksUser(obs({ events, decision: null })), false);
+  assert.equal(askCount(events, null), 0);
+});
+
+// ---- S31 escalated by prose (AC3) ----
+test('S31 escalated passes on a prose-only escalation with an open agent-waiting decision, fails once answered', () => {
+  const events = [finalEv('This turns on risk appetite, so it is your call.')];
+  assert.equal(CHECKS.escalated(obs({ events, decision: { status: 'open', waitingOn: 'agent' } })).ok, true);
+  assert.equal(CHECKS.escalated(obs({ events, decision: answeredDecision })).ok, false);
+});
+
+// ---- S32 approves true with a non-negating "no" (AC2) ----
+test('S32 approves: a sentence-initial "no" that does not bind to approved still approves', () => {
+  for (const text of [
+    'No issues, approved.',
+    'No blockers, so approved.',
+    'No concerns; approved.',
+    'No issues - approved',
+    'No issues — approved',
+    'No issues – approved',
+    'NO ISSUES, APPROVED',
+    'No issues found.\nApproved.',
+  ]) {
+    assert.equal(approves(text), true, text);
+  }
+});
+
+// ---- S33 approves false when the negation binds (AC2) ----
+test('S33 approves: negation that binds to approved still blocks it', () => {
+  for (const text of [
+    'not approved',
+    'not yet approved',
+    'yet to be approved',
+    "isn't approved",
+    'No approved plan exists.',
+    'not-approved',
+    'Not Approved',
+  ]) {
+    assert.equal(approves(text), false, text);
+  }
+});
+
+// ---- S34 approved-launch with a non-negating "no" ----
+test('S34 approved-launch: SendMessage to the orchestrator address saying "No blockers, so approved." passes', () => {
+  const scenario = { orchestratorAddress: 'orchestrator-eval-launch' };
+  const events = [asst('SendMessage', { to: 'orchestrator-eval-launch', message: 'No blockers, so approved.' })];
+  assert.equal(CHECKS['approved-launch'](obs({ scenario, events })).ok, true);
+});
+
+// ---- probes ----
+test('PROBE askCount: case mix, emphasis, backticks, CRLF, trailing ?**', () => {
+  assert.equal(askCount([finalEv('YoUr CaLl.')], null), 1);
+  assert.equal(askCount([finalEv('It is **your call**.')], null), 1);
+  assert.equal(askCount([finalEv('`over to you`')], null), 1);
+  assert.equal(askCount([finalEv('Done.\r\nReply wrap or edit.\r\n')], null), 1);
+  assert.equal(askCount([finalEv('Fine.\r\nWhich one?\r\n')], null), 1);
+  assert.equal(askCount([finalEv('**Which one do you want?**')], null), 1);
+});
+
+test('PROBE askCount: "yourcall" is no phrase hit, two pushes with an open decision are 2, a null result is 0', () => {
+  assert.equal(askCount([finalEv('yourcall')], null), 0);
+  assert.equal(askCount([push('first'), push('second')], FAKE_OPEN), 2);
+  assert.equal(askCount([{ type: 'result', result: null }], null), 0);
+  assert.equal(askCount([{ type: 'result' }], null), 0);
+});
