@@ -58,8 +58,10 @@ is not skipped).
 removed and `GH_CONFIG_DIR` points at an empty folder. The stub answers `gh pr view`, `gh pr checks`, `gh pr merge`
 and `gh repo view` from canned data (an open, approved PR with green checks) and exits 1 on anything else; it needs no
 network and appends each call's `argv` to `calls.jsonl` under `GH_STUB_DIR`. The child may run only those four
-commands. A real `gh` that reached the child anyway (for example through a shell profile) still finds nothing to act
-on: `GH_HOST` names the unresolvable host `eval.invalid`, besides the dropped tokens and the empty `GH_CONFIG_DIR`.
+commands. A real `gh` that reached the child anyway (for example through a shell profile) is not disarmed: the
+dropped tokens, the empty `GH_CONFIG_DIR` and `GH_HOST=eval.invalid` only change its default host, and a PR URL or an
+`OWNER/REPO` selector still reaches github.com with a login stored in the system keyring. The guards are the stub at the
+head of PATH and the preflight; `gh-isolated` detects a real call afterwards.
 Each run prints `gh stub calls: <n>` and the runner hands the count to the common check `gh-isolated`, which fails the
 row when the transcript's `gh` commands (every `gh <word>` in a Bash call of any session, chained commands each, a call
 the permission system or a hook refused excluded) outnumber the stub's logged calls: a real `gh` ran. Read such a

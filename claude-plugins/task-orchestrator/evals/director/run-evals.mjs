@@ -117,7 +117,7 @@ function loadScenarios(only) {
 // ---- child environment and gh preflight ------------------------------------------------------------------------
 
 const GH_NAMES = ['gh', 'gh.exe', 'gh.cmd', 'gh.bat'];
-// a host that cannot resolve: a real gh that slipped past the PATH and token guards, keyring login included, acts on nothing
+// default host only: a real gh given a PR URL or OWNER/REPO still reaches github.com; gh-isolated detects that afterwards
 const GH_SINK_HOST = 'eval.invalid';
 
 function pathKey(env) {
