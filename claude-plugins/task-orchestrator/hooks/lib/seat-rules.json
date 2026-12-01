@@ -3,53 +3,44 @@
     "entry": "protocol.entry-seat",
     "inPhase": "protocol.in-phase-seat",
     "readOnly": "protocol.read-only-agent",
-    "writerChosen": ["commit-discipline"],
+    "commit": "protocol.commit",
     "seatRows": ["planner", "implementer", "test-author", "reviewer", "declarations-extractor"]
   },
   "roles": {
     "planner": {
       "protocol": "protocol.in-phase-seat",
-      "pluginChosen": [],
       "defaults": ["planning-sweeps", "review-cited-claims"]
     },
     "implementer": {
       "protocol": "protocol.entry-seat",
-      "pluginChosen": ["commit-discipline"],
-      "defaults": ["closure-notes"]
+      "defaults": ["closure-notes", "commit-message"]
     },
     "test-author": {
       "protocol": "protocol.in-phase-seat",
-      "pluginChosen": ["commit-discipline"],
-      "defaults": []
+      "defaults": ["commit-message"]
     },
     "reviewer": {
       "protocol": "protocol.read-only-agent",
-      "pluginChosen": [],
       "defaults": ["review-scoping", "review-cited-claims"]
     },
     "declarations-extractor": {
       "protocol": "protocol.read-only-agent",
-      "pluginChosen": [],
       "defaults": ["declarations-extractor"]
     },
     "work-seat": {
       "protocol": "protocol.in-phase-seat",
-      "pluginChosen": ["commit-discipline"],
-      "defaults": []
+      "defaults": ["commit-message"]
     },
     "queue-seat": {
       "protocol": "protocol.in-phase-seat",
-      "pluginChosen": [],
       "defaults": []
     },
     "read-only": {
       "protocol": "protocol.read-only-agent",
-      "pluginChosen": [],
       "defaults": []
     },
     "orchestrator": {
       "protocol": "protocol.orchestrator",
-      "pluginChosen": [],
       "defaults": ["orchestration-discipline", "closure-notes"]
     }
   }

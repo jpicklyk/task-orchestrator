@@ -809,7 +809,7 @@ function deriveRulesSkills(ownedKeys, allNotes, servedKeys) {
  * A stage's rules come from the seat rule table (hooks/lib/seat-rules.mjs seatRulesFor): the note-derived rules, then
  * the seat's declared `rules` list or, when it declares none, its role's defaults, filtered by the served keys. A
  * declared key that is not served, and another role's protocol key, are reported as degradations; an unserved
- * default is dropped silently. The role's protocol and plugin-chosen keys are added at prompt time (promptKeysFor).
+ * default is dropped silently. The role's protocol key is added at prompt time (promptKeysFor); the commit protocol of a writing seat is resolved here (seatRulesFor writes).
  */
 
 /**
@@ -933,6 +933,10 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
       output: 'implementer-v1'
     };
     if (seatsServed) stage.protocol = seatProtocolFor(seatRules, { enters: true, writes: true });
+    // No schema: no defaults, only the commit protocol a writing seat always gets.
+    const freeRules = seatRulesFor(seatRules, { seat: 'implementer', writes: true, declared: [], served: servedKeys, protocol: stage.protocol });
+    stage.rules = freeRules.rules;
+    degradations.push(...freeRules.degradations);
     const freeSkills = seatSkillsFor(undefined, 'implementer', skillOpts);
     if (freeSkills.length) stage.seatSkills = freeSkills;
     warnings.push('/manage-schemas suggestion');
@@ -1051,7 +1055,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
         degradations.push(noDefaultsAdvisory(s.name, schema));
       }
       const stageRules = seatRulesFor(seatRules, {
-        role, seat: s.name, enters, declared: s.rules, addSupported: skillOpts.addSupported, noteRules: rulesSkills.rules, served: servedKeys, protocol
+        role, seat: s.name, enters, writes, declared: s.rules, addSupported: skillOpts.addSupported, noteRules: rulesSkills.rules, served: servedKeys, protocol
       });
       degradations.push(...stageRules.degradations);
       const dispatch = resolveDispatch(schema, s.name, s.phase, { enters, implicitOwner: false });
@@ -1122,7 +1126,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
     // The implicit implementer takes its role's defaults, like a declared one that lists no rules.
     const implementerProtocol = seatsServed ? seatProtocolFor(seatRules, { enters: true, writes: true }) : undefined;
     const implementerRules = seatRulesFor(seatRules, {
-      role: 'implementer', seat: 'implementer', enters: true, noteRules: rulesSkillsW.rules, served: servedKeys, protocol: implementerProtocol
+      role: 'implementer', seat: 'implementer', enters: true, writes: true, noteRules: rulesSkillsW.rules, served: servedKeys, protocol: implementerProtocol
     });
     degradations.push(...implementerRules.degradations);
     const implementerStage = {
