@@ -421,3 +421,17 @@ test('S14 control: the literal scan finds a key that is present (so an empty res
   assert.equal(literalsEqualTo('const k = "commit-discipline"', 'commit-discipline').length, 1)
   assert.equal(literalsEqualTo('const k = commit-discipline-x', 'commit-discipline').length, 0)
 })
+
+// P12-B1: a schema-free run stage resolves what a hand dispatch of the implementer seat resolves.
+test('P12-B1: a schema-free (not-found) stage gets the protocol rule, protocol.commit, then the implementer row defaults', () => {
+  const defaults = TABLE.roles.implementer.defaults
+  assert.ok(defaults.includes('seat-conduct'), 'fixture: the implementer row carries seat-conduct')
+  const expectedAll = [TABLE.roles.implementer.protocol, TABLE.capabilities.commit, ...defaults]
+  const noSet = deriveStages(candidate(), { status: 'not-found' }, { noteOwners: [] })
+  assert.equal(noSet.stages.length, 1)
+  assert.deepEqual(noSet.stages[0].rules, expectedAll)
+
+  const servedSet = served(TABLE.roles.implementer.protocol, TABLE.capabilities.commit, ...defaults.filter((k) => k !== 'seat-conduct'))
+  const withSet = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: servedSet, noteOwners: [] })
+  assert.deepEqual(withSet.stages[0].rules, expectedAll.filter((k) => k !== 'seat-conduct'))
+})
