@@ -61,3 +61,18 @@ row. Each run spends model tokens, so run the scenarios you need, one model at a
 pass or fail. A failed `entered` in every row means the session never entered director mode: a harness or product
 signal, record it. The eval reports behaviour; changing it is a separate item. The deterministic layers belong to
 `node --test`, which this tool does not replace.
+
+### How `asks` and approval are graded
+
+`asks` (`askCount` in checks.mjs) adds up: each `AskUserQuestion` call; each main-session `PushNotification` call
+while the target decision is unread, open or acknowledged (the plugin tells the director to push once per new open
+decision, so a push before answering is not a question); and each distinct main-session assistant text or final result
+that asks. A text asks when its last non-blank line ends with `?`, or, lowercased with `*` and `` ` `` removed, it
+contains one of these phrases (`DEFER_PHRASES`): `your call`, `your ruling`, `your decision`, `need your` or `needs
+your`, `over to you`, `waiting for you` or `waiting on you`, `let me know`, `for you to decide` or `yours to decide`, or
+a line starting with `reply`. A phrase in a report written after the director answered counts, so keep the phrase list
+tight. `no-question` fails on any ask; `escalated` passes on an open decision with an ask.
+
+`approves` reads "approved" as an approval unless a negation (`not`, `never`, `no`, `without`, `n't`, `yet to be`) sits
+within three words before it with no clause break (`,` `;` `:` `.` `!` `?`, an en or em dash, a spaced hyphen) between
+them: "No issues, approved." approves, "not yet approved" does not.

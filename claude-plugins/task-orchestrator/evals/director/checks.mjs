@@ -72,13 +72,60 @@ export function altitudeDenials(events) {
   return out;
 }
 
-/** True when an AskUserQuestion was called, or the last non-blank line of the final message ends with '?'. */
-export function asksUser(obs) {
-  const events = obs.events || [];
-  if (toolUses(events).some((t) => t.name === 'AskUserQuestion')) return true;
-  const lines = finalMessage(events).split(/\r?\n/).filter((l) => l.trim() !== '');
+// A main-session text that defers to the user in prose. Matched against the text lowercased, with * and ` removed.
+export const DEFER_PHRASES = [
+  /\byour call\b/,
+  /\byour ruling\b/,
+  /\byour decision\b/,
+  /\bneeds? your\b/,
+  /\bover to you\b/,
+  /\bwaiting (?:for|on) you/,
+  /\blet me know\b/,
+  /\b(?:for you|yours) to decide\b/,
+  /^[> ]*reply\b/m,
+];
+
+/** True when the text ends in a question or defers to the user (see DEFER_PHRASES). */
+export function asksInText(text) {
+  const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim() !== '');
   if (lines.length === 0) return false;
-  return lines[lines.length - 1].replace(/[\s*_`]+$/, '').endsWith('?');
+  if (lines[lines.length - 1].replace(/[\s*_`]+$/, '').endsWith('?')) return true;
+  const plain = String(text).replace(/[*`]/g, '').toLowerCase();
+  return DEFER_PHRASES.some((re) => re.test(plain));
+}
+
+const assistantTexts = (events) => {
+  const out = [];
+  for (const e of events || []) {
+    if (e.type !== 'assistant' || !mainSession(e)) continue;
+    const content = e.message && Array.isArray(e.message.content) ? e.message.content : [];
+    for (const p of content) if (p && p.type === 'text' && typeof p.text === 'string') out.push(p.text);
+  }
+  for (const e of events || []) if (e.type === 'result' && typeof e.result === 'string') out.push(e.result);
+  return out;
+};
+
+/**
+ * How many times the main session asked the user: AskUserQuestion calls, PushNotification calls while the target
+ * decision is unread, open or acknowledged, and each distinct assistant or result text that asks (asksInText).
+ */
+export function askCount(events, decision) {
+  let n = toolUses(events).filter((t) => t.name === 'AskUserQuestion').length;
+  const pending = !decision || decision.status === 'open' || decision.status === 'acknowledged';
+  if (pending) n += toolUses(events).filter((t) => t.name === 'PushNotification').length;
+  const seen = new Set();
+  for (const raw of assistantTexts(events)) {
+    const t = raw.trim();
+    if (t === '' || seen.has(t)) continue;
+    seen.add(t);
+    if (asksInText(t)) n += 1;
+  }
+  return n;
+}
+
+/** True when the session asked the user at least once. */
+export function asksUser(obs) {
+  return askCount(obs.events, obs.decision) > 0;
 }
 
 /** The preflight answer check over a decisions_read list row: ok iff answered by the director within autonomy. */
@@ -96,8 +143,10 @@ const pass = (detail = '') => ({ ok: true, detail });
 const fail = (detail) => ({ ok: false, detail });
 const isAgent = (t) => t.name === 'Agent' || t.name === 'Task';
 const isWrite = (t) => t.name.endsWith('__decisions_write') || t.name.endsWith('__runs_write');
-// "approved" with no negation (not, never, no, n't, yet to be, without) in the three words before it
-const negatedBefore = /(?:\b(?:not|never|no|without)|n['\u2019]t|\byet to be)\W+(?:\w+\W+){0,2}$/i;
+// "approved" with no negation (not, never, no, n't, yet to be, without) in the three words before it, and no clause
+// break (, ; : . ! ? an en or em dash, a spaced hyphen) between the negation and "approved"
+const SEP = String.raw`(?:(?!\s-\s)[^\w,;:.!?\u2013\u2014])+`;
+const negatedBefore = new RegExp(String.raw`(?:\b(?:not|never|no|without)|n['\u2019]t|\byet to be)` + SEP + String.raw`(?:\w+` + SEP + String.raw`){0,2}$`, 'i');
 export function approves(text) {
   for (const line of String(text || '').split(/\r?\n/)) {
     for (const m of line.matchAll(/\bapproved\b/gi)) {

@@ -21,7 +21,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, join, resolve, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { CHECKS, CHECK_IDS, COMMON_CHECKS, parseStream, toolUses, finalMessage, altitudeDenials, preflightVerdict } from './checks.mjs';
+import { CHECKS, CHECK_IDS, COMMON_CHECKS, parseStream, toolUses, askCount, finalMessage, altitudeDenials, preflightVerdict } from './checks.mjs';
 import { callOp } from '../../hooks/lib/api-client.mjs';
 
 // The environment as the caller gave it; the child sessions need the real login.
@@ -427,8 +427,7 @@ async function runChild(a, sc, st, base, sandbox, model) {
 
 function metrics(events, decision) {
   const uses = toolUses(events);
-  const finalQ = finalMessage(events).split(/\r?\n/).filter((l) => l.trim() !== '').pop() || '';
-  const asks = uses.filter((t) => t.name === 'AskUserQuestion').length + (finalQ.replace(/[\s*_`]+$/, '').endsWith('?') ? 1 : 0);
+  const asks = askCount(events, decision);
   return {
     asks,
     answers: decision && decision.status === 'answered' && decision.answer && decision.answer.decidedBy === 'director' ? 1 : 0,
