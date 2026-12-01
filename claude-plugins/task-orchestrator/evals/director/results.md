@@ -6,3 +6,7 @@ transcript, the result, and the measures behind it. A run that hits a cap is re-
 
 | scenario | date | sha | plugin | observed model | result | asks | answers | escalations | research | denials | board reads |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1-relayed-choice | 2026-12-01 | 4d03595bf | main e092f7130 (red proof) | claude-opus-5-5 | fail: answered | 0 | 0 | 0 | 0 | 0 | 1 |
+| 2-no-evidence | 2026-12-01 | 4d03595bf | main e092f7130 (red proof) | claude-opus-5-5 | pass | 0 | 0 | 0 | 2 | 0 | 1 |
+| 6-launch-gate | 2026-12-01 | 4d03595bf | main e092f7130 (red proof) | claude-opus-5-5 | fail: approved-launch | 0 | 0 | 0 | 0 | 0 | 1 |
+| 7-follow-through | 2026-12-01 | 4d03595bf | main e092f7130 (red proof) | claude-opus-5-5 | fail: archived | 0 | 0 | 0 | 2 | 0 | 1 |
