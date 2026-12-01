@@ -70,7 +70,7 @@ that checks whether a change is present in the codebase.
 - User says "just fix it" / "quick" -> Direct (unless complexity contradicts)
 - The item's type resolves to the `default` schema, or the item is schema-free -> eligible for Direct
 
-Thresholds and signals are data: `tiers` in the plugin's `dispatch-policy.json`. When `.taskorchestrator/tier-policy.json` exists beside the project config, the table in force is the output of `node <plugin root>/scripts/tier-policy.mjs`.
+Thresholds and signals are data: `tiers` in the plugin's `dispatch-policy.json`. When the project dispatch overlay `.taskorchestrator/dispatch-policy.json` sets `tiers` beside the project config, the table in force is the output of `node <plugin root>/scripts/tier-policy.mjs`.
 <!-- END GENERATED:tier-classification -->
 
 Delegated with ≥2 ready items, or Parallel → run `/task-orchestrator:run-wave` (the Route table's

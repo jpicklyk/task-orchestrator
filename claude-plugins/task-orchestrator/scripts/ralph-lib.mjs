@@ -13,7 +13,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ERROR_KINDS } from "../hooks/lib/tool-names.mjs";
-import { forClass, escalate } from "./lib/dispatch-policy.mjs";
+import { escalate } from "./lib/dispatch-policy.mjs";
+import { projectForClass } from "./lib/dispatch-overlay.mjs";
 
 /**
  * Absolute path to the iteration system prompt appended to every iteration via
@@ -31,7 +32,7 @@ export const ITERATION_SYSTEM_PROMPT_PATH = path.resolve(
  * level higher per earlier attempt, capped at the policy's escalation ceiling. An explicit
  * `--model` / `--effort` flag wins as given and is never escalated.
  */
-export function iterationDispatch({ model, effort, attempt } = {}, policy = { forClass, escalate }) {
+export function iterationDispatch({ model, effort, attempt } = {}, policy = { forClass: projectForClass, escalate }) {
     const base = policy.forClass("implementation");
     const cycle = Number.isInteger(attempt) && attempt > 1 ? attempt - 1 : 0;
     return {

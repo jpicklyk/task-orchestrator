@@ -1,35 +1,34 @@
 #!/usr/bin/env node
 // tier-policy.mjs - prints the tier-classification table in force: the plugin defaults merged with
-// the project's tier-policy.json (beside the located PROJECT-scope config; a user-level config is ignored) or an explicit --override file.
+// `tiers` of the project dispatch overlay (.taskorchestrator/dispatch-policy.json beside the located
+// PROJECT-scope config; a user-level config is ignored), the deprecated tier-policy.json in its place
+// when the overlay has no `tiers`, or an explicit --override file.
 //
 //   node tier-policy.mjs [--override <file>]
 //
-// Stdout is exactly the rendered block. Any error: message on stderr, nothing on stdout, exit 1.
-import { dirname, join } from 'node:path';
+// Stdout is exactly the rendered block. Warnings (deprecated or ignored legacy file) go to stderr.
+// Any error: message on stderr, nothing on stdout, exit 1.
 import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
-import { locateConfig } from '../hooks/config-locator.mjs';
 import { tierPolicy, loadTierOverride, mergeTierOverride, renderTierBlock } from './lib/dispatch-policy.mjs';
+import { loadProjectOverlay } from './lib/dispatch-overlay.mjs';
 
-export function run(argv) {
+export function run(argv, { warn = (m) => process.stderr.write(`${m}\n`) } = {}) {
   let explicit = null;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--override' && i + 1 < argv.length) explicit = argv[++i];
     else throw new Error(`unknown argument: ${argv[i]}`);
   }
   const base = tierPolicy();
-  let file = explicit;
-  if (!file) {
-    const located = locateConfig();
-    if (located.scope === 'project' && located.path) file = join(dirname(located.path), 'tier-policy.json');
+  if (explicit) {
+    const override = loadTierOverride(explicit);
+    if (override === null) throw new Error(`tier policy ${explicit}: file not found`);
+    return renderTierBlock(mergeTierOverride(base, override, explicit));
   }
-  if (!file) return renderTierBlock(base);
-  const override = loadTierOverride(file);
-  if (override === null) {
-    if (explicit) throw new Error(`tier policy ${file}: file not found`);
-    return renderTierBlock(base);
-  }
-  return renderTierBlock(mergeTierOverride(base, override, file));
+  const overlay = loadProjectOverlay();
+  for (const w of overlay.warnings) warn(w);
+  if (overlay.tiers === null) return renderTierBlock(base);
+  return renderTierBlock(mergeTierOverride(base, overlay.tiers, overlay.tiersSource));
 }
 
 let isMain = false;

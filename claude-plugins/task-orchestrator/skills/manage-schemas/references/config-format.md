@@ -327,6 +327,21 @@ this plugin.
 
 ---
 
+## Dispatch overlay
+
+`.taskorchestrator/dispatch-policy.json` changes the model and effort of a whole class of work, and the tier-classification data, for one project. It is a client file: the plugin's scripts read it from beside the located PROJECT-scope config (a user-level config is ignored), and `config-sync` never pushes it, so the server never sees it.
+
+```json
+{ "classes": { "review": { "model": "sonnet" } }, "tiers": { "thresholds": { "directMaxFiles": 3, "delegatedMaxFiles": 12 } } }
+```
+
+- **`classes`**: class name to `{model, effort}`, at least one of the two. A field replaces the plugin class's field; `use` stays the plugin's. The model must be one of the policy's `models` and the effort one of its `escalation.levels`. An unknown class, an unknown field, an empty entry or a bad value is an error naming the file and `classes.<key>[.<field>]`.
+- **`tiers`**: the shape of the plugin's `tiers` (`thresholds`, `rows`, `forceUp`, `forceDown`); thresholds and rows merge per field, a force list replaces the plugin's list.
+- **Alias key**: `coordinator` is accepted for one release as the old name of the `orchestrator` class; a file with both keys is an error.
+- **Precedence** for an item's seat: the trait's `dispatch.<phase>.seats.<seat>`, then the trait's `dispatch.<phase>`, then the overlay class, then the plugin class.
+- **Readers**: run-wave plans and reseats, ralph, the retrospective dispatch, the director's launch profiles (`projectForClass` in `scripts/lib/dispatch-overlay.mjs`) and `scripts/tier-policy.mjs` (`tiers`). A malformed overlay fails them at start, except the retrospective dispatch, which falls back to the plugin class.
+- **`tier-policy.json`**: the earlier file for `tiers` alone is read as a deprecated alias, with a warning, only when the overlay has no `tiers`; when it has them, `tier-policy.json` is ignored.
+
 ## Seats (Trait & Schema Dimension)
 
 A schema or trait can declare `seats:` - a list of named orchestration roles within a phase (A1). A

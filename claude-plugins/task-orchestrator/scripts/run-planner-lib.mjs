@@ -1,8 +1,9 @@
 // run-planner-lib.mjs — pure planner core for the run-wave front door.
 //
 // No wall-clock reads, no non-deterministic randomness, no filesystem or process access, and
-// no CommonJS-style module loading of Node builtins. The one read is the plugin's own
-// dispatch-policy.json, through lib/dispatch-policy.mjs (static, cached, deterministic).
+// no CommonJS-style module loading of Node builtins. The reads are the plugin's own
+// dispatch-policy.json and the project dispatch overlay (.taskorchestrator/dispatch-policy.json), both
+// through lib/dispatch-overlay.mjs (the default dispatch lookup; a caller may pass its own).
 // Every function is a pure function of its arguments — the CLI (run-planner.mjs) supplies
 // the clock (`--now`), reads files, and writes stdout/stderr. This module never branches on
 // an item-type string; it only reads declared seats, dispatch tables and note schemas from
@@ -11,7 +12,7 @@
 // Contract: run-wave/snapshot-v1 in, implement-wave/args-v1 + run-wave/plan-doc-v1 out.
 
 import { isOrchestratorServerKey } from '../hooks/registration.mjs';
-import { forClass } from './lib/dispatch-policy.mjs';
+import { projectForClass } from './lib/dispatch-overlay.mjs';
 import { SEAT_SKILLS_FEATURE, seatSkillsFor, loadSeatSkillDefaults } from '../hooks/lib/seat-skills.mjs';
 import {
   loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, seatDefaultsRoleFor, bindingListEntries, BINDING_LIST_ADD_FEATURE
@@ -753,10 +754,10 @@ export function policyClassFor(seat, phase) {
  * resolveDispatch(schema, seat, phase, {enters, implicitOwner}, policyFor?) -> {agent|null, model, effort}
  * Field-wise precedence: dispatchBySeat[phase][seat] -> dispatch[phase] (entry/implicit only)
  * -> the policy class for the seat (policyClassFor). policyFor(className) -> {model, effort}
- * defaults to dispatch-policy.mjs forClass. An explicit null agent is kept; model and effort are
+ * defaults to dispatch-overlay.mjs projectForClass. An explicit null agent is kept; model and effort are
  * always set (an explicit null in a trait still falls back to the class).
  */
-export function resolveDispatch(schema, seat, phase, entryInfo = {}, policyFor = forClass) {
+export function resolveDispatch(schema, seat, phase, entryInfo = {}, policyFor = projectForClass) {
   const { enters, implicitOwner } = entryInfo;
   const bySeat = (schema && schema.dispatchBySeat && schema.dispatchBySeat[phase] && schema.dispatchBySeat[phase][seat]) || {};
   const eligibleForPhase = !!(enters || implicitOwner);

@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { forClass } from './lib/dispatch-policy.mjs';
+import { projectForClass } from './lib/dispatch-overlay.mjs';
 
 /** Tiers 1, 2, 2b, 3 and 4 in preference order: what each needs and where its orchestrator runs. */
 export const TIERS = Object.freeze([
@@ -91,12 +91,12 @@ function requireScope(tier, o) {
  * tier 2 sets run_in_background, tier 2b does not (Code Mode Agent has none);
  * `target` is `opts.target` or the first token of scope with hyphens removed, cut to 8 characters.
  * Any other tier throws.
- * Model and effort (tiers 1, 2, 2b and 3) default to the dispatch policy's `coordinator` class; a
+ * Model and effort (tiers 1, 2, 2b and 3) default to the dispatch policy's `orchestrator` class (the project overlay applied); a
  * non-empty `opts.model` / `opts.effort` overrides each.
  */
 export function launchProfile(tier, opts = {}) {
   const given = opts && typeof opts === 'object' ? opts : {};
-  const cls = (tier === 1 || tier === 2 || tier === '2b' || tier === 3) ? forClass('coordinator') : {};
+  const cls = (tier === 1 || tier === 2 || tier === '2b' || tier === 3) ? projectForClass('orchestrator') : {};
   const pick = (v, d) => (v !== undefined && v !== null && v !== '' ? v : d);
   const o = { ...given, model: pick(given.model, cls.model), effort: pick(given.effort, cls.effort) };
   switch (tier) {

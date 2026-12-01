@@ -18,6 +18,7 @@ import { sessionMarkerPath, readMarker, writeMarker } from './lib/markers.mjs';
 import { callOp, apiBaseUrl } from './lib/api-client.mjs';
 import { parseEnvelopeText } from './lib/envelope.mjs';
 import { forClass } from '../scripts/lib/dispatch-policy.mjs';
+import { projectForClass } from '../scripts/lib/dispatch-overlay.mjs';
 
 const VALID_MODES = ['nudge', 'dispatch', 'off'];
 const DEFAULT_MODE = 'nudge';
@@ -841,7 +842,14 @@ export function buildDispatch(runIds, ancestorId, fixCycle, opts = {}) {
   const invoke = list.length === 0 ? (sessionDir ? `\`/session-retrospective --session-dir "${sessionDir}"\`` : '`/session-retrospective`') : runCommand(list, sessionDir);
   const run8 = list.length === 0 ? 'unknown' : String(list[0]).slice(0, 8).toLowerCase();
   // The retrospective agent runs at the dispatch policy's `research` class.
-  const { model, effort } = forClass('research');
+  // The project overlay applies; a hook never fails on a client file, so a bad overlay falls back to the plugin class.
+  let research;
+  try {
+    research = projectForClass('research');
+  } catch {
+    research = forClass('research');
+  }
+  const { model, effort } = research;
   const loops = list.filter((id) => isPlain(fixCycle) && typeof fixCycle[id] === 'string').map((id) => `${id} (base run ${fixCycle[id]})`);
   const loopNote = loops.length === 0 ? '' :
     `Fix-cycle run(s) ${loops.join(', ')}: report the base run's whole fix loop (every -a<n> cycle so far) in the fix-cycle section. `;
