@@ -103,9 +103,9 @@ Each default here reaches a project through the seam the project uses to replace
 | S24 | Rule table (`hooks/lib/seat-rules.json`) | Two rule classes. Protocol rules, from a capability table (`enters` and `writes` to protocol keys, `protocol.commit` for every writing seat; `protocol.orchestrator` on the orchestrator row), always given. Seat defaults, in rows keyed by seat name, replaced by a declared list | Plugin | Planner, hooks, workflows | itself | Planner | **leaky**: for a server without `seatWrites`, `seatRoleOf` and the role rows work-seat, queue-seat and read-only remain (`seat-rules.mjs:81`) ([0018](decisions/0018-content-placement.md)) |
 | S25 | Seat skill defaults (`hooks/lib/seat-skill-defaults.json`) | Seat name to skill names | Plugin | Hooks, planner | itself | Seat skill gate | exists |
 | S26 | Bundled rule sync | Manifest hashes; config-sync; init seeding; lifecycle-free roots skipped | Plugin | config-sync | `manifest.json` | config-sync | exists |
-| S32 | `tier-policy.json` | `thresholds`, `rows`, `forceUp`, `forceDown` | Project | Tier policy script | S34 `tiers` | Script | **leaky**: undocumented; folded into S33 with an alias |
-| S33 | Project dispatch overlay | Project `classes` and `tiers` over S34, in a project client file | Project | Dispatch policy library | S34 | Script | **new** |
-| S34 | `dispatch-policy.json` | `models` (host), `classes`, `tiers`, `escalation` | Plugin | Policy library, generator | itself | Tier policy tests | **leaky**: no project seam (S33); the class for the run's orchestrator is named `coordinator`, renamed `orchestrator` with a one-release alias before S33 ships |
+| S32 | `tier-policy.json` | `thresholds`, `rows`, `forceUp`, `forceDown` | Project | Tier policy script | S34 `tiers` | Script | exists (P12): read as a deprecated alias for S33's `tiers`, ignored when the overlay declares `tiers` |
+| S33 | Project dispatch overlay | Project `classes` and `tiers` over S34, in `.taskorchestrator/dispatch-policy.json` | Project | `scripts/lib/dispatch-overlay.mjs` and its readers | S34 | Script | exists (P12): documented in config-format.md "Dispatch overlay" |
+| S34 | `dispatch-policy.json` | `models` (host), `classes`, `tiers`, `escalation` | Plugin | Policy library, generator | itself | Tier policy tests | exists: the project seam is S33; the run orchestrator's class is `orchestrator`, with `coordinator` an alias for one release (P12) |
 | S46 | Presentation reference | A shared status-presentation reference cited by the rendering skills; an active output style overrides it | Plugin | work-summary, status-progression, director, run-wave | itself | None | **new** |
 
 ## Host channel seams (Z5, Z6 and Z7 content)
@@ -144,7 +144,7 @@ Not every seam above is a place a project should extend Task Orchestrator. Under
 | S20 | `extensions.claude-code` | Config | Now |
 | S23 | Rule text | Skill: the project's own rules; never a copy of a bundled key | Now |
 | S72 | Several skills on one note | Skill | Wait: held |
-| S33 | Project dispatch overlay | Config | Wait: no project has asked; `tier-policy.json` goes unused |
+| S33 | Project dispatch overlay | Config | Now: exists (P12) |
 | S73 | Research method per decision class | Skill | Wait: held |
 | S74 | Acceptance method | Skill | Wait: held |
 

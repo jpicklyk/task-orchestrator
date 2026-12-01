@@ -41,7 +41,7 @@ Seat: <seat>-a<n>
 ## claude:
 
 - `git -C <worktree> add <owned paths>`, then
-  `git -C <worktree> commit --only -m "<type>(<scope>): <title> [<short-uuid>]" -m "<why>" -m "Seat: <seat>" -m "Co-Authored-By: <model attribution line>" -- <owned paths>`.
+  `git -C <worktree> commit --only -m "<subject> [<short-uuid>]" <the remaining message parts your style rules give, each a separate -m> -m "Seat: <seat>" -- <owned paths>`.
   `--only` is the safe form; never a bare `git commit`.
 - Verify with `git -C <worktree> show --stat HEAD` -- it must list exactly your owned files.
 - On mismatch: `git -C <worktree> reset --soft HEAD~1`, re-stage your paths, re-commit with
