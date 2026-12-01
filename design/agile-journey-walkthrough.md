@@ -71,7 +71,7 @@ Specifications are charters: the epic's charter, each story's charter with its a
 
 ## The template's schema, as this walkthrough needs it
 
-Target design. Fields marked "proposed" belong to Proposed records. A shipped template carries the types, notes, purposes, traits and decision classes; every skill name and the `verify` command below are one project's bindings (lines marked `# project's`), which the template leaves to the project ([0018](decisions/0018-content-placement.md)).
+Target design. A shipped template carries the types, notes, purposes, traits and decision classes; every skill name and the `verify` command below are one project's bindings (lines marked `# project's`), which the template leaves to the project ([0018](decisions/0018-content-placement.md)).
 
 ```yaml
 work_item_schemas:

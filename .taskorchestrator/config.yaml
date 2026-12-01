@@ -20,8 +20,8 @@ extensions:
         work-notes: { measured: 2026-11-07, work-avg-bytes: 1127, work-avg-target-bytes: 800 }
 
 orchestrator:
-  # A root list replaces the plugin defaults (0017), so orchestration-discipline and closure-notes are repeated.
-  rules: [orchestration-discipline, closure-notes, trait-selection, live-checks, commit-discipline, contract-change-sweep, test-file-ownership]
+  # The add form keeps the plugin defaults (orchestration-discipline, closure-notes) and appends this project's rules (0022).
+  rules: { add: [trait-selection, live-checks, commit-discipline, contract-change-sweep, test-file-ownership] }
 
 work_item_schemas:
 
@@ -61,8 +61,8 @@ work_item_schemas:
     default_traits: [delegated, session-tracked, reviewed]
     seats:
       - { name: planner,      phase: queue, rules: [red-first] }
-      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, zero-warnings] }
-      - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, zero-warnings] }
+      - { name: implementer,  phase: work, enters: true, skills: { add: [repo-architecture] }, rules: { add: [zero-warnings] } }
+      - { name: reviewer,     phase: review, skills: { add: [repo-architecture] }, rules: { add: [zero-warnings] } }
     notes:
       - key: task-scope
         role: queue
@@ -85,8 +85,8 @@ work_item_schemas:
     default_traits: [delegated, session-tracked, reviewed]
     seats:
       - { name: planner,      phase: queue, rules: [red-first] }
-      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, zero-warnings, red-first] }
-      - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, zero-warnings, red-first] }
+      - { name: implementer,  phase: work, enters: true, skills: { add: [repo-architecture] }, rules: { add: [zero-warnings, red-first] } }
+      - { name: reviewer,     phase: review, skills: { add: [repo-architecture] }, rules: { add: [zero-warnings, red-first] } }
     notes:
       - key: diagnosis
         role: queue

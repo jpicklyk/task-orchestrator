@@ -116,7 +116,7 @@ th{font:500 11.5px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.05em
 .tbl .scroll{padding:0}
 .tbl table{min-width:760px}
 .sev{font:600 11px/1 var(--mono);text-transform:uppercase;padding:4px 6px;border-radius:3px;white-space:nowrap}
-.sev.high{color:var(--missing);background:var(--missing-bg)} .sev.med{color:var(--partial);background:var(--partial-bg)} .sev.low{color:var(--good);background:var(--good-bg)}
+.sev.high{color:var(--missing);background:var(--missing-bg)} .sev.med{color:var(--partial);background:var(--partial-bg)} .sev.low{color:var(--good);background:var(--good-bg)} .sev.held{color:var(--muted);background:var(--sunk)}
 td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
 .kind{font-family:var(--mono);font-size:12px;color:var(--muted)}
 .cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
@@ -136,7 +136,7 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
   <div class="eyebrow">Task Orchestrator · user-callable skills</div>
   <h1>Strategic Journey Map</h1>
   <p class="lede">The development journeys turned out to be one loop, and a knowledge base runs a lighter version of it. You <b>intend</b>, <b>decide</b>, <b>evaluate</b> and <b>adapt</b> (the IDEA loop), and you <b>look</b> at where things stand whenever you need to. At any point you can <b>learn</b> the system from an agent that knows your own setup. The agent handles everything between those moments. The journeys only differ in where three dials are set (scope, certainty, autonomy) and in what the loop is pointed at: the product, its defects, or the process itself.</p>
-  <div class="updated"><span class="sk new">v10</span><span>The four moments are now the IDEA loop: Intend, Decide, Evaluate, Adapt, so the loop is easy to remember and to teach. Evaluate was Accept and Adapt was Improve; don't use the old names for the moments. Entry names are unchanged: <code>accept</code> is the entry for Evaluate (the action you take), <code>tune</code> the entry for Adapt. Look and Learn stay outside the acronym, as moments you use any time.</span></div>
+  <div class="updated"><span class="sk new">v11</span><span>Status as of 2026-11-30. The decisions surface has landed on the server (#813): role-neutral <code>decisions_*</code> tools, authority from class plus credential, per-class autonomy, a record of who decided, and resume refused while a decision is open. So have <code>builds: false</code> in <code>next</code> (#784), knowledge-aware hooks and skills (#780, #819) and sibling rank (#818). The gaps table now has a status column. Still unbuilt: answering on the orchestration profile (<code>answer</code>, <code>ack</code> and <code>escalate</code> stay director-only), every new entry skill (start, shape, board, accept, tune, learn), the acceptance gate and note purpose. The moments keep their IDEA names.</span></div>
 </header>
 
 <section>
@@ -197,14 +197,14 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
   <h2>Who answers depends on your session mode</h2>
   <p class="lede">A seat or the orchestrator raises a decision. You or the director answer it, as the decision class allows. The orchestrator never answers, and the director never drives. Answer authority comes from the decision class and the caller's credential, never from the role or the profile.</p>
   <div class="scroll"><div class="layers">
-    <div class="lcol"><div class="lbox"><span class="who">Raise</span><b>Seat or orchestrator</b><span>A question comes up. <code>decisions_write raise</code> (today <code>runs_write raise</code>) with options and a recommendation. A blocking raise stops only that item, and the rest keeps going.</span><span style="color:var(--muted)">A seat rule sets which class it picks: goal change, irreversible choice, or shared interface.</span></div></div>
+    <div class="lcol"><div class="lbox"><span class="who">Raise</span><b>Seat or orchestrator</b><span>A question comes up. <code>decisions_write raise</code> (<code>runs_write raise</code> stays as a deprecated alias) with options and a recommendation. A blocking raise stops only that item, and the rest keeps going.</span><span style="color:var(--muted)">A seat rule sets which class it picks: goal change, irreversible choice, or shared interface.</span></div></div>
     <div class="arrowcol">→</div>
     <div class="lcol">
-      <div class="lbox you"><span class="who">Orchestration mode</span><b>You answer inline</b><span>A question card in your session. <code>decisions_write answer</code> carries your words verbatim and records that you decided.</span><span class="gap">Missing today: the card, the role-neutral <code>decisions_*</code> tools (orchestration mode can't even read a decision yet), and anything that acts on <code>decision.raised</code>.</span></div>
-      <div class="lbox"><span class="who">Director mode</span><b>The director runs the loop</b><ol><li>Works through the decision inbox, reading one decision in full at a time.</li><li>Sends a background research or prototype agent when the answer needs evidence; only its summary comes back.</li><li>Answers the classes it may.</li><li>Escalates the rest to you.</li></ol><span class="gap">Missing today: the research dispatch and the per-class autonomy field. The skill currently answers alone only for classes you explained in conversation.</span></div>
+      <div class="lbox you"><span class="who">Orchestration mode</span><b>You answer inline</b><span>A question card in your session. <code>decisions_write answer</code> carries your words verbatim and records that you decided.</span><span class="gap">Missing today: the card, <code>answer</code> on the orchestration profile (<code>answer</code>, <code>ack</code> and <code>escalate</code> are still served on the director profile only), and anything that acts on <code>decision.raised</code>. The orchestration profile already reads, raises, delegates and withdraws decisions (#813).</span></div>
+      <div class="lbox"><span class="who">Director mode</span><b>The director runs the loop</b><ol><li>Works through the decision inbox, reading one decision in full at a time.</li><li>Sends a background research or prototype agent when the answer needs evidence; only its summary comes back.</li><li>Answers the classes it may.</li><li>Escalates the rest to you.</li></ol><span class="gap">Missing today: the research dispatch, and a director skill that reads the class's <code>autonomy</code>. The server has the field and records <code>withinAutonomy</code> (#813); the skill still answers alone only for classes you explained in conversation.</span></div>
     </div>
     <div class="arrowcol">→</div>
-    <div class="lcol"><div class="lbox"><span class="who">Resume</span><b>Orchestrator</b><span>An answer never resumes the item. The orchestrator resumes it, either your session or the run's orchestrator, and re-dispatches the seat with the ruling.</span><span class="gap">Gap: the server doesn't refuse a resume while the decision is still open. And a decision raised outside any run has no run orchestrator, so in director mode a background orchestrator or the next shape pass has to resume it.</span></div></div>
+    <div class="lcol"><div class="lbox"><span class="who">Resume</span><b>Orchestrator</b><span>An answer never resumes the item. The orchestrator resumes it, either your session or the run's orchestrator, and re-dispatches the seat with the ruling.</span><span style="color:var(--good);font-size:13px">The server now refuses a resume while the decision is still open (#813).</span><span class="gap">Gap: a decision raised outside any run has no run orchestrator, so in director mode a background orchestrator or the next shape pass has to resume it.</span></div></div>
   </div></div>
   <h3>When the director hands a decision to you</h3>
   <div class="tbl"><div class="scroll"><table><thead><tr><th>Criterion</th><th>Owner</th></tr></thead><tbody id="esc"></tbody></table></div></div>
@@ -213,12 +213,12 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
 <section>
   <div class="eyebrow">Gaps, by moment</div>
   <h2>What stands between you and the loop</h2>
-  <p class="lede">The reviewer's consolidated list, ranked across the first six journeys, plus the board gaps added after the board ruling and the gaps the light-touch journey added. Each gap is tagged by the moment it blocks, and Decide carries most of the weight.</p>
-  <div class="tbl"><div class="scroll"><table id="gaps"><thead><tr><th>#</th><th>Moment</th><th>Gap</th><th>Severity</th><th>Evidence</th><th>Fix shape</th><th>Kind</th></tr></thead><tbody></tbody></table></div></div>
+  <p class="lede">The reviewer's consolidated list, ranked across the first six journeys, plus the board gaps and the gaps the light-touch and knowledge-base journeys added. Each gap is tagged by the moment it blocks. Open and partial gaps come first, ranked by severity; held and closed ones follow. Partial means the server or a skill has landed its half and the user still cannot do the moment.</p>
+  <div class="tbl"><div class="scroll"><table id="gaps"><thead><tr><th>#</th><th>Moment</th><th>Gap</th><th>Severity</th><th>Status</th><th>Evidence</th><th>Fix shape</th><th>Kind</th></tr></thead><tbody></tbody></table></div></div>
 </section>
 
 <section>
-  <div class="eyebrow">Fate of today's 19</div>
+  <div class="eyebrow">Fate of today's user-facing skills</div>
   <h2>Where each current skill goes</h2>
   <div class="fates" id="fates"></div>
 </section>
@@ -242,7 +242,7 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
   <div class="cols2">
     <div class="card"><h3>Layer rules, settled in GLOSSARY.md and decisions 0001 and 0002</h3><ul>
       <li><b>The orchestrator records your answer, never its own,</b> through role-neutral <code>decisions_write</code> with your words verbatim.</li>
-      <li><b>The director answering on its own</b> still contradicts director/SKILL.md. That's reshaping work: per-class autonomy moves into config.</li>
+      <li><b>The director answering on its own</b> still contradicts director/SKILL.md. Per-class autonomy is now in config (#813); the skill has yet to read it.</li>
       <li><b>Steering</b> is the new name for the hook config <code>orchestration.mode</code>, so "orchestration mode" now names only the session mode.</li>
       <li><b>The board is your view, not the director's session.</b> This reverses an earlier reviewer ruling that the director session is the board. The director acts on the board at your instruction.</li>
     </ul></div>
@@ -253,7 +253,7 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
     </ul></div>
     <div class="card"><h3>Corrections from verification</h3><ul>
       <li>The server already streams <code>decision.raised</code> and <code>decision.answered</code> over SSE. The wake-up gap is in the plugin.</li>
-      <li><code>report rollup</code> already returns cost (director profile only).</li>
+      <li><code>report rollup</code> already returns cost, and since #813 every <code>report</code> select is served on the orchestration profile too.</li>
       <li>Plan approval already starts the build, but all or nothing: one unrefined leaf sends the whole plan to hand dispatch.</li>
       <li>Review has no send-back trigger, and <code>reopen</code> works only from terminal.</li>
     </ul></div>
@@ -369,16 +369,16 @@ const J=[
      ["Keep going","What's next?","next follows priority, then the order you gave, then quick wins; an order you state is kept as rank and never holds anything back",["work-summary"],"partial","G"],
      ["Learn the words","What does refined mean?","learn: an agent front end to the docs and glossary, so the conversation uses the right terms",[],"missing","E"],
      ["Stay current","The plugin changed.","start compares the template it applied with the library's current one and updates the config, leaving your own edits alone",[],"missing","S"]]},
- {n:"Keep a knowledge base",subj:"knowledge, not code",scope:"one entry to a whole base",cert:"not considered",auto:"high for capture and retrieval; you confirm merges and deletes",stress:"Everything that assumes building: setup, hooks, capture and the board. It runs on the knowledge endpoint, which has no phases.",
+ {n:"Keep a knowledge base",subj:"knowledge, not code",scope:"one entry to a whole base",cert:"not considered",auto:"high for capture and retrieval; you confirm merges and deletes",stress:"Everything that assumes building: setup and the board. It runs on the knowledge endpoint, which has no phases.",
   p:"Someone who reads, researches or learns and wants one place where what they learned stays findable, connected and current.",
-  ins:"The tools already carry most of this journey: search, related, links and versioned pages. What fails is setup, plugin text that assumes building, and the absence of any skill shaped for a knowledge base. Entries are lifecycle-free items, the only coherent base on an endpoint with no advance.",
+  ins:"The tools already carry most of this journey: search, related, links and versioned pages. What fails is setup and the absence of any skill shaped for a knowledge base; hooks and the capture and link skills now speak the knowledge session's terms. Entries are lifecycle-free items, the only coherent base on an endpoint with no advance.",
   s:[["Set up","Somewhere to keep what I learn about soil ecology.","start checks which endpoint it is on, asks the domain, applies the knowledge-base template (steering off, no retrospective), registers only the knowledge entry",["init","quick-start"],"missing","S"],
-     ["Capture","Save this: fungal networks move carbon.","one entry with its source, a proposed topic and a duplicate check across items, notes and pages",["create-item (files it as a bug or feature)"],"partial","I"],
-     ["Link","This contradicts what I saved last week.","links proposed from related hits, each with a relation word; you confirm the set",["dependency-manager (speaks in blockers)"],"partial","I"],
+     ["Capture","Save this: fungal networks move carbon.","one entry with its source, a proposed topic and a duplicate check across items, notes and pages",["create-item (lifecycle-free branch)"],"partial","I"],
+     ["Link","This contradicts what I saved last week.","links proposed from related hits, each with a relation word; you confirm the set",["dependency-manager (relates_to on entries)"],"partial","I"],
      ["Find","What do I know about carbon transfer?","an answer composed from hits, every claim citing its entry or page, and a line on what the base does not cover",["items_read search","related","docs_read links"],"good","L"],
      ["Synthesise","Write up what I know about soil carbon.","a versioned page that cites entries; asking again writes the next version",["docs_write"],"partial","G"],
-     ["Revisit","What did I add this month? What have I never linked?","a digest: recent, untouched, orphans, pages wanted but never written",["work-summary (hides lifecycle-free items)"],"missing","L"],
-     ["Prune and reshape","Merge these two; archive the old notes.","one table of merges, archives and retags, applied on a yes; never a delete without one",["items_write","docs_write archive"],"partial","M"],
+     ["Revisit","What did I add this month? What have I never linked?","a digest: recent, untouched, orphans, pages wanted but never written",["work-summary (inventory: totals and recent)"],"partial","L"],
+     ["Prune and reshape","Merge these two; archive the old notes.","one table of merges, archives and retags, applied on a yes; never a delete without one",["items_write","docs_write archive","knowledge guidance (delete yes-gate, archive first)"],"partial","M"],
      ["Learn","How does this base work?","learn explains the applied template and the few words you need, from the template record and the glossary",[],"missing","E"]]}
 ];
 const ORDER=['S','E','I','D','G','L','A','M'];
@@ -395,7 +395,7 @@ document.getElementById('journeys').innerHTML=J.map((j,i)=>`<details class="jcar
 
 const esc=[
  ["The class is human-only","Schema config (answerers). The server enforces it over HTTP; on stdio it can't."],
- ["The class is marked ask: goal or bounds change, irreversible choice, release","Schema config: a new per-class field (director: answer | ask), returned with the decision"],
+ ["The class is marked ask: goal or bounds change, irreversible choice, release","Schema config: the class's autonomy (answer or ask, default ask), returned with the decision (#813)"],
  ["Which class the raiser picks","A rule covering seat conduct"],
  ["No recommendation, or the research favours no option","Director skill"],
  ["It contradicts an earlier ruling","The research agent flags it; the director skill escalates on the flag"],
@@ -404,38 +404,39 @@ const esc=[
 document.getElementById('esc').innerHTML=esc.map(e=>`<tr><td class="esc">${e[0]}</td><td>${e[1]}</td></tr>`).join('');
 
 const gaps=[
- ["D","Decision answering doesn't fit the session layers","high","Your session waits on the report (run-wave:94); work-summary points at director mode; decisions live under the run tools, split by profile; nothing acts on decision.raised.","Role-neutral decisions_read (list, scoped by item) and decisions_write, authority from class plus credential, a record of who decided. A question card in orchestration mode; the director's answer loop in director mode.","server + skill + hook"],
- ["D","No line between deciding and building, and no refined selection","high","post-plan routes all or nothing; next ignores gate state and can't exclude a type; ralph only includes types.","A non-dispatchable type property honoured by next, claim, run-wave and post-plan; a refined filter; post-plan routes the refined subset.","server + schema + skill"],
- ["A","No accept step, and no send-back trigger","high","The only user gate is plan approval; review has no send-back.","accept for any node; send-back runs as a fix cycle.","skill + server"],
- ["I","No shape entry (goal, breakdown, ordering, for work of any size)","high","Found in journeys 1, 2, 4 and 6.","shape, reading whatever the schema declares; the incremental-delivery profile is one opt-in example.","skill + schema example"],
- ["L","The board isn't one view for both modes","med","work-summary and the director skill render it separately; runs_read decisions and report rollup are served only on the director profile (frontier is on both).","One board rendering, with its reads served on the orchestration profile too, alongside decisions_read.","server + skill"],
- ["D","Nothing on the board hands work to the director","med","In director mode the only way to steer is to talk to the director; the board has no \"handle these\" or \"decide this class from now on\".","A hand-to-director action on the board. Standing per-class instructions go into config, so they outlive the session.","skill + schema"],
- ["D","Rulings go stale silently","med","reopen works only from terminal; derived_from has no version.","On answer, flag or hold linked items; versioned links.","server"],
- ["D","Resume isn't refused while the decision is open","med","AdvanceService checks role only.","Refuse it in the resume path.","server"],
- ["D","No gate can require an answered decision","med","Gates check note bodies and independence only.","A note property such as requires_answered_decision.","server + schema"],
- ["D","Human identity on stdio","med","Human-only can't be answered on stdio.","Elicitation, or recorded user provenance.","server + host"],
- ["M","Process loop split across commands; adoption outcomes invisible","med","No skill reads the retro's outcome-verification.","tune.","skill"],
- ["M","Process editing framed as schema CRUD","med","No entry edits rules or run-profile.","tune.","skill"],
- ["E","No way to learn the system from an agent, in context","med","quick-start is a one-time tutorial. How-to and why questions go to the docs, or to a general agent that doesn't read your board, schema or rules.","A learn entry: an agent front end to the docs and glossary that keeps the discussion's terms right, and answers how-to and why questions against your own state. Learn changes what you know; Adapt changes the process.","skill"],
- ["A","No release seam","med","run-profile is read only inside run-wave.","A run-profile release key.","plugin script"],
- ["L","Too much tactical exposure","med","About six ways to say \"build\".","Demote per the fate table.","frontmatter"],
- ["I","Fragmented audit entry","low","Three entries; required run arguments; nothing stops the agent launching an expensive audit by itself.","audit: user-only, analysis and report only, with funded findings handed to shape.","skill"],
- ["L","Cost and delivery facts not on the board","low","report rollup already serves them.","A board line.","skill"],
- ["S","Setup split four ways","low","Already chained.","start.","skill"],
- ["S","Setup breaks on the knowledge endpoint","high","init reads context and runs, which the knowledge profile does not serve, and then reports a 3.x server; it registers only orchestration and director; no knowledge template exists.","start checks the connected profile first and applies a knowledge-base template.","skill"],
- ["G","Hooks put build process into a knowledge session","high","session-start names advance, context and next; the orchestration core injects sizing tiers and materialisation; plan mode orders implementation.","Hooks stay silent, or speak the session's profile; the template's steering turns them off. A lifecycle-free root already gets no build rules (#780, #790).","hook"],
- ["L","A knowledge base looks empty on the board","med","work-summary leaves lifecycle-free items out and reads selects the knowledge profile lacks.","A knowledge view: recent, untouched, orphans, wanted pages.","skill"],
- ["I","Capture files knowledge as build work","med","create-item offers bug, feature and tech debt, and calls orchestration-only tools.","Capture follows the applied template's types.","skill"],
- ["L","Retrieval misses relations and orphans","low","relates_to carries no relation word and the graph walk ignores it; no root-wide orphan or dangling-link read; a page cannot be the subject of related.","Tool-contract additions, sized when a knowledge user needs them.","server"],
- ["G","next has one meaning (narrowed to traversal, held)","med","next returns what a build seat can start now; with rank (decision 0013) it hands those out in the order you gave. Next in the graph, or the next node breadth- or depth-first across parents, is traversal.","Held by decision 0004 until a user has to name the next item across parents; the build-seat meaning stays the only one.","server"],
- ["S","Config does not follow the plugin","med","A config written at setup is never revisited when features are added, deprecated or removed.","start re-runs as a check: it reports and offers the config changes a release needs.","skill"],
- ["A","Plan approval carries two meanings","low","Approval agrees the plan and materializes it; in Auto mode it is also a conditional grant of acceptance.","Keep them apart in the record: approval materializes at the plan's own scope, and the grant applies only once the acceptance gate's checks pass (review passed, findings disposed, build green, no open decision).","plugin"],
- ["I","No backlog rank (closed)","low","Order uses priority and complexity only; a stated order ends up as blocks edges.","Closed by decision 0013: an item's rank orders next among items of equal priority, and never blocks.","server"]];
-document.querySelector('#gaps tbody').innerHTML=gaps.map((g,i)=>`<tr><td class="num">${i+1}</td><td><span class="pill m-${g[0]}">${MN[g[0]]}</span></td><td><b>${g[1]}</b></td><td><span class="sev ${g[2]}">${g[2]}</span></td><td>${g[3]}</td><td>${g[4]}</td><td class="kind">${g[5]}</td></tr>`).join('');
+ ["D","Decision answering doesn't fit the session layers","high","partial","Landed in #813: role-neutral decisions_read and decisions_write (the runs_* members are deprecated aliases), authority from class plus a decide credential, a record of who decided, and decisions read on the orchestration profile. Still missing: answer, ack and escalate are served on the director profile only, nothing in orchestration mode shows you a decision, and nothing acts on decision.raised; director-watch pushes a decision only when a decisions read lists it.","Answer on the orchestration profile and a question card in orchestration mode; the director's answer loop in director mode, woken by decision.raised.","server + skill + hook"],
+ ["D","No line between deciding and building, and no refined selection","high","partial","next and claim honour builds: false and hand out leaves only (#784). There is still no refined filter, and post-plan hands off to run-wave only when every leaf's queue notes are filled, so one unrefined leaf sends the whole plan to hand dispatch.","A refined filter on next and list; post-plan routes the refined subset; plugin callers drop their own filtering.","server + skill"],
+ ["A","No accept step, and no send-back trigger","high","open","The only user gate is plan approval; review has no send-back. The acceptance gate is decided (0008, 0012) but not built.","accept for any node; send-back runs as a fix cycle; the gate as a note satisfied by an answered decision.","skill + server"],
+ ["I","No shape entry (goal, breakdown, ordering, for work of any size)","high","open","Found in journeys 1, 2, 4 and 6. Its server support has landed: create_tree edges to existing items, derived_from links, sibling rank (#818). Finding the goal, finding and ruling notes by purpose (0015) is not built.","shape, reading whatever the schema declares; the incremental-delivery profile is one opt-in example.","skill + schema example"],
+ ["S","Setup breaks on the knowledge endpoint","high","open","init reads context and runs, which the knowledge profile does not serve; it registers only orchestration and director; no knowledge template exists.","start checks the connected profile first and applies a knowledge-base template.","skill"],
+ ["L","The board isn't one view for both modes","med","partial","decisions_read and every report select are now served on the orchestration profile too (#813). work-summary and the director skill still render the board separately, and there is no report board read.","One board rendering for both modes, from a board read of ids, counts and attention kinds.","server + skill"],
+ ["D","Nothing on the board hands work to the director","med","partial","In director mode the only way to steer is to talk to the director. A class's autonomy (answer or ask) is now config (#813), but no board action sets it or says \"handle these\".","A hand-to-director action on the board that writes standing per-class instructions into config, so they outlive the session.","skill"],
+ ["D","Rulings go stale silently","med","open","reopen works only from terminal; derived_from links carry no version.","After a ruling changes, shape re-walks the subtree and linked_from hits and you confirm the candidates; versioned links only if that misses.","skill"],
+ ["D","No gate can require an answered decision","med","open","Gates check note bodies and independence only. The acceptance gate (0012) will be the first note filled by an answered decision.","Generalise the acceptance-note form once the gate lands.","server + schema"],
+ ["D","Human identity on stdio","med","open","Human-only needs a human credential with a real proof, which stdio cannot present.","Elicitation, or recorded user provenance.","server + host"],
+ ["M","Process loop split across commands; adoption outcomes invisible","med","open","No skill reads the retro's outcome-verification.","tune.","skill"],
+ ["M","Process editing framed as schema CRUD","med","open","No entry edits rules, the orchestrator binding or run-profile.","tune, reading the layer test that says which layer a change goes to (0018).","skill"],
+ ["E","No way to learn the system from an agent, in context","med","open","quick-start is a one-time tutorial. How-to and why questions go to the docs, or to a general agent that doesn't read your board, schema or rules.","A learn entry that reads the docs, glossary and design upstream at the installed version, plus your served schema and config (0019). Learn changes what you know; Adapt changes the process.","skill"],
+ ["A","No release seam","med","open","run-profile is read only inside run-wave.","A run-profile postRun step that runs when a node is accepted (0008).","plugin script"],
+ ["L","Too much tactical exposure","med","open","About six ways to say \"build\".","Demote per the fate table.","frontmatter"],
+ ["L","A knowledge base looks empty on the board","med","partial","work-summary now renders an inventory for a lifecycle-free root: totals and recent entries (#780). Untouched entries, orphans and wanted pages are not shown.","A knowledge view: recent, untouched, wanted pages; orphans wait for a root-wide read.","skill"],
+ ["S","Config does not follow the plugin","med","open","A config written at setup is never revisited when features are added, deprecated or removed.","start re-runs as a check: it reports and offers the config changes a release needs.","skill"],
+ ["I","Fragmented audit entry","low","partial","run-audit is now the front door for the deep audit and confirms its cost with you (#750). auditing-codebase and auditing-documentation remain separate entries, and none is user-only.","audit: user-only, analysis and report only, with funded findings handed to shape.","skill"],
+ ["L","Cost and delivery facts not on the board","low","open","report rollup serves them on both profiles.","A board line.","skill"],
+ ["S","Setup split four ways","low","open","Already chained.","start.","skill"],
+ ["L","Retrieval misses relations and orphans","low","open","relates_to carries no relation word and the graph walk ignores it; no root-wide orphan or dangling-link read; a page cannot be the subject of related.","Tool-contract additions, sized when a knowledge user needs them.","server"],
+ ["A","Plan approval carries two meanings","low","open","Approval agrees the plan and materializes it; in Auto mode it is also a conditional grant of acceptance.","Keep them apart in the record: the orchestrator records the grant as an answered acceptance decision in your own words, and it applies only once the gate's checks pass (0008, 0012).","plugin"],
+ ["G","next has one meaning (narrowed to traversal)","med","held","next returns what a build seat can start now; with rank it hands those out in the order you gave. Next in the graph, or across parents, is traversal.","Held by decision 0004 until a user has to name the next item across parents.","server"],
+ ["D","Resume isn't refused while the decision is open","med","closed","AdvanceService checked role only.","Closed by #813: a resume is refused while the item's blocking decision is open or acknowledged.","server"],
+ ["G","Hooks put build process into a knowledge session","high","closed","session-start named advance, context and next; the orchestration core injected sizing tiers; plan mode ordered implementation.","Closed by #780 and #790: a knowledge session gets its own session guidance, and the orchestration core and plan-mode hooks stay silent. #819 adds the delete yes-gate, archive-first pruning and the maturity rule.","hook"],
+ ["I","Capture files knowledge as build work","med","closed","create-item offered bug, feature and tech debt, and called orchestration-only tools.","Closed by #780: on a lifecycle-free root create-item captures an entry, with one dedup search over items, notes and documents; dependency-manager links lifecycle-free entries with relates_to instead of blocks.","skill"],
+ ["I","No backlog rank","low","closed","Order used priority and complexity only; a stated order ended up as blocks edges.","Closed by decision 0013 and #818: an item's rank orders next among items of equal priority, and never blocks.","server"]];
+const ST={open:'high',partial:'med',held:'held',closed:'low'};
+document.querySelector('#gaps tbody').innerHTML=gaps.map((g,i)=>`<tr${g[3]==='closed'?' style="opacity:.7"':''}><td class="num">${i+1}</td><td><span class="pill m-${g[0]}">${MN[g[0]]}</span></td><td><b>${g[1]}</b></td><td><span class="sev ${g[2]}">${g[2]}</span></td><td><span class="sev ${ST[g[3]]}">${g[3]}</span></td><td>${g[4]}</td><td>${g[5]}</td><td class="kind">${g[6]}</td></tr>`).join('');
 
 const fates=[
  ["Entries, by moment",[["start","Setup"],["shape","Intend (new)"],["audit","Intend input (new front, user-only)"],["board","Look and Decide (new): your view in both modes"],["director","Decide (kept)"],["accept","Evaluate (new)"],["tune","Adapt (merge)"],["learn","Learn (new)"]]],
- ["Merged into an entry",[["quick-start","split: setup to start, teaching to learn"],["work-summary","board"],["review-retrospectives","tune"],["review-proposals","tune"],["manage-schemas","tune"],["deep-codebase-audit","audit"]]],
+ ["Merged into an entry",[["quick-start","split: setup to start, teaching to learn"],["work-summary","board"],["review-retrospectives","tune"],["review-proposals","tune"],["manage-schemas","tune"],["deep-codebase-audit","audit"],["run-audit","audit: today's front door for the deep audit"]]],
  ["Expert override",[["init","start calls it"],["configure-server",""],["run-wave","resume, hand-launched waves"],["ralph","until standing work exists"],["auditing-codebase","method for audit"],["auditing-documentation","method for audit"]]],
  ["Agent-internal",[["create-item","called by shape"],["dependency-manager","called by shape"],["status-progression",""],["batch-complete","called by shape and accept"],["adopt-project-scope","init offers it"],["session-retrospective","after the nudge text changes"]]]];
 document.getElementById('fates').innerHTML=fates.map(f=>`<div class="fate"><h3>${f[0]} <span class="count">${f[1].length}</span></h3><ul>${f[1].map(([s,t])=>`<li><span class="sk${f[0].startsWith('Entries')?' new':''}">${s}</span>${t?`<span style="color:var(--muted)">→ ${t}</span>`:''}</li>`).join('')}</ul></div>`).join('');
@@ -455,7 +456,7 @@ document.getElementById('prof').innerHTML=prof.map(p=>`<tr><td>${p[0]}</td><td>$
 document.getElementById('risks').innerHTML=[
  "An answer that looks like yours but isn't: record who decided, with your words verbatim.",
  "Shared questions creep back into waterfall: show the shared-question count on the board.",
- "Items that build nothing drained as build work until next honours builds: false.",
+ "Items that build nothing drained as build work by any caller that picks work without next: next and claim honour builds: false (#784), but the plugin callers have not yet dropped their own filtering for it.",
  "Research fan-out cost under director autonomy: report cost per accepted node.",
  "Rulings go stale silently until links record versions."].map(r=>`<li>${r}</li>`).join('');
 </script>
