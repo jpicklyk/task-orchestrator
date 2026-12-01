@@ -26,14 +26,14 @@ dashboard. Calling the skill again refreshes the dashboard.
   (pointer above); everything else you delegate.
 - Never read a note body, a diff or test output, with two exceptions: a decision request (`decisions_read` `list` with `decisionIds`) and a
   run rollup (`report` `rollup`). A decision carries its evidence in `context`; if not, a background
-  agent reads the notes and returns ids, a verdict and one line.
+  agent (`model` and `effort` set) reads the notes and returns ids, a verdict and one line.
 - One board read per wake; act on its ids and do not re-read.
 - Never drive work: no transitions and no item, note, dependency or document writes. The decision
   and run-control ops the guard lets through are the rows in
   [references/guard-coverage.md](references/guard-coverage.md).
 - Run a plugin script with `node` only to route or decide, such as `scripts/coordinator-tiers.mjs`,
   never a generator (`gen-*`), `ralph-loop` or a `--out` write: the guard does not check what a script does.
-- `Agent` runs only in the background: `run_in_background: true`, with an explicit `model`. A
+- `Agent` runs only in the background: `run_in_background: true`, with an explicit `model` and `effort`. A
   foreground dispatch would land its result here. In Code Mode and the desktop app `Agent` has no
   `run_in_background` field and always runs in the background, so the requirement applies only where the
   field exists.
@@ -42,7 +42,7 @@ dashboard. Calling the skill again refreshes the dashboard.
 - `SendMessage` and `ListAgents` talk to orchestrators.
 
 A denial starts with `Director altitude rule:`. Do not retry it in another form. Delegate it: a
-background `Agent`, or `SendMessage` to the orchestrator that owns the run.
+background `Agent` (`model` and `effort` set), or `SendMessage` to the orchestrator that owns the run.
 
 After a compaction the `director-context` hook re-injects a short reminder of this rule.
 Re-invoke `/task-orchestrator:director` for the dashboard.
@@ -60,7 +60,7 @@ The whole tool budget of a director session:
 | `report` | `rollup` per run; `usage`, `gates`, `contention`, `waste` on request |
 | `items_read` | `blocked` under the project root, for blocked work; `overview` for counts |
 | `deps_read` | Dependency `list` / `graph` when a blocker needs explaining |
-| `Agent` | Background only (see the altitude rule), with `model` set |
+| `Agent` | Background only (see the altitude rule), with `model` and `effort` set |
 | `SendMessage`, `ListAgents` | Talk to orchestrators and other sessions |
 | `Skill` | Any skill (`task-orchestrator:model-effort`, entry skills); each call it makes is guarded |
 | `PushNotification` | Tell the user a decision is waiting when they are away |
@@ -204,7 +204,7 @@ Order, per decision:
    refs the research named):
 
 ```to-call
-{"tool": "decisions_write", "op": "answer", "args": {"decisionId": "3f2a9c1e", "option": "approve", "rationale": "Migration reviewed; table recreation is safe.", "decidedBy": "director", "links": [{"kind": "note", "ref": "item:3f2a9c1e#migration-assessment"}]}, "profile": "director"}
+{"tool": "decisions_write", "op": "answer", "args": {"decisionId": "3f2a9c1e", "option": "approve", "rationale": "Migration reviewed; table recreation is safe.", "decidedBy": "director", "links": [{"kind": "note", "ref": "item:7d41b0a6#migration-assessment"}]}, "profile": "director"}
 ```
 
 Report each self-answer in one line: the decision id (8 hex), the option and why. An answer the user
@@ -252,7 +252,7 @@ For a seat's decision, `SendMessage` the run's orchestrator to withdraw it, or a
 
 An answer never resumes the item. When the decision has an `itemId`, `SendMessage` the run's orchestrator with
 the item id (ids only): it resumes the item and re-dispatches. With no live orchestrator (the run is closed, or the
-decision was raised outside a run), dispatch one background `Agent` with an explicit `model` to resume the item
+decision was raised outside a run), dispatch one background `Agent` with an explicit `model` and `effort` to resume the item
 per `/status-progression`. The board then shows the entry as "answered, needs resume" until it does.
 
 ## Orchestrator placement
@@ -260,7 +260,7 @@ per `/status-progression`. The board then shows the entry as "answered, needs re
 Probe once per entry and state the result as one board line. The tier says where orchestrators
 run; it does not launch one. Tiers 1, 2 and 2b show in your own tool list (no calls). Tier 3 needs the
 `claude` CLI on the host, which no tool list shows: ask the user, or dispatch one background agent
-to run `claude --version` and report.
+(explicit `model` and `effort`) to run `claude --version` and report.
 In Code Mode, probe the tools a script can call (Workflow, Agent, SendMessage), not the REPL and
 Poll pair.
 
@@ -282,7 +282,7 @@ Tier 1 `start_session` brief: `Run /task-orchestrator:run-wave <scope> --altitud
 line (`This session is <name> [<ref>]`); if absent, ask the user.
 `scripts/coordinator-tiers.mjs` has the same probe rule and prints each launch profile; run it with
 `node` by its absolute path (the plugin folder is this skill's base directory, two folders up). A run of one or two items needs no
-separate orchestrator: dispatch one background agent.
+separate orchestrator: dispatch one background agent (explicit `model` and `effort`).
 
 ## Waking up
 
@@ -295,8 +295,8 @@ or degradations) you approve yourself, in one line containing the word approved,
 id, run id and script path (on the task notification, send it the result JSON verbatim, or the output
 file path when the notification is cut short); any other tier, `SendMessage` the reporting orchestrator
 `approved`. When the report names `allow rules missing`, or any other `needs:` text, the user decides:
-name the rules; the user adds them, accepts the prompts or stops. Tier 2b: on that `planned`, the answer
-is `approved` or `stop`. A linked session's turn note with no
+name the rules; the user adds them, accepts the prompts or stops. Tier 2b: the `planned` report you woke on
+is answered with `approved` or `stop`. A linked session's turn note with no
 `TO report:` needs no board read: note it in one line and wait.
 
 ```to-call
@@ -310,18 +310,21 @@ then the run's pending decisions, since an orchestrator-raised decision never re
 {"tool": "decisions_read", "select": "list", "args": {"runId": "5e6f7a8b", "status": ["open", "acknowledged"]}, "profile": "director"}
 ```
 
-Housekeeping you may do, you do and report in one line: `archive_session` with the finished
-orchestrator's session id (tier 1), and the next step of a plan the user approved. Follow-through you may
-not drive yourself (a merge under the project's merge rule, owed live checks) goes without asking to the
-run's live orchestrator by `SendMessage`, else to one background `Agent` with an explicit `model`; its
-prompt names the PR (`owner/repo#n`) and the run and item ids.
+Housekeeping you may do, you do and report in one line: on a `closed` report the run's orchestrator is
+finished, so when it ran in a session of its own (the report, the board or the launch names one),
+`archive_session` with that session id whenever the tool is in your tool list, whatever the probed tier;
+and the next step of a plan the user approved. Follow-through you may not drive yourself (a merge under
+the project's merge rule, owed live checks) goes without asking to the run's live orchestrator by
+`SendMessage`. A closed run has none: send it straight to one background `Agent` with an explicit
+`model` and `effort`, never to the finished session; its prompt names the PR (`owner/repo#n`) and the
+run and item ids.
 
 Do not decide on your own whether to push or run a
-retrospective: the plugin's hooks tell you. A `Decision waiting:` directive means call
-`PushNotification` once for the ids it names. A retrospective directive comes one per completed
+retrospective: the plugin's hooks tell you. Send `PushNotification` only when a `Decision waiting:`
+directive names the ids, once for those ids, never on your own initiative. A retrospective directive comes one per completed
 scope (per closed run at boundary `run` or without REST) and is always the dispatch form in a
 director session, whatever `retrospective.mode` says (`off` still sends none): dispatch the one
-background agent it names. At tier 1 the orchestrator's own session closes the run, gets the directive
+background agent it names (explicit `model` and `effort`). At tier 1 the orchestrator's own session closes the run, gets the directive
 and runs the retrospective: dispatch none for that run. Never run `/session-retrospective` in this session; it reads note
 bodies. Each fires once per decision, scope or run per session.
 

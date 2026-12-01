@@ -394,10 +394,71 @@ test('72c42285 E5: an escalate block and a run-scoped pending-decisions read exi
   assert.ok(!SKILL.includes('(Dashboard step 3)'), 'the Dashboard step 3 pointer is replaced');
 });
 
-test('72c42285: the launch gate sends only missing allow rules or other needs to the user', () => {
-  const tiers = rd('../../skills/director/references/coordinator-tiers.md');
-  has(tiers, '`needs: approve launch`');
-  has(tiers, 'approves it itself');
-  has(SKILL, 'approved');
-  has(SKILL, 'archive_session');
+const flat = (t) => t.replace(/\s+/g, ' ');
+const TIERS = rd('../../skills/director/references/coordinator-tiers.md');
+
+// The launch-gate split (decision D4): exactly `approve launch` is approved by the director, `allow rules missing`
+// and any other `needs:` text go to the user. Each check reads one clause of the flattened text; a mutated copy
+// of the real text must fail it.
+const gateChecks = {
+  'Waking up: exactly approve launch is approved by the director': (sk) => /exactly `approve launch`[^.]*you approve yourself/.test(flat(sk)),
+  'Waking up: allow rules missing or any other needs text goes to the user': (sk) => /`allow rules missing`, or any other `needs:` text, the user decides/.test(flat(sk)),
+  'Waking up: allow rules missing is not approved by the director': (sk) => !/`allow rules missing`[^.]*approve yourself/.test(flat(sk)),
+  'tier 2 step 2: the director approves exactly approve launch itself': (_, t) => /exactly `needs: approve launch`[^]*?the director approves it itself/.test(flat(t)),
+  'tier 2 step 2: anything else is shown to the user': (_, t) => /the `needs:` text is anything else, the director shows the user/.test(flat(t)),
+  'launch gate: exactly approve launch is approved by the director': (_, t) => /is exactly `approve launch`, the director `SendMessage`s the orchestrator `approved` itself/.test(flat(t)),
+  'launch gate: any other needs text gets the user answer first': (_, t) => /any other text that is not `nothing`, the director gets the user's answer/.test(flat(t)),
+};
+
+test('72c42285 D4: the launch gate approves exactly `approve launch` and sends every other need to the user', () => {
+  for (const [name, check] of Object.entries(gateChecks)) assert.ok(check(SKILL, TIERS), 'gate clause missing: ' + name);
+  // The oracle can fail: each mutation of the real text breaks the clause it targets.
+  const mutations = [
+    ['Waking up: allow rules missing or any other needs text goes to the user', SKILL.replace('any other `needs:` text, the user decides', 'any other `needs:` text, you approve yourself'), TIERS],
+    ['Waking up: allow rules missing is not approved by the director', SKILL.replace('any other `needs:` text, the user decides', 'any other `needs:` text, you approve yourself'), TIERS],
+    ['Waking up: exactly approve launch is approved by the director', SKILL.replace('you approve yourself', 'the user decides'), TIERS],
+    ['tier 2 step 2: anything else is shown to the user', SKILL, TIERS.replace('the `needs:` text is anything else, the', 'the `needs:` text is anything else, the user is skipped and the')],
+    ['launch gate: any other needs text gets the user answer first', SKILL, TIERS.replace("the director gets the user's answer", 'the director approves')],
+  ];
+  for (const [name, sk, t] of mutations) assert.ok(!gateChecks[name](sk, t), 'a mutated text must fail: ' + name);
+});
+
+test('72c42285 B1: a closed run is archived at any tier and its follow-through goes to a background Agent', () => {
+  const waking = flat(SKILL.slice(SKILL.indexOf('## Waking up'), SKILL.indexOf('## Hardened entry')));
+  assert.ok(/on a `closed` report the run's orchestrator is finished/.test(waking), 'closed report ends the orchestrator');
+  assert.ok(/`archive_session` with that session id whenever the tool is in your tool list, whatever the probed tier/.test(waking), 'archive_session at any tier');
+  assert.ok(!/archive_session[^.]*\(tier 1\)/.test(waking), 'no tier-1 qualifier on archiving');
+  assert.ok(/A closed run has none: send it straight to one background `Agent`[^.]*never to the finished session/.test(waking), 'closed run: background Agent, never the finished session');
+});
+
+test('72c42285 B2: every Agent dispatch the director skill directs names model and effort', () => {
+  const text = flat(SKILL);
+  const mentions = [...text.matchAll(/explicit `model`(?! and `effort`)/g)];
+  assert.equal(mentions.length, 0, 'an explicit `model` without `effort` remains');
+  assert.ok(text.includes('with an explicit `model` and `effort`. A foreground dispatch'), 'altitude rule line');
+  assert.ok(text.includes('with `model` and `effort` set |'), 'tool budget row');
+  for (const s of ['to resume the item', 'run `claude --version`', 'dispatch one background agent (explicit `model` and `effort`).', 'background agent it names (explicit `model` and `effort`)']) {
+    const at = text.indexOf(s);
+    assert.ok(at >= 0, 'dispatch wording missing: ' + s);
+    assert.ok(text.slice(Math.max(0, at - 120), at + s.length + 20).includes('`effort`'), 'effort missing near: ' + s);
+  }
+  assert.ok(flat(TIERS).includes('`model` and `effort` set, `description`'), 'tier 2 step 1 names effort');
+  for (const s of ['background `Agent` (`model` and `effort` set), or `SendMessage`', 'agent (`model` and `effort` set) reads the notes']) assert.ok(text.includes(s), 'effort wording missing: ' + s);
+  for (const s of ['dispatch it as one background agent (explicit `model` and `effort`)', 'the background `Agent` (explicit `model` and `effort`)']) assert.ok(flat(TIERS).includes(s), 'coordinator-tiers effort wording missing: ' + s);
+});
+
+test('72c42285 O1: PushNotification is sent only when a Decision waiting directive names the ids', () => {
+  const text = flat(SKILL);
+  assert.ok(/Send `PushNotification` only when a `Decision waiting:` directive names the ids, once for those ids, never on your own initiative/.test(text), 'push line');
+  assert.ok(!/means call `PushNotification`/.test(text), 'the old call-on-directive wording is gone');
+});
+
+test('72c42285 O5: the answer example links an item id that is not the decision id', () => {
+  const blocks = parseToCallBlocks(SKILL);
+  const ans = blocks.find((b) => b.value && b.value.tool === 'decisions_write' && b.value.op === 'answer');
+  assert.ok(ans, 'decisions_write answer block');
+  const ref = ans.value.args.links[0].ref;
+  const itemId = (ref.match(/^item:([0-9a-f]+)#/) || [])[1];
+  assert.ok(itemId, 'link ref is item:<id>#<key>: ' + ref);
+  assert.notEqual(itemId, ans.value.args.decisionId.slice(0, 8), 'item id differs from the decision id');
 });
