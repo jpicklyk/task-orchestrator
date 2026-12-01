@@ -1,6 +1,6 @@
 # Config layering
 
-How configuration reaches Task Orchestrator: the server config (global floor) and each root's project config, traits and their replace rule, the plugin's defaults tables, the client files only the plugin reads, the paths each one travels, and which document owns which half of the contract. It is for contributors changing config handling, the plugin's config readers or the shipped defaults, and for agents deciding where a process change belongs. It describes origin/main at `ce75ca2a8` on 2026-11-26; each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked); where one has a record, the record is linked. Zones are those of [target-architecture.md](target-architecture.md); seams are catalogued in [seams.md](seams.md).
+How configuration reaches Task Orchestrator: the server config (global floor) and each root's project config, traits and their replace rule, the plugin's defaults tables, the client files only the plugin reads, the paths each one travels, and which document owns which half of the contract. It is for contributors changing config handling, the plugin's config readers or the shipped defaults, and for agents deciding where a process change belongs. It describes origin/main at `ce75ca2a8` on 2026-11-26, updated on 2026-12-01 for P12 (the two rule classes, the dispatch overlay, bundled rules without repo copies); each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked); where one has a record, the record is linked. Zones are those of [target-architecture.md](target-architecture.md); seams are catalogued in [seams.md](seams.md).
 
 ## The invariants
 
@@ -132,7 +132,7 @@ Two documents claim the config contract today: [current/docs/config-reference.md
 | Document | Owns |
 |---|---|
 | `current/docs/config-reference.md` | What the server parses, validates and serves: key ownership by layer, strict validation and parse modes, the published values of `purpose`, the served shape of `writes` and the orchestrator binding |
-| `config-format.md` | How the plugin reads config: what each `purpose` value's consumer does and what happens when no note carries it, the defaults tables and the two rule classes, authoring guidance, and the client-file sections (run profile, dispatch overlay with the `tier-policy.json` alias) |
+| `config-format.md` | How the plugin reads config: what each `purpose` value's consumer does and what happens when no note carries it, the defaults tables and how a seat's rule keys resolve (the seat's protocol rules first, then its declared list or its defaults), authoring guidance, and the client-file sections (run profile, dispatch overlay with the `tier-policy.json` alias) |
 
 **Today's overlap to cut:** the "Seat rules" section of `config-reference.md` restates the plugin's rule classes; it becomes a pointer to `config-format.md`.
 
