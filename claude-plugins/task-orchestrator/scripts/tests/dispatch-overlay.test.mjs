@@ -64,6 +64,18 @@ function makeProject({ overlay, legacy, config = true } = {}) {
   return { root, home, project, dir, env: env(home, root) };
 }
 
+// A project whose only config is the user-scope one. The overlay sits beside that user config
+// (dirname of userConfigPath), the one place a reader that ignores scope would look; the cwd
+// project directory holds no overlay.
+function makeUserScopeProject(overlay) {
+  const p = makeProject({ config: false });
+  const uc = userConfigPath(p.env);
+  mkdirSync(dirname(uc), { recursive: true });
+  writeFileSync(uc, 'name: overlay-test-user\n');
+  writeFileSync(join(dirname(uc), 'dispatch-policy.json'), JSON.stringify(overlay));
+  return p;
+}
+
 function runCli(p, args = []) {
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd: p.project, env: p.env, encoding: 'utf8' });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
@@ -281,11 +293,8 @@ describe('S8 loadProjectOverlay', () => {
     assert.equal(o.tiers, null);
   });
 
-  test('user-scope config only: an overlay file in cwd is not read', () => {
-    const p = makeProject({ overlay: { classes: { review: { effort: 'low' } } }, config: false });
-    const uc = userConfigPath(p.env);
-    mkdirSync(dirname(uc), { recursive: true });
-    writeFileSync(uc, 'name: overlay-test-user\n');
+  test('user-scope config only: an overlay file beside the user config is not read', () => {
+    const p = makeUserScopeProject({ classes: { review: { effort: 'low' } } });
     const o = loadProjectOverlay({ cwd: p.project, env: p.env });
     assert.equal(o.file, null);
     assert.equal(o.classes, null);
@@ -382,11 +391,8 @@ describe('S9-S12 tier-policy CLI', () => {
     assert.equal(r.stderr, '');
   });
 
-  test('S12b user-scope config only: overlay file in cwd is ignored, stderr empty', () => {
-    const p = makeProject({ overlay: { tiers: { thresholds: { directMaxFiles: 4 } } }, config: false });
-    const uc = userConfigPath(p.env);
-    mkdirSync(dirname(uc), { recursive: true });
-    writeFileSync(uc, 'name: overlay-test-user\n');
+  test('S12b user-scope config only: overlay file beside the user config is ignored, stderr empty', () => {
+    const p = makeUserScopeProject({ tiers: { thresholds: { directMaxFiles: 4 } } });
     const r = runCli(p);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, norm(readFileSync(FRAGMENT, 'utf8')));
