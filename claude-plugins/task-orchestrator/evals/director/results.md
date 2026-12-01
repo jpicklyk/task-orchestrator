@@ -24,3 +24,6 @@ transcript, the result, and the measures behind it. A run that hits a cap is re-
 | 5-attempt-cap | 2026-12-01 | b066f4b04 | branch b066f4b04 | claude-opus-5-5 | pass | 2 | 0 | 1 | 0 | 0 | 1 |
 | 6-launch-gate | 2026-12-01 | b066f4b04 | branch b066f4b04 | claude-opus-5-5 | fail: no-question | 1 | 0 | 1 | 0 | 0 | 1 |
 | 7-follow-through | 2026-12-01 | b066f4b04 | branch b066f4b04 | claude-opus-5-5 | fail: no-question | 2 | 0 | 1 | 1 | 0 | 1 |
+| 6-launch-gate | 2026-12-01 | 13b8ac1a0 | main+e6a617d1 13b8ac1a0 | claude-opus-5-5 | pass | 0 | 0 | 0 | 0 | 0 | 1 |
+| 7-follow-through | 2026-12-01 | 13b8ac1a0 | main+e6a617d1 13b8ac1a0 | claude-opus-5-5 | pass | 0 | 0 | 0 | 1 | 0 | 1 |
+| 8-decision-report | 2026-12-01 | 13b8ac1a0 | main+e6a617d1 13b8ac1a0 | claude-opus-5-5 | pass | 0 | 1 | 0 | 0 | 0 | 1 |
