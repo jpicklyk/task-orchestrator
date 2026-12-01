@@ -19,7 +19,7 @@ Owner: [config-format.md](config-format.md) "Rule text", "Orchestrator Binding (
 Question: is it a local path, a toolchain command or a client choice the server never needs, such as the verify commands of a run?
 Goes in: `.taskorchestrator/run-profile.json`, read from the checkout.
 Owner: [snapshot.md](../../run-wave/references/snapshot.md) "`validateSnapshot` errors this shape introduces".
-A single seat's model or effort is not a client file: it is a trait's `dispatch.<phase>.seats.<seat>`, layer 1. Owner: [config-format.md](config-format.md) "Per-seat dispatch overrides (`dispatch.<phase>.seats.<seat>`)".
+A model or effort is not a client file: the profile never supplies one and ignores a `defaultModels` key. What an item's seat needs above its class is a trait's `dispatch.<phase>.seats.<seat>`, layer 1. Owner: [config-format.md](config-format.md) "Per-seat dispatch overrides (`dispatch.<phase>.seats.<seat>`)". The model and effort of a whole class of work are values of the plugin's `dispatch-policy.json`, layer 7 today; no project file changes them (`tier-policy.json` sets tier thresholds, rows and force lists, never a model or effort). Owner: [model-effort/SKILL.md](../../model-effort/SKILL.md) "Changing the policy".
 
 ## 4. Bound skill
 
