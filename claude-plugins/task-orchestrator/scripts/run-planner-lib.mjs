@@ -936,8 +936,8 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
       output: 'implementer-v1'
     };
     if (seatsServed) stage.protocol = seatProtocolFor(seatRules, { enters: true, writes: true });
-    // No schema: no defaults, only the commit protocol a writing seat always gets.
-    const freeRules = seatRulesFor(seatRules, { seat: 'implementer', writes: true, declared: [], served: servedKeys, protocol: stage.protocol });
+    // No schema: the implementer row resolves as on a hand dispatch (protocol rules, then the row defaults).
+    const freeRules = seatRulesFor(seatRules, { role: 'implementer', seat: 'implementer', enters: true, writes: true, served: servedKeys, protocol: stage.protocol });
     stage.rules = freeRules.rules;
     degradations.push(...freeRules.degradations);
     const freeSkills = seatSkillsFor(undefined, 'implementer', skillOpts);
