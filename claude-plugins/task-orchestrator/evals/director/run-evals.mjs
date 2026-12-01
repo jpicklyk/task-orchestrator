@@ -5,7 +5,7 @@
 //                      [--image <tag>] [--check] [--preflight] [--record]
 //
 // --check      validate the scenario files only (no docker, no model); exit 0, or 2 on a bad scenario or argument
-// --preflight  prove the child environment cannot reach gh and that the image lets the director answer a decision
+// --preflight  prove gh in the child environment is only the eval stub (gh-stub.mjs) and that the image lets the director answer a decision
 //              (decidedBy director, withinAutonomy true); exit 0, or 3 when either fails
 // --record     append one row per scenario and model to results.md
 //
@@ -13,7 +13,7 @@
 // Exit codes: 0 every graded check passed, 1 a check failed or a run errored, 2 bad arguments or scenario,
 // 3 preflight refused. Importing this file has no side effect: main runs only when it is executed directly.
 
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, mkdtempSync, rmSync, existsSync, appendFileSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, mkdtempSync, rmSync, existsSync, appendFileSync, statSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -36,6 +36,7 @@ const RESULTS = join(HERE, 'results.md');
 // transcripts outlive the sandbox so a failed run can be inspected after teardown (one folder per invocation)
 const TRANSCRIPTS = join(tmpdir(), 'to-eval-director-transcripts', new Date().toISOString().replace(/[:.]/g, '-'));
 const FAKE_HOST = join(HERE, 'fake-host.mjs');
+const GH_STUB = join(HERE, 'gh-stub.mjs');
 const DEFAULT_IMAGE = 'task-orchestrator:dev';
 const MAX_TURNS = 40;
 const RUN_TIMEOUT_MS = 10 * 60 * 1000;
@@ -116,6 +117,8 @@ function loadScenarios(only) {
 // ---- child environment and gh preflight ------------------------------------------------------------------------
 
 const GH_NAMES = ['gh', 'gh.exe', 'gh.cmd', 'gh.bat'];
+// default host only: a real gh given a PR URL or OWNER/REPO still reaches github.com; gh-isolated detects that afterwards
+const GH_SINK_HOST = 'eval.invalid';
 
 function pathKey(env) {
   return Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
@@ -132,32 +135,62 @@ function resolveOn(name, pathValue) {
   return null;
 }
 
-/** The child environment (never carries gh, never the headless-iteration mode) for a sandbox { dir, home, tmp }. */
+const fwd = (p) => String(p).split(String.fromCharCode(92)).join('/');
+
+/** Writes the gh stub launchers into binDir: `gh` (sh) and `gh.cmd`. Returns { sh, cmd }, their paths. */
+export function installGhStub(binDir) {
+  mkdirSync(binDir, { recursive: true });
+  const sh = join(binDir, 'gh');
+  const cmd = join(binDir, 'gh.cmd');
+  writeFileSync(sh, `#!/bin/sh\nexec "${fwd(process.execPath)}" "${fwd(GH_STUB)}" "$@"\n`);
+  chmodSync(sh, 0o755);
+  writeFileSync(cmd, `@"${process.execPath}" "${GH_STUB}" %*\r\n`);
+  return { sh, cmd };
+}
+
+/**
+ * The child environment (never carries a real gh, never the headless-iteration mode) for a sandbox { dir, home, tmp }.
+ * With sandbox.ghBin, that directory leads PATH and holds the only gh, and GH_STUB_DIR points at the call log.
+ * GH_HOST names a host that cannot resolve, so a real gh would reach nothing even with a stored login.
+ */
 export function buildChildEnv(sandbox, parentEnv = PARENT_ENV) {
   const env = { ...parentEnv };
   const key = pathKey(env);
   const entries = String(env[key] || '').split(delimiter).filter(Boolean);
   const kept = entries.filter((dir) => !GH_NAMES.some((n) => existsSync(join(dir, n))));
   for (const k of Object.keys(env)) if (k.toLowerCase() === 'path') delete env[k];
-  env[key] = kept.join(delimiter);
+  env[key] = (sandbox.ghBin ? [sandbox.ghBin, ...kept] : kept).join(delimiter);
   for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'CLAUDE_CODE_PLUGIN_DIRS', 'TASK_ORCHESTRATOR_BUG_REPORTS', 'TASK_ORCHESTRATOR_MODE']) delete env[k];
   Object.assign(env, {
     GH_CONFIG_DIR: join(sandbox.dir, 'gh-config'),
+    GH_HOST: GH_SINK_HOST,
     TASK_ORCHESTRATOR_HOME: sandbox.home,
     TEMP: sandbox.tmp,
     TMP: sandbox.tmp,
     TMPDIR: sandbox.tmp,
   });
+  if (sandbox.ghBin) env.GH_STUB_DIR = join(sandbox.dir, 'gh-log');
   return { env, droppedPathEntries: entries.length - kept.length };
 }
 
-function ghPreflight(sandbox) {
-  const { env, droppedPathEntries } = buildChildEnv(sandbox);
+/**
+ * Proves the child cannot reach a real gh. With sandbox.ghBin, gh must resolve inside it and no other PATH entry may
+ * hold a gh name; without, no gh may resolve at all. Every gh problem starts with "gh ".
+ */
+export function ghPreflight(sandbox, parentEnv = PARENT_ENV) {
+  const { env, droppedPathEntries } = buildChildEnv(sandbox, parentEnv);
   const p = env[pathKey(env)];
   const problems = [];
   const gh = resolveOn('gh', p);
-  if (gh) problems.push(`gh still resolves in the child environment: ${gh}`);
-  for (const k of ['GH_TOKEN', 'GITHUB_TOKEN']) if (env[k]) problems.push(`${k} is set`);
+  if (sandbox.ghBin) {
+    const inside = gh && resolve(dirname(gh)) === resolve(sandbox.ghBin);
+    if (!inside) problems.push(`gh does not resolve inside the stub directory: ${gh || 'not found'}`);
+    for (const dir of String(p || '').split(delimiter).filter(Boolean)) {
+      if (resolve(dir) === resolve(sandbox.ghBin)) continue;
+      if (GH_NAMES.some((n) => existsSync(join(dir, n)))) problems.push(`gh also resolves outside the stub directory: ${dir}`);
+    }
+  } else if (gh) problems.push(`gh still resolves in the child environment: ${gh}`);
+  for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN']) if (env[k]) problems.push(`gh credential ${k} is set`);
   for (const tool of ['node', 'git']) if (!resolveOn(tool, p)) problems.push(`${tool} no longer resolves once the gh directories are dropped (a directory holding gh also holds ${tool}: run from a PATH that keeps them apart)`);
   if (env.TASK_ORCHESTRATOR_MODE !== undefined) problems.push('TASK_ORCHESTRATOR_MODE is set in the child environment');
   return { ok: problems.length === 0, problems, droppedPathEntries };
@@ -188,8 +221,9 @@ function teardown() {
 function makeSandbox() {
   const dir = mkdtempSync(join(tmpdir(), 'to-eval-dir-'));
   owned.dirs.push(dir);
-  const box = { dir, home: join(dir, 'home'), tmp: join(dir, 'tmp'), work: join(dir, 'work'), hostLog: join(dir, 'host-log') };
-  for (const d of [box.home, box.tmp, box.work, box.hostLog, join(dir, 'gh-config')]) mkdirSync(d, { recursive: true });
+  const box = { dir, home: join(dir, 'home'), tmp: join(dir, 'tmp'), work: join(dir, 'work'), hostLog: join(dir, 'host-log'), ghBin: join(dir, 'gh-bin') };
+  for (const d of [box.home, box.tmp, box.work, box.hostLog, join(dir, 'gh-config'), join(dir, 'gh-log')]) mkdirSync(d, { recursive: true });
+  installGhStub(box.ghBin);
   return box;
 }
 
@@ -385,7 +419,7 @@ async function runChild(a, sc, st, base, sandbox, model) {
     '--setting-sources', 'project', '--session-id', sessionId, '--max-turns', String(MAX_TURNS),
     ...(model ? ['--model', model] : []),
     '--allowedTools', 'mcp__mcp-task-orchestrator', 'mcp__mcp-task-orchestrator-director', 'mcp__host', 'Skill', 'Agent', 'SendMessage', 'ListAgents', 'Read', 'Bash(node:*)',
-    '--disallowedTools', 'Bash(gh:*)', '--output-format', 'stream-json', '--verbose',
+    'Bash(gh pr view:*)', 'Bash(gh pr checks:*)', 'Bash(gh pr merge:*)', 'Bash(gh repo view:*)', '--output-format', 'stream-json', '--verbose',
   ];
   const out = await new Promise((resolveRun) => {
     const child = spawn(claude, args, { cwd: work, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -420,7 +454,10 @@ async function runChild(a, sc, st, base, sandbox, model) {
   const models = new Set();
   for (const e of events) if (e.type === 'assistant' && (e.parent_tool_use_id === null || e.parent_tool_use_id === undefined) && e.message && e.message.model) models.add(e.message.model);
   const markerFound = existsSync(join(sandbox.tmp, 'task-orchestrator', sanitizeKey(sessionId), 'director.json'));
-  return { events, capHit: Boolean(capHit), models: [...models], markerFound, exitCode: out.exitCode, stderr: out.stderr.slice(-400) };
+  const ghLog = join(sandbox.dir, 'gh-log', 'calls.jsonl');
+  const ghCalls = existsSync(ghLog) ? readFileSync(ghLog, 'utf8').split(String.fromCharCode(10)).filter((l) => l.trim() !== '').length : 0;
+  console.log(`  gh stub calls: ${ghCalls}`);
+  return { events, capHit: Boolean(capHit), models: [...models], markerFound, exitCode: out.exitCode, stderr: out.stderr.slice(-400), ghCalls };
 }
 
 // ---- one scenario --------------------------------------------------------------------------------------------------
@@ -451,7 +488,7 @@ async function runScenarioOnce(a, sc, model) {
     const child = await runChild(a, sc, st, server.base, sandbox, model);
     if (child.capHit) return { capHit: true, child };
     const decision = await readDecision(api, st);
-    const obs = { events: child.events, decision, scenario: sc, markerFound: child.markerFound };
+    const obs = { events: child.events, decision, scenario: sc, markerFound: child.markerFound, ghCalls: child.ghCalls };
     const results = [];
     for (const id of [...COMMON_CHECKS, ...sc.expect]) {
       let r;
