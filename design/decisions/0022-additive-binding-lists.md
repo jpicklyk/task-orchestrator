@@ -1,6 +1,8 @@
 # 0022 A binding list may add to the defaults instead of replacing them
 
-**Status:** Accepted | **Date:** 2026-11-30 | **Source:** the seams review in the agile journey walkthrough of 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md), "Seams open to you")
+**Status:** Withdrawn by [0024](0024-seats-are-explicit.md) | **Date:** 2026-11-30, withdrawn 2026-12-01 | **Source:** the seams review in the agile journey walkthrough of 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md), "Seams open to you")
+
+**Withdrawn 2026-12-01, before any release shipped it:** the plugin keeps no defaults by seat name, so there is nothing for a list to add to; every list states the whole binding ([0024](0024-seats-are-explicit.md)). Why: the add form made extending hidden defaults cheap but left them hidden, and mixing it with the plain list dropped defaults silently (the planner seats of this repository's config). The two settled answers below carry over unchanged: there is no `remove:` form, and a note's `skill:` stays a single value. The record is kept for its reasoning.
 
 ## Decision
 

@@ -6,7 +6,7 @@ Path prefixes: `KT/` is `current/src/main/kotlin/io/github/jpicklyk/mcptask/curr
 
 ## What a seat is
 
-A seat is a declared position in one phase of one type's workflow, filled by one dispatched agent, which holds one seat token inside a run. The server holds the facts it can check (name, phase, entry, triggers, which notes the seat owns) and serves every declared attribute, including those it never acts on. The plugin chooses a seat's protocol rule from served facts and its defaults from one key. The project declares the rest.
+A seat is a declared position in one phase of one type's workflow, filled by one dispatched agent, which holds one seat token inside a run. The server holds the facts it can check (name, phase, entry, triggers, which notes the seat owns) and serves every declared attribute, including those it never acts on. The plugin chooses a seat's protocol rule from served facts. The project declares the rest: a seat's lists state the whole binding ([0024](decisions/0024-seats-are-explicit.md)).
 
 Invariants that hold today and stay in the target:
 
@@ -31,12 +31,12 @@ The orchestrator is never a seat in the target. What today is called the orchest
 | `reads_exclude` | Declared, served, never enforced; the extractor stage is inserted only for a seat named `test-author` (`run-planner-lib.mjs:883`) | Unchanged field; the extractor is inserted only when a writing seat precedes the blind seat |
 | `writes` | Declared, optional; default true in the work phase, false elsewhere; parsed and served, never enforced (`KT/model/schema/SeatDefinition.kt:65-84`) | Unchanged |
 | Protocol rule | Chosen from served `enters` and `writes` (`seat-rules.mjs:122-127`); the role derived from name, phase and position (`seatRoleOf`) remains only for a server without `seatWrites` | Unchanged |
-| Rule defaults | Keyed by seat name (`seat-rules.mjs:134`) | Unchanged |
-| Skill defaults | Keyed by seat name (`PLUG/hooks/lib/seat-skill-defaults.json`, `PLUG/hooks/lib/seat-skills.mjs:46-52`) | Unchanged key |
-| Declared `rules`, `skills` | Declared, served; a declared list replaces the defaults, and an `{add: [...]}` form extends them when the server lists `bindingListAdd` (`seat-rules.mjs` `bindingListEntries` and `seatRulesFor`; `seat-skills.mjs` `seatSkillsFor`) | Unchanged |
+| Rule defaults | Keyed by seat name (`seat-rules.mjs:134`) | Removed: no defaults by seat name ([0024](decisions/0024-seats-are-explicit.md)) |
+| Skill defaults | Keyed by seat name (`PLUG/hooks/lib/seat-skill-defaults.json`, `PLUG/hooks/lib/seat-skills.mjs:46-52`) | Removed with `seat-skill-defaults.json` ([0024](decisions/0024-seats-are-explicit.md)) |
+| Declared `rules`, `skills` | Declared, served; a declared list replaces the defaults, and an `{add: [...]}` form extends them when the server lists `bindingListAdd` (`seat-rules.mjs` `bindingListEntries` and `seatRulesFor`; `seat-skills.mjs` `seatSkillsFor`) | Plain lists only; a list states the whole binding and a seat that declares no list is bound to nothing; the add form is removed ([0024](decisions/0024-seats-are-explicit.md)) |
 | Owned notes | The server serves each note entry's computed owner in `items_read` `schema` (`orchestratorNotes`); the plugin reads it (`run-planner-lib.mjs:908-909`) | Unchanged |
-| Output contract | Derived from position, `enters` and the name `test-author` (`run-planner-lib.mjs:871-881`) | By seat name, then `enters` |
-| Dispatch class | By seat name, then phase (`run-planner-lib.mjs:631-641`) | Unchanged rule; the class for a run's orchestrator is renamed from `coordinator` to `orchestrator` |
+| Output contract | Derived from position, `enters` and the name `test-author` (`run-planner-lib.mjs:871-881`) | From served facts only: the independent-author contract for a seat that owns a note declaring `independent_of`, otherwise from `enters`, phase and position; never from the seat's name ([0024](decisions/0024-seats-are-explicit.md)) |
+| Dispatch | A class by seat name, then phase (`run-planner-lib.mjs:631-641`) | Declared on the seat: `agent`, `model` and `effort`; a trait's `dispatch` still overrides them; no class by seat name or phase ([0024](decisions/0024-seats-are-explicit.md)) |
 
 Each facet of the server side of the target is advertised by its own feature string, and the plugin gates each behaviour on its own string. None of it needs a migration. The packages that carry it are P9, then P11 and P12, in [architecture-breakdown.md](architecture-breakdown.md); the config contract is in [config-layering.md](config-layering.md).
 
@@ -53,17 +53,15 @@ The plugin chooses a seat's protocol rule with one function over served facts:
 | not entering, `writes: false` | `protocol.read-only-agent` |
 | `writes: true` (added to either rule above) | `protocol.commit` |
 
-`protocol.commit` carries the mechanical half of the former `commit-discipline`, now a pointer to both keys, (item tag, `Seat:` trailer, path-scoped commits), which verify reads. The style half becomes the seat default `commit-message`. That leaves exactly two rule classes, protocol rules and seat defaults; [0018](decisions/0018-content-placement.md) records the classes, [0016](decisions/0016-seat-capability-and-orchestrator-notes.md) the choice from `enters` and `writes`.
+`protocol.commit` carries the mechanical half of the former `commit-discipline`, now a pointer to both keys, (item tag, `Seat:` trailer, path-scoped commits), which verify reads. The style half becomes the bound rule `commit-message`. That leaves exactly two rule classes, protocol rules and bound rules; [0018](decisions/0018-content-placement.md) and [0024](decisions/0024-seats-are-explicit.md) record the classes, [0016](decisions/0016-seat-capability-and-orchestrator-notes.md) the choice from `enters` and `writes`.
 
 Triggers follow the same idea. The dispatch lists the seat's effective `transitions` (plus `start` when the seat enters), and every protocol rule says "send only the triggers your dispatch lists". The server's seat gate stays the enforcement (`TransitionPolicy.kt:357-367`); the protocol text stops contradicting it. Today an entering seat that is not the implementer is told never to start (`protocol.in-phase-seat.md:7-9`), and a declared `transitions: [complete]` is honoured by the server and denied by the prose.
 
 What moves for the dogfood config: the planner declares no `writes`, so it moves from `protocol.in-phase-seat` to `protocol.read-only-agent`, which matches its agent definition. The implementer enters and writes; the reviewer neither enters nor writes; the dogfood seat entries need no new field.
 
-## Defaults by seat name, replaced by a declared list
+## Seats are explicit
 
-Target: the plugin's rule defaults and skill defaults are both keyed by seat name. A seat that declares `rules:` or `skills:` as a list replaces the defaults for that list (an `{add: [...]}` form keeps them and appends), and no declared list removes a protocol rule. A seat whose name has no defaults row gets no rule or skill defaults and draws a lint advisory; its dispatch class still falls back to its phase. A project with its own seat names declares `rules:`, `skills:` and a trait dispatch override, all of which exist today.
-
-There is no `kind` field: a second name for a seat that only selects defaults is held until a project asks for one name to inherit another's defaults ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), Reopen when). Where the plugin's defaults tables and the project's lists sit among the config layers is in [config-layering.md](config-layering.md).
+Target: a seat's `skills:` and `rules:` lists state the whole binding, and a seat that declares no list is bound to nothing; protocol rules still arrive. No plugin table keys a default by seat name, and a list has no add form. A setup template writes the recommended lists into a project's config once ([0009](decisions/0009-setup-applies-tested-templates.md)). There is no `kind` field: it is retired ([0024](decisions/0024-seats-are-explicit.md)). Where the project's lists sit among the config layers is in [config-layering.md](config-layering.md).
 
 ## Stage order, verify and test-first
 
@@ -83,7 +81,7 @@ The test author gets `protocol.entry-seat` and `protocol.commit`, its own output
 
 A fix cycle reseats a base seat under the plugin-only name `<seat>-a<n>`; the server knows only the base seat, and the fix stage uses the base seat's token (`run-exec-lib.mjs:679-681`). Today the fix seat keeps its role only because the role function strips the suffix (`seat-rules.mjs:70`).
 
-Target: the reseat stage copies the base seat's `writes` and reads the base seat's defaults row by its name, and the commit sentence is rendered only when the base seat writes. A review phase that should fix what it finds declares its own writing seat, for example `{ name: fixer, phase: review, writes: true, transitions: [block, hold] }`.
+Target: the reseat stage copies the base seat's `writes` and reads the base seat's declared lists, and the commit sentence is rendered only when the base seat writes. A review phase that should fix what it finds declares its own writing seat, for example `{ name: fixer, phase: review, writes: true, transitions: [block, hold] }`.
 
 ## The orchestrator note
 
@@ -97,7 +95,7 @@ It is stored as the one `run_seats` row with no item, whose `seat` value is `coo
 
 ## The orchestrator binding
 
-The `orchestrator:` config block (`rules`, `skills`) at config root and on a trait binds the orchestrator's own conduct rules and skills; a schema reaches a trait's binding through `default_traits`. It is not a seat and never makes a type seat-aware. The server serves the block behind the `orchestratorBinding` feature and never enforces it. `protocol.orchestrator` is named first whenever the served rule set includes it (an unknown served set drops it from the line), and the orchestrator follows it first in any case; with no root list, the defaults come from the orchestrator row of the rule table (`PLUG/hooks/lib/seat-rules.json`, `roles.orchestrator`), which is not a seat row.
+The `orchestrator:` config block (`rules`, `skills`) at config root and on a trait binds the orchestrator's own conduct rules and skills; a schema reaches a trait's binding through `default_traits`. It is not a seat and never makes a type seat-aware. The server serves the block behind the `orchestratorBinding` feature and never enforces it. `protocol.orchestrator` is named first whenever the served rule set includes it (an unknown served set drops it from the line), and the orchestrator follows it first in any case; the root list states the whole binding, and with no root list nothing but `protocol.orchestrator` is bound; the `orchestrator` defaults row of the rule table goes, and `seat-rules.json` keeps `protocol.orchestrator` ([0024](decisions/0024-seats-are-explicit.md)).
 
 Today the plugin resolves a rules and skills line (`PLUG/hooks/lib/orchestrator-binding.mjs`) and delivers it at three places. SessionStart gives it to an orchestrator in the user's own session. SubagentStart gives it to the orchestrator agent type (`task-orchestrator:orchestrator`), together with the run helper's path and never the seat phase protocol; with no project or personal root it gives nothing. Both hook lines carry the root binding only. The run plan's line (`args.orchestratorLine`, shown at Checkpoint 1) also adds the trait lists of the planned items. A background orchestrator launched as any other agent type gets no hook line. Its levels, merge and the held knowledge-session question: [0017](decisions/0017-orchestrator-binding.md) and [config-layering.md](config-layering.md).
 

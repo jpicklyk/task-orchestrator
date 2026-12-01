@@ -1,10 +1,12 @@
 # 0018 Content placement: every statement has one layer and one concept
 
-**Status:** Accepted, amended by [0022](0022-additive-binding-lists.md) | **Date:** 2026-11-26, amended 2026-11-30, 2026-12-01 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 13 and 20; the former root `CLAUDE.md` section "Domains and responsibilities", whose substance this record took over
+**Status:** Accepted, amended by [0024](0024-seats-are-explicit.md) | **Date:** 2026-11-26, amended 2026-11-30, 2026-12-01 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 13 and 20; the former root `CLAUDE.md` section "Domains and responsibilities", whose substance this record took over
+
+**Amended 2026-12-01 ([0024](0024-seats-are-explicit.md)):** binding has no "where config is silent" source and the seat default rule class is gone; the plugin ships generic skills and conduct rules that a binding names, and setup templates write those bindings. This replaces the 2026-11-30 amendment by [0022](0022-additive-binding-lists.md), now withdrawn. Why: everything a seat or the orchestrator reads is declared in the config, so the schema says what each seat reads.
 
 ## Decision
 
-Task Orchestrator mechanics and a project's process are separate domains. The plugin encodes how Task Orchestrator works and ships generic engineering skills as defaults; a project's process lives in config it can override (note schemas with `guidance` and `skill:`/`skillPointer`, seat `skills:`, traits, the orchestrator binding, served rules, run-profile, `dispatch-policy.json`). Only the schema defines the workflow's structure: which types, phases, notes and seats exist and in what order. A rule governs a seat's or the orchestrator's conduct inside that workflow.
+Task Orchestrator mechanics and a project's process are separate domains. The plugin encodes how Task Orchestrator works and ships generic engineering skills and conduct rules that a project binds; a project's process lives in config it can override (note schemas with `guidance` and `skill:`/`skillPointer`, seat `skills:`, traits, the orchestrator binding, served rules, run-profile, `dispatch-policy.json`). Only the schema defines the workflow's structure: which types, phases, notes and seats exist and in what order. A rule governs a seat's or the orchestrator's conduct inside that workflow.
 
 Each piece of text lives in exactly one layer, and each sentence makes the kind of statement exactly one concept may make. A process change goes to the layer that owns it: schema (the workflow's structure), rule (conduct) or run-profile first; skill or plugin text only for mechanics or generic engineering practice.
 
@@ -13,12 +15,12 @@ Each piece of text lives in exactly one layer, and each sentence makes the kind 
 | Layer | Holds | Never holds |
 |-------|-------|-------------|
 | Plugin mechanics: skills, agents, workflows and hook text (`claude-plugins/task-orchestrator/`), engineering skills excepted | Task Orchestrator mechanics (tools, phases, gates, runs, seats, dispatch, hooks); host integration (Agent `model`/`effort`, ToolSearch, plan mode, `AskUserQuestion`); pointers to rules and schema fields | A named Claude Code or Anthropic skill; a project's paths, commands or conventions; process steps a project could choose differently |
-| Plugin engineering skills (the `claude-plugins/task-orchestrator/skills/` directories that carry generic engineering practice rather than Task Orchestrator mechanics, whether or not the skill defaults table, `claude-plugins/task-orchestrator/hooks/lib/seat-skill-defaults.json`, names them) | Generic engineering practice for a seat's work (planning, implementing, reviewing, test authoring) or for an engineering task a user runs (auditing code, keeping a glossary), overridable per project through a binding | Anything specific to one repo; a named Claude Code or Anthropic skill |
-| Bundled rules (`claude-plugins/task-orchestrator/bundled-rules/`) | The protocol rules' text, and generic conduct defaults (seat defaults and the orchestrator's defaults), overridable per project | Anything specific to one repo |
+| Plugin engineering skills (the `claude-plugins/task-orchestrator/skills/` directories that carry generic engineering practice rather than Task Orchestrator mechanics) | Generic engineering practice for a seat's work (planning, implementing, reviewing, test authoring) or for an engineering task a user runs (auditing code, keeping a glossary), overridable per project through a binding | Anything specific to one repo; a named Claude Code or Anthropic skill |
+| Bundled rules (`claude-plugins/task-orchestrator/bundled-rules/`) | The protocol rules' text, and generic conduct rules a binding names (for seats and the orchestrator), overridable per project | Anything specific to one repo |
 | Project config and rules (`.taskorchestrator/`) | This project's process: schemas, traits, the orchestrator binding, rules, run-profile, and the Claude Code skills a binding points to | - |
 | Project skills (`.claude/skills/`) | Repo mechanics (release, Gradle lock, migrations, deploy), and the skills a binding points to | Copies of rules or schema guidance; decisions the schema makes (which notes exist, which phases are reviewed) |
 
-A Claude Code or project skill is reached only through a binding (a seat's `skills:`, a note's `skill:` or `skillPointer`, the orchestrator binding's `skills`), never named in plugin or orchestration-skill prose; the plugin's own engineering skills reach a seat as its defaults. [target-architecture.md](../target-architecture.md) applies the same split to the whole system as zones; this table is the part an author of plugin, config or skill text meets.
+A Claude Code or project skill is reached only through a binding (a seat's `skills:`, a note's `skill:` or `skillPointer`, the orchestrator binding's `skills`), never named in plugin or orchestration-skill prose; the plugin's own engineering skills reach a seat the same way, through a binding a setup template writes. [target-architecture.md](../target-architecture.md) applies the same split to the whole system as zones; this table is the part an author of plugin, config or skill text meets.
 
 ### Concepts: what kind of statement
 
@@ -44,13 +46,13 @@ Example, test blindness: how to derive a test's expected result from the specifi
 Binding is declared in config, from these sources:
 
 - **For a seat:** the seat entry's `rules:` and `skills:`, and a note's `skill:` or `skillPointer`, in the project's schema.
-- **For the orchestrator:** the orchestrator binding, the `orchestrator:` block (`rules`, `skills`) at config root and on a trait; a schema reaches a trait's binding through `default_traits` ([0017](0017-orchestrator-binding.md)). The root list replaces the plugin's orchestrator defaults, or with `{add: [...]}` extends the list beneath it ([0022](0022-additive-binding-lists.md)); a trait's list adds to them for an item that carries the trait.
-- **Where config is silent:** the plugin's defaults tables, which are data only (default keys by seat name, and an `orchestrator` row: rule defaults in `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`, skill defaults in `claude-plugins/task-orchestrator/hooks/lib/seat-skill-defaults.json`), never prose in a skill or a hook. A seat whose name has no defaults row gets no defaults. A declared plain list replaces the table's defaults for that seat; a declared `{add: [...]}` keeps them and appends ([0022](0022-additive-binding-lists.md)).
+- **For the orchestrator:** the orchestrator binding, the `orchestrator:` block (`rules`, `skills`) at config root and on a trait; a schema reaches a trait's binding through `default_traits` ([0017](0017-orchestrator-binding.md)). The root list is the orchestrator's whole binding; a trait's list adds to it for an item that carries the trait.
+- **Where config is silent:** nothing is bound. A seat or binding that declares no list reads no skills and no rules beyond its protocol rules ([0024](0024-seats-are-explicit.md)).
 
-A rule key reaches a seat or the orchestrator in exactly one of two classes, from one plugin table (`claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`):
+A rule key reaches a seat or the orchestrator in exactly one of two classes; the plugin chooses the protocol class from one table (`claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`):
 
 - **Protocol rule:** a rule the tool's own machinery breaks without. It is tool mechanics outside binding, chosen by the plugin from the seat's served facts, `enters` and `writes` ([0016](0016-seat-capability-and-orchestrator-notes.md)), and for the orchestrator `protocol.orchestrator`. Every writing seat gets `protocol.commit`: the item tag, the `Seat:` trailer and path-scoped commits, the commit form verify reads. No schema or declared list removes a protocol rule; a declared protocol key that does not match the seat's facts is dropped and reported. A project may replace a protocol rule's text, and its copy then stops receiving plugin updates.
-- **Seat default:** applies only where the seat declares no plain `rules` list, which replaces it; an `{add: [...]}` list keeps it. `review-scoping` is one; `commit-message` (subject style, `Co-Authored-By`) is one on the defaults rows of the seats that write.
+- **Bound rule:** a rule the seat's `rules:` list or the orchestrator binding names, and nothing else. A generic one (`review-scoping`, `commit-message` for subject style and `Co-Authored-By`) ships in `bundled-rules/` and reaches a seat only when a list names it, as a setup template's lists do.
 
 Conduct a project adds goes in a project rule on the seat's `rules` list or in the orchestrator binding. Note guidance says what a note must record and in what shape; how to do the work belongs in the skill bound to the note or seat.
 
@@ -72,10 +74,10 @@ The boundary analysis used the tables as its test across ten passes and found tw
 ## Consequences
 
 - Root `CLAUDE.md` keeps a two-sentence summary of the layers and concepts and a pointer to this record. The two rule classes are stated for config authors in [config-reference.md](../../current/docs/config-reference.md) "Seat rules".
-- `seat-rules.json` loses its third column and becomes a capability table plus defaults rows by seat name and an `orchestrator` row; `commit-discipline` splits into `protocol.commit` and the seat default `commit-message` under the bundled-rules manifest. Plugin only, no server change.
+- `seat-rules.json` loses its third column and becomes a capability table plus an `orchestrator` row with `protocol.orchestrator`; its defaults rows by seat name go ([0024](0024-seats-are-explicit.md)). `commit-discipline` splits into `protocol.commit` and the bound rule `commit-message` under the bundled-rules manifest.
 - A shipped mechanics reference for the layer test (target) lets a user's process change find its layer without this repository's `CLAUDE.md`.
 - The domain-boundary guard test still checks only naming in the plugin tree; whether a sentence sits in the right concept stays a review judgement.
-- Where the seat facts, defaults and orchestrator binding are resolved: [seat-model.md](../seat-model.md) and [config-layering.md](../config-layering.md).
+- Where the seat facts and orchestrator binding are resolved: [seat-model.md](../seat-model.md) and [config-layering.md](../config-layering.md).
 
 ## Reopen when
 

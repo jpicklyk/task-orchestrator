@@ -22,7 +22,7 @@ The `run-planner` helper turns a snapshot of server state into `plan.json`: the 
 |---|---|---|
 | Which seats become stages | Declared seats; on a seat-less schema, `assign`'s defaults | Unchanged; run-wave and ralph take seat names only from the schema |
 | Stage order | `after` within a phase | Unchanged; `after` is the one order, also for verify |
-| Protocol rule, rule and skill defaults | Protocol from the served `enters` and `writes`; defaults by seat name; a declared list replaces them ([seat-model.md](seat-model.md)) | Unchanged |
+| Protocol rule, rule and skill defaults | Protocol from the served `enters` and `writes`; defaults by seat name; a declared list replaces them ([seat-model.md](seat-model.md)) | Protocol from the served `enters` and `writes`; a seat's list states the whole binding and a seat that declares no list is bound to nothing ([0024](decisions/0024-seats-are-explicit.md)) |
 | Output contract | By position and name: the first queue seat is the planner, a seat named `test-author` gets the test-author contract | By the seat's served facts and name, so a project can put a writing seat first (test-first) |
 | Which note does which job | Literal keys (`session-tracking`, `delegation-metadata`, `carry-in-dispositions`, `run-pointers` and others) | Resolved once per root and type by `purpose` ([0015](decisions/0015-note-purpose.md)); one release of key fallback, reported |
 | The orchestrator's rules | A RULES and SKILLS line resolved from the orchestrator binding (`claude-plugins/task-orchestrator/hooks/lib/orchestrator-binding.mjs`). SessionStart, and SubagentStart for the orchestrator agent type, carry the root binding only; the plan's line (`args.orchestratorLine`) adds the planned items' trait lists ([0017](decisions/0017-orchestrator-binding.md)) | Unchanged |
@@ -60,6 +60,7 @@ Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Ag
 
 - The dispatch lists the seat's effective `transitions` (plus `start` when it enters), and every protocol rule says the seat sends only the triggers its dispatch lists.
 - Prompts carry the note keys the planner resolved by purpose, never literal keys, and the commit form only for a writing seat.
+- A seat's model and effort are declared on the seat: `agent`, `model` and `effort`; a trait's `dispatch` still overrides them, and no class is chosen by seat name or phase. The dispatch policy keeps classes only for work that is not a seat ([0024](decisions/0024-seats-are-explicit.md)).
 - The orchestrator's own class is `orchestrator` (today `coordinator`, `claude-plugins/task-orchestrator/dispatch-policy.json`), with the old name accepted for one release; a project dispatch overlay may change any class ([config-layering.md](config-layering.md)).
 - The dispatch-model guard checks only Task Orchestrator dispatches ([enforcement-map.md](enforcement-map.md)).
 
@@ -97,7 +98,7 @@ Post-run runs after the seats return. **Today** `step` owns its order, its phase
 | 5 Review hand-off | Lanes, assignment | `review.step` | Declared skill entry |
 | 7 Close and loop | All | | |
 | 7a Declared post-merge steps | Selecting steps by `when` and `appliesTo`, the background runner, metering | Each step must name a `rule`, and the step fetches only that rule and follows its body, so a procedure has to be written as a rule (`run-planner-lib.mjs:367`; `post-run.md`, Step 7a item 2) | `postRun[].skill` names the step's procedure and `rule` its must-dos, at least one of the two; `when: accept` adds a ship step after acceptance |
-| 7b Feature closure | Cascade suppression, explicit `complete`, the merged range | The closure policy (one feature review, every finding disposed) is stated as fact | Policy in the conduct default `feature-closure` on the orchestrator binding; mechanics stay |
+| 7b Feature closure | Cascade suppression, explicit `complete`, the merged range | The closure policy (one feature review, every finding disposed) is stated as fact | Policy in the bound rule `feature-closure` on the orchestrator binding; mechanics stay |
 
 A red-proof budget stated in post-run Step 1 is a project's policy; **target** it lives in the project's rules, and the skill keeps only "run what the stage rules and their outputs name".
 

@@ -1,11 +1,12 @@
 # Config layering
 
-How configuration reaches Task Orchestrator: the server config (global floor) and each root's project config, traits and their replace rule, the plugin's defaults tables, the client files only the plugin reads, the paths each one travels, and which document owns which half of the contract. It is for contributors changing config handling, the plugin's config readers or the shipped defaults, and for agents deciding where a process change belongs. It describes origin/main at `ce75ca2a8` on 2026-11-26, updated on 2026-12-01 for P12 (the two rule classes, the dispatch overlay, bundled rules without repo copies); each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked); where one has a record, the record is linked. Zones are those of [target-architecture.md](target-architecture.md); seams are catalogued in [seams.md](seams.md).
+How configuration reaches Task Orchestrator: the server config (global floor) and each root's project config, traits and their replace rule, the plugin's tables, the client files only the plugin reads, the paths each one travels, and which document owns which half of the contract. It is for contributors changing config handling, the plugin's config readers or the shipped defaults, and for agents deciding where a process change belongs. It describes origin/main at `ce75ca2a8` on 2026-11-26, updated on 2026-12-01 for P12 (the two rule classes, the dispatch overlay, bundled rules without repo copies); each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked); where one has a record, the record is linked. Zones are those of [target-architecture.md](target-architecture.md); seams are catalogued in [seams.md](seams.md).
 
 ## The invariants
 
 - **Runtime config is stored, never read from a file.** The server reads the stored head per call. The server config file is imported at every boot; a project config is pushed per root. Editing either file changes nothing until it is imported or pushed ([repo-architecture](../.claude/skills/repo-architecture/SKILL.md) project skill, "Config traps").
 - **One precedence rule.** A specific declaration beats a generic one, and the root beats the server at the same level. The per-facet table is in [config-format.md, "How the layers combine"](../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#how-the-layers-combine); this document does not copy it.
+- **Every field is inherited whole or replaced whole.** A root inherits a field from the server config or replaces it whole; no list composes across layers, and a seat's or the orchestrator binding's list states the whole binding ([0024](decisions/0024-seats-are-explicit.md)).
 - **A trait is replaced whole.** When a root's `traits:` map names a trait, every dimension of it (notes, seats, resources, dispatch, `builds`) comes from the root's entry, and a dimension it omits is empty. So a project that overrides a server-config trait to add one line must restate the rest. This is what lets the server config ship mechanism traits safely: a project replaces one by name and never merges into it.
 - **The server stores what it does not act on.** `skill`, `skill_mode`, seat `rules` and `skills`, `extensions`, seat `writes` and the orchestrator binding (and, in the target, note `purpose`) are parsed, validated and served, never enforced by the server. The plugin is their reader.
 - **Client files never reach the server.** `run-profile.json`, `tier-policy.json` and the project dispatch overlay hold local paths and client choices; the plugin reads them from the checkout.
@@ -48,18 +49,18 @@ A seat named `orchestrator` or `coordinator` already warns and is refused one re
 
 **The dogfood config in the target** (this repository's `.taskorchestrator/`): its phased `orchestrator` seat entries go; it inherits `container` and `has-carry-ins` from the server config and keeps overrides of `session-tracked`, `delegated` and `reviewed` only where it adds project lines, each override restating the `purpose` markers (a trait is replaced whole); `quick-fix` names the `session-tracked` trait instead of declaring a second closure record; its byte-identical copies of bundled rules in `.taskorchestrator/rules/` are removed (boundary decision 21), so it receives rule updates the way every other project does.
 
-## Plugin defaults tables
+## Plugin tables
 
-Data the plugin ships (zone Z3 Shipped defaults). A project replaces each default through a declared list or a project file; it never edits the table.
+Data the plugin ships (zone Z3 Shipped defaults). Under [0024](decisions/0024-seats-are-explicit.md) no table binds rules or skills by seat name; a project binds them in its own lists, and a setup template writes the recommended lists once.
 
 | Table | Holds | Today | Target |
 |---|---|---|---|
-| `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json` | Rule keys per seat | Two rule classes ([0018](decisions/0018-content-placement.md)): the protocol rule, chosen from the served `enters` and `writes` (`capabilities` block), and seat defaults keyed by seat name, which a declared `rules` list replaces and an `{add: [...]}` form extends (#854); an `orchestrator` row holds the defaults of the orchestrator binding. The role derived from name and phase remains for a server without `seatWrites`. See [seat-model.md](seat-model.md) | Unchanged |
-| `claude-plugins/task-orchestrator/hooks/lib/seat-skill-defaults.json` | Skill names per seat | Keyed by seat name; a declared `skills` list replaces it and an `{add: [...]}` form extends it (#854) | Unchanged |
-| `claude-plugins/task-orchestrator/dispatch-policy.json` | `models` (host), `classes` (model and effort per class of work), `tiers` (sizing), `escalation` | The class is named `orchestrator`, the old name `coordinator` accepted for one release (`CLASS_ALIASES`); the project dispatch overlay `.taskorchestrator/dispatch-policy.json` replaces a class's `model` and `effort` and merges `tiers` (below) | Unchanged; the alias is removed in the next release |
-| `claude-plugins/task-orchestrator/bundled-rules/` with its `manifest.json` | Rule text for protocol rules and conduct defaults | The sole source; the parity test refuses a project copy under a bundled key unless it is a declared override (boundary decision 21). A project copy under a bundled key still replaces it and stops receiving updates | Unchanged |
+| `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json` | Rule keys per seat | Two rule classes ([0018](decisions/0018-content-placement.md)): the protocol rule, chosen from the served `enters` and `writes` (`capabilities` block), and defaults rows keyed by seat name, which a declared `rules` list replaces and an `{add: [...]}` form extends (#854); an `orchestrator` row holds the defaults of the orchestrator binding. The role derived from name and phase remains for a server without `seatWrites`. See [seat-model.md](seat-model.md) | The capability table and `protocol.orchestrator` stay; the defaults rows and the `orchestrator` defaults row go ([0024](decisions/0024-seats-are-explicit.md)) |
+| `claude-plugins/task-orchestrator/hooks/lib/seat-skill-defaults.json` | Skill names per seat | Keyed by seat name; a declared `skills` list replaces it and an `{add: [...]}` form extends it (#854) | Removed ([0024](decisions/0024-seats-are-explicit.md)) |
+| `claude-plugins/task-orchestrator/dispatch-policy.json` | `models` (host), `classes` (model and effort per class of work that is not a seat, [0024](decisions/0024-seats-are-explicit.md)), `tiers` (sizing), `escalation` | The class is named `orchestrator`, the old name `coordinator` accepted for one release (`CLASS_ALIASES`); the project dispatch overlay `.taskorchestrator/dispatch-policy.json` replaces a class's `model` and `effort` and merges `tiers` (below) | The alias is removed in the next release; a seat's `agent`, `model` and `effort` are declared on the seat, not chosen by class ([0024](decisions/0024-seats-are-explicit.md)) |
+| `claude-plugins/task-orchestrator/bundled-rules/` with its `manifest.json` | Rule text for protocol rules and bound rules | The sole source; the parity test refuses a project copy under a bundled key unless it is a declared override (boundary decision 21). A project copy under a bundled key still replaces it and stops receiving updates | Unchanged |
 
-**Binding precedence** is a schema concept with two sources: the project's declared list, and, where the schema is silent, the plugin's table. A declared list always replaces the table; it never removes a protocol rule. The layer and concept tables that state this are in [0018](decisions/0018-content-placement.md).
+**Binding** is the project's declared list and nothing else: a list states the whole binding, a seat that declares no list is bound to nothing, and no list removes a protocol rule. The layer and concept tables are in [0018](decisions/0018-content-placement.md) and [0024](decisions/0024-seats-are-explicit.md).
 
 ## Client file seams
 
@@ -82,7 +83,7 @@ One file with one reader (the run-wave snapshot), so it is split by section, not
 
 **Today** `.taskorchestrator/dispatch-policy.json` carries `classes` (`model`, `effort` per class) and `tiers` over the plugin's file, read by `claude-plugins/task-orchestrator/scripts/lib/dispatch-overlay.mjs` from beside a project-scope config only, and documented in `config-format.md` under "Dispatch overlay". `.taskorchestrator/tier-policy.json` is a deprecated alias for `tiers`, used with a warning only when the overlay has none.
 
-**Target**: unchanged (boundary decision 22); the alias keys and `tier-policy.json` go in the next release. A seat's own model and effort still come first from a trait's `dispatch.<phase>.seats.<seat>` entry, which is server config, not this file.
+**Target**: unchanged (boundary decision 22); the alias keys and `tier-policy.json` go in the next release. A seat's own `agent`, `model` and `effort` are declared on the seat, and a trait's `dispatch.<phase>.seats.<seat>` entry still overrides them for items carrying the trait ([0024](decisions/0024-seats-are-explicit.md)); neither is this file.
 
 ## Delivery paths
 
@@ -117,7 +118,7 @@ flowchart LR
   Sync --> Store
   Store -->|stored head, read per call| Resolver
   Resolver -->|schema, seats with writes, orchestrator binding| Readers
-  Tables -->|protocol from enters and writes, seat defaults by name, orchestrator row| Readers
+  Tables -->|protocol from enters and writes, protocol rules from enters and writes| Readers
   Overlay -->|classes and tiers over dispatch-policy.json| Readers
   RunProf -->|read from the checkout, never delivered| Readers
   KClient -.->|no delivery path, held| Store
@@ -132,7 +133,7 @@ Two documents claim the config contract today: [current/docs/config-reference.md
 | Document | Owns |
 |---|---|
 | `current/docs/config-reference.md` | What the server parses, validates and serves: key ownership by layer, strict validation and parse modes, the published values of `purpose`, the served shape of `writes` and the orchestrator binding |
-| `config-format.md` | How the plugin reads config: what each `purpose` value's consumer does and what happens when no note carries it, the defaults tables and how a seat's rule keys resolve (the seat's protocol rules first, then its declared list or its defaults), authoring guidance, and the client-file sections (run profile, dispatch overlay with the `tier-policy.json` alias) |
+| `config-format.md` | How the plugin reads config: what each `purpose` value's consumer does and what happens when no note carries it, the plugin tables and how a seat's rule keys resolve (the seat's protocol rules first, then its declared list), authoring guidance, and the client-file sections (run profile, dispatch overlay with the `tier-policy.json` alias) |
 
 **Today's overlap to cut:** the "Seat rules" section of `config-reference.md` restates the plugin's rule classes; it becomes a pointer to `config-format.md`.
 

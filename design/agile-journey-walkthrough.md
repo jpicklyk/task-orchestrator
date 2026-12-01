@@ -71,7 +71,7 @@ Specifications are charters: the epic's charter, each story's charter with its a
 
 ## The template's schema, as this walkthrough needs it
 
-Target design. A shipped template carries the types, notes, purposes, traits and decision classes; every skill name and the `verify` command below are one project's bindings (lines marked `# project's`), which the template leaves to the project ([0018](decisions/0018-content-placement.md)).
+Target design. Every seat and the orchestrator binding state their whole lists ([0024](decisions/0024-seats-are-explicit.md)), as a setup template writes the recommended lists. A shipped template carries the types, notes, purposes, traits and decision classes; every skill name and the `verify` command below are one project's bindings (lines marked `# project's`), which the template leaves to the project ([0018](decisions/0018-content-placement.md)).
 
 ```yaml
 work_item_schemas:
@@ -110,10 +110,14 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked, reviewed, needs-test-author]
     seats:
-      - { name: test-author, phase: work, enters: true, writes: true, reads_exclude: [implementation-notes] }
+      - { name: test-author, phase: work, enters: true, writes: true, reads_exclude: [implementation-notes],
+          skills: [task-orchestrator:test-authoring], rules: [commit-message, seat-conduct] }   # 0024
       - { name: implementer, phase: work, after: [test-author], writes: true,
-          skills: { add: [repo-architecture] } }          # 0022; project's
-      - { name: reviewer, phase: review, skills: { add: [review-quality] } }   # 0022; project's
+          skills: [task-orchestrator:implementation-standards, repo-architecture],   # 0024; repo-architecture is project's
+          rules: [closure-notes, commit-message, seat-conduct] }
+      - { name: reviewer, phase: review,
+          skills: [task-orchestrator:review-method, review-quality],                 # 0024; review-quality is project's
+          rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
       - { key: task-scope, role: queue, required: true, skill: spec-quality }   # project's
       - { key: implementation-notes, role: work, required: true, seat: implementer }
@@ -131,6 +135,7 @@ decision_classes:
 
 orchestrator:
   skills: [pr-conventions]                 # S13, 0017; project's
+  rules: [orchestration-discipline, closure-notes, feature-closure]   # 0024: the whole binding
 
 # run profile (client file)
 postRun:
@@ -144,5 +149,5 @@ The `reviewed`, `session-tracked` and `needs-test-author` traits bring the notes
 ## Open
 
 - Whether the `goal` purpose value should be renamed (for example to `outcome`) so it never reads as a host's goal command; [0015](decisions/0015-note-purpose.md) can still be amended.
-- The open questions in [0021](decisions/0021-parsed-formats.md) and [0022](decisions/0022-additive-binding-lists.md).
+- The open questions in [0021](decisions/0021-parsed-formats.md). The add form of [0022](decisions/0022-additive-binding-lists.md) is withdrawn by [0024](decisions/0024-seats-are-explicit.md).
 - The light-touch and knowledge-base journeys were walked against 0021 on 2026-11-30; the findings are in [0021](decisions/0021-parsed-formats.md), "Journeys walked".

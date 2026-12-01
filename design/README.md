@@ -24,6 +24,7 @@ These documents record design intent and the evidence behind it, and [decisions/
 | [enforcement-map.md](enforcement-map.md) | Every check and where it sits (server gates, hooks, scripts, prose to cut), including known bypasses and the seat-less run scope | - |
 | [orchestrator-design.md](orchestrator-design.md) | Ruled and built, recorded in [0020](decisions/0020-one-owner-per-orchestration-concern.md): one owner for every part of orchestration (the run helper's `step` contract, `protocol.orchestrator`, the orchestrator agent), with flows for each host and the decisions it needs | - |
 | [agile-journey-walkthrough.md](agile-journey-walkthrough.md) | One feature taken through the incremental-delivery journey against the target design: the four steps by lane, the rulings, specifications and decision records, and the template's schema as the journey needs it | [IDEA Loop Whiteboard](https://claude.ai/artifact/NtLVCWfUQz4ghLHvWqALQA) |
+| [schema-tradeoff/](schema-tradeoff/README.md) | An architecture tradeoff analysis of the work-item schema, with its working files in the same folder: the utility tree, the coupling matrix, the placement audit, the value stream map, and the walkthrough's sensitivity points, tradeoff points, risks and themes | - |
 | [journey-overlay.md](journey-overlay.md) | The user journeys walked over the target architecture as evidence, with the gap and leak list as a burn-down re-run after each package lands | - |
 | [decisions/](decisions/README.md) | Decision records: one dated record per architectural decision, edited in place until a release ships it and superseded by a later record after that | - |
 
@@ -58,6 +59,7 @@ Each settled choice has a decision record; the [index](decisions/README.md) list
 - [0012](decisions/0012-acceptance-gate-note-form.md) The acceptance gate is a note satisfied by an answered decision.
 - [0015](decisions/0015-note-purpose.md), [0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0017](decisions/0017-orchestrator-binding.md), [0018](decisions/0018-content-placement.md) From the 2026-11-26 boundary analysis: note purpose; seat capability and orchestrator notes; the orchestrator binding; content placement and the two rule classes.
 - [0019](decisions/0019-learn-reads-upstream-sources.md) Learn reads Task Orchestrator's documents from GitHub at the installed version, plus the user's served schema and config; nothing is bundled.
-- [0020](decisions/0020-one-owner-per-orchestration-concern.md), [0021](decisions/0021-parsed-formats.md), [0022](decisions/0022-additive-binding-lists.md) One owner per orchestration concern; parsed formats and purpose grammars; additive binding lists.
+- [0020](decisions/0020-one-owner-per-orchestration-concern.md), [0021](decisions/0021-parsed-formats.md) One owner per orchestration concern; parsed formats and purpose grammars.
+- [0023](decisions/0023-test-ownership-follows-the-trait.md), [0024](decisions/0024-seats-are-explicit.md) From the 2026-12-01 [schema tradeoff analysis](schema-tradeoff/README.md): test ownership follows the `needs-test-author` trait; seats are explicit, with bindings and dispatch declared on the seat and no defaults by seat name (0022's add form withdrawn).
 
 The [architecture breakdown](architecture-breakdown.md) turns these into work packages.

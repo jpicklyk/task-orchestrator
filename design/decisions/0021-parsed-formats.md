@@ -2,6 +2,8 @@
 
 **Status:** Accepted | **Date:** 2026-11-30 | **Source:** the agile journey walkthrough of 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md)) and a review of the shipped defaults the same day (four read-only reviewers over the default seat skills, `decomposing-work`, `writing-documentation`, the default rules and the protocol rules, line references as of origin/main `d4321491c`)
 
+**Amended 2026-12-01 ([0024](0024-seats-are-explicit.md)):** "conduct defaults" are bundled conduct rules a binding names, since the plugin keeps no defaults by seat name; the style leaving the protocol rules goes to the bound rule `seat-conduct`. Why: every binding is declared. The decision itself is unchanged: a parsed format still lives only in a protocol rule or a mechanics skill, which no declared list can drop.
+
 ## Decision
 
 A format that Task Orchestrator's own code parses, or that a judgement it schema-checks must read, is a **parsed format**. A parsed format lives only where no schema, declared list or replaced default can drop it: in a protocol rule, or in a mechanics skill, which is plugin-owned and never a binding target. A mechanics skill holds the parsed formats it reads itself (the entry skills such as `shape` and `accept`, the knowledge mechanics such as capture and prune), and it is the only home where no seat or orchestrator exists to receive a protocol rule. Protocol rules are chosen three ways:
@@ -12,7 +14,7 @@ A format that Task Orchestrator's own code parses, or that a judgement it schema
 
 Parsed formats attach by presence: a type with no note of a purpose gets no purpose grammar, and that mechanism is off ([0015](0015-note-purpose.md)), so a light or knowledge template carries no grammar text.
 
-Defaults never carry a parsed format, and a parsed format never carries taste. Engineering skills hold method, conduct defaults hold style, note guidance holds the project's own shape on top of the parsed format, and each may point at a parsed format but never restates it.
+A bound skill or rule never carries a parsed format, and a parsed format never carries taste. Engineering skills hold method, bound conduct rules hold style, note guidance holds the project's own shape on top of the parsed format, and each may point at a parsed format but never restates it.
 
 **Timing stays with Task Orchestrator.** A step's skill says how; a `when:` trigger or a gate says when. On a gated type merge follows acceptance ([0008](0008-acceptance-is-a-server-gate.md)): a skill bound to a `postRun` step or to the orchestrator binding never arms a merge on a trigger of its own.
 
@@ -32,7 +34,7 @@ Red proof is not a parsed format: the orchestrator runs it from the project's po
 
 ### Taste that leaves the protocol rules
 
-The three seat protocol rules carry style no project can remove: the one-to-two-line final report, "never start a background command", and this repository's seat names as examples. These move to seat defaults (report brevity, seat hygiene), and the protocol rules keep only tool steps, token use and the decision-evidence shape.
+The three seat protocol rules carry style no project can remove: the one-to-two-line final report, "never start a background command", and this repository's seat names as examples. These move to the bundled conduct rule `seat-conduct` (report brevity, seat hygiene), which a seat's list names, and the protocol rules keep only tool steps, token use and the decision-evidence shape.
 
 ## Context
 

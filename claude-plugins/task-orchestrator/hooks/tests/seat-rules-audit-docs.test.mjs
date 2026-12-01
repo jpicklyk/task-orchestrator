@@ -59,7 +59,7 @@ test('S12 (R3): the audit reads the manifest itself: the manifest is a key-to-ha
 const RECORD = join(REPO, 'design', 'decisions', '0018-content-placement.md')
 const CONFIG_REFERENCE = join(REPO, 'current', 'docs', 'config-reference.md')
 
-test("R7: record 0018's concept table has the Rule row and its binding section names the protocol rule and seat default classes", () => {
+test("R7: record 0018's concept table has the Rule row and its binding section names the protocol rule and bound rule classes", () => {
   const text = read(RECORD)
   const row = text.split('\n').find((l) => /^\|\s*Rule\s*\|/.test(l))
   assert.ok(row, 'the concept table has a Rule row')
@@ -67,7 +67,7 @@ test("R7: record 0018's concept table has the Rule row and its binding section n
   assert.equal(cell, "A short must-do for a seat's or the orchestrator's conduct")
   const section = text.slice(text.indexOf(row))
   assert.match(section, /\*\*Protocol rule:\*\*/)
-  assert.match(section, /\*\*Seat default:\*\*/)
+  assert.match(section, /\*\*Bound rule:\*\*/) // 0024: the seat default class became the bound rule
   assert.ok(section.includes('claude-plugins/task-orchestrator/hooks/lib/seat-rules.json'), 'names the one plugin table')
 })
 

@@ -80,7 +80,7 @@ flowchart TB
   Orch -->|tool calls with the run token: orchestrator notes, any trigger on a member| Server
   Seats -->|tool calls with a seat token| Server
   Dir -->|decisions_*: authority from class and the decide capability| Server
-  Defaults -->|override: defaults keyed by seat name, replaced by declared lists| Mech
+  Defaults -->|override: bound rules and skills a declared list names, no defaults by seat name (0024)| Mech
   Proto -->|served: chosen from enters and writes| Mech
   ProjRules -->|declared: on seat lists and the orchestrator binding| ProjCfg
   Defaults -->|override: bundled rule sync, sole source| Server
@@ -101,4 +101,5 @@ flowchart TB
 - **Decision ops leave the director profile.** `answer`, `ack` and `escalate` are still served on the director profile only; the target serves `decisions_*` on every profile that needs them. Authority from the decision class and the credential is built ([0003](decisions/0003-role-neutral-decisions-surface.md)).
 - **The server config gains the mechanism traits**, and the bundled rules become the only source of their own text: dogfood copies go ([config-layering.md](config-layering.md)).
 - **The instruction file keeps facts and pointers.** Design records and process move to decision records, project rules and the skills that own them ([0018](decisions/0018-content-placement.md)).
+- **Seats are explicit.** The plugin's defaults by seat name go; a declared list states the whole binding and a setup template writes the recommended lists ([0024](decisions/0024-seats-are-explicit.md)).
 - **The user's stance overrides presentation** through the output style instead of the core hook carrying a presentation of its own (S46, S48).

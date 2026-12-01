@@ -12,7 +12,7 @@ One short record per architectural decision, so a later reader does not undo a c
 
 ## Format
 
-File `NNNN-short-title.md`, numbered in order. Fields: **Status** (Accepted, Superseded by NNNN, or Proposed), **Date**, **Source**, then **Decision** (one or two sentences), **Context** (the force behind it), **Alternatives rejected**, **Consequences**, and **Reopen when** if there is a known trigger.
+File `NNNN-short-title.md`, numbered in order. Fields: **Status** (Accepted, Superseded by NNNN, Withdrawn by NNNN for a record withdrawn before any release shipped it, or Proposed), **Date**, **Source**, then **Decision** (one or two sentences), **Context** (the force behind it), **Alternatives rejected**, **Consequences**, and **Reopen when** if there is a known trigger.
 
 ## Index
 
@@ -33,10 +33,12 @@ File `NNNN-short-title.md`, numbered in order. Fields: **Status** (Accepted, Sup
 | [0013](0013-sibling-rank.md) | Sibling rank orders `next` among items of equal priority | Accepted, amended 2026-11-26 | 2026-11-24 |
 | [0014](0014-director-reads-skills-runs-plugin-scripts.md) | The director reads skill and plugin files and runs a plugin's scripts (amends 0002) | Accepted, amended 2026-11-26 | 2026-11-26 |
 | [0015](0015-note-purpose.md) | The note purpose field and its values; acceptance evidence lives on the decision | Accepted | 2026-11-26 |
-| [0016](0016-seat-capability-and-orchestrator-notes.md) | Seats declare `writes`; the protocol rule is chosen from `enters` and `writes`; `kind` held; the orchestrator is never a seat (orchestrator notes) | Accepted | 2026-11-26 |
-| [0017](0017-orchestrator-binding.md) | The orchestrator binding at config root and trait level | Accepted, amended 2026-11-30 | 2026-11-26 |
-| [0018](0018-content-placement.md) | Content placement: the layers and concepts, binding, and the two rule classes | Accepted | 2026-11-26 |
+| [0016](0016-seat-capability-and-orchestrator-notes.md) | Seats declare `writes`; the protocol rule is chosen from `enters` and `writes`; `kind` held; the orchestrator is never a seat (orchestrator notes) | Accepted, amended 2026-12-01 | 2026-11-26 |
+| [0017](0017-orchestrator-binding.md) | The orchestrator binding at config root and trait level | Accepted, amended 2026-11-30, 2026-12-01 | 2026-11-26 |
+| [0018](0018-content-placement.md) | Content placement: the layers and concepts, binding, and the two rule classes | Accepted, amended 2026-12-01 | 2026-11-26 |
 | [0019](0019-learn-reads-upstream-sources.md) | Learn reads Task Orchestrator's docs, glossary and design from GitHub at the installed version, plus the user's served schema and config; nothing is bundled | Accepted | 2026-11-26 |
 | [0020](0020-one-owner-per-orchestration-concern.md) | One owner per orchestration concern: the run helper's `step` owns the run sequence, `protocol.orchestrator` the must-dos, the `orchestrator` agent type the background role; the R0-R3 measurement was dropped | Accepted | 2026-11-30 |
-| [0021](0021-parsed-formats.md) | Every format Task Orchestrator parses lives in a protocol rule (chosen by capability, by note purpose or by role in the run) or in a mechanics skill; defaults never carry one | Accepted | 2026-11-30 |
-| [0022](0022-additive-binding-lists.md) | A seat's `skills:` and `rules:` lists and the orchestrator binding may add to the defaults instead of replacing them | Accepted | 2026-11-30 |
+| [0021](0021-parsed-formats.md) | Every format Task Orchestrator parses lives in a protocol rule (chosen by capability, by note purpose or by role in the run) or in a mechanics skill; defaults never carry one | Accepted, amended 2026-12-01 | 2026-11-30 |
+| [0022](0022-additive-binding-lists.md) | A seat's `skills:` and `rules:` lists and the orchestrator binding may add to the defaults instead of replacing them | Withdrawn by 0024 | 2026-11-30 |
+| [0023](0023-test-ownership-follows-the-trait.md) | Test ownership follows the trait: blind where `needs-test-author` applies, the implementer's elsewhere; a planned new test file decides nothing by itself | Accepted | 2026-12-01 |
+| [0024](0024-seats-are-explicit.md) | Seats are explicit: each seat's lists and its agent, model and effort are declared on it; no defaults by seat name, no add form, no seat-name lists in the hooks, and the independent author recognised by its note's `independent_of`, not by the name `test-author`; fields inherit whole across the server and root layers (amends 0016, 0017, 0018, 0021; withdraws 0022) | Accepted | 2026-12-01 |
