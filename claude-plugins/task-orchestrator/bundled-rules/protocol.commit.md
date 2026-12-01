@@ -10,7 +10,7 @@ work. This rule is how a writing seat commits.
    unscoped commit is never safe in a shared worktree -- it is the one commit form to avoid
    entirely. The message parts (subject, rationale, attribution trailer) come from the commit
    message rule; the subject carries the item's `[<short-id>]` tag, and the message carries the
-   seat trailer below as a paragraph of its own.
+   seat trailer below in its trailer block.
 3. **Verify immediately after committing** that the commit's file list is exactly your owned files
    and nothing else. If it is not, undo the commit (keeping the changes), re-stage only your paths,
    and re-commit scoped to them.
@@ -42,7 +42,7 @@ Seat: <seat>-a<n>
 
 - `git -C <worktree> add <owned paths>`, then
   `git -C <worktree> commit --only -m "<subject> [<short-uuid>]" <the remaining message parts your style rules give, each a separate -m> --trailer "Seat: <seat>" -- <owned paths>`.
-  `--trailer` puts the `Seat:` line into the message's trailer block, beside any other trailer.
+  `--trailer` (git 2.32 or later) puts the `Seat:` line into the message's trailer block, beside any other trailer.
   `--only` is the safe form; never a bare `git commit`.
 - Verify with `git -C <worktree> show --stat HEAD` -- it must list exactly your owned files.
 - On mismatch: `git -C <worktree> reset --soft HEAD~1`, re-stage your paths, re-commit with
