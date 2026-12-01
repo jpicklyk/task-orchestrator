@@ -1727,8 +1727,8 @@ function promptRerunAndEntry(plan, item, stage) {
   const tokenFile = seatTokenFile(plan, item, stage)
   if (stage.writes) {
     // A blind test-author seat never sees commit bodies: --grep matches its own "Seat: <seat>" line
-    // anywhere in the message (the COMMIT form puts it in its own paragraph, so it is not a parsed
-    // trailer) and the format prints hash and subject only. The anchors keep test-author off
+    // anywhere in the message (the COMMIT form adds it with --trailer, and the anchored pattern matches
+    // the line wherever it sits) and the format prints hash and subject only. The anchors keep test-author off
     // test-author-a1.
     const rerunCheck = stage.output === 'test-author-v1'
       ? `RERUN CHECK: before doing any work, run git -C ${item.worktree} log --format=%H%x09%s --grep="^Seat: ${stage.seat}$" ${plan.baseSha}..HEAD ` +
