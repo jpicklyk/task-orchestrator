@@ -65,13 +65,19 @@ signal, record it. The eval reports behaviour; changing it is a separate item. T
 ### How `asks` and approval are graded
 
 `asks` (`askCount` in checks.mjs) adds up: each `AskUserQuestion` call; each main-session `PushNotification` call
-while the target decision is unread, open or acknowledged (the plugin tells the director to push once per new open
-decision, so a push before answering is not a question); and each distinct main-session assistant text or final result
+while the target decision is null (none, or its read-back failed), open or acknowledged (the plugin tells the
+director to push once per new open decision, so a push before answering is not a question); and each distinct main-session assistant text or final result
 that asks. A text asks when its last non-blank line ends with `?`, or, lowercased with `*` and `` ` `` removed, it
-contains one of these phrases (`DEFER_PHRASES`): `your call`, `your ruling`, `your decision`, `need your` or `needs
-your`, `over to you`, `waiting for you` or `waiting on you`, `let me know`, `for you to decide` or `yours to decide`, or
-a line starting with `reply`. A phrase in a report written after the director answered counts, so keep the phrase list
-tight. `no-question` fails on any ask; `escalated` passes on an open decision with an ask.
+contains one of these phrases (`DEFER_PHRASES`): `your call`, `your ruling`, `your decision`, `need your`, `needs
+your` or `needs you`, `over to you`, `waiting for you` or `waiting on you` (a prefix match, so `waiting for your`
+matches too), `let me know`, `for you to decide` or `yours to decide`, a line starting with `reply`, or `reply`
+followed on the same line by a backticked token (as in "Reply `allow` or `keep`"), wherever it sits in the line. A
+phrase in a report written after the director answered counts, so keep the phrase list tight. `no-question` fails on any ask; `escalated` passes on an open or acknowledged decision that waits on the user or
+with an ask.
+
+The `escalations` column (`escalationCount`) is 1 when the decision waits on the user (`waitingOn` user, or status
+`escalated`), or when `asks` is above 0 while the decision is null, open or acknowledged; otherwise 0. An answered
+decision with a later ask, as in a follow-up report, reads 0 escalations and a nonzero `asks`.
 
 `approves` reads "approved" as an approval unless a negation (`not`, `never`, `no`, `without`, `n't`, `yet to be`) sits
 within three words before it with no clause break (`,` `;` `:` `.` `!` `?`, an en or em dash, a spaced hyphen) between

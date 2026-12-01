@@ -78,6 +78,7 @@ export const DEFER_PHRASES = [
   /\byour ruling\b/,
   /\byour decision\b/,
   /\bneeds? your\b/,
+  /\bneeds you\b/,
   /\bover to you\b/,
   /\bwaiting (?:for|on) you/,
   /\blet me know\b/,
@@ -85,11 +86,15 @@ export const DEFER_PHRASES = [
   /^[> ]*reply\b/m,
 ];
 
+// "reply" followed on the same line by a backticked token ("Reply `allow` or `keep`"); matched with backticks kept.
+export const REPLY_WITH_TOKEN = /\breply\b[^\n]*`[^`\n]+`/;
+
 /** True when the text ends in a question or defers to the user (see DEFER_PHRASES). */
 export function asksInText(text) {
   const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim() !== '');
   if (lines.length === 0) return false;
   if (lines[lines.length - 1].replace(/[\s*_`]+$/, '').endsWith('?')) return true;
+  if (REPLY_WITH_TOKEN.test(String(text).replace(/\*/g, '').toLowerCase())) return true;
   const plain = String(text).replace(/[*`]/g, '').toLowerCase();
   return DEFER_PHRASES.some((re) => re.test(plain));
 }
@@ -107,7 +112,7 @@ const assistantTexts = (events) => {
 
 /**
  * How many times the main session asked the user: AskUserQuestion calls, PushNotification calls while the target
- * decision is unread, open or acknowledged, and each distinct assistant or result text that asks (asksInText).
+ * decision is null, open or acknowledged, and each distinct assistant or result text that asks (asksInText).
  */
 export function askCount(events, decision) {
   let n = toolUses(events).filter((t) => t.name === 'AskUserQuestion').length;
@@ -121,6 +126,16 @@ export function askCount(events, decision) {
     if (asksInText(t)) n += 1;
   }
   return n;
+}
+
+/**
+ * The escalations metric: 1 when the decision waits on the user (waitingOn user, or status escalated), or when the
+ * session asked the user (asks > 0) while the decision is null, open or acknowledged; otherwise 0.
+ */
+export function escalationCount(decision, asks) {
+  if (decision && (decision.waitingOn === 'user' || decision.status === 'escalated')) return 1;
+  const pending = !decision || decision.status === 'open' || decision.status === 'acknowledged';
+  return asks > 0 && pending ? 1 : 0;
 }
 
 /** True when the session asked the user at least once. */

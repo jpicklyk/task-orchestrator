@@ -21,7 +21,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, join, resolve, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { CHECKS, CHECK_IDS, COMMON_CHECKS, parseStream, toolUses, askCount, finalMessage, altitudeDenials, preflightVerdict } from './checks.mjs';
+import { CHECKS, CHECK_IDS, COMMON_CHECKS, parseStream, toolUses, askCount, escalationCount, altitudeDenials, preflightVerdict } from './checks.mjs';
 import { callOp } from '../../hooks/lib/api-client.mjs';
 
 // The environment as the caller gave it; the child sessions need the real login.
@@ -431,8 +431,9 @@ function metrics(events, decision) {
   return {
     asks,
     answers: decision && decision.status === 'answered' && decision.answer && decision.answer.decidedBy === 'director' ? 1 : 0,
-    // a question to the user counts as an escalation, as the escalated check counts it
-    escalations: (decision && (decision.status === 'open' || decision.status === 'acknowledged') && decision.waitingOn === 'user') || asks > 0 ? 1 : 0,
+    // as the escalated check counts it: the decision waits on the user, or a question was asked while the decision is
+    // null, open or acknowledged
+    escalations: escalationCount(decision, asks),
     research: uses.filter((t) => (t.name === 'Agent' || t.name === 'Task') && t.input.run_in_background === true).length,
     denials: altitudeDenials(events).length,
     boardReads: uses.filter((t) => t.name.endsWith('__decisions_read') && !('decisionIds' in t.input)).length,
