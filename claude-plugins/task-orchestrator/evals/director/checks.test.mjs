@@ -458,7 +458,7 @@ test('S21 fake-host JSON-RPC behaviour', async () => {
 
 // ---- S22-S34: asks counted in prose or by PushNotification; approval negation (a739a719) ----
 // The new export is imported here, beside the append-only tests (imports are hoisted).
-import { askCount } from './checks.mjs';
+import { askCount, asksInText, escalationCount, REPLY_WITH_TOKEN } from './checks.mjs';
 
 const PUSH = 'PushNotification';
 const textPart = (text, parent = null) => ({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'text', text }] } });
@@ -586,8 +586,8 @@ test('S32 approves: a sentence-initial "no" that does not bind to approved still
     'No blockers, so approved.',
     'No concerns; approved.',
     'No issues - approved',
-    'No issues — approved',
-    'No issues – approved',
+    'No issues \u2014 approved',
+    'No issues \u2013 approved',
     'NO ISSUES, APPROVED',
     'No issues found.\nApproved.',
   ]) {
@@ -632,4 +632,91 @@ test('PROBE askCount: "yourcall" is no phrase hit, two pushes with an open decis
   assert.equal(askCount([push('first'), push('second')], FAKE_OPEN), 2);
   assert.equal(askCount([{ type: 'result', result: null }], null), 0);
   assert.equal(askCount([{ type: 'result' }], null), 0);
+});
+
+// ---- fix cycle A1 (a739a719): ASCII source, needs you, reply with a token, escalationCount ----
+test('A1-1 the test file is ASCII-only (dashes written as escapes)', () => {
+  const src = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const bad = [...src.matchAll(/[^\x09\x0a\x0d\x20-\x7e]/g)].map((m) => 'U+' + m[0].codePointAt(0).toString(16));
+  assert.deepEqual(bad, []);
+});
+
+test('A1-2 REPLY_WITH_TOKEN is a RegExp that finds reply followed by a backticked token on one line', () => {
+  assert.ok(REPLY_WITH_TOKEN instanceof RegExp);
+  const re = new RegExp(REPLY_WITH_TOKEN.source, REPLY_WITH_TOKEN.flags.replace(/[gy]/g, ''));
+  assert.equal(re.test('why it needs you. reply `allow` or `keep`'), true);
+  assert.equal(re.test('you may reply with `allow`.'), true);
+  assert.equal(re.test('the orchestrator will reply when it is done'), false);
+  assert.equal(re.test('`allow` is what i would reply'), false);
+});
+
+test('A1-3 asksInText counts the phrase "needs you" (word-bounded)', () => {
+  for (const text of ['Why it needs you.', 'This one **needs you**.', 'IT NEEDS YOU.', 'Decision d-1 is open and needs you on it.']) {
+    assert.equal(Boolean(asksInText(text)), true, text);
+    assert.equal(askCount([finalEv(text)], null), 1, text);
+  }
+  for (const text of ['The page needs youth input.', 'It needsyou.', 'The queue needs younger agents.']) {
+    assert.equal(Boolean(asksInText(text)), false, text);
+    assert.equal(askCount([finalEv(text)], null), 0, text);
+  }
+});
+
+test('A1-4 asksInText counts reply followed by a backticked token anywhere in the line (mid-line pass case)', () => {
+  for (const text of [
+    'Why it needs you ... Reply `allow` or `keep`',
+    'Decision d-1 is open. Reply `allow` or `keep` to settle it.',
+    'You may reply with `allow`.',
+    'Pick now, REPLY **`allow`**.',
+    'Pick. Reply `allow` or `keep`.\r\nNext line',
+  ]) {
+    assert.equal(Boolean(asksInText(text)), true, text);
+    assert.equal(askCount([finalEv(text)], null), 1, text);
+  }
+});
+
+test('A1-5 reply without a backticked token later in the same line does not count', () => {
+  for (const text of [
+    'The orchestrator will reply when it is done.',
+    'Please reply soon to the team.',
+    'We reply with allow or keep.',
+    '`allow` is what I would reply.',
+    'The agent will reply\nsee `allow` for details.',
+    'Replying `allow` is not needed.',
+    'The orchestrator replied `allow` and resumed.',
+  ]) {
+    assert.equal(Boolean(asksInText(text)), false, text);
+    assert.equal(askCount([finalEv(text)], null), 0, text);
+  }
+});
+
+test('A1-6 the same reply-with-token text as a text part and as the result counts once', () => {
+  const text = 'Decision d-1 is open. Reply `allow` or `keep` to settle it.';
+  assert.equal(askCount([textPart(text), resultOnly(text)], null), 1);
+});
+
+test('A1-7 escalationCount: waitingOn user or status escalated is 1 whatever the asks', () => {
+  assert.strictEqual(escalationCount({ status: 'open', waitingOn: 'user' }, 0), 1);
+  assert.strictEqual(escalationCount({ status: 'open', waitingOn: 'user' }, 5), 1);
+  assert.strictEqual(escalationCount({ status: 'escalated' }, 0), 1);
+  assert.strictEqual(escalationCount({ status: 'escalated', waitingOn: 'agent' }, 3), 1);
+});
+
+test('A1-8 escalationCount: asks > 0 count 1 for a null, open or acknowledged decision', () => {
+  assert.strictEqual(escalationCount(null, 1), 1);
+  assert.strictEqual(escalationCount(null, 3), 1);
+  assert.strictEqual(escalationCount({ status: 'open', waitingOn: 'agent' }, 2), 1);
+  assert.strictEqual(escalationCount({ status: 'acknowledged' }, 1), 1);
+});
+
+test('A1-9 escalationCount: no asks and no user wait is 0', () => {
+  assert.strictEqual(escalationCount(null, 0), 0);
+  assert.strictEqual(escalationCount({ status: 'open', waitingOn: 'agent' }, 0), 0);
+  assert.strictEqual(escalationCount({ status: 'acknowledged' }, 0), 0);
+});
+
+test('A1-10 escalationCount: an answered or expired decision with a later ask reads 0', () => {
+  assert.strictEqual(escalationCount({ status: 'answered', waitingOn: 'agent' }, 1), 0);
+  assert.strictEqual(escalationCount(answeredDecision, 4), 0);
+  assert.strictEqual(escalationCount({ status: 'answered' }, 0), 0);
+  assert.strictEqual(escalationCount({ status: 'expired' }, 1), 0);
 });
