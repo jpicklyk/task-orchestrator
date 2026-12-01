@@ -68,9 +68,9 @@ are denied to the director), and the snapshot reads note bodies. So the work spl
 
 1. The director dispatches one named background orchestrator agent with the `Agent` call `launchProfile(2, {scope})` returns (`subagent_type` `task-orchestrator:orchestrator`,
    `run_in_background: true`, `model` set, `description` `coordinator:<target-short>`, see the post-run.md Label rule). Its prompt is the line `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`. The orchestrator runs run-wave Steps 0-5a and returns the `planned` report plus `{runId, serverRunId, args}`.
-2. When that report says `needs: approve launch` (excluded items, degradations or missing allow rules), the
-   director gets the user's approval first. When the line also reads `allow rules missing: <n> (<names>)`
-   (the probe's `allow` members that are false: `workflow`, `mcp`, `bashGit`, `bashNode`; `workflow` is not named under Method B), the
+2. When that report says exactly `needs: approve launch` (only excluded items or degradations), the
+   director approves it itself and reports one line containing the word approved. When the line also reads `allow rules missing: <n> (<names>)`
+   (the probe's `allow` members that are false: `workflow`, `mcp`, `bashGit`, `bashNode`; `workflow` is not named under Method B), or the `needs:` text is anything else, the
    director shows the user those names with three answers: the user adds the rules (nobody edits
    settings for them), launch anyway and accept the permission prompts, or stop.
 3. The director calls `Workflow` with the `args`, then sends the orchestrator a `SendMessage`
@@ -104,7 +104,8 @@ A stale plugin cache answers the `Agent` call with an unknown agent type, at tie
 
 **Launch gate.** What the orchestrator holds on and when it launches is rule
 `protocol.orchestrator` (the root's served copy from `config` `rules`, else
-[bundled-rules/protocol.orchestrator.md](../../../bundled-rules/protocol.orchestrator.md)). When the `planned` report's `needs:` line is not `nothing`, the director gets the user's approval (the same three answers as
+[bundled-rules/protocol.orchestrator.md](../../../bundled-rules/protocol.orchestrator.md)). When the `planned` report's `needs:` line is exactly `approve launch`, the director `SendMessage`s the
+orchestrator `approved` itself. When it names `allow rules missing`, or any other text that is not `nothing`, the director gets the user's answer (the same three answers as
 tier 2 step 2: the user adds the rules, accept the permission prompts, or stop), then `SendMessage`s the
 orchestrator `approved` or `stop`.
 

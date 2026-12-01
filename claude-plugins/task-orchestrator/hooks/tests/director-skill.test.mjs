@@ -321,3 +321,83 @@ test('d8edfe04: api-reference prose names seat_forbidden, all frontier reasons a
   assert.ok(/^\| `runs` \| Yes \|/m.test(APIREF), 'per-root table row: runs');
   assert.ok(/^\| `decision_classes` \| Yes \|/m.test(APIREF), 'per-root table row: decision_classes');
 });
+
+// ---- 72c42285: the decision loop ----
+const GLOSSARY = rd('../../../../GLOSSARY.md');
+const LIST_ANCHOR = 'Escalate when any of these holds:';
+
+function bulletsAfter(text, anchorLine) {
+  const lines = text.split(/\r?\n/);
+  const at = lines.findIndex((l) => l.trim() === anchorLine || l.startsWith(anchorLine));
+  assert.ok(at >= 0, 'anchor missing: ' + anchorLine);
+  const out = [];
+  for (let i = at + 1; i < lines.length; i++) {
+    if (lines[i].trim() === '' && out.length === 0) continue;
+    if (!lines[i].startsWith('- ')) break;
+    out.push(lines[i]);
+  }
+  return out;
+}
+const glossaryBullets = () => {
+  const at = GLOSSARY.indexOf('### Escalation');
+  assert.ok(at >= 0, 'glossary Escalation entry');
+  const next = GLOSSARY.indexOf('\n### ', at + 5);
+  return bulletsAfter(GLOSSARY.slice(at, next < 0 ? undefined : next), 'Handing a decision to the user');
+};
+
+test('72c42285 E1: the skill escalation list has as many bullets as the glossary entry, and a short fixture differs', () => {
+  const skill = bulletsAfter(SKILL, LIST_ANCHOR);
+  const gloss = glossaryBullets();
+  assert.equal(skill.length, 6, 'skill bullets');
+  assert.equal(gloss.length, skill.length, 'glossary bullets equal skill bullets');
+  const fixture = SKILL.replace(skill[5] + '\n', '');
+  assert.notEqual(bulletsAfter(fixture, LIST_ANCHOR).length, gloss.length, 'a 5-bullet fixture must differ');
+});
+
+test('72c42285 E2: each glossary escalation bullet and its skill bullet carry the same key term, in order', () => {
+  const terms = ['human-only', 'recommended option', 'earlier ruling', 'overdue', 'risk appetite', 'only the user can take'];
+  const skill = bulletsAfter(SKILL, LIST_ANCHOR);
+  const gloss = glossaryBullets();
+  terms.forEach((t, i) => {
+    assert.ok(gloss[i] && gloss[i].toLowerCase().includes(t), 'glossary bullet ' + (i + 1) + ': ' + t);
+    assert.ok(skill[i] && skill[i].toLowerCase().includes(t), 'skill bullet ' + (i + 1) + ': ' + t);
+  });
+});
+
+test('72c42285 E3: the skill reads autonomy from data.classes', () => {
+  has(SKILL, 'data.classes');
+  has(SKILL, 'autonomy');
+});
+
+test('72c42285 E4: no ask-first wording; research dispatch names the research class and run_in_background', () => {
+  assert.ok(!SKILL.includes('which decision to take'), 'ask-which-decision sentence is gone');
+  assert.ok(!SKILL.includes("on the user's behalf"), 'never-answer sentence is gone');
+  const at = SKILL.indexOf('## Answering a decision');
+  const end = SKILL.indexOf('## After the answer');
+  const sec = SKILL.slice(at, end);
+  has(sec, '`research` class');
+  has(sec, 'run_in_background');
+  has(sec, 'decidedBy');
+});
+
+test('72c42285 E5: an escalate block and a run-scoped pending-decisions read exist and validate', () => {
+  const blocks = parseToCallBlocks(SKILL);
+  const esc = blocks.find((b) => b.value && b.value.tool === 'decisions_write' && b.value.op === 'escalate');
+  assert.ok(esc, 'decisions_write escalate block');
+  assert.ok(esc.value.args.decisionId && esc.value.args.reason, 'escalate carries decisionId and reason');
+  assert.deepEqual(checkToCall(esc.value, CATALOG), [], 'escalate catalog check');
+  const rd2 = blocks.find((b) => b.value && b.value.tool === 'decisions_read' && b.value.args && b.value.args.runId);
+  assert.ok(rd2, 'decisions_read list with runId');
+  assert.deepEqual(rd2.value.args.status, ['open', 'acknowledged']);
+  const waking = SKILL.indexOf('## Waking up');
+  assert.ok(SKILL.indexOf('"runId": "5e6f7a8b", "status"') > waking, 'the run-scoped read sits under Waking up');
+  assert.ok(!SKILL.includes('(Dashboard step 3)'), 'the Dashboard step 3 pointer is replaced');
+});
+
+test('72c42285: the launch gate sends only missing allow rules or other needs to the user', () => {
+  const tiers = rd('../../skills/director/references/coordinator-tiers.md');
+  has(tiers, '`needs: approve launch`');
+  has(tiers, 'approves it itself');
+  has(SKILL, 'approved');
+  has(SKILL, 'archive_session');
+});

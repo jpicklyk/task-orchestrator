@@ -168,7 +168,7 @@ run token during a Workflow), `coord idle, seats live` when any `inFlight` seat 
 `stalled: false`, nothing on a paused run, else `COORD STALLED`: `SendMessage` the orchestrator, and
 if it is gone, close the run and re-plan.
 
-Then ask the user which decision to take, or stop if none is open.
+Then work the open decisions (Answering a decision), or stop if none is open.
 
 ## Answering a decision
 
@@ -178,13 +178,44 @@ Read the one decision request in full (the other body you may read):
 {"tool": "decisions_read", "select": "list", "args": {"decisionIds": ["3f2a9c1e-7b4d-4c1a-9e2f-5a8b6c0d1e23"], "includeContext": true}, "profile": "director"}
 ```
 
-Show the question, the options and any context it carries, and ask the user. Never answer on the
-user's behalf unless they told you how to answer this class of decision. Then answer it, with the
-user's rationale:
+Work the inbox without asking which decision is next; ask the user only the escalations. A class's
+autonomy (`answer` or `ask`) is in the `classes` of the list response (`data.classes`, the Dashboard
+step 3 read or the wake's run read): no extra call.
+
+Escalate when any of these holds:
+
+- the class is human-only, or its autonomy in `data.classes` is `ask`;
+- there is no grounded answer: no recommended option, or the evidence favours none;
+- the answer would contradict an earlier ruling;
+- the decision is high severity or overdue (so an attempt-cap reaches the user);
+- the choice turns on risk appetite, cost or what to build;
+- it needs an action only the user can take (their environment, a plugin refresh, opting into an expensive tool).
+
+Order, per decision:
+
+1. A criterion that needs no evidence holds (the class, no recommended option, severity or overdue, risk
+   appetite, a user-only action): escalate.
+2. A recommended option but no evidence in the context: dispatch ONE background research agent before
+   any write on that decision (no ack, answer or escalate first): `Agent` with `run_in_background: true`
+   and the model and effort of the `research` class (`task-orchestrator:model-effort`). Ask it for a
+   verdict, one line and the note keys it read. Then answer or escalate on its summary.
+3. A recommended option, supporting evidence and no criterion: answer it yourself with one sentence of
+   rationale, `decidedBy` `director`, and `links` (the decision's own links, or the `item:<id>#<key>`
+   refs the research named):
 
 ```to-call
-{"tool": "decisions_write", "op": "answer", "args": {"decisionId": "3f2a9c1e", "option": "approve", "rationale": "Migration reviewed; table recreation is safe."}, "profile": "director"}
+{"tool": "decisions_write", "op": "answer", "args": {"decisionId": "3f2a9c1e", "option": "approve", "rationale": "Migration reviewed; table recreation is safe.", "decidedBy": "director", "links": [{"kind": "note", "ref": "item:3f2a9c1e#migration-assessment"}]}, "profile": "director"}
 ```
+
+Report each self-answer in one line: the decision id (8 hex), the option and why. An answer the user
+gave you passes `decidedBy` `user`. To escalate, write the criterion, then ask the user:
+
+```to-call
+{"tool": "decisions_write", "op": "escalate", "args": {"decisionId": "3f2a9c1e", "reason": "high severity"}, "profile": "director"}
+```
+
+A human-only class still escalates; the user answers it. A wake with no escalation ends on the report
+lines, never a question.
 
 An attempt-cap decision is answered with these options:
 
@@ -257,19 +288,35 @@ separate orchestrator: dispatch one background agent.
 
 A message starting `TO report:` is an orchestrator report (events `planned`, `decision`, `paused`,
 `closed`): read the run it names by its id (never search the board for your run), then act on the ids
-it names only, then Answering. Tier 2: on `planned` with `needs: approve launch`, get the user's
-approval (missing allow rules: name them; the user adds them, accepts the prompts or stops);
-then call `Workflow` with the returned `args` and `SendMessage` the orchestrator `launched` with the
-call's task id, run id and script path; on the task notification, send it the result JSON verbatim, or
-the output file path when the notification is cut short. Tier 2b: on that `planned`, get the approval,
-then `SendMessage` the orchestrator `approved` or `stop`. A linked session's turn note with no
+it names only, then Answering. A `planned` whose `needs:` is exactly `approve launch` (only exclusions
+or degradations) you approve yourself, in one line containing the word approved, for example
+`Launch approved: 5e6f7a8b, needs was approve launch (one item excluded)`. Approving is: tier 2, call
+`Workflow` with the returned `args` and `SendMessage` the orchestrator `launched` with the call's task
+id, run id and script path (on the task notification, send it the result JSON verbatim, or the output
+file path when the notification is cut short); any other tier, `SendMessage` the reporting orchestrator
+`approved`. When the report names `allow rules missing`, or any other `needs:` text, the user decides:
+name the rules; the user adds them, accepts the prompts or stops. Tier 2b: on that `planned`, the answer
+is `approved` or `stop`. A linked session's turn note with no
 `TO report:` needs no board read: note it in one line and wait.
 
 ```to-call
 {"tool": "runs_read", "select": "get", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
 ```
 
-and the run's decisions (Dashboard step 3). Do not decide on your own whether to push or run a
+then the run's pending decisions, since an orchestrator-raised decision never reaches the report's
+`decisions:` line:
+
+```to-call
+{"tool": "decisions_read", "select": "list", "args": {"runId": "5e6f7a8b", "status": ["open", "acknowledged"]}, "profile": "director"}
+```
+
+Housekeeping you may do, you do and report in one line: `archive_session` with the finished
+orchestrator's session id (tier 1), and the next step of a plan the user approved. Follow-through you may
+not drive yourself (a merge under the project's merge rule, owed live checks) goes without asking to the
+run's live orchestrator by `SendMessage`, else to one background `Agent` with an explicit `model`; its
+prompt names the PR (`owner/repo#n`) and the run and item ids.
+
+Do not decide on your own whether to push or run a
 retrospective: the plugin's hooks tell you. A `Decision waiting:` directive means call
 `PushNotification` once for the ids it names. A retrospective directive comes one per completed
 scope (per closed run at boundary `run` or without REST) and is always the dispatch form in a
