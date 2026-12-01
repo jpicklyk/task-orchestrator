@@ -1,11 +1,12 @@
 // run-planner-lib.mjs — planner core for the run-wave front door.
 //
 // No wall-clock reads, no non-deterministic randomness, no process access of its own, and no CommonJS-style module
-// loading of Node builtins. Its only file reads are default lookups that a caller may replace by passing its
-// own: the plugin's bundled data files (dispatch-policy.json and hooks/lib/seat-skill-defaults.json and
-// seat-rules.json, through lib/dispatch-overlay.mjs, seat-skills.mjs and seat-rules.mjs, and
-// workflows/implement-wave.js, through lib/wave-core.mjs) and the project dispatch overlay
-// (.taskorchestrator/dispatch-policy.json, through lib/dispatch-overlay.mjs, located from the process cwd and env).
+// loading of Node builtins. Its only file reads are default lookups: the plugin's bundled data files
+// (dispatch-policy.json and hooks/lib/seat-skill-defaults.json and seat-rules.json, through lib/dispatch-overlay.mjs,
+// seat-skills.mjs and seat-rules.mjs, and workflows/implement-wave.js, through lib/wave-core.mjs) and the project
+// dispatch overlay (.taskorchestrator/dispatch-policy.json, through lib/dispatch-overlay.mjs, located from the process
+// cwd and env). A caller may replace each by passing its own, except planOrchestratorLine's read of seat-rules.json,
+// which takes no parameter.
 // Every other function is a pure function of its arguments — the CLI (run-planner.mjs) supplies
 // the clock (`--now`), reads files, and writes stdout/stderr. This module never branches on
 // an item-type string; it only reads declared seats, dispatch tables and note schemas from
