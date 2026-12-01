@@ -39,7 +39,7 @@ const SKILL_DEFAULTS = { implementer: [IMPL_SKILL] }
 const WITH_ADD = ['seats', 'dispatchBySeat', 'rules', 'seatWrites', 'seatSkills', 'orchestratorNotes', BINDING_LIST_ADD_FEATURE]
 const WITHOUT_ADD = WITH_ADD.filter((f) => f !== BINDING_LIST_ADD_FEATURE)
 const served = (...keys) => keys.map((key) => ({ key, rulesVersion: '1' }))
-const SERVED = served('closure-notes', 'x', 'r', 'a', 'commit-discipline', 'planning-sweeps', 'review-scoping', 'review-cited-claims')
+const SERVED = served('protocol.commit', 'closure-notes', 'x', 'r', 'a', 'commit-discipline', 'planning-sweeps', 'review-scoping', 'review-cited-claims')
 
 const candidate = () => ({
   id: 'b0000000-0000-4000-8000-000000000001', short: 'b0000000', title: 'Item b0000000', priority: 'high', complexity: 2,
@@ -71,7 +71,7 @@ test('S11: implementer skills and rules add forms and a reviewer rules add form 
   const result = derive(entry, WITH_ADD)
   const impl = stageOf(result, 'implementer')
   assert.deepEqual(impl.seatSkills, [IMPL_SKILL, 'ra'])
-  assert.deepEqual(impl.rules, ['closure-notes', 'x'])
+  assert.deepEqual(impl.rules, ['protocol.commit', 'closure-notes', 'x'])
   assert.deepEqual(result.reviewRules, { reviewer: ['review-scoping', 'review-cited-claims', 'r'] })
   assert.deepEqual(result.degradations.filter((d) => d.includes('seat rule')), [])
 })
@@ -81,7 +81,7 @@ test('S11: without the feature the same schema gives the defaults exactly', () =
   const result = derive(entry, WITHOUT_ADD)
   const impl = stageOf(result, 'implementer')
   assert.deepEqual(impl.seatSkills, [IMPL_SKILL])
-  assert.deepEqual(impl.rules, ['closure-notes'])
+  assert.deepEqual(impl.rules, ['protocol.commit', 'closure-notes'])
   assert.deepEqual(result.reviewRules, { reviewer: ['review-scoping', 'review-cited-claims'] })
   assert.deepEqual(result.degradations.filter((d) => d.includes('seat rule')), [], 'no degradation for a form the server does not serve')
 })
@@ -89,22 +89,22 @@ test('S11: without the feature the same schema gives the defaults exactly', () =
 test('S11 probes: a plain list replaces and [] is none (with the feature); an add entry duplicating a default appears once; an unserved add entry degrades; add [] is the defaults', () => {
   const plain = derive(entryWith(SEATS({ skills: ['only'], rules: ['x'] })), WITH_ADD)
   assert.deepEqual(stageOf(plain, 'implementer').seatSkills, ['only'])
-  assert.deepEqual(stageOf(plain, 'implementer').rules, ['x'])
+  assert.deepEqual(stageOf(plain, 'implementer').rules, ['protocol.commit', 'x'])
   const none = derive(entryWith(SEATS({ skills: [], rules: [] })), WITH_ADD)
   assert.equal(Object.hasOwn(stageOf(none, 'implementer'), 'seatSkills'), false, '[] skills is no key')
-  assert.deepEqual(stageOf(none, 'implementer').rules, [])
+  assert.deepEqual(stageOf(none, 'implementer').rules, ['protocol.commit'])
   const dup = derive(entryWith(SEATS({ skills: { add: [IMPL_SKILL, 'ra', 'ra'] }, rules: { add: ['closure-notes', 'x'] } })), WITH_ADD)
   assert.deepEqual(stageOf(dup, 'implementer').seatSkills, [IMPL_SKILL, 'ra'])
-  assert.deepEqual(stageOf(dup, 'implementer').rules, ['closure-notes', 'x'])
+  assert.deepEqual(stageOf(dup, 'implementer').rules, ['protocol.commit', 'closure-notes', 'x'])
   const unserved = derive(entryWith(SEATS({ rules: { add: ['gone'] } })), WITH_ADD)
-  assert.deepEqual(stageOf(unserved, 'implementer').rules, ['closure-notes'])
+  assert.deepEqual(stageOf(unserved, 'implementer').rules, ['protocol.commit', 'closure-notes'])
   assert.ok(unserved.degradations.map(String).some((d) => d.includes('seat rule gone not served (implementer)')), JSON.stringify(unserved.degradations))
   const empty = derive(entryWith(SEATS({ skills: { add: [] }, rules: { add: [] } })), WITH_ADD)
   assert.deepEqual(stageOf(empty, 'implementer').seatSkills, [IMPL_SKILL])
-  assert.deepEqual(stageOf(empty, 'implementer').rules, ['closure-notes'])
+  assert.deepEqual(stageOf(empty, 'implementer').rules, ['protocol.commit', 'closure-notes'])
   const malformed = derive(entryWith(SEATS({ skills: { add: 'ra' }, rules: { remove: ['closure-notes'] } })), WITH_ADD)
   assert.deepEqual(stageOf(malformed, 'implementer').seatSkills, [IMPL_SKILL])
-  assert.deepEqual(stageOf(malformed, 'implementer').rules, ['closure-notes'])
+  assert.deepEqual(stageOf(malformed, 'implementer').rules, ['protocol.commit', 'closure-notes'])
   assert.deepEqual(malformed.degradations.filter((d) => d.includes('seat rule')), [])
 })
 
@@ -219,9 +219,9 @@ for (const rel of ['workflows/implement-wave.js', 'workflows/review-wave.js']) {
   test(`S15: ${rel} generated seatRulesFor composes the add form like S1 and reads it as absent without the gate`, () => {
     const core = loadCoreNamed(join(PLUGIN, rel), ['SEAT_RULES', 'seatRulesFor'])
     const base = { role: 'implementer', seat: 'implementer', enters: true, noteRules: ['n'], served: null }
-    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['x'] }, addSupported: true }).rules, ['n', 'closure-notes', 'x'])
-    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['x'] } }).rules, ['n', 'closure-notes'], 'gate absent')
+    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['x'] }, addSupported: true }).rules, ['n', 'closure-notes', 'commit-message', 'x'])
+    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message'], 'gate absent')
     assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: ['x'], addSupported: true }).rules, ['n', 'x'], 'a list replaces')
-    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['closure-notes', 'x', 'x'] }, addSupported: true }).rules, ['n', 'closure-notes', 'x'])
+    assert.deepEqual(core.seatRulesFor(core.SEAT_RULES, { ...base, declared: { add: ['closure-notes', 'x', 'x'] }, addSupported: true }).rules, ['n', 'closure-notes', 'commit-message', 'x'])
   })
 }

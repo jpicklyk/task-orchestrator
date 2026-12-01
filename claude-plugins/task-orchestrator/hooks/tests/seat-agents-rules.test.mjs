@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { normalizeForFingerprint } from '../config-sync.mjs';
 
 import { RETIRED_3X_TOOLS, parseToCallBlocks, checkToCall } from '../../scripts/lib/contract-checks.mjs';
 
@@ -351,7 +353,8 @@ for (const key of PROTOCOL_KEYS) {
 }
 
 test('S12: commit-discipline history gains points 6 and 7, review-scoping history gains the implementation-tree wording', () => {
-  assert.deepEqual(MANIFEST['commit-discipline'], ['7f0235ee3031df777d915245d5bb72c2ee73c2d61665b64a82b9f808183566cd', 'a99549664ae6ff2bb3deca22f92a18f949e42e2da141e54cec52032fb43dd39b', '7ae8e863e5fcda4798bb40a57ff5799fb1226642141a172d6246f650f8912686']);
+  const pointerHash = createHash('sha256').update(normalizeForFingerprint(readFileSync(rulePath('commit-discipline')))).digest('hex');
+  assert.deepEqual(MANIFEST['commit-discipline'], ['7f0235ee3031df777d915245d5bb72c2ee73c2d61665b64a82b9f808183566cd', 'a99549664ae6ff2bb3deca22f92a18f949e42e2da141e54cec52032fb43dd39b', '7ae8e863e5fcda4798bb40a57ff5799fb1226642141a172d6246f650f8912686', pointerHash]);
   assert.deepEqual(MANIFEST['review-scoping'], ['3374170b94cd15cef7a931063f22c502e415a5b3c15045e3cbfacc0b3bb03a6f', '83dc1fb3ba8afad4b2a7fe2c2f91e04631cd1a3e54dda1f58c7458c48b82eb80']);
 });
 
@@ -386,7 +389,7 @@ test('S13: an unknown snake_case token would be caught by the S6 vocabulary', ()
   assert.deepEqual(tokens.filter((t) => !VOCAB.has(t)), ['advance_item']);
 });
 const SEAT_RULES_TABLE = JSON.parse(readFileSync(join(PLUGIN, 'hooks', 'lib', 'seat-rules.json'), 'utf8'));
-const TABLE_KEYS = [...new Set(Object.values(SEAT_RULES_TABLE.roles).flatMap((r) => [r.protocol, ...r.pluginChosen, ...r.defaults]))];
+const TABLE_KEYS = [...new Set([...Object.values(SEAT_RULES_TABLE.roles).flatMap((r) => [r.protocol, ...r.defaults]), SEAT_RULES_TABLE.capabilities.commit])];
 
 // S14 (AC1, D9): a seat agent file cites the one data file for its protocol and plugin-chosen keys and names no key the table holds.
 test('S14: every seat agent file cites hooks/lib/seat-rules.json', () => {

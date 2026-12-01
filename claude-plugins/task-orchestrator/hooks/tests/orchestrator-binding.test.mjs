@@ -50,7 +50,7 @@ const tmp = (p) => {
 // ---- the key resolver ---------------------------------------------------------------------------------------------
 
 test('row: the orchestrator row holds protocol.orchestrator and the defaults, and is not a seat row', () => {
-  assert.deepEqual(TABLE.roles.orchestrator, { protocol: 'protocol.orchestrator', pluginChosen: [], defaults: DEFAULTS });
+  assert.deepEqual(TABLE.roles.orchestrator, { protocol: 'protocol.orchestrator', defaults: DEFAULTS });
   assert.equal(TABLE.capabilities.seatRows.includes('orchestrator'), false);
 });
 

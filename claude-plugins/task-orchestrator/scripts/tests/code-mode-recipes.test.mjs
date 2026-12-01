@@ -124,7 +124,7 @@ async function run(n, { runDir, scratch, rootId = '00000000-0000-4000-8000-00000
 
 const env = (data) => JSON.stringify({ ok: true, data });
 const fixture = (rel) => JSON.parse(readFileSync(join(FIXTURES, rel), 'utf8'));
-const PROTOCOL_RULES = ['commit-discipline', 'protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent'].map((key) => ({ key, rulesVersion: '1' }));
+const PROTOCOL_RULES = ['commit-discipline', 'protocol.commit', 'protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent'].map((key) => ({ key, rulesVersion: '1' }));
 const SERVER_RUN = '8f14e45f-ceea-4672-8a3e-5e8f4a9b7c10';
 const thrown = (code, extra) => new Error('boom\n' + JSON.stringify({ ok: false, error: { code, fix: 'f', detail: extra || null } }));
 // What the live tool global throws for a failed one-op non-atomic write: a top-level partial_failure whose element error (index 0) holds the real code.

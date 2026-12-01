@@ -388,7 +388,7 @@ test('S5 (R6, D7, test-plan S3): a declared empty skills list (shipped hooks) an
       assert.ok(text.startsWith('SEAT RULES:'), JSON.stringify(seats) + text);
       assert.equal(text.includes(SEAT_SKILLS_PREFIX), false, text);
       const at = (k) => text.indexOf(k);
-      assert.ok(at('protocol.entry-seat') !== -1 && at('protocol.entry-seat') < at('commit-discipline') && at('commit-discipline') < at('closure-notes'), text);
+      assert.ok(at('protocol.entry-seat') !== -1 && at('protocol.entry-seat') < at('protocol.commit') && at('protocol.commit') < at('closure-notes') && at('closure-notes') < at('commit-message'), text);
       assert.equal(isDeny(await gate(fx, editCall(s, 'agent-1'), { gatePath })), false, 'the empty skills list refuses nothing');
     });
   }

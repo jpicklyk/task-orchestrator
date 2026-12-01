@@ -4,7 +4,7 @@
   "ancestorId": null,
   "capturedAt": "2026-09-28T12:00:00Z",
   "features": ["seats", "dispatchBySeat", "independent_of", "rules"],
-  "rulesServed": [{ "key": "commit-discipline", "rulesVersion": "1" }],
+  "rulesServed": [{ "key": "commit-discipline", "rulesVersion": "1" }, { "key": "protocol.commit", "rulesVersion": "1" }],
   "candidates": [
     {
       "id": "aaaaaaaa-1111-4111-8111-111111111111",

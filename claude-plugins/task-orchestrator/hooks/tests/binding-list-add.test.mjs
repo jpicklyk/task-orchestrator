@@ -6,7 +6,7 @@
 // defaults and [] means none; an add form is the defaults then the add entries, an entry that duplicates a default keeps the
 // default's position, and the add form is read only when the caller passes the bindingListAdd gate (addSupported); with the
 // gate, a malformed object is read as absent. Every expected list below is written out from the seat table rows
-// (hooks/lib/seat-rules.json: implementer defaults [closure-notes], planner defaults [planning-sweeps, review-cited-claims],
+// (hooks/lib/seat-rules.json: implementer defaults [closure-notes, commit-message], planner defaults [planning-sweeps, review-cited-claims],
 // orchestrator defaults [orchestration-discipline, closure-notes]) and the shipped skill defaults table, never from a
 // resolver's output.
 // BLIND test author: no implementation source was opened; only the supplied declarations, data tables and existing tests.
@@ -79,7 +79,7 @@ test('S1 composer: a list is the declared entries; an add form with the gate is 
 // ---- S1, S2: seatRulesFor with the add form --------------------------------------------------------------------------
 
 test('S1: an implementer add form is the note rules, the defaults, then the add entries', () => {
-  assert.deepEqual(impl({ declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'x']);
+  assert.deepEqual(impl({ declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'x']);
   assert.deepEqual(impl({ declared: { add: ['x'] } }).degradations, []);
 });
 
@@ -99,11 +99,11 @@ test('S2: an unserved add entry is reported; an unserved default is dropped sile
 
 test('S3: without the gate an add form gives the defaults; a plain list replaces them; [] means none', () => {
   for (const gate of [undefined, false]) {
-    assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: gate }).rules, ['n', 'closure-notes'], `gate ${gate}`);
+    assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: gate }).rules, ['n', 'closure-notes', 'commit-message'], `gate ${gate}`);
     assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: gate }).degradations, [], `gate ${gate}`);
   }
   // twin: the gate on composes the same value
-  assert.deepEqual(impl({ declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'x']);
+  assert.deepEqual(impl({ declared: { add: ['x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'x']);
   for (const gate of [undefined, false, true]) {
     assert.deepEqual(impl({ declared: ['x'], addSupported: gate }).rules, ['n', 'x'], `list, gate ${gate}`);
     assert.deepEqual(impl({ declared: [], addSupported: gate }).rules, ['n'], `[], gate ${gate}`);
@@ -113,12 +113,12 @@ test('S3: without the gate an add form gives the defaults; a plain list replaces
 // ---- S4: duplicates and empty add ------------------------------------------------------------------------------------
 
 test('S4: an add entry that duplicates a default appears once at the default position; a repeated add entry once; add [] is the defaults', () => {
-  assert.deepEqual(impl({ declared: { add: ['closure-notes', 'x', 'x'] } }).rules, ['n', 'closure-notes', 'x']);
-  assert.deepEqual(impl({ declared: { add: [] } }).rules, ['n', 'closure-notes']);
+  assert.deepEqual(impl({ declared: { add: ['closure-notes', 'x', 'x'] } }).rules, ['n', 'closure-notes', 'commit-message', 'x']);
+  assert.deepEqual(impl({ declared: { add: [] } }).rules, ['n', 'closure-notes', 'commit-message']);
   // order sensitivity: the default keeps its place even when the add lists it after another entry
-  assert.deepEqual(impl({ declared: { add: ['x', 'closure-notes'] } }).rules, ['n', 'closure-notes', 'x']);
+  assert.deepEqual(impl({ declared: { add: ['x', 'closure-notes'] } }).rules, ['n', 'closure-notes', 'commit-message', 'x']);
   // a note rule that is also an add entry is kept at the note rule's position
-  assert.deepEqual(impl({ declared: { add: ['n'] }, noteRules: ['n'] }).rules, ['n', 'closure-notes']);
+  assert.deepEqual(impl({ declared: { add: ['n'] }, noteRules: ['n'] }).rules, ['n', 'closure-notes', 'commit-message']);
 });
 
 // ---- S5: protocol keys of another role -------------------------------------------------------------------------------
@@ -325,7 +325,7 @@ test('S8 session start probes: skills add, duplicate and unserved entries, a pla
 const okEnvelope = (data) => ({ status: 200, body: { ok: true, data, meta: { reqId: 'req00001' } } });
 const errEnvelope = (status, code) => ({ status, body: { ok: false, error: { code, kind: 'permanent', message: `${code} fixture` }, meta: { reqId: 'req00002' } } });
 const rulesOk = (keys) => okEnvelope({ results: [{ ok: true, rootId: ROOT, rules: keys.map((key) => ({ key, rulesVersion: 'v1', updatedAt: '2026-01-01T00:00:00Z' })) }], summary: { ok: 1, failed: 0 } });
-const SERVED_RULES = ['commit-discipline', 'closure-notes', 'x', 'protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent', 'planning-sweeps', 'review-cited-claims'];
+const SERVED_RULES = ['protocol.commit', 'commit-message', 'commit-discipline', 'closure-notes', 'x', 'protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent', 'planning-sweeps', 'review-cited-claims'];
 const SHIPPED_IMPL = 'task-orchestrator:implementation-standards';
 const EXTRA_SKILL = 'repo:extra-skill';
 
@@ -425,15 +425,15 @@ const listedKeys = (text) => {
   return m[1].split(', ');
 };
 
-test('S14: with bindingListAdd served the hint lists the defaults then the add skills, names the combined source, and the rules end closure-notes, x', async () => {
+test('S14: with bindingListAdd served the hint lists the defaults then the add skills, names the combined source, and the rules end commit-message, x', async () => {
   const text = await hintFor(['seats', 'dispatchBySeat', 'seatSkills', 'seatWrites', 'bindingListAdd'], { skills: { add: [EXTRA_SKILL] }, rules: { add: ['x'] } });
   assert.ok(text.startsWith('SEAT SKILLS:'), text);
   const a = text.indexOf(SHIPPED_IMPL);
   const b = text.indexOf(EXTRA_SKILL);
   assert.ok(a !== -1 && b !== -1 && a < b, `default skill then the added one:\n${text}`);
   assert.ok(text.includes('Binding source: plugin default and schema.'), text);
-  assert.deepEqual(listedKeys(text), ['protocol.entry-seat', 'commit-discipline', 'closure-notes', 'x']);
-  assert.ok(text.includes('closure-notes, x. A not_found answer for'), text);
+  assert.deepEqual(listedKeys(text), ['protocol.entry-seat', 'protocol.commit', 'closure-notes', 'commit-message', 'x']);
+  assert.ok(text.includes('commit-message, x. A not_found answer for'), text);
 });
 
 test('S14 twin: without bindingListAdd the same schema gives the defaults only and the plugin default source', async () => {
@@ -442,7 +442,7 @@ test('S14 twin: without bindingListAdd the same schema gives the defaults only a
   assert.equal(text.includes(EXTRA_SKILL), false, text);
   assert.ok(text.includes('Binding source: plugin default.'), text);
   assert.equal(text.includes('plugin default and schema'), false, text);
-  assert.deepEqual(listedKeys(text), ['protocol.entry-seat', 'commit-discipline', 'closure-notes']);
+  assert.deepEqual(listedKeys(text), ['protocol.entry-seat', 'protocol.commit', 'closure-notes', 'commit-message']);
 });
 
 test('S14 probe: a plain list in the same schema replaces the defaults and names the schema source', async () => {
@@ -450,5 +450,5 @@ test('S14 probe: a plain list in the same schema replaces the defaults and names
   assert.ok(text.includes(EXTRA_SKILL), text);
   assert.equal(text.includes(SHIPPED_IMPL), false, text);
   assert.ok(text.includes('Binding source: schema.'), text);
-  assert.deepEqual(listedKeys(text), ['protocol.entry-seat', 'commit-discipline', 'x']);
+  assert.deepEqual(listedKeys(text), ['protocol.entry-seat', 'protocol.commit', 'x']);
 });

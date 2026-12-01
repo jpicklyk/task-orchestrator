@@ -25,7 +25,7 @@ const CLI = join(PLUGIN, 'scripts', 'run-planner.mjs')
 const SERVER_RUN = '8f14e45f-ceea-4672-8a3e-5e8f4a9b7c10'
 
 const served = (...keys) => keys.map((key) => ({ key, rulesVersion: '1' }))
-const SERVED = served('commit-discipline', 'note-rule', 'x-rule', 'y-rule', 'planning-sweeps', 'review-cited-claims')
+const SERVED = served('protocol.commit', 'commit-discipline', 'note-rule', 'x-rule', 'y-rule', 'planning-sweeps', 'review-cited-claims')
 
 function candidate(role = 'queue') {
   return {
@@ -81,7 +81,7 @@ test('S6: a planner owning a note whose skill is a served rule gets [note rule, 
   assert.deepEqual(rulesOf(result, 'planner'), ['note-rule', 'x-rule'])
   // Fixture condition: planning-sweeps and review-cited-claims are served, so a stage that kept the
   // planner-v1 defaults beside a declared list would fail the deepEqual above.
-  assert.deepEqual(rulesOf(result, 'implementer'), [], 'the implementer owns no note rule and declares none')
+  assert.deepEqual(rulesOf(result, 'implementer'), ['protocol.commit'], 'the implementer owns no note rule and declares none: only the writing seat protocol rule')
 })
 
 test('S6: a rule that is both a note skill and a declared seat rule appears once', () => {
@@ -138,7 +138,7 @@ test('S7 probe: a served key differing only in case does not satisfy a declared 
 
 // ---- S8: defaults by output class -------------------------------------------------------------
 
-test('S8: a seat-aware planner that declares no rules gets the planner defaults, other seats get none', () => {
+test('S8: a seat-aware planner that declares no rules gets the planner defaults, a writing seat gets only protocol.commit (its defaults are unserved), a non-writing seat gets none', () => {
   const entry = schema({
     seats: [
       { name: 'planner', phase: 'queue' },
@@ -149,8 +149,8 @@ test('S8: a seat-aware planner that declares no rules gets the planner defaults,
   })
   const result = derive(entry)
   assert.deepEqual(rulesOf(result, 'planner'), ['planning-sweeps', 'review-cited-claims'])
-  assert.deepEqual(rulesOf(result, 'implementer'), [])
-  assert.deepEqual(rulesOf(result, 'test-author'), [])
+  assert.deepEqual(rulesOf(result, 'implementer'), ['protocol.commit'])
+  assert.deepEqual(rulesOf(result, 'test-author'), ['protocol.commit'])
 })
 
 test('S8: the implicit planner of a seat-less schema gets the planner defaults', () => {
@@ -166,14 +166,14 @@ test('S8: the implicit planner of a seat-less schema gets the planner defaults',
   }
   const result = derive(entry)
   assert.deepEqual(rulesOf(result, 'planner'), ['planning-sweeps', 'review-cited-claims'])
-  assert.deepEqual(rulesOf(result, 'implementer'), [])
+  assert.deepEqual(rulesOf(result, 'implementer'), ['protocol.commit'])
 })
 
 test('S8: unserved defaults are dropped silently, and an explicit empty list means no rules', () => {
   const entry = schema()
   const unserved = derive(entry, served('commit-discipline'))
   assert.deepEqual(rulesOf(unserved, 'planner'), [])
-  assert.equal(degradationsOf(unserved).some((d) => d.includes('seat rule')), false, JSON.stringify(unserved.degradations))
+  assert.deepEqual(degradationsOf(unserved).filter((d) => d.includes('seat rule')), ['seat rule protocol.commit not served (implementer)'], 'only the writing seat protocol rule is reported; unserved defaults are silent')
   const emptyDeclared = derive(
     schema({
       seats: [
@@ -218,7 +218,7 @@ function promptFor(entry, seat, rulesServed = SERVED) {
   return { prompt: loadCore(WORKFLOW).seatPrompt(plan, item, stage, {}), stage }
 }
 
-test('S9: a writing seat Keys line is protocol key, commit-discipline, then the stage rules, in that order', () => {
+test('S9: a writing seat Keys line is protocol key, protocol.commit, then the stage rules, in that order', () => {
   const entry = schema({
     seats: [
       { name: 'planner', phase: 'queue' },
@@ -229,22 +229,22 @@ test('S9: a writing seat Keys line is protocol key, commit-discipline, then the 
   assert.equal(stage.writes, true, 'fixture: the implementer writes')
   const keys = keysOf(prompt)
   assert.match(keys[0], /^protocol\./)
-  assert.deepEqual(keys.slice(1), ['commit-discipline', 'x-rule', 'y-rule'])
+  assert.deepEqual(keys.slice(1), ['protocol.commit', 'x-rule', 'y-rule'])
 })
 
-test('S9: a stage rule equal to commit-discipline is listed once', () => {
+test('S9: a declared rule equal to protocol.commit is listed once', () => {
   const entry = schema({
     seats: [
       { name: 'planner', phase: 'queue' },
-      { name: 'implementer', phase: 'work', enters: true, rules: ['commit-discipline', 'x-rule'] },
+      { name: 'implementer', phase: 'work', enters: true, rules: ['protocol.commit', 'x-rule'] },
     ],
   })
   const keys = keysOf(promptFor(entry, 'implementer').prompt)
-  assert.deepEqual(keys.slice(1), ['commit-discipline', 'x-rule'])
-  assert.equal(keys.filter((k) => k === 'commit-discipline').length, 1)
+  assert.deepEqual(keys.slice(1), ['protocol.commit', 'x-rule'])
+  assert.equal(keys.filter((k) => k === 'protocol.commit').length, 1)
 })
 
-test('S9: a read-only seat Keys line has no commit-discipline and carries its rules', () => {
+test('S9: a read-only seat Keys line has no protocol.commit and carries its rules', () => {
   const entry = schema({
     seats: [
       { name: 'planner', phase: 'queue', rules: ['x-rule'] },
