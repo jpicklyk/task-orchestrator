@@ -38,7 +38,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const SCRIPT_PATH = join(HERE, '..', '..', 'workflows', 'deep-codebase-audit.js')
 const PLUGIN = resolve(HERE, '..', '..')
 const REPO = resolve(PLUGIN, '..', '..')
-const RULES_DIR = join(REPO, '.taskorchestrator', 'rules')
+const RULES_DIR = [join(REPO, '.taskorchestrator', 'rules'), join(PLUGIN, 'bundled-rules')]
 
 const CORE_NAMES = [
   'normalizeArgs', 'projectAgents', 'sizeGuard', 'flattenFindings', 'mergeFindings',

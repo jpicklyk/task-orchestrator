@@ -291,6 +291,7 @@ function containsWindow(targetTokens, window) {
 
 /**
  * ruleWindowHits(targetText, rulesDir) -> {hits, windows}
+ * `rulesDir` is one directory or an array of directories.
  * Tokenizes every `.md` file directly under `rulesDir` and `targetText` with the S12
  * tokenizer, builds every contiguous 8-token window of each rule file, and reports (in
  * `hits`) every window that also appears as a contiguous run in the target's token stream.
@@ -302,14 +303,17 @@ function containsWindow(targetTokens, window) {
  */
 export function ruleWindowHits(targetText, rulesDir) {
   const targetTokens = tokenizeS12(targetText)
-  const files = readdirSync(rulesDir).filter((f) => f.endsWith('.md'))
+  const dirs = Array.isArray(rulesDir) ? rulesDir : [rulesDir]
   const hits = []
   let windows = 0
-  for (const file of files) {
-    const ruleTokens = tokenizeS12(readFileSync(join(rulesDir, file), 'utf8'))
-    for (const w of windowsOf(ruleTokens, 8)) {
-      windows += 1
-      if (containsWindow(targetTokens, w)) hits.push({ rule: file, window: w.join(' ') })
+  for (const dir of dirs) {
+    const files = readdirSync(dir).filter((f) => f.endsWith('.md'))
+    for (const file of files) {
+      const ruleTokens = tokenizeS12(readFileSync(join(dir, file), 'utf8'))
+      for (const w of windowsOf(ruleTokens, 8)) {
+        windows += 1
+        if (containsWindow(targetTokens, w)) hits.push({ rule: file, window: w.join(' ') })
+      }
     }
   }
   return { hits, windows }
