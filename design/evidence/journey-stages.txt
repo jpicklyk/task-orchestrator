@@ -21,7 +21,7 @@
 3.2 [G] Launch: a single go at plan approval (today: run-wave --method/--mode, implement-wave; too-tactical)
 3.3 [D] Stay free: director mode (today: director; good)
 3.4 [L] Watch the board: one attention-first board (today: work-summary, director; partial)
-3.5 [D] Decisions: the director's own answer loop (today: director; partial)
+3.5 [D] Decisions: the director's own answer loop (today: director; good)
 3.6 [I] Steer: plain talk (today: director, dependency-manager, status-progression; too-tactical)
 3.7 [G] Drain unattended: a standing-work policy (today: ralph; too-tactical)
 3.8 [M] Close and improve: a review prompt after each run (today: session-retrospective, review-proposals, manage-schemas; partial)

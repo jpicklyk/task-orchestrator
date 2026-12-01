@@ -232,7 +232,7 @@ In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` ad
 ### Escalation
 
 Handing a decision to the user because the director may not or should not settle it. That happens when:
-- its class is human-only or marked for the user;
+- its class is human-only, or its autonomy is `ask`;
 - the director has no grounded answer: there is no recommended option, or the evidence favours no option;
 - the answer would contradict an earlier ruling;
 - the decision is high severity or overdue;

@@ -294,8 +294,9 @@ or degradations) you approve yourself, in one line containing the word approved,
 `Workflow` with the returned `args` and `SendMessage` the orchestrator `launched` with the call's task
 id, run id and script path (on the task notification, send it the result JSON verbatim, or the output
 file path when the notification is cut short); any other tier, `SendMessage` the reporting orchestrator
-`approved`. When the report names `allow rules missing`, or any other `needs:` text, the user decides:
-name the rules; the user adds them, accepts the prompts or stops. Tier 2b: the `planned` report you woke on
+`approved`. When a `planned` report names `allow rules missing`, or any other `needs:` text, the user decides:
+name the rules; the user adds them, accepts the prompts or stops. A `decision` or `paused` report's `needs:` asks
+to answer the decision: that is Answering below, not a launch gate, and the user hears of it only by an escalation. Tier 2b: the `planned` report you woke on
 is answered with `approved` or `stop`. A linked session's turn note with no
 `TO report:` needs no board read: note it in one line and wait.
 
