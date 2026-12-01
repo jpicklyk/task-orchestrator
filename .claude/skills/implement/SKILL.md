@@ -210,7 +210,7 @@ The `needs-test-author` trait binds `arbitration` to the orchestrator.
 ### Merge gate
 
 **Commit form** (orchestrator commits; stage only the files the change owns), per rule
-`commit-discipline` `claude:`:
+`protocol.commit` `claude:` and the message parts of `commit-message`:
 
 ```bash
 git -C <wt> add <paths>

@@ -171,7 +171,7 @@ select{font:400 14px/1.2 var(--body);padding:8px 10px;border:1.5px solid var(--i
         <tr><td><code>protocol.entry-seat</code></td><td>Enter the phase once with <code>start</code>. Never complete. Stop on a real failure.</td></tr>
         <tr><td><code>protocol.in-phase-seat</code></td><td>Never enter or advance. Fill only your own seat's notes.</td></tr>
         <tr><td><code>protocol.read-only-agent</code></td><td>Never transition. Put findings in your own note.</td></tr>
-        <tr><td><code>commit-discipline</code></td><td>Commit only your own paths, by path, and check the file list.</td></tr>
+        <tr><td><code>protocol.commit</code></td><td>Commit only your own paths, by path, with the item tag and Seat: trailer, and check the file list.</td></tr>
         <tr><td><code>review-scoping</code></td><td>Review the diff of the files an agent owns. Edits outside them are a breach.</td></tr>
         <tr><td><code>closure-notes</code></td><td>A closure note holds only what the diff, git log and CI do not show.</td></tr>
       </tbody>
@@ -179,7 +179,7 @@ select{font:400 14px/1.2 var(--body);padding:8px 10px;border:1.5px solid var(--i
     <div style="display:grid;gap:16px;align-content:start">
       <div class="rule"><h3>Where rule text comes from</h3><p class="small">A rule is a document of kind <code>rule</code> under the project root. The config-sync hook pushes your <code>.taskorchestrator/rules/*.md</code>, and the plugin's bundled rules at session start only. It needs a REST URL, plus a token that may write documents when the server requires one. Without them, <code>/task-orchestrator:init</code> seeds the bundled rules. A workspace key wins over a bundled one.</p></div>
       <div class="rule"><h3>Safe updates</h3><p class="small">A manifest governs them. A bundled rule overwrites the server copy only when that copy matches a version the plugin shipped before. A copy someone customized is left alone and reported.</p></div>
-      <pre>config(op="rules", rootId, key="commit-discipline")
+      <pre>config(op="rules", rootId, key="protocol.commit")
 config(op="rules", itemId, noteKey="test-manifest")
 config(op="rules", rootId)</pre>
     </div>

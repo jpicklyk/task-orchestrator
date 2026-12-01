@@ -92,7 +92,7 @@ Agent(
   Read the final EXIT=<n> line. EXIT=0: commit. Otherwise fix your files and re-run, at most
   3 runs in total; still red: commit nothing and report the error verbatim.
   Do NOT run :current:test or :current:ktlintCheck; the orchestrator runs the suite.
-  Commit as rule `commit-discipline` says (docs_read get, kind rule): by pathspec,
+  Commit as rules `protocol.commit` (the commit form) and `commit-message` (the message parts) say (docs_read get, kind rule): by pathspec,
   `git commit --only -- <your paths>`, then verify with `git show --stat HEAD`.
   """,
   description="implementer:<short> [<model>/<effort>]",
@@ -152,7 +152,7 @@ Agent(
   Before committing, run exactly: <the pasted verify command(s) for seat test-author>
   Run only your own test classes (-TestFiles) to see them red, then green. Never :current:test,
   :current:ktlintCheck or --rerun-tasks.
-  Commit as rule `commit-discipline` says, then fill test-manifest per rule test-author section 10.
+  Commit as rules `protocol.commit` and `commit-message` say, then fill test-manifest per rule test-author section 10.
   Return line: <short>: commit <sha> | files: <list> | scenarios: <covered>/<total> |
   compile: EXIT=<n> [(own-file-errors: <files>)] | missing-declaration: <none or name>
   """,

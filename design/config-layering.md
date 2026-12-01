@@ -136,7 +136,7 @@ Two documents claim the config contract today: [current/docs/config-reference.md
 | `current/docs/config-reference.md` | What the server parses, validates and serves: key ownership by layer, strict validation and parse modes, the published values of `purpose`, the served shape of `writes` and the orchestrator binding |
 | `config-format.md` | How the plugin reads config: what each `purpose` value's consumer does and what happens when no note carries it, the defaults tables and the two rule classes, authoring guidance, and the client-file sections (run profile, dispatch overlay with the `tier-policy.json` alias) |
 
-**Today's overlap to cut:** the "Seat rules" section of `config-reference.md` restates the plugin's three rule classes; it becomes a pointer to `config-format.md`.
+**Today's overlap to cut:** the "Seat rules" section of `config-reference.md` restates the plugin's rule classes; it becomes a pointer to `config-format.md`.
 
 ## Traps
 

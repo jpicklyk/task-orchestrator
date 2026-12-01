@@ -53,7 +53,7 @@ The plugin chooses a seat's protocol rule with one function over served facts:
 | not entering, `writes: false` | `protocol.read-only-agent` |
 | `writes: true` (added to either rule above) | `protocol.commit` |
 
-`protocol.commit` carries the mechanical half of today's `commit-discipline` (item tag, `Seat:` trailer, path-scoped commits), which verify reads. The style half becomes the seat default `commit-message`. That leaves exactly two rule classes, protocol rules and seat defaults; [0018](decisions/0018-content-placement.md) records the classes, [0016](decisions/0016-seat-capability-and-orchestrator-notes.md) the choice from `enters` and `writes`.
+`protocol.commit` carries the mechanical half of the former `commit-discipline`, now a pointer to both keys, (item tag, `Seat:` trailer, path-scoped commits), which verify reads. The style half becomes the seat default `commit-message`. That leaves exactly two rule classes, protocol rules and seat defaults; [0018](decisions/0018-content-placement.md) records the classes, [0016](decisions/0016-seat-capability-and-orchestrator-notes.md) the choice from `enters` and `writes`.
 
 Triggers follow the same idea. The dispatch lists the seat's effective `transitions` (plus `start` when the seat enters), and every protocol rule says "send only the triggers your dispatch lists". The server's seat gate stays the enforcement (`TransitionPolicy.kt:357-367`); the protocol text stops contradicting it. Today an entering seat that is not the implementer is told never to start (`protocol.in-phase-seat.md:7-9`), and a declared `transitions: [complete]` is honoured by the server and denied by the prose.
 

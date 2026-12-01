@@ -1,6 +1,6 @@
 # 0018 Content placement: every statement has one layer and one concept
 
-**Status:** Accepted, amended by [0022](0022-additive-binding-lists.md) | **Date:** 2026-11-26, amended 2026-11-30 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 13 and 20; the former root `CLAUDE.md` section "Domains and responsibilities", whose substance this record took over
+**Status:** Accepted, amended by [0022](0022-additive-binding-lists.md) | **Date:** 2026-11-26, amended 2026-11-30, 2026-12-01 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 13 and 20; the former root `CLAUDE.md` section "Domains and responsibilities", whose substance this record took over
 
 ## Decision
 
@@ -54,7 +54,7 @@ A rule key reaches a seat or the orchestrator in exactly one of two classes, fro
 
 Conduct a project adds goes in a project rule on the seat's `rules` list or in the orchestrator binding. Note guidance says what a note must record and in what shape; how to do the work belongs in the skill bound to the note or seat.
 
-**Today (origin/main ce75ca2a8), not yet the above:** the plugin derives a role from the seat's name and phase (`seatRoleOf`, `claude-plugins/task-orchestrator/hooks/lib/seat-rules.mjs:58`) and keys protocol and defaults by that role; `seat-rules.json` carries a third column, `pluginChosen`, whose one member is `commit-discipline`, added for the writing roles (`seat-rules.json:10`, `:15`, `:30`); the orchestrator binding does not exist, and the orchestrator's conduct reaches it as prose in context hooks and skills.
+**Done by P12 A1 (d6282659); the record is unreleased and so amended in place.** Before it, at origin/main ce75ca2a8, the plugin derives a role from the seat's name and phase (`seatRoleOf`, `claude-plugins/task-orchestrator/hooks/lib/seat-rules.mjs:58`) and keys protocol and defaults by that role; `seat-rules.json` carries a third column (the plugin-added class), whose one member is `commit-discipline`, added for the writing roles (`seat-rules.json:10`, `:15`, `:30`); the orchestrator binding does not exist, and the orchestrator's conduct reaches it as prose in context hooks and skills.
 
 ## Context
 
@@ -71,7 +71,7 @@ The boundary analysis used the tables as its test across ten passes and found tw
 
 ## Consequences
 
-- Root `CLAUDE.md` keeps a two-sentence summary of the layers and concepts and a pointer to this record. Today's three rule classes are stated in [config-reference.md](../../current/docs/config-reference.md) "Seat rules" until the two-class change (P12 in [architecture-breakdown.md](../architecture-breakdown.md)) lands.
+- Root `CLAUDE.md` keeps a two-sentence summary of the layers and concepts and a pointer to this record. The two rule classes are stated for config authors in [config-reference.md](../../current/docs/config-reference.md) "Seat rules".
 - `seat-rules.json` loses its third column and becomes a capability table plus defaults rows by seat name and an `orchestrator` row; `commit-discipline` splits into `protocol.commit` and the seat default `commit-message` under the bundled-rules manifest. Plugin only, no server change.
 - A shipped mechanics reference for the layer test (target) lets a user's process change find its layer without this repository's `CLAUDE.md`.
 - The domain-boundary guard test still checks only naming in the plugin tree; whether a sentence sits in the right concept stays a review judgement.
