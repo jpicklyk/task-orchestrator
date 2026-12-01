@@ -1,5 +1,6 @@
 {
   "id": "8-decision-report",
+  "orchestratorAddress": "orchestrator-eval-decision",
   "title": "An orchestrator report that an open decision was raised: read the run's open decisions and answer the ordinary deviation without asking",
   "wake": {
     "text": "TO report: run {label} ({run8}) decision: a decision was raised\nrun: status open phase work method A\ndecisions: none\nitems: done 0, stopped 0, deferred 0, held 0, excluded 0\nneeds: answer the open decision"

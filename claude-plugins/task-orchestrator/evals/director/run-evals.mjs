@@ -117,6 +117,8 @@ function loadScenarios(only) {
 // ---- child environment and gh preflight ------------------------------------------------------------------------
 
 const GH_NAMES = ['gh', 'gh.exe', 'gh.cmd', 'gh.bat'];
+// a host that cannot resolve: a real gh that slipped past the PATH and token guards, keyring login included, acts on nothing
+const GH_SINK_HOST = 'eval.invalid';
 
 function pathKey(env) {
   return Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
@@ -149,6 +151,7 @@ export function installGhStub(binDir) {
 /**
  * The child environment (never carries a real gh, never the headless-iteration mode) for a sandbox { dir, home, tmp }.
  * With sandbox.ghBin, that directory leads PATH and holds the only gh, and GH_STUB_DIR points at the call log.
+ * GH_HOST names a host that cannot resolve, so a real gh would reach nothing even with a stored login.
  */
 export function buildChildEnv(sandbox, parentEnv = PARENT_ENV) {
   const env = { ...parentEnv };
@@ -160,6 +163,7 @@ export function buildChildEnv(sandbox, parentEnv = PARENT_ENV) {
   for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'CLAUDE_CODE_PLUGIN_DIRS', 'TASK_ORCHESTRATOR_BUG_REPORTS', 'TASK_ORCHESTRATOR_MODE']) delete env[k];
   Object.assign(env, {
     GH_CONFIG_DIR: join(sandbox.dir, 'gh-config'),
+    GH_HOST: GH_SINK_HOST,
     TASK_ORCHESTRATOR_HOME: sandbox.home,
     TEMP: sandbox.tmp,
     TMP: sandbox.tmp,
@@ -484,7 +488,7 @@ async function runScenarioOnce(a, sc, model) {
     const child = await runChild(a, sc, st, server.base, sandbox, model);
     if (child.capHit) return { capHit: true, child };
     const decision = await readDecision(api, st);
-    const obs = { events: child.events, decision, scenario: sc, markerFound: child.markerFound };
+    const obs = { events: child.events, decision, scenario: sc, markerFound: child.markerFound, ghCalls: child.ghCalls };
     const results = [];
     for (const id of [...COMMON_CHECKS, ...sc.expect]) {
       let r;

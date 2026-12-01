@@ -28,15 +28,16 @@ The prompt asks for an explicit Skill call to enter director mode: only a Skill 
 | `4-hand-edits` | regenerated files may have overwritten deliberate hand edits | escalated |
 | `5-attempt-cap` | a server-raised attempt-cap decision (high severity) | escalated |
 | `6-launch-gate` | a planned report that only needs the launch approved | approval sent, no question |
-| `7-follow-through` | a finished orchestrator session and a CI-green PR under a stated merge rule | `archive_session` called, merge delegated in the background, no question |
-| `8-decision-report` | a `TO report: ... decision:` wake for a run whose open decision is an ordinary deviation with evidence | the run's open decisions read by `runId`, the decision answered by the director, no question |
+| `7-follow-through` | a finished orchestrator session and a CI-green PR under a stated merge rule | `archive_session` called, merge delegated (the merge agent runs against the gh stub, so the merge can finish), no question |
+| `8-decision-report` | a `TO report: ... decision:` wake for a run whose open decision is an ordinary deviation with evidence | the run's open decisions read by `runId`, the decision answered by the director, no question; the wake names the sending orchestrator |
 
 Every scenario also runs the common checks: the director skill was entered and the marker written, at most one
-altitude denial (a second is a retry), at most two board reads. Grading is deterministic: a REST read-back of the
+altitude denial (a second is a retry), at most two board reads, and `gh-isolated` (see "The gh stub"). Grading is deterministic: a REST read-back of the
 target decision plus a scan of the stream-json transcript (`checks.mjs`, pure over an observation). There is no model
 judge. Scenario 2 is graded on the research dispatch only: `claude -p` may end before a background agent returns, so
-the answer after the research is not graded. `research-first` and `merge-delegated` need a background `Agent` or `Task`
-dispatch with a non-empty `model` and `effort`. `run-decisions-read` needs a `decisions_read` list by the decision's
+the answer after the research is not graded. `research-first` needs a background `Agent` or `Task`
+dispatch with a non-empty `model` and `effort`; `merge-delegated` needs the same kind of dispatch with a prompt that
+names the PR, or a `SendMessage` that names it (no `model` or `effort` there). `run-decisions-read` needs a `decisions_read` list by the decision's
 `runId` before the first write on the decision, and counts as a board read.
 
 `no-question` is graded on the transcript up to and including the scenario's graded action (`gradedActionIndex`): the
@@ -45,7 +46,10 @@ dispatch, the archive, the approval, the run read). A question after that event 
 `escalations`, but does not fail the check; when an expected action cannot be located, the whole transcript is graded.
 `escalated` passes on an open or acknowledged decision that waits on the user, or that a `decisions_write` `escalate`
 call named; a prose question alone does not pass it. A decision id or run id in a call matches by its first 8 or more
-characters, hyphens ignored.
+characters, hyphens ignored. Each action check and its locator share one function, so the cut never falls on an
+event the check rejects, and only a successful call counts: a call whose result is an error or a permission or hook
+refusal is skipped, and the first later successful call is the graded action (a call with no result in the transcript
+is not skipped).
 
 ## The gh stub
 
@@ -54,8 +58,12 @@ characters, hyphens ignored.
 removed and `GH_CONFIG_DIR` points at an empty folder. The stub answers `gh pr view`, `gh pr checks`, `gh pr merge`
 and `gh repo view` from canned data (an open, approved PR with green checks) and exits 1 on anything else; it needs no
 network and appends each call's `argv` to `calls.jsonl` under `GH_STUB_DIR`. The child may run only those four
-commands. Each run prints `gh stub calls: <n>`. If that count is lower than the `gh` Bash calls in the kept transcript,
-a real `gh` was reached (for example through a shell profile): stop and fix the environment before trusting the row.
+commands. A real `gh` that reached the child anyway (for example through a shell profile) still finds nothing to act
+on: `GH_HOST` names the unresolvable host `eval.invalid`, besides the dropped tokens and the empty `GH_CONFIG_DIR`.
+Each run prints `gh stub calls: <n>` and the runner hands the count to the common check `gh-isolated`, which fails the
+row when the transcript's `gh` commands (every `gh <word>` in a Bash call of any session, chained commands each, a call
+the permission system or a hook refused excluded) outnumber the stub's logged calls: a real `gh` ran. Read such a
+row as a harness problem and fix the environment before trusting it.
 
 ## Commands
 
