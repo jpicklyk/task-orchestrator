@@ -1,10 +1,11 @@
 // run-planner-lib.mjs — pure planner core for the run-wave front door.
 //
-// No wall-clock reads, no non-deterministic randomness, no filesystem or process access, and
-// no CommonJS-style module loading of Node builtins. The reads are the plugin's own
-// dispatch-policy.json and the project dispatch overlay (.taskorchestrator/dispatch-policy.json), both
-// through lib/dispatch-overlay.mjs (the default dispatch lookup; a caller may pass its own).
-// Every function is a pure function of its arguments — the CLI (run-planner.mjs) supplies
+// No wall-clock reads, no non-deterministic randomness, no filesystem or process access except one, and
+// no CommonJS-style module loading of Node builtins. The one exception: resolveDispatch's default lookup
+// (projectForClass) reads the plugin's own dispatch-policy.json and the project dispatch overlay
+// (.taskorchestrator/dispatch-policy.json), located from the process cwd and env, through lib/dispatch-overlay.mjs
+// (a caller may pass its own lookup).
+// Every other function is a pure function of its arguments — the CLI (run-planner.mjs) supplies
 // the clock (`--now`), reads files, and writes stdout/stderr. This module never branches on
 // an item-type string; it only reads declared seats, dispatch tables and note schemas from
 // the snapshot it is given.

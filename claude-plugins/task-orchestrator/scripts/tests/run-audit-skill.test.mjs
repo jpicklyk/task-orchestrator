@@ -93,10 +93,16 @@ test('S2 Dispatch rows equal the workflow phase-key map in order', () => {
 
 test('S3 the skill names its contract, workflow, policy file and renderer', () => {
   for (const needle of [
-    'task-orchestrator:deep-codebase-audit', 'audit/args-v2', 'dispatch-policy.json', 'audit-report-html.mjs',
+    'task-orchestrator:deep-codebase-audit', 'audit/args-v2', 'dispatch-policy.json', 'dispatch-classes', 'audit-report-html.mjs',
   ]) {
     assert.ok(SKILL.includes(needle), `names ${needle}`)
   }
+})
+
+test('S3b the dispatchClasses row reads the classes through run-planner.mjs dispatch-classes', () => {
+  const row = SKILL.split('\n').find((l) => l.startsWith('| `dispatchClasses` |'))
+  assert.ok(row, 'has the dispatchClasses row')
+  assert.ok(row.includes('run-planner.mjs') && row.includes('dispatch-classes'), row)
 })
 
 // T9 S22/S23 (D13): the Presets table gained a Candidates column (the edit to S1 above), and the skill names the

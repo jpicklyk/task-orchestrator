@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // run-planner.mjs — CLI dispatcher for the run-wave front door's planner helper.
 //
-// Subcommands: probe | plan | explain | validate | bind-run | snapshot | retro-metrics | bug-report | step. Input via --in <file> or stdin; JSON on
+// Subcommands: probe | plan | explain | validate | bind-run | snapshot | retro-metrics | bug-report | dispatch-classes | step. Input via --in <file> or stdin; JSON on
 // stdout; {error, detail} on stderr. Exit 0 ok, 2 invalid input, 3 refused (stdout still
 // carries the doc or {ok:false, errors}). A global `--out <path> [--force]` (any subcommand) writes the
 // document to <path> instead of stdout, creating any missing parent folders; it refuses (exit 3) to overwrite a launched run's existing file
 // (a sibling state.json past 'planned', or a bound plan.json) unless --force. A shell redirect
-// (`> plan.json`, as the run-wave SKILL.md save still does) bypasses the guard. This file is the ONLY place that reads the clock,
-// the filesystem, the network (probe's server check) or environment variables —
-// run-planner-lib.mjs stays pure.
+// (`> plan.json`, as the run-wave SKILL.md save still does) bypasses the guard. This file is the place that reads the clock,
+// the filesystem, the network (probe's server check) and environment variables; run-planner-lib.mjs stays
+// pure except for one read: its default dispatch lookup (projectForClass) reads the plugin dispatch-policy.json
+// and the project dispatch overlay, located from the process cwd and env.
 //
 // run-exec-lib.mjs adds rows to the subcommand table below: next, prompt, stage-result,
 // scan-declarations, verify, notes-audit, dispatch-meta, provenance, session-meters, review-prompt, reseat, run-ops, follow-ups, report, review-args, post-run-steps.
@@ -38,6 +39,7 @@ import { runBugReport, readGate, fingerprintOf } from './lib/bug-report.mjs';
 import { buildSnapshot, snapshotArgErrors } from './lib/snapshot-builder.mjs';
 import { resolveOrchestratorEntryKey } from '../hooks/lib/mcp-registrations.mjs';
 import { readSection, scalar } from '../hooks/yaml-lite.mjs';
+import { projectClasses } from './lib/dispatch-overlay.mjs';
 import { retroMetrics, parseBaselines, CONTRACT as RETRO_METRICS_CONTRACT } from './lib/retro-metrics.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -846,6 +848,22 @@ async function runBugReportCmd(args) {
 }
 
 // ---------------------------------------------------------------------------------------
+// dispatch-classes: the classes of the plugin's dispatch-policy.json with the project dispatch overlay applied,
+// as one JSON object (lib/dispatch-overlay.mjs projectClasses; the overlay is located from the process cwd, as plan
+// and reseat locate it). Takes no argument; an overlay error exits 1 with nothing on stdout.
+function runDispatchClasses(args) {
+  if (args.length > 0) return fail(2, 'invalid args', 'dispatch-classes takes no arguments');
+  let classes;
+  try {
+    classes = projectClasses();
+  } catch (e) {
+    return fail(1, 'dispatch overlay', String((e && e.message) || e));
+  }
+  emit(JSON.stringify(classes));
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------------------------------
 // Subcommand table. snapshot is built here; run-exec-lib.mjs supplies: next, prompt, stage-result, scan-declarations,
 // verify, notes-audit, dispatch-meta, provenance, session-meters, review-prompt, reseat, run-ops,
 // follow-ups, report, review-args, post-run-steps. lib/run-step.mjs supplies: step.
@@ -859,6 +877,7 @@ const SUBCOMMANDS = {
   snapshot: runSnapshot,
   'retro-metrics': runRetroMetrics,
   'bug-report': runBugReportCmd,
+  'dispatch-classes': runDispatchClasses,
   next: (args) => exec.EXEC_COMMANDS.next(args, EXEC_IO),
   prompt: (args) => exec.EXEC_COMMANDS.prompt(args, EXEC_IO),
   'stage-result': (args) => exec.EXEC_COMMANDS['stage-result'](args, EXEC_IO),

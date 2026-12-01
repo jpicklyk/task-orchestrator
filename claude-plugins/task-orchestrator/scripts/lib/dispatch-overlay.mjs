@@ -70,14 +70,23 @@ export function loadProjectOverlay({ cwd, env } = {}) {
 }
 
 /**
- * The { model, effort } of a dispatch class with the project overlay applied. `overlay` undefined
- * locates it (loadProjectOverlay({ cwd, env })), null means no overlay, an object is that overlay document.
- * An unknown class name throws the forClass message.
+ * The full classes map of the plugin's dispatch-policy.json with the project overlay applied: canonical
+ * keys, `use` kept, a fresh object each call. `overlay` undefined locates it (loadProjectOverlay({ cwd, env })),
+ * null means no overlay, an object is that overlay document. Throws on an overlay entry mergeClassOverlay rejects.
+ */
+export function projectClasses({ overlay, cwd, env } = {}) {
+  const doc = overlay === undefined ? loadProjectOverlay({ cwd, env }) : overlay;
+  const policy = loadPolicy();
+  if (!doc || !doc.classes) return JSON.parse(JSON.stringify(policy.classes));
+  return mergeClassOverlay(policy, doc.classes, doc.file || 'overlay');
+}
+
+/**
+ * The { model, effort } of a dispatch class with the project overlay applied (see projectClasses for
+ * `overlay`). An unknown class name throws the forClass message.
  */
 export function projectForClass(name, { overlay, cwd, env } = {}) {
-  const doc = overlay === undefined ? loadProjectOverlay({ cwd, env }) : overlay;
-  if (!doc || !doc.classes) return forClass(name);
-  const merged = mergeClassOverlay(loadPolicy(), doc.classes, doc.file || 'overlay');
+  const merged = projectClasses({ overlay, cwd, env });
   const canon = canonicalClassName(name);
   if (!has(merged, canon)) return forClass(name);
   const { model, effort } = merged[canon];

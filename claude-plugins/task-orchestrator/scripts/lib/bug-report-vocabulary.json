@@ -387,6 +387,7 @@
         "snapshot",
         "retro-metrics",
         "bug-report",
+        "dispatch-classes",
         "next",
         "prompt",
         "stage-result",

@@ -66,7 +66,7 @@ The plugin's `dispatch-policy.json` holds the defaults: edit it, then run
 changes a class's model or effort in its dispatch overlay, `.taskorchestrator/dispatch-policy.json`
 ([config-format.md](../manage-schemas/references/config-format.md#dispatch-overlay)); the generated table above
 always shows the plugin defaults. Scripts resolve a class through `projectForClass` in
-`scripts/lib/dispatch-overlay.mjs`; `scripts/lib/dispatch-policy.mjs` holds the plugin data
+`scripts/lib/dispatch-overlay.mjs`, and `run-planner.mjs dispatch-classes` prints the classes in force (overlay applied); `scripts/lib/dispatch-policy.mjs` holds the plugin data
 (`forClass`, `escalate`).
 
 ## Sources

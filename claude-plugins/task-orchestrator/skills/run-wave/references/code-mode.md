@@ -1120,7 +1120,7 @@ An element error is per element (`code` in `advanced`): `run_paused` stops the s
 
 ## R9: post-run Step 5 generic review dispatch
 
-For the generic review (`meta.review.mode` not `handoff`). A `handoff` mode returns `{handoff}` and dispatches nothing: the hand-off to the project's review step stays prose. Any `docs sweep unowned` hit in `verify.json` must have an owner first (a sibling item's amendment or a follow-up item, `post-run.md` Step 5): while `UNOWNED_ROUTED` is false the script returns `{needs: 'route-unowned'}` and dispatches nothing. Otherwise it records phase `review`, then for each item R8 advanced with `start` it assigns the reviewer seat, writes the token file, renders `review-prompt` with `--result` (raw text) and dispatches the reviewer with the `review` class model and effort of `dispatch-policy.json`, read at run time, and the schema's `dispatch.review.agent` (else `general-purpose`). A `run_at_capacity` answer holds that reviewer back (`waiting`): wait for a reviewer to end its seat, then run R9 again for the rest. The shorts it dispatched are saved in `reviewers.json` (`already` returns their count), and a rerun skips them: it never re-assigns a reviewer that was dispatched, since an assign supersedes the running reviewer's token. Never pass `isolation`.
+For the generic review (`meta.review.mode` not `handoff`). A `handoff` mode returns `{handoff}` and dispatches nothing: the hand-off to the project's review step stays prose. Any `docs sweep unowned` hit in `verify.json` must have an owner first (a sibling item's amendment or a follow-up item, `post-run.md` Step 5): while `UNOWNED_ROUTED` is false the script returns `{needs: 'route-unowned'}` and dispatches nothing. Otherwise it reads the classes (a failed `dispatch-classes`, such as a malformed overlay, returns `{failed: 'dispatch-classes'}` before anything is recorded, assigned or dispatched), records phase `review`, then for each item R8 advanced with `start` it assigns the reviewer seat, writes the token file, renders `review-prompt` with `--result` (raw text) and dispatches the reviewer with the `review` class model and effort that `dispatch-classes` prints (`dispatch-policy.json` with the project dispatch overlay applied), read at run time, and the schema's `dispatch.review.agent` (else `general-purpose`). A `run_at_capacity` answer holds that reviewer back (`waiting`): wait for a reviewer to end its seat, then run R9 again for the rest. The shorts it dispatched are saved in `reviewers.json` (`already` returns their count), and a rerun skips them: it never re-assigns a reviewer that was dispatched, since an assign supersedes the running reviewer's token. Never pass `isolation`.
 
 ```js
 async function r9() {
@@ -1133,15 +1133,16 @@ async function r9() {
   const vf = file(RUN_DIR + '/verify.json');
   const unowned = (await vf.exists()) ? ((await readJson(RUN_DIR + '/verify.json')).warnings || []).filter((w) => /docs sweep unowned/.test(w)) : [];
   if (unowned.length && !UNOWNED_ROUTED) return { needs: 'route-unowned', unowned };
+  const dc = await helper('dispatch-classes', '');
+  if (dc.ref) return dc.ref;
+  if (dc.code !== 0 || !dc.json || !dc.json.review) return { failed: 'dispatch-classes', err: dc.err };
+  const cls = dc.json.review;
   const ph = await setPhase(plan, 'review');
   if (!ph.ok) return await stop(ph.r);
   // reviewers.json lists the shorts a run of this script already assigned and dispatched: a rerun skips them, so a running reviewer's token is never superseded
   const rf = file(RUN_DIR + '/reviewers.json');
   const already = (await rf.exists()) ? await readJson(RUN_DIR + '/reviewers.json') : [];
   const sent = (await readJson(RUN_DIR + '/advanced-items.json')).filter((x) => x.ok && x.trigger === 'start' && !already.includes(x.short));
-  const policyFile = HELPER.replace(/scripts[\\/]run-planner\.mjs$/, 'dispatch-policy.json');
-  const policy = JSON.parse(await file(policyFile).text());
-  const cls = policy.classes.review;
   const dispatched = [];
   const waiting = [];
   for (const x of sent) {

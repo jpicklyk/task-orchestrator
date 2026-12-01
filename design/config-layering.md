@@ -8,7 +8,7 @@ How configuration reaches Task Orchestrator: the server config (global floor) an
 - **One precedence rule.** A specific declaration beats a generic one, and the root beats the server at the same level. The per-facet table is in [config-format.md, "How the layers combine"](../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#how-the-layers-combine); this document does not copy it.
 - **A trait is replaced whole.** When a root's `traits:` map names a trait, every dimension of it (notes, seats, resources, dispatch, `builds`) comes from the root's entry, and a dimension it omits is empty. So a project that overrides a server-config trait to add one line must restate the rest. This is what lets the server config ship mechanism traits safely: a project replaces one by name and never merges into it.
 - **The server stores what it does not act on.** `skill`, `skill_mode`, seat `rules` and `skills`, `extensions`, seat `writes` and the orchestrator binding (and, in the target, note `purpose`) are parsed, validated and served, never enforced by the server. The plugin is their reader.
-- **Client files never reach the server.** `run-profile.json`, `tier-policy.json` and the target dispatch overlay hold local paths and client choices; the plugin reads them from the checkout.
+- **Client files never reach the server.** `run-profile.json`, `tier-policy.json` and the project dispatch overlay hold local paths and client choices; the plugin reads them from the checkout.
 
 ## The two server-side layers
 
@@ -121,11 +121,9 @@ flowchart LR
   Overlay -->|classes and tiers over dispatch-policy.json| Readers
   RunProf -->|read from the checkout, never delivered| Readers
   KClient -.->|no delivery path, held| Store
-  classDef target stroke-dasharray: 5 5
-  class Overlay target
 ```
 
-The diagram shows the target. The server config's mechanism traits, the `purpose` field and the dispatch overlay (dashed) are not built yet; the remaining nodes and edges are today's.
+The diagram shows the target. The server config's mechanism traits and the `purpose` field are not built yet; the remaining nodes and edges are today's.
 
 ## Who owns the contract
 

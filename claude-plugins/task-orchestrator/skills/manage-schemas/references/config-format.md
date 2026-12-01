@@ -339,7 +339,7 @@ this plugin.
 - **`tiers`**: the shape of the plugin's `tiers` (`thresholds`, `rows`, `forceUp`, `forceDown`); thresholds and rows merge per field, a force list replaces the plugin's list.
 - **Alias key**: `coordinator` is accepted for one release as the old name of the `orchestrator` class; a file with both keys is an error.
 - **Precedence** for an item's seat: the trait's `dispatch.<phase>.seats.<seat>`, then the trait's `dispatch.<phase>`, then the overlay class, then the plugin class.
-- **Readers**: run-wave plans and reseats, ralph, the retrospective dispatch, the director's launch profiles (`projectForClass` in `scripts/lib/dispatch-overlay.mjs`) and `scripts/tier-policy.mjs` (`tiers`). A malformed overlay fails them at start, except the retrospective dispatch, which falls back to the plugin class.
+- **Readers**: run-wave plans and reseats, ralph, the retrospective dispatch, the director's launch profiles (`projectForClass` in `scripts/lib/dispatch-overlay.mjs`), run-audit's `dispatchClasses` and the Code Mode reviewer (both through `run-planner.mjs dispatch-classes`) and `scripts/tier-policy.mjs` (`tiers`). A malformed overlay fails them at start, except the retrospective dispatch, which falls back to the plugin class.
 - **`tier-policy.json`**: the earlier file for `tiers` alone is read as a deprecated alias, with a warning, only when the overlay has no `tiers`; when it has them, `tier-policy.json` is ignored.
 
 ## Seats (Trait & Schema Dimension)

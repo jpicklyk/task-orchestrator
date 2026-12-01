@@ -11,7 +11,7 @@ import {
   loadPolicy, forClass, classNames, CLASS_ALIASES, canonicalClassName, mergeClassOverlay,
   tierPolicy, mergeTierOverride, renderTierBlock,
 } from '../lib/dispatch-policy.mjs';
-import { loadProjectOverlay, projectForClass } from '../lib/dispatch-overlay.mjs';
+import { loadProjectOverlay, projectForClass, projectClasses } from '../lib/dispatch-overlay.mjs';
 import { userConfigPath } from '../../hooks/config-locator.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -497,6 +497,69 @@ describe('S14 callers read the overlay (child process, cwd = project)', () => {
     assert.equal(out.iteration.model, forClass('implementation').model);
     assert.equal(out.review.effort, forClass('review').effort);
     assert.equal(out.review.model, forClass('review').model);
+  });
+});
+
+describe('S16 projectClasses', () => {
+  test('null overlay: a deep copy of the plugin classes', () => {
+    const got = projectClasses({ overlay: null });
+    assert.deepEqual(got, loadPolicy().classes);
+    got.review.model = 'mutated';
+    assert.notEqual(loadPolicy().classes.review.model, 'mutated');
+  });
+
+  test('a review model overlay changes only that field', () => {
+    const got = projectClasses({ overlay: { file: 'x.json', classes: { review: { model: 'sonnet' } } } });
+    const base = loadPolicy().classes;
+    assert.equal(got.review.model, 'sonnet');
+    assert.equal(got.review.effort, base.review.effort);
+    assert.equal(got.review.use, base.review.use);
+    for (const k of Object.keys(base)) if (k !== 'review') assert.deepEqual(got[k], base[k]);
+  });
+
+  test('the coordinator alias lands on orchestrator and no coordinator key appears', () => {
+    const got = projectClasses({ overlay: { classes: { coordinator: { effort: 'high' } } } });
+    assert.equal(got.orchestrator.effort, 'high');
+    assert.ok(!('coordinator' in got));
+  });
+});
+
+describe('S17 run-planner dispatch-classes CLI', () => {
+  const PLANNER = join(PLUGIN, 'scripts', 'run-planner.mjs');
+  const dc = (p, args = []) => {
+    const r = spawnSync(process.execPath, [PLANNER, 'dispatch-classes', ...args], { cwd: p.project, env: p.env, encoding: 'utf8' });
+    return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+  };
+
+  test('overlay applied: review.model sonnet, everything else the plugin value', () => {
+    const p = makeProject({ overlay: { classes: { review: { model: 'sonnet' } } } });
+    const r = dc(p);
+    assert.equal(r.status, 0, r.stderr);
+    const got = JSON.parse(r.stdout);
+    const base = loadPolicy().classes;
+    assert.equal(got.review.model, 'sonnet');
+    assert.equal(got.review.effort, base.review.effort);
+    assert.equal(got.review.use, base.review.use);
+    for (const k of Object.keys(base)) if (k !== 'review') assert.deepEqual(got[k], base[k]);
+  });
+
+  test('no overlay: deep-equal to the plugin classes', () => {
+    const r = dc(makeProject());
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), loadPolicy().classes);
+  });
+
+  test('a malformed overlay exits non-zero, names the file, prints nothing on stdout', () => {
+    const r = dc(makeProject({ overlay: '{' }));
+    assert.notEqual(r.status, 0);
+    assert.equal(r.stdout, '');
+    assert.match(r.stderr, /dispatch-policy[.]json/);
+  });
+
+  test('an extra argument exits 2', () => {
+    const r = dc(makeProject(), ['extra']);
+    assert.equal(r.status, 2);
+    assert.equal(r.stdout, '');
   });
 });
 

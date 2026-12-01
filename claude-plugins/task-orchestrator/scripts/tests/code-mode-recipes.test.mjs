@@ -53,8 +53,8 @@ function fileHandle(p) {
     exists: async () => existsSync(p),
   };
 }
-function shell(command, { cwd, home }) {
-  const r = spawnSync(command, { shell: true, encoding: 'utf8', cwd, env: { ...process.env, HOME: home, USERPROFILE: home, TASK_ORCHESTRATOR_API_URL: '' } });
+function shell(command, { cwd, home, env: extraEnv }) {
+  const r = spawnSync(command, { shell: true, encoding: 'utf8', cwd, env: { ...process.env, HOME: home, USERPROFILE: home, TASK_ORCHESTRATOR_API_URL: '', ...extraEnv } });
   const out = { stdout: (r.stderr || '') + (r.stdout || ''), stderr: '', exitCode: r.status };
   let nothrow = false;
   const settle = async () => {
@@ -1383,6 +1383,44 @@ test('S20 (AC9): a rerun after run_at_capacity skips the reviewer already dispat
   assert.deepEqual(second.dispatched.map((d) => d.item), [base.items[1].short], JSON.stringify(second));
   assert.deepEqual(assigned, [base.items[0].short, base.items[1].short, base.items[1].short], 'the first reviewer was assigned again on the rerun');
   assert.deepEqual(agents, ['reviewer:' + base.items[0].short, 'reviewer:' + base.items[1].short]);
+});
+
+// S20b: R9 takes the review class through the project dispatch overlay. Only the dispatch-classes command runs
+// in a temp project (cwd and a ceiling at its root, so the locator finds nothing above it); every other helper call runs as before.
+function overlayProject(overlay) {
+  const root = fwd(mkdtempSync(join(tmpdir(), 'cm-overlay-')));
+  const project = root + '/proj';
+  const home = root + '/home';
+  mkdirSync(home, { recursive: true });
+  mkdirSync(project + '/.taskorchestrator', { recursive: true });
+  writeFileSync(project + '/.taskorchestrator/config.yaml', 'project:\n  rootId: 0f4099f8-9861-45a7-ad58-e29aad2651fd\n');
+  writeFileSync(project + '/.taskorchestrator/dispatch-policy.json', overlay);
+  const env = { TASK_ORCHESTRATOR_HOME: home, TASK_ORCHESTRATOR_CEILING: root, AGENT_CONFIG_DIR: '' };
+  return (scratch) => (command) => (command.includes(' dispatch-classes') ? shell(command, { cwd: project, home, env }) : shell(command, { cwd: undefined, home: scratch }));
+}
+
+test('S20b (AC4): R9 takes the review class through the project overlay', async () => {
+  const shellFor = overlayProject(JSON.stringify({ classes: { review: { model: 'sonnet' } } }));
+  const s = r9Setup();
+  const agents = [];
+  const out = await run(9, { runDir: s.runDir, scratch: s.scratch, tools: s.tools, shellFn: shellFor(s.scratch), agent: async (a) => { agents.push(a); return { agentId: 'rv-1' }; } });
+  assert.equal(out.dispatched.length, 1, JSON.stringify(out));
+  const plugin = JSON.parse(readFileSync(join(PLUGIN_ROOT, 'dispatch-policy.json'), 'utf8')).classes.review;
+  assert.equal(agents[0].model, 'sonnet');
+  assert.equal(agents[0].effort, plugin.effort);
+});
+
+test('S20b (AC4): R9 with a malformed overlay returns failed dispatch-classes and records, assigns and dispatches nothing', async () => {
+  const shellFor = overlayProject('{');
+  const s = r9Setup();
+  const before = JSON.parse(readFileSync(s.runDir + '/state.json', 'utf8')).phase;
+  const agents = [];
+  const out = await run(9, { runDir: s.runDir, scratch: s.scratch, tools: s.tools, shellFn: shellFor(s.scratch), agent: async (a) => { agents.push(a); return {}; } });
+  assert.equal(out.failed, 'dispatch-classes', JSON.stringify(out));
+  assert.match(out.err, /dispatch-policy[.]json/);
+  assert.equal(agents.length, 0);
+  assert.equal(s.calls.length, 0, 'a runs_write call was made');
+  assert.equal(JSON.parse(readFileSync(s.runDir + '/state.json', 'utf8')).phase, before);
 });
 
 // S21 (AC10): R7 writes the provenance lines.
