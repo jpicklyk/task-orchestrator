@@ -117,11 +117,14 @@ test('S14: commit-discipline names both keys and holds no git command', () => {
   assert.equal(PC.includes('git '), true, 'fixture: the git forms live in protocol.commit')
 })
 
-test('S15: the manifest holds one normalized sha256 for each new key and the three shipped hashes plus one for commit-discipline', () => {
+test('S15: the manifest ends the append-only history of each new key at its current normalized sha256 and holds the three shipped hashes plus one for commit-discipline', () => {
   const hashOf = (key) => sha(normalizeForFingerprint(readFileSync(join(BUNDLED, `${key}.md`))))
   for (const key of ['protocol.commit', 'commit-message']) {
     assert.ok(Array.isArray(MANIFEST[key]), `${key} is in the manifest`)
-    assert.deepEqual(MANIFEST[key], [hashOf(key)], key)
+    const hashes = MANIFEST[key]
+    assert.ok(hashes.length >= 1, key)
+    assert.equal(new Set(hashes).size, hashes.length, `${key} history is append-only, no repeated hash`)
+    assert.equal(hashes[hashes.length - 1], hashOf(key), key)
   }
   const history = MANIFEST['commit-discipline']
   assert.equal(history.length, 4)
@@ -134,5 +137,5 @@ test('S15: the manifest holds one normalized sha256 for each new key and the thr
   assert.notEqual(history[3], history[2], 'the pointer text is a new hash')
   // CRLF probe: the stored bytes with CRLF endings hash the same after normalization
   const crlf = Buffer.from(textOf('protocol.commit').split(NL).join(CR + NL))
-  assert.equal(sha(normalizeForFingerprint(crlf)), MANIFEST['protocol.commit'][0])
+  assert.equal(sha(normalizeForFingerprint(crlf)), MANIFEST['protocol.commit'].at(-1))
 })

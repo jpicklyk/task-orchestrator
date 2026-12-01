@@ -245,16 +245,18 @@ test('S11: protocol.commit not served: the item is planned, each writing stage r
   assert.equal(derive([]).degradations.map(String).filter((d) => d.includes(PC)).length, 2)
 })
 
-test('S12: a schema that is not found gives the implicit implementer protocol.commit only (no defaults) when it is served, nothing when it is not', () => {
+test('S12: a schema that is not found gives the implicit implementer protocol.commit plus the served implementer defaults, nothing when protocol.commit is not served', () => {
   const found = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: served(PC, CM, 'closure-notes'), noteOwners: [] })
   const impl = found.stages.find((s) => s.seat === 'implementer')
   assert.ok(impl, 'an implementer stage exists')
-  assert.deepEqual(impl.rules, [PC])
+  assert.deepEqual(impl.rules, [PC, 'closure-notes', CM])
   const p = prompts(found, 'implementer')
-  assert.deepEqual(keysOf(p.workflow), ['protocol.entry-seat', PC])
-  assert.deepEqual(keysOf(p.exec), ['protocol.entry-seat', PC])
+  assert.deepEqual(keysOf(p.workflow), ['protocol.entry-seat', PC, 'closure-notes', CM])
+  assert.deepEqual(keysOf(p.exec), ['protocol.entry-seat', PC, 'closure-notes', CM])
   const unserved = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: served(CM, 'closure-notes'), noteOwners: [] })
-  assert.deepEqual(unserved.stages.find((s) => s.seat === 'implementer').rules ?? [], [])
+  assert.deepEqual(unserved.stages.find((s) => s.seat === 'implementer').rules, ['closure-notes', CM])
+  const none = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: [], noteOwners: [] })
+  assert.deepEqual(none.stages.find((s) => s.seat === 'implementer').rules ?? [], [])
   assert.ok(unserved.degradations.map(String).includes(`seat rule ${PC} not served (implementer)`), JSON.stringify(unserved.degradations))
 })
 
