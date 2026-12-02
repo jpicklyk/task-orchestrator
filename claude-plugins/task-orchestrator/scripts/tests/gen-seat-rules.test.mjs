@@ -83,7 +83,7 @@ test('S13: --check exits 1 when the table changes and the regions are not regene
   const root = scratchRoot()
   try {
     const table = JSON.parse(readFileSync(join(root, TABLE_FILE), 'utf8'))
-    table.roles.planner.defaults = [...table.roles.planner.defaults, 'extra-default']
+    table.inserted['declarations-extractor'].rules = [...table.inserted['declarations-extractor'].rules, 'extra-default']
     writeFileSync(join(root, TABLE_FILE), JSON.stringify(table, null, 2) + '\n')
     const stale = run(['--check', '--plugin-root', root])
     assert.equal(stale.status, 1, out(stale))

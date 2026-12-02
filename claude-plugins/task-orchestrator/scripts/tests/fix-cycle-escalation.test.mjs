@@ -130,14 +130,13 @@ test('AC1: a planner base is not escalated by a review cause (only implementer a
   assert.equal(out.ceilingReached, false)
 })
 
-test('AC1: an effort above the ceiling is never lowered; the base effort falls back to the policy class', () => {
+test('AC1: an effort above the ceiling is never lowered; a base stage without an effort is refused, never given a class (0024)', () => {
   const max = call(makeDoc({ implEffort: 'max' }), 'implementer-a1', { cause: 'review' })
   assert.equal(max.effort, 'max')
   assert.equal(max.ceilingReached, true)
   const doc = makeDoc()
   delete doc.args.items[0].stages.find((s) => s.seat === 'implementer').dispatch.effort
-  const fallback = call(doc, 'implementer-a1', { cause: 'review' })
-  assert.equal(fallback.effort, 'high', 'implementation class medium, one level up')
+  assert.throws(() => call(doc, 'implementer-a1', { cause: 'review' }), /base seat implementer has no dispatch effort/)
 })
 
 test('AC1: the stop-and-report line is added only when an escalated cycle runs at the escalation ceiling', () => {
@@ -459,10 +458,10 @@ function seatSchema(notes) {
     status: 'ok', type: 'scratch-x', configFingerprint: 'fp1', configSource: 'per-root',
     notes,
     seats: [
-      { name: 'planner', phase: 'queue' },
-      { name: 'implementer', phase: 'work', enters: true },
-      { name: 'orchestrator', phase: 'work', after: ['implementer'] },
-      { name: 'test-author', phase: 'work', after: ['implementer'], readsExclude: ['implementation-notes', 'session-tracking'] },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+      { name: 'orchestrator', phase: 'work', model: 'sonnet', effort: 'medium', after: ['implementer'] },
+      { name: 'test-author', phase: 'work', model: 'sonnet', effort: 'medium', after: ['implementer'], readsExclude: ['implementation-notes', 'session-tracking'] },
     ],
     dispatch: { work: { agent: 'task-orchestrator:implementer' } },
     dispatchBySeat: { work: { 'test-author': { agent: null, model: 'sonnet' } } },
@@ -475,7 +474,7 @@ const FULL_NOTES = [
   { key: 'test-plan', role: 'queue', required: true, seat: 'planner', skill: 'test-author', maxLength: 3500 },
   { key: 'implementation-notes', role: 'work', required: true, seat: 'implementer', maxLength: 3000 },
   { key: 'session-tracking', role: 'work', required: true, seat: 'orchestrator', maxLength: 2000 },
-  { key: 'test-manifest', role: 'work', required: true, seat: 'test-author', skill: 'test-author', maxLength: 3000 },
+  { key: 'test-manifest', role: 'work', required: true, seat: 'test-author', skill: 'test-author', maxLength: 3000, independentOf: ['implementer'] },
 ]
 
 const stageOf = (result, seat) => result.stages.find((s) => s.seat === seat)
@@ -504,12 +503,16 @@ test('S14: only an integer maxLength of 1 or more becomes a limit', () => {
   assert.equal('noteLimits' in stageOf(none, 'implementer'), false, 'empty limits are not emitted')
 })
 
-test('S15: seat-less planner and implementer stages carry limits; a schema-free item and unlimited notes carry none', () => {
+test('S15: planner and implementer stages carry limits; a schema-free item and unlimited notes carry none', () => {
   const schema = {
     status: 'ok', type: 'scratch-x', configFingerprint: 'fp1', configSource: 'per-root',
+    seats: [
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+      { name: 'implementer', phase: 'work', enters: true, model: 'sonnet', effort: 'medium' },
+    ],
     notes: [
-      { key: 'specification', role: 'queue', required: true, maxLength: 5000 },
-      { key: 'session-tracking', role: 'work', required: true, maxLength: 2000 },
+      { key: 'specification', role: 'queue', required: true, seat: 'planner', maxLength: 5000 },
+      { key: 'session-tracking', role: 'work', required: true, seat: 'implementer', maxLength: 2000 },
     ],
   }
   const result = deriveStages(candidate(), schema, CTX)

@@ -41,9 +41,14 @@ function candidate(id, parentId = PARENT) {
 function schema() {
   return {
     status: 'ok', type: 'scratch-a', configFingerprint: 'fp1', configSource: 'per-root',
+    // 0024: a type planned into a run declares its seats, with their dispatch.
+    seats: [
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+      { name: 'implementer', phase: 'work', enters: true, model: 'sonnet', effort: 'medium' }
+    ],
     notes: [
-      { key: 'specification', role: 'queue', required: true, seat: null },
-      { key: 'session-tracking', role: 'work', required: true, seat: null }
+      { key: 'specification', role: 'queue', required: true, seat: 'planner' },
+      { key: 'session-tracking', role: 'work', required: true, seat: 'implementer' }
     ]
   };
 }
@@ -55,7 +60,7 @@ function snapshot(over = {}) {
     rootId: '00000000-0000-4000-8000-000000000000',
     ancestorId: null,
     capturedAt: NOW,
-    features: ['seats', 'dispatchBySeat', 'independent_of', 'rules'],
+    features: ['seats', 'dispatchBySeat', 'seatDispatch', 'independent_of', 'rules'],
     rulesServed: [{ key: 'commit-discipline', rulesVersion: '1' }],
     candidates: ids.map((id) => candidate(id)),
     blocked: [],

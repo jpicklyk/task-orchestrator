@@ -26,12 +26,10 @@
 // known (`phaseOwnerSeat()`, or `'test-author'` via `isTestAuthorAgentType`), the view's current-phase
 // `seats` array names that seat (exact match) and its bucket is absent or an array, the hook blocks only
 // on `missingBySeat[seat]` (an absent bucket is empty). The `unowned` bucket and other seats' buckets
-// never block, and the server's ownership wins over TEST_AUTHOR_OWNED_KEYS: a schema that gives
-// `test-manifest` to the implementer blocks the implementer on it. Otherwise the fallback applies:
-// keys in TEST_AUTHOR_OWNED_KEYS (e.g. `test-manifest`) are dropped from the flat `missing` list
-// unless the stopping agent is itself a test-author seat. The DTO's `skillPointer`/`guidanceKey`
-// describe only the FIRST raw missing key, so the block reason surfaces them only when that first
-// raw key is also the first key left after the bucket or fallback filter.
+// never block: the server's note owner decides which notes are this seat's (decision 0024). Otherwise
+// the flat `missing` list applies whole. The DTO's `skillPointer`/`guidanceKey` describe only the
+// FIRST raw missing key, so the block reason surfaces them only when that first raw key is also the
+// first key left after the bucket filter.
 //
 // Known limitation (non-goal, not addressed here): the guard only engages for subagents that
 // either send `start` or, as a phase-owner seat, make an item-mode context read of an item
@@ -77,7 +75,6 @@ import { isHeadlessIteration, phaseOwnerSeat, isTestAuthorAgentType } from './ex
 const MAX_BLOCKS_PER_AGENT = 2;
 const GATE_TIMEOUT_MS = 2000;
 const BLOCKING_ROLES = new Set(['work', 'review']);
-export const TEST_AUTHOR_OWNED_KEYS = new Set(['test-manifest']);
 
 function emitEmpty() {
   writeEmpty();
@@ -227,11 +224,7 @@ async function main() {
         stopSeat !== null &&
         Array.isArray(gate.seats) && gate.seats.some((s) => s && s.name === stopSeat) &&
         (buckets[stopSeat] === undefined || Array.isArray(buckets[stopSeat]));
-      const missing = bucketMode
-        ? (buckets[stopSeat] ?? []).map(missingKey).filter(Boolean)
-        : isTestAuthor
-          ? normalizedMissing
-          : normalizedMissing.filter((key) => !TEST_AUTHOR_OWNED_KEYS.has(key));
+      const missing = bucketMode ? (buckets[stopSeat] ?? []).map(missingKey).filter(Boolean) : normalizedMissing;
 
       // A2: only a REJECT-mode block can ever contribute a violation-based blocker. `canAdvance`
       // alone is not the signal — it is also false whenever the gate's raw `missing` list is
@@ -250,7 +243,7 @@ async function main() {
 
       if (missing.length === 0 && violationBlockers.length === 0) continue;
       // The DTO's skillPointer/guidanceKey describe only the FIRST raw missing key; only surface
-      // them when that key survived the test-author filter above, and only when there IS a missing
+      // them when that key survived the bucket filter above, and only when there IS a missing
       // note (a violations-only block has no note-fill hint to attach).
       const hintValid = missing.length > 0 && missing[0] === normalizedMissing[0];
       blockers.push({ gate, missing, hintValid, violationBlockers });

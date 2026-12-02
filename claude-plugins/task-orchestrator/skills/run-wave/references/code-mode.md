@@ -442,7 +442,7 @@ async function r1() {
   }
 
   // F2: the server features, F3: the protocol rules served for this root
-  const missingFeatures = ['seats', 'dispatchBySeat', 'rules'].filter((f) => !(snapshot.features || []).includes(f));
+  const missingFeatures = ['seats', 'dispatchBySeat', 'rules', 'seatDispatch'].filter((f) => !(snapshot.features || []).includes(f));
   if (missingFeatures.length) return { stopped: true, check: 'F2', missing: missingFeatures };
   const served = (snapshot.rulesServed || []).map((r) => r.key);
   const missingRules = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent'].filter((k) => !served.includes(k));

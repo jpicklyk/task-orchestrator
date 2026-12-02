@@ -139,7 +139,7 @@ const EXPECTED_OUTPUT_SCHEMA_REQUIRED = {
     'preExistingFailures', 'publicSurface', 'deviations',
   ],
   'declarations-v1': ['declarations', 'harnessPointers', 'gaps'],
-  'test-author-v1': [
+  'independent-author-v1': [
     'returnLine', 'testFiles', 'scenariosCovered', 'verify', 'redAuthorTests',
     'manifestScenarios', 'missingDeclaration', 'breachDisclosure',
   ],
@@ -258,14 +258,14 @@ test('T-args: each run-level §3.4 guard fires with its declared reason — miss
   assert.equal(noDispatchBySeat.ok, false)
   assert.equal(noDispatchBySeat.reason, 'server lacks dispatchBySeat; front door must use its fallback')
 
-  const noRules = core.normalizeArgs(planFixture({ items: [okItem], capabilities: { features: ['seats', 'dispatchBySeat'], phase0Hooks: true } }))
+  const noRules = core.normalizeArgs(planFixture({ items: [okItem], capabilities: { features: ['seats', 'dispatchBySeat', 'seatDispatch'], phase0Hooks: true } }))
   assert.equal(noRules.ok, false)
   assert.equal(noRules.reason, 'server lacks rules; front door must use its fallback')
 
   const noPhase0Hooks = core.normalizeArgs(planFixture({
     items: [okItem],
     entryMode: 'seat',
-    capabilities: { features: ['seats', 'dispatchBySeat', 'independent_of', 'rules'], phase0Hooks: false },
+    capabilities: { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'independent_of', 'rules'], phase0Hooks: false },
   }))
   assert.equal(noPhase0Hooks.ok, false)
   assert.equal(noPhase0Hooks.reason, 'seat entry requires phase0Hooks')
@@ -1069,7 +1069,7 @@ test('S9: a non-planner (implementer) seat prompt does not carry the planner-onl
   )
 })
 
-// ---- S10-lock (D5): implementer stage on an item with no test-author-v1 stage also locks the ----
+// ---- S10-lock (D5): implementer stage on an item with no independent-author-v1 stage also locks the ----
 // ---- planner's testFiles/existingTestEdits paths; unchanged when a test-author stage exists   ----
 
 test('S10-lock: an implementer stage on an item with NO test-author stage also locks the planner testFiles/existingTestEdits[].file paths (D5)', () => {
@@ -1126,7 +1126,7 @@ function testAuthorEnvelopeWith(field, value) {
 
 test('S11: mapStageResult treats "none", "none - <note>", "None.", and "" as the none sentinel for BOTH missingDeclaration and breachDisclosure (D6)', () => {
   const core = loadCore(SCRIPT_PATH)
-  const testAuthorStage = { seat: 'test-author', phase: 'work', writes: true, output: 'test-author-v1', notes: [], dispatch: {}, readsExclude: [] }
+  const testAuthorStage = { seat: 'test-author', phase: 'work', writes: true, output: 'independent-author-v1', notes: [], dispatch: {}, readsExclude: [] }
   const noneValues = ['none', 'none - pre-fix tree extracted via git archive', 'None.', '']
 
   for (const field of ['missingDeclaration', 'breachDisclosure']) {
@@ -1143,7 +1143,7 @@ test('S11: mapStageResult treats "none", "none - <note>", "None.", and "" as the
 
 test('S11: mapStageResult stops a test-author stage for a genuinely non-none missingDeclaration/breachDisclosure value ("nonexistent file opened" is not a false "none" match) (D6)', () => {
   const core = loadCore(SCRIPT_PATH)
-  const testAuthorStage = { seat: 'test-author', phase: 'work', writes: true, output: 'test-author-v1', notes: [], dispatch: {}, readsExclude: [] }
+  const testAuthorStage = { seat: 'test-author', phase: 'work', writes: true, output: 'independent-author-v1', notes: [], dispatch: {}, readsExclude: [] }
   const nonNoneValues = ['nonexistent file opened', 'read src/x.mjs']
 
   for (const field of ['missingDeclaration', 'breachDisclosure']) {

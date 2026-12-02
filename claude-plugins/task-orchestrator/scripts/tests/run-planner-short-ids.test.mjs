@@ -25,7 +25,7 @@ function baseSnapshot(overrides = {}) {
         rootId: "00000000-0000-4000-8000-000000000000",
         ancestorId: null,
         capturedAt: NOW,
-        features: ["seats", "dispatchBySeat", "independent_of", "rules"],
+        features: ["seats", "dispatchBySeat", "seatDispatch", "independent_of", "rules"],
         rulesServed: [{ key: "commit-discipline", rulesVersion: "1" }],
         candidates: [],
         blocked: [],
@@ -59,9 +59,14 @@ function plainSchema(fingerprint = "fp1") {
         type: "scratch-a",
         configFingerprint: fingerprint,
         configSource: "per-root",
+        // 0024: a type planned into a run declares its seats, with their dispatch.
+        seats: [
+            { name: "planner", phase: "queue", model: "opus", effort: "high" },
+            { name: "implementer", phase: "work", enters: true, model: "sonnet", effort: "medium" },
+        ],
         notes: [
-            { key: "specification", role: "queue", required: true, seat: null },
-            { key: "session-tracking", role: "work", required: true, seat: null },
+            { key: "specification", role: "queue", required: true, seat: "planner" },
+            { key: "session-tracking", role: "work", required: true, seat: "implementer" },
         ],
     };
 }
@@ -84,13 +89,13 @@ function bugFixLikeSchema(fingerprint = "fp-bug") {
             { key: "test-plan", role: "queue", required: true, seat: "planner", skill: "test-author" },
             { key: "implementation-notes", role: "work", required: true, seat: "implementer" },
             { key: "session-tracking", role: "work", required: true, seat: "orchestrator" },
-            { key: "test-manifest", role: "work", required: true, seat: "test-author", skill: "test-author" },
+            { key: "test-manifest", role: "work", required: true, seat: "test-author", skill: "test-author", independentOf: ['implementer'] },
         ],
         seats: [
-            { name: "planner", phase: "queue" },
-            { name: "implementer", phase: "work", enters: true },
-            { name: "orchestrator", phase: "work" },
-            { name: "test-author", phase: "work", after: ["implementer"], readsExclude: ["implementation-notes", "session-tracking"] },
+            { name: "planner", phase: "queue", model: 'opus', effort: 'high' },
+            { name: "implementer", phase: "work", model: 'sonnet', effort: 'medium', enters: true },
+            { name: "orchestrator", phase: "work", model: 'sonnet', effort: 'medium' },
+            { name: "test-author", phase: "work", model: 'sonnet', effort: 'medium', after: ["implementer"], readsExclude: ["implementation-notes", "session-tracking"] },
         ],
         dispatch: { work: { agent: "task-orchestrator:implementer" } },
         dispatchBySeat: { work: { "test-author": { agent: null, model: "sonnet" } } },

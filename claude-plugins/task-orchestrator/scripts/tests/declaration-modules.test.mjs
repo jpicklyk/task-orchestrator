@@ -56,7 +56,7 @@ function env(output, extra = {}) {
   }
 }
 
-// Fixture F: planner-v1 > implementer-v1 > declarations-v1 > test-author-v1.
+// Fixture F: planner-v1 > implementer-v1 > declarations-v1 > independent-author-v1.
 function fixtureF(short = SHORT, extra = {}) {
   return itemFixture({ short, stages: stages.bugFixLike(), ...extra })
 }
@@ -167,9 +167,9 @@ test('S3 (edge): with no planner or implementer output both lines read `none` [B
   assert.ok(ef && ef.trimEnd().endsWith('extractFrom: none'), String(ef))
 })
 
-// ---- S4: planner prompt asks for declarationModules only when a test-author-v1 stage exists ----
+// ---- S4: planner prompt asks for declarationModules only when a independent-author-v1 stage exists ----
 
-test('S4: planner prompt names declarationModules on F and not on an item without a test-author-v1 stage [B1]', () => {
+test('S4: planner prompt names declarationModules on F and not on an item without a independent-author-v1 stage [B1]', () => {
   const core = harnessLoadCore(IMPLEMENT_WAVE)
   const f = fixtureF()
   const withTa = core.seatPrompt(planFixture({ items: [f] }), f, stageOf(f, 'planner'), {})

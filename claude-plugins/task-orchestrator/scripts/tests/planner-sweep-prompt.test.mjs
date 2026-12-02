@@ -56,8 +56,8 @@ for (const [name, make] of [['featureTaskLike', stages.featureTaskLike], ['bugFi
 }
 
 test('bugFixLike carries a test-author stage and featureTaskLike does not (both conditional sides covered)', () => {
-  assert.ok(stages.bugFixLike().some((s) => s.output === 'test-author-v1'))
-  assert.ok(!stages.featureTaskLike().some((s) => s.output === 'test-author-v1'))
+  assert.ok(stages.bugFixLike().some((s) => s.output === 'independent-author-v1'))
+  assert.ok(!stages.featureTaskLike().some((s) => s.output === 'independent-author-v1'))
 })
 
 test('the testPlanScenarios line is on a planner prompt only with a test-author stage', () => {

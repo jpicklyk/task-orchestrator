@@ -24,10 +24,10 @@ const ROOT = '11111111-1111-1111-1111-111111111111';
 const CONFIG = `project:\n  rootId: ${ROOT}\n  name: "Bound"\n`;
 
 // O2 written out: the bullet at SessionStart for a configured project with no REST API (no served set, no binding).
+// Decision 0024: the plugin keeps no orchestrator defaults, so a binding that was not read names no rule.
 const O2 =
-  `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: orchestration-discipline, closure-notes, feature-closure.` +
-  ' A not_found answer for a key: skip that key.' +
-  " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): these keys are the plugin defaults.";
+  "ORCHESTRATOR RULES: no rule keys are bound to this session's orchestrator." +
+  " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.";
 
 const tracked = [];
 after(() => {

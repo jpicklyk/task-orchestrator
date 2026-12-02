@@ -7,30 +7,35 @@ import { resolveDispatch } from '../run-planner-lib.mjs'
 import { formatExtraSeats, parseExtraSeats } from '../provenance-lib.mjs'
 import { dispatchLiteralsInLine } from '../lib/contract-checks.mjs'
 
-const policyFor = () => ({ model: 'class-model', effort: 'class-effort' })
+// Decision 0024: the seat entry is the base, then the phase dispatch (for the seat that enters), then the per-seat
+// override, field by field; no class fills a field.
+const SEAT = { name: 'implementer', phase: 'work', enters: true, model: 'seat-model', effort: 'seat-entry-effort' }
 
-test('O3: effort precedence is seat, then phase, then class', () => {
+test('O3: effort precedence is the per-seat override, then phase, then the seat entry; no class', () => {
   const schema = {
+    seats: [SEAT],
     dispatchBySeat: { work: { implementer: { effort: 'seat-effort' } } },
     dispatch: { work: { effort: 'phase-effort' } },
   }
   const info = { enters: true }
-  assert.equal(resolveDispatch(schema, 'implementer', 'work', info, policyFor).effort, 'seat-effort')
-  const noSeat = { dispatch: { work: { effort: 'phase-effort' } } }
-  assert.equal(resolveDispatch(noSeat, 'implementer', 'work', info, policyFor).effort, 'phase-effort')
-  assert.equal(resolveDispatch({}, 'implementer', 'work', info, policyFor).effort, 'class-effort')
+  assert.equal(resolveDispatch(schema, 'implementer', 'work', info).effort, 'seat-effort')
+  const noSeat = { seats: [SEAT], dispatch: { work: { effort: 'phase-effort' } } }
+  assert.equal(resolveDispatch(noSeat, 'implementer', 'work', info).effort, 'phase-effort')
+  assert.equal(resolveDispatch({ seats: [SEAT] }, 'implementer', 'work', info).effort, 'seat-entry-effort')
+  assert.equal(resolveDispatch({}, 'implementer', 'work', info).effort, null)
 })
 
-test('O3: a trait effort of null falls back to the class', () => {
-  const schema = { dispatchBySeat: { work: { implementer: { effort: null } } } }
-  const r = resolveDispatch(schema, 'implementer', 'work', { enters: true }, policyFor)
-  assert.equal(r.effort, 'class-effort')
-  assert.equal(r.model, 'class-model')
+test('O3: a trait effort of null leaves the seat entry value', () => {
+  const schema = { seats: [SEAT], dispatchBySeat: { work: { implementer: { effort: null } } } }
+  const r = resolveDispatch(schema, 'implementer', 'work', { enters: true })
+  assert.equal(r.effort, 'seat-entry-effort')
+  assert.equal(r.model, 'seat-model')
 })
 
 test('O3: a phase effort does not reach a seat that neither enters nor owns the phase', () => {
-  const schema = { dispatch: { work: { effort: 'phase-effort' } } }
-  assert.equal(resolveDispatch(schema, 'test-author', 'work', {}, policyFor).effort, 'class-effort')
+  const author = { name: 'test-author', phase: 'work', model: 'm', effort: 'author-effort' }
+  const schema = { seats: [author], dispatch: { work: { effort: 'phase-effort' } } }
+  assert.equal(resolveDispatch(schema, 'test-author', 'work', {}).effort, 'author-effort')
 })
 
 test('O1: a five-field row whose model id contains colons round-trips', () => {

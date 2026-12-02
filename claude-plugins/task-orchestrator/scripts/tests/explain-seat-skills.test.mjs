@@ -1,6 +1,6 @@
 // explain prints the plan's seat skills (run-wave Step 0 F8 reads that line) and the run-wave skill
 // documents the F8 check and the stopped-seat retry. Oracles: the spec's literal lines and
-// hooks/lib/seat-skill-defaults.json; none is read from the implementation.
+// the fixture's declared lists; none is read from the implementation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +12,6 @@ import { buildPlanDoc, explainPlan } from "../run-planner-lib.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN = path.join(HERE, "..", "..");
 const SKILL = readFileSync(path.join(PLUGIN, "skills", "run-wave", "SKILL.md"), "utf8");
-const DEFAULTS = JSON.parse(readFileSync(path.join(PLUGIN, "hooks", "lib", "seat-skill-defaults.json"), "utf8"));
 const FIXTURE = path.join(HERE, "fixtures", "run-planner", "independent-two.json");
 
 const stage = (seat, seatSkills) => ({ seat, phase: "work", notes: [], dispatch: {}, ...(seatSkills ? { seatSkills } : {}) });
@@ -66,16 +65,18 @@ test("E3: non-string and empty entries are ignored", () => {
     assert.deepEqual(skillLines(explainPlan(doc)), ["Seat skills: a"]);
 });
 
-test("E4: a plan without the seatSkills feature lists the defaults-table names, planner then implementer", () => {
+test("E4 (0024): a plan without the seatSkills feature lists no seat skills (no defaults table stands in)", () => {
     const snap = JSON.parse(readFileSync(FIXTURE, "utf8"));
     snap.candidates = snap.candidates.slice(0, 1);
+    for (const seat of snap.schemas[snap.candidates[0].id].seats) seat.skills = ["declared-" + seat.name];
     snap.features = (snap.features || []).filter((f) => f !== "seatSkills");
     const result = buildPlanDoc(snap, { now: "2026-09-28T12:00:00Z" });
     assert.equal(result.ok, true, JSON.stringify(result.errors));
-    const seats = result.doc.args.items[0].stages.map((s) => s.seat);
-    assert.ok(seats.includes("planner") && seats.includes("implementer"), seats.join(","));
-    const expected = [...DEFAULTS.planner, ...DEFAULTS.implementer].join(", ");
-    assert.deepEqual(skillLines(explainPlan(result.doc)), [`Seat skills: ${expected}`]);
+    assert.deepEqual(skillLines(explainPlan(result.doc)), ["Seat skills: none"]);
+    // Twin: with the feature the declared lists are named.
+    snap.features = [...snap.features, "seatSkills"];
+    const twin = buildPlanDoc(snap, { now: "2026-09-28T12:00:00Z" });
+    assert.deepEqual(skillLines(explainPlan(twin.doc)), ["Seat skills: declared-planner, declared-implementer"]);
 });
 
 test("E5: Step 0 has an F8 row after F7, and Step 3 names F8", () => {

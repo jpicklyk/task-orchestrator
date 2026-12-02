@@ -53,13 +53,13 @@ function fixtureA(notesOverride) {
             { key: "diagnosis", role: "queue", required: true, seat: "planner" },
             { key: "implementation-notes", role: "work", required: true, seat: "implementer", skill: "closure-notes" },
             { key: "session-tracking", role: "work", required: true, seat: "orchestrator", skill: "closure-notes" },
-            { key: "test-manifest", role: "work", required: true, seat: "test-author", skill: "test-author" },
+            { key: "test-manifest", role: "work", required: true, seat: "test-author", skill: "test-author", independentOf: ['implementer'] },
         ],
         seats: [
-            { name: "planner", phase: "queue" },
-            { name: "implementer", phase: "work", enters: true },
-            { name: "orchestrator", phase: "work", after: ["implementer"] },
-            { name: "test-author", phase: "work", after: ["implementer"], readsExclude: ["implementation-notes", "session-tracking"] },
+            { name: "planner", phase: "queue", model: 'opus', effort: 'high' },
+            { name: "implementer", phase: "work", model: 'sonnet', effort: 'medium', enters: true },
+            { name: "orchestrator", phase: "work", model: 'sonnet', effort: 'medium', after: ["implementer"] },
+            { name: "test-author", phase: "work", model: 'sonnet', effort: 'medium', after: ["implementer"], readsExclude: ["implementation-notes", "session-tracking"] },
         ],
     };
 }
@@ -96,7 +96,7 @@ test("S3: a seat owning only session-tracking receives closure-notes", () => {
     assert.equal(countOf(implementer.rules, CLOSURE), 1);
 });
 
-test("S4: seat-less schema gives the implicit implementer closure-notes and the planner none", () => {
+test("S4 (0024): a seat-less schema derives no stage: it is excluded with no declared seats", () => {
     const schema = {
         status: "ok",
         type: "scratch-a",
@@ -109,12 +109,8 @@ test("S4: seat-less schema gives the implicit implementer closure-notes and the 
     };
     const cand = { ...candidate(), type: "scratch-a", traits: [] };
     const result = deriveStages(cand, schema, { rulesServed: SERVED, noteOwners: [] });
-    const implementer = stageOf(result, "implementer");
-    const planner = stageOf(result, "planner");
-    assert.ok(implementer, "implicit implementer stage must exist");
-    assert.ok(planner, "implicit planner stage must exist");
-    assert.equal(countOf(implementer.rules, CLOSURE), 1);
-    assert.equal(countOf(planner.rules, CLOSURE), 0);
+    assert.equal(result.exclude, "no declared seats");
+    assert.deepEqual(result.stages, []);
 });
 
 test("S5: closure-notes not served -> absent from every stage's rules; the generic fallback puts it in the implementer's skills only; no closure degradation", () => {
@@ -145,12 +141,10 @@ test("S6: implementation-notes carrying skill closure-notes still yields exactly
     assert.equal(countOf(stageOf(result, "implementer").rules, CLOSURE), 1);
 });
 
-test("S7: not-found schema entry -> the sole stage has closure-notes (implementer defaults)", () => {
+test("S7 (0024): a not-found schema entry derives no stage: it is excluded with no declared seats", () => {
     const result = deriveStages(candidate(), { status: "not-found" }, { rulesServed: SERVED, noteOwners: [] });
-    assert.ok(result.stages.length >= 1, "a not-found schema still yields a stage");
-    for (const stage of result.stages) {
-        assert.equal(countOf(stage.rules ?? [], CLOSURE), 1, `${stage.seat} rules`);
-    }
+    assert.equal(result.exclude, "no declared seats");
+    assert.deepEqual(result.stages, []);
 });
 
 test("S8: resumed candidate (role work, no noteOwners) still gives the implementer closure-notes", () => {
@@ -187,18 +181,15 @@ test("S9: the implementer seat prompt's Keys line includes closure-notes", () =>
 
 // ---- Probes ----
 
-test("probe: note keys are case-sensitive: 'Implementation-Notes' with a closure-notes-less note derives nothing, and the implementer carries closure-notes once only as its default (R5, D6)", () => {
+test("probe: note keys are case-sensitive: 'Implementation-Notes' with a closure-notes-less note derives nothing, and the implementer has no closure-notes default (0024)", () => {
     const schema = fixtureA([
         { key: "diagnosis", role: "queue", required: true, seat: "planner" },
         { key: "Implementation-Notes", role: "work", required: true, seat: "implementer" },
     ]);
     const result = deriveStages(candidate(), schema, { rulesServed: SERVED, noteOwners: [] });
     assert.equal(countOf(stageOf(result, "planner").rules, CLOSURE), 0, "planner");
-    // Oracle R5/D6: closure-notes is the implementer default whatever its notes say, exactly once.
-    assert.equal(countOf(stageOf(result, "implementer").rules, CLOSURE), 1, "implementer");
-    // Fixture condition: a note-derived rule on that wrong-case key would put a second copy in, so the count would not stay 1
-    // if the default and the derivation did not collapse; the wrong-case key itself adds no other rule.
-    assert.deepEqual(stageOf(result, "implementer").rules, [CLOSURE]);
+    // 0024: no default by seat name, so with no note naming the rule the implementer carries none.
+    assert.deepEqual(stageOf(result, "implementer").rules, []);
 });
 
 test("probe: served key 'Closure-Notes' (wrong case) is not served, so nothing is added", () => {

@@ -37,11 +37,16 @@ function defaultSchema() {
       type: 'scratch-a',
       configFingerprint: 'fp1',
       configSource: 'per-root',
-      notes: [
-        { key: 'specification', role: 'queue', required: true, description: 'DESC-SENTINEL', guidance: 'GUIDE-SENTINEL' },
-        { key: 'session-tracking', role: 'work', required: true, maxLength: 2000, description: 'DESC-SENTINEL-2' }
+      // 0024: a type planned into a run declares its seats, with their dispatch.
+      seats: [
+        { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+        { name: 'implementer', phase: 'work', enters: true, model: 'sonnet', effort: 'medium' }
       ],
-      features: ['seats', 'dispatchBySeat', 'independent_of', 'rules']
+      notes: [
+        { key: 'specification', role: 'queue', required: true, seat: 'planner', description: 'DESC-SENTINEL', guidance: 'GUIDE-SENTINEL' },
+        { key: 'session-tracking', role: 'work', required: true, seat: 'implementer', maxLength: 2000, description: 'DESC-SENTINEL-2' }
+      ],
+      features: ['seats', 'dispatchBySeat', 'seatDispatch', 'independent_of', 'rules']
     }
   };
 }
@@ -60,7 +65,7 @@ function mkWorld(extra = {}) {
     rules: [{ key: 'commit-discipline', rulesVersion: '1' }],
     failures: {},
     calls: [],
-    wellKnown: { features: ['seats', 'dispatchBySeat', 'independent_of', 'rules'] },
+    wellKnown: { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'independent_of', 'rules'] },
     origin: 'abc1234',
     ...extra
   };
@@ -217,7 +222,7 @@ test('S2: zero candidates takes features from the well-known document; absent pr
 test('S2: with candidates, features come from the first schema answer even when the well-known document differs', async () => {
   const w = parentWorld({ wellKnown: { features: ['other'] } });
   const r = await run(w, { ancestor: P });
-  assert.deepEqual(r.snapshot.features, ['seats', 'dispatchBySeat', 'independent_of', 'rules']);
+  assert.deepEqual(r.snapshot.features, ['seats', 'dispatchBySeat', 'seatDispatch', 'independent_of', 'rules']);
 });
 
 test('S2: no features source is exit 3 and carries no snapshot', async () => {

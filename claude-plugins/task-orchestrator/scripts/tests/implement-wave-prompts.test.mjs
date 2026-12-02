@@ -591,7 +591,7 @@ function s12Entries(prompt) {
 const S12_PLANNER = { seat: 'planner', phase: 'queue', writes: false, notes: ['task-scope'], dispatch: {}, output: 'planner-v1' }
 const S12_ENTERING = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: ['implementation-notes'], dispatch: {}, output: 'implementer-v1' }
 const S12_READ_ONLY = { seat: 'declarations-extractor', phase: 'work', inserted: true, writes: false, notes: [], dispatch: {}, output: 'declarations-v1' }
-const S12_TEST_AUTHOR = { seat: 'test-author', phase: 'work', writes: true, notes: ['test-manifest'], dispatch: {}, output: 'test-author-v1' }
+const S12_TEST_AUTHOR = { seat: 'test-author', phase: 'work', writes: true, notes: ['test-manifest'], dispatch: {}, output: 'independent-author-v1' }
 
 test('S12: a note-owning planner seat gets the four read tools plus notes_write and never advance', () => {
   const core = loadCore(SCRIPT_PATH)

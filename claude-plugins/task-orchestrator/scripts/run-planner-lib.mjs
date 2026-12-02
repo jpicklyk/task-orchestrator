@@ -2,11 +2,12 @@
 //
 // No wall-clock reads, no non-deterministic randomness, no process access of its own, and no CommonJS-style module
 // loading of Node builtins. Its only file reads are default lookups: the plugin's bundled data files
-// (dispatch-policy.json and hooks/lib/seat-skill-defaults.json and seat-rules.json, through lib/dispatch-overlay.mjs,
-// seat-skills.mjs and seat-rules.mjs, and workflows/implement-wave.js, through lib/wave-core.mjs) and the project
-// dispatch overlay (.taskorchestrator/dispatch-policy.json, through lib/dispatch-overlay.mjs, located from the process
-// cwd and env). A caller may replace each by passing its own, except planOrchestratorLine's read of seat-rules.json,
-// which takes no parameter.
+// (hooks/lib/seat-rules.json through seat-rules.mjs, workflows/implement-wave.js through lib/wave-core.mjs, and
+// dispatch-policy.json with the project dispatch overlay, .taskorchestrator/dispatch-policy.json, through
+// lib/dispatch-overlay.mjs, read only for the run-inserted declarations extractor's class). A caller may replace each
+// by passing its own, except planOrchestratorLine's read of seat-rules.json, which takes no parameter.
+// A seat's dispatch, rules and skills come only from what the config declares (decision 0024): no default is chosen
+// by a seat's name or phase.
 // Every other function is a pure function of its arguments — the CLI (run-planner.mjs) supplies
 // the clock (`--now`), reads files, and writes stdout/stderr. This module never branches on
 // an item-type string; it only reads declared seats, dispatch tables and note schemas from
@@ -16,16 +17,22 @@
 
 import { isOrchestratorServerKey } from '../hooks/registration.mjs';
 import { projectForClass } from './lib/dispatch-overlay.mjs';
-import { SEAT_SKILLS_FEATURE, seatSkillsFor, loadSeatSkillDefaults } from '../hooks/lib/seat-skills.mjs';
-import {
-  loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, seatDefaultsRoleFor, bindingListEntries, BINDING_LIST_ADD_FEATURE
-} from '../hooks/lib/seat-rules.mjs';
+import { SEAT_SKILLS_FEATURE, seatSkillsFor, baseSeatName } from '../hooks/lib/seat-skills.mjs';
+import { loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, insertedBindingFor } from '../hooks/lib/seat-rules.mjs';
 import { loadWaveCore } from './lib/wave-core.mjs';
 import { ORCHESTRATOR_BINDING_FEATURE, orchestratorKeysFor, orchestratorLineText } from '../hooks/lib/orchestrator-binding.mjs';
 
 /** The server features the served path reads: per-seat writes and transitions, and the served note owner. */
 export const SEAT_WRITES_FEATURE = 'seatWrites';
 export const ORCHESTRATOR_NOTES_FEATURE = 'orchestratorNotes';
+/** The server feature that serves a seat's own agent, model and effort and a seat-less item's defaultSeats (0024). */
+export const SEAT_DISPATCH_FEATURE = 'seatDispatch';
+/** The server features a Method A run requires. */
+export const REQUIRED_FEATURES = Object.freeze(['seats', 'dispatchBySeat', 'rules', SEAT_DISPATCH_FEATURE]);
+/** The exclusion reason of an item whose type declares no seats: the orchestrator works it inline, never in a run. */
+export const NO_DECLARED_SEATS = 'no declared seats';
+/** The output contract of a seat that authors independently of another seat (a note it owns declares independent_of). */
+export const INDEPENDENT_AUTHOR_OUTPUT = 'independent-author-v1';
 
 /**
  * The triggers (other than start) a seat may send when its declaration lists none. The server serves a seat's
@@ -251,17 +258,13 @@ function explicitBlockReason(entry) {
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isStringArray = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
-// A root binding list: an array of strings, or the add form {add: [strings]} (the shape bindingListEntries reads).
-const isRootBindingList = (v) => isStringArray(v) || (bindingListEntries(v, [], true).mode === 'added' && isStringArray(v.add));
-// Whether a seat declares a binding list (an array, or with addSupported an add form), for the no-defaults advisories.
-const declaresBindingList = (v, addSupported) => bindingListEntries(v, [], addSupported).mode !== 'default';
 
 // The errors of one schemas entry's served `orchestrator` member (an absent member is no error).
 function orchestratorMemberErrors(id, o) {
   if (!isPlainObject(o)) return [`item ${id}: orchestrator must be an object`];
   const errors = [];
   for (const k of ['rules', 'skills']) {
-    if (o[k] !== undefined && !isRootBindingList(o[k])) errors.push(`item ${id}: orchestrator.${k} must be an array of strings`);
+    if (o[k] !== undefined && !isStringArray(o[k])) errors.push(`item ${id}: orchestrator.${k} must be an array of strings`);
   }
   if (o.traits !== undefined) {
     if (!Array.isArray(o.traits) || !o.traits.every((t) => isPlainObject(t) && typeof t.name === 'string')) {
@@ -732,47 +735,47 @@ export function ownership(schema, phases, served = false) {
   return { unowned, orchestratorNotes };
 }
 
-/**
- * policyClassFor(seat, phase) -> the dispatch-policy class a seat falls back to when neither its
- * seat dispatch nor its phase dispatch names a value: planner -> planning, implementer ->
- * implementation, test-author -> test-authoring, reviewer -> review, declarations-extractor ->
- * extraction; any other seat takes its phase's class (queue -> planning, work -> implementation,
- * review -> review).
- */
 /** The inserted extractor stage's seat name: the seat rule role of a declarations-v1 stage. */
 const EXTRACTOR_SEAT = seatRoleOf({ output: 'declarations-v1' });
-const SEAT_CLASS = {
-  planner: 'planning',
-  implementer: 'implementation',
-  'test-author': 'test-authoring',
-  reviewer: 'review',
-  [EXTRACTOR_SEAT]: 'extraction'
-};
-const PHASE_CLASS = { queue: 'planning', work: 'implementation', review: 'review' };
-export function policyClassFor(seat, phase) {
-  return SEAT_CLASS[seat] || PHASE_CLASS[phase] || 'implementation';
-}
+/** The dispatch-policy class of the run-inserted extractor, which no config declares (plugin mechanics). */
+export const EXTRACTOR_CLASS = 'extraction';
+
+const DISPATCH_FIELDS = ['agent', 'model', 'effort'];
 
 /**
- * resolveDispatch(schema, seat, phase, {enters, implicitOwner}, policyFor?) -> {agent|null, model, effort}
- * Field-wise precedence: dispatchBySeat[phase][seat] -> dispatch[phase] (entry/implicit only)
- * -> the policy class for the seat (policyClassFor). policyFor(className) -> {model, effort}
- * defaults to dispatch-overlay.mjs projectForClass. An explicit null agent is kept; model and effort are
- * always set (an explicit null in a trait still falls back to the class).
+ * resolveDispatch(schema, seat, phase, {enters, implicitOwner, base}) -> {agent|null, model|null, effort|null}
+ * Field by field (decision 0024): the seat's own entry (`schema.seats`, the entry of that name and phase, a fix-cycle
+ * name reading its base seat's) is the base, else `base` when given (the inserted extractor's class); then the
+ * trait's phase dispatch (`dispatch[phase]`, for the seat that enters the phase or an implicit owner) overrides it;
+ * then the served per-seat override (`dispatchBySeat[phase][seat]`). An override field that is null or absent
+ * leaves the value below it in place. Nothing falls back to a class chosen by the seat's name or phase: a field no
+ * layer sets is null, and the run planner refuses a seat whose model or effort is null.
  */
-export function resolveDispatch(schema, seat, phase, entryInfo = {}, policyFor = projectForClass) {
-  const { enters, implicitOwner } = entryInfo;
+export function resolveDispatch(schema, seat, phase, entryInfo = {}) {
+  const { enters, implicitOwner, base } = entryInfo || {};
+  const seats = (schema && Array.isArray(schema.seats) ? schema.seats : []).filter((x) => x && typeof x === 'object');
+  const entry = seats.find((x) => x.name === seat && x.phase === phase)
+    || seats.find((x) => x.name === baseSeatName(seat) && x.phase === phase)
+    || null;
   const bySeat = (schema && schema.dispatchBySeat && schema.dispatchBySeat[phase] && schema.dispatchBySeat[phase][seat]) || {};
   const eligibleForPhase = !!(enters || implicitOwner);
   const byPhase = eligibleForPhase ? ((schema && schema.dispatch && schema.dispatch[phase]) || {}) : {};
-  const def = policyFor(policyClassFor(seat, phase));
-
-  const pick = (field) => (bySeat[field] != null ? bySeat[field] : (byPhase[field] != null ? byPhase[field] : def[field]));
+  const layers = [entry || (base && typeof base === 'object' ? base : {}), byPhase, bySeat];
   const result = {};
-  result.agent = 'agent' in bySeat ? bySeat.agent : ('agent' in byPhase ? byPhase.agent : null);
-  result.model = pick('model');
-  result.effort = pick('effort');
+  for (const f of DISPATCH_FIELDS) {
+    let v = null;
+    for (const layer of layers) if (layer && layer[f] != null) v = layer[f];
+    result[f] = v;
+  }
   return result;
+}
+
+/** The plan error for a seat whose dispatch resolves with no model or no effort, or null when both are set. */
+function dispatchErrorOf(dispatch, seat, candidate) {
+  const missing = ['model', 'effort'].filter((f) => !(dispatch && typeof dispatch[f] === 'string' && dispatch[f]));
+  if (!missing.length) return null;
+  const short = (candidate && candidate.short) || shortFromId(candidate && candidate.id);
+  return `plan: seat ${seat} of item ${short} has no ${missing.join(' or ')}: declare model and effort on the seat (or in a trait's dispatch)`;
 }
 
 function orderByAfter(seats) {
@@ -810,16 +813,16 @@ function deriveRulesSkills(ownedKeys, allNotes, servedKeys) {
 
 /*
  * A stage's rules come from the seat rule table (hooks/lib/seat-rules.mjs seatRulesFor): the note-derived rules, then
- * the seat's declared `rules` list or, when it declares none, its role's defaults, filtered by the served keys. A
- * declared key that is not served, and another role's protocol key, are reported as degradations; an unserved
- * default is dropped silently. The role's protocol key is added at prompt time (promptKeysFor); the commit protocol of a writing seat is resolved here (seatRulesFor writes).
+ * the seat's declared `rules` list (none when it declares none), filtered by the served keys. A declared key that is
+ * not served, and another role's protocol key, are reported as degradations. The protocol key is added at prompt time
+ * (promptKeysFor); the commit protocol of a writing seat is resolved here (seatRulesFor writes).
  */
 
 /**
- * reviewSeatSkillsOf(schema, skillOpts) -> {<lane seat>: [skills]} | null
+ * reviewSeatSkillsOf(schema, skillsServed, served) -> {<lane seat>: [skills]} | null
  * Over the same lane seats as reviewRulesOf; a seat with no skills is omitted, null when none has any.
  */
-function reviewSeatSkillsOf(schema, skillOpts, served) {
+function reviewSeatSkillsOf(schema, skillsServed, served) {
   const out = {};
   const declaredSeats = schema.seats || [];
   const seen = new Set();
@@ -829,15 +832,10 @@ function reviewSeatSkillsOf(schema, skillOpts, served) {
     if (seen.has(seat)) continue;
     seen.add(seat);
     const decl = declaredSeats.find((x) => x.name === seat && x.phase === 'review');
-    const sk = seatSkillsFor(decl ? decl.skills : undefined, seat, skillOpts);
+    const sk = seatSkillsFor(skillsServed && decl ? decl.skills : undefined);
     if (sk.length) out[seat] = sk;
   }
   return Object.keys(out).length ? out : null;
-}
-
-/** The advisory for a served seat whose name has no defaults row and that does not declare both rules and skills. */
-function noDefaultsAdvisory(seat, schema) {
-  return `seat ${seat} of ${schema.type} has no defaults row: no rule or skill defaults (declare rules: and skills:)`;
 }
 
 /** The lane seats of the schema's review-role notes in first-seen order (orchestrator-owned notes excluded). */
@@ -854,9 +852,9 @@ function reviewSeatsOf(schema, served) {
 /**
  * reviewRulesOf(schema, servedKeys) -> {reviewRules, degradations}
  * reviewRules is {<lane seat>: [keys]} over the seats of the schema's review-role notes (the lane seat expression
- * reviewWaveArgs uses), omitted keys with no rule; the seat's declared `rules` or the review-v1 defaults. null when no lane has one.
+ * reviewWaveArgs uses), omitted keys with no rule; the lane seat's declared `rules`. null when no lane has one.
  */
-function reviewRulesOf(schema, servedKeys, table, served, seatsServed, addSupported) {
+function reviewRulesOf(schema, servedKeys, table, served, seatsServed) {
   const out = {};
   const degradations = [];
   const declaredSeats = schema.seats || [];
@@ -866,14 +864,10 @@ function reviewRulesOf(schema, servedKeys, table, served, seatsServed, addSuppor
     const seat = laneSeatOf(n, schema, served);
     if (seen.has(seat)) continue;
     seen.add(seat);
-    // served path (seatWrites): the defaults row is keyed by the lane seat's name, the protocol is the read-only one
-    // (a review lane never writes); old path: the 'reviewer' role row (remove one release after seatWrites).
-    const laneRole = seatsServed ? seatDefaultsRoleFor(table, seat) : 'reviewer';
+    // served path (seatWrites): the protocol is the read-only one (a review lane never writes); old path: the
+    // 'reviewer' role row's protocol (remove one release after seatWrites).
+    const laneRole = seatsServed ? null : 'reviewer';
     const laneProtocol = seatsServed ? seatProtocolFor(table, { enters: false, writes: false }) : undefined;
-    const laneDecl = declaredSeats.find((x) => x.name === seat && x.phase === 'review');
-    if (seatsServed && !laneRole && !(laneDecl && declaresBindingList(laneDecl.rules, addSupported) && declaresBindingList(laneDecl.skills, addSupported))) {
-      degradations.push(noDefaultsAdvisory(seat, schema));
-    }
     // The lane's review-note skills that name a served rule, read here only to report another role's protocol key:
     // review-wave args deliver a lane's note rules to it themselves.
     const laneNoteRules = [];
@@ -884,7 +878,7 @@ function reviewRulesOf(schema, servedKeys, table, served, seatsServed, addSuppor
     const fromNotes = seatRulesFor(table, { role: laneRole, seat, noteRules: laneNoteRules, declared: [], served: servedKeys, protocol: laneProtocol });
     degradations.push(...fromNotes.degradations);
     const decl = declaredSeats.find((x) => x.name === seat && x.phase === 'review');
-    const r = seatRulesFor(table, { role: laneRole, seat, declared: decl ? decl.rules : undefined, addSupported, served: servedKeys, protocol: laneProtocol });
+    const r = seatRulesFor(table, { role: laneRole, seat, declared: decl ? decl.rules : undefined, served: servedKeys, protocol: laneProtocol });
     degradations.push(...r.degradations);
     if (r.rules.length) out[seat] = r.rules;
   }
@@ -894,25 +888,26 @@ function reviewRulesOf(schema, servedKeys, table, served, seatsServed, addSuppor
 /**
  * deriveStages(candidate, schemaEntry, ctx) -> {stages, orchestratorNotes, unownedRequired,
  *   schemaFree, hasReviewPhase, warnings, degradations, exclude:null|string}
- * ctx = {rulesServed:[{key,rulesVersion}], noteOwners:[{key, seat}], features:[string], seatSkillDefaults, seatRules}
- * seatRules is the seat rule table (default: loadSeatRules()); it names each stage's default rules.
- * Seat skills (stage `seatSkills`, result `reviewSeatSkills`) are honoured as declared only when features lists
- * `seatSkills`; otherwise the defaults table applies. Each is emitted only when non-empty.
+ * ctx = {rulesServed:[{key,rulesVersion}], noteOwners:[{key, seat}], features:[string], seatRules}
+ * seatRules is the seat rule table (default: loadSeatRules()); it names each stage's protocol key.
+ * An item whose type declares no seats (a schema-free item, or a schema whose `seats` is empty or absent, which a
+ * server serves `defaultSeats` for) is excluded with NO_DECLARED_SEATS: the orchestrator works it inline (0024).
+ * Seat skills (stage `seatSkills`, result `reviewSeatSkills`) are the seat's declared list, honoured only when
+ * features lists `seatSkills`; a seat that declares none gets none. Each is emitted only when non-empty.
+ * A stage's dispatch is resolveDispatch's; a seat whose model or effort resolves to nothing is named in
+ * `dispatchErrors`, which the run planner raises for admitted items only.
  * noteOwners are this item's notes whose owner seat notes_read list reported (owner.seat, shown only
  * when the caller may see attribution); a resumed work seat whose every owned note is owned by that
  * seat is skipped. A note with no owner row never skips a seat.
- * A stage owning notes with an integer maxLength >= 1 carries noteLimits {<key>: <maxLength>}; a
- * test-author-v1 stage carries inputNotes, the schema's queue-role test-author notes. Each is emitted
- * only when non-empty.
+ * A stage owning notes with an integer maxLength >= 1 carries noteLimits {<key>: <maxLength>}. A seat that owns a
+ * note whose served `independentOf` names another seat authors independently of it: its stage takes the
+ * independent-author-v1 contract, carries inputNotes (the schema's queue-role notes sharing its notes' skills) and,
+ * in work with reads_exclude, gets the declarations extractor inserted before it. Each is emitted only when non-empty.
  */
 export function deriveStages(candidate, schemaEntry, ctx = {}) {
   const rulesServed = ctx.rulesServed || [];
   const noteOwners = ctx.noteOwners || [];
-  const skillOpts = {
-    supported: Array.isArray(ctx.features) && ctx.features.includes(SEAT_SKILLS_FEATURE),
-    addSupported: Array.isArray(ctx.features) && ctx.features.includes(BINDING_LIST_ADD_FEATURE),
-    defaults: ctx.seatSkillDefaults || loadSeatSkillDefaults()
-  };
+  const skillsServed = Array.isArray(ctx.features) && ctx.features.includes(SEAT_SKILLS_FEATURE);
   const servedKeys = new Set(rulesServed.map((r) => r.key));
   const seatRules = ctx.seatRules || loadSeatRules();
   const features = Array.isArray(ctx.features) ? ctx.features : [];
@@ -923,35 +918,24 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
   const ownerSeatByKey = new Map(noteOwners.map((n) => [n.key, n.seat]));
   const warnings = [];
   const degradations = [];
+  const dispatchErrors = [];
 
-  if (!schemaEntry || schemaEntry.status === 'not-found') {
-    const stage = {
-      seat: 'implementer',
-      phase: 'work',
-      enters: true,
-      implicitOwner: true,
-      notes: [],
-      writes: true,
-      dispatch: resolveDispatch({}, 'implementer', 'work', { enters: true, implicitOwner: true }),
-      output: 'implementer-v1'
-    };
-    if (seatsServed) stage.protocol = seatProtocolFor(seatRules, { enters: true, writes: true });
-    // No schema: the implementer row resolves as on a hand dispatch (protocol rules, then the row defaults).
-    const freeRules = seatRulesFor(seatRules, { role: 'implementer', seat: 'implementer', enters: true, writes: true, served: servedKeys, protocol: stage.protocol });
-    stage.rules = freeRules.rules;
-    degradations.push(...freeRules.degradations);
-    const freeSkills = seatSkillsFor(undefined, 'implementer', skillOpts);
-    if (freeSkills.length) stage.seatSkills = freeSkills;
-    warnings.push('/manage-schemas suggestion');
+  const schemaFree = !schemaEntry || schemaEntry.status === 'not-found';
+  const declaredSeats = schemaFree ? [] : (schemaEntry.seats || []);
+  if (declaredSeats.length === 0) {
+    // Decision 0024: a type that runs agents in a run declares its seats; one that declares none (a schema-free item
+    // included) is worked by the orchestrator directly, never dispatched with seats it cannot bind or route.
+    if (schemaFree) warnings.push('/manage-schemas suggestion');
     return {
-      stages: [stage],
+      stages: [],
       orchestratorNotes: [],
       unownedRequired: [],
-      schemaFree: true,
-      hasReviewPhase: false,
+      schemaFree,
+      hasReviewPhase: !schemaFree && (schemaEntry.notes || []).some((n) => n && n.role === 'review'),
       warnings,
       degradations,
-      exclude: null
+      dispatchErrors,
+      exclude: NO_DECLARED_SEATS
     };
   }
 
@@ -960,46 +944,33 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
   const hasReviewPhase = notes.some((n) => n.role === 'review');
   const isResumed = candidate.role === 'work';
   const phases = isResumed ? ['work'] : ['queue', 'work'];
-  const declaredSeats = schema.seats || [];
-  const seatAware = declaredSeats.length > 0;
 
-  // DEC-11 (S6) applies to seat-aware schemas only: without declared seats the server says
-  // nothing about ownership, so a seat-less schema's null-seat notes are legitimately owned
-  // by the implicit phase owner, not "unowned".
-  let orchestratorNotes;
-  if (seatAware) {
-    const own = ownership(schema, ['queue', 'work', 'review'], ownerServed);
-    if (own.unowned.length) {
-      return {
-        stages: [],
-        orchestratorNotes: own.orchestratorNotes,
-        unownedRequired: own.unowned,
-        schemaFree: false,
-        hasReviewPhase,
-        warnings,
-        degradations,
-        exclude: `unowned required note(s) ${own.unowned.join(', ')}`
-      };
-    }
-    orchestratorNotes = own.orchestratorNotes;
-  } else {
-    // Seat-less deviation (S5): without any declared seat, the server says nothing about
-    // ownership, so the implicit phase owner (planner/implementer) takes EVERY note in its
-    // phase regardless of the note's own `seat` annotation. The exceptions are the keys in
-    // ORCHESTRATOR_OWNED_NOTES (the provenance note, orchestrator-confirmation and run-pointers): they are never
-    // a seat's note, so they are pulled out of the stage notes and recorded here, whatever phase
-    // (queue, work or review) they sit in.
-    // Served owner: the notes whose owningSeat is orchestrator (the key list is the old path only).
-    orchestratorNotes = notes
-      .filter((n) => ['queue', 'work', 'review'].includes(n.role)
-        && (ownerServed ? n.owningSeat === 'orchestrator' : ORCHESTRATOR_OWNED_NOTES.includes(n.key)))
-      .map((n) => n.key);
+  const own = ownership(schema, ['queue', 'work', 'review'], ownerServed);
+  if (own.unowned.length) {
+    return {
+      stages: [],
+      orchestratorNotes: own.orchestratorNotes,
+      unownedRequired: own.unowned,
+      schemaFree: false,
+      hasReviewPhase,
+      warnings,
+      degradations,
+      dispatchErrors,
+      exclude: `unowned required note(s) ${own.unowned.join(', ')}`
+    };
   }
-  const implicitNoteOwned = (n) => (ownerServed ? n.owningSeat !== 'orchestrator' : !ORCHESTRATOR_OWNED_NOTES.includes(n.key));
+  const orchestratorNotes = own.orchestratorNotes;
+  // The seats that author independently of another seat: each owner of a note whose served independentOf names one.
+  const independentSeats = new Set(
+    notes
+      .filter((n) => n && Array.isArray(n.independentOf) && n.independentOf.some((x) => typeof x === 'string' && x))
+      .map((n) => noteOwnerOf(n, ownerServed))
+      .filter((x) => typeof x === 'string' && x)
+  );
 
   const stages = [];
 
-  if (seatAware) {
+  {
     const queueSeats = orderByAfter(declaredSeats.filter((s) => s.phase === 'queue'));
     const workSeats = orderByAfter(declaredSeats.filter((s) => s.phase === 'work'));
     const orderedSeats = phases.includes('queue') ? [...queueSeats, ...workSeats] : workSeats;
@@ -1023,17 +994,24 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
       if (isFirstQueue) firstQueueAssigned = true;
       const enters = !!s.enters;
       const writes = seatsServed ? s.writes === true : s.phase === 'work';
-      const isTestAuthorSeat = s.name === 'test-author';
+      const isIndependentAuthor = independentSeats.has(s.name);
 
       let output;
       if (isFirstQueue) output = 'planner-v1';
       else if (s.phase === 'work' && enters) output = 'implementer-v1';
-      else if (isTestAuthorSeat) output = 'test-author-v1';
+      else if (isIndependentAuthor) output = INDEPENDENT_AUTHOR_OUTPUT;
       else output = 'generic-v1';
 
-      if (s.phase === 'work' && (s.readsExclude || []).length && isTestAuthorSeat) {
-        const extractorRules = seatRulesFor(seatRules, { role: EXTRACTOR_SEAT, seat: EXTRACTOR_SEAT, served: servedKeys }).rules;
+      if (s.phase === 'work' && (s.readsExclude || []).length && isIndependentAuthor) {
+        // The run-inserted extractor: its rules are the plugin's own binding for the stage it inserts, and its
+        // dispatch the `extraction` class unless a trait overrides it (no config declares this stage).
+        const extractorRules = seatRulesFor(seatRules, {
+          role: EXTRACTOR_SEAT, seat: EXTRACTOR_SEAT, declared: insertedBindingFor(seatRules, EXTRACTOR_SEAT), served: servedKeys
+        }).rules;
         if (!extractorRules.length) degradations.push('extractor without accuracy rule');
+        const extractorDispatch = resolveDispatch(schema, EXTRACTOR_SEAT, 'work', { base: projectForClass(EXTRACTOR_CLASS) });
+        const extractorError = dispatchErrorOf(extractorDispatch, EXTRACTOR_SEAT, candidate);
+        if (extractorError) dispatchErrors.push(extractorError);
         stages.push({
           seat: EXTRACTOR_SEAT,
           phase: 'work',
@@ -1042,26 +1020,23 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
           notes: [],
           rules: extractorRules,
           skills: [],
-          dispatch: resolveDispatch(schema, EXTRACTOR_SEAT, 'work', {}),
+          dispatch: extractorDispatch,
           output: 'declarations-v1'
         });
         if (seatsServed) stages[stages.length - 1].protocol = seatProtocolFor(seatRules, { enters: false, writes: false });
       }
 
       const rulesSkills = deriveRulesSkills(seatNotes, notes, servedKeys);
-      // Served path: the protocol comes from enters and writes, the defaults row from the seat's name.
+      // Served path: the protocol comes from enters and writes; old path: the protocol of seatRoleOf's role.
       const protocol = seatsServed ? seatProtocolFor(seatRules, { enters, writes }) : undefined;
-      const role = seatsServed
-        ? seatDefaultsRoleFor(seatRules, s.name)
-        : seatRoleOf({ seat: s.name, phase: s.phase, output, enters, writes, notes: seatNotes });
-      if (seatsServed && !role && !(declaresBindingList(s.rules, skillOpts.addSupported) && declaresBindingList(s.skills, skillOpts.addSupported))) {
-        degradations.push(noDefaultsAdvisory(s.name, schema));
-      }
+      const role = seatsServed ? null : seatRoleOf({ seat: s.name, phase: s.phase, output, enters, writes, notes: seatNotes });
       const stageRules = seatRulesFor(seatRules, {
-        role, seat: s.name, enters, writes, declared: s.rules, addSupported: skillOpts.addSupported, noteRules: rulesSkills.rules, served: servedKeys, protocol
+        role, seat: s.name, enters, writes, declared: s.rules, noteRules: rulesSkills.rules, served: servedKeys, protocol
       });
       degradations.push(...stageRules.degradations);
       const dispatch = resolveDispatch(schema, s.name, s.phase, { enters, implicitOwner: false });
+      const dispatchError = dispatchErrorOf(dispatch, s.name, candidate);
+      if (dispatchError) dispatchErrors.push(dispatchError);
       const stage = {
         seat: s.name,
         phase: s.phase,
@@ -1077,13 +1052,13 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
         const declaredTriggers = Array.isArray(s.transitions) ? s.transitions : SERVER_DEFAULT_TRANSITIONS;
         stage.transitions = [...new Set([...(enters ? ['start'] : []), ...declaredTriggers])];
       }
-      const seatSkills = seatSkillsFor(s.skills, s.name, skillOpts);
+      const seatSkills = seatSkillsFor(skillsServed ? s.skills : undefined);
       if (seatSkills.length) stage.seatSkills = seatSkills;
       const seatOptional = optionalOf(seatNotes, notes);
       if (seatOptional.length) stage.optionalNotes = seatOptional;
       const seatLimits = noteLimitsOf(seatNotes, notes);
       if (seatLimits) stage.noteLimits = seatLimits;
-      if (output === 'test-author-v1') {
+      if (output === INDEPENDENT_AUTHOR_OUTPUT) {
         const inputs = testPlanInputsOf(notes, s.name, ownerServed);
         if (inputs.length) stage.inputNotes = inputs;
       }
@@ -1092,66 +1067,6 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
       if (s.extraLockKeys) stage.extraLockKeys = s.extraLockKeys;
       stages.push(stage);
     }
-  } else {
-    if (phases.includes('queue') && !isResumed) {
-      const queueNotes = notes
-        .filter((n) => n.role === 'queue' && implicitNoteOwned(n))
-        .map((n) => n.key);
-      const rulesSkills = deriveRulesSkills(queueNotes, notes, servedKeys);
-      const plannerProtocol = seatsServed ? seatProtocolFor(seatRules, { enters: false, writes: false }) : undefined;
-      const plannerRules = seatRulesFor(seatRules, {
-        role: 'planner', seat: 'planner', enters: false, noteRules: rulesSkills.rules, served: servedKeys, protocol: plannerProtocol
-      });
-      degradations.push(...plannerRules.degradations);
-      const plannerStage = {
-        seat: 'planner',
-        phase: 'queue',
-        notes: queueNotes,
-        rules: plannerRules.rules,
-        skills: rulesSkills.skills,
-        writes: false,
-        dispatch: resolveDispatch(schema, 'planner', 'queue', { enters: false, implicitOwner: true }),
-        output: 'planner-v1'
-      };
-      if (seatsServed) plannerStage.protocol = plannerProtocol;
-      const plannerSkills = seatSkillsFor(undefined, 'planner', skillOpts);
-      if (plannerSkills.length) plannerStage.seatSkills = plannerSkills;
-      const plannerOptional = optionalOf(queueNotes, notes);
-      if (plannerOptional.length) plannerStage.optionalNotes = plannerOptional;
-      const plannerLimits = noteLimitsOf(queueNotes, notes);
-      if (plannerLimits) plannerStage.noteLimits = plannerLimits;
-      stages.push(plannerStage);
-    }
-    const workNotes = notes
-      .filter((n) => n.role === 'work' && implicitNoteOwned(n))
-      .map((n) => n.key);
-    const rulesSkillsW = deriveRulesSkills(workNotes, notes, servedKeys);
-    // The implicit implementer takes its role's defaults, like a declared one that lists no rules.
-    const implementerProtocol = seatsServed ? seatProtocolFor(seatRules, { enters: true, writes: true }) : undefined;
-    const implementerRules = seatRulesFor(seatRules, {
-      role: 'implementer', seat: 'implementer', enters: true, writes: true, noteRules: rulesSkillsW.rules, served: servedKeys, protocol: implementerProtocol
-    });
-    degradations.push(...implementerRules.degradations);
-    const implementerStage = {
-      seat: 'implementer',
-      phase: 'work',
-      enters: true,
-      implicitOwner: true,
-      notes: workNotes,
-      rules: implementerRules.rules,
-      skills: rulesSkillsW.skills,
-      writes: true,
-      dispatch: resolveDispatch(schema, 'implementer', 'work', { enters: true, implicitOwner: true }),
-      output: 'implementer-v1'
-    };
-    if (seatsServed) implementerStage.protocol = implementerProtocol;
-    const implementerSkills = seatSkillsFor(undefined, 'implementer', skillOpts);
-    if (implementerSkills.length) implementerStage.seatSkills = implementerSkills;
-    const implementerOptional = optionalOf(workNotes, notes);
-    if (implementerOptional.length) implementerStage.optionalNotes = implementerOptional;
-    const implementerLimits = noteLimitsOf(workNotes, notes);
-    if (implementerLimits) implementerStage.noteLimits = implementerLimits;
-    stages.push(implementerStage);
   }
 
   // A resumed item whose seats are all already done derives zero stages. It must be EXCLUDED
@@ -1164,11 +1079,16 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
   }
 
   const review = hasReviewPhase
-    ? reviewRulesOf(schema, servedKeys, seatRules, ownerServed, seatsServed, skillOpts.addSupported)
+    ? reviewRulesOf(schema, servedKeys, seatRules, ownerServed, seatsServed)
     : { reviewRules: null, degradations: [] };
   degradations.push(...review.degradations);
-  const reviewSeatSkills = hasReviewPhase ? reviewSeatSkillsOf(schema, skillOpts, ownerServed) : null;
+  const reviewSeatSkills = hasReviewPhase ? reviewSeatSkillsOf(schema, skillsServed, ownerServed) : null;
   const reviewSeats = hasReviewPhase ? reviewSeatsOf(schema, ownerServed) : null;
+  // A review lane seat runs too: its dispatch (its entry, then the review phase's, then its override) must resolve.
+  for (const seat of reviewSeats || []) {
+    const err = dispatchErrorOf(resolveDispatch(schema, seat, 'review', { implicitOwner: true }), seat, candidate);
+    if (err) dispatchErrors.push(err);
+  }
 
   return {
     stages,
@@ -1181,6 +1101,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
     reviewSeats,
     warnings,
     degradations,
+    dispatchErrors,
     exclude
   };
 }
@@ -1370,6 +1291,8 @@ export function frontier(snap, derivedById, { mode, entryMode } = {}) {
     for (const w of waits) inRunEdges.push({ from: w.item, to: id, milestone: w.milestone });
   }
 
+  // Excluded in id order, so the plan does not depend on the order the snapshot lists its candidates in.
+  excluded.sort((x, y) => String(x.id).localeCompare(String(y.id)));
   return { admitted: [...admitted], waitsFor, inRunEdges, deferred, excluded };
 }
 
@@ -1684,8 +1607,8 @@ export function planOrchestratorLine(snap, ids) {
   const first = planned.map((id) => schemas[id]).find((s) => isPlainObject(s) && s.status !== 'unavailable');
   const rootMember = first && isPlainObject(first.orchestrator) ? first.orchestrator : null;
   if (rootMember) {
-    if (declaresBindingList(rootMember.rules, true)) binding.rules = rootMember.rules;
-    if (declaresBindingList(rootMember.skills, true)) binding.skills = rootMember.skills;
+    if (Array.isArray(rootMember.rules)) binding.rules = rootMember.rules;
+    if (Array.isArray(rootMember.skills)) binding.skills = rootMember.skills;
   }
   const traits = [];
   for (const id of planned) {
@@ -1701,9 +1624,7 @@ export function planOrchestratorLine(snap, ids) {
     : null;
   const state = Array.isArray(snap && snap.features) && snap.features.includes(ORCHESTRATOR_BINDING_FEATURE) ? 'read' : 'not-advertised';
   return orchestratorLineText({
-    ...orchestratorKeysFor(loadSeatRules(), {
-      binding, served, state, addSupported: Array.isArray(snap && snap.features) && snap.features.includes(BINDING_LIST_ADD_FEATURE)
-    }),
+    ...orchestratorKeysFor(loadSeatRules(), { binding, served, state }),
     rootId: snap && snap.rootId,
     state
   });
@@ -1914,7 +1835,7 @@ export function buildPlanDoc(snap, opts = {}) {
     guardErrors.push('seat entry requires phase0Hooks');
   }
   const feats = new Set(snap.features || []);
-  const requiredFeats = ['seats', 'dispatchBySeat', 'rules'];
+  const requiredFeats = REQUIRED_FEATURES;
   const missingFeats = requiredFeats.filter((f) => !feats.has(f));
   if (methodReq === 'A' && missingFeats.length) {
     guardErrors.push(`server lacks ${missingFeats[0]}; front door must use its fallback`);
@@ -1983,6 +1904,12 @@ export function buildPlanDoc(snap, opts = {}) {
     }
   }
   const finalIds = capResult.kept.filter((id) => lockKeptSet.has(id));
+
+  // Decision 0024: a seat that will run must resolve a model and an effort; only admitted items are checked.
+  const dispatchErrors = finalIds.flatMap((id) => (derivedById[id] && derivedById[id].dispatchErrors) || []);
+  if (dispatchErrors.length) {
+    return { ok: false, refused: true, errors: dispatchErrors };
+  }
 
   const allDeferred = [
     ...crossRun.deferred,
@@ -2074,7 +2001,7 @@ export function buildPlanDoc(snap, opts = {}) {
 
   warnings.push(...sharedFileWarnings);
   if (profile && typeof profile === 'object' && 'defaultModels' in profile) {
-    warnings.push('profile.defaultModels is ignored: stage model and effort come from dispatch-policy.json');
+    warnings.push("profile.defaultModels is ignored: stage model and effort come from the seat's declared dispatch");
   }
   if (profile && profile.runBudget && typeof profile.runBudget === 'object' && !Array.isArray(profile.runBudget)) {
     for (const k of ['tokens', 'costUsd']) {
@@ -2301,7 +2228,7 @@ export function validatePlanDoc(doc, argsSchema, snapshot) {
       errors.push('serverRunId requires project.scratchDir');
     }
     const feats = new Set((doc.args.capabilities && doc.args.capabilities.features) || []);
-    for (const f of ['seats', 'dispatchBySeat', 'rules']) {
+    for (const f of REQUIRED_FEATURES) {
       if (!feats.has(f)) {
         errors.push(`server lacks ${f}; front door must use its fallback`);
         break;

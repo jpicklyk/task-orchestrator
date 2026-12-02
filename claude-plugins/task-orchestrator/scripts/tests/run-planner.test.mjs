@@ -69,7 +69,7 @@ function baseSnapshot(overrides = {}) {
         rootId: "00000000-0000-4000-8000-000000000000",
         ancestorId: null,
         capturedAt: NOW,
-        features: ["seats", "dispatchBySeat", "independent_of", "rules"],
+        features: ["seats", "dispatchBySeat", "seatDispatch", "independent_of", "rules"],
         rulesServed: [{ key: "commit-discipline", rulesVersion: "1" }],
         candidates: [],
         blocked: [],
@@ -105,14 +105,19 @@ function plainCandidate({ id, short, parentId = null, priority = "high", complex
 }
 
 function plainSchema(fingerprint = "fp1") {
+    // Decision 0024: a type whose items run in a run declares its seats, with their dispatch.
     return {
         status: "ok",
         type: "scratch-a",
         configFingerprint: fingerprint,
         configSource: "per-root",
+        seats: [
+            { name: "planner", phase: "queue", model: "opus", effort: "high" },
+            { name: "implementer", phase: "work", enters: true, model: "sonnet", effort: "medium" },
+        ],
         notes: [
-            { key: "specification", role: "queue", required: true, seat: null },
-            { key: "session-tracking", role: "work", required: true, seat: null },
+            { key: "specification", role: "queue", required: true, seat: "planner" },
+            { key: "session-tracking", role: "work", required: true, seat: "implementer" },
         ],
     };
 }
@@ -135,13 +140,13 @@ function bugFixLikeSchema(fingerprint = "fp-bug") {
             { key: "test-plan", role: "queue", required: true, seat: "planner", skill: "test-author" },
             { key: "implementation-notes", role: "work", required: true, seat: "implementer" },
             { key: "session-tracking", role: "work", required: true, seat: "orchestrator" },
-            { key: "test-manifest", role: "work", required: true, seat: "test-author", skill: "test-author" },
+            { key: "test-manifest", role: "work", required: true, seat: "test-author", skill: "test-author", independentOf: ['implementer'] },
         ],
         seats: [
-            { name: "planner", phase: "queue" },
-            { name: "implementer", phase: "work", enters: true },
-            { name: "orchestrator", phase: "work" },
-            { name: "test-author", phase: "work", after: ["implementer"], readsExclude: ["implementation-notes", "session-tracking"] },
+            { name: "planner", phase: "queue", model: 'opus', effort: 'high' },
+            { name: "implementer", phase: "work", model: 'sonnet', effort: 'medium', enters: true },
+            { name: "orchestrator", phase: "work", model: 'sonnet', effort: 'medium' },
+            { name: "test-author", phase: "work", model: 'sonnet', effort: 'medium', after: ["implementer"], readsExclude: ["implementation-notes", "session-tracking"] },
         ],
         dispatch: { work: { agent: "task-orchestrator:implementer" } },
         dispatchBySeat: { work: { "test-author": { agent: null, model: "sonnet" } } },
@@ -392,11 +397,13 @@ test("S5: resolveDispatch — dispatch[phase] applies only to the entry/implicit
     assert.notEqual(otherSeatResult.agent, "task-orchestrator:implementer");
 });
 
-test("S5: resolveDispatch falls back to the policy class when neither dispatchBySeat nor dispatch[phase] applies; model always set", () => {
-    const schemaEntry = { status: "ok" }; // no dispatch/dispatchBySeat at all
+test("S5 (0024): resolveDispatch falls back to no class: with no seat entry and no trait dispatch, model and effort are null", () => {
+    const schemaEntry = { status: "ok" }; // no seats, no dispatch/dispatchBySeat at all
     const result = resolveDispatch(schemaEntry, "planner", "queue", { enters: false, implicitOwner: false });
-    assert.deepEqual({ model: result.model, effort: result.effort }, cls("planning")); // planner -> planning
-    assert.ok(result.agent === null || result.agent === undefined);
+    assert.deepEqual(result, { agent: null, model: null, effort: null });
+    // Twin: the seat entry's own dispatch answers.
+    const declared = { status: "ok", seats: [{ name: "planner", phase: "queue", model: "opus", effort: "high" }] };
+    assert.deepEqual(resolveDispatch(declared, "planner", "queue", {}), { agent: null, model: "opus", effort: "high" });
 });
 
 test("S5: resolveDispatch preserves an explicit null agent from dispatchBySeat", () => {
@@ -883,33 +890,24 @@ test("S16: CLI plan succeeds (exit 0) on a valid snapshot and emits a valid plan
 // fingerprint null, warning naming /manage-schemas. [§4.3 S2]
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("S17: deriveStages on a not-found schema gives a single implementer stage, schemaFree, and a /manage-schemas warning", () => {
+test("S17 (0024): deriveStages on a not-found schema derives no stage: excluded with no declared seats, schemaFree, and a /manage-schemas warning", () => {
     const snap = loadFixture("schema-free.json");
     const candidate = snap.candidates[0];
     const schemaEntry = snap.schemas[candidate.id];
     const result = deriveStages(candidate, schemaEntry, { rulesServed: [], noteOwners: [], profile: snap.profile });
 
     assert.equal(result.schemaFree, true);
-    assert.equal(result.stages.length, 1);
-    const stage = result.stages[0];
-    assert.equal(stage.seat, "implementer");
-    assert.equal(stage.phase, "work");
-    assert.equal(stage.enters, true);
-    assert.equal(stage.implicitOwner, true);
-    assert.deepEqual(stage.notes, []);
-    assert.equal(stage.writes, true);
-    assert.equal(stage.output, "implementer-v1");
+    assert.deepEqual(result.stages, []);
+    assert.equal(result.exclude, "no declared seats");
     assert.ok(result.warnings.some((w) => w.includes("/manage-schemas")));
 });
 
-test("S17 (integration): schema-free item's plan-doc item has configFingerprint null and schemaFree true", () => {
+test("S17 (integration, 0024): a schema-free item alone admits nothing and is excluded with no declared seats", () => {
     const snap = loadFixture("schema-free.json");
     const result = buildPlanDoc(clone(snap), { now: NOW });
-    assert.equal(result.ok, true, JSON.stringify(result.errors));
-    assert.equal(result.doc.args.items.length, 1);
-    const item = result.doc.args.items[0];
-    assert.equal(item.schemaFree, true);
-    assert.equal(item.configFingerprint, null);
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.errors, ["no items admitted"]);
+    assert.deepEqual(result.doc.meta.excluded.map((e) => e.reason), ["no declared seats"]);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -934,7 +932,7 @@ test("S18: deriveStages on a work-role item skips the queue stage and any seat w
 });
 
 test("S18: lockSourceDeferrals defers a shared-mode resumed item with no planner-v1 stage when another writer is present", () => {
-    const resumedNoPlanner = { id: "x1", stages: [{ seat: "test-author", phase: "work", writes: true, output: "test-author-v1" }] };
+    const resumedNoPlanner = { id: "x1", stages: [{ seat: "test-author", phase: "work", writes: true, output: "independent-author-v1" }] };
     const otherWriter = { id: "x2", stages: [{ seat: "planner", phase: "queue", writes: false, output: "planner-v1" }, { seat: "implementer", phase: "work", writes: true, output: "implementer-v1" }] };
     const derivedById = { x1: resumedNoPlanner, x2: otherWriter };
     const result = lockSourceDeferrals(["x1", "x2"], derivedById, "shared");
@@ -943,7 +941,7 @@ test("S18: lockSourceDeferrals defers a shared-mode resumed item with no planner
 });
 
 test("S18: lockSourceDeferrals keeps a resumed item with no planner-v1 stage when it is the run's only writer", () => {
-    const resumedNoPlanner = { id: "x1", stages: [{ seat: "test-author", phase: "work", writes: true, output: "test-author-v1" }] };
+    const resumedNoPlanner = { id: "x1", stages: [{ seat: "test-author", phase: "work", writes: true, output: "independent-author-v1" }] };
     const derivedById = { x1: resumedNoPlanner };
     const result = lockSourceDeferrals(["x1"], derivedById, "shared");
     assert.deepEqual(result.kept, ["x1"]);
@@ -951,7 +949,7 @@ test("S18: lockSourceDeferrals keeps a resumed item with no planner-v1 stage whe
 });
 
 test("S18: lockSourceDeferrals is a no-op in per-item mode", () => {
-    const resumedNoPlanner = { id: "x1", stages: [{ seat: "test-author", phase: "work", writes: true, output: "test-author-v1" }] };
+    const resumedNoPlanner = { id: "x1", stages: [{ seat: "test-author", phase: "work", writes: true, output: "independent-author-v1" }] };
     const otherWriter = { id: "x2", stages: [{ seat: "implementer", phase: "work", writes: true, output: "implementer-v1" }] };
     const derivedById = { x1: resumedNoPlanner, x2: otherWriter };
     const result = lockSourceDeferrals(["x1", "x2"], derivedById, "per-item");
@@ -991,7 +989,7 @@ function schemaWithSeat(seatExtra, noteExtra, seatName = "reviewer2") {
             { key: "review-note", role: "work", required: true, seat: seatName, ...noteExtra },
         ],
         seats: [
-            { name: "implementer", phase: "work", enters: true },
+            { name: "implementer", phase: "work", model: 'sonnet', effort: 'medium', enters: true },
             { name: seatName, phase: "work", after: ["implementer"], ...seatExtra },
         ],
     };
@@ -1011,9 +1009,9 @@ test("S20: extractor is NOT inserted when the seat is named test-author but read
     assert.ok(!result.stages.some((s) => s.seat === "declarations-extractor"));
 });
 
-test("S20: extractor IS inserted when the seat is named test-author AND readsExclude is non-empty (note has no skill)", () => {
+test("S20 (0024): extractor IS inserted when the seat owns a note declaring independentOf AND readsExclude is non-empty (note has no skill)", () => {
     const candidate = { id: "z3", short: "z3000000", title: "Z", priority: "high", complexity: 1, type: "scratch-x", role: "queue", parentId: null, traits: [], hasChildren: false, source: "ready" };
-    const schemaEntry = schemaWithSeat({ readsExclude: ["implementation-notes"] }, {}, "test-author");
+    const schemaEntry = schemaWithSeat({ readsExclude: ["implementation-notes"] }, { independentOf: ["implementer"] });
     const result = deriveStages(candidate, schemaEntry, { rulesServed: [{ key: "declarations-extractor", rulesVersion: "1" }], noteOwners: [] });
     assert.ok(result.stages.some((s) => s.seat === "declarations-extractor" && s.inserted === true));
 });
@@ -1490,7 +1488,8 @@ test("(4) a profile carrying defaultModels gets one warning and its values are i
 });
 
 test("(4) AC2: every stage dispatch in every fixture plan carries a model and an effort", () => {
-    for (const name of ["independent-two.json", "mixed-types.json", "schema-free.json", "per-item-overlap.json", "in-run-edge-shared.json"]) {
+    // schema-free.json is left out: its only item declares no seats, so it plans nothing (decision 0024).
+    for (const name of ["independent-two.json", "mixed-types.json", "per-item-overlap.json", "in-run-edge-shared.json"]) {
         const res = buildPlanDoc(loadFixture(name), { now: NOW });
         assert.equal(res.ok, true, `${name}: ${JSON.stringify(res.errors)}`);
         for (const item of res.doc.args.items) {
@@ -1748,7 +1747,7 @@ function optionalNotesCtx() {
     return { rulesServed: snap.rulesServed, noteOwners: [], profile: snap.profile };
 }
 
-test("1f00ae1e: seat-less schema - delegation-metadata leaves implementer notes and lands in orchestratorNotes", () => {
+test("1f00ae1e (0024): a seat-less schema is excluded with no declared seats, whatever its notes", () => {
     const schemaEntry = {
         status: "ok", type: "plugin-change", configFingerprint: "fp1", configSource: "per-root",
         notes: [
@@ -1758,37 +1757,17 @@ test("1f00ae1e: seat-less schema - delegation-metadata leaves implementer notes 
         ],
     };
     const result = deriveStages(optionalNotesCandidate(), schemaEntry, optionalNotesCtx());
-    const impl = result.stages.find((s) => s.seat === "implementer");
-    assert.deepEqual(impl.notes, ["session-tracking"]);
-    assert.equal("optionalNotes" in impl, false);
-    assert.deepEqual(result.orchestratorNotes, ["delegation-metadata"]);
+    assert.equal(result.exclude, "no declared seats");
+    assert.deepEqual(result.stages, []);
     assert.equal(ORCHESTRATOR_PROVENANCE_NOTE, "delegation-metadata");
-});
-
-test("1f00ae1e: seat-less schema - another optional work note stays in notes and is listed in optionalNotes", () => {
-    const schemaEntry = {
-        status: "ok", type: "plugin-change", configFingerprint: "fp1", configSource: "per-root",
-        notes: [
-            { key: "specification", role: "queue", required: true, seat: null },
-            { key: "session-tracking", role: "work", required: true, seat: null },
-            { key: "extra-observations", role: "work", required: false, seat: null },
-        ],
-    };
-    const result = deriveStages(optionalNotesCandidate(), schemaEntry, optionalNotesCtx());
-    const impl = result.stages.find((s) => s.seat === "implementer");
-    assert.deepEqual(impl.notes, ["session-tracking", "extra-observations"]);
-    assert.deepEqual(impl.optionalNotes, ["extra-observations"]);
-    const planner = result.stages.find((s) => s.seat === "planner");
-    assert.equal("optionalNotes" in planner, false);
-    assert.deepEqual(result.orchestratorNotes, []);
 });
 
 test("1f00ae1e: seat-aware schema - an optional seat-owned note sets optionalNotes on that stage, ownership unchanged", () => {
     const schemaEntry = {
         status: "ok", type: "plugin-change", configFingerprint: "fp1", configSource: "per-root",
         seats: [
-            { name: "planner", phase: "queue" },
-            { name: "implementer", phase: "work", enters: true },
+            { name: "planner", phase: "queue", model: 'opus', effort: 'high' },
+            { name: "implementer", phase: "work", model: 'sonnet', effort: 'medium', enters: true },
         ],
         notes: [
             { key: "specification", role: "queue", required: true, seat: "planner" },
@@ -1803,37 +1782,26 @@ test("1f00ae1e: seat-aware schema - an optional seat-owned note sets optionalNot
     assert.equal("optionalNotes" in result.stages.find((s) => s.seat === "planner"), false);
 });
 
-test("1f00ae1e: schema-free item is unchanged (no optionalNotes, no orchestratorNotes)", () => {
+test("1f00ae1e: schema-free item derives no stage and no orchestratorNotes", () => {
     const snap = loadFixture("schema-free.json");
     const candidate = snap.candidates[0];
     const result = deriveStages(candidate, snap.schemas[candidate.id], { rulesServed: snap.rulesServed, noteOwners: [], profile: snap.profile });
     assert.equal(result.schemaFree, true);
-    assert.equal(result.stages.some((st) => "optionalNotes" in st), false);
+    assert.deepEqual(result.stages, []);
     assert.deepEqual(result.orchestratorNotes || [], []);
-});
-
-test("1f00ae1e: seat-less planner stage lists an optional queue note in optionalNotes", () => {
-    const schemaEntry = {
-        status: "ok", type: "plugin-change", configFingerprint: "fp1", configSource: "per-root",
-        notes: [
-            { key: "specification", role: "queue", required: true },
-            { key: "queue-extra", role: "queue", required: false },
-            { key: "session-tracking", role: "work", required: true },
-        ],
-    };
-    const result = deriveStages(optionalNotesCandidate(), schemaEntry, optionalNotesCtx());
-    const planner = result.stages.find((s) => s.seat === "planner");
-    assert.deepEqual(planner.notes, ["specification", "queue-extra"]);
-    assert.deepEqual(planner.optionalNotes, ["queue-extra"]);
 });
 
 test("1f00ae1e: a note with no required field is NOT optional (stays audited)", () => {
     const schemaEntry = {
         status: "ok", type: "plugin-change", configFingerprint: "fp1", configSource: "per-root",
+        seats: [
+            { name: "planner", phase: "queue", model: "opus", effort: "high" },
+            { name: "implementer", phase: "work", enters: true, model: "sonnet", effort: "medium" },
+        ],
         notes: [
-            { key: "specification", role: "queue", required: true },
-            { key: "session-tracking", role: "work", required: true },
-            { key: "no-flag", role: "work" },
+            { key: "specification", role: "queue", required: true, seat: "planner" },
+            { key: "session-tracking", role: "work", required: true, seat: "implementer" },
+            { key: "no-flag", role: "work", seat: "implementer" },
         ],
     };
     const result = deriveStages(optionalNotesCandidate(), schemaEntry, optionalNotesCtx());

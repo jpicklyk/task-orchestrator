@@ -139,17 +139,17 @@ function filesContaining(dirs, needles) {
 import { ralphSeatOf, RALPH_SEAT, seatTokenFilePath } from '../ralph-lib.mjs'
 
 test('AC9: ralphSeatOf picks the first entering work seat, else the first work seat, else implementer', () => {
-  assert.equal(ralphSeatOf({ seats: [{ name: 'planner', phase: 'queue', enters: true }, { name: 'builder', phase: 'work', enters: true }] }), 'builder')
-  assert.equal(ralphSeatOf({ seats: [{ name: 'helper', phase: 'work' }, { name: 'builder', phase: 'work', enters: true }] }), 'builder', 'entering wins over order')
-  assert.equal(ralphSeatOf({ seats: [{ name: 'helper', phase: 'work' }, { name: 'other', phase: 'work' }] }), 'helper', 'no entering seat: the first work seat')
-  assert.equal(ralphSeatOf({ seats: [{ name: 'planner', phase: 'queue' }] }), RALPH_SEAT)
+  assert.equal(ralphSeatOf({ seats: [{ name: 'planner', phase: 'queue', model: 'opus', effort: 'high', enters: true }, { name: 'builder', phase: 'work', model: 'sonnet', effort: 'medium', enters: true }] }), 'builder')
+  assert.equal(ralphSeatOf({ seats: [{ name: 'helper', phase: 'work', model: 'sonnet', effort: 'medium' }, { name: 'builder', phase: 'work', model: 'sonnet', effort: 'medium', enters: true }] }), 'builder', 'entering wins over order')
+  assert.equal(ralphSeatOf({ seats: [{ name: 'helper', phase: 'work', model: 'sonnet', effort: 'medium' }, { name: 'other', phase: 'work', model: 'sonnet', effort: 'medium' }] }), 'helper', 'no entering seat: the first work seat')
+  assert.equal(ralphSeatOf({ seats: [{ name: 'planner', phase: 'queue', model: 'opus', effort: 'high' }] }), RALPH_SEAT)
   assert.equal(ralphSeatOf({ notes: [] }), RALPH_SEAT, 'seat-less')
   assert.equal(ralphSeatOf(null), RALPH_SEAT)
   assert.equal(ralphSeatOf(undefined), RALPH_SEAT)
 })
 
 test('AC9: an item whose schema declares builder (work, enters) is assigned builder', async () => {
-  const schema = { type: 'feature-task', seats: [{ name: 'planner', phase: 'queue' }, { name: 'builder', phase: 'work', enters: true }], notes: [] }
+  const schema = { type: 'feature-task', seats: [{ name: 'planner', phase: 'queue', model: 'opus', effort: 'high' }, { name: 'builder', phase: 'work', model: 'sonnet', effort: 'medium', enters: true }], notes: [] }
   const s = await scenario({ items: [A], apiOpts: { schema } })
   assert.equal(s.res.timedOut, false, tail(s))
   const assigns = opsNamed(s, 'assign')

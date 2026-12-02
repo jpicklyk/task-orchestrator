@@ -1,5 +1,6 @@
 // Item d6282659 (P12 A1): the two rule classes. A protocol rule is chosen from the seat's served facts (enters, writes) and,
-// for a writing seat, protocol.commit from capabilities.commit; a seat default comes from the defaults row by seat name.
+// for a writing seat, protocol.commit from capabilities.commit. Amended for decision 0024: there are no seat defaults; a
+// seat's other rules are its declared list, so the fixtures declare the list a setup template writes.
 // Scenarios S1-S9, S11-S13, S16 and S17 of the frozen test-plan (S10 is hooks/tests/rule-classes-hint.test.mjs; S14 and
 // S15 are hooks/tests/commit-rules-text.test.mjs).
 //
@@ -38,41 +39,37 @@ const CM = 'commit-message'
 const TABLE = loadSeatRules()
 const set = (...keys) => new Set(keys)
 const served = (...keys) => keys.map((key) => ({ key, rulesVersion: '1' }))
-const FEATURES = ['seats', 'dispatchBySeat', 'rules', 'seatWrites', 'orchestratorNotes']
+const FEATURES = ['seats', 'dispatchBySeat', 'seatDispatch', 'rules', 'seatWrites', 'orchestratorNotes']
 const ALL_KEYS = [PC, CM, 'closure-notes', 'planning-sweeps', 'review-cited-claims', 'review-scoping', 'x', 'n', 'zero-warnings']
 const SERVED = served(...ALL_KEYS)
 
-const impl = (over) => seatRulesFor(TABLE, { role: 'implementer', seat: 'implementer', enters: true, writes: true, declared: undefined, noteRules: ['n'], served: null, ...over })
+const IMPL_LIST = ['closure-notes', CM, 'seat-conduct']
+const PLANNER_LIST = ['planning-sweeps', 'review-cited-claims', 'seat-conduct']
+const impl = (over) => seatRulesFor(TABLE, { role: 'implementer', seat: 'implementer', enters: true, writes: true, declared: IMPL_LIST, noteRules: ['n'], served: null, ...over })
 
 // ---- S1, S2: the table ----------------------------------------------------------------------------------------------
 
-test('S1: seat-rules.json has no pluginChosen or writerChosen, the capability keys are exactly the five, and the writing rows default to commit-message', () => {
+test('S1 (0024): seat-rules.json holds protocol keys only: no pluginChosen, writerChosen or defaults; the capability keys are exactly the four', () => {
   const text = readFileSync(TABLE_PATH, 'utf8')
   const table = JSON.parse(text)
-  assert.equal(text.includes('pluginChosen'), false)
-  assert.equal(text.includes('writerChosen'), false)
-  assert.deepEqual(Object.keys(table.capabilities).sort(), ['commit', 'entry', 'inPhase', 'readOnly', 'seatRows'])
+  for (const word of ['pluginChosen', 'writerChosen', 'defaults', 'seatRows']) assert.equal(text.includes(word), false, word)
+  assert.deepEqual(Object.keys(table.capabilities).sort(), ['commit', 'entry', 'inPhase', 'readOnly'])
   assert.equal(table.capabilities.commit, PC)
   for (const [name, row] of Object.entries(table.roles)) {
-    assert.deepEqual(Object.keys(row).sort(), ['defaults', 'protocol'], `row ${name} holds only protocol and defaults`)
-    assert.equal(row.defaults.includes('commit-discipline'), false, `row ${name} defaults`)
+    assert.deepEqual(Object.keys(row), ['protocol'], `row ${name} holds only its protocol`)
     assert.notEqual(row.protocol, 'commit-discipline', `row ${name} protocol`)
   }
-  for (const name of ['implementer', 'test-author', 'work-seat']) assert.ok(table.roles[name].defaults.includes(CM), `${name} defaults hold ${CM}`)
-  // twin of the absence above: a row that does not write holds no commit-message
-  for (const name of ['planner', 'reviewer', 'queue-seat', 'read-only', 'declarations-extractor']) assert.equal(table.roles[name].defaults.includes(CM), false, name)
 })
 
-test('S2: loadSeatRules gives capabilities.commit and rows without pluginChosen', () => {
+test('S2: loadSeatRules gives capabilities.commit and protocol-only rows', () => {
   assert.equal(TABLE.capabilities.commit, PC)
-  assert.deepEqual(Object.keys(TABLE.capabilities).sort(), ['commit', 'entry', 'inPhase', 'readOnly', 'seatRows'])
-  for (const [name, row] of Object.entries(TABLE.roles)) assert.equal(Object.hasOwn(row, 'pluginChosen'), false, name)
-  assert.deepEqual(TABLE.roles.implementer, { protocol: 'protocol.entry-seat', defaults: ['closure-notes', CM, 'seat-conduct'] })
+  assert.deepEqual(Object.keys(TABLE.capabilities).sort(), ['commit', 'entry', 'inPhase', 'readOnly'])
+  assert.deepEqual(TABLE.roles.implementer, { protocol: 'protocol.entry-seat' })
 })
 
 // ---- S3-S6: seatRulesFor with writes --------------------------------------------------------------------------------
 
-test('S3: a writing implementer with served unknown gets protocol.commit first, then the note rules, the defaults; no degradation', () => {
+test('S3: a writing implementer with served unknown gets protocol.commit first, then the note rules, its declared list; no degradation', () => {
   const r = impl({})
   assert.deepEqual(r.rules, [PC, 'n', 'closure-notes', CM, 'seat-conduct'])
   assert.deepEqual(r.degradations, [])
@@ -81,7 +78,7 @@ test('S3: a writing implementer with served unknown gets protocol.commit first, 
 test('S4: without writes, or with writes false, protocol.commit is absent; a non-writer declaring it has it dropped and reported', () => {
   assert.deepEqual(impl({ writes: undefined }).rules, ['n', 'closure-notes', CM, 'seat-conduct'], 'writes absent')
   assert.deepEqual(impl({ writes: false }).rules, ['n', 'closure-notes', CM, 'seat-conduct'], 'writes false')
-  const planner = (over) => seatRulesFor(TABLE, { role: 'planner', seat: 'planner', writes: false, declared: undefined, noteRules: [], served: null, ...over })
+  const planner = (over) => seatRulesFor(TABLE, { role: 'planner', seat: 'planner', writes: false, declared: PLANNER_LIST, noteRules: [], served: null, ...over })
   const declared = planner({ declared: [PC, 'x'] })
   assert.deepEqual(declared.rules, ['x'])
   assert.deepEqual(declared.degradations, [`seat rule ${PC} dropped: protocol rule of another role (planner)`])
@@ -94,26 +91,27 @@ test('S4: without writes, or with writes false, protocol.commit is absent; a non
   assert.deepEqual(writer.degradations, [])
 })
 
-test('S5: a served Set without protocol.commit drops it with exactly one degradation, an empty Set the same, served null keeps it; an unserved commit-message is silent', () => {
-  const noPc = impl({ served: set('n', 'closure-notes', CM) })
+test('S5: a served Set without protocol.commit drops it with exactly one degradation, an empty Set the same, served null keeps it; an unserved declared key is reported', () => {
+  const two = (over) => impl({ declared: ['closure-notes', CM], ...over })
+  const noPc = two({ served: set('n', 'closure-notes', CM) })
   assert.deepEqual(noPc.rules, ['n', 'closure-notes', CM])
   assert.deepEqual(noPc.degradations, [`seat rule ${PC} not served (implementer)`])
-  const empty = impl({ served: set() })
+  const empty = two({ served: set() })
   assert.deepEqual(empty.rules, [])
-  assert.deepEqual(empty.degradations, [`seat rule ${PC} not served (implementer)`])
-  const noCm = impl({ served: set(PC, 'n', 'closure-notes') })
+  assert.deepEqual(empty.degradations, [PC, 'closure-notes', CM].map((k) => `seat rule ${k} not served (implementer)`))
+  const noCm = two({ served: set(PC, 'n', 'closure-notes') })
   assert.deepEqual(noCm.rules, [PC, 'n', 'closure-notes'])
-  assert.deepEqual(noCm.degradations, [], 'an unserved seat default is dropped silently')
-  assert.deepEqual(impl({ served: set(PC, 'n', 'closure-notes', CM) }).rules, [PC, 'n', 'closure-notes', CM])
+  assert.deepEqual(noCm.degradations, [`seat rule ${CM} not served (implementer)`], 'an unserved declared key is reported (0024: no silent defaults)')
+  assert.deepEqual(two({ served: set(PC, 'n', 'closure-notes', CM) }).rules, [PC, 'n', 'closure-notes', CM])
   assert.deepEqual(impl({ served: null }).rules, [PC, 'n', 'closure-notes', CM, 'seat-conduct'], 'served null keeps it')
   // a non-entering writer names its own seat in the report
-  const fix = impl({ seat: 'implementer-a1', enters: false, served: set('n') })
-  assert.deepEqual(fix.degradations, [`seat rule ${PC} not served (implementer-a1)`])
+  const fix = two({ seat: 'implementer-a1', enters: false, served: set('n') })
+  assert.equal(fix.degradations[0], `seat rule ${PC} not served (implementer-a1)`)
 })
 
-test('S6: a plain declared list follows protocol.commit; an add form keeps the defaults; a declared protocol.commit is listed once', () => {
+test('S6: a plain declared list follows protocol.commit; the withdrawn add form binds nothing; a declared protocol.commit is listed once', () => {
   assert.deepEqual(impl({ declared: ['x'], noteRules: [] }).rules, [PC, 'x'])
-  assert.deepEqual(impl({ declared: { add: ['x'] }, addSupported: true, noteRules: [] }).rules, [PC, 'closure-notes', CM, 'seat-conduct', 'x'])
+  assert.deepEqual(impl({ declared: { add: ['x'] }, noteRules: [] }).rules, [PC])
   const own = impl({ declared: [PC, 'x'], noteRules: [] })
   assert.deepEqual(own.rules, [PC, 'x'])
   assert.deepEqual(own.degradations, [])
@@ -127,7 +125,7 @@ test('probes: a table without capabilities.commit (absent or null) gives no prot
   for (const mutate of [(c) => { delete c.commit }, (c) => { c.commit = null }]) {
     const t = structuredClone(TABLE)
     mutate(t.capabilities)
-    const r = seatRulesFor(t, { role: 'implementer', seat: 'implementer', enters: true, writes: true, noteRules: ['n'], served: null })
+    const r = seatRulesFor(t, { role: 'implementer', seat: 'implementer', enters: true, writes: true, declared: IMPL_LIST, noteRules: ['n'], served: null })
     assert.deepEqual(r.rules, ['n', 'closure-notes', CM, 'seat-conduct'])
     assert.deepEqual(r.degradations, [])
   }
@@ -155,7 +153,7 @@ test('S8: old branch (no stage.protocol): the same three cases from the role pat
   const nonWriter = { seat: 'planner', phase: 'queue', writes: false, notes: ['task-scope'], rules: [PC, 'x'] }
   assert.deepEqual(promptKeysFor(TABLE, nonWriter), ['protocol.in-phase-seat', 'x'])
   assert.deepEqual(promptKeysFor(TABLE, { ...writer, rules: ['closure-notes'] }), ['protocol.entry-seat', 'closure-notes'])
-  const author = { seat: 'test-author', phase: 'work', writes: true, notes: ['test-manifest'], output: 'test-author-v1', rules: [PC, CM] }
+  const author = { seat: 'test-author', phase: 'work', writes: true, notes: ['test-manifest'], output: 'independent-author-v1', rules: [PC, CM] }
   assert.deepEqual(promptKeysFor(TABLE, author), ['protocol.in-phase-seat', PC, CM])
 })
 
@@ -169,15 +167,15 @@ const entryFor = () => ({
   status: 'ok', type: 'feature-task', configFingerprint: 'fp-rc', configSource: 'per-root',
   notes: [
     { key: 'specification', role: 'queue', required: true, owningSeat: 'planner' },
-    { key: 'test-manifest', role: 'work', required: true, owningSeat: 'test-author' },
+    { key: 'test-manifest', role: 'work', required: true, owningSeat: 'test-author', independentOf: ['implementer'] },
     { key: 'session-tracking', role: 'work', required: true, owningSeat: 'implementer' },
     { key: 'review-checklist', role: 'review', required: true, owningSeat: 'reviewer' },
   ],
   seats: [
-    { name: 'planner', phase: 'queue', writes: false },
-    { name: 'implementer', phase: 'work', enters: true, writes: true },
-    { name: 'test-author', phase: 'work', writes: true, after: ['implementer'] },
-    { name: 'reviewer', phase: 'review', writes: false },
+    { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', writes: false, rules: ['planning-sweeps', 'review-cited-claims'] },
+    { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true, rules: ['closure-notes', CM] },
+    { name: 'test-author', phase: 'work', model: 'sonnet', effort: 'medium', writes: true, after: ['implementer'], rules: [CM] },
+    { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', writes: false, rules: ['review-scoping', 'review-cited-claims'] },
   ],
 })
 const derive = (rulesServed = SERVED, entry = entryFor()) => deriveStages(candidate(), entry, { rulesServed, noteOwners: [], features: FEATURES })
@@ -245,19 +243,10 @@ test('S11: protocol.commit not served: the item is planned, each writing stage r
   assert.equal(derive([]).degradations.map(String).filter((d) => d.includes(PC)).length, 2)
 })
 
-test('S12: a schema that is not found gives the implicit implementer protocol.commit plus the served implementer defaults, nothing when protocol.commit is not served', () => {
+test('S12 (0024): a schema that is not found gives no stage: the item is excluded with no declared seats', () => {
   const found = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: served(PC, CM, 'closure-notes'), noteOwners: [] })
-  const impl = found.stages.find((s) => s.seat === 'implementer')
-  assert.ok(impl, 'an implementer stage exists')
-  assert.deepEqual(impl.rules, [PC, 'closure-notes', CM])
-  const p = prompts(found, 'implementer')
-  assert.deepEqual(keysOf(p.workflow), ['protocol.entry-seat', PC, 'closure-notes', CM])
-  assert.deepEqual(keysOf(p.exec), ['protocol.entry-seat', PC, 'closure-notes', CM])
-  const unserved = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: served(CM, 'closure-notes'), noteOwners: [] })
-  assert.deepEqual(unserved.stages.find((s) => s.seat === 'implementer').rules, ['closure-notes', CM])
-  const none = deriveStages(candidate(), { status: 'not-found' }, { rulesServed: [], noteOwners: [] })
-  assert.deepEqual(none.stages.find((s) => s.seat === 'implementer').rules ?? [], [])
-  assert.ok(unserved.degradations.map(String).includes(`seat rule ${PC} not served (implementer)`), JSON.stringify(unserved.degradations))
+  assert.deepEqual(found.stages, [])
+  assert.equal(found.exclude, 'no declared seats')
 })
 
 test('S13: the COMMIT line names protocol.commit for a writer holding it, says only "keeping" for a writer without it, and is absent for a non-writer', () => {

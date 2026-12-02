@@ -164,7 +164,7 @@ Show this schema to the user:
         guidance: "Verify: (1) fix addresses diagnosed root cause, (2) regression test exists, (3) edge cases covered. Tag each finding spec or standards, then close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
 ```
 
-These templates carry no `skill:` lines: add a `skill:` to a note only for a skill the workspace actually has (exact-name rule, see `config-format.md`). They declare no `seats:` either, so each phase's seat gets the plugin's default skills; a seat's own `skills:` list is described in the seat-entry table of `config-format.md`. A `default_traits` entry must name a trait defined in the same document or the server config (an unknown name rejects a push); see the trait library in `workflow-patterns.md`.
+These templates carry no `skill:` lines: add a `skill:` to a note only for a skill the workspace actually has (exact-name rule, see `config-format.md`). They declare no `seats:` either, so their items are worked inline and never planned into a run; to run them in a run, add seats with the recommended lists, `model` and `effort` from `example-schemas.md` ("Seats: the recommended lists"). A `default_traits` entry must name a trait defined in the same document or the server config (an unknown name rejects a push); see the trait library in `workflow-patterns.md`.
 
 ### After showing the template
 

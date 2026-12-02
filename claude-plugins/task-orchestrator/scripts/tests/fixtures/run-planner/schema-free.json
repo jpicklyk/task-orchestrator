@@ -3,7 +3,7 @@
   "rootId": "00000000-0000-4000-8000-000000000000",
   "ancestorId": null,
   "capturedAt": "2026-09-28T12:00:00Z",
-  "features": ["seats", "dispatchBySeat", "independent_of", "rules"],
+  "features": ["seats", "dispatchBySeat", "seatDispatch", "independent_of", "rules"],
   "rulesServed": [],
   "candidates": [
     {

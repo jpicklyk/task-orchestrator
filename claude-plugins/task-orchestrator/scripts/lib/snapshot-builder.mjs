@@ -73,6 +73,8 @@ function projectNote(n) {
   if (n.skills !== undefined) out.skills = n.skills;
   if (n.skillMode !== undefined) out.skillMode = n.skillMode;
   if (n.lane !== undefined) out.lane = stripText(n.lane);
+  // the served independent_of (decision 0024): the owner of such a note authors independently of the named seats
+  if (Array.isArray(n.independentOf) && n.independentOf.length > 0) out.independentOf = n.independentOf.slice();
   if (Number.isInteger(n.maxLength) && n.maxLength >= 1) out.maxLength = n.maxLength;
   return out;
 }
@@ -96,7 +98,7 @@ export function projectSchema(answer) {
       configSource: d.configSource,
       notes: d.notes.filter(isPlain).map(projectNote)
     };
-    for (const k of ['seats', 'dispatch', 'dispatchBySeat', 'resources', 'orchestrator']) {
+    for (const k of ['seats', 'defaultSeats', 'dispatch', 'dispatchBySeat', 'resources', 'orchestrator']) {
       if (d[k] !== undefined) out[k] = stripText(d[k]);
     }
     return out;

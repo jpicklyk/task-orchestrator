@@ -55,8 +55,8 @@ function schema({ seats, notes } = {}) {
       { key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' },
     ],
     seats: seats ?? [
-      { name: 'planner', phase: 'queue' },
-      { name: 'implementer', phase: 'work', enters: true },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
     ],
   }
 }
@@ -73,8 +73,8 @@ test('S6: a planner owning a note whose skill is a served rule gets [note rule, 
   const entry = schema({
     notes: [{ key: 'diagnosis', role: 'queue', required: true, seat: 'planner', skill: 'note-rule' }],
     seats: [
-      { name: 'planner', phase: 'queue', rules: ['x-rule'] },
-      { name: 'implementer', phase: 'work', enters: true },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['x-rule'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
     ],
   })
   const result = derive(entry)
@@ -88,8 +88,8 @@ test('S6: a rule that is both a note skill and a declared seat rule appears once
   const entry = schema({
     notes: [{ key: 'diagnosis', role: 'queue', required: true, seat: 'planner', skill: 'x-rule' }],
     seats: [
-      { name: 'planner', phase: 'queue', rules: ['x-rule'] },
-      { name: 'implementer', phase: 'work', enters: true },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['x-rule'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
     ],
   })
   assert.deepEqual(rulesOf(derive(entry), 'planner'), ['x-rule'])
@@ -98,8 +98,8 @@ test('S6: a rule that is both a note skill and a declared seat rule appears once
 test('S6 probe: duplicate keys inside the declared list collapse and keep their first-order position', () => {
   const entry = schema({
     seats: [
-      { name: 'planner', phase: 'queue', rules: ['y-rule', 'x-rule', 'y-rule'] },
-      { name: 'implementer', phase: 'work', enters: true },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['y-rule', 'x-rule', 'y-rule'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
     ],
   })
   assert.deepEqual(rulesOf(derive(entry), 'planner'), ['y-rule', 'x-rule'])
@@ -110,8 +110,8 @@ test('S6 probe: duplicate keys inside the declared list collapse and keep their 
 test('S7: a declared seat rule that is not served is absent from the stage and degrades with the stated text', () => {
   const entry = schema({
     seats: [
-      { name: 'planner', phase: 'queue', rules: ['x-rule', 'ghost-rule'] },
-      { name: 'implementer', phase: 'work', enters: true },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['x-rule', 'ghost-rule'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
     ],
   })
   const result = derive(entry)
@@ -127,8 +127,8 @@ test('S7: a declared seat rule that is not served is absent from the stage and d
 test('S7 probe: a served key differing only in case does not satisfy a declared key', () => {
   const entry = schema({
     seats: [
-      { name: 'planner', phase: 'queue', rules: ['x-rule'] },
-      { name: 'implementer', phase: 'work', enters: true },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['x-rule'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
     ],
   })
   const result = derive(entry, served('commit-discipline', 'X-Rule'))
@@ -138,22 +138,30 @@ test('S7 probe: a served key differing only in case does not satisfy a declared 
 
 // ---- S8: defaults by output class -------------------------------------------------------------
 
-test('S8: a seat-aware planner that declares no rules gets the planner defaults, a writing seat gets only protocol.commit (its defaults are unserved), a non-writing seat gets none', () => {
+test('S8 (0024): a seat that declares no rules gets none by its name; a writing seat gets only protocol.commit', () => {
   const entry = schema({
     seats: [
-      { name: 'planner', phase: 'queue' },
-      { name: 'implementer', phase: 'work', enters: true },
-      { name: 'orchestrator', phase: 'work', after: ['implementer'] },
-      { name: 'test-author', phase: 'work', after: ['implementer'] },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+      { name: 'orchestrator', phase: 'work', model: 'sonnet', effort: 'medium', after: ['implementer'] },
+      { name: 'test-author', phase: 'work', model: 'sonnet', effort: 'medium', after: ['implementer'] },
     ],
   })
   const result = derive(entry)
-  assert.deepEqual(rulesOf(result, 'planner'), ['planning-sweeps', 'review-cited-claims'])
+  assert.deepEqual(rulesOf(result, 'planner'), [])
   assert.deepEqual(rulesOf(result, 'implementer'), ['protocol.commit'])
   assert.deepEqual(rulesOf(result, 'test-author'), ['protocol.commit'])
+  // Twin: the planner declaring its list gets it.
+  const declared = schema({
+    seats: [
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['planning-sweeps', 'review-cited-claims'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+    ],
+  })
+  assert.deepEqual(rulesOf(derive(declared), 'planner'), ['planning-sweeps', 'review-cited-claims'])
 })
 
-test('S8: the implicit planner of a seat-less schema gets the planner defaults', () => {
+test('S8 (0024): a seat-less schema derives no stage: it is excluded with no declared seats', () => {
   const entry = {
     status: 'ok',
     type: 'scratch-seat',
@@ -165,8 +173,8 @@ test('S8: the implicit planner of a seat-less schema gets the planner defaults',
     ],
   }
   const result = derive(entry)
-  assert.deepEqual(rulesOf(result, 'planner'), ['planning-sweeps', 'review-cited-claims'])
-  assert.deepEqual(rulesOf(result, 'implementer'), ['protocol.commit'])
+  assert.equal(result.exclude, 'no declared seats')
+  assert.deepEqual(result.stages, [])
 })
 
 test('S8: unserved defaults are dropped silently, and an explicit empty list means no rules', () => {
@@ -177,28 +185,27 @@ test('S8: unserved defaults are dropped silently, and an explicit empty list mea
   const emptyDeclared = derive(
     schema({
       seats: [
-        { name: 'planner', phase: 'queue', rules: [] },
-        { name: 'implementer', phase: 'work', enters: true },
+        { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: [] },
+        { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
       ],
     })
   )
   assert.deepEqual(rulesOf(emptyDeclared, 'planner'), [], 'declared empty overrides the defaults even though they are served')
 })
 
-test('S8: a reviewer seat that declares no rules gets the review default when it is served', () => {
-  const entry = schema({
-    notes: [
-      { key: 'diagnosis', role: 'queue', required: true, seat: 'planner' },
-      { key: 'review-checklist', role: 'review', required: true, seat: 'reviewer' },
-    ],
-    seats: [
-      { name: 'planner', phase: 'queue' },
-      { name: 'implementer', phase: 'work', enters: true },
-      { name: 'reviewer', phase: 'review' },
-    ],
-  })
-  assert.deepEqual(derive(entry).reviewRules, { reviewer: ['review-cited-claims'] })
-  assert.equal(derive(entry, served('commit-discipline')).reviewRules ?? null, null, 'unserved default -> no review rules')
+test('S8 (0024): a reviewer seat gets its declared review rules, and none when it declares none', () => {
+  const seats = (reviewerRules) => [
+    { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+    { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+    { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', ...(reviewerRules ? { rules: reviewerRules } : {}) },
+  ]
+  const notes = [
+    { key: 'diagnosis', role: 'queue', required: true, seat: 'planner' },
+    { key: 'review-checklist', role: 'review', required: true, seat: 'reviewer' },
+  ]
+  assert.equal(derive(schema({ notes, seats: seats() })).reviewRules ?? null, null, 'no list -> no review rules')
+  assert.deepEqual(derive(schema({ notes, seats: seats(['review-cited-claims']) })).reviewRules, { reviewer: ['review-cited-claims'] })
+  assert.equal(derive(schema({ notes, seats: seats(['review-cited-claims']) }), served('commit-discipline')).reviewRules ?? null, null, 'unserved declared key -> no review rules')
 })
 
 // ---- S9: the seat prompt's Keys line ----------------------------------------------------------
@@ -221,8 +228,8 @@ function promptFor(entry, seat, rulesServed = SERVED) {
 test('S9: a writing seat Keys line is protocol key, protocol.commit, then the stage rules, in that order', () => {
   const entry = schema({
     seats: [
-      { name: 'planner', phase: 'queue' },
-      { name: 'implementer', phase: 'work', enters: true, rules: ['x-rule', 'y-rule'] },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, rules: ['x-rule', 'y-rule'] },
     ],
   })
   const { prompt, stage } = promptFor(entry, 'implementer')
@@ -235,8 +242,8 @@ test('S9: a writing seat Keys line is protocol key, protocol.commit, then the st
 test('S9: a declared rule equal to protocol.commit is listed once', () => {
   const entry = schema({
     seats: [
-      { name: 'planner', phase: 'queue' },
-      { name: 'implementer', phase: 'work', enters: true, rules: ['protocol.commit', 'x-rule'] },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, rules: ['protocol.commit', 'x-rule'] },
     ],
   })
   const keys = keysOf(promptFor(entry, 'implementer').prompt)
@@ -247,8 +254,8 @@ test('S9: a declared rule equal to protocol.commit is listed once', () => {
 test('S9: a read-only seat Keys line has no protocol.commit and carries its rules', () => {
   const entry = schema({
     seats: [
-      { name: 'planner', phase: 'queue', rules: ['x-rule'] },
-      { name: 'implementer', phase: 'work', enters: true },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['x-rule'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
     ],
   })
   const { prompt, stage } = promptFor(entry, 'planner')
@@ -263,10 +270,10 @@ test('S9: a read-only seat Keys line has no protocol.commit and carries its rule
 const A = 'aaaaaaaa-1111-4111-8111-111111111111'
 const CHECKLIST = { key: 'review-checklist', role: 'review', required: true, seat: 'reviewer', skill: 'review-quality' }
 const SEATS = (reviewerRules) => [
-  { name: 'planner', phase: 'queue' },
-  { name: 'implementer', phase: 'work', enters: true },
-  { name: 'orchestrator', phase: 'work' },
-  reviewerRules === undefined ? { name: 'reviewer', phase: 'review' } : { name: 'reviewer', phase: 'review', rules: reviewerRules },
+  { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+  { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+  { name: 'orchestrator', phase: 'work', model: 'sonnet', effort: 'medium' },
+  reviewerRules === undefined ? { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' } : { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', rules: reviewerRules },
 ]
 
 function cli(args, input) {

@@ -205,7 +205,7 @@ export function planFixture({ items = [], ...overrides } = {}) {
     baseSha: 'e77c3e95',
     worktreeMode: 'shared',
     entryMode: 'seat',
-    capabilities: { features: ['seats', 'dispatchBySeat', 'independent_of', 'rules'], phase0Hooks: true },
+    capabilities: { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'independent_of', 'rules'], phase0Hooks: true },
     items,
     deferred: [],
     ...overrides,
@@ -232,33 +232,35 @@ function stage(overrides) {
   return Object.assign({ notes: [], writes: false, dispatch: {} }, overrides)
 }
 
+// Every stage declares an effort, as a planned stage always does (decision 0024: the planner refuses a seat without
+// one); no model, so a test can still observe the model precedence.
 export const stages = {
   bugFixLike() {
     return [
-      stage({ seat: 'planner', phase: 'queue', writes: false, output: 'planner-v1' }),
+      stage({ seat: 'planner', phase: 'queue', writes: false, output: 'planner-v1', dispatch: { effort: 'high' } }),
       stage({
         seat: 'implementer', phase: 'work', enters: true, writes: true,
-        output: 'implementer-v1', dispatch: { agent: 'task-orchestrator:implementer' },
+        output: 'implementer-v1', dispatch: { agent: 'task-orchestrator:implementer', effort: 'medium' },
       }),
-      stage({ seat: 'declarations-extractor', phase: 'work', inserted: true, writes: false, notes: [], output: 'declarations-v1' }),
+      stage({ seat: 'declarations-extractor', phase: 'work', inserted: true, writes: false, notes: [], output: 'declarations-v1', dispatch: { effort: 'low' } }),
       stage({
-        seat: 'test-author', phase: 'work', writes: true, output: 'test-author-v1',
-        readsExclude: ['implementation-notes', 'session-tracking'],
+        seat: 'test-author', phase: 'work', writes: true, output: 'independent-author-v1',
+        readsExclude: ['implementation-notes', 'session-tracking'], dispatch: { effort: 'medium' },
       }),
     ]
   },
   featureTaskLike() {
     return [
-      stage({ seat: 'planner', phase: 'queue', writes: false, output: 'planner-v1' }),
+      stage({ seat: 'planner', phase: 'queue', writes: false, output: 'planner-v1', dispatch: { effort: 'high' } }),
       stage({
         seat: 'implementer', phase: 'work', enters: true, writes: true,
-        output: 'implementer-v1', dispatch: { agent: 'task-orchestrator:implementer' },
+        output: 'implementer-v1', dispatch: { agent: 'task-orchestrator:implementer', effort: 'medium' },
       }),
     ]
   },
   pluginChangeLike() {
     return [
-      stage({ seat: 'owner', phase: 'work', enters: true, implicitOwner: true, writes: true, output: 'implementer-v1' }),
+      stage({ seat: 'owner', phase: 'work', enters: true, implicitOwner: true, writes: true, output: 'implementer-v1', dispatch: { effort: 'medium' } }),
     ]
   },
   schemaFree() {

@@ -1,6 +1,6 @@
 # Example Schemas
 
-Examples adapted from a real project config - use them as a reference when designing new schemas. None of them declares `seats:` with a `skills` list, so every seat gets the plugin's default skills (see the `skills` row of the seat-entry table in `config-format.md`); "Bring your own skill" below shows how a project binds its own. Keep a note's `skill:` only for a skill your workspace has.
+Examples adapted from a real project config - use them as a reference when designing new schemas. The schemas below show notes only; a type whose items run agents in a run also declares its seats, each with its whole binding and dispatch, since the plugin binds nothing by seat name ([0024](../../../../../design/decisions/0024-seats-are-explicit.md)). "Seats: the recommended lists" shows them, and "Bring your own skill" how a project binds its own. Keep a note's `skill:` only for a skill your workspace has.
 
 ## `feature-implementation` (queue + work + review)
 
@@ -79,6 +79,36 @@ Root cause analysis before code, verification after.
 `session-tracking` comes from the `session-tracked` default trait, not an inline base note (same pattern as `feature-implementation` and `feature-task` above).
 
 **Who writes the regression test.** Two choices. A separate test author: `needs-test-author` adds a `test-plan` before work starts, a `test-manifest` at work and a `test-independence-audit` at review (see the Traits Example below), and a seat of its own only when the trait declares a `test-author` seat (`config-format.md`, Seats, Declaration form). That seat makes the schema seat-aware, so declare its planner, implementer and reviewer seats too and give every note a `seat`, as that Declaration form does. With the seat, the trait buys tests written apart from the fix, at the cost of a seat and three notes per bug; without it, the implementer fills all three notes. Or the implementer, test first: drop the trait from `default_traits`, and the implementer writes the failing test before the fix (`task-orchestrator:implementation-standards`, "On a bug fix, reproduce it in a test first"). Without a test-author seat the implementer owns the test files its planner names, new or existing, in a seat-aware schema as in a seat-less one. To record the red and green runs, or have review check them, add that to the `implementation-notes` and `review-checklist` guidance.
+
+## Seats: the recommended lists
+
+A seat's `skills` and `rules` lists and its `model` and `effort` state everything the seat is bound to and runs at; a seat that declares no list is bound to nothing, and the run planner refuses a run seat without a model or an effort. These are the plugin's recommended lists, to copy into a seat-aware schema such as `bug-fix` (the setup templates write the same lists). Fill each `<class model>` and `<class effort>` with the values of that class in `task-orchestrator:model-effort`; nothing fills them in for you:
+
+```yaml
+  bug-fix:
+    seats:
+      - { name: planner,     phase: queue, model: <planning model>, effort: <planning effort>,
+          skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules],
+          rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
+          skills: [task-orchestrator:implementation-standards],
+          rules: [closure-notes, commit-message, seat-conduct] }
+      - { name: reviewer,    phase: review, model: <review model>, effort: <review effort>,
+          skills: [task-orchestrator:review-method],
+          rules: [review-scoping, review-cited-claims, seat-conduct] }
+
+traits:
+  needs-test-author:
+    seats:
+      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes],
+          model: <test-authoring model>, effort: <test-authoring effort>,
+          skills: [task-orchestrator:test-authoring], rules: [commit-message, seat-conduct] }
+
+orchestrator:
+  rules: [orchestration-discipline, closure-notes, feature-closure]
+```
+
+Declaring seats makes the schema seat-aware: give every required note a `seat` (the base notes and the trait notes alike, `seat: orchestrator` for the orchestrator's records), or the run planner excludes the item for an unowned required note. A type that declares no seats is worked by the orchestrator inline and never planned into a run (`no declared seats`). The test author is an independent author because the trait's `test-manifest` note declares `independent_of: [implementer]` with `seat: test-author`, not because of its name.
 
 ## `container` (manual lifecycle, gate-free)
 
@@ -223,7 +253,7 @@ or via schema-level `default_traits`. Most schemas in this project apply `sessio
 
 ## Bring your own skill
 
-A project can bind an engineering skill of its own, beside or instead of the plugin's defaults. The skill is an ordinary project skill: a `.claude/skills/<name>/SKILL.md` file that holds craft only. This example uses a hypothetical `ledger-standards` skill, from a project that handles money:
+A project can bind an engineering skill of its own, beside or instead of the plugin's recommended ones. The skill is an ordinary project skill: a `.claude/skills/<name>/SKILL.md` file that holds craft only. This example uses a hypothetical `ledger-standards` skill, from a project that handles money:
 
 ```markdown
 ---
@@ -244,12 +274,15 @@ description: "How to write code that handles money: amounts, rounding and audit 
 work_item_schemas:
   feature-task:
     seats:
-      - { name: planner,     phase: queue }
-      - { name: implementer, phase: work, enters: true, skills: {add: [ledger-standards]} }
-      - { name: reviewer,    phase: review }
+      - { name: planner,     phase: queue, model: <planning model>, effort: <planning effort>,
+          skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules] }
+      - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
+          skills: [task-orchestrator:implementation-standards, ledger-standards] }
+      - { name: reviewer,    phase: review, model: <review model>, effort: <review effort>,
+          skills: [task-orchestrator:review-method] }
 ```
 
-A declared list replaces the plugin's defaults for that seat and never merges with them, so a default is kept only by listing it; the add form `{add: [...]}`, as the implementer entry does here, keeps the defaults and appends its entries (read only when the server lists `bindingListAdd`; a server without it leaves the defaults). The plugin reads a declared list only when the server lists the `seatSkills` feature; against a server without it the plugin's defaults apply and are hinted only. `skills: []` declares none. A seat with no `skills` list, like the planner and the reviewer above, keeps its defaults. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
+The list is the seat's whole binding: a recommended skill stays only by being listed, as the implementer entry keeps `task-orchestrator:implementation-standards` beside `ledger-standards`, and a seat with no `skills` list invokes none. The plugin reads the list only when the server lists the `seatSkills` feature. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
 
 **On a note.** A note's `skill:` binds the skill to whoever fills that note, here a review note added by a trait:
 

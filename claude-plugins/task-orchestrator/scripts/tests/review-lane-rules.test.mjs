@@ -40,10 +40,10 @@ const note = (key, extra) => ({ key, role: 'review', required: true, seat: 'revi
 const lanesOf = (args) => Object.fromEntries(args.items[0].stages.map((s) => [s.lane, s]))
 
 const SEATS = (reviewerRules) => [
-  { name: 'planner', phase: 'queue' },
-  { name: 'implementer', phase: 'work', enters: true },
-  { name: 'orchestrator', phase: 'work' },
-  reviewerRules === undefined ? { name: 'reviewer', phase: 'review' } : { name: 'reviewer', phase: 'review', rules: reviewerRules },
+  { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+  { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+  { name: 'orchestrator', phase: 'work', model: 'sonnet', effort: 'medium' },
+  reviewerRules === undefined ? { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' } : { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', rules: reviewerRules },
 ]
 
 /** The fixture snapshot with the review notes, seats and served rule keys applied. */

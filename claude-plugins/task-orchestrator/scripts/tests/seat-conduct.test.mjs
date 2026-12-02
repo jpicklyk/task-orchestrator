@@ -1,4 +1,6 @@
-// Item 69cf0331 (P12 B): the seat-conduct seat default; report style leaves the three seat protocol rules.
+// Item 69cf0331 (P12 B): the seat-conduct rule; report style leaves the three seat protocol rules.
+// Amended for decision 0024: seat-conduct is no longer a default by seat name; a seat gets it by naming it on its rules
+// list, as the recommended lists do, and the run-inserted extractor's own binding names it.
 // Scenarios S1-S11 of the frozen test-plan (AC7 is covered by the declared edit E2 in hooks/tests/config-sync.test.mjs, the
 // unfiltered hint by E5 in hooks/tests/seat-rules-hint.test.mjs).
 //
@@ -21,7 +23,7 @@ import { spawnSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { loadSeatRules, seatRulesFor, seatDefaultsRoleFor } from '../../hooks/lib/seat-rules.mjs'
+import { loadSeatRules, seatRulesFor, insertedBindingFor } from '../../hooks/lib/seat-rules.mjs'
 import { normalizeForFingerprint } from '../../hooks/config-sync.mjs'
 import { loadCoreNamed } from './workflow-harness-ext.mjs'
 
@@ -103,71 +105,55 @@ test('S5: the manifest lists seat-conduct by its hash and each protocol key as i
   }
 })
 
-// ---- S6-S10: the seat default ----------------------------------------------------------------------------------------
+// ---- S6-S10: seat-conduct as a bound rule (decision 0024) -----------------------------------------------------------
 
-test('S6: every seat row defaults end with seat-conduct, earlier entries unchanged; the orchestrator row has none', () => {
-  const expected = {
-    planner: ['planning-sweeps', 'review-cited-claims', SC],
-    implementer: ['closure-notes', 'commit-message', SC],
-    'test-author': ['commit-message', SC],
-    reviewer: REVIEWER_DEFAULTS,
-    'declarations-extractor': ['declarations-extractor', SC],
-    'work-seat': ['commit-message', SC],
-    'queue-seat': [SC],
-    'read-only': [SC],
-  }
-  for (const [name, defaults] of Object.entries(expected)) assert.deepEqual(TABLE.roles[name].defaults, defaults, name)
-  assert.equal(TABLE.roles.orchestrator.defaults.includes(SC), false, 'orchestrator')
-  assert.ok(TABLE.roles.orchestrator.defaults.length > 0, 'twin: the orchestrator row still has its own defaults')
+test('S6 (0024): no role row carries defaults; the inserted extractor binding ends with seat-conduct', () => {
+  for (const [name, row] of Object.entries(TABLE.roles)) assert.deepEqual(Object.keys(row), ['protocol'], name)
+  assert.deepEqual(insertedBindingFor(TABLE, 'declarations-extractor'), ['declarations-extractor', SC])
+  assert.deepEqual(insertedBindingFor(TABLE, 'reviewer'), [], 'no binding for a declared seat name')
 })
 
-test('S7: an undeclared seat on a null served set gets seat-conduct last among its defaults, also for a fix-cycle seat name', () => {
-  assert.deepEqual(reviewer({}).rules, REVIEWER_DEFAULTS)
-  assert.deepEqual(reviewer({}).degradations, [])
-  assert.deepEqual(implementer({}).rules, [PC, 'closure-notes', 'commit-message', SC])
-  assert.equal(seatDefaultsRoleFor(TABLE, 'reviewer-a2'), 'reviewer')
-  assert.deepEqual(reviewer({ seat: 'reviewer-a2' }).rules, REVIEWER_DEFAULTS)
+test('S7 (0024): a seat that declares no list gets no seat-conduct; one that names it gets it, a fix-cycle name too', () => {
+  assert.deepEqual(reviewer({}).rules, [])
+  assert.deepEqual(implementer({}).rules, [PC])
+  assert.deepEqual(reviewer({ declared: REVIEWER_DEFAULTS }).rules, REVIEWER_DEFAULTS)
+  assert.deepEqual(reviewer({ seat: 'reviewer-a2', declared: REVIEWER_DEFAULTS }).rules, REVIEWER_DEFAULTS)
+  assert.deepEqual(implementer({ declared: ['closure-notes', 'commit-message', SC] }).rules, [PC, 'closure-notes', 'commit-message', SC])
 })
 
-test('S8: a plain declared list does not get seat-conduct; empty and null differ', () => {
+test('S8: a plain declared list is the whole list; empty and null bind nothing', () => {
   assert.deepEqual(reviewer({ declared: ['x'] }).rules, ['x'])
   assert.deepEqual(reviewer({ declared: ['x'] }).degradations, [])
   assert.deepEqual(reviewer({ declared: [] }).rules, [])
-  assert.deepEqual(reviewer({ declared: null }).rules, REVIEWER_DEFAULTS)
+  assert.deepEqual(reviewer({ declared: null }).rules, [])
   assert.deepEqual(implementer({ declared: ['x'] }).rules, [PC, 'x'])
 })
 
-test('S9: an add list keeps the defaults then the add entries, only with the feature; a duplicate of a default appears once', () => {
-  assert.deepEqual(reviewer({ declared: { add: ['x'] }, addSupported: true }).rules, [...REVIEWER_DEFAULTS, 'x'])
-  assert.deepEqual(reviewer({ declared: { add: ['x'] }, addSupported: false }).rules, REVIEWER_DEFAULTS)
-  assert.deepEqual(reviewer({ declared: { add: ['x'] } }).rules, REVIEWER_DEFAULTS, 'addSupported absent')
-  assert.deepEqual(reviewer({ declared: { add: [SC, 'x'] }, addSupported: true }).rules, [...REVIEWER_DEFAULTS, 'x'])
-  assert.deepEqual(reviewer({ declared: { add: ['x', SC] }, addSupported: true }).rules, [...REVIEWER_DEFAULTS, 'x'])
+test('S9 (0024): the withdrawn add form binds nothing', () => {
+  assert.deepEqual(reviewer({ declared: { add: ['x'] } }).rules, [])
+  assert.deepEqual(reviewer({ declared: { add: [SC, 'x'] } }).rules, [])
 })
 
-test('S10: an unserved seat-conduct drops silently; a declared one that is unserved is reported; a served one stays', () => {
-  const without = reviewer({ served: set('review-scoping', 'review-cited-claims') })
+test('S10: a declared seat-conduct that is unserved is reported; a served one stays', () => {
+  const without = reviewer({ declared: REVIEWER_DEFAULTS, served: set('review-scoping', 'review-cited-claims') })
   assert.deepEqual(without.rules, ['review-scoping', 'review-cited-claims'])
-  assert.deepEqual(without.degradations, [])
-  const withIt = reviewer({ served: set('review-scoping', 'review-cited-claims', SC) })
+  assert.deepEqual(without.degradations, [`seat rule ${SC} not served (reviewer)`])
+  const withIt = reviewer({ declared: REVIEWER_DEFAULTS, served: set('review-scoping', 'review-cited-claims', SC) })
   assert.deepEqual(withIt.rules, REVIEWER_DEFAULTS)
   assert.deepEqual(withIt.degradations, [])
-  const declared = reviewer({ declared: [SC], served: set('x') })
-  assert.deepEqual(declared.rules, [])
-  assert.deepEqual(declared.degradations, [`seat rule ${SC} not served (reviewer)`])
   // served empty vs null: an empty Set serves nothing, null serves everything
-  assert.deepEqual(reviewer({ served: set() }).rules, [])
-  assert.deepEqual(reviewer({ served: null }).rules, REVIEWER_DEFAULTS)
+  assert.deepEqual(reviewer({ declared: REVIEWER_DEFAULTS, served: set() }).rules, [])
+  assert.deepEqual(reviewer({ declared: REVIEWER_DEFAULTS, served: null }).rules, REVIEWER_DEFAULTS)
 })
 
 // ---- S11: the generated workflow regions -------------------------------------------------------------------------------
 
-test('S11: gen-seat-rules --check exits 0 and both workflow tables equal the resolver table with seat-conduct on the reviewer', () => {
+test('S11: gen-seat-rules --check exits 0 and both workflow tables equal the resolver table, seat-conduct on the extractor binding', () => {
   const res = spawnSync(process.execPath, [GEN, '--check'], { encoding: 'utf8' })
   assert.equal(res.status, 0, `${res.stdout}${res.stderr}`)
   for (const file of [IMPLEMENT, REVIEW]) {
     const core = loadCoreNamed(file, ['SEAT_RULES'])
     assert.deepEqual(core.SEAT_RULES.roles, TABLE.roles, file)
-    assert.ok(core.SEAT_RULES.roles.reviewer.defaults.includes(SC), file)
+    assert.ok(core.SEAT_RULES.inserted['declarations-extractor'].rules.includes(SC), file)
   }
 })

@@ -342,15 +342,21 @@ class Executor {
       const args = a.args || {}
       const item = items.find((it) => it.id === args.itemId || it.short === String(args.itemId).slice(0, 8)) || items[0]
       if (args.select === 'schema') {
+        // 0024: the type declares its seats with their dispatch; the review lane seat's model and effort come from its entry.
         const notes = [
-          { key: 'specification', role: 'queue', required: true, seat: null },
-          { key: 'session-tracking', role: 'work', required: true, seat: null },
+          { key: 'specification', role: 'queue', required: true, seat: 'planner' },
+          { key: 'session-tracking', role: 'work', required: true, seat: 'implementer' },
+        ]
+        const seats = [
+          { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+          { name: 'implementer', phase: 'work', enters: true, model: 'sonnet', effort: 'medium' },
         ]
         if ((h.reviewItems || []).includes(item.short)) {
           notes.push({ key: 'review-checklist', role: 'review', required: true, seat: 'reviewer' })
           notes.push({ key: 'orchestrator-confirmation', role: 'review', required: false, seat: 'orchestrator' })
+          seats.push({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' })
         }
-        return wrap({ type: item.type, configFingerprint: 'fp1', configSource: 'per-root', notes })
+        return wrap({ type: item.type, configFingerprint: 'fp1', configSource: 'per-root', notes, seats })
       }
       return wrap({ id: item.id, title: item.title, type: item.type, role: 'work', parentId: null, traits: [] })
     }

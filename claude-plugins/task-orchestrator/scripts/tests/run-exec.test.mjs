@@ -48,7 +48,7 @@ function outputFor(id, overrides = {}) {
       preExistingFailures: [], publicSurface: 'none', deviations: 'none',
     },
     'declarations-v1': { declarations: 'none', harnessPointers: 'none', gaps: 'none' },
-    'test-author-v1': {
+    'independent-author-v1': {
       returnLine: 'none', testFiles: [], scenariosCovered: 'none', manifestScenarios: [], verify: [],
       redAuthorTests: [], missingDeclaration: 'none', breachDisclosure: 'none',
     },
@@ -323,7 +323,7 @@ test('S6: Method A (harness runPlan+fakeAgent) and a hand-rolled Method B next/p
     'planner:11111111': envelope({ output: outputFor('planner-v1', { mainFiles: ['src/x.js'], testFiles: ['scripts/tests/x.test.mjs'] }), extra: { entry: { applied: true, newRole: 'work' } } }),
     'implementer:11111111': envelope({ output: outputFor('implementer-v1'), extra: { entry: { applied: true, newRole: 'work' } } }),
     'declarations-extractor:11111111': envelope({ output: outputFor('declarations-v1', { declarations: 'the function returns a value', gaps: 'none' }) }),
-    'test-author:11111111': envelope({ output: outputFor('test-author-v1') }),
+    'test-author:11111111': envelope({ output: outputFor('independent-author-v1') }),
   }
 
   // Method A
@@ -442,12 +442,12 @@ test('S7 row: planner-v1 proceed:false -> stopped "planner: <blockReason>"', () 
   assert.equal(res.reason, direct.reason)
 })
 
-test('S7 row: test-author-v1 missingDeclaration != none -> stopped "missing declaration: <v>"', () => {
+test('S7 row: independent-author-v1 missingDeclaration != none -> stopped "missing declaration: <v>"', () => {
   const core = realCore()
-  const stage = { seat: 'test-author', phase: 'work', notes: [], writes: true, dispatch: {}, output: 'test-author-v1' }
+  const stage = { seat: 'test-author', phase: 'work', notes: [], writes: true, dispatch: {}, output: 'independent-author-v1' }
   const { doc } = singleItemDoc('aaaaaaaa', stage)
   const state = initState(doc, 'B')
-  const env = envelope({ output: outputFor('test-author-v1', { missingDeclaration: 'core.mapEntry signature' }) })
+  const env = envelope({ output: outputFor('independent-author-v1', { missingDeclaration: 'core.mapEntry signature' }) })
   const direct = core.mapStageResult(stage, env, doc.args.entryMode)
   assert.equal(direct.status, 'stopped')
   assert.equal(direct.reason, 'missing declaration: core.mapEntry signature')
@@ -572,7 +572,7 @@ test('S10: scanReport is clean with no hits and redacted text equals core.scanDe
 function verifyFixture() {
   const plannerStage = { seat: 'planner', phase: 'queue', notes: [], writes: false, dispatch: {}, output: 'planner-v1' }
   const implStage = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: [], dispatch: { agent: 'task-orchestrator:implementer' }, output: 'implementer-v1' }
-  const testStage = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'test-author-v1', readsExclude: [] }
+  const testStage = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'independent-author-v1', readsExclude: [] }
   const item = itemFixture({ short: 'aaaaaaaa', stages: [plannerStage, implStage, testStage] })
   const args = planFixture({ items: [item] })
   const doc = { contract: 'run-wave/plan-doc-v1', args, meta: {} }
@@ -1301,7 +1301,7 @@ test('B2\': a first writing stage whose `pre` is the unresolved wave baseSha att
   // resolve, from the first unattributed commit through post" (coordinator follow-up).
   const plannerStage = { seat: 'planner', phase: 'queue', notes: [], writes: false, dispatch: {}, output: 'planner-v1' }
   const implStage = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: [], dispatch: {}, output: 'implementer-v1' }
-  const testStage = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'test-author-v1', readsExclude: [] }
+  const testStage = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'independent-author-v1', readsExclude: [] }
   const item = itemFixture({ short: 'aaaaaaaa', stages: [plannerStage, implStage, testStage] })
   const baseSha = 'a'.repeat(40) // the wave's baseSha — the implementer stage's `pre`, absent from gitFacts.commits
   const args = planFixture({ items: [item], baseSha })
@@ -1790,7 +1790,7 @@ test('#393: Method A / meta-less prompt is byte-identical to the core seatPrompt
 test('#393: next() defaults a null-agent test-author to the blind agentType under Method B only', () => {
   const core = realCore()
   const mk = (meta) => {
-    const item = itemFixture({ short: '33333333', stages: [{ seat: 'test-author', phase: 'work', notes: [], writes: true, dispatch: {}, output: 'test-author-v1', readsExclude: [] }] })
+    const item = itemFixture({ short: '33333333', stages: [{ seat: 'test-author', phase: 'work', notes: [], writes: true, dispatch: {}, output: 'independent-author-v1', readsExclude: [] }] })
     return { contract: 'run-wave/plan-doc-v1', args: planFixture({ items: [item] }), meta }
   }
   const b = mk({ method: 'B' })
@@ -1927,7 +1927,7 @@ test('1f00ae1e: implementer prompt names orchestrator-owned notes as never-write
 function v414Stages(withAuthor = false) {
   const planner = { seat: 'planner', phase: 'queue', notes: [], writes: false, dispatch: {}, output: 'planner-v1' }
   const impl = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: [], dispatch: {}, output: 'implementer-v1' }
-  const author = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'test-author-v1', readsExclude: [] }
+  const author = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'independent-author-v1', readsExclude: [] }
   return withAuthor ? [planner, impl, author] : [planner, impl]
 }
 

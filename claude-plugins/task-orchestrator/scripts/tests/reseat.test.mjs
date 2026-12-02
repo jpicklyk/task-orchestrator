@@ -62,7 +62,7 @@ const DECL_NONE = { declarations: 'none', harnessPointers: 'ptr-kept', gaps: 'no
 function stageList({ withExtractor = true, implModel = 'sonnet' } = {}) {
   const list = stages.bugFixLike()
   if (implModel) {
-    list.find((s) => s.seat === 'implementer').dispatch = { agent: 'task-orchestrator:implementer', model: implModel }
+    list.find((s) => s.seat === 'implementer').dispatch = { agent: 'task-orchestrator:implementer', model: implModel, effort: 'medium' }
   }
   return withExtractor ? list : list.filter((s) => s.seat !== 'declarations-extractor')
 }
@@ -503,7 +503,7 @@ function authorCommit(sha) {
 function verifyScenario({ commits, implStage, authorStage, reseats }) {
   const plannerStage = { seat: 'planner', phase: 'queue', notes: [], writes: false, dispatch: {}, output: 'planner-v1' }
   const implStageDef = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: [], dispatch: { agent: 'task-orchestrator:implementer' }, output: 'implementer-v1' }
-  const testStageDef = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'test-author-v1', readsExclude: [] }
+  const testStageDef = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'independent-author-v1', readsExclude: [] }
   const item = itemFixture({ short: SHORT, stages: [plannerStage, implStageDef, testStageDef] })
   const args = planFixture({ items: [item], baseSha: BASE })
   const doc = { contract: 'run-wave/plan-doc-v1', args, meta: {} }

@@ -83,68 +83,53 @@ test('S3: the rule holds no run-wave name (D1); the scan itself flags a seeded n
 });
 
 // ---- S4: the orchestrator row ------------------------------------------------------------------------------------------
+// Amended for decision 0024: the plugin keeps no orchestrator defaults; feature-closure reaches the orchestrator only when a
+// root (or trait) lists it, as a setup template writes it.
 
-test('S4: the orchestrator row defaults are the three, in this order, and the row is not a seat row', () => {
+test('S4: the orchestrator row holds its protocol key only, with no defaults', () => {
   const t = loadSeatRules();
-  assert.deepEqual(t.roles.orchestrator, { protocol: 'protocol.orchestrator', defaults: THREE });
-  assert.equal(t.capabilities.seatRows.includes('orchestrator'), false);
-  // Order sensitivity: a reordered list is a different row.
-  assert.notDeepEqual(t.roles.orchestrator.defaults, [...THREE].reverse());
+  assert.deepEqual(t.roles.orchestrator, { protocol: 'protocol.orchestrator' });
 });
 
 // ---- S5: the resolved key list -----------------------------------------------------------------------------------------
 
 const ALL = set('protocol.orchestrator', ...THREE);
 
-test('S5: no binding gives protocol.orchestrator then the three defaults', () => {
-  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: ALL, state: 'read' }).rules, ['protocol.orchestrator', ...THREE]);
+test('S5: no binding gives protocol.orchestrator alone; a declared list of the three names them in order', () => {
+  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: ALL, state: 'read' }).rules, ['protocol.orchestrator']);
+  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: { rules: THREE }, served: ALL, state: 'read' }).rules, ['protocol.orchestrator', ...THREE]);
 });
 
-test('S5: feature-closure not served is dropped silently, with no degradation (fixture: the twin above serves it)', () => {
-  const r = orchestratorKeysFor(TABLE, { binding: null, served: set('protocol.orchestrator', 'orchestration-discipline', 'closure-notes'), state: 'read' });
+test('S5: a declared feature-closure the root does not serve is dropped and reported', () => {
+  const r = orchestratorKeysFor(TABLE, { binding: { rules: THREE }, served: set('protocol.orchestrator', 'orchestration-discipline', 'closure-notes'), state: 'read' });
   assert.deepEqual(r.rules, ['protocol.orchestrator', 'orchestration-discipline', 'closure-notes']);
-  assert.deepEqual(r.degradations, []);
+  assert.deepEqual(r.degradations, ['orchestrator rule feature-closure not served']);
 });
 
-test('S5: the add form lists the four then the added key, when add is supported', () => {
-  const served = set('protocol.orchestrator', ...THREE, 'x');
-  const r = orchestratorKeysFor(TABLE, { binding: { rules: { add: ['x'] } }, served, state: 'read', addSupported: true });
-  assert.deepEqual(r.rules, ['protocol.orchestrator', ...THREE, 'x']);
+test('S5: the withdrawn add form binds nothing', () => {
+  const r = orchestratorKeysFor(TABLE, { binding: { rules: { add: ['x'] } }, served: set('protocol.orchestrator', ...THREE, 'x'), state: 'read' });
+  assert.deepEqual(r.rules, ['protocol.orchestrator']);
 });
 
-test('S5: an added feature-closure duplicates the default and is listed once', () => {
-  const served = set('protocol.orchestrator', ...THREE, 'x');
-  const r = orchestratorKeysFor(TABLE, { binding: { rules: { add: ['feature-closure'] } }, served, state: 'read', addSupported: true });
-  assert.deepEqual(r.rules, ['protocol.orchestrator', ...THREE]);
-});
-
-test('S5: a plain root list replaces the defaults, so feature-closure is absent (0022)', () => {
-  const served = set('protocol.orchestrator', ...THREE, 'x');
-  const r = orchestratorKeysFor(TABLE, { binding: { rules: ['x'] }, served, state: 'read', addSupported: true });
-  assert.deepEqual(r.rules, ['protocol.orchestrator', 'x']);
-});
-
-test('S5: an unreachable server with no served set gives the three defaults', () => {
+test('S5: an unreachable server with no served set names no rule', () => {
   const r = orchestratorKeysFor(TABLE, { binding: null, served: null, state: 'unreachable' });
-  assert.deepEqual(r.rules, THREE);
-});
-
-test('S5 probe: an empty served set drops every default', () => {
-  const r = orchestratorKeysFor(TABLE, { binding: null, served: set(), state: 'read' });
   assert.deepEqual(r.rules, []);
 });
 
 // ---- S6: the run plan's orchestratorLine -------------------------------------------------------------------------------
 
-test('S6: planOrchestratorLine with no member orchestrator and the three served names the three', () => {
+test('S6: planOrchestratorLine names the three when the member orchestrator declares them and they are served', () => {
   const snap = JSON.parse(readFileSync(PLANNER_SNAP, 'utf-8'));
   snap.features = [...(snap.features || []).filter((f) => f !== 'orchestratorBinding'), 'orchestratorBinding'];
   snap.rulesServed = THREE.map((key) => ({ key, rulesVersion: '1' }));
-  for (const c of snap.candidates) delete (snap.schemas[c.id] || {}).orchestrator;
+  for (const c of snap.candidates) (snap.schemas[c.id] || {}).orchestrator = { rules: THREE };
   const ids = snap.candidates.map((c) => c.id);
   const expected = orchestratorLineText({ rootId: snap.rootId, rules: THREE, skills: [], degradations: [], servedKnown: true, state: 'read' });
   assert.equal(planOrchestratorLine(snap, ids), expected);
   assert.ok(expected.includes('orchestration-discipline, closure-notes, feature-closure'));
+  // Twin: with no member orchestrator nothing is named.
+  for (const c of snap.candidates) delete (snap.schemas[c.id] || {}).orchestrator;
+  assert.equal(planOrchestratorLine(snap, ids).includes('feature-closure'), false);
 });
 
 // ---- S8: the hook text -------------------------------------------------------------------------------------------------

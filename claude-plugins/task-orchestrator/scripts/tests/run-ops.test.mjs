@@ -756,9 +756,12 @@ test('run-pointers: ORCHESTRATOR_OWNED_NOTES includes run-pointers', () => {
   assert.ok(ORCHESTRATOR_OWNED_NOTES.includes('run-pointers'))
 })
 
-test('run-pointers: a seat-less schema with an optional run-pointers work note plans it into orchestratorNotes and out of every stage', () => {
+test('run-pointers: an optional run-pointers work note the server owns to the orchestrator plans into orchestratorNotes and out of every stage', () => {
+  // 0024: seat-less items are no longer planned, so the note's owner is the served one (orchestratorNotes).
   const snap = loadFixture('independent-two.json')
-  snap.schemas[A].notes.push({ key: 'run-pointers', role: 'work', required: false, seat: null })
+  snap.features.push('orchestratorNotes')
+  for (const n of snap.schemas[A].notes) n.owningSeat = n.seat
+  snap.schemas[A].notes.push({ key: 'run-pointers', role: 'work', required: false, seat: null, owningSeat: 'orchestrator' })
   const dir = mkdtempSync(join(tmpdir(), 'run-pointers-'))
   const res = runCli(['plan', '--now', NOW, '--scratchpad', join(dir, 'sp')], { input: snap })
   assert.equal(res.status, 0, res.stderr)
@@ -784,7 +787,10 @@ function adoptFiles(w, observed, mutate) {
 
 test('adopt-notes AC1/AC2: a token-less note renders delete+upsert (body, expectedVersion 0); seat-less delete is token-less, upsert is under the planner token file', () => {
   const w = boundDoc()
-  const [phase, extra, planPath] = adoptFiles(w, { [A]: [observedNote('specification', null, 'SPEC A')] })
+  // 0024: the planner no longer plans a seat-less item; an implicitOwner stage stands for a plan made before that.
+  const [phase, extra, planPath] = adoptFiles(w, { [A]: [observedNote('specification', null, 'SPEC A')] }, (doc) => {
+    for (const it of doc.args.items) for (const st of it.stages) if (st.output === 'implementer-v1') st.implicitOwner = true
+  })
   const out = ops(planPath, phase, extra)
   assert.equal(out.tool, 'notes_write')
   assert.deepEqual(out.ops, [

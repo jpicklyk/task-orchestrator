@@ -30,88 +30,48 @@ const SEAT_RULES = Object.freeze({
     "entry": "protocol.entry-seat",
     "inPhase": "protocol.in-phase-seat",
     "readOnly": "protocol.read-only-agent",
-    "commit": "protocol.commit",
-    "seatRows": [
-      "planner",
-      "implementer",
-      "test-author",
-      "reviewer",
-      "declarations-extractor"
-    ]
+    "commit": "protocol.commit"
   },
   "roles": {
     "planner": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": [
-        "planning-sweeps",
-        "review-cited-claims",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.in-phase-seat"
     },
     "implementer": {
-      "protocol": "protocol.entry-seat",
-      "defaults": [
-        "closure-notes",
-        "commit-message",
-        "seat-conduct"
-      ]
-    },
-    "test-author": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": [
-        "commit-message",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.entry-seat"
     },
     "reviewer": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": [
-        "review-scoping",
-        "review-cited-claims",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.read-only-agent"
     },
     "declarations-extractor": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": [
-        "declarations-extractor",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.read-only-agent"
     },
     "work-seat": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": [
-        "commit-message",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.in-phase-seat"
     },
     "queue-seat": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": [
-        "seat-conduct"
-      ]
+      "protocol": "protocol.in-phase-seat"
     },
     "read-only": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": [
-        "seat-conduct"
-      ]
+      "protocol": "protocol.read-only-agent"
     },
     "orchestrator": {
-      "protocol": "protocol.orchestrator",
-      "defaults": [
-        "orchestration-discipline",
-        "closure-notes",
-        "feature-closure"
+      "protocol": "protocol.orchestrator"
+    }
+  },
+  "inserted": {
+    "declarations-extractor": {
+      "rules": [
+        "declarations-extractor",
+        "seat-conduct"
       ]
     }
   }
 })
 /**
  * seatRoleOf(stage) -> role | null (old path: a server without seatWrites; remove one release after seatWrites). stage = {seat, phase, output, enters, writes, notes}.
- * orchestrator: null; review phase: reviewer; a known output, else a known seat name (an `-a<n>` fix-cycle
- * suffix read as its base): that role; writes false with no notes: read-only; work phase: implementer when it
- * enters, else work-seat; otherwise queue-seat.
+ * The role only picks a protocol key. orchestrator: null; review phase: reviewer; a known output contract: its role;
+ * a planner or implementer name (an `-a<n>` suffix read as its base): that role; writes false with no notes: read-only;
+ * work phase: implementer when it enters, else work-seat; otherwise queue-seat.
  */
 function seatRoleOf(stage) {
   const s = stage && typeof stage === 'object' ? stage : {};
@@ -121,12 +81,13 @@ function seatRoleOf(stage) {
   const byOutput = {
     'planner-v1': 'planner',
     'implementer-v1': 'implementer',
-    'test-author-v1': 'test-author',
+    'independent-author-v1': 'work-seat',
     'declarations-v1': 'declarations-extractor',
   };
   if (typeof s.output === 'string' && Object.prototype.hasOwnProperty.call(byOutput, s.output)) return byOutput[s.output];
+  // Old path only: a server without seatWrites serves no writes fact to choose a protocol from.
   const base = seat.replace(/-a[1-9][0-9]*$/, '');
-  if (base === 'planner' || base === 'implementer' || base === 'test-author') return base;
+  if (base === 'planner' || base === 'implementer') return base;
   if (!s.writes && (!Array.isArray(s.notes) || s.notes.length === 0)) return 'read-only';
   if (s.phase === 'work') return s.enters ? 'implementer' : 'work-seat';
   return 'queue-seat';
@@ -160,64 +121,23 @@ function seatProtocolFor(table, facts) {
   return f.writes ? c.inPhase : c.readOnly;
 }
 
-/**
- * seatDefaultsRoleFor(table, seat) -> the role whose defaults row a seat name gets (its `-a<n>` fix-cycle suffix
- * stripped), when that name is one of capabilities.seatRows with a roles row; null (no defaults) otherwise.
- */
-function seatDefaultsRoleFor(table, seat) {
-  const c = table && table.capabilities;
-  if (!c || typeof seat !== 'string') return null;
-  const base = seat.replace(/-a[1-9][0-9]*$/, '');
-  const roles = (table && table.roles) || {};
-  return c.seatRows.includes(base) && roles[base] ? base : null;
-}
-
-/**
- * bindingListEntries(value, defaults, addSupported) -> {entries: [{k, from}], mode}
- * One reading of a binding list. An array replaces the defaults (from 'declared', mode 'declared'). When
- * addSupported is true, a plain object whose only own key is `add` holding an array gives the defaults
- * (from 'default') then the add entries (from 'declared'), mode 'added'. Anything else (absent, null, a
- * malformed object, an add form without the flag) gives the defaults, mode 'default'. A non-array defaults
- * reads as []. No dedupe or filtering here: each resolver keeps its own.
- */
-function bindingListEntries(value, defaults, addSupported) {
-  const base = Array.isArray(defaults) ? defaults : [];
-  if (Array.isArray(value)) return { entries: value.map((k) => ({ k, from: 'declared' })), mode: 'declared' };
-  if (
-    addSupported === true &&
-    value !== null &&
-    typeof value === 'object' &&
-    Object.getPrototypeOf(value) === Object.prototype &&
-    Object.keys(value).length === 1 &&
-    Array.isArray(value.add)
-  ) {
-    return {
-      entries: base.map((k) => ({ k, from: 'default' })).concat(value.add.map((k) => ({ k, from: 'declared' }))),
-      mode: 'added',
-    };
-  }
-  return { entries: base.map((k) => ({ k, from: 'default' })), mode: 'default' };
-}
-
 function seatRulesIsProtocol(k) {
   return typeof k === 'string' && k.indexOf('protocol.') === 0;
 }
 
 /**
- * seatRulesFor(table, {role, seat, enters, writes, declared, addSupported, noteRules, served, protocol}) -> {rules, degradations}
+ * seatRulesFor(table, {role, seat, enters, writes, declared, noteRules, served, protocol}) -> {rules, degradations}
  * With writes true and capabilities.commit set, the commit protocol rule comes first (a writing seat that also
  * declares it lists it once; a non-writing seat that declares it gets the another-role drop below; an unserved
- * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then the note-derived rules, then the seat's declared list (an array, `[]` is none; with addSupported an
- * `{add: [...]}` form extends the defaults) or else the role's defaults, deduped with order kept. A protocol key other than the role's own is dropped and reported as
- * `seat rule <k> dropped: protocol rule of another role (<seat>)`. served (a Set) filters: an unserved
- * declared key is reported as `seat rule <k> not served (<seat>)`, an unserved default is dropped silently;
- * served null filters nothing. protocol, when a string, is the seat's own protocol key (the served path) in
- * place of the role row's.
+ * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then the note-derived rules, then the seat's
+ * declared list (a plain array; anything else, absent included, binds nothing), deduped with order kept. A protocol
+ * key other than the seat's own is dropped and reported as `seat rule <k> dropped: protocol rule of another role
+ * (<seat>)`. served (a Set) filters: an unserved declared key is reported as `seat rule <k> not served (<seat>)`, an
+ * unserved note rule is dropped silently; served null filters nothing. protocol, when a string, is the seat's own
+ * protocol key (the served path) in place of the role row's.
  */
 function seatRulesFor(table, opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
-  const roles = (table && table.roles) || {};
-  const row = o.role ? roles[o.role] : null;
   const own = typeof o.protocol === 'string' ? o.protocol : seatRulesOwnProtocol(table, o.role, o.enters);
   const served = o.served instanceof Set ? o.served : null;
   const seat = o.seat || o.role || 'seat';
@@ -225,7 +145,7 @@ function seatRulesFor(table, opts) {
   const wanted = [];
   if (commitKey) wanted.push({ k: commitKey, from: 'declared' });
   for (const k of Array.isArray(o.noteRules) ? o.noteRules : []) wanted.push({ k, from: 'note' });
-  for (const e of bindingListEntries(o.declared, row ? row.defaults : [], o.addSupported).entries) wanted.push({ k: e.k, from: e.from });
+  for (const k of Array.isArray(o.declared) ? o.declared : []) wanted.push({ k, from: 'declared' });
   const rules = [];
   const degradations = [];
   const seen = [];
@@ -371,7 +291,7 @@ const OUTPUT_SCHEMAS = {
       modules: { type: 'array', items: { type: 'string' } },
     },
   },
-  'test-author-v1': {
+  'independent-author-v1': {
     type: 'object',
     required: [
       'returnLine', 'testFiles', 'scenariosCovered', 'manifestScenarios', 'verify', 'redAuthorTests',
@@ -636,7 +556,7 @@ function normalizeArgs(raw) {
     )
   }
 
-  const FEATURE_ORDER = ['seats', 'dispatchBySeat', 'rules']
+  const FEATURE_ORDER = ['seats', 'dispatchBySeat', 'rules', 'seatDispatch']
   for (const f of FEATURE_ORDER) {
     if (!caps.features.includes(f)) {
       return { ok: false, reason: `server lacks ${f}; front door must use its fallback` }
@@ -833,7 +753,7 @@ function findPlannerOutput(item, outs) {
  * absolute (outside both roots), or contains a '..' segment — takes
  * worktree:<normalizePath(item.worktree)> instead, which lockKeysConflict() treats as contending
  * with every file: key.
- * An implementer stage on an item with no test-author-v1 stage additionally locks the
+ * An implementer stage on an item with no independent-author-v1 stage additionally locks the
  * planner's testFiles∪existingTestEdits[].file (D5 — those tests are "unowned" by anyone else,
  * so the implementer's write locks must cover them too).
  * When the derived file set ends up empty (no planner output at all, or the planner reported no
@@ -848,14 +768,14 @@ function lockKeysFor(item, stage, outs, plan) {
     let files = []
     if (stage.output === 'implementer-v1') {
       files = files.concat((plannerOut && plannerOut.mainFiles) || [], (plannerOut && plannerOut.docFiles) || [])
-      const hasTestAuthorStage = item.stages.some((s) => s.output === 'test-author-v1')
-      if (!hasTestAuthorStage) {
+      const hasIndependentAuthorStage = item.stages.some((s) => s.output === 'independent-author-v1')
+      if (!hasIndependentAuthorStage) {
         files = files.concat((plannerOut && plannerOut.testFiles) || [])
         for (const e of (plannerOut && plannerOut.existingTestEdits) || []) {
           if (e && e.file) files.push(e.file)
         }
       }
-    } else if (stage.output === 'test-author-v1') {
+    } else if (stage.output === 'independent-author-v1') {
       files = files.concat((plannerOut && plannerOut.testFiles) || [])
       for (const e of (plannerOut && plannerOut.existingTestEdits) || []) {
         if (e && e.file) files.push(e.file)
@@ -1077,14 +997,15 @@ function isNoneSentinel(s) {
 }
 
 /**
- * noTestOwner(item) -> true when a seat-aware item has no test-author-v1 stage and its implementer-v1
- * stage is not implicitOwner (nobody owns new test files). Shared by the planner prompt line and the
- * mapStageResult stop so the two cannot drift.
+ * noTestOwner(item) -> true when a seat-aware item has no independent-author-v1 stage and its implementer-v1
+ * stage is not implicitOwner (nobody owns new test files). The run planner gives a stage that contract when its seat
+ * owns a note whose served independent_of names another seat, never by the seat's name (decision 0024). Shared by
+ * the planner prompt line and the mapStageResult stop so the two cannot drift.
  */
 function noTestOwner(item) {
   const stages = (item && item.stages) || []
   const impl = stages.find((s) => s.output === 'implementer-v1')
-  return !stages.some((s) => s.output === 'test-author-v1') && !(impl && impl.implicitOwner === true)
+  return !stages.some((s) => s.output === 'independent-author-v1') && !(impl && impl.implicitOwner === true)
 }
 
 /**
@@ -1093,7 +1014,7 @@ function noTestOwner(item) {
  * stage.enters and not done); planner proceed===false; planner needsTestAuthor===true on a no-test-owner
  * item (when item is given); planner envelope-mismatch (proceed:true
  * with an empty mainFiles/docFiles/testFiles/existingTestEdits set while stage.notes is non-empty); no-test-owner (only
- * when item is given: planner proceed:true with testFiles, no test-author-v1 stage on the item, and the
+ * when item is given: planner proceed:true with testFiles, no independent-author-v1 stage on the item, and the
  * item's implementer-v1 stage not implicitOwner); test-author
  * missingDeclaration/breachDisclosure; else env.status when stopped|deferred; else done.
  */
@@ -1135,7 +1056,7 @@ function mapStageResult(stage, env, entryMode = 'seat', item) {
       }
     }
   }
-  if (stage.output === 'test-author-v1' && env.output) {
+  if (stage.output === 'independent-author-v1' && env.output) {
     if (!isNoneSentinel(env.output.missingDeclaration)) {
       return { status: 'stopped', reason: `missing declaration: ${env.output.missingDeclaration}` }
     }
@@ -1512,7 +1433,7 @@ function promptCommitForm(item, stage) {
 
 /**
  * ownedTestsFor(item, stage, outsByOutput) -> string[]
- * The test paths a writer seat owns, for the <ownedTests> verify placeholder. test-author-v1 and an
+ * The test paths a writer seat owns, for the <ownedTests> verify placeholder. independent-author-v1 and an
  * implementer-v1 with no test-author stage own planner testFiles + existingTestEdits[].file; an
  * implementer-v1 WITH a test-author stage owns no test files (existingTestEdits belong to the test
  * author when that stage exists). Other seats own none.
@@ -1523,10 +1444,10 @@ function ownedTestsFor(item, stage, outsByOutput) {
   const edits = []
   for (const e of p.existingTestEdits || []) if (e && e.file) edits.push(e.file)
   const files = (p.testFiles || []).concat(edits)
-  if (stage.output === 'test-author-v1') return files
+  if (stage.output === 'independent-author-v1') return files
   if (stage.output === 'implementer-v1') {
-    const hasTestAuthorStage = item.stages.some((s) => s.output === 'test-author-v1')
-    return hasTestAuthorStage ? [] : files
+    const hasIndependentAuthorStage = item.stages.some((s) => s.output === 'independent-author-v1')
+    return hasIndependentAuthorStage ? [] : files
   }
   return []
 }
@@ -1536,7 +1457,7 @@ function promptVerify(plan, item, stage, outsByOutput) {
   const proj = plan.project || {}
   const entries = (proj.verify || []).filter((v) => Array.isArray(v.seats) && v.seats.includes(stage.seat))
   const knownRed =
-    stage.seat === 'implementer' || stage.seat === 'test-author'
+    stage.output === 'implementer-v1' || stage.output === 'independent-author-v1'
       ? (Array.isArray(proj.knownRed) ? proj.knownRed : []).filter((k) => k && k.test)
       : []
   if (entries.length === 0 && knownRed.length === 0) return ''
@@ -1625,12 +1546,12 @@ function dedupePaths(list, roots) {
 
 /**
  * declarationGap(plan, item, stage, outs) -> null | {status:'stopped', reason}
- * outs is keyed by seat. Non-null only for a test-author-v1 stage on an item that also has a
+ * outs is keyed by seat. Non-null only for a independent-author-v1 stage on an item that also has a
  * declarations-v1 stage, when the planner declared a non-empty declarationModules list and the
  * extractor's output.modules lacks one of its entries (relativized, case-insensitive).
  */
 function declarationGap(plan, item, stage, outs) {
-  if (!stage || stage.output !== 'test-author-v1') return null
+  if (!stage || stage.output !== 'independent-author-v1') return null
   if (!item.stages.some((s) => s.output === 'declarations-v1')) return null
   const byOutput = reKeyOutsByOutputId(item, outs || {})
   const planner = byOutput['planner-v1']
@@ -1660,7 +1581,7 @@ function handoff(stage, outs, roots, item) {
       lines.push(`docFiles: ${(p.docFiles || []).join(', ') || 'none'}`)
       lines.push(`missingApiOrSeam: ${p.missingApiOrSeam || 'none'}`)
       lines.push(`diagnosisCorrections: ${p.diagnosisCorrections || 'none'}`)
-      if (item && !(item.stages || []).some((s) => s.output === 'test-author-v1')) {
+      if (item && !(item.stages || []).some((s) => s.output === 'independent-author-v1')) {
         const owned = []
         const add = (f) => { if (typeof f === 'string' && !owned.includes(f)) owned.push(f) }
         for (const f of p.testFiles || []) add(f)
@@ -1691,7 +1612,7 @@ function handoff(stage, outs, roots, item) {
     const pl = outs['planner-v1']
     lines.push(`declarationModules: ${((pl && pl.declarationModules) || []).join(', ') || 'none'}`)
     lines.push(`extractFrom: ${extractUnion(outs, roots).join(', ') || 'none'}`)
-  } else if (stage.output === 'test-author-v1') {
+  } else if (stage.output === 'independent-author-v1') {
     const d = outs['declarations-v1']
     const p = outs['planner-v1']
     const i = outs['implementer-v1']
@@ -1722,7 +1643,7 @@ function promptRerunAndEntry(plan, item, stage) {
     // anywhere in the message (the COMMIT form adds it with --trailer, and the anchored pattern matches
     // the line wherever it sits) and the format prints hash and subject only. The anchors keep test-author off
     // test-author-a1.
-    const rerunCheck = stage.output === 'test-author-v1'
+    const rerunCheck = stage.output === 'independent-author-v1'
       ? `RERUN CHECK: before doing any work, run git -C ${item.worktree} log --format=%H%x09%s --grep="^Seat: ${stage.seat}$" ${plan.baseSha}..HEAD ` +
         `(it lists only commits whose message has the line "Seat: ${stage.seat}", hash and subject only) and look for a ` +
         `subject containing "[${item.short}]". If found, `
@@ -1874,7 +1795,7 @@ function promptReturn(stage, item, plan) {
           'any other value asks the orchestrator for a red-proof turn.'
       )
     }
-    if (item && item.stages.some((s) => s.output === 'test-author-v1')) {
+    if (item && item.stages.some((s) => s.output === 'independent-author-v1')) {
       lines.push('Test-author stage: present')
     } else if (item && noTestOwner(item)) {
       lines.push(
@@ -1883,7 +1804,7 @@ function promptReturn(stage, item, plan) {
           'tests written blind to the implementation.'
       )
     }
-    if (item && item.stages.some((s) => s.output === 'test-author-v1')) {
+    if (item && item.stages.some((s) => s.output === 'independent-author-v1')) {
       lines.push(
         'declarationModules: list every repo-relative module whose behavior a test-plan scenario oracle or harness ' +
           'depends on, mirroring the declarationModules line of the test-plan note.'
@@ -1897,7 +1818,7 @@ function promptReturn(stage, item, plan) {
         '(the extractFrom paths, plus any further module you needed).'
     )
   }
-  if (stage.output === 'test-author-v1') {
+  if (stage.output === 'independent-author-v1') {
     lines.push(
       'manifestScenarios: list every test-plan scenario id your test-manifest maps or marks dropped, one id per entry, written exactly as the test plan writes it, never a range; a stopped return carries [].'
     )
@@ -1927,7 +1848,7 @@ function reKeyOutsByOutputId(item, outsBySeat) {
 function seatPrompt(plan, item, stage, outs, siblings = []) {
   const outsByOutput = reKeyOutsByOutputId(item, outs || {})
   if (
-    stage.output === 'test-author-v1' &&
+    stage.output === 'independent-author-v1' &&
     outsByOutput['declarations-v1'] &&
     typeof outsByOutput['declarations-v1'].declarations === 'string'
   ) {

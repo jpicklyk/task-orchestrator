@@ -36,7 +36,7 @@ const DEFAULT_KEY = 'mcp-task-orchestrator'
 const FALLBACK = 'If that finds nothing, search ToolSearch for "task-orchestrator".'
 const SERVER_RUN = '8f14e45f-ceea-4672-8a3e-5e8f4a9b7c10'
 const NOW = '2026-09-28T12:00:00Z'
-const FEATURES = ['seats', 'dispatchBySeat', 'independent_of', 'rules']
+const FEATURES = ['seats', 'dispatchBySeat', 'seatDispatch', 'independent_of', 'rules']
 
 const temps = []
 after(() => {
@@ -141,7 +141,7 @@ test('S7 (IC2, AC1): a review-wave lane under the alt key carries the exact TOOL
     baseSha: 'e77c3e95',
     worktreeMode: 'shared',
     entryMode: 'pre-entered',
-    capabilities: { features: ['seats', 'dispatchBySeat', 'rules'], phase0Hooks: true, ...(key === undefined ? {} : { mcpServerKey: key }) },
+    capabilities: { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'rules'], phase0Hooks: true, ...(key === undefined ? {} : { mcpServerKey: key }) },
     items: [{
       id: 'item-aaaaaaaa', short: 'aaaaaaaa', type: 'test-item', configFingerprint: 'fp-1', traits: [], worktree: '/tmp/wt-aaaaaaaa',
       stages: [{
@@ -298,7 +298,7 @@ test('S9 (AC2): a reseat under no key matches the default key byte for byte', ()
 
 // ---- S13: the RERUN CHECK command of a blind test-author seat, run against a repository ----
 //
-// Oracle: amendments ruling R1 (B1 of review-checklist v2). A test-author-v1 stage and its -a<n> reseats
+// Oracle: amendments ruling R1 (B1 of review-checklist v2). A independent-author-v1 stage and its -a<n> reseats
 // are told to run a git log that lists, by hash and subject only, the commits whose message has the line
 // "Seat: <its seat>"; every other seat keeps the log with bodies. The prompt text is not the oracle: the
 // command the rendered prompt prints is taken from the prompt (never retyped) and run in each available
@@ -596,6 +596,8 @@ const REVIEW_ITEM = 'aaaaaaaa-1111-4111-8111-111111111111'
 /** A review-wave args object built from a plan doc whose probe resolved `probe`; the item has review notes. */
 function reviewArgsFor(probe) {
   const snap = snapshot()
+  // 0024: the review lane seat declares its dispatch, or the planner refuses it.
+  snap.schemas[REVIEW_ITEM].seats.push({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' })
   snap.schemas[REVIEW_ITEM].notes.push(
     { key: 'review-checklist', role: 'review', required: true, seat: 'reviewer', skill: 'review-quality' }
   )

@@ -837,10 +837,18 @@ function laneOf(item) {
   return (item.reviewSeats || ['reviewer'])[0]
 }
 
+/** The review lane's Agent call, or null when its seat's dispatch resolves with no model or effort (decision 0024). */
 function reviewerDispatch(ctx, item, label, prompt) {
   const schema = dataOf(ctx.answer(`${item.short}/schema`))
-  const d = resolveDispatch(schema, laneOf(item), 'review', {})
+  const d = resolveDispatch(schema, laneOf(item), 'review', { implicitOwner: true })
+  if (!d.model || !d.effort) return null
   return { subagent_type: d.agent || 'task-orchestrator:reviewer', model: d.model, effort: d.effort, description: label, prompt }
+}
+
+/** The name of a schema's declared review-phase seat (the first), else 'reviewer'. */
+function reviewSeatOf(schema) {
+  const seat = ((schema && schema.seats) || []).find((x) => x && x.phase === 'review' && x.name !== 'orchestrator')
+  return seat ? seat.name : 'reviewer'
 }
 
 function assignCall(ctx, item, seat) {
@@ -981,7 +989,12 @@ function reviewItem(ctx, item, reviewWave) {
         prompt += `\nRE-REVIEW A${off + k}: judge only git diff ${prev}..HEAD of the owned files against ${target}.`
       }
       recordReviewedSha(ctx, item, k)
-      reviewAns = ctx.dispatch(`${s}/review-${k}`, reviewerDispatch(ctx, item, label, prompt))
+      const reviewCall = reviewerDispatch(ctx, item, label, prompt)
+      if (!reviewCall) {
+        ctx.stop(s, `review seat ${laneOf(item)} has no model or effort: declare them on the seat`)
+        return true
+      }
+      reviewAns = ctx.dispatch(`${s}/review-${k}`, reviewCall)
       if (reviewAns === PENDING) return false
       if (reviewAns === BAD) {
         ctx.stop(s, 'run_paused')
@@ -1343,7 +1356,12 @@ function featureClosure(ctx) {
   // The parent's own schema names its reviewer seat's agent, model and effort.
   const parentSchema = ctx.call(`feature-${p}/schema`, { tool: 'items_read', args: { select: 'schema', itemId: parentId } })
   if (parentSchema === PENDING) return false
-  const d = resolveDispatch(callError(parentSchema) ? {} : dataOf(parentSchema), 'reviewer', 'review', {})
+  const parentData = callError(parentSchema) ? {} : dataOf(parentSchema)
+  const d = resolveDispatch(parentData, reviewSeatOf(parentData), 'review', { implicitOwner: true })
+  if (!d.model || !d.effort) {
+    ctx.report(`feature-${p}/report-dispatch`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `declare model and effort on the review seat of ${p}` }))
+    return true
+  }
   const review = ctx.dispatch(`feature-${p}/review`, {
     subagent_type: d.agent || 'task-orchestrator:reviewer',
     model: d.model,

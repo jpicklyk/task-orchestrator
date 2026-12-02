@@ -106,7 +106,7 @@ function validRawPlan(overrides = {}) {
     baseSha: 'e77c3e95',
     worktreeMode: 'shared',
     entryMode: 'pre-entered',
-    capabilities: { features: ['seats', 'dispatchBySeat', 'rules'], phase0Hooks: true },
+    capabilities: { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'rules'], phase0Hooks: true },
     items: [validRawItem()],
     deferred: [],
     ...overrides,
@@ -198,8 +198,9 @@ test('T-schema: constants match the declared literals verbatim', () => {
   assert.deepEqual(VERDICTS, ['pass', 'pass-with-observations', 'fail-blocking'])
   assert.deepEqual(INDEPENDENCE_MODES, ['independent', 'independent-degraded', 'not-independent', 'n/a'])
   assert.equal(SEAT_RULES.roles.reviewer.protocol, 'protocol.read-only-agent')
-  assert.deepEqual(SEAT_RULES.roles.reviewer.defaults, ['review-scoping', 'review-cited-claims', 'seat-conduct'])
-  assert.deepEqual(REQUIRED_FEATURES, ['seats', 'dispatchBySeat', 'rules'])
+  // 0024: the reviewer row holds its protocol key only; no defaults by seat name.
+  assert.equal(Object.hasOwn(SEAT_RULES.roles.reviewer, 'defaults'), false)
+  assert.deepEqual(REQUIRED_FEATURES, ['seats', 'dispatchBySeat', 'rules', 'seatDispatch'])
 })
 
 test('T-schema: REVIEW_OUTPUT_SCHEMAS matches the declared review-v1 literal verbatim and holds only review-v1 and findings-v1', () => {
@@ -1228,7 +1229,7 @@ expectInvalid('bad baseSha (non-hex)', (raw) => { raw.baseSha = 'zzzzzzz' }, 'in
 expectInvalid('bad worktreeMode', (raw) => { raw.worktreeMode = 'exclusive' }, 'invalid args: bad worktreeMode')
 expectInvalid('entryMode must be pre-entered', (raw) => { raw.entryMode = 'seat' }, 'invalid args: entryMode must be pre-entered')
 expectInvalid('bad capabilities (features wrong type)', (raw) => { raw.capabilities = { features: 'not-an-array', phase0Hooks: true } }, 'invalid args: bad capabilities')
-expectInvalid('bad capabilities (phase0Hooks wrong type)', (raw) => { raw.capabilities = { features: ['seats', 'dispatchBySeat', 'rules'], phase0Hooks: 'yes' } }, 'invalid args: bad capabilities')
+expectInvalid('bad capabilities (phase0Hooks wrong type)', (raw) => { raw.capabilities = { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'rules'], phase0Hooks: 'yes' } }, 'invalid args: bad capabilities')
 expectInvalid('items empty array', (raw) => { raw.items = [] }, 'invalid args: items must be a non-empty array')
 expectInvalid('items not an array', (raw) => { raw.items = 'x' }, 'invalid args: items must be a non-empty array')
 
@@ -1256,7 +1257,7 @@ test('T-args probe: itemTraits with non-string elements is accepted (only array-
 
 expectInvalid('server lacks seats', (raw) => { raw.capabilities.features = ['dispatchBySeat', 'rules'] }, 'server lacks seats; front door must use its fallback')
 expectInvalid('server lacks dispatchBySeat', (raw) => { raw.capabilities.features = ['seats', 'rules'] }, 'server lacks dispatchBySeat; front door must use its fallback')
-expectInvalid('server lacks rules', (raw) => { raw.capabilities.features = ['seats', 'dispatchBySeat'] }, 'server lacks rules; front door must use its fallback')
+expectInvalid('server lacks rules', (raw) => { raw.capabilities.features = ['seats', 'dispatchBySeat', 'seatDispatch'] }, 'server lacks rules; front door must use its fallback')
 
 // ── normalizePath (identical transformation rules to B1's) ─────────────────
 
@@ -1388,6 +1389,8 @@ function reviewFixture({ bind = true } = {}) {
     { key: 'review-extra', role: 'review', required: false, seat: 'reviewer' },
   )
   snap.schemas[RA_A].dispatchBySeat = { review: { reviewer: { agent: 'task-orchestrator:reviewer', model: 'opus', effort: 'high' } } }
+  // 0024: the review seat the notes name is declared, with its dispatch.
+  snap.schemas[RA_A].seats.push({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' })
   const planRes = cli(['plan', '--now', '2026-09-28T12:00:00Z', '--scratchpad', join(dir, 'sp')], snap)
   assert.equal(planRes.status, 0, planRes.stderr)
   let doc = JSON.parse(planRes.stdout)

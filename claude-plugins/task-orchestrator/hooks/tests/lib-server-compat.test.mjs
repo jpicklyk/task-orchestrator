@@ -29,7 +29,7 @@ after(() => {
   for (const d of trackedDirs) rmSync(d, { recursive: true, force: true });
 });
 
-function doc(version, features = ['seats', 'dispatchBySeat', 'independent_of', 'rules']) {
+function doc(version, features = ['seats', 'dispatchBySeat', 'seatDispatch', 'independent_of', 'rules']) {
   const d = { name: 'mcp-task-orchestrator-current', apiVersion: 'v1', apiUrl: '/api/v1' };
   if (version !== undefined) d.version = version;
   if (features !== undefined) d.features = features;

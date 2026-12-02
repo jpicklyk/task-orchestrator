@@ -3,7 +3,7 @@
   "rootId": "00000000-0000-4000-8000-000000000000",
   "ancestorId": "02b54c1f-81a1-4383-9d13-1b0eecf8bb38",
   "capturedAt": "2026-09-28T12:00:00Z",
-  "features": ["seats", "dispatchBySeat", "independent_of", "rules"],
+  "features": ["seats", "dispatchBySeat", "seatDispatch", "independent_of", "rules"],
   "rulesServed": [{ "key": "commit-discipline", "rulesVersion": "1" }, { "key": "protocol.commit", "rulesVersion": "1" }],
   "candidates": [
     {
@@ -32,10 +32,10 @@
         { "key": "session-tracking", "role": "work", "required": true, "seat": "orchestrator" },
         { "key": "delegation-metadata", "role": "work", "required": false, "seat": "orchestrator" },
         { "key": "test-plan", "role": "queue", "required": true, "seat": "planner", "skill": "test-author" },
-        { "key": "test-manifest", "role": "work", "required": true, "seat": "test-author", "skill": "test-author" },
+        { "key": "test-manifest", "role": "work", "required": true, "seat": "test-author", "skill": "test-author", "independentOf": ["implementer"] },
         { "key": "test-independence-audit", "role": "review", "required": true, "seat": "reviewer", "skill": "review-quality" }
       ],
-      "seats": [{ "name": "test-author", "phase": "work", "after": ["implementer"], "readsExclude": ["implementation-notes", "session-tracking"] }],
+      "seats": [{ "name": "test-author", "phase": "work", "model": "sonnet", "effort": "medium", "after": ["implementer"], "readsExclude": ["implementation-notes", "session-tracking"] }],
       "dispatch": { "work": { "agent": "task-orchestrator:implementer" }, "review": { "agent": "task-orchestrator:reviewer", "effort": "high" } },
       "dispatchBySeat": { "work": { "test-author": { "model": "sonnet" } } },
       "resources": []

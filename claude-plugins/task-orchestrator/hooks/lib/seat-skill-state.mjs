@@ -22,23 +22,15 @@ export const NOTE_SKILL_REQUIRED_PREFIX = 'NOTE SKILL REQUIRED:';
 export const UNKNOWN_SKILL_TEXT =
   'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source.';
 
-const BINDING_SOURCE_LABELS = { declared: 'schema', default: 'plugin default', added: 'plugin default and schema' };
-const SOURCE_LABELS = new Set(Object.values(BINDING_SOURCE_LABELS));
-
-/** resolveSeatSkills' source as a label: 'declared' -> 'schema', 'default' -> 'plugin default', 'added' -> 'plugin default and schema', else null. */
-export function bindingSourceLabel(source) {
-  return typeof source === 'string' && Object.prototype.hasOwnProperty.call(BINDING_SOURCE_LABELS, source)
-    ? BINDING_SOURCE_LABELS[source]
-    : null;
-}
+// Every binding is the schema's (decision 0024): the plugin keeps no defaults by seat name, so the one source label
+// is `schema`.
+export const BINDING_SOURCE = 'schema';
+const SOURCE_LABELS = new Set([BINDING_SOURCE]);
 
 /** The sentence naming a binding source label, e.g. `Binding source: schema.` */
 export function bindingSourceText(label) {
   return `Binding source: ${label}.`;
 }
-
-/** The phase a seat is gated in when its schema entry names none. */
-export const DEFAULT_SEAT_PHASE = { planner: 'queue', implementer: 'work', 'test-author': 'work', reviewer: 'review' };
 
 const GATE_BY_PHASE = { work: 'edit', queue: 'note', review: 'note' };
 

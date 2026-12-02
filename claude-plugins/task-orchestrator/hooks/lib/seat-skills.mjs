@@ -1,86 +1,102 @@
-// Seat skills: one resolver for the skills a seat invokes, shared by the run planner and the hooks.
-// Pure at import (the defaults JSON is read lazily on first call and memoized); fail-open: a read or
-// parse failure yields an empty table, never a throw.
+// Seat skills and seat identity: one resolver for the skills a seat invokes and for which seat a caller plays,
+// shared by the run planner and the hooks. Pure; never throws.
 //
-// Resolution: a seat's declared `skills` list is used as is (`[]` means none) when the server supports it,
-// otherwise the plugin's defaults for that seat (hooks/lib/seat-skill-defaults.json), otherwise none. When the
-// server serves bindingListAdd, an `{add: [...]}` form extends the defaults (bindingListEntries in seat-rules.mjs).
-import { readFileSync } from 'node:fs';
-import { bindingListEntries } from './seat-rules.mjs';
+// Skills: a seat's declared `skills` list (a plain array) is used as is; a seat that declares none is bound to none.
+// The plugin keeps no defaults by seat name (decision 0024).
+//
+// Identity (decision 0024), from served facts only, never from a list of known seat names:
+//   1. the caller's served `callerSeat`;
+//   2. else the seat whose name equals the agent type's last segment, among the item's declared seat names (its
+//      served `seats`), or the server's `defaultSeats` names for a seat-less item;
+//   3. else, in the main session only, the seat that enters the item's phase, else that phase's one seat.
+// A fix-cycle seat `<seat>-a<n>` resolves to its base seat's entry (seatEntryFor).
 
 export const SEAT_SKILLS_FEATURE = 'seatSkills';
 
-const KNOWN_SEATS = ['planner', 'implementer', 'reviewer', 'test-author'];
-const PHASE_SEAT = { queue: 'planner', work: 'implementer', review: 'reviewer' };
+const FIX_CYCLE_RE = /-a[1-9][0-9]*$/;
 
-let cachedDefaults = null;
-
-/** The defaults table {<seat>: string[]}; {} on a read or parse failure or a non-object top level. */
-export function loadSeatSkillDefaults() {
-  if (cachedDefaults) return cachedDefaults;
-  const out = {};
-  try {
-    const raw = JSON.parse(readFileSync(new URL('./seat-skill-defaults.json', import.meta.url), 'utf8'));
-    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-      for (const [seat, list] of Object.entries(raw)) {
-        if (Array.isArray(list)) out[seat] = list;
-      }
-    }
-  } catch {
-    // fail-open: an empty table
-  }
-  cachedDefaults = out;
-  return out;
+function isPlain(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
 function cleanList(list) {
   const out = [];
-  for (const s of list) {
+  for (const s of Array.isArray(list) ? list : []) {
     if (typeof s === 'string' && s.trim() !== '' && !out.includes(s)) out.push(s);
   }
   return out;
 }
 
+/** seatSkillsFor(declared) -> string[]: the declared list, cleaned and deduped with order kept; [] when not an array. */
+export function seatSkillsFor(declared) {
+  return cleanList(declared);
+}
+
+/** baseSeatName(seat) -> the seat name with a fix-cycle `-a<n>` suffix removed. */
+export function baseSeatName(seat) {
+  return typeof seat === 'string' ? seat.replace(FIX_CYCLE_RE, '') : seat;
+}
+
+const namedSeats = (list) => (Array.isArray(list) ? list.filter((s) => isPlain(s) && typeof s.name === 'string' && s.name) : []);
+
 /**
- * seatSkillsFor(declared, seatName, {supported, defaults, addSupported}) -> string[]
- * The declared list when supported and an array; with addSupported, the defaults then the entries of an
- * `{add: [...]}` form; else the defaults for the seat, else [].
+ * identitySeats({seats, defaultSeats}) -> the seats identity reads: the served `seats` when any is declared, else the
+ * served `defaultSeats` (a seat-less or schema-free item).
  */
-export function seatSkillsFor(declared, seatName, opts) {
-  const { supported = true, defaults, addSupported = false } = opts ?? {};
-  const table = defaults === undefined ? loadSeatSkillDefaults() : defaults;
-  const list = table && Array.isArray(table[seatName]) ? table[seatName] : [];
-  if (!supported) return cleanList(list);
-  return cleanList(bindingListEntries(declared, list, addSupported).entries.map((e) => e.k));
+export function identitySeats({ seats, defaultSeats } = {}) {
+  const declared = namedSeats(seats);
+  return declared.length > 0 ? declared : namedSeats(defaultSeats);
 }
 
-/** The seat a caller plays: its seat, else the agent type's last segment, else the phase's owner, else null. Null options act as {}. */
+/**
+ * seatEntryFor(seatList, seat, phase) -> the entry for a seat name (a fix-cycle name reads its base seat's entry when
+ * no entry carries the full name), preferring the one of `phase`; null when none.
+ */
+export function seatEntryFor(seatList, seat, phase) {
+  if (typeof seat !== 'string' || !seat) return null;
+  const list = namedSeats(seatList);
+  let named = list.filter((s) => s.name === seat);
+  if (named.length === 0) named = list.filter((s) => s.name === baseSeatName(seat));
+  return named.find((s) => s.phase === phase) || named[0] || null;
+}
+
+/**
+ * phaseEntrySeat(seatList, phase) -> the name of the seat that enters `phase` (enters: true), else the phase's only
+ * seat (the orchestrator excluded) when exactly one is listed for it, else null.
+ */
+export function phaseEntrySeat(seatList, phase) {
+  const inPhase = namedSeats(seatList).filter((s) => s.phase === phase && s.name !== 'orchestrator');
+  const entering = inPhase.find((s) => s.enters === true);
+  if (entering) return entering.name;
+  return inPhase.length === 1 ? inPhase[0].name : null;
+}
+
+/**
+ * seatNameFor({callerSeat, agentType, phase, seats, defaultSeats, mainSession}) -> the seat a caller plays, or null.
+ * callerSeat first; else the agent type's last segment when it names a seat of identitySeats; else, with
+ * mainSession true, phaseEntrySeat over identitySeats. Null options act as {}.
+ */
 export function seatNameFor(opts) {
-  const { callerSeat, agentType, phase } = opts ?? {};
+  const { callerSeat, agentType, phase, seats, defaultSeats, mainSession } = opts ?? {};
   if (typeof callerSeat === 'string' && callerSeat.trim() !== '') return callerSeat;
-  if (typeof agentType === 'string') {
+  const list = identitySeats({ seats, defaultSeats });
+  if (typeof agentType === 'string' && agentType) {
     const last = agentType.split(':').pop();
-    if (KNOWN_SEATS.includes(last)) return last;
+    if (list.some((s) => s.name === last)) return last;
   }
-  return PHASE_SEAT[phase] || null;
+  if (mainSession === true) return phaseEntrySeat(list, phase);
+  return null;
 }
 
-/** resolveSeatSkills({seats, supported, addSupported, callerSeat, agentType, phase, defaults}) -> {seat, skills, source} */
+/**
+ * resolveSeatSkills({seats, defaultSeats, callerSeat, agentType, phase, mainSession}) -> {seat, entry, skills}
+ * The seat (seatNameFor), its entry (seatEntryFor over identitySeats) and the entry's declared skills ([] for a
+ * default seat, which carries none, or for a seat with no entry).
+ */
 export function resolveSeatSkills(input) {
-  const { seats, supported, addSupported, callerSeat, agentType, phase, defaults } = input ?? {};
-  const seat = seatNameFor({ callerSeat, agentType, phase });
-  if (!seat) return { seat: null, skills: [], source: 'none' };
-  const named = Array.isArray(seats) ? seats.filter((s) => s && s.name === seat) : [];
-  const entry = named.find((s) => s.phase === phase) || named[0];
-  const declared = entry ? entry.skills : undefined;
-  const opts = { supported: supported === undefined ? true : supported, addSupported: addSupported === true };
-  if (defaults !== undefined) opts.defaults = defaults;
-  const skills = seatSkillsFor(declared, seat, opts);
-  const mode = opts.supported ? bindingListEntries(declared, [], opts.addSupported).mode : 'default';
-  // An add form on a seat with no plugin default list is the schema's list alone: no default contributes.
-  const table = defaults === undefined ? loadSeatSkillDefaults() : defaults;
-  const hasDefaults = !!table && Array.isArray(table[seat]) && table[seat].length > 0;
-  const source =
-    mode === 'declared' || (mode === 'added' && !hasDefaults) ? 'declared' : mode === 'added' ? 'added' : skills.length ? 'default' : 'none';
-  return { seat, skills, source };
+  const { seats, defaultSeats, callerSeat, agentType, phase, mainSession } = input ?? {};
+  const seat = seatNameFor({ callerSeat, agentType, phase, seats, defaultSeats, mainSession });
+  if (!seat) return { seat: null, entry: null, skills: [] };
+  const entry = seatEntryFor(identitySeats({ seats, defaultSeats }), seat, phase);
+  return { seat, entry, skills: seatSkillsFor(entry ? entry.skills : undefined) };
 }
