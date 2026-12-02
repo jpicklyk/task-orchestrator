@@ -33,7 +33,7 @@ The orchestrator is never a seat in the target. What today is called the orchest
 | Protocol rule | Chosen from served `enters` and `writes` (`seat-rules.mjs:122-127`); the role derived from name, phase and position (`seatRoleOf`) remains only for a server without `seatWrites` | Unchanged |
 | Declared `rules`, `skills` | Declared, served; plain lists that state the whole binding, so a seat that declares no list is bound to nothing; no defaults by seat name and no add form ([0024](decisions/0024-seats-are-explicit.md), #868, #870) | Unchanged |
 | Owned notes | The server serves each note entry's computed owner in `items_read` `schema` (`orchestratorNotes`); the plugin reads it (`run-planner-lib.mjs:908-909`) | Unchanged |
-| Output contract | From served facts, never the seat's name (#870): the first queue seat gets the planner contract, an entering work seat the implementer contract, a seat owning a note whose `independent_of` names another seat the independent-author contract | Unchanged, except that an entering independent author keeps the independent-author contract (test-first, below) |
+| Output contract | From served facts, never the seat's name (#870): the first queue seat gets the planner contract, an entering work seat the implementer contract, a seat owning a note whose `independent_of` names another seat the independent-author contract | Unchanged; the contract of a test-first author is not ruled (below) |
 | Dispatch | Declared on the seat: `agent`, `model` and `effort`, served behind `seatDispatch`; a trait's `dispatch` overrides them field by field; the run planner refuses a seat that resolves no model or effort ([0024](decisions/0024-seats-are-explicit.md), #868, #870) | Unchanged |
 
 Each facet of the server side of the target is advertised by its own feature string, and the plugin gates each behaviour on its own string. None of it needs a migration. The packages that carry it are P9, then P11 and P12, in [architecture-breakdown.md](architecture-breakdown.md); the config contract is in [config-layering.md](config-layering.md).
@@ -71,7 +71,7 @@ seats:
   - { name: implementer, phase: work, after: [test-author], writes: true }
 ```
 
-The test author gets `protocol.entry-seat` and `protocol.commit`, the independent-author contract by its note's `independent_of`, and no extractor stage; the implementer gets `protocol.in-phase-seat`; verify passes because the commits follow `after`. Whether a new test must fail before the fix stays the project's rule, not a seat fact. How a run executes stages and verify is in [run-execution.md](run-execution.md).
+The test author gets `protocol.entry-seat` and `protocol.commit` and no extractor stage; which output contract it gets is open, since [0024](decisions/0024-seats-are-explicit.md)'s independent author commits after the seat its note names; the implementer gets `protocol.in-phase-seat`; verify passes because the commits follow `after`. Whether a new test must fail before the fix stays the project's rule, not a seat fact. How a run executes stages and verify is in [run-execution.md](run-execution.md).
 
 ## Fix seats
 
