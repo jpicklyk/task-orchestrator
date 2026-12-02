@@ -201,24 +201,18 @@ export async function checkStop(io: GuardIo, e: SubagentStopLike): Promise<strin
   }
   const agentType = typeof e.agent_type === 'string' ? e.agent_type : ''
   const schemaIds = agentType ? gates.filter(mayBlock).map(g => (g as NonNullable<typeof g>).itemId) : []
-  const schemas = await Promise.all(schemaIds.map(schemaOf))
-  const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, schemas[i] ?? null]))
 
-  // Settle a conditional read record, only when its gate could block.
-  let dropped: string | null = null
-  let settled = false
+  // Settle a conditional read record, only when its gate could block; its kept items' schemas are read in the same
+  // round as the gates' schemas.
   const conditional = entry.conditionalItem && entry.items.includes(entry.conditionalItem) ? entry.conditionalItem : null
   const conditionalGate = conditional ? (gates.find(g => g && g.itemId === conditional) ?? null) : null
-  if (conditional && mayBlock(conditionalGate)) {
-    const reads = entry.unresolvedReads ?? []
-    if (entry.unresolvedOverflow || reads.length === 0 || !agentType) {
-      dropped = conditional
-    } else {
-      const kept = await Promise.all(reads.map(schemaOf))
-      if (kept.some(s => s === null || seatNameFor({ agentType, seats: s.seats }) !== null)) dropped = conditional
-    }
-    settled = true
-  }
+  const settled = conditional !== null && mayBlock(conditionalGate)
+  const keptIds = settled && !entry.unresolvedOverflow && agentType ? (entry.unresolvedReads ?? []) : []
+  const fetched = await Promise.all([...schemaIds, ...keptIds].map(schemaOf))
+  const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, fetched[i] ?? null]))
+  const kept = fetched.slice(schemaIds.length)
+  let dropped: string | null = null
+  if (settled && (keptIds.length === 0 || kept.some(s => s === null || seatNameFor({ agentType, seats: s.seats }) !== null))) dropped = conditional
 
   const blockers: Blocker[] = []
   for (const gate of gates) {

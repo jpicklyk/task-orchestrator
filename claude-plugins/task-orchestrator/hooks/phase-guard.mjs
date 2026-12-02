@@ -241,20 +241,20 @@ async function main() {
     const mayBlock = (g) => g && BLOCKING_ROLES.has(g.role)
       && ((Array.isArray(g.gateStatus?.missing) && g.gateStatus.missing.length > 0) || g.gateStatus?.canAdvance === false);
     const schemaIds = agentType ? gates.filter(mayBlock).map((g) => g.itemId) : [];
-    const schemas = await Promise.all(schemaIds.map((itemId) => fetchSchema(itemId)));
-    const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, schemas[i]]));
 
-    // A conditional read record is settled only when its gate could block (see the header).
+    // A conditional read record is settled only when its gate could block (see the header). Its kept items' schemas
+    // are read in the same round as the gates' schemas, so settling adds no sequential round to the hook's time.
     const reads = readUnresolvedReads(readsPath);
-    let dropped = null;
     const conditionalGate = reads.conditional && marker.items.includes(reads.conditional) ? gates.find((g) => g && g.itemId === reads.conditional) : null;
-    if (conditionalGate && mayBlock(conditionalGate)) {
-      if (reads.overflow || reads.items.length === 0 || !agentType) {
-        dropped = reads.conditional;
-      } else {
-        const kept = await Promise.all(reads.items.map((itemId) => fetchSchema(itemId)));
-        if (kept.some((s) => s === null || seatNameFor({ agentType, seats: s.seats }) !== null)) dropped = reads.conditional;
-      }
+    const settle = Boolean(conditionalGate && mayBlock(conditionalGate));
+    const keptIds = settle && !reads.overflow && agentType ? reads.items : [];
+    const fetched = await Promise.all([...schemaIds, ...keptIds].map((itemId) => fetchSchema(itemId)));
+    const schemas = fetched.slice(0, schemaIds.length);
+    const kept = fetched.slice(schemaIds.length);
+    const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, schemas[i]]));
+    let dropped = null;
+    if (settle) {
+      if (keptIds.length === 0 || kept.some((s) => s === null || seatNameFor({ agentType, seats: s.seats }) !== null)) dropped = reads.conditional;
       deleteMarker(readsPath);
     }
 
