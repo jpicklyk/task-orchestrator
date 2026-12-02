@@ -2,11 +2,13 @@
 
 **Status:** Accepted | **Date:** 2026-11-30 | **Source:** the agile journey walkthrough of 2026-11-30 ([agile-journey-walkthrough.md](../agile-journey-walkthrough.md)) and a review of the shipped defaults the same day (four read-only reviewers over the default seat skills, `decomposing-work`, `writing-documentation`, the default rules and the protocol rules, line references as of origin/main `d4321491c`)
 
+**Amended 2026-12-02:** the body's remaining "default" wording (a replaced default, the `commit-message` default, shipped defaults, the default lists of the replace-everything test) now names bound skills and rules. Why: under [0024](0024-seats-are-explicit.md) there are no defaults to replace.
+
 **Amended 2026-12-01 ([0024](0024-seats-are-explicit.md)):** "conduct defaults" are bundled conduct rules a binding names, since the plugin keeps no defaults by seat name; the style leaving the protocol rules goes to the bound rule `seat-conduct`. Why: every binding is declared. The decision itself is unchanged: a parsed format still lives only in a protocol rule or a mechanics skill, which no declared list can drop.
 
 ## Decision
 
-A format that Task Orchestrator's own code parses, or that a judgement it schema-checks must read, is a **parsed format**. A parsed format lives only where no schema, declared list or replaced default can drop it: in a protocol rule, or in a mechanics skill, which is plugin-owned and never a binding target. A mechanics skill holds the parsed formats it reads itself (the entry skills such as `shape` and `accept`, the knowledge mechanics such as capture and prune), and it is the only home where no seat or orchestrator exists to receive a protocol rule. Protocol rules are chosen three ways:
+A format that Task Orchestrator's own code parses, or that a judgement it schema-checks must read, is a **parsed format**. A parsed format lives only where no schema or declared list can drop it: in a protocol rule, or in a mechanics skill, which is plugin-owned and never a binding target. A mechanics skill holds the parsed formats it reads itself (the entry skills such as `shape` and `accept`, the knowledge mechanics such as capture and prune), and it is the only home where no seat or orchestrator exists to receive a protocol rule. Protocol rules are chosen three ways:
 
 - **By capability:** from the seat's served facts, `enters` and `writes`, and for the orchestrator `protocol.orchestrator` ([0016](0016-seat-capability-and-orchestrator-notes.md), [0018](0018-content-placement.md)). `protocol.commit` belongs here.
 - **By purpose (new):** each note `purpose` value that carries a grammar ([0015](0015-note-purpose.md)) has a **purpose grammar**, delivered to whichever seat or orchestrator owns a note of that purpose.
@@ -52,11 +54,11 @@ The defaults' method is otherwise clean: `planning-standards`, `designing-module
 ## Consequences
 
 - New purpose grammars for `closure-record`, `findings-register`, `finding-dispositions` and `test-plan`; other purpose values gain one only when code parses their notes. They are served as rules (C9 in [target-architecture.md](../target-architecture.md)) and chosen from the served schema's note owners (S64) and purposes (S05). Seam S75 in [seams.md](../seams.md).
-- `commit-discipline` splits into `protocol.commit` and the `commit-message` default, as 0018 already says.
+- `commit-discipline` splits into `protocol.commit` and the bound rule `commit-message`, as 0018 already says.
 - Plugin mechanics text that restates a grammar points at the purpose grammar instead: `skills/run-wave/references/methods/dispositions.md`, `review-outcome.md`, and the project's `implement` skill.
-- Shipped defaults lose their parsed-format text: the verdict grammar from `review-method`, the closure lines from `closure-notes`, scenario ids and breach disclosure from `test-authoring`, note keys and evidence limits from `orchestration-discipline`, the envelope from `planning-sweeps`. A generic `declarations-extractor` rule ships, and this repository's Kotlin addendum stays in `.taskorchestrator/`.
+- The shipped skills and bound rules lose their parsed-format text: the verdict grammar from `review-method`, the closure lines from `closure-notes`, scenario ids and breach disclosure from `test-authoring`, note keys and evidence limits from `orchestration-discipline`, the envelope from `planning-sweeps`. A generic `declarations-extractor` rule ships, and this repository's Kotlin addendum stays in `.taskorchestrator/`.
 - The server-config `reviewed` trait's guidance drops "number every finding once (B1.., O1..)" and the verdict lines, keeping the project's shape (acceptance-criterion lines, build state, size).
-- A **replace-everything test** keeps the layer honest: the run planner and verify run with every default skill and rule list declared empty and every note's guidance blank, and the run still works.
+- A **replace-everything test** keeps the layer honest: the run planner and verify run with every seat's skill and rule list declared empty and every note's guidance blank, and the run still works.
 - "Purpose grammar" has a glossary entry ahead of its code ([GLOSSARY.md](../../GLOSSARY.md)); "parsed format" is a plain phrase and needs none, which keeps "contract" for the tool contract alone.
 - Amends: [0018](0018-content-placement.md) "Note guidance says what a note must record and in what shape" (guidance keeps the project's shape; the grammar Task Orchestrator parses moves to the purpose grammar) and "A project may replace a protocol rule's text" (not for a parsed format, answer 4); [0015](0015-note-purpose.md), whose purpose values gain a grammar where code parses the note; [0012](0012-acceptance-gate-note-form.md), whose claims gain the "no review phase" form (answer 5).
 

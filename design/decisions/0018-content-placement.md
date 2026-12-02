@@ -1,8 +1,12 @@
 # 0018 Content placement: every statement has one layer and one concept
 
-**Status:** Accepted, amended by [0024](0024-seats-are-explicit.md) | **Date:** 2026-11-26, amended 2026-11-30, 2026-12-01 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 13 and 20; the former root `CLAUDE.md` section "Domains and responsibilities", whose substance this record took over
+**Status:** Accepted | **Date:** 2026-11-26 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 13 and 20; the former root `CLAUDE.md` section "Domains and responsibilities", whose substance this record took over
+
+**Amended 2026-11-30 ([0021](0021-parsed-formats.md)):** a protocol rule that carries a parsed format cannot have its text replaced by a project, and note guidance holds the project's shape on top of any parsed format a purpose grammar fixes. Why: a replaced protocol text or rewritten guidance would drop a format the code parses.
 
 **Amended 2026-12-01 ([0024](0024-seats-are-explicit.md)):** binding has no "where config is silent" source and the seat default rule class is gone; the plugin ships generic skills and conduct rules that a binding names, and setup templates write those bindings. This replaces the 2026-11-30 amendment by [0022](0022-additive-binding-lists.md), now withdrawn. Why: everything a seat or the orchestrator reads is declared in the config, so the schema says what each seat reads.
+
+**Amended 2026-12-02 ([0024](0024-seats-are-explicit.md)):** a skill reaches an agent by two routes: a core skill (a mechanics skill) preloaded by the agent type, and a method skill (an engineering skill) bound by a seat or note. Why: 0024 added the preload route, and this record still named binding as the only one.
 
 ## Decision
 
@@ -20,7 +24,7 @@ Each piece of text lives in exactly one layer, and each sentence makes the kind 
 | Project config and rules (`.taskorchestrator/`) | This project's process: schemas, traits, the orchestrator binding, rules, run-profile, and the Claude Code skills a binding points to | - |
 | Project skills (`.claude/skills/`) | Repo mechanics (release, Gradle lock, migrations, deploy), and the skills a binding points to | Copies of rules or schema guidance; decisions the schema makes (which notes exist, which phases are reviewed) |
 
-A Claude Code or project skill is reached only through a binding (a seat's `skills:`, a note's `skill:` or `skillPointer`, the orchestrator binding's `skills`), never named in plugin or orchestration-skill prose; the plugin's own engineering skills reach a seat the same way, through a binding a setup template writes. [target-architecture.md](../target-architecture.md) applies the same split to the whole system as zones; this table is the part an author of plugin, config or skill text meets.
+A Claude Code or project skill is reached only through a binding (a seat's `skills:`, a note's `skill:` or `skillPointer`, the orchestrator binding's `skills`), or through the frontmatter `skills:` of a project agent file generated from a seat's list ([0024](0024-seats-are-explicit.md)), never named in plugin or orchestration-skill prose; the plugin's own engineering skills reach a seat the same way, through a binding a setup template writes. [target-architecture.md](../target-architecture.md) applies the same split to the whole system as zones; this table is the part an author of plugin, config or skill text meets.
 
 ### Concepts: what kind of statement
 
@@ -35,6 +39,8 @@ A sentence belongs to exactly one concept, and no concept is described in terms 
 | Hook | Timing and enforcement in the client: hint, record, refuse; it reads what the schema says | Engineering content; workflow decisions |
 | Server | State and gates: a note exists, a seat owns it, a transition is allowed; the tool contract: what each tool and parameter does and when to call it | Engineering craft; a project's workflow decisions |
 
+Two delivery routes map onto these concepts ([0024](0024-seats-are-explicit.md)): a **core skill** is a mechanics skill an agent type preloads, which no project replaces; a **method skill** is an engineering skill a seat or note binds, which a project may replace.
+
 ### The sentence test
 
 A sentence that says what good work is, or how a seat goes about its craft, is an engineering skill. One that explains how to use the tools to run the work is a mechanics skill. One that says what one tool or parameter does, or when to call it, is the server's tool contract. One that says which phases, notes or seats exist, their order, or what is bound to what, is schema. A short must-do on any project using the seat is a rule. When something is hinted, checked or blocked is a hook, in code.
@@ -47,14 +53,14 @@ Binding is declared in config, from these sources:
 
 - **For a seat:** the seat entry's `rules:` and `skills:`, and a note's `skill:` or `skillPointer`, in the project's schema.
 - **For the orchestrator:** the orchestrator binding, the `orchestrator:` block (`rules`, `skills`) at config root and on a trait; a schema reaches a trait's binding through `default_traits` ([0017](0017-orchestrator-binding.md)). The root list is the orchestrator's whole binding; a trait's list adds to it for an item that carries the trait.
-- **Where config is silent:** nothing is bound. A seat or binding that declares no list reads no skills and no rules beyond its protocol rules ([0024](0024-seats-are-explicit.md)).
+- **Where config is silent:** nothing is bound. A seat or binding that declares no list, after the two config layers are resolved, reads no skills beyond the core skills its agent type preloads and no rules beyond its protocol rules ([0024](0024-seats-are-explicit.md)).
 
 A rule key reaches a seat or the orchestrator in exactly one of two classes; the plugin chooses the protocol class from one table (`claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`):
 
-- **Protocol rule:** a rule the tool's own machinery breaks without. It is tool mechanics outside binding, chosen by the plugin from the seat's served facts, `enters` and `writes` ([0016](0016-seat-capability-and-orchestrator-notes.md)), and for the orchestrator `protocol.orchestrator`. Every writing seat gets `protocol.commit`: the item tag, the `Seat:` trailer and path-scoped commits, the commit form verify reads. No schema or declared list removes a protocol rule; a declared protocol key that does not match the seat's facts is dropped and reported. A project may replace a protocol rule's text, and its copy then stops receiving plugin updates.
+- **Protocol rule:** a rule the tool's own machinery breaks without. It is tool mechanics outside binding, chosen by the plugin from the seat's served facts, `enters` and `writes` ([0016](0016-seat-capability-and-orchestrator-notes.md)), and for the orchestrator `protocol.orchestrator`. Every writing seat gets `protocol.commit`: the item tag, the `Seat:` trailer and path-scoped commits, the commit form verify reads. No schema or declared list removes a protocol rule; a declared protocol key that does not match the seat's facts is dropped and reported. A project may replace a protocol rule's text, and its copy then stops receiving plugin updates, except where the text carries a parsed format, which no project replaces ([0021](0021-parsed-formats.md)).
 - **Bound rule:** a rule the seat's `rules:` list or the orchestrator binding names, and nothing else. A generic one (`review-scoping`, `commit-message` for subject style and `Co-Authored-By`) ships in `bundled-rules/` and reaches a seat only when a list names it, as a setup template's lists do.
 
-Conduct a project adds goes in a project rule on the seat's `rules` list or in the orchestrator binding. Note guidance says what a note must record and in what shape; how to do the work belongs in the skill bound to the note or seat.
+Conduct a project adds goes in a project rule on the seat's `rules` list or in the orchestrator binding. Note guidance says what a note must record and in what shape, on top of any parsed format its purpose grammar fixes ([0021](0021-parsed-formats.md)); how to do the work belongs in the skill bound to the note or seat.
 
 **Done by P12 A1 (d6282659); the record is unreleased and so amended in place.** Before it, at origin/main ce75ca2a8, the plugin derives a role from the seat's name and phase (`seatRoleOf`, `claude-plugins/task-orchestrator/hooks/lib/seat-rules.mjs:58`) and keys protocol and defaults by that role; `seat-rules.json` carries a third column (the plugin-added class), whose one member is `commit-discipline`, added for the writing roles (`seat-rules.json:10`, `:15`, `:30`); the orchestrator binding does not exist, and the orchestrator's conduct reaches it as prose in context hooks and skills.
 
