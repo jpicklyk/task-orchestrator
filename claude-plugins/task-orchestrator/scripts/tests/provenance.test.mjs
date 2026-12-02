@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
-import { FIELD_ORDER, TAIL_ORDER, STRUCTURED_RE, formatProvenance, parseProvenance, formatExtraSeats, parseExtraSeats } from '../provenance-lib.mjs'
+import { FIELD_ORDER, TAIL_ORDER, STRUCTURED_RE, formatProvenance, parseProvenance, formatExtraSeats, parseExtraSeats, formatReviewFail, parseReviewFails, REVIEW_FAIL_RE, REVIEW_FAIL_CLASSES } from '../provenance-lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILL_PATH = join(HERE, '..', '..', 'skills', 'session-retrospective', 'references', 'metrics.md')
@@ -365,4 +365,35 @@ test('extra-seats: a metered row never drops to five fields; an unmetered row ke
   assert.equal(formatExtraSeats([{ seat: 's-a1', model: 'm', tokens: 'unknown', effort: 'high' }]), 'extra-seats=s-a1:m:unknown:high:unknown')
   assert.equal(formatExtraSeats([{ seat: 's-a1', model: 'm' }]), 'extra-seats=s-a1:m:unknown')
   assert.deepEqual(parseExtraSeats('x\nextra-seats=s-a1:m:5:high:cause'), [{ seat: 's-a1', model: 'm', tokens: 5, effort: 'high', cause: 'cause' }])
+})
+
+// ---- 0025: review-fail lines -------------------------------------------------------------------
+
+test('0025: formatReviewFail / parseReviewFails round-trip, reason escaped and last, no fix seat as none', () => {
+  const rows = [
+    { cycle: 1, cls: 'mechanical', ruledBy: 'orchestrator', fixSeats: ['implementer-a1'], run: 'r-1', reason: 'B1 pins its fix' },
+    { cycle: 2, cls: 'ruling-needed', ruledBy: 'planner', fixSeats: ['planner-a2', 'implementer-a2'], run: 'r-1', reason: 'B2 = scope, changes AC 3' },
+    { cycle: 3, cls: 'ruling-needed', ruledBy: 'orchestrator', fixSeats: [], run: 'r-1', reason: '' },
+  ]
+  const lines = rows.map(formatReviewFail)
+  assert.equal(lines[0], 'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-1 reason=B1%20pins%20its%20fix')
+  assert.equal(lines[2], 'review-fail=A3 class=ruling-needed ruled-by=orchestrator fix-seats=none run=r-1 reason=')
+  for (const l of lines) assert.match(l, REVIEW_FAIL_RE)
+  const nl = String.fromCharCode(10)
+  const text = ['adapter=claude-workflow run=r-1 seats=implementer:sonnet', 'extra-seats=implementer-a1:sonnet:unknown', ...lines, 'prose after'].join(nl)
+  assert.deepEqual(parseReviewFails(text), rows)
+  // A multi-line reason is collapsed to one line; the grammar line and the extra-seats rows ignore review-fail lines.
+  assert.equal(formatReviewFail({ ...rows[0], reason: 'a' + nl + '  b' }).endsWith('reason=a%20b'), true)
+  assert.deepEqual(parseExtraSeats(text).map((r) => r.seat), ['implementer-a1'])
+  assert.equal(parseProvenance(text).adapter, 'claude-workflow')
+  assert.deepEqual(parseReviewFails('no lines here'), [])
+  assert.deepEqual(parseReviewFails(undefined), [])
+  assert.deepEqual(REVIEW_FAIL_CLASSES, ['mechanical', 'ruling-needed'])
+})
+
+test('0025 (doc-sync): the review-fail example in session-retrospective/references/metrics.md parses and formats back unchanged', () => {
+  const line = readFileSync(SKILL_PATH, 'utf8').split(/\r?\n/).map((l) => l.trim()).find((l) => REVIEW_FAIL_RE.test(l))
+  assert.ok(line, 'expected a review-fail example line in references/metrics.md')
+  const [row] = parseReviewFails(line)
+  assert.equal(formatReviewFail(row), line)
 })

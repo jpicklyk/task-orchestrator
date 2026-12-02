@@ -955,7 +955,7 @@ const COVERAGE_ROWS = [
   'SKILL Step 6a', 'SKILL Step 6b', 'SKILL Step 7 post-run', 'SKILL Step 8 review', 'SKILL Step 8a', 'SKILL Step 8b', 'SKILL Step 9', 'SKILL Stalled seats', 'SKILL Resume matrix', 'SKILL Retrying a stopped seat',
   'method-b 0', 'method-b 1', 'method-b 2', 'method-b 3', 'method-b 4 scan', 'method-b 4a', 'method-b 5 persist', 'method-b 5a', 'method-b 6',
   'post-run Step 0 load', 'post-run Step 0b', 'post-run Step 1', 'post-run Step 2', 'post-run Step 3 item 1', 'post-run Step 3 item 2', 'post-run Step 4',
-  'post-run Step 5 generic', 'post-run Step 5 handoff', 'post-run Step 5 review-wave', 'post-run Step 5 fix cycle', 'post-run Step 5 wave parent review',
+  'post-run Step 5 generic', 'post-run Step 5 handoff', 'post-run Step 5 review-wave', 'post-run Step 5 fix cycle', 'post-run Step 5 feature review',
   'post-run Step 6', 'post-run Step 7 close', 'post-run Step 7 run report', 'post-run Step 7a', 'post-run Step 7b',
 ];
 
@@ -1217,7 +1217,7 @@ test('S19 (AC8): a gate-blocked parent writes blocked:<keys> and returns parentM
   assert.equal(work.calls.advance.length, 0);
 });
 
-test('S19 (AC8): a member target is written under the coordinator token; a seat-less item that owns session-tracking gets no pointer', async () => {
+test('S19 (AC8): a member target is written under the coordinator token', async () => {
   const s = r2Setup();
   const X = s.items[0];
   const plan = JSON.parse(readFileSync(s.runDir + '/plan.json', 'utf8'));
@@ -1227,16 +1227,6 @@ test('S19 (AC8): a member target is written under the coordinator token; a seat-
   const out = await run(2, { runDir: s.runDir, scratch: s.scratch, tools: s.tools });
   assert.equal(out.parent, 'skipped', 'a run member is no parent');
   assert.equal(s.calls.notes[0].seatToken, 'COORD-SECRET');
-  const own = r2Setup();
-  const plan2 = JSON.parse(readFileSync(own.runDir + '/plan.json', 'utf8'));
-  plan2.meta.scopeId = plan2.args.items[0].id;
-  // 0024: the planner no longer plans seat-less items; an implicitOwner stage stands for a plan made before that.
-  for (const st of plan2.args.items[0].stages) if (st.output === 'implementer-v1') st.implicitOwner = true;
-  writeFileSync(own.runDir + '/plan.json', JSON.stringify(plan2));
-  own.declared.value = ['session-tracking'];
-  const o2 = await run(2, { runDir: own.runDir, scratch: own.scratch, tools: own.tools });
-  assert.equal(o2.pointer, 'none');
-  assert.equal(own.calls.notes.length, 0, 'the pointer would block the implementer own session-tracking write');
 });
 
 test('S19 (AC8): Method B sends no assign and records planned; Method A assigns every schema seat once', async () => {
@@ -1608,11 +1598,10 @@ test('A1 (O2): R8 holds an item with no Live-owed line whose State matrix has a 
   assert.deepEqual(o3, { needs: 'hold', items: [lines.X.short] }, JSON.stringify(o3));
 });
 
-test('A1 (O3): the session-tracking pointer skip needs a seat-less stage (implicitOwner); a seat-aware stage gets the pointer', async () => {
+test('A1 (O3): a seat-aware stage gets the session-tracking pointer (0024: no seat-less item is planned, so nothing skips it)', async () => {
   const s = r2Setup();
   const plan = JSON.parse(readFileSync(s.runDir + '/plan.json', 'utf8'));
   plan.meta.scopeId = plan.args.items[0].id;
-  for (const st of plan.args.items[0].stages) st.implicitOwner = false;
   writeFileSync(s.runDir + '/plan.json', JSON.stringify(plan));
   s.declared.value = ['session-tracking'];
   const out = await run(2, { runDir: s.runDir, scratch: s.scratch, tools: s.tools });

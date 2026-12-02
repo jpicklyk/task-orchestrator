@@ -201,8 +201,8 @@ over the item. Inside an open run a human credential may also write it; once the
 is closed, a different (principal, seat) pair needs an admin takeover. On `note_owned_by_other`: with no
 `detail.ownerSeat` the note was created token-less earlier, so re-send once without the token; with
 `detail.ownerSeat` present leave it and report it. Never `takeover`.
-If one of the item's plan stages lists `session-tracking` in `stages[].notes` (a seat-less schema: the
-implicit implementer owns it), skip `session-tracking` for that item and record its outcome in the
+If one of the item's plan stages lists `session-tracking` in `stages[].notes` (that stage's seat owns
+it), skip `session-tracking` for that item and record its outcome in the
 run report instead.
 
 1. **`session-tracking`** - the line formats of closure-notes rule 2 (the bundled `closure-notes`
@@ -304,7 +304,7 @@ gateBlocked, reviewPending, gateMissing}` (item ids):
 - `gateBlocked` — a cascade stopped at a parent missing required notes (`gateMissing[<id>]`): tell
   the user which ancestor and which notes; it is not a silent no-op.
 - `reviewPending` — a terminal cascade into a parent in review is always suppressed: the parent
-  leaves review only by an explicit advance (Step 5 "Wave parent review", Step 7b). Informational.
+  leaves review only by an explicit advance (Step 5 "Feature review", Step 7b). Informational.
   A parent in work whose schema has a review phase is not listed: the cascade moves it into review
   itself (an applied entry with `targetRole: review`).
 - An element error is per element (`data.results[i].error`): `run_paused` stops this step and is
@@ -324,7 +324,7 @@ held items stay in work and are not advanced, and the Step 7 closed report's nee
 
 **Route every unowned docs hit.** Method: `methods/route-unowned.md`.
 
-`step` applies an `amendment:<T>` route itself when T is a plan item in review with a planner stage and an implementer stage: it writes one carry-in note `carry-in-route-<hit>` per hit item on T (created, never overwritten; the body names the files and amendment A<n>), then reseats `planner-a<n>` with `--carry-in` for those keys and `implementer-a<n>`, before any reviewer. T's review cycles number after A<n>. An `amendment:` owner `step` cannot apply (T not a run member, not in review, or without a planner or implementer stage, or the note write failed; owner `amendment:<T>`), one whose target stopped while `step` applied it (owner `amendment:<T> stopped`), a `follow-up:` item that does not exist (`follow-up:<id8> not found`) or cannot be read (`follow-up:<id8> error <code>`) makes `step` send one `decision` report with a `routes:` line (`<file> -> <owner>`) listing only those routes and wait for `routed` or `stop` before any reviewer: apply them, then answer `routed`; `stop` stops the hit items of those files.
+`step` applies an `amendment:<T>` route itself when T is a plan item in review with a planner stage (`planner-v1`) and a seat that enters work: it writes one carry-in note `carry-in-route-<hit>` per hit item on T (created, never overwritten; the body names the files and amendment A<n>), then reseats the planner stage's seat (`<planner>-a<n>`) with `--carry-in` for those keys and the entering seat (`<seat>-a<n>`), whatever their names, before any reviewer. T's review cycles number after A<n>. An `amendment:` owner `step` cannot apply (T not a run member, not in review, or without a planner or implementer stage, or the note write failed; owner `amendment:<T>`), one whose target stopped while `step` applied it (owner `amendment:<T> stopped`), a `follow-up:` item that does not exist (`follow-up:<id8> not found`) or cannot be read (`follow-up:<id8> error <code>`) makes `step` send one `decision` report with a `routes:` line (`<file> -> <owner>`) listing only those routes and wait for `routed` or `stop` before any reviewer: apply them, then answer `routed`; `stop` stops the hit items of those files.
 
 **Under `meta.review.mode` `handoff`.** Method: `methods/project-step.md`.
 
@@ -351,7 +351,7 @@ notes grouped by seat and skill, each lane carrying its declared output and orde
 `Workflow({name: "task-orchestrator:review-wave", args: <that object, as a real object>})`. On the notification, take the item verdict from the verdict lanes (a findings lane's findings are in `lanes[]` with output `findings-v1` and never set it), run Step 0b's sweep, and continue. Without
 `Workflow`, keep the generic `review-prompt` path above.
 
-**Wave parent review.** Before any reviewer for the wave parent itself is dispatched or handed off
+**Feature review.** Before any reviewer for the wave parent itself is dispatched or handed off
 (a feature-level review; its reviewer's `description` is `reviewer:<parent-short>`, Label rule), `items_read(select:"context",
 itemId:<parent>)` and branch on its role. No review-role entry in its schema → do not advance it:
 `start` from work with no review phase lands terminal. Role `work` and `gateStatus.canAdvance` →
@@ -368,6 +368,19 @@ built in a worktree, append the worktree path beside the diff command in the gen
 prompt; each review note's guidance says how its pointed skill applies to that diff.
 
 **Fix cycle after a Fail.** Method: `methods/review-outcome.md`.
+
+**Who rules, and the record.** A ruling-needed Fail is ruled by the item's planner seat (the seat of
+its `planner-v1` stage) where it declares one, and by the orchestrator where it has none: on such an
+item `step` sends a `decision` report and waits for `amended`, and no `planner-a<n>` seat is dispatched
+for a planner the item does not declare. The orchestrator then writes amendment `A<n>` itself (step 1
+below, by the orchestrator instead of the planner) and the cycle goes on from step 2. A mechanical
+Fail needs no ruling beyond its class. Each Fail is recorded in the item's dispatch provenance (its
+`delegation-metadata`) as one `review-fail=` line: the class, its one-line reason, who ruled
+(`ruled-by=<planner seat>` or `ruled-by=orchestrator`) and the fix seats dispatched for that cycle
+(grammar: "Provenance grammar" in the session-retrospective skill's `references/metrics.md`). `step`
+writes it under the run token once the item's review settles, keeping any prose lines; by hand, the
+`provenance --item` output carries it from the result's `reviewFails` (see "Recording out-of-run
+seats").
 
 The ruling-needed recipe runs four seats, in order, each scoped to one amendment `A<n>`:
 
@@ -411,8 +424,8 @@ fix the orchestrator originates, is applied through an amendment: seat `planner-
 helper's `reseat` command (`--cause carry-in --carry-in <key,...>` naming the carry-in notes written after the plan, see Fallback below); it reads the carry-in and the
 cited source, writes the `A<n>` amendment with the exact text, and `implementer-a<n>` applies it
 (also `--cause carry-in`: not a failure, so the effort stays at the base seat's). On an item with no
-planner stage, dispatch the amendment planner by hand and record it with `--extra-seats` (see
-below). The orchestrator states the obligation and its source, never the replacement prose. A seat
+planner seat, the orchestrator writes amendment `A<n>` itself and then reseats only the implementer:
+no amendment planner is dispatched for a seat the item does not declare. The orchestrator states the obligation and its source, never the replacement prose. A seat
 applies orchestrator text verbatim only for a mechanical edit: a path, an id or a version string. A
 pre-launch late carry-in on an item with no planner stage (the `lateCarryIns` of SKILL.md Step 3)
 keeps its orchestrator disposition line, which states the obligation and source only.
@@ -432,7 +445,7 @@ orchestrator gives each one an owner before the next dispatch.
 for the amending planner and the re-review; an escalated implementer or test-author cycle is always
 a fresh seat (step 2 above). Method A seats run inside the implement-wave Workflow and generally
 cannot be resumed after it ends; there, and for any seat that cannot be resumed, dispatch a fresh
-seat with id `<seat>-a<n>` (e.g. `planner-a1`, valid when the item has a planner stage) and the
+seat with id `<seat>-a<n>` (e.g. `planner-a1`, valid only when the item declares a planner seat) and the
 same scope, so the audit trail distinguishes the cycle. The server knows only schema seats,
 so a fix-cycle seat runs under its **base** seat's assignment: on a still-open run, first re-`assign`
 the base seat (`run-ops --phase assign --item <short> --seat <base seat>`, run token; this
@@ -518,7 +531,9 @@ in the file) and then
 same flags as Step 3 — and
 re-upserting that item's `delegation-metadata` (orchestrator-owned) under the run token of
 the run holding the item (the still-open run, or the fix-cycle run before it closes; with no open run the
-write is refused, so report it) with the two-line output (grammar line, then `extra-seats=...`). The list is cumulative: each re-run passes
+write is refused, so report it) with the output (grammar line, then `extra-seats=...`, then one `review-fail=` line per
+recorded Fail, which `provenance --item` renders from the result's `reviewFails`), keeping any prose line of the
+current body below them. The list is cumulative: each re-run passes
 every out-of-run seat so far.
 
 **Label rule.** An agent's Agent `description` is its label; an optional display tag ` [<model>/<effort>]` may
@@ -551,7 +566,7 @@ prints a stderr warning, a gap in the retrospective and never zero; a tokens fig
 `--extra-seats` is ignored with its own warning (the flag row keeps the tokens field positional: write `unknown`, and
 the field is ignored whenever meta has the seat). Rows written before 4.0.1 (five or three fields) still parse.
 Seats recorded by `reseat` are read from the `reseats` ledger in `--result`, listed first,
-so `--extra-seats` is only needed for seats `reseat` never saw (re-review, or an amendment planner on an item with no planner stage); a seat
+so `--extra-seats` is only needed for seats `reseat` never saw (a re-review); a seat
 named in both takes the flag's model, and keeps the ledger's effort and cause when the
 flag row has none. `--item` alone restricts the output to that
 item; `--extra-seats` requires `--item`.
@@ -675,9 +690,9 @@ review-role parent, and the parent leaves review only by the explicit advance in
 server also keeps the parent in review: the cascade from the last child moves a work-role parent
 into review, never to terminal, and `complete` from work is refused for it.
 
-1. **Dispatch one feature reviewer.** The parent is in review (Step 5 "Wave parent review").
-   Dispatch one `task-orchestrator:reviewer` with `description` `reviewer:<parent-short>` (Label rule) and an explicit `model` and `effort`: the values the
-   parent's review dispatch profile names, else the `review` class (`task-orchestrator:model-effort`). Range: the merged diff of the feature's owned files,
+1. **Dispatch one feature reviewer.** The parent is in review (Step 5 "Feature review").
+   Dispatch the reviewer seat the parent's type declares, with `description` `reviewer:<parent-short>` (Label rule) and an explicit `model` and `effort`: its
+   seat entry's values, then the parent's review dispatch profile, then its per-seat override, field by field; a seat that resolves no model or effort is a config gap, reported as a decision. Range: the merged diff of the feature's owned files,
    pathspec = the union of the children's owned files (the reviewer also runs `git diff --stat
    <range>` over the WHOLE range, without the pathspec, and flags any off-scope change; this
    whole-range check applies in shared mode, while in per-item mode compare each child PR's merged
@@ -694,7 +709,9 @@ into review, never to terminal, and `complete` from work is refused for it.
    of the children together); a child's already-disposed observation is never re-listed,
    re-numbered or "carried". The reviewer fills the parent's review-phase notes; the orchestrator
    never rewrites them.
-2. **On Fail**, first read `meta.review.onFail` (Step 5): `stop` makes the Fail a Step 6 human checkpoint, and the
+2. **On Fail**, the orchestrator rules it: a parent declares no planner seat. `step` records the Fail as a
+   `review-fail=` line (`ruled-by=orchestrator`, `fix-seats=none`) in the parent's `delegation-metadata` and sends a
+   `decision` report; the fix seats below are the orchestrator's to dispatch and record. First read `meta.review.onFail` (Step 5): `stop` makes the Fail a Step 6 human checkpoint, and the
    path below runs only after the human rules the class. Under `fix-cycle` the default fix path is a fix seat (a fresh `implementer-a<n>` with `description` `implementer-a<n>:<parent-short>`, scoped to the
    finding's file, dispatched at the escalated effort: the step is 1 plus the seat's
    earlier review or test fixes, as Step 5 states) against the PARENT feature: its dispatch prompt must name it a NON-ENTRY seat

@@ -17,8 +17,8 @@ Classify every piece of work into a tier before starting; the tier decides how m
 | Criteria | Tier | Pipeline |
 |----------|------|----------|
 | 1-2 files, known fix, no migration/new API | **Direct** | Orchestrator edits, tests, reviews inline |
-| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | Single subagent, separate review agent |
-| 11+ files, multiple independent work streams, dependency edges | **Parallel** | Worktree agents, full pipeline |
+| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | One implementer subagent builds, tests and self-reviews; a separate reviewer only when the schema has a review phase |
+| 11+ files, multiple independent work streams, dependency edges | **Parallel** | Worktree agents as a wave, each self-reviewed; one feature review of the parent |
 
 **Force-UP signals** (bump tier regardless of file count):
 - Database migration -> min Delegated
@@ -39,10 +39,10 @@ Thresholds and signals are data: `tiers` in the plugin's `dispatch-policy.json`.
 |------|--------|-----------|----------|
 | Plan mode | skip | optional | required |
 | Queue notes | none required | fill per schema | fill per schema |
-| Implementation | orchestrator inline, no subagent, no delegation metadata | single subagent | parallel worktree agents |
-| Review | inline (orchestrator) | separate agent | separate agent |
+| Implementation | orchestrator inline, no subagent, no delegation metadata | one implementer subagent, which builds, tests and self-reviews | parallel worktree agents, each building, testing and self-reviewing its child |
+| Review | inline (orchestrator) | separate agent, only when the schema has a review phase | one feature review of the parent; a child gets its own reviewer only when its schema has a review phase |
 
-Review applies only when the item's schema declares review-phase notes; otherwise work advances straight to terminal. Detect it from `newRole` in the `advance` result and skip review dispatch.
+Review applies only when the item's schema declares review-phase notes; otherwise work advances straight to terminal. Detect it from `newRole` in the `advance` result and skip review dispatch. The implementer's self-review is its own check, recorded in its work note, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, which every parent whose schema has a review phase gets, whatever its child count ([0025](../../../../design/decisions/0025-feature-review-and-self-reviewed-stories.md)).
 
 **Director mode.** Director mode is the session state entered by `/task-orchestrator:director` (or by running as the hardened `director` agent). No tier runs inline there: Direct and Delegated work becomes ONE background `Agent` (`run_in_background: true`, `model` set) that runs the pipeline above; Parallel work goes to an orchestrator (see [coordinator-tiers.md](../director/references/coordinator-tiers.md)). A background agent dispatched by a director is not in director mode: it runs the tiers above.
 

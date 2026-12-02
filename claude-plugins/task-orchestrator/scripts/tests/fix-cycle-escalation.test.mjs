@@ -663,3 +663,22 @@ test('S24 (CLI): --findings splits on commas and trims; an empty id or a non-rev
     assert.equal(JSON.parse(res.stderr).error, 'invalid args')
   }
 })
+
+// ---- 0025: the item path renders each recorded review Fail after the extra-seats line --------------
+
+test('0025: provenance --item adds one review-fail line per result reviewFails record, its fix seats from the ledger rows of its cycle', () => {
+  const { doc, result, item } = provenanceDoc()
+  result.items[0].reviewFails = [
+    { cycle: 2, cls: 'ruling-needed', reason: 'B3 changes the oracle', ruledBy: 'orchestrator' },
+    { cycle: 1, cls: 'mechanical', reason: 'B1 pins its fix', ruledBy: 'orchestrator' },
+  ]
+  const lines = execLib.provenance({ core, doc, result, method: 'A', turns: 1, item: SHORT })[item.id].split(String.fromCharCode(10))
+  assert.ok(lines[1].startsWith('extra-seats='), lines.join(' | '))
+  assert.deepEqual(lines.slice(2), [
+    'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-test-0301 reason=B1%20pins%20its%20fix',
+    'review-fail=A2 class=ruling-needed ruled-by=orchestrator fix-seats=implementer-a2 run=r-test-0301 reason=B3%20changes%20the%20oracle',
+  ])
+  // Without records the item path keeps its two lines.
+  delete result.items[0].reviewFails
+  assert.equal(execLib.provenance({ core, doc, result, method: 'A', turns: 1, item: SHORT })[item.id].split(String.fromCharCode(10)).length, 2)
+})

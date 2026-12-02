@@ -17,7 +17,7 @@
 // renders them.
 
 import { extractLastBalancedJson } from './ralph-lib.mjs'
-import { formatProvenance, formatExtraSeats, parseExtraSeats, FIX_CYCLE_SEAT_RE } from './provenance-lib.mjs'
+import { formatProvenance, formatExtraSeats, parseExtraSeats, formatReviewFail, FIX_CYCLE_SEAT_RE } from './provenance-lib.mjs'
 import { sumUsage, transcriptMeters } from './lib/meters.mjs'
 import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report.mjs'
 // The dispatch policy and the seat rule table are the files read outside io: reseat escalates a fix cycle's
@@ -1740,7 +1740,7 @@ const nonCached = (m) => m.input + m.cacheWrite + m.output
  * stay) carry six fields seat:model:tokens:effort:cause:meters when meta['<seat>:<short>'].usage
  * exists. A row's tokens and meters come only from meta: a numeric tokens value from the ledger or
  * the flag is ignored with a warning, and a row with no meters reads tokens 'unknown' plus a gap
- * warning.
+ * warning. On the item path the item's review-fail lines (reviewFailLines) follow the extra-seats line.
  */
 export function provenance({ core, doc, result, method, turns, meta, journal, extraSeats, item: onlyItem, warnings }) {
   const out = {}
@@ -1885,10 +1885,32 @@ export function provenance({ core, doc, result, method, turns, meta, journal, ex
       }
     }
     const extraLine = formatExtraSeats(merged)
-    return { [target.id]: extraLine ? `${line}\n${extraLine}` : line }
+    const lines = [line, ...(extraLine ? [extraLine] : []), ...reviewFailLines(resTarget, doc.args.runId)]
+    return { [target.id]: lines.join('\n') }
   }
 
   return out
+}
+
+/**
+ * reviewFailLines(resItem, runId) -> one 'review-fail=A<n>' line per record of resItem.reviewFails ({cycle, cls, reason,
+ * ruledBy}, written by the run helper when a review fails), in cycle order. A record's fix seats are the reseat ledger
+ * rows of its cycle with cause review (record 0025: the class, its reason, who ruled and the fix seats dispatched).
+ */
+export function reviewFailLines(resItem, runId) {
+  const fails = (resItem && Array.isArray(resItem.reviewFails) ? resItem.reviewFails : [])
+    .filter((f) => f && Number.isInteger(f.cycle))
+    .slice()
+    .sort((a, b) => a.cycle - b.cycle)
+  const ledger = resItem && Array.isArray(resItem.reseats) ? resItem.reseats : []
+  return fails.map((f) => formatReviewFail({
+    cycle: f.cycle,
+    cls: f.cls,
+    ruledBy: f.ruledBy,
+    fixSeats: ledger.filter((r) => r && r.cycle === f.cycle && r.cause === 'review').map((r) => r.seat),
+    run: runId,
+    reason: f.reason,
+  }))
 }
 
 /**
@@ -2118,8 +2140,8 @@ function runHints(doc, phase) {
  *             notes_read get data objects ({key, role, body, owner:{id, seat?}, version}) for the keys of
  *             that item's planner-v1 stage. A note already owned by the stage's seat is skipped; any other
  *             yields {op:'delete', itemId, key, expectedVersion: note.version} then {op:'upsert', itemId, key, role, body, expectedVersion:0}.
- *             tokenFiles[i]: the upsert goes under the stage's seat token file; the delete under the same
- *             file on a seat-aware schema, null (token-less) when the item has an implicitOwner stage. opts.item (short or full id) renders only
+ *             tokenFiles[i]: the upsert and the delete both go under the stage's seat token file (every planned
+ *             item declares its seats, decision 0024). opts.item (short or full id) renders only
  *             that item (an id matching no plan item throws); an unresolved seat token file throws.
  *   close     runs_write close {runId, reason: closeReason(opts.result, opts.reason)}.
  * Throws 'invalid args: ...' on bad input.
@@ -2223,7 +2245,6 @@ export function runOps(core, doc, opts = {}) {
       if (hit === undefined) continue
       const list = observed[hit]
       if (!Array.isArray(list)) throw new Error(`invalid args: --notes[${hit}] must be an array of notes`)
-      const seatless = item.stages.some((s) => s.implicitOwner === true)
       const file = core.seatTokenFile(plan, item, stage)
       const keys = Array.isArray(stage.notes) ? stage.notes : []
       for (const note of list) {
@@ -2234,7 +2255,7 @@ export function runOps(core, doc, opts = {}) {
         const del = { op: 'delete', itemId: item.id, key: note.key }
         if (Number.isInteger(note.version)) del.expectedVersion = note.version
         ops.push(del)
-        tokenFiles.push(seatless ? null : file)
+        tokenFiles.push(file)
         ops.push({ op: 'upsert', itemId: item.id, key: note.key, role: note.role, body: note.body, expectedVersion: 0 })
         tokenFiles.push(file)
       }

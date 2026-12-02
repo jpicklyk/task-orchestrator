@@ -785,19 +785,17 @@ function adoptFiles(w, observed, mutate) {
   return ['adopt-notes', ['--notes', notesPath], planPath]
 }
 
-test('adopt-notes AC1/AC2: a token-less note renders delete+upsert (body, expectedVersion 0); seat-less delete is token-less, upsert is under the planner token file', () => {
+test('adopt-notes AC1/AC2: a token-less note renders delete+upsert (body, expectedVersion 0), both under the planner token file', () => {
   const w = boundDoc()
-  // 0024: the planner no longer plans a seat-less item; an implicitOwner stage stands for a plan made before that.
-  const [phase, extra, planPath] = adoptFiles(w, { [A]: [observedNote('specification', null, 'SPEC A')] }, (doc) => {
-    for (const it of doc.args.items) for (const st of it.stages) if (st.output === 'implementer-v1') st.implicitOwner = true
-  })
+  // 0024: every planned item declares its seats, so no delete is ever token-less.
+  const [phase, extra, planPath] = adoptFiles(w, { [A]: [observedNote('specification', null, 'SPEC A')] })
   const out = ops(planPath, phase, extra)
   assert.equal(out.tool, 'notes_write')
   assert.deepEqual(out.ops, [
     { op: 'delete', itemId: A, key: 'specification', expectedVersion: 2 },
     { op: 'upsert', itemId: A, key: 'specification', role: 'queue', body: 'SPEC A', expectedVersion: 0 },
   ])
-  assert.equal(out.tokenFiles[0], null)
+  assert.match(canonPath(out.tokenFiles[0]), /tokens\/aaaaaaaa\.planner\.token$/)
   assert.match(canonPath(out.tokenFiles[1]), /tokens\/aaaaaaaa\.planner\.token$/)
   assert.equal(hasKeyDeep(out, 'seatToken'), false)
 })

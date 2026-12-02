@@ -159,6 +159,19 @@ function runHookRaw(rawInput, tempDir, apiUrl) {
 
 /** The 4.0 items_read context reply (api-reference "items_read" select context): the item view,
  * its gateStatus, and the optional guidanceKey / skillPointer. Returns {status, body}. */
+// The served seat facts of a typical seat-aware type (decision 0024): the context view's `seats` are the current
+// phase's declared seats, and its `schema` entries carry each note's declared `seat`.
+const SEATS_BY_ROLE = {
+  queue: [{ name: 'planner', phase: 'queue' }],
+  work: [{ name: 'implementer', phase: 'work', enters: true }],
+  review: [{ name: 'reviewer', phase: 'review' }],
+};
+const SEAT_SCHEMA = [
+  { key: 'task-scope', role: 'queue', required: true, seat: 'planner' },
+  { key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' },
+  { key: 'review-checklist', role: 'review', required: true, seat: 'reviewer' },
+];
+
 const gateOk = (over = {}) => ({
   status: 200,
   body: {
@@ -166,6 +179,8 @@ const gateOk = (over = {}) => ({
     data: {
       item: { id: over.itemId, title: over.title ?? 'Widget frobnicator', role: over.role ?? 'work' },
       gateStatus: { canAdvance: over.canAdvance ?? false, missing: over.missing ?? [], violations: [] },
+      seats: over.seats ?? SEATS_BY_ROLE[over.role ?? 'work'] ?? [],
+      schema: over.schema ?? SEAT_SCHEMA,
       ...(over.guidanceKey ? { guidanceKey: over.guidanceKey } : {}),
       ...(over.skillPointer ? { skillPointer: over.skillPointer } : {}),
     },

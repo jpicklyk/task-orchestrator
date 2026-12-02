@@ -28,41 +28,26 @@ export function isSubagentInvocation(hookInput) {
 }
 
 /**
- * Returns `'implementer'`, `'reviewer'`, or `null` for `agentType` — bare (project-local agent
- * definitions) or plugin-qualified (`<plugin>:implementer`, `<plugin>:reviewer`, e.g.
- * `task-orchestrator:implementer`). Does NOT match a type that merely ends with one of those
- * words as a substring of a longer segment (e.g. `task-orchestrator:implementer-helper`) — the
- * segment after the last `:` (or the whole string when there is no `:`) must equal `implementer`
- * or `reviewer` exactly.
- */
-export function phaseOwnerSeat(agentType) {
-  const match = /(^|:)(implementer|reviewer)$/.exec(agentType ?? '');
-  return match ? match[2] : null;
-}
-
-/**
- * True when `agentType` names a phase-owner agent — `implementer` or `reviewer`. See
- * `phaseOwnerSeat` for the exact matching rule; this is a boolean view of the same regex.
+ * True when `agentType` names one of the plugin's phase-owner agent files, `implementer` or
+ * `reviewer`: bare (project-local agent definitions) or plugin-qualified (`<plugin>:implementer`,
+ * `<plugin>:reviewer`). The segment after the last `:` (or the whole string when there is no `:`)
+ * must equal one of them exactly; `task-orchestrator:implementer-helper` does not match.
+ *
+ * This names agent files, never seats (decision 0024). Its one caller, SubagentStart, fires before
+ * the agent reads any item, so no served seat exists to match; it only selects which agent types
+ * receive the transition-code list, and every seat decision is made later from served facts
+ * (`seatNameFor`, `contextSeatOf`).
  */
 export function isPhaseOwnerAgentType(agentType) {
-  return phaseOwnerSeat(agentType) !== null;
+  return /(^|:)(implementer|reviewer)$/.test(agentType ?? '');
 }
 
 /**
  * True when `agentType` names the orchestrator agent: bare `orchestrator` or plugin-qualified
- * (`<plugin>:orchestrator`). Same last-segment, case-sensitive matching as `phaseOwnerSeat`.
+ * (`<plugin>:orchestrator`). Same last-segment, case-sensitive matching as `isPhaseOwnerAgentType`.
  */
 export function isOrchestratorAgentType(agentType) {
   return /(^|:)orchestrator$/.test(agentType ?? '');
-}
-
-/**
- * True when `agentType` names a test-author seat — bare `test-author` or plugin-qualified
- * (`<plugin>:test-author`). Same last-segment matching discipline as `phaseOwnerSeat`: does not
- * match a longer segment that merely ends with `test-author`.
- */
-export function isTestAuthorAgentType(agentType) {
-  return /(^|:)test-author$/.test(agentType ?? '');
 }
 
 /** Name of the per-session marker whose existence marks a director session (written by the director-mode work, P20). */
