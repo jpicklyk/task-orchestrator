@@ -192,7 +192,7 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
 
 ## Lifecycle Modes
 
-`lifecycle` (lowercase) sets what happens when children reach terminal: `auto` (the default) cascades the parent, `manual` and `permanent` suppress the cascade, and `none` makes the item lifecycle-free (see [Lifecycle-free items](../../../../../current/docs/config-reference.md#lifecycle-free-items)). The removed `auto-reopen` value is an error in a push.
+`lifecycle` (lowercase) sets what happens when children reach terminal: `auto` (the default) cascades the parent, into `review` when its schema has a review phase and to terminal otherwise, `manual` and `permanent` suppress the cascade, and `none` makes the item lifecycle-free (see [Lifecycle-free items](../../../../../current/docs/config-reference.md#lifecycle-free-items)). The removed `auto-reopen` value is an error in a push.
 
 ---
 

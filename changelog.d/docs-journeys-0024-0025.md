@@ -1,0 +1,3 @@
+### Plugin
+
+- **The manage-schemas example schemas follow the one-review-per-feature model.** A `feature-task` story now has only an implementer seat, which builds, tests and self-reviews, and an `acceptance-criteria` orchestrator note in place of `task-scope`. The opt-in `story-review` (a reviewer seat and its review notes) and `planned` (a planner seat and `task-scope`) traits replace `needs-task-review`. The `feature-implementation` example records the cut in a `work-breakdown` note and has its reviewer check the feature's goal and every story's acceptance criteria. Every example note names its seat. The layer test now says a seat's model and effort come from its own entry, and config-format says an `auto` parent with a review phase cascades into review.
