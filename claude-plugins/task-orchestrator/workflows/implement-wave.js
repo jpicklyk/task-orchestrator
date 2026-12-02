@@ -1134,14 +1134,6 @@ function mapStageResult(stage, env, entryMode = 'seat', item) {
         reason: `envelope-mismatch: planner reported no files for owned notes ${stage.notes.join(', ')}`,
       }
     }
-    if (item && env.output.proceed === true && (env.output.testFiles || []).length > 0) {
-      if (noTestOwner(item)) {
-        return {
-          status: 'stopped',
-          reason: `no-test-owner: no test-author seat; apply a trait that declares one (config effective lists them) or clear testFiles (${env.output.testFiles.join(', ')})`,
-        }
-      }
-    }
   }
   if (stage.output === 'test-author-v1' && env.output) {
     if (!isNoneSentinel(env.output.missingDeclaration)) {
@@ -1877,8 +1869,9 @@ function promptReturn(stage, item, plan) {
       lines.push('Test-author stage: present')
     } else if (item && noTestOwner(item)) {
       lines.push(
-        'Test-author stage: absent - testFiles must be []; put doc or test assertion changes in existingTestEdits ' +
-          'on existing test files; if the change needs new test files, return needsTestAuthor: true instead.'
+        'Test-author stage: absent - the implementer writes and owns the tests of this item: list new test files in testFiles ' +
+          'and changes to existing ones in existingTestEdits; return needsTestAuthor: true only when the change needs ' +
+          'tests written blind to the implementation.'
       )
     }
     if (item && item.stages.some((s) => s.output === 'test-author-v1')) {

@@ -13,6 +13,14 @@ Each trait's applicability is its `appliesWhen` in `config` `effective`. What co
 - `delegated` is never applied on Direct tier.
 - `needs-test-author` is never applied on Direct tier. A `bug-fix` never carries it: its implementer
   writes the regression test first (rule `red-first`).
-- `reviewed` is a default trait of `feature-implementation`, `feature-task`, `bug-fix` and
-  `plugin-change`. `needs-task-review` is retired and never applied; an item that still carries it
-  keeps it until a `traits` update re-pins it.
+- `reviewed` is a default trait of `feature-implementation`, `bug-fix` and `plugin-change`.
+  `needs-task-review` is retired and never applied; an item that still carries it keeps it until a
+  `traits` update re-pins it.
+- A `feature-task` has no reviewer of its own: its implementer tests and self-reviews it, and the
+  feature review checks it (decision 0025). Apply `story-review` when a later child builds on it and
+  its risk justifies an independent check first, and always together with a trait that adds review
+  notes (`needs-test-author`, `needs-plugin-update`, `needs-api-compat-review`,
+  `needs-security-review`, `needs-docs-accuracy-review`); otherwise put such a trait on the parent
+  feature, whose review covers it. Record each child's opt-in traits and the reason in the parent's
+  `work-breakdown`. A seat-aware item whose trait adds a review note with no reviewer seat is
+  excluded from a run (`unowned required note`).
