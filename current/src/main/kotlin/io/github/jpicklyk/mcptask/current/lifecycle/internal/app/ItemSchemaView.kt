@@ -34,7 +34,8 @@ import java.util.UUID
  * (`seats`, `dispatchBySeat`, per-note `seat`/`independentOf`) is present only for a seat-aware
  * schema, EXCEPT `features`, which is always present (A1 task-scope §6, §9 "Alternatives" (f)).
  *
- * `defaultSeats?` is served instead of `seats` for a schema that declares no seats and has a lifecycle (decision 0024):
+ * `defaultSeats?` is served instead of `seats` for a schema that has no seat, its default traits merged, and has a
+ * lifecycle (decision 0024):
  * the server's default seats ([RunSeat.defaultSeatDefinitions], in the `seats` entry shape with `declared: false`), so a
  * client reads their phase, `enters` and `writes` from the server rather than keeping its own copy. They carry no
  * bindings and no dispatch. A seat-less schema stays seat-less: no `seats`, `dispatchBySeat` or per-note `seat`.
@@ -82,7 +83,8 @@ object ItemSchemaView {
         val resourcesList = resolver.resolveResourceRequirementsForType(schema.defaultTraits, rootId)
         val dispatchBySeat = resolver.resolveDispatchBySeatForType(schema.defaultTraits, schema.seats, rootId)
         val binding = resolver.resolveOrchestratorBindingForType(schema.defaultTraits, rootId)
-        return buildSchemaJson(resolved, dispatchByRole, resourcesList, dispatchBySeat, binding)
+        val withDefaultTraits = resolver.typeSchemaWithDefaultTraits(schema, rootId)
+        return buildSchemaJson(resolved, dispatchByRole, resourcesList, dispatchBySeat, binding, defaultSeatsBasis = withDefaultTraits)
     }
 
     /** `{schemaFree: true, defaultSeats, orchestrator?, features}` for an item no schema matches: the root binding and the item's own traits. */
@@ -137,10 +139,19 @@ object ItemSchemaView {
         resourcesList: List<ResourceRequirement>,
         dispatchBySeat: Map<Role, Map<String, DispatchProfile>>,
         binding: EffectiveOrchestratorBinding,
-        pin: PinView? = null
+        pin: PinView? = null,
+        defaultSeatsBasis: WorkItemSchema = resolved.schema
     ): JsonObject {
         val (schema, source, fingerprint) = resolved
         val seatAware = schema.isSeatAware()
+        // The default seats go only to a schema that has no seat even with its default traits merged (the type path
+        // serves the unmerged base schema), and that has a lifecycle.
+        val defaultSeats =
+            if (defaultSeatsBasis.isSeatAware() || defaultSeatsBasis.lifecycleMode == LifecycleMode.NONE) {
+                emptyList()
+            } else {
+                RunSeat.defaultSeatDefinitions(defaultSeatsBasis.hasReviewPhase())
+            }
         return buildJsonObject {
             put("type", JsonPrimitive(schema.type))
             put("configFingerprint", fingerprint?.let { JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
@@ -153,8 +164,8 @@ object ItemSchemaView {
             if (seatAware) {
                 buildSeatsJson(schema.seats)?.let { put("seats", it) }
                 buildDispatchBySeatJson(dispatchBySeat)?.let { put("dispatchBySeat", it) }
-            } else if (schema.lifecycleMode != LifecycleMode.NONE) {
-                buildDefaultSeatsJson(RunSeat.defaultSeatDefinitions(schema.hasReviewPhase()))?.let { put("defaultSeats", it) }
+            } else {
+                buildDefaultSeatsJson(defaultSeats)?.let { put("defaultSeats", it) }
             }
             orchestratorJson(binding)?.let { put("orchestrator", it) }
             put("features", featuresJson())

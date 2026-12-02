@@ -121,7 +121,7 @@ succeeds, and the run planner refuses such a seat.
 
 ### Default seats
 
-A schema that declares no seats, and a schema-free item, have the server's default seats: `planner` (queue), `implementer`
+A schema that has no seat (its own and its default traits' seats), and a schema-free item, have the server's default seats: `planner` (queue), `implementer`
 (enters work) and, when the schema has a review-role note, `reviewer` (review). A run's `assign` accepts them for such an
 item. They carry no rules, skills or dispatch, so a run never dispatches them; a type whose items run agents in a run
 declares its seats. `items_read` `schema` serves them as `defaultSeats`, in the `seats` entry shape with `declared: false`,

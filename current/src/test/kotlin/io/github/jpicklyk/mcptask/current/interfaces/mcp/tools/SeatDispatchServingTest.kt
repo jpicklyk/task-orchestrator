@@ -78,7 +78,36 @@ class SeatDispatchServingTest {
             "      - { key: check, role: review, required: true }\n" +
             "  page:\n" +
             "    lifecycle: none\n" +
-            "    notes: []\n"
+            "    notes: []\n" +
+            "  traited:\n" +
+            "    default_traits: [brings-seats]\n" +
+            "    notes: []\n" +
+            "  review-traited:\n" +
+            "    default_traits: [brings-review]\n" +
+            "    notes: []\n" +
+            "traits:\n" +
+            "  brings-seats:\n" +
+            "    seats:\n" +
+            "      - { name: implementer, phase: work, enters: true, skills: [s1] }\n" +
+            "    notes:\n" +
+            "      - { key: impl, role: work, required: true, seat: implementer }\n" +
+            "  brings-review:\n" +
+            "    notes:\n" +
+            "      - { key: rv, role: review, required: true }\n"
+
+    @Test
+    fun `a type whose seats come from its default traits is not served the default seats, by type or by item`(): Unit =
+        irApp(db.db, dir, yaml = server) { rig ->
+            val byType = select(schema(""","type":"traited"""")).data
+            assertFalse("defaultSeats" in byType, "the default-trait seats make the type seat-aware: $byType")
+            val item = rig.make("Traited", type = "traited")
+            val byItem = select(schema(""","itemId":"${item.id}"""")).data
+            assertFalse("defaultSeats" in byItem, "$byItem")
+            assertEquals(listOf("implementer"), byItem.byName("seats").keys.toList(), "$byItem")
+
+            val reviewByType = select(schema(""","type":"review-traited"""")).data.byName("defaultSeats")
+            assertEquals(listOf("planner", "implementer", "reviewer"), reviewByType.keys.toList(), "a default trait's review note counts")
+        }
 
     @Test
     fun `a seat serves its declared agent model and effort, and a seat that declares none serves no such member`(): Unit =
