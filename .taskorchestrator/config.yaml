@@ -20,7 +20,7 @@ extensions:
         work-notes: { measured: 2026-11-07, work-avg-bytes: 1127, work-avg-target-bytes: 800 }
 
 orchestrator:
-  # The whole list (decision 0024): the plugin's former orchestrator defaults, then this project's rules.
+  # The whole binding (decision 0024): nothing is added from plugin defaults.
   rules: [orchestration-discipline, closure-notes, feature-closure, trait-selection, live-checks, contract-change-sweep, test-file-ownership]
   skills: [contract-change-sweep]
 
@@ -63,8 +63,8 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked]
     seats:
-      - { name: planner,      phase: queue, rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture, self-review], rules: [commit-message, seat-conduct, zero-warnings] }
+      - { name: planner,      phase: queue, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture, self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
     notes:
       - key: task-scope
         role: queue
@@ -86,7 +86,7 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked, reviewed]
     seats:
-      - { name: planner,      phase: queue, rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: planner,      phase: queue, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
       - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
       - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes:
@@ -109,10 +109,15 @@ work_item_schemas:
   plugin-change:
     lifecycle: auto
     default_traits: [session-tracked, reviewed]
+    seats:
+      - { name: planner,      phase: queue, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
+      - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
       - key: specification
         role: queue
         required: true
+        seat: planner
         description: "What is changing, why, and expected behavior after the change."
         skill: "spec-quality"
         guidance: "Describe the plugin/config change: what files are affected, what behavior changes, and how to verify. For skill changes, include the trigger phrase and expected output. For hook changes, include the event and matcher."
@@ -287,7 +292,7 @@ traits:
     description: "Adds the test-author seat with test-plan, test-manifest and test-independence-audit notes, so tests are written blind to the implementation."
     applies_when: "on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. On a feature-task, apply together with story-review, whose reviewer seat owns test-independence-audit."
     seats:
-      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], skills: [task-orchestrator:test-authoring, test-author], rules: [test-author, forbidden-test-patterns] }
+      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], skills: [task-orchestrator:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns] }
     orchestrator: { rules: [arbitration, declarations-extractor] }
     notes:
       - key: test-plan
