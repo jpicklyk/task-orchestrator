@@ -27,6 +27,19 @@
 //      read counts (marker `contextReadSeen`), so reading a sibling or parent that also sits in
 //      work never adds a false block. The read path never emits anything but `{}`.
 //
+// Unresolved reads: the context view names only the current phase's seats and the notes' declared
+// `seat`, so a declared seat that owns no note and reads an item outside its phase is not seen as a
+// seat of it, and that read does not spend the first-read flag. Rather than read the item's served
+// schema on every such read, the read path keeps it in a second per-agent file
+// (`unresolvedReadsPath`): only for a non-empty agent type, a seat-aware view (served `seats`, or a
+// `schema` entry with a `seat` member), an unspent flag and an empty marker, deduped and capped at
+// MAX_UNRESOLVED_READS (more sets `overflow`). An item a later read then records is kept there as
+// `conditional`. phase-guard.mjs settles it at Stop, only when that item's gate could block: it
+// reads each kept item's served schema, and when one declares a seat the agent type names (or a read
+// fails, or the list overflowed) the conditional item was not the seat's first read and never
+// blocks. An advance that enters the conditional item clears the mark. The phase-guard marker's
+// shape is unchanged.
+//
 // Workflow-seat exclusion: a call carrying a non-empty top-level `seatToken` belongs to a run
 // seat, not an ordinary subagent dispatch; those seats never return through phase-guard.mjs's
 // SubagentStop check, so recording them would only produce false blocks.
@@ -47,6 +60,7 @@ import { isHeadlessIteration } from './execution-mode.mjs';
 import { seatNameFor } from './lib/seat-skills.mjs';
 
 const MAX_ITEMS_PER_AGENT = 50;
+export const MAX_UNRESOLVED_READS = 5;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -86,6 +100,35 @@ export function readPhaseGuardMarker(path) {
 export function writePhaseGuardMarker(path, obj) {
   // atomic and fail-open: a marker write must never crash a hook
   writeMarker(path, obj);
+}
+
+/**
+ * The per-agent file of unresolved reads (see the header), beside the phase-guard marker:
+ * `<tmp>/task-orchestrator/<session>/unresolved-reads-<agent>.json`.
+ */
+export function unresolvedReadsPath(sessionId, agentId) {
+  return sessionMarkerPath(sessionId, 'unresolved-reads', agentId || 'unknown');
+}
+
+/** Shape: `{items: string[], overflow: boolean, conditional: string|null}`; any read failure degrades to the empty default. */
+export function readUnresolvedReads(path) {
+  const parsed = readMarker(path, null);
+  if (!parsed) return { items: [], overflow: false, conditional: null };
+  return {
+    items: Array.isArray(parsed.items) ? parsed.items.filter(isFullUuid) : [],
+    overflow: parsed.overflow === true,
+    conditional: isFullUuid(parsed.conditional) ? parsed.conditional : null,
+  };
+}
+
+export function writeUnresolvedReads(path, obj) {
+  writeMarker(path, obj);
+}
+
+/** True when the context view is seat-aware: it serves the current phase's `seats`, or a `schema` entry carries `seat`. */
+export function seatAwareView(data) {
+  if (Array.isArray(data?.seats) && data.seats.length > 0) return true;
+  return Array.isArray(data?.schema) && data.schema.some((e) => e && typeof e === 'object' && Object.prototype.hasOwnProperty.call(e, 'seat'));
 }
 
 export function isFullUuid(value) {
@@ -162,9 +205,13 @@ function recordContextRead(hookInput) {
   if (!parsed || parsed.legacy || parsed.ok !== true) return;
   const data = parsed.data && typeof parsed.data === 'object' ? parsed.data : {};
   const identity = contextSeatOf({ callerSeat: data.callerSeat, agentType: hookInput.agent_type, seats: data.seats, schema: data.schema });
-  if (!identity.declared) return;
-
   const path = phaseGuardMarkerPath(hookInput.session_id, hookInput.agent_id);
+  const readsPath = unresolvedReadsPath(hookInput.session_id, hookInput.agent_id);
+  if (!identity.declared) {
+    keepUnresolvedRead(hookInput, data, path, readsPath);
+    return;
+  }
+
   const marker = readPhaseGuardMarker(path);
   if (marker.contextReadSeen) return;
 
@@ -177,6 +224,27 @@ function recordContextRead(hookInput) {
     enteredRoles: record ? { ...marker.enteredRoles, [input.itemId]: role } : marker.enteredRoles,
     contextReadSeen: true,
   });
+  if (record) {
+    // Earlier reads the view could not settle: this record holds only if none of them was of an item the agent is a seat of.
+    const reads = readUnresolvedReads(readsPath);
+    if (reads.items.length > 0 || reads.overflow) writeUnresolvedReads(readsPath, { ...reads, conditional: input.itemId });
+  }
+}
+
+/** Keeps a read the context view could not settle (see the header); writes nothing to the phase-guard marker. */
+function keepUnresolvedRead(hookInput, data, path, readsPath) {
+  if (typeof hookInput.agent_type !== 'string' || hookInput.agent_type === '') return;
+  if (!seatAwareView(data)) return;
+  const marker = readPhaseGuardMarker(path);
+  if (marker.contextReadSeen || marker.items.length > 0) return;
+  const reads = readUnresolvedReads(readsPath);
+  const itemId = hookInput.tool_input.itemId;
+  if (reads.items.includes(itemId)) return;
+  if (reads.items.length >= MAX_UNRESOLVED_READS) {
+    if (!reads.overflow) writeUnresolvedReads(readsPath, { ...reads, overflow: true });
+    return;
+  }
+  writeUnresolvedReads(readsPath, { ...reads, items: [...reads.items, itemId] });
 }
 
 function main() {
@@ -235,6 +303,11 @@ function main() {
       if (mergedRoles[id]) enteredRoles[id] = mergedRoles[id];
     }
     writePhaseGuardMarker(path, { items, blocks: marker.blocks, enteredRoles, contextReadSeen: marker.contextReadSeen });
+
+    // An advance that enters the item a read recorded conditionally makes that record certain.
+    const readsPath = unresolvedReadsPath(hookInput.session_id, hookInput.agent_id);
+    const reads = readUnresolvedReads(readsPath);
+    if (reads.conditional && newItems.includes(reads.conditional)) writeUnresolvedReads(readsPath, { ...reads, conditional: null });
 
     emitEmpty();
   } catch {

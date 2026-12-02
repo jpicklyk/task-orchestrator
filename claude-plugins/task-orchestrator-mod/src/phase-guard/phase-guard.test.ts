@@ -1,18 +1,23 @@
 // Phase guard on the 4.0 tool surface (item 5dbd8275, scenarios S5 and S6; AC3 of the frozen task-scope).
 //
 // The 3.x tests of this file are kept for the behaviour that survives (record on a subagent's advance,
-// the two-block cap, the seat filter, the test-manifest ownership, the independence violations), with
+// the two-block cap, the seat filter, the independence violations), with
 // their fixtures moved to the 4.0 shapes: an advance answer is an envelope in `structuredContent`
 // (`{ok, data: {results}}`, current/docs/api-reference.md "Response envelope" and "advance"), a gate read is
 // `items_read` select `context` whose `item.id` is the 8-hex compact id (api-reference.md "items_read").
 // Tests of the deleted behaviour (actor attribution, skill enforcement) are gone with it.
+//
+// Decision 0024 (port of PRs #870 and #872): the stopping seat is named from served facts (the context view's
+// current-phase `seats`, the item's served schema), never from fixed implementer / reviewer / test-author names; a
+// seat's first context read of an item already in its phase records it; reads the view cannot settle are kept and
+// settled at stop.
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import type { PhaseGuardEntry } from '../../types'
-import { checkStop, normalizeEntry, recordAdvance } from './core.ts'
+import { checkStop, normalizeEntry, recordAdvance, recordContextRead } from './core.ts'
 import type { GuardIo } from './core.ts'
-import { buildReason, phaseOwnerSeat } from './helpers.ts'
+import { buildReason, seatNameFor } from './helpers.ts'
 
 const ID = '26246238-681f-497d-ae4c-6dbafd2c1e12'
 const ID2 = '11111111-2222-4333-8444-555555555555'
@@ -21,12 +26,14 @@ const TO = 'mcp__mcp-task-orchestrator__'
 type World = {
   entries: Map<string, PhaseGuardEntry>
   contexts: Record<string, unknown>
+  /** `items_read` select `schema` answers by item id; an absent id fails like not_found. */
+  schemas: Record<string, unknown>
   headless: boolean
   calls: { tool: string; args: Record<string, unknown> }[]
 }
 
 function world(over: Partial<World> = {}): World {
-  return { entries: new Map(), contexts: {}, headless: false, calls: [], ...over }
+  return { entries: new Map(), contexts: {}, schemas: {}, headless: false, calls: [], ...over }
 }
 
 function fakeIo(w: World): GuardIo {
@@ -38,6 +45,12 @@ function fakeIo(w: World): GuardIo {
       if (tool === 'items_read' && args.select === 'context') {
         const c = w.contexts[args.itemId as string]
         if (c === undefined || c instanceof Error) throw c ?? new Error('no such item')
+
+        return c
+      }
+      if (tool === 'items_read' && args.select === 'schema') {
+        const c = w.schemas[args.itemId as string]
+        if (c === undefined) throw new Error('no such item')
 
         return c
       }
@@ -53,6 +66,27 @@ const ctx = (id: string, role: string, missing: unknown[], extra: Record<string,
   gateStatus: { canAdvance: missing.length === 0, missing, ...((extra.gateStatus as object) ?? {}) },
   ...Object.fromEntries(Object.entries(extra).filter(([k]) => k !== 'gateStatus')),
 })
+
+// Served seat facts of a typical seat-aware type: the context view's `seats` are the current phase's, its `schema`
+// entries carry each note's declared `seat`; the schema read serves every phase's seats and each note's `owningSeat`.
+const SEATS = [
+  { name: 'planner', phase: 'queue' },
+  { name: 'implementer', phase: 'work', enters: true },
+  { name: 'test-author', phase: 'work' },
+  { name: 'reviewer', phase: 'review' },
+]
+const NOTES = [
+  { key: 'task-scope', role: 'queue', seat: 'planner' },
+  { key: 'implementation-notes', role: 'work', seat: 'implementer' },
+  { key: 'test-manifest', role: 'work', seat: 'test-author' },
+  { key: 'session-tracking', role: 'work', seat: 'orchestrator' },
+  { key: 'review-checklist', role: 'review', seat: 'reviewer' },
+]
+const seatsIn = (role: string) => SEATS.filter(x => x.phase === role)
+const viewSchema = NOTES.map(n => ({ key: n.key, role: n.role, required: true, seat: n.seat }))
+const servedSchema = { seats: SEATS, notes: NOTES.map(n => ({ key: n.key, role: n.role, owningSeat: n.seat })) }
+/** A seat-aware context view: `ctx` plus the current phase's seats and the keys-only schema. */
+const seatCtx = (id: string, role: string, missing: unknown[], extra: Record<string, unknown> = {}) => ctx(id, role, missing, { seats: seatsIn(role), schema: viewSchema, ...extra })
 
 const entered$ = (itemId: string, newRole: string) => ({ ok: true, itemId, previousRole: 'queue', newRole, trigger: 'start' })
 const gateBlocked$ = (itemId: string, role: string) => ({
@@ -91,11 +125,14 @@ test('record: a subagent start is remembered with the entered role', async () =>
   expect(w.entries.get('a1')).toEqual({ items: [ID], blocks: 0, enteredRoles: { [ID]: 'work' } })
 })
 
-test('record: gate_blocked records the role from the error detail; other failures record nothing', async () => {
+test('record: gate_blocked and every other failure record nothing', async () => {
   const w = world()
   const io = fakeIo(w)
-  await recordAdvance(io, { agent_id: 'a1', tool_input: startOps(ID), tool_response: advanceResponse([gateBlocked$(ID, 'work')]) })
-  expect(w.entries.get('a1')?.enteredRoles).toEqual({ [ID]: 'work' })
+  expect(await recordAdvance(io, { agent_id: 'a1', tool_input: startOps(ID), tool_response: advanceResponse([gateBlocked$(ID, 'work')]) })).toBe(false)
+  expect(w.entries.size).toBe(0)
+  // a partly failed batch still records its ok element
+  await recordAdvance(io, { agent_id: 'a1', tool_input: startOps(ID, ID2), tool_response: advanceResponse([gateBlocked$(ID, 'work'), entered$(ID2, 'work')]) })
+  expect(w.entries.get('a1')).toEqual({ items: [ID2], blocks: 0, enteredRoles: { [ID2]: 'work' } })
   const w2 = world()
   for (const code of ['not_claim_holder', 'resource_unavailable', 'dependency_unmet', 'not_found', 'invalid_transition']) {
     expect(
@@ -149,7 +186,11 @@ test('stop: names uuid8, title, role, missing keys and the hint of the first key
       `Invoke the spec-quality skill for guidance. ${STOP_TAIL}`,
   )
   expect(w.entries.get('a')?.blocks).toBe(1)
-  expect(w.calls).toEqual([{ tool: 'items_read', args: { select: 'context', itemId: ID } }])
+  // the gate could block a named agent type, so the item's served schema is read once beside it
+  expect(w.calls).toEqual([
+    { tool: 'items_read', args: { select: 'context', itemId: ID } },
+    { tool: 'items_read', args: { select: 'schema', itemId: ID } },
+  ])
 })
 
 test('stop: blocks at most twice, then the entry is cleared', async () => {
@@ -187,38 +228,54 @@ test('stop: the entered role is compared per full item id, so a context answerin
   expect(reason).not.toContain('k2')
 })
 
-test('stop: seat filter - implementer owns work, reviewer owns review, unknown is role-agnostic', async () => {
-  const mk = (role: string) => {
-    const w = world({ contexts: { [ID]: ctx(ID, role, ['k']) } })
+test('stop: seat filter from served facts - a declared seat blocks only in its own phase; an undeclared type is role-agnostic', async () => {
+  const mk = (role: string, { served = true, view = true } = {}) => {
+    const w = world({ contexts: { [ID]: view ? seatCtx(ID, role, ['k']) : ctx(ID, role, ['k']) }, schemas: served ? { [ID]: servedSchema } : {} })
     w.entries.set('a', { items: [ID], blocks: 0, enteredRoles: {} })
 
     return w
   }
   expect(await checkStop(fakeIo(mk('review')), { agent_id: 'a', agent_type: 'task-orchestrator:implementer' })).toBeNull()
   expect(await checkStop(fakeIo(mk('work')), { agent_id: 'a', agent_type: 'reviewer' })).toBeNull()
-  expect(await checkStop(fakeIo(mk('review')), { agent_id: 'a', agent_type: 'reviewer' })).not.toBeNull()
   expect(await checkStop(fakeIo(mk('review')), { agent_id: 'a', agent_type: 'general-purpose' })).not.toBeNull()
   expect(await checkStop(fakeIo(mk('queue')), { agent_id: 'a' })).toBeNull()
   expect(await checkStop(fakeIo(mk('terminal')), { agent_id: 'a' })).toBeNull()
+  // without the served schema the context view decides: a seat its schema declares for another phase never blocks
+  expect(await checkStop(fakeIo(mk('work', { served: false })), { agent_id: 'a', agent_type: 'reviewer' })).toBeNull()
+  // an agent type the item declares nowhere keeps the role-agnostic fallback, whatever its name
+  expect(await checkStop(fakeIo(mk('review', { view: false, served: false })), { agent_id: 'a', agent_type: 'task-orchestrator:implementer' })).not.toBeNull()
 })
 
-test('stop: test-manifest is dropped unless the stopping agent is a test-author; hint only when first key survives', async () => {
-  const mk = () => {
-    const w = world({ contexts: { [ID]: { ...ctx(ID, 'work', ['test-manifest', 'implementation-notes']), guidanceKey: 'test-manifest' } } })
+test('stop: a declared seat is blocked only on the notes its served schema says it owns; hint only when the first key survives', async () => {
+  const mk = (missing: string[]) => {
+    const w = world({ contexts: { [ID]: seatCtx(ID, 'work', missing, { guidanceKey: missing[0] }) }, schemas: { [ID]: servedSchema } })
     w.entries.set('a', { items: [ID], blocks: 0, enteredRoles: {} })
 
     return w
   }
-  const impl = await checkStop(fakeIo(mk()), { agent_id: 'a', agent_type: 'x:implementer' })
+  const impl = await checkStop(fakeIo(mk(['test-manifest', 'session-tracking', 'implementation-notes'])), { agent_id: 'a', agent_type: 'x:implementer' })
   expect(impl).toContain('required notes still missing: implementation-notes.')
   expect(impl).not.toContain('See guidance')
-  const author = await checkStop(fakeIo(mk()), { agent_id: 'a', agent_type: 'x:test-author' })
-  expect(author).toContain('missing: test-manifest, implementation-notes.')
+  const author = await checkStop(fakeIo(mk(['test-manifest', 'implementation-notes'])), { agent_id: 'a', agent_type: 'x:test-author' })
+  expect(author).toContain('missing: test-manifest.')
   expect(author).toContain('See guidance: test-manifest.')
-  // only test-manifest missing: nothing to name for an implementer
-  const w = world({ contexts: { [ID]: ctx(ID, 'work', ['test-manifest']) } })
+  // the orchestrator's note and another seat's note name nothing for an implementer
+  expect(await checkStop(fakeIo(mk(['test-manifest', 'session-tracking'])), { agent_id: 'a', agent_type: 'x:implementer' })).toBeNull()
+  // a project seat with another name is guarded the same way
+  const custom = { seats: [{ name: 'builder', phase: 'work', enters: true }], notes: [{ key: 'build-notes', role: 'work', owningSeat: 'builder' }] }
+  const w = world({ contexts: { [ID]: ctx(ID, 'work', ['build-notes'], { seats: custom.seats, schema: [{ key: 'build-notes', role: 'work', seat: 'builder' }] }) }, schemas: { [ID]: custom } })
   w.entries.set('a', { items: [ID], blocks: 0, enteredRoles: {} })
-  expect(await checkStop(fakeIo(w), { agent_id: 'a', agent_type: 'x:implementer' })).toBeNull()
+  expect(await checkStop(fakeIo(w), { agent_id: 'a', agent_type: 'my-plugin:builder' })).toContain('missing: build-notes.')
+})
+
+test('stop: with missingBySeat the stopping seat blocks only on its own bucket', async () => {
+  const w = world({
+    contexts: { [ID]: seatCtx(ID, 'work', ['implementation-notes', 'test-manifest'], { gateStatus: { missingBySeat: { implementer: ['implementation-notes'], 'test-author': ['test-manifest'] } } }) },
+  })
+  w.entries.set('a', { items: [ID], blocks: 0, enteredRoles: {} })
+  const reason = await checkStop(fakeIo(w), { agent_id: 'a', agent_type: 'x:implementer' })
+  expect(reason).toContain('missing: implementation-notes.')
+  expect(reason).not.toContain('test-manifest')
 })
 
 test('stop: A2 violations block only in reject mode, own seat, not waived', async () => {
@@ -228,7 +285,7 @@ test('stop: A2 violations block only in reject mode, own seat, not waived', asyn
     { key: 'x', constraint: 'same_actor', seat: 'implementer', waived: true },
   ]
   const mk = (canAdvance: boolean, missing: string[]) => {
-    const w = world({ contexts: { [ID]: { item: { id: ID.slice(0, 8), title: 'T', role: 'work' }, gateStatus: { canAdvance, missing, violations } } } })
+    const w = world({ contexts: { [ID]: { item: { id: ID.slice(0, 8), title: 'T', role: 'work' }, gateStatus: { canAdvance, missing, violations }, seats: seatsIn('work') } } })
     w.entries.set('a', { items: [ID], blocks: 0, enteredRoles: {} })
 
     return w
@@ -260,9 +317,119 @@ test('stop: a workflow-subagent never blocks, whatever it entered', async () => 
   expect(await checkStop(fakeIo(w), { agent_id: 'a', agent_type: 'task-orchestrator:implementer' })).not.toBeNull()
 })
 
-test('seat matching is segment-exact', () => {
-  expect(phaseOwnerSeat('task-orchestrator:implementer-helper')).toBeNull()
-  expect(phaseOwnerSeat('task-orchestrator:reviewer')).toBe('reviewer')
+test('seat matching is segment-exact and only against the declared names', () => {
+  expect(seatNameFor({ agentType: 'task-orchestrator:implementer-helper', seats: SEATS })).toBeNull()
+  expect(seatNameFor({ agentType: 'task-orchestrator:reviewer', seats: SEATS })).toBe('reviewer')
+  expect(seatNameFor({ agentType: 'task-orchestrator:reviewer', seats: [{ name: 'builder', phase: 'work' }] })).toBeNull()
+  expect(seatNameFor({ callerSeat: 'implementer-a1', agentType: 'general-purpose', seats: [] })).toBe('implementer-a1')
+})
+
+// --- record a context read ------------------------------------------------------------
+
+const A = '22222222-3333-4444-8555-666666666666'
+/** The tool_response of an `items_read` select `context` call. */
+const readResponse = (data: unknown) => ({ structuredContent: { ok: true, data, meta: { reqId: 'k7f3q9ab' } } })
+const readCall = (itemId: string, data: unknown, agentType = 'task-orchestrator:implementer', agentId = 'a1') => ({
+  agent_id: agentId,
+  agent_type: agentType,
+  tool_input: { select: 'context', itemId },
+  tool_response: readResponse(data),
+})
+
+test('record: a seat first reading an item already in its phase records it with that role; only the first read counts', async () => {
+  const w = world()
+  const io = fakeIo(w)
+  expect(await recordContextRead(io, readCall(ID, seatCtx(ID, 'work', ['implementation-notes'])))).toBe(true)
+  expect(w.entries.get('a1')).toEqual({ items: [ID], blocks: 0, enteredRoles: { [ID]: 'work' }, contextReadSeen: true })
+  await recordContextRead(io, readCall(ID2, seatCtx(ID2, 'work', ['implementation-notes'])))
+  expect(w.entries.get('a1')?.items).toEqual([ID])
+  // a seat of the item reading it outside its phase spends the first read and records nothing
+  const w2 = world()
+  await recordContextRead(fakeIo(w2), readCall(ID, seatCtx(ID, 'queue', ['task-scope'])))
+  expect(w2.entries.get('a1')).toEqual({ items: [], blocks: 0, enteredRoles: {}, contextReadSeen: true })
+  await recordContextRead(fakeIo(w2), readCall(ID2, seatCtx(ID2, 'work', ['implementation-notes'])))
+  expect(w2.entries.get('a1')?.items).toEqual([])
+})
+
+test('record: a context read records nothing for a non-seat, a seat-token call, another select, a short id or a failed read', async () => {
+  const w = world()
+  const io = fakeIo(w)
+  // a seat-less view: nothing to settle, nothing kept
+  expect(await recordContextRead(io, readCall(ID, ctx(ID, 'work', ['k'])))).toBe(false)
+  expect(await recordContextRead(io, { ...readCall(ID, seatCtx(ID, 'work', ['k'])), tool_input: { select: 'context', itemId: ID, seatToken: 't' } })).toBe(false)
+  expect(await recordContextRead(io, { ...readCall(ID, seatCtx(ID, 'work', ['k'])), tool_input: { select: 'schema', itemId: ID } })).toBe(false)
+  expect(await recordContextRead(io, readCall(ID.slice(0, 8), seatCtx(ID, 'work', ['k'])))).toBe(false)
+  expect(await recordContextRead(io, { ...readCall(ID, {}), tool_response: { structuredContent: { ok: false, error: { code: 'not_found' } } } })).toBe(false)
+  expect(await recordContextRead(io, { ...readCall(ID, seatCtx(ID, 'work', ['k'])), agent_id: undefined })).toBe(false)
+  expect(w.entries.size).toBe(0)
+})
+
+// A type that declares the auditor seat in review owning no note: its context view in work names the auditor nowhere.
+const AUDIT_NONE = { seats: [{ name: 'implementer', phase: 'work', enters: true }, { name: 'auditor', phase: 'review' }], notes: [{ key: 'implementation-notes', role: 'work', owningSeat: 'implementer' }] }
+const auditNoneView = ctx(A, 'work', ['implementation-notes'], { seats: [AUDIT_NONE.seats[0]], schema: [{ key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' }] })
+// A type whose auditor owns audit-notes in review.
+const AUDIT_OWNS = { seats: AUDIT_NONE.seats, notes: [{ key: 'audit-notes', role: 'review', owningSeat: 'auditor' }] }
+const auditOwnsView = ctx(ID, 'review', ['audit-notes'], { seats: [AUDIT_NONE.seats[1]], schema: [{ key: 'audit-notes', role: 'review', required: true, seat: 'auditor' }] })
+const AUDITOR = 'my-plugin:auditor'
+
+test('unresolved reads: a seat owning no note reads an item outside its phase first, so its later in-phase read never blocks', async () => {
+  const w = world({ contexts: { [ID]: auditOwnsView }, schemas: { [A]: AUDIT_NONE, [ID]: AUDIT_OWNS } })
+  const io = fakeIo(w)
+  await recordContextRead(io, readCall(A, auditNoneView, AUDITOR))
+  expect(w.entries.get('a1')).toEqual({ items: [], blocks: 0, enteredRoles: {}, unresolvedReads: [A] })
+  await recordContextRead(io, readCall(ID, auditOwnsView, AUDITOR))
+  expect(w.entries.get('a1')?.conditionalItem).toBe(ID)
+  expect(await checkStop(io, { agent_id: 'a1', agent_type: AUDITOR })).toBeNull()
+  expect(w.calls.some(c => c.args.select === 'schema' && c.args.itemId === A)).toBe(true)
+
+  // control: the in-phase read first blocks on the note the seat owns
+  const w2 = world({ contexts: { [ID]: auditOwnsView }, schemas: { [A]: AUDIT_NONE, [ID]: AUDIT_OWNS } })
+  await recordContextRead(fakeIo(w2), readCall(ID, auditOwnsView, AUDITOR))
+  await recordContextRead(fakeIo(w2), readCall(A, auditNoneView, AUDITOR))
+  expect(await checkStop(fakeIo(w2), { agent_id: 'a1', agent_type: AUDITOR })).toContain('missing: audit-notes.')
+})
+
+test('unresolved reads: an item that declares no such seat, a failed schema read and an advance each settle as specified', async () => {
+  const setup = (schemas: Record<string, unknown>) => {
+    const w = world({ contexts: { [ID]: auditOwnsView }, schemas })
+    return { w, io: fakeIo(w) }
+  }
+  // the kept item declares no auditor: the later record stands and blocks
+  const notSeat = { seats: [{ name: 'implementer', phase: 'work', enters: true }], notes: AUDIT_NONE.notes }
+  const a = setup({ [A]: notSeat, [ID]: AUDIT_OWNS })
+  await recordContextRead(a.io, readCall(A, auditNoneView, AUDITOR))
+  await recordContextRead(a.io, readCall(ID, auditOwnsView, AUDITOR))
+  expect(await checkStop(a.io, { agent_id: 'a1', agent_type: AUDITOR })).toContain('missing: audit-notes.')
+  expect(a.w.entries.get('a1')?.conditionalItem).toBeUndefined()
+  // the kept item's schema read fails: fail-open, no block
+  const b = setup({ [ID]: AUDIT_OWNS })
+  await recordContextRead(b.io, readCall(A, auditNoneView, AUDITOR))
+  await recordContextRead(b.io, readCall(ID, auditOwnsView, AUDITOR))
+  expect(await checkStop(b.io, { agent_id: 'a1', agent_type: AUDITOR })).toBeNull()
+  // an advance that enters the conditional item makes it certain: it blocks without reading the kept item's schema
+  const c = setup({ [A]: AUDIT_NONE, [ID]: AUDIT_OWNS })
+  await recordContextRead(c.io, readCall(A, auditNoneView, AUDITOR))
+  await recordContextRead(c.io, readCall(ID, auditOwnsView, AUDITOR))
+  await recordAdvance(c.io, { agent_id: 'a1', tool_input: startOps(ID), tool_response: advanceResponse([entered$(ID, 'review')]) })
+  expect(c.w.entries.get('a1')?.conditionalItem).toBeUndefined()
+  expect(await checkStop(c.io, { agent_id: 'a1', agent_type: AUDITOR })).toContain('missing: audit-notes.')
+  expect(c.w.calls.some(x => x.args.select === 'schema' && x.args.itemId === A)).toBe(false)
+})
+
+test('unresolved reads: kept only for a named agent type, deduped and capped; an overflowed list drops the conditional record', async () => {
+  const w = world({ contexts: { [ID]: auditOwnsView }, schemas: { [ID]: AUDIT_OWNS } })
+  const io = fakeIo(w)
+  expect(await recordContextRead(io, readCall(A, auditNoneView, ''))).toBe(false)
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  await recordContextRead(io, readCall(uuid(0), auditNoneView, AUDITOR))
+  await recordContextRead(io, readCall(uuid(0), auditNoneView, AUDITOR))
+  expect(w.entries.get('a1')?.unresolvedReads).toEqual([uuid(0)])
+  for (let i = 1; i <= 5; i++) await recordContextRead(io, readCall(uuid(i), auditNoneView, AUDITOR))
+  expect(w.entries.get('a1')?.unresolvedReads).toHaveLength(5)
+  expect(w.entries.get('a1')?.unresolvedOverflow).toBe(true)
+  await recordContextRead(io, readCall(ID, auditOwnsView, AUDITOR))
+  expect(await checkStop(io, { agent_id: 'a1', agent_type: AUDITOR })).toBeNull()
+  expect(w.calls.filter(c => c.args.select === 'schema' && c.args.itemId !== ID)).toEqual([])
 })
 
 // --- hooks through the engine ---------------------------------------------------------
@@ -325,6 +492,28 @@ test('integration: a recorded subagent is blocked on stop with the keys named, a
   expect(stop.block).toContain(STOP_TAIL)
 })
 
+test('integration: a seat\'s first context read is recorded and the flag is forwarded', async ($, on) => {
+  const w = world({ contexts: { [ID]: seatCtx(ID, 'work', ['implementation-notes']) }, schemas: { [ID]: servedSchema } })
+  serve(on, w)
+  const seen: Record<string, unknown>[] = []
+  on('classic.PostToolUse', async (_$, e) => {
+    seen.push(e as unknown as Record<string, unknown>)
+
+    return {} as never
+  })
+  await $.classic.PostToolUse({
+    tool_name: `${TO}items_read`,
+    tool_input: { select: 'context', itemId: ID },
+    tool_response: readResponse(seatCtx(ID, 'work', ['implementation-notes'])),
+    tool_use_id: 't4',
+    agent_id: 'a1',
+    agent_type: 'task-orchestrator:implementer',
+  } as never)
+  expect(seen[0]?.to_mod_active).toBe(true)
+  const stop = await $.classic.SubagentStop({ stop_hook_active: false, agent_id: 'a1', agent_type: 'task-orchestrator:implementer', agent_transcript_path: '' } as never)
+  expect(stop.block).toContain('required notes still missing: implementation-notes.')
+})
+
 test('integration: events the guard does not own pass through without the flag', async ($, on) => {
   serve(on, world())
   const seen: Record<string, unknown>[] = []
@@ -333,7 +522,7 @@ test('integration: events the guard does not own pass through without the flag',
 
     return {} as never
   })
-  await $.classic.PostToolUse({ tool_name: `${TO}items_read`, tool_input: {}, tool_response: {}, tool_use_id: 't2', agent_id: 'a1' } as never)
+  await $.classic.PostToolUse({ tool_name: `${TO}notes_read`, tool_input: {}, tool_response: {}, tool_use_id: 't2', agent_id: 'a1' } as never)
   await $.classic.PostToolUse({ tool_name: 'Bash', tool_input: {}, tool_response: {}, tool_use_id: 't3' } as never)
   expect(seen).toHaveLength(2)
   for (const s of seen) expect(s.to_mod_active).toBeUndefined()

@@ -164,6 +164,14 @@ export interface PhaseGuardEntry {
   items: string[]
   blocks: number
   enteredRoles: Record<string, string>
+  /** Its first item-mode context read of an item it is a seat of has been counted; later reads record nothing. */
+  contextReadSeen?: boolean
+  /** Items it read before that whose context view could not say whether it is a seat of them (capped), settled at stop. */
+  unresolvedReads?: string[]
+  /** More such reads came than the cap keeps. */
+  unresolvedOverflow?: boolean
+  /** The item a context read recorded while unresolved reads were kept: it blocks only if none of them was a seat's read. */
+  conditionalItem?: string
 }
 // ── call-shape (T7 cedcfc11) types ──
 

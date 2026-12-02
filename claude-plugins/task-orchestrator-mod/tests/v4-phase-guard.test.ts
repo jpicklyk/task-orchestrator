@@ -5,8 +5,10 @@
 // elements `{ok:true, itemId, previousRole, newRole, trigger,...}`; a `gate_blocked` element carries
 // `error.detail.missing[]`; a seat token is the top-level `seatToken`), "items_read" (select `context` with
 // an `itemId` answers the gate state; its `item` is the compact view whose `id` is the 8-hex short id).
-// Task-scope AC3 supplies what the mod records: `error.detail.itemId` and `error.detail.role` of a
-// gate_blocked element, a full UUID for every recorded id, and the marker-keyed gate read.
+// Task-scope AC3 supplied what the mod records: a full UUID for every recorded id and the marker-keyed gate
+// read. A gate_blocked element records nothing since the command hook stopped recording it (#614: it means a
+// note is missing, and its `detail.role` is the role before the transition); the port follows it. A gate that
+// could block a named agent type also reads the item's served schema (decision 0024, #872).
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
@@ -65,7 +67,7 @@ const ctx = (id: string, role: string, missing: string[], itemId: string = id.sl
 
 // --- S5: what is recorded ---------------------------------------------------------------
 
-test('S5: a partially failed batch records the started item and the gate-blocked one with the blocked role', async () => {
+test('S5: a partially failed batch records the started item only; the gate-blocked one is not recorded', async () => {
   const w = world()
   const wrote = await recordAdvance(io(w), {
     agent_id: 'a1',
@@ -74,8 +76,8 @@ test('S5: a partially failed batch records the started item and the gate-blocked
   })
   expect(wrote).toBe(true)
   const entry = w.entries.get('a1') as PhaseGuardEntry
-  expect(entry.items).toEqual([U1, U2])
-  expect(entry.enteredRoles).toEqual({ [U1]: 'work', [U2]: 'review' })
+  expect(entry.items).toEqual([U1])
+  expect(entry.enteredRoles).toEqual({ [U1]: 'work' })
 })
 
 test('S5: every element of data.results is considered, in order', async () => {
@@ -162,10 +164,12 @@ test('S6: each marker item is read with items_read context keyed by the marker i
   const w = world({ [U1]: ctx(U1, 'work', ['implementation-notes']), [U2]: ctx(U2, 'work', ['session-tracking']) })
   w.entries.set('a', { items: [U1, U2], blocks: 0, enteredRoles: { [U1]: 'work', [U2]: 'work' } })
   const reason = await checkStop(io(w), { agent_id: 'a', agent_type: 'task-orchestrator:implementer' })
-  expect(w.calls).toEqual([
+  expect(w.calls.filter(c => c.args.select === 'context')).toEqual([
     { tool: 'items_read', args: { select: 'context', itemId: U1 } },
     { tool: 'items_read', args: { select: 'context', itemId: U2 } },
   ])
+  // both gates could block a named agent type, so each item's served schema is read too, keyed the same way
+  expect(w.calls.filter(c => c.args.select === 'schema').map(c => c.args.itemId)).toEqual([U1, U2])
   expect(reason).toContain('26246238')
   expect(reason).toContain('11111111')
   expect(reason?.endsWith(TAIL)).toBe(true)
@@ -227,8 +231,8 @@ test('AC3: the actor and skill helpers are gone from the modules', () => {
   }
 })
 
-test('AC3: the phase guard exports only checkStop, recordAdvance and its registration', () => {
-  expect(Object.keys(guardIndex).sort()).toEqual(['checkStop', 'recordAdvance', 'registerPhaseGuard'])
+test('AC3: the phase guard exports only checkStop, recordAdvance, recordContextRead and its registration', () => {
+  expect(Object.keys(guardIndex).sort()).toEqual(['checkStop', 'recordAdvance', 'recordContextRead', 'registerPhaseGuard'])
 })
 
 // --- through the engine ------------------------------------------------------------------
@@ -262,7 +266,7 @@ function serve(on: On, w: World): Call[] {
   return mcp
 }
 
-test('integration: a partially failed advance is recorded and the stop reads both items through mcp.call envelopes', async ($, on) => {
+test('integration: a partially failed advance records its started item and the stop reads it through mcp.call envelopes', async ($, on) => {
   const w = world({ [U1]: ctx(U1, 'work', ['implementation-notes']), [U2]: ctx(U2, 'review', ['review-checklist']) })
   const mcp = serve(on, w)
   on('classic.PostToolUse', async () => ({}) as never)
@@ -276,10 +280,10 @@ test('integration: a partially failed advance is recorded and the stop reads bot
   } as never)
 
   const stop = await $.classic.SubagentStop({ stop_hook_active: false, agent_id: 'a1', agent_type: 'general-purpose', agent_transcript_path: '' } as never)
-  expect(mcp.map(c => c.args.itemId)).toEqual([U1, U2])
-  expect(mcp.every(c => c.tool === 'items_read' && c.args.select === 'context')).toBe(true)
+  expect(mcp.filter(c => c.args.select === 'context').map(c => c.args.itemId)).toEqual([U1])
+  expect(mcp.every(c => c.tool === 'items_read' && c.args.itemId === U1)).toBe(true)
   expect(stop.block).toContain('implementation-notes')
-  expect(stop.block).toContain('review-checklist')
+  expect(stop.block).not.toContain('review-checklist')
   expect(stop.block).toContain(TAIL)
 })
 
