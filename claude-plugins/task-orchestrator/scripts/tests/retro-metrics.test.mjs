@@ -19,7 +19,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { retroMetrics, defectFingerprint, normaliseMessage, parseDefects, parseBaselines, CONTRACT } from '../lib/retro-metrics.mjs'
-import { formatProvenance } from '../provenance-lib.mjs'
+import { formatProvenance, formatReviewFail } from '../provenance-lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_PLANNER = join(HERE, '..', 'run-planner.mjs')
@@ -295,6 +295,113 @@ const classRow = (res, cls) => {
   const rows = res.sessionCoverage.rows
   return Array.isArray(rows) ? rows.find((r) => (r.class ?? r.name) === cls) : rows[cls]
 }
+
+// -- 0025: review-fail lines ---------------------------------------------------------------------------
+
+const fail = (cycle, cls, ruledBy, fixSeats, run, reason = 'r') => formatReviewFail({ cycle, cls, ruledBy, fixSeats, run, reason })
+
+test('0025: reviewFails counts Fails by class, ruler, fix seats and fix rounds, per run and per item', () => {
+  // r-1: item A fails A1 (mechanical, orchestrator, 1 fix seat) and A2 (ruling-needed, planner, 2 fix seats);
+  //      item B fails A1 (ruling-needed, planner, none); parent P holds only a feature-review line
+  //      (mechanical, orchestrator, 1 fix seat). r-2: item C fails A1 (mechanical, orchestrator, 1 fix seat).
+  // r-1: 4 fails; mechanical 2 (A1, P1), ruling-needed 2 (A2, B1); orchestrator 2, planner 2;
+  //      fix seats 1 + 2 + 0 + 1 = 4; fix rounds (Fails with a fix seat) 3; 4 / 4 = 1 seat per Fail.
+  // item A: 2 fails, 1 + 2 = 3 seats, 2 rounds, 1.5 per Fail.  Total: 5 fails, 5 seats, 4 rounds.
+  const a = item(ID_A, {
+    delegationMetadata: [
+      withExtras(structured(), [ROW6]),
+      fail(1, 'mechanical', 'orchestrator', ['implementer-a1'], 'r-1'),
+      fail(2, 'ruling-needed', 'planner', ['planner-a2', 'implementer-a2'], 'r-1', 'changes the oracle of AC 3'),
+    ].join('\n'),
+  })
+  const b = item(ID_B, { delegationMetadata: [structured(), fail(1, 'ruling-needed', 'planner', [], 'r-1')].join('\n') })
+  const p = item(ID_C, { runId: undefined, delegationMetadata: fail(1, 'mechanical', 'orchestrator', ['bbbbbbbb:implementer-a1'], 'r-1') })
+  const c = item('dddddddd-4444-4444-8444-444444444444', {
+    runId: 'r-2',
+    delegationMetadata: [structured({ run: 'r-2' }), fail(1, 'mechanical', 'orchestrator', ['implementer-a1'], 'r-2')].join('\n'),
+  })
+  const rf = retroMetrics({ items: [a, b, p, c] }).reviewFails
+  assert.equal(rf.fails, 5)
+  assert.deepEqual(rf.byClass, { mechanical: 3, 'ruling-needed': 2 })
+  assert.deepEqual(rf.byRuler, { orchestrator: 3, planner: 2 })
+  assert.equal(rf.fixSeats, 5)
+  assert.equal(rf.fixRounds, 4)
+  assert.equal(rf.fixSeatsPerFail, 1)
+  const r1 = rf.perRun.find((r) => r.run === 'r-1')
+  assert.equal(r1.fails, 4)
+  assert.deepEqual(r1.byClass, { mechanical: 2, 'ruling-needed': 2 })
+  assert.deepEqual(r1.byRuler, { orchestrator: 2, planner: 2 })
+  assert.equal(r1.fixSeats, 4)
+  assert.equal(r1.fixRounds, 3)
+  assert.equal(r1.fixSeatsPerFail, 1)
+  assert.equal(rf.perRun.find((r) => r.run === 'r-2').fails, 1)
+  const ia = rf.perItem.find((r) => r.item === ID_A)
+  assert.equal(ia.fails, 2)
+  assert.equal(ia.fixSeats, 3)
+  assert.equal(ia.fixRounds, 2)
+  assert.equal(ia.fixSeatsPerFail, 1.5)
+  assert.deepEqual(rf.perItem.find((r) => r.item === ID_B).byClass, { mechanical: 0, 'ruling-needed': 1 })
+  const row = rf.rows.find((r) => r.item === ID_A && r.cycle === 2)
+  assert.deepEqual(row.fixSeats, ['planner-a2', 'implementer-a2'])
+  assert.equal(row.reason, 'changes the oracle of AC 3')
+  assert.equal(row.run, 'r-1')
+})
+
+test('0025: a note holding only review-fail and layer-meters lines reads form none, not legacy; its lines still count', () => {
+  const only = [fail(1, 'mechanical', 'orchestrator', ['x:implementer-a1'], 'r-1'), 'layer-meters=coordinator:10/20/300/5 run=r-1'].join('\n')
+  const res = retroMetrics({ items: [item(ID_A, { delegationMetadata: only })] })
+  assert.equal(res.delegations[0].form, 'none')
+  assert.deepEqual(res.delegations[0].seats, [])
+  assert.equal(res.delegations[0].isolation, null)
+  assert.equal(res.reviewFails.fails, 1)
+  assert.equal(layerRow(res, 'r-1', 'coordinator').tokens, 10 + 20 + 5)
+  const layerOnly = retroMetrics({ items: [item(ID_A, { delegationMetadata: 'layer-meters=coordinator:1/1/1/1 run=r-1' })] })
+  assert.equal(layerOnly.delegations[0].form, 'none')
+  assert.equal(layerOnly.reviewFails.fails, 0)
+})
+
+test('0025: the first line that is not a record line decides the form; prose stays legacy, a grammar line below a review-fail line is structured', () => {
+  const f1 = fail(1, 'mechanical', 'orchestrator', [], 'r-1')
+  const prose = retroMetrics({ items: [item(ID_A, { delegationMetadata: ['Worked in a worktree.', f1].join('\n') })] })
+  assert.equal(prose.delegations[0].form, 'legacy')
+  assert.equal(prose.delegations[0].isolation, 'worktree')
+  assert.equal(prose.reviewFails.fails, 1)
+  const proseAfter = retroMetrics({ items: [item(ID_A, { delegationMetadata: [f1, 'Ran inline.'].join('\n') })] })
+  assert.equal(proseAfter.delegations[0].form, 'legacy')
+  assert.equal(proseAfter.delegations[0].isolation, 'inline')
+  const below = retroMetrics({ items: [item(ID_A, { delegationMetadata: [f1, withExtras(structured(), [ROW6])].join('\n') })] })
+  assert.equal(below.delegations[0].form, 'structured')
+  assert.equal(below.delegations[0].seats.length, 2)
+  assert.equal(below.delegations[0].extraSeats.length, 1)
+  assert.equal(below.perRun[0].tokens, 1000)
+})
+
+test('0025: a review-fail line is never read as an extra-seats row', () => {
+  const body = [withExtras(structured(), [ROW6]), fail(1, 'mechanical', 'orchestrator', ['implementer-a1'], 'r-1')].join('\n')
+  const res = retroMetrics({ items: [item(ID_A, { delegationMetadata: body })] })
+  assert.equal(res.delegations[0].extraSeats.length, 1)
+  assert.equal(res.fixCycle.cycles.length, 1)
+})
+
+test('0025: no review-fail line gives zero counts and empty lists; the line run wins over the item run; a repeated cycle counts once; missing fields read unknown', () => {
+  const none = retroMetrics({ items: [item(ID_A)] }).reviewFails
+  assert.equal(none.fails, 0)
+  assert.deepEqual(none.byClass, { mechanical: 0, 'ruling-needed': 0 })
+  assert.deepEqual(none.byRuler, {})
+  assert.equal(none.fixSeatsPerFail, null)
+  assert.deepEqual([none.perRun, none.perItem, none.rows], [[], [], []])
+
+  const l = fail(1, 'mechanical', 'orchestrator', ['implementer-a1'], 'r-9')
+  const dup = retroMetrics({ items: [item(ID_A, { runId: 'r-1', delegationMetadata: [structured(), l, l].join('\n') })] }).reviewFails
+  assert.equal(dup.fails, 1)
+  assert.equal(dup.perRun[0].run, 'r-9')
+
+  const sparse = retroMetrics({ items: [item(ID_A, { delegationMetadata: [structured(), 'review-fail=A3 reason=x'].join('\n') })] }).reviewFails
+  assert.equal(sparse.rows[0].class, 'unknown')
+  assert.equal(sparse.rows[0].ruledBy, 'unknown')
+  assert.deepEqual(sparse.byClass, { mechanical: 0, 'ruling-needed': 0, unknown: 1 })
+  assert.equal(sparse.fixRounds, 0)
+})
 
 test('S6: recorded share counts rows whose label is recorded in a delegation-metadata note; total 0 reads pct null; a null label is listed unlabelled', () => {
   // recorded: planner:aaaaaaaa 30 + implementer:aaaaaaaa 20 = 50 (aaaaaaaa is a member, name in seats=)

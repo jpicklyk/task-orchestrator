@@ -2,7 +2,7 @@
 
 What `run-planner.mjs retro-metrics` reads and how its figures are defined. The skill's Step 1 runs the command once and reads its numbers from the one JSON document (`run-wave/retro-metrics-v1`); nothing here is computed by hand. This file is the grammar and the thresholds behind that document.
 
-Contents: [The command](#the-command) | [Provenance grammar](#provenance-grammar) | [Legacy forms](#legacy-forms) | [Layer meters](#layer-meters) | [Fix-cycle cost](#fix-cycle-cost) | [Session coverage](#session-coverage) | [Note volume](#note-volume) | [Defects](#defects) | [The retrospective's own cost](#the-retrospectives-own-cost) | [Troubleshooting](#troubleshooting)
+Contents: [The command](#the-command) | [Provenance grammar](#provenance-grammar) | [Legacy forms](#legacy-forms) | [Layer meters](#layer-meters) | [Fix-cycle cost](#fix-cycle-cost) | [Failed reviews](#failed-reviews) | [Session coverage](#session-coverage) | [Note volume](#note-volume) | [Defects](#defects) | [The retrospective's own cost](#the-retrospectives-own-cost) | [Troubleshooting](#troubleshooting)
 
 ## The command
 
@@ -18,6 +18,7 @@ node "<helper>" retro-metrics --root <rootId> [--run <runId>]... [--item <itemId
 | `perRun[]` | per run: `adapter`, `agents`, `tokens`, `cacheRead` (`known` sum, `unknown` count), `duration`, `orchestratorTurns` |
 | `perLayer[]` | per run with a layer line: rows `seats`, `coordinator`, `session` with the four meters, `tokens`, `unknown` |
 | `fixCycle` | `cycles`, `loopTokens`, `runTokens`, `loopShare`, `unknownTokenSeats`, `findings` |
+| `reviewFails` | the failed reviews read from `review-fail=` lines: `fails`, `byClass`, `byRuler`, `fixSeats`, `fixRounds`, `fixSeatsPerFail`, then `perRun[]`, `perItem[]` and `rows[]` (see [Failed reviews](#failed-reviews)) |
 | `sessionCoverage` | one row per agent class, `main`, `recorded`, `total`, `pct`, `unlabelledAgents` |
 | `noteVolume` | `window`, `reviewShare`, `reviewChecklistAvgBytes`, `largest`, `workAvgBytes`, `overruns`, `rewrites`, `baselines` |
 | `defects[]` | `item`, `component`, `tool`, `op`, `code`, `message`, `fingerprint` |
@@ -42,7 +43,7 @@ Optional tails:
 
 An optional second line `extra-seats=<seat>:<model>:<tokens>:<effort>:<cause>:<input>/<cacheWrite>/<cacheRead>/<output>,...` lists seats dispatched outside the run. A six-field row carries its four meters, which belong to the item's seats layer. A five-field row (an older note) has none, and a three-field `<seat>:<model>:<tokens>` row has no effort or cause: both read `legacyBasis` and stay out of the sums. A seat is typed after stripping a trailing fix-cycle suffix `-a<n>` (`reviewer-a1` is a reviewer). `cause` is `review`, `test`, `carry-in` or `breach`; `tokens` is the non-cached sum of the seat transcript's meters (never the Agent-reported figure).
 
-Then one line per failed review cycle, `review-fail=A<n> class=<mechanical|ruling-needed> ruled-by=<seat|orchestrator> fix-seats=<seat>,...|none run=<runId> reason=<text>` (record 0025): the class the run's `review-outcome` judgement gave the Fail, who ruled it (the item's planner seat where it declares one, else `orchestrator`; a mechanical Fail reads `orchestrator`), the fix seats dispatched for cycle `A<n>` (`none` when none was dispatched; on a parent's line each is `<child-short>:<seat>-a<n>`, the child's seat that fixed a feature-review finding) and the one-line reason, escaped like every value (spaces as `%20`) and always last. A parent's note may hold such a line without a grammar line above it. Example:
+Then one line per failed review cycle, `review-fail=A<n> class=<mechanical|ruling-needed> ruled-by=<seat|orchestrator> fix-seats=<seat>,...|none run=<runId> reason=<text>` (record 0025): the class the run's `review-outcome` judgement gave the Fail, who ruled it (the item's planner seat where it declares one, else `orchestrator`; a mechanical Fail reads `orchestrator`), the fix seats dispatched for cycle `A<n>` (`none` when none was dispatched; on a parent's line each is `<child-short>:<seat>-a<n>`, the child's seat that fixed a feature-review finding) and the one-line reason, escaped like every value (spaces as `%20`) and always last. A parent's note may hold such a line without a grammar line above it; `retro-metrics` reads the lines of every item it gathers, whichever line they sit on, and they are never read as an `extra-seats` row. Example:
 
 ```
 review-fail=A1 class=ruling-needed ruled-by=planner fix-seats=planner-a1,implementer-a1 run=r-20260928-b2d reason=B2%20changes%20the%20oracle%20of%20AC%203
@@ -53,7 +54,7 @@ review-fail=A1 class=ruling-needed ruled-by=planner fix-seats=planner-a1,impleme
 - **Prose.** Free-form text naming model and isolation reads `form: legacy`. A run that mixes both forms scores both.
 - **`see:<short>`.** A pre-4.0.1 note may read `tokens=` or `duration=` as `see:<short>`: the run total lives on that item, so it counts once per run and is never summed per item. From 4.0.1 on `see:` is never written.
 - **Five- and three-field `extra-seats` rows**, as above.
-- **No note.** An item without `delegation-metadata` reads `form: none`; the delegation score is skipped for it.
+- **No note.** An item without `delegation-metadata` reads `form: none`; the delegation score is skipped for it. A note holding only `review-fail=` and `layer-meters=` lines (a parent's, with no grammar line and no prose) records no delegation and reads `form: none` too. These two kinds of line are set aside before the form is read: the first other line decides `structured` or `legacy`, so prose beside them is still `legacy`.
 
 ## Layer meters
 
@@ -72,6 +73,16 @@ Raise a finding when any of these holds. They are starting thresholds to revisit
 - Cycles at the escalation ceiling pass no more often than cycles one level below it.
 
 Rows from before effort and cause were recorded have three fields and count toward tokens but not toward by-effort pass rates; say so beside the figures.
+
+## Failed reviews
+
+`reviewFails` is read from the `review-fail=A<n>` lines of every gathered item's `delegation-metadata` (the grammar above): one row per item, run and cycle (a repeated line counts once; the line's `run=` wins over the item's run, `unknown` when neither is known). A row carries `item`, `run`, `cycle`, `class`, `ruledBy`, `fixSeats` (the list; `none` reads `[]`) and `reason`; a line missing a field reads `unknown` for it.
+
+- `fails`: the number of rows. `byClass`: Fails per class (`mechanical` and `ruling-needed` always present, any other value added as read). `byRuler`: Fails per `ruled-by` value.
+- `fixSeats`: the fix seats dispatched for them, summed over rows. `fixRounds`: the Fails that dispatched at least one fix seat. `fixSeatsPerFail`: `fixSeats` over `fails` (null with no Fail).
+- `perRun[]` and `perItem[]` hold the same five figures per run and per item (`run` or `item` first). A parent's feature-review Fail counts under the parent item, its fix seats named `<child-short>:<seat>-a<n>`.
+
+The counts say how often a review failed and who had to rule; the loop's token cost stays in `fixCycle`. A cycle in `fixCycle.cycles` and a row here share the item and the cycle number.
 
 ## Session coverage
 
