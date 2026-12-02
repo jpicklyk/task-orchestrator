@@ -142,7 +142,7 @@ Before dispatching a seat (a feature reviewer, a closing step) at a parent, read
 | review | dispatch |
 | no review phase in its schema | never `start`: it lands terminal. Decide whether the parent needs a seat at all |
 
-Never dispatch a reviewer at a work-role parent. Note that the terminal cascade from the last child into a review-role parent is suppressed (`cascades[]` shows `applied: false`, review-pending), so a review parent needs an explicit `complete`, or its review and then `start`.
+Never dispatch a reviewer at a work-role parent. When the last child finishes, the cascade moves an `auto` parent whose schema has a review phase into review itself (`cascades[]` shows `targetRole: review`, `applied: true`), and `complete` from work is refused for it. A parent already in review is never moved by the cascade (`applied: false`, review-pending), so it needs an explicit `complete`, or its review and then `start`.
 
 ## Creating a schema item
 

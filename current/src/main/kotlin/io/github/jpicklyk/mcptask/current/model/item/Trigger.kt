@@ -32,7 +32,8 @@ sealed interface Trigger {
         override val wire: String get() = WIRE
 
         /**
-         * Parent to TERMINAL because every child is terminal. [cancelOrigin] marks a cascade whose
+         * Parent to TERMINAL because every child is terminal (to REVIEW when the parent's schema has a review phase,
+         * record 0025). [cancelOrigin] marks a cascade whose
          * chain began with a `cancel`; such cascades skip the note gate.
          */
         data class Complete(

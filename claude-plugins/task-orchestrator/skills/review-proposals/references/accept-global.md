@@ -11,7 +11,7 @@ The global Accept path of review-proposals Step 5. The `proposal` note is alread
 {"tool": "notes_write", "op": "upsert", "args": {"itemId": "<uuid>", "key": "adoption-decision", "role": "work", "body": "accepted - delegated upstream; tracked in <issue-url>."}}
 ```
 
-   The second element is `key: "outcome-verification"`, `role: "review"`, body `delegated upstream - verification happens in <repo> issue #<N>, not this workspace. Verdict: n/a (handed off).` Check `data.results[i].ok` for both. Then advance `start`, then `complete`, as two calls: `start` enters work, and `complete` goes straight to terminal because the all-phases note gate passes (`proposal`, `adoption-decision` and `outcome-verification` are filled). The item is now terminal; the GitHub issue is the living tracker.
+   The second element is `key: "outcome-verification"`, `role: "review"`, body `delegated upstream - verification happens in <repo> issue #<N>, not this workspace. Verdict: n/a (handed off).` Check `data.results[i].ok` for both. Then advance `start` three times, as three calls: the first enters work, the second review and the third terminal, each passing its phase's note gate because `proposal`, `adoption-decision` and `outcome-verification` are filled. `complete` from work is refused: the type has a review phase, so it reaches terminal only from review. The item is now terminal; the GitHub issue is the living tracker.
 3. Finish with the **Source-trend write-back**: community handoff (terminal) retires the source trend now; the maintainer path leaves it active until a later retrospective verifies the landed change.
 
 ## Troubleshooting

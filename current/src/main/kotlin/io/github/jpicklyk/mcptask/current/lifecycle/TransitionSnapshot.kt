@@ -31,12 +31,14 @@ data class RequiredNote(
 
 /**
  * Independence (A2) findings, precomputed by the service. [currentPhase] covers declaring notes of
- * the item's current role, [allPhases] every phase; each is null when the predicate declared nothing.
+ * the item's current role, [allPhases] every phase, [throughWork] the current role and WORK (loaded only for a complete
+ * cascade into REVIEW, record 0025); each is null when the predicate declared nothing or it was not loaded.
  */
 data class IndependenceFacts(
     val mode: IndependenceMode,
     val currentPhase: List<IndependenceViolation>?,
-    val allPhases: List<IndependenceViolation>?
+    val allPhases: List<IndependenceViolation>?,
+    val throughWork: List<IndependenceViolation>? = null
 )
 
 /** Child counts, for the complete-cascade warrant. */

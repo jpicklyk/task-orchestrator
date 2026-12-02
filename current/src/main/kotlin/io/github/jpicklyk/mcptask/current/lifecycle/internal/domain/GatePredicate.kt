@@ -47,7 +47,21 @@ object GatePredicate {
         currentRole: Role,
         notes: List<Note>,
         policy: IndependencePolicy
-    ): List<IndependenceViolation>? = computeViolations(schema, notes, policy, roleFilter = currentRole)
+    ): List<IndependenceViolation>? = computeViolations(schema, notes, policy, roleFilter = setOf(currentRole))
+
+    /**
+     * A2 independence violations for a complete cascade into REVIEW (record 0025): the declaring entries of [currentRole]
+     * and of WORK, the phases the cascade's note gate covers, never a review-phase entry.
+     *
+     * @return null iff [policy]'s mode is OFF, or [schema] has no entry with non-empty independentOf in ANY phase;
+     *   otherwise a (possibly empty) list.
+     */
+    fun violationsThroughWork(
+        schema: WorkItemSchema,
+        currentRole: Role,
+        notes: List<Note>,
+        policy: IndependencePolicy
+    ): List<IndependenceViolation>? = computeViolations(schema, notes, policy, roleFilter = setOf(currentRole, Role.WORK))
 
     /**
      * A2 independence violations for a complete trigger (or a cascade-to-terminal/start): every
@@ -77,8 +91,8 @@ object GatePredicate {
     }
 
     /**
-     * Shared computation for [violationsForStart] ([roleFilter] = the current role) and
-     * [violationsForComplete] ([roleFilter] = null, meaning every phase).
+     * Shared computation for [violationsForStart] ([roleFilter] = the current role), [violationsThroughWork] (the current
+     * role and WORK) and [violationsForComplete] ([roleFilter] = null, meaning every phase).
      *
      * Deterministic per-N order: for each declaring entry N (schema order, filtered by
      * [roleFilter] when non-null) whose note is filled -- (1) N actor-less -> missing_actor;
@@ -94,7 +108,7 @@ object GatePredicate {
         schema: WorkItemSchema,
         notes: List<Note>,
         policy: IndependencePolicy,
-        roleFilter: Role?
+        roleFilter: Set<Role>?
     ): List<IndependenceViolation>? {
         if (policy.mode == IndependenceMode.OFF) return null
         val declaringEntries = schema.notes.filter { it.independentOf.isNotEmpty() }
@@ -111,7 +125,7 @@ object GatePredicate {
         }
 
         for (entry in declaringEntries) {
-            if (roleFilter != null && entry.role != roleFilter) continue
+            if (roleFilter != null && entry.role !in roleFilter) continue
             val n = notesByKey[entry.key] ?: continue
             if (n.body.isBlank()) continue
 

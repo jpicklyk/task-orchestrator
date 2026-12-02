@@ -469,6 +469,7 @@ traits:
             "seatWrites",
             "orchestratorNotes",
             "resumeGate",
+            "terminalFromReview",
             "answerProvenance",
             "decisionTools",
             "waitingOn",
@@ -478,7 +479,7 @@ traits:
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "bindingListAdd"
+            "seatDispatch"
         )
 
     @Test

@@ -4,6 +4,7 @@ import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.config.ConfigAppend
 import io.github.jpicklyk.mcptask.current.config.ConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.config.ConfigStore
+import io.github.jpicklyk.mcptask.current.config.ConfigViolation
 import io.github.jpicklyk.mcptask.current.config.internal.app.CanonicalConfigJson
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
@@ -134,3 +135,9 @@ private suspend fun ConfigStore.appendPush(
         )
     return (outcome as ConfigAppendOutcome.Applied).version
 }
+
+/**
+ * [this] without decision 0024's seat advisories (a seat with no `skills`, a seat whose dispatch lacks a model or an
+ * effort), for the lint tests that pin the other checks on fixtures that predate 0024. `SeatsExplicitLintTest` covers them.
+ */
+fun List<ConfigViolation>.withoutSeatsExplicitAdvisories(): List<ConfigViolation> = filterNot { "(decision 0024)" in it.reason }

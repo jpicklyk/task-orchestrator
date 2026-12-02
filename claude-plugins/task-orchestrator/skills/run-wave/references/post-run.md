@@ -305,6 +305,8 @@ gateBlocked, reviewPending, gateMissing}` (item ids):
   the user which ancestor and which notes; it is not a silent no-op.
 - `reviewPending` — a terminal cascade into a parent in review is always suppressed: the parent
   leaves review only by an explicit advance (Step 5 "Wave parent review", Step 7b). Informational.
+  A parent in work whose schema has a review phase is not listed: the cascade moves it into review
+  itself (an applied entry with `targetRole: review`).
 - An element error is per element (`data.results[i].error`): `run_paused` stops this step and is
   surfaced; anything else is reported for that item.
 
@@ -358,7 +360,8 @@ itemId:<parent>)` and branch on its role. No review-role entry in its schema →
 ones; never dispatch a reviewer at a work-role parent. Role `queue` → run the `SKILL.md` Step 5
 parent check first. Already `review` → dispatch. On 4.0 a review-role parent is never moved by a
 child's terminal cascade (it is suppressed with reason `review-pending`), so the parent can enter
-review as soon as its work notes are filled.
+review as soon as its work notes are filled. When its last child finishes, the cascade moves a
+work-role parent with a review phase into review itself, so it is usually already in review here.
 
 **Worktree items.** The review-prompt helper does not know where an item was built. For an item
 built in a worktree, append the worktree path beside the diff command in the generated review
@@ -658,18 +661,19 @@ files or lines goes in a `page` document the note names by slug. Target under 12
 
 The policy is the rule `feature-closure`; this step is how run-wave carries it out.
 
-Applies to a parent with 2 or more children whose resolved schema has a review phase (for example a
-`feature-implementation` type), once EVERY child is terminal (a child a declared post-merge step moves out, such as a live
+Applies to a parent whose resolved schema has a review phase (for example a
+`feature-implementation` type), with one child or many, once EVERY child is terminal (a child a declared post-merge step moves out, such as a live
 check that needs a refreshed plugin cache or a user opt-in, is the exception: see "Post-merge steps"
 below). Shared mode: before the feature PR is pushed, so before Step 7a. Per-item mode: after the last
-child's PR has merged; it does not wait on Step 7a. Not covered here: a parent with one child (the project workflow's finalization decides how its
-independent parent review runs) and a
+child's PR has merged; it does not wait on Step 7a. Not covered here: a
 parent whose schema has no review phase (it cascades to terminal when its last child completes and
 its required notes are filled).
 
 On 4.0 the old hazard is gone: a terminal cascade into a parent in `review` is always
 suppressed (`blocked: gate`, reason `review-pending`), so finishing a child never closes a
-review-role parent, and the parent leaves review only by the explicit advance in item 4.
+review-role parent, and the parent leaves review only by the explicit advance in item 4. The
+server also keeps the parent in review: the cascade from the last child moves a work-role parent
+into review, never to terminal, and `complete` from work is refused for it.
 
 1. **Dispatch one feature reviewer.** The parent is in review (Step 5 "Wave parent review").
    Dispatch one `task-orchestrator:reviewer` with `description` `reviewer:<parent-short>` (Label rule) and an explicit `model` and `effort`: the values the

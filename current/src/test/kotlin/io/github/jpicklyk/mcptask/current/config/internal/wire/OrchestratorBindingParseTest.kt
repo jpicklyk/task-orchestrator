@@ -20,7 +20,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.UUID
@@ -352,22 +351,8 @@ class OrchestratorBindingParseTest {
         name: String
     ) {
         assertFalse(prop.containsKey("oneOf"), "$name is one schema, not a oneOf: $prop")
-        assertEquals(
-            listOf("array", "object"),
-            prop.getValue("type").jsonArray.map { it.jsonPrimitive.content },
-            "$name is a list or an { add } object: $prop"
-        )
-        assertEquals(JsonPrimitive(false), prop["additionalProperties"], "the add form is closed")
-        assertEquals(listOf("add"), prop.getValue("required").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(setOf("add"), prop.getValue("properties").jsonObject.keys)
-        val add =
-            prop
-                .getValue("properties")
-                .jsonObject
-                .getValue("add")
-                .jsonObject
-        assertEquals("array", add.getValue("type").jsonPrimitive.content)
-        assertEquals(prop.getValue("items"), add.getValue("items"), "add holds the same item rule")
+        assertEquals(JsonPrimitive("array"), prop["type"], "$name is a plain list (the add form is removed, 0024): $prop")
+        assertFalse(prop.containsKey("properties"), "no { add } object form: $prop")
     }
 
     private fun countRefs(

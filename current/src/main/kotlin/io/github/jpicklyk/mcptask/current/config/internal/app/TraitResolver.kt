@@ -129,10 +129,17 @@ class TraitResolver(
      * override that sets a model and neither sets nor clears the agent) in trait order wins, else the
      * first override in trait order; that override is laid over the phase's [dispatch] profile via [SeatDispatchOverride.applyTo]. A seat with
      * neither an override nor a phase profile is omitted.
+     *
+     * With [withSeatEntries] the seat entry's own dispatch ([SeatDefinition.dispatch], decision 0024) is the lowest layer:
+     * each field the trait resolution above leaves unset (absent, or cleared by an override's explicit `null`, which
+     * clears only the traits' value) takes the seat's value. That is what a client sees when it lays the served
+     * `dispatchBySeat` (which omits unset fields) over the seat entry. A seat whose resolved profile has no field set is
+     * omitted. The served `dispatchBySeat` does not pass it: a seat's own dispatch is served on the seat.
      */
     fun dispatchBySeat(
         traits: List<String>,
         seats: List<SeatDefinition>,
+        withSeatEntries: Boolean = false,
     ): Map<Role, Map<String, DispatchProfile>> {
         if (seats.isEmpty()) return emptyMap()
 
@@ -157,21 +164,39 @@ class TraitResolver(
 
         val result = LinkedHashMap<Role, Map<String, DispatchProfile>>()
         for (role in Role.entries) {
-            val seatNamesInOrder = seats.filter { it.phase == role }.map { it.name }
-            if (seatNamesInOrder.isEmpty()) continue
-            val phaseDefault = phaseDefaults[role]
+            val seatsInOrder = seats.filter { it.phase == role }
+            if (seatsInOrder.isEmpty()) continue
             val roleOverrides = overridesByRole[role] ?: emptyMap()
             val profiles = LinkedHashMap<String, DispatchProfile>()
-            for (seatName in seatNamesInOrder) {
+            for (seat in seatsInOrder) {
+                val seatName = seat.name
+                val phaseDefault = phaseDefaults[role]
                 val override = selectingByRole[role]?.get(seatName) ?: roleOverrides[seatName]
-                when {
-                    override != null -> profiles[seatName] = override.applyTo(phaseDefault)
-                    phaseDefault != null -> profiles[seatName] = phaseDefault
-                }
+                val fromTraits =
+                    when {
+                        override != null -> override.applyTo(phaseDefault)
+                        else -> phaseDefault
+                    }
+                val profile = if (withSeatEntries) overlay(fromTraits, seat.dispatch) else fromTraits
+                profile?.let { profiles[seatName] = it }
             }
             if (profiles.isNotEmpty()) result[role] = profiles
         }
         return result
+    }
+
+    /** [top]'s fields, each falling back to [base]'s; null when neither sets any field. */
+    private fun overlay(
+        top: DispatchProfile?,
+        base: DispatchProfile,
+    ): DispatchProfile? {
+        val profile =
+            DispatchProfile(
+                agent = top?.agent ?: base.agent,
+                model = top?.model ?: base.model,
+                effort = top?.effort ?: base.effort,
+            )
+        return profile.takeUnless { it.agent == null && it.model == null && it.effort == null }
     }
 
     private fun mergeNotes(

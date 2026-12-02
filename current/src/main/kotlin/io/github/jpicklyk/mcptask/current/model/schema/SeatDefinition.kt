@@ -57,17 +57,19 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
  *   (`complete`, `block`, `hold`, `resume`, `cancel`, `reopen`); null when not declared ([DEFAULT_TRANSITIONS] apply).
  *   `start` is governed by [enters], never listed here. An entering seat may not list `complete` or `cancel` (F5).
  * @property rules The rule keys this seat works under, served so a dispatching plugin can fetch them for the seat; null
- *   when not declared (the plugin's defaults apply), `[]` when the seat declares none. Never enforced by the server and
- *   not checked for existence: rules are a separate store, so a key that is not served is the plugin's finding.
- * @property skills The skill names this seat works under, served so a dispatching plugin can load them for the seat; null
- *   when not declared (the plugin's defaults apply), `[]` when the seat declares none. Names are kept verbatim (a plugin
- *   skill carries a `plugin:` prefix). Never enforced by the server and not checked for existence.
- * @property rulesMode [BindingListMode.ADD] when `rules` was declared as `{ add: [..] }` (the entries extend the plugin's
- *   defaults), else [BindingListMode.REPLACE]; ADD never pairs with a null [rules].
- * @property skillsMode The same for [skills].
+ *   when not declared (the seat is bound to no rule: there are no defaults by seat name, decision 0024), `[]` when the
+ *   seat declares none. Never enforced by the server and not checked for existence: rules are a separate store, so a
+ *   key that is not served is the plugin's finding.
+ * @property skills The skill names this seat works under, served so a dispatching plugin can load them for the seat;
+ *   null when not declared (the seat is bound to no skill, decision 0024), `[]` when the seat declares none. Names are
+ *   kept verbatim (a plugin skill carries a `plugin:` prefix). Never enforced by the server and not checked for existence.
  * @property writes Declared capability: this seat changes files in the item's worktree and commits them. Served on every
  *   seat, never enforced (the server sees no commits); null when not declared ([effectiveWrites] then follows the phase:
  *   true in the work phase, false elsewhere). Every seat writes its own notes whatever this says.
+ * @property agent The agent type this seat is dispatched as (decision 0024), opaque to the server like
+ *   [DispatchProfile.agent]; null when not declared. A trait's `dispatch` for the item overrides it.
+ * @property model The model this seat runs on, opaque like [DispatchProfile.model]; null when not declared.
+ * @property effort The effort this seat runs at, one of the [DispatchProfile.effort] values; null when not declared.
  */
 data class SeatDefinition(
     val name: String,
@@ -79,13 +81,12 @@ data class SeatDefinition(
     val rules: List<String>? = null,
     val skills: List<String>? = null,
     val writes: Boolean? = null,
-    val rulesMode: BindingListMode = BindingListMode.REPLACE,
-    val skillsMode: BindingListMode = BindingListMode.REPLACE
+    val agent: String? = null,
+    val model: String? = null,
+    val effort: String? = null
 ) {
-    init {
-        require(rulesMode == BindingListMode.REPLACE || rules != null) { "rulesMode ADD needs a rules list" }
-        require(skillsMode == BindingListMode.REPLACE || skills != null) { "skillsMode ADD needs a skills list" }
-    }
+    /** The seat's own dispatch profile ([agent], [model], [effort]); every field null when it declares none. */
+    val dispatch: DispatchProfile get() = DispatchProfile(agent = agent, model = model, effort = effort)
 
     /** The triggers (other than `start`) this seat may send: [transitions] when declared, else [DEFAULT_TRANSITIONS]. */
     val effectiveTransitions: List<String> get() = transitions ?: DEFAULT_TRANSITIONS
