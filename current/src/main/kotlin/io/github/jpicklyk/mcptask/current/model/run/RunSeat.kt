@@ -1,5 +1,7 @@
 package io.github.jpicklyk.mcptask.current.model.run
 
+import io.github.jpicklyk.mcptask.current.model.item.Role
+import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import java.time.Instant
 import java.util.UUID
 
@@ -90,14 +92,33 @@ data class RunSeat(
         /** The review seat a seat-less item may be assigned when its schema has a review phase. */
         const val REVIEWER = "reviewer"
 
+        /** The default seat of the queue phase. */
+        const val PLANNER = "planner"
+
+        /** The default seat that enters the work phase. */
+        const val IMPLEMENTER = "implementer"
+
         /** The seats a seat-less (or schema-free) item may always be assigned. */
-        val DEFAULT_SEATS: Set<String> = setOf("implementer", "planner")
+        val DEFAULT_SEATS: Set<String> = setOf(IMPLEMENTER, PLANNER)
 
         /**
          * The seats a seat-less (or schema-free) item may be assigned: [DEFAULT_SEATS], plus [REVIEWER] when its
          * resolved schema has a review phase ([hasReviewPhase], any review-role note).
          */
-        fun defaultSeats(hasReviewPhase: Boolean): Set<String> = if (hasReviewPhase) DEFAULT_SEATS + REVIEWER else DEFAULT_SEATS
+        fun defaultSeats(hasReviewPhase: Boolean): Set<String> = defaultSeatDefinitions(hasReviewPhase).mapTo(LinkedHashSet()) { it.name }
+
+        /**
+         * The facts of [defaultSeats], in phase order, served on a seat-less item's schema read (decision 0024): `planner`
+         * in the queue phase, `implementer` entering the work phase, and `reviewer` in the review phase when the schema has
+         * one. The phases and the entering seat are the ones the plugin's seat hooks assumed for these names before the
+         * server served them. They declare no `rules`, `skills`, `writes` or dispatch: a run never dispatches them.
+         */
+        fun defaultSeatDefinitions(hasReviewPhase: Boolean): List<SeatDefinition> =
+            listOfNotNull(
+                SeatDefinition(name = PLANNER, phase = Role.QUEUE),
+                SeatDefinition(name = IMPLEMENTER, phase = Role.WORK, enters = true),
+                SeatDefinition(name = REVIEWER, phase = Role.REVIEW).takeIf { hasReviewPhase },
+            )
 
         const val MAX_SEAT_LENGTH = 64
         const val MAX_SUMMARY_LENGTH = 500

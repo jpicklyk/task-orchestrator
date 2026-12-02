@@ -69,7 +69,7 @@
       "additionalProperties": { "$ref": "#/$defs/decisionClass" }
     },
     "orchestrator": {
-      "description": "The rule keys and skill names that bind the orchestrator. Resolved per field (per-root, then server); a per-root {add: [..]} list is composed on the server list (server entries first, duplicates dropped), and with no server list it stays additive. A trait may declare its own lists, which are always plain lists (the parser rejects {add} there).",
+      "description": "The rule keys and skill names that bind the orchestrator, each list the whole binding. Resolved per field: a per-root list replaces the server's, a per-root config silent on a list inherits the server's. A trait may declare its own lists.",
       "$ref": "#/$defs/orchestratorBinding"
     },
     "extensions": {
@@ -182,29 +182,16 @@
           "type": "array",
           "items": { "enum": ["complete", "block", "hold", "resume", "cancel", "reopen"] }
         },
+        "agent": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "effort": { "$ref": "#/$defs/effort" },
         "rules": {
-          "type": ["array", "object"],
-          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
-          "additionalProperties": false,
-          "required": ["add"],
-          "properties": {
-            "add": {
-              "type": "array",
-              "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
-            }
-          }
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
         },
         "skills": {
-          "type": ["array", "object"],
-          "items": { "type": "string", "minLength": 1 },
-          "additionalProperties": false,
-          "required": ["add"],
-          "properties": {
-            "add": {
-              "type": "array",
-              "items": { "type": "string", "minLength": 1 }
-            }
-          }
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
         }
       }
     },
@@ -213,28 +200,12 @@
       "additionalProperties": false,
       "properties": {
         "rules": {
-          "type": ["array", "object"],
-          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
-          "additionalProperties": false,
-          "required": ["add"],
-          "properties": {
-            "add": {
-              "type": "array",
-              "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
-            }
-          }
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
         },
         "skills": {
-          "type": ["array", "object"],
-          "items": { "type": "string", "minLength": 1 },
-          "additionalProperties": false,
-          "required": ["add"],
-          "properties": {
-            "add": {
-              "type": "array",
-              "items": { "type": "string", "minLength": 1 }
-            }
-          }
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
         }
       }
     },

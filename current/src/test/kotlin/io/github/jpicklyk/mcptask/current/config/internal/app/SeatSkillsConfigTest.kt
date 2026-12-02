@@ -241,28 +241,13 @@ class SeatSkillsConfigTest {
                 .getValue("skills")
                 .jsonObject
         assertFalse(skillsProp.containsKey("oneOf"), "skills is one schema, not a oneOf: $skillsProp")
-        assertEquals(
-            listOf("array", "object"),
-            skillsProp.getValue("type").jsonArray.map { it.jsonPrimitive.content },
-            "skills is a list or an { add } object: $skillsProp"
-        )
-        assertEquals(JsonPrimitive(false), skillsProp["additionalProperties"], "the add form is closed")
-        assertEquals(listOf("add"), skillsProp.getValue("required").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(setOf("add"), skillsProp.getValue("properties").jsonObject.keys)
-        val add =
-            skillsProp
-                .getValue("properties")
-                .jsonObject
-                .getValue("add")
-                .jsonObject
-        assertEquals("array", add.getValue("type").jsonPrimitive.content)
-        assertEquals(skillsProp.getValue("items"), add.getValue("items"), "add holds the same item rule")
+        assertEquals(JsonPrimitive("array"), skillsProp["type"], "skills is a plain list (the add form is removed, 0024): $skillsProp")
+        assertFalse(skillsProp.containsKey("properties"), "no { add } object form: $skillsProp")
         val items = skillsProp.getValue("items").jsonObject
         assertEquals("string", items.getValue("type").jsonPrimitive.content)
         assertEquals(JsonPrimitive(1), items["minLength"], "a blank-by-length element is a schema error")
         assertFalse(items.containsKey("pattern"), "a plugin skill carries a prefix: no pattern: $items")
         assertFalse(skillsProp.containsKey("uniqueItems"), "duplicates are not an error: $skillsProp")
-        assertFalse(add.containsKey("uniqueItems"), "duplicates are not an error: $add")
         assertEquals(JsonPrimitive(false), entry["additionalProperties"], "the seat entry stays closed")
     }
 

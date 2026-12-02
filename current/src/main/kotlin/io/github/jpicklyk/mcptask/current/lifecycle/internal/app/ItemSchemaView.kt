@@ -7,10 +7,11 @@ import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.SchemaMatch
 import io.github.jpicklyk.mcptask.current.config.SchemaPinService
 import io.github.jpicklyk.mcptask.current.config.ServerFeatures
-import io.github.jpicklyk.mcptask.current.config.bindingListJson
+import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
+import io.github.jpicklyk.mcptask.current.model.run.RunSeat
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.PinView
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
@@ -28,15 +29,21 @@ import java.util.UUID
  * route framework types appear here, so REST can call it directly.
  *
  * Response shape (both entry points): `{ type, configFingerprint, configSource, schemaVersion?, stale?, notes: [...],
- * dispatch?, resources?, seats?, dispatchBySeat?, orchestrator?, features }`. `schemaVersion` (and `stale: true` when stale) is present only
+ * dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features }`. `schemaVersion` (and `stale: true` when stale) is present only
  * for a pinned item (never for the type-only form); `configFingerprint` is then the PINNED layer's fingerprint. Every field beyond the pre-A1 set
  * (`seats`, `dispatchBySeat`, per-note `seat`/`independentOf`) is present only for a seat-aware
  * schema, EXCEPT `features`, which is always present (A1 task-scope §6, §9 "Alternatives" (f)).
  *
+ * `defaultSeats?` is served instead of `seats` for a schema that declares no seats and has a lifecycle (decision 0024):
+ * the server's default seats ([RunSeat.defaultSeatDefinitions], in the `seats` entry shape with `declared: false`), so a
+ * client reads their phase, `enters` and `writes` from the server rather than keeping its own copy. They carry no
+ * bindings and no dispatch. A seat-less schema stays seat-less: no `seats`, `dispatchBySeat` or per-note `seat`.
+ *
  * `orchestrator?` is `{rules?, skills?, traits?: [{name, rules?, skills?}]}`: the layered root binding and the traits that
  * declare one, omitted when nothing is declared. A third form, [buildDeclaredTypesJson], answers
  * `{ types: [{type, lifecycle}], orchestrator?, features }` (root binding only) for neither type nor item. With no
- * matching schema [buildItemSchemaFreeJson] and [buildTypeSchemaFreeJson] answer `{schemaFree: true, orchestrator?}`.
+ * matching schema [buildItemSchemaFreeJson] and [buildTypeSchemaFreeJson] answer `{schemaFree: true, defaultSeats,
+ * orchestrator?, features}` (`planner` and `implementer`: no schema, so no review phase).
  */
 object ItemSchemaView {
     /**
@@ -78,13 +85,13 @@ object ItemSchemaView {
         return buildSchemaJson(resolved, dispatchByRole, resourcesList, dispatchBySeat, binding)
     }
 
-    /** `{schemaFree: true, orchestrator?}` for an item no schema matches: the root binding and the item's own traits. */
+    /** `{schemaFree: true, defaultSeats, orchestrator?, features}` for an item no schema matches: the root binding and the item's own traits. */
     suspend fun buildItemSchemaFreeJson(
         item: WorkItem,
         resolver: EffectiveConfigResolver
     ): JsonObject = schemaFreeJson(resolver.resolveOrchestratorBinding(item))
 
-    /** `{schemaFree: true, orchestrator?}` for a type no schema matches: the root binding alone. */
+    /** `{schemaFree: true, defaultSeats, orchestrator?, features}` for a type no schema matches: the root binding alone. */
     suspend fun buildTypeSchemaFreeJson(
         rootId: UUID?,
         resolver: EffectiveConfigResolver
@@ -93,7 +100,9 @@ object ItemSchemaView {
     private fun schemaFreeJson(binding: EffectiveOrchestratorBinding): JsonObject =
         buildJsonObject {
             put("schemaFree", JsonPrimitive(true))
+            buildDefaultSeatsJson(RunSeat.defaultSeatDefinitions(hasReviewPhase = false))?.let { put("defaultSeats", it) }
             orchestratorJson(binding)?.let { put("orchestrator", it) }
+            put("features", featuresJson())
         }
 
     /**
@@ -144,6 +153,8 @@ object ItemSchemaView {
             if (seatAware) {
                 buildSeatsJson(schema.seats)?.let { put("seats", it) }
                 buildDispatchBySeatJson(dispatchBySeat)?.let { put("dispatchBySeat", it) }
+            } else if (schema.lifecycleMode != LifecycleMode.NONE) {
+                buildDefaultSeatsJson(RunSeat.defaultSeatDefinitions(schema.hasReviewPhase()))?.let { put("defaultSeats", it) }
             }
             orchestratorJson(binding)?.let { put("orchestrator", it) }
             put("features", featuresJson())
@@ -175,8 +186,8 @@ object ItemSchemaView {
     }
 
     private fun JsonObjectBuilder.putBinding(binding: OrchestratorBinding) {
-        binding.rules?.let { rules -> put("rules", bindingListJson(rules, binding.rulesMode)) }
-        binding.skills?.let { skills -> put("skills", bindingListJson(skills, binding.skillsMode)) }
+        binding.rules?.let { rules -> put("rules", JsonArray(rules.map { JsonPrimitive(it) })) }
+        binding.skills?.let { skills -> put("skills", JsonArray(skills.map { JsonPrimitive(it) })) }
     }
 
     /** `{server?, root?, key?, layer?}`: the pinned config version numbers and base schema, each omitted when null. */

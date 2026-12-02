@@ -91,6 +91,27 @@
                 "effort": "high"
             }
         },
+        "defaultSeats": [
+            {
+                "name": "planner",
+                "phase": "queue",
+                "writes": false,
+                "declared": false
+            },
+            {
+                "name": "implementer",
+                "phase": "work",
+                "enters": true,
+                "writes": true,
+                "declared": false
+            },
+            {
+                "name": "reviewer",
+                "phase": "review",
+                "writes": false,
+                "declared": false
+            }
+        ],
         "features": [
             "seats",
             "dispatchBySeat",
@@ -109,7 +130,7 @@
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "bindingListAdd"
+            "seatDispatch"
         ]
     },
     "metadata": {

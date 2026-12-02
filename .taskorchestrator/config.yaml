@@ -20,9 +20,8 @@ extensions:
         work-notes: { measured: 2026-11-07, work-avg-bytes: 1127, work-avg-target-bytes: 800 }
 
 orchestrator:
-  # The add form keeps the plugin defaults (orchestration-discipline, closure-notes) and appends this project's rules.
-  # 0022 is withdrawn: this becomes a full plain list when the 0024 implementation removes the defaults and the add form.
-  rules: { add: [trait-selection, live-checks, contract-change-sweep, test-file-ownership] }
+  # The whole list (decision 0024): the plugin's former orchestrator defaults, then this project's rules.
+  rules: [orchestration-discipline, closure-notes, feature-closure, trait-selection, live-checks, contract-change-sweep, test-file-ownership]
   skills: [contract-change-sweep]
 
 work_item_schemas:
@@ -88,8 +87,8 @@ work_item_schemas:
     default_traits: [delegated, session-tracked, reviewed]
     seats:
       - { name: planner,      phase: queue, rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, skills: { add: [repo-architecture] }, rules: { add: [zero-warnings] } }
-      - { name: reviewer,     phase: review, skills: { add: [repo-architecture] }, rules: { add: [zero-warnings] } }
+      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
+      - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes:
       - key: diagnosis
         role: queue
