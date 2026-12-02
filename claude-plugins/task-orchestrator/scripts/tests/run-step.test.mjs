@@ -1529,11 +1529,17 @@ test('AC12 and AC13: the feature reviewer takes model and effort from the parent
   assert.equal(d.agent.effort, 'high')
   assert.equal(d.agent.subagent_type, 'task-orchestrator:reviewer')
   assert.equal('agent' in d.agent, false)
-  const bad = runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true }), badDecide: { dispositions: DECIDE_SETUPS.dispositions.bad, times: 2 } })
+  // 0024: the feature reviewer runs only with a model and an effort, so the bad-dispositions case declares them too.
+  const reviewerDispatch = { review: { reviewer: { model: 'opus', effort: 'high' } } }
+  const bad = runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true, dispatchBySeat: reviewerDispatch }), badDecide: { dispositions: DECIDE_SETUPS.dispositions.bad, times: 2 } })
   const flat2 = mergeFlow(bad)
   assert.ok(flat2.some((a) => a.kind === 'report' && new RegExp(`feature dispositions of ${P8} invalid twice`).test(a.text)))
   assert.equal(flat2.filter((a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => o.key === 'orchestrator-confirmation')).length, 0)
   assert.ok(!flat2.some((a) => isTool(a, 'advance') && transitionsOf(a).some((t) => t.itemId === PARENT && t.trigger === 'complete')))
+  // 0024: with no model or effort for the parent's review seat, no feature reviewer is dispatched and a decision says so.
+  const none = mergeFlow(runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true }) }))
+  assert.equal(none.some((a) => a.kind === 'dispatch' && a.agent.description === `reviewer:${P8}`), false)
+  assert.ok(none.some((a) => a.kind === 'report' && new RegExp(`declare model and effort on the review seat of ${P8}`).test(a.text)))
 })
 
 test('AC14: run_closed ends in a closed report and done with no second close; forbidden then abandon ends in done with a decision report, the phase unchanged and tokens/ kept', () => {
