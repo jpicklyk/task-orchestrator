@@ -224,3 +224,8 @@ Found while building the tree, owned elsewhere, and tracked as item `ef7c04ab`.
 ## Next
 
 The walkthrough is done. Accepted 2026-12-01: [0023](../decisions/0023-test-ownership-follows-the-trait.md) (T2, U1) and [0024](../decisions/0024-seats-are-explicit.md) (explicit bindings, from U2, S1 and the B2 cold-reading measure). Next are the owner's calls on the rest of T1 and T2, which become decision records in [decisions/](../decisions/README.md), and tracked items for T3 and T4.
+
+**Status (2026-12-02).** The findings above stay as measured; the implementation landed in #860-#875.
+
+- **Resolved:** T1 and U4 by [0025](../decisions/0025-feature-review-and-self-reviewed-stories.md) (stories self-reviewed, opt-in traits, one feature review held by the review phase); U1 by [0023](../decisions/0023-test-ownership-follows-the-trait.md); U3 by 0025 (a Fail's class, reason and ruler recorded in dispatch provenance); U2 and S1 by [0024](../decisions/0024-seats-are-explicit.md); U7 for seats, which now declare their own dispatch (the client file keeps classes for work that is not a seat); T3 by the cleanup in #864 and #865.
+- **Open:** T4 (feature-review meters, and item `ef7c04ab` for seat start times); U6 (`verify[].seats` still names seats in `run-profile.json`).

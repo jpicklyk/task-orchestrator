@@ -1,6 +1,6 @@
 # System context
 
-The context map of Task Orchestrator: the zones and actors of [target-architecture.md](target-architecture.md) as nodes, and the edges between them labelled with what crosses and what kind of edge it is, drawn once as it is today and once as the target. It is for contributors and reviewers who need to see at a glance which way a dependency runs and which edges no contract declares. The "today" diagram describes the state of 2026-11-30; the "target" diagram is not built. Both diagrams use the same node names, so only edges and labels move. Edge ids such as S05 are seams in [seams.md](seams.md).
+The context map of Task Orchestrator: the zones and actors of [target-architecture.md](target-architecture.md) as nodes, and the edges between them labelled with what crosses and what kind of edge it is, drawn once as it is today and once as the target. It is for contributors and reviewers who need to see at a glance which way a dependency runs and which edges no contract declares. The "today" diagram describes the state of 2026-11-30, updated on 2026-12-02 for [0024](decisions/0024-seats-are-explicit.md); the "target" diagram is not built. Both diagrams use the same node names, so only edges and labels move. Edge ids such as S05 are seams in [seams.md](seams.md).
 
 ## Edge legend
 
@@ -37,11 +37,11 @@ flowchart TB
   Orch -->|tool calls with the run token| Server
   Dir -->|answer, ack and escalate served on the director profile only| Server
   Seats -->|tool calls with a seat token| Server
-  ProjCfg -->|override: seat rules and skills replace defaults| Defaults
+  Server -->|served: seat facts with lists and dispatch, note owners, orchestrator binding| Mech
+  Defaults -->|override: bound rules and skills a declared list names| Mech
   Mech -->|context and guards| Host
   UserZ -->|always on| Host
   Instr -->|always on| Host
-  Defaults -.->|defaults by a role derived from name and phase| Mech
   RunProf -.->|read by the planner, contract only in code| Mech
   Mech -.->|implements live-checks policy| ProjRules
   Mech -.->|approval sets the pipeline in motion| ProjCfg
@@ -101,5 +101,4 @@ flowchart TB
 - **Decision ops leave the director profile.** `answer`, `ack` and `escalate` are still served on the director profile only; the target serves `decisions_*` on every profile that needs them. Authority from the decision class and the credential is built ([0003](decisions/0003-role-neutral-decisions-surface.md)).
 - **The server config gains the mechanism traits**, and the bundled rules become the only source of their own text: dogfood copies go ([config-layering.md](config-layering.md)).
 - **The instruction file keeps facts and pointers.** Design records and process move to decision records, project rules and the skills that own them ([0018](decisions/0018-content-placement.md)).
-- **Seats are explicit.** The plugin's defaults by seat name go; a declared list states the whole binding and a setup template writes the recommended lists ([0024](decisions/0024-seats-are-explicit.md)).
 - **The user's stance overrides presentation** through the output style instead of the core hook carrying a presentation of its own (S46, S48).

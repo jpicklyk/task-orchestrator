@@ -1,6 +1,6 @@
 # Run execution
 
-How a run goes from plan approval to the retrospective: approval routing, the run plan and its stages, dispatch, verify, the review hand-off, the post-run steps, the rule outputs (`ruleOutputs`, including `hold`), declared post-merge steps with `postRun[].skill`, meter label classes, and the retrospective trigger. It is for contributors changing `run-wave`, its scripts or its workflow, and for agents running a wave who need to know which part of a run is mechanics and which part is the project's process. It describes origin/main at `ce75ca2a8` on 2026-11-26, except the `step` contract, the hosts of the loop and the post-run order, which describe `1db291636` on 2026-11-30; each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked). Config fields named here are placed in [config-layering.md](config-layering.md); seat facts in [seat-model.md](seat-model.md); the checks in [enforcement-map.md](enforcement-map.md).
+How a run goes from plan approval to the retrospective: approval routing, the run plan and its stages, dispatch, verify, the review hand-off, the post-run steps, the rule outputs (`ruleOutputs`, including `hold`), declared post-merge steps with `postRun[].skill`, meter label classes, and the retrospective trigger. It is for contributors changing `run-wave`, its scripts or its workflow, and for agents running a wave who need to know which part of a run is mechanics and which part is the project's process. It describes origin/main at `ce75ca2a8` on 2026-11-26, except the `step` contract, the hosts of the loop and the post-run order, which describe `1db291636` on 2026-11-30, and the seat, dispatch, verify and review rows updated on 2026-12-02 for [0024](decisions/0024-seats-are-explicit.md) and [0025](decisions/0025-feature-review-and-self-reviewed-stories.md); each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked). Config fields named here are placed in [config-layering.md](config-layering.md); seat facts in [seat-model.md](seat-model.md); the checks in [enforcement-map.md](enforcement-map.md).
 
 ## The rule this document holds to
 
@@ -20,10 +20,10 @@ The `run-planner` helper turns a snapshot of server state into `plan.json`: the 
 
 | Concern | Today | Target |
 |---|---|---|
-| Which seats become stages | Declared seats; on a seat-less schema, `assign`'s defaults | Unchanged; run-wave and ralph take seat names only from the schema |
-| Stage order | `after` within a phase | Unchanged; `after` is the one order, also for verify |
-| Protocol rule, rule and skill defaults | Protocol from the served `enters` and `writes`; defaults by seat name; a declared list replaces them ([seat-model.md](seat-model.md)) | Protocol from the served `enters` and `writes`; a seat's list states the whole binding and a seat that declares no list is bound to nothing ([0024](decisions/0024-seats-are-explicit.md)) |
-| Output contract | By position and name: the first queue seat is the planner, a seat named `test-author` gets the test-author contract | By the seat's served facts and name, so a project can put a writing seat first (test-first) |
+| Which seats become stages | Declared seats; an item whose type declares none is excluded with `no declared seats` (#870); ralph still uses a fixed `implementer` seat | Unchanged; ralph takes seat names only from the schema |
+| Stage order | `after` within a phase, also for verify (#812) | Unchanged |
+| Protocol rule and bound lists | Protocol from the served `enters` and `writes`; a seat's list states the whole binding ([0024](decisions/0024-seats-are-explicit.md), #870) | Unchanged |
+| Output contract | From served facts (#870): the first queue seat is the planner, an entering work seat the implementer, an owner of a note declaring `independent_of` the independent author ([seat-model.md](seat-model.md)) | Test-first (a writing seat first) needs a contract for its author, not yet ruled ([seat-model.md](seat-model.md), "Stage order, verify and test-first") |
 | Which note does which job | Literal keys (`session-tracking`, `delegation-metadata`, `carry-in-dispositions`, `run-pointers` and others) | Resolved once per root and type by `purpose` ([0015](decisions/0015-note-purpose.md)); one release of key fallback, reported |
 | The orchestrator's rules | A RULES and SKILLS line resolved from the orchestrator binding (`claude-plugins/task-orchestrator/hooks/lib/orchestrator-binding.mjs`). SessionStart, and SubagentStart for the orchestrator agent type, carry the root binding only; the plan's line (`args.orchestratorLine`) adds the planned items' trait lists ([0017](decisions/0017-orchestrator-binding.md)) | Unchanged |
 
@@ -56,12 +56,10 @@ The snapshot step also resumes each blocked item whose decision has been answere
 
 The run's orchestrator opens the run (`runs_write` `open`), which returns the run token, then assigns a seat token per member seat. The run token may send any trigger on any member and write orchestrator notes; a seat token acts only on its own item ([current/docs/workflow-guide.md](../current/docs/workflow-guide.md) chapter 12, "Tokens" and "Seats in a run"). **Target** (boundary decision 10): `open` leaves the director profile; the director hands work to an orchestrator.
 
-Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Agent dispatch). Every Task Orchestrator dispatch names a model and an effort, from the item's dispatch profile or from the class of the work in `dispatch-policy.json`, and carries a label in the grammar `classifyAgentLabel` parses (`<seat>:<short>`, `<seat>.<lane>:<short>`, and the class labels). **Target**:
+Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Agent dispatch). Every Task Orchestrator dispatch names a model and an effort and carries a label in the grammar `classifyAgentLabel` parses (`<seat>:<short>`, `<seat>.<lane>:<short>`, and the class labels). A seat's `agent`, `model` and `effort` come from its seat entry, overridden field by field by a trait's `dispatch`, and the run planner refuses a seat that resolves no model or effort; a class from `dispatch-policy.json` serves only work that is not a seat and the inserted extractor ([0024](decisions/0024-seats-are-explicit.md), #870). **Target**:
 
 - The dispatch lists the seat's effective `transitions` (plus `start` when it enters), and every protocol rule says the seat sends only the triggers its dispatch lists.
 - Prompts carry the note keys the planner resolved by purpose, never literal keys, and the commit form only for a writing seat.
-- A seat's model and effort are declared on the seat: `agent`, `model` and `effort`; a trait's `dispatch` still overrides them, and no class is chosen by seat name or phase. The dispatch policy keeps classes only for work that is not a seat ([0024](decisions/0024-seats-are-explicit.md)).
-- The orchestrator's own class is `orchestrator` (today `coordinator`, `claude-plugins/task-orchestrator/dispatch-policy.json`), with the old name accepted for one release; a project dispatch overlay may change any class ([config-layering.md](config-layering.md)).
 - The dispatch-model guard checks only Task Orchestrator dispatches ([enforcement-map.md](enforcement-map.md)).
 
 ## Verify
@@ -70,7 +68,7 @@ Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Ag
 
 | Check | Today | Target |
 |---|---|---|
-| Seat order | Fixed: a test-author commit before the implementer's last is a finding (`claude-plugins/task-orchestrator/scripts/run-exec-lib.mjs:1436-1447`) | Compared against the plan's stage order from `after`; a fixed pair only when no stage carries `after` |
+| Seat order | Every pair of writing stages compared in the plan's stage order (`claude-plugins/task-orchestrator/scripts/run-exec-lib.mjs`, #812) | Unchanged |
 | Planner sweep and test-plan scenario coverage | Always, on any item with planner output (`run-exec-lib.mjs:1466-1495`), even when the project dropped the rule that asks for the sweep | Only when the stage's resolved rules include the rule that asks for that output |
 | A rule's declared output (a red-proof shape, a hold list) | One fixed envelope field, `redProofShape`, required of every planner (`claude-plugins/task-orchestrator/workflows/implement-wave.js:203`) | `ruleOutputs` (next section) |
 
@@ -82,7 +80,7 @@ Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Ag
 
 ## Review hand-off
 
-`run-profile.json` `review` is `{mode, skill, onFail}`: `generic` uses the plugin's review, `handoff` passes control to the named project skill, and `onFail` (`stop` or `fix-cycle`) says what a failing review does. **Today** it also carries `step`, the heading in the project's skill prose where the hand-off lands (`"wave.md Step 5"` here), and the hand paths outside a run do not read `onFail`. **Target**: `review.step` is removed and the skill declares its own hand-off entry; `onFail` is read on every path. With `onFail: stop`, a Fail goes to the user and no fix cycle starts on its own.
+`run-profile.json` `review` is `{mode, skill, onFail}`: `generic` uses the plugin's review, `handoff` passes control to the named project skill, and `onFail` (`stop` or `fix-cycle`) says what a failing review does. **Today** it also carries `step`, the heading in the project's skill prose where the hand-off lands (`"wave.md Step 5"` here), and the hand paths outside a run do not read `onFail`. **Target**: `review.step` is removed and the skill declares its own hand-off entry; `onFail` is read on every path. With `onFail: stop`, a Fail goes to the user and no fix cycle starts on its own. A ruling-needed Fail is ruled by the item's declared planner seat, else by the orchestrator, and the run records each Fail's class, reason and ruler as a `review-fail=` line in the item's dispatch provenance ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md), #872; grammar in `claude-plugins/task-orchestrator/scripts/provenance-lib.mjs`).
 
 ## Post-run steps
 
@@ -98,7 +96,7 @@ Post-run runs after the seats return. **Today** `step` owns its order, its phase
 | 5 Review hand-off | Lanes, assignment | `review.step` | Declared skill entry |
 | 7 Close and loop | All | | |
 | 7a Declared post-merge steps | Selecting steps by `when` and `appliesTo`, the background runner, metering | Each step must name a `rule`, and the step fetches only that rule and follows its body, so a procedure has to be written as a rule (`run-planner-lib.mjs:367`; `post-run.md`, Step 7a item 2) | `postRun[].skill` names the step's procedure and `rule` its must-dos, at least one of the two; `when: accept` adds a ship step after acceptance |
-| 7b Feature closure | Cascade suppression, explicit `complete`, the merged range | The closure policy (one feature review, every finding disposed) is stated as fact | Policy in the bound rule `feature-closure` on the orchestrator binding; mechanics stay |
+| 7b Feature closure | The parent's type's declared reviewer seat, the merged range, explicit `complete`; the server holds a parent with a review phase in review (#867) | | Done: the policy is the bound rule `feature-closure` on the orchestrator binding, and Step 7b points at it ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)) |
 
 A red-proof budget stated in post-run Step 1 is a project's policy; **target** it lives in the project's rules, and the skill keeps only "run what the stage rules and their outputs name".
 

@@ -42,7 +42,7 @@ Every module names its secret (the decision it keeps from the others), its surfa
 | M7 | run-wave skill | Z2, C3 | How to do each judgement the helper hands out (the methods), and the front door for a user's own session | A thin `SKILL.md` front door, plus one reference file per judgement kind that the executor opens by path when a `decide` action names it | M2 | F-tokens |
 | M8 | Director placement reference (`skills/director/references/coordinator-tiers.md`) | Z2, C3 | How a director picks a tier and talks to the orchestrator it launched | Read by the director only | M3 | F-tokens |
 | M9 | Hooks | Z2, C4 and C5 | When context is delivered and what is refused | SubagentStart delivers the RULES and SKILLS line to the orchestrator type; the guards are unchanged | M5 | F-identity |
-| M10 | Dispatch policy (`dispatch-policy.json`) | Z3 | Model and effort per class of work | The `orchestrator` class (today `coordinator`) | nothing | (exists) |
+| M10 | Dispatch policy (`dispatch-policy.json`) | Z3 | Model and effort per class of work that is not a seat ([0024](decisions/0024-seats-are-explicit.md)) | The `orchestrator` class (`coordinator` an alias for one release) | nothing | (exists) |
 | M11 | Workflows (`implement-wave`, `review-wave`) | Z2, C7 | Method A's parallel seat execution | `result-v1` | M2's plan | (exists) |
 
 ### Dependency direction
@@ -249,8 +249,8 @@ Parallel change throughout (check 7): add the new owner beside the old, move the
 
 1. **`step` for post-run** (Steps 0 to 7b, the largest prose, map E11-E19). Add `step` with post-run only, behind the existing subcommands; the user session and tier 2b call it for post-run; then cut the post-run order from `post-run.md`, keeping the judgement sections.
 2. **`step` for the planning half** (Steps 0 to 5a and the Resume matrix, E1-E10), the same way.
-3. **`protocol.orchestrator` and the `orchestrator` row.** (The `orchestrator` defaults row is reversed by [0024](decisions/0024-seats-are-explicit.md): the binding's list names the bound rules, and a binding that declares no list is bound to nothing.) This is part of P12 in [architecture-breakdown.md](architecture-breakdown.md) (the two-class rule table, with `protocol.orchestrator` and `feature-closure` as new bundled rules). Move the five duplicated rules into it; turn each copy into a pointer. It does not need the server.
-4. **Delivery of the RULES and SKILLS line** (S45) at SessionStart, SubagentStart for the agent type, and the plan. The line shipped from the plugin's `orchestrator` defaults row with step 3, which [0024](decisions/0024-seats-are-explicit.md) removes; the project's `orchestrator:` block joined it with the 0017 package (the server serves it, feature `orchestratorBinding`).
+3. **`protocol.orchestrator` and the `orchestrator` row.** (The `orchestrator` defaults row was removed under [0024](decisions/0024-seats-are-explicit.md) in #870: the binding's list names the bound rules, and a binding that declares no list is bound to nothing.) This is part of P12 in [architecture-breakdown.md](architecture-breakdown.md) (the two-class rule table, with `protocol.orchestrator` and `feature-closure` as new bundled rules). Move the five duplicated rules into it; turn each copy into a pointer. It does not need the server.
+4. **Delivery of the RULES and SKILLS line** (S45) at SessionStart, SubagentStart for the agent type, and the plan. The line shipped from the plugin's `orchestrator` defaults row with step 3, removed under [0024](decisions/0024-seats-are-explicit.md) in #870; the project's `orchestrator:` block joined it with the 0017 package (the server serves it, feature `orchestratorBinding`).
 5. **The agent definition** and `launchProfile` returning it for tiers 2 and 2b; `coordinator-tiers.md` loses its orchestrator half.
 6. **Cut** what is left: the Code Mode sequence, the Steps table rows `step` now owns, the SessionStart copies of `orchestration-discipline`.
 

@@ -2,6 +2,8 @@
 
 An architecture tradeoff analysis of the work-item schema. The analysis and every working file behind it live in this folder. Line numbers in the working files are as of the commit each names and go stale as the code moves.
 
+**Status (2026-12-02):** the findings stand as measured; decisions [0023](../decisions/0023-test-ownership-follows-the-trait.md), [0024](../decisions/0024-seats-are-explicit.md) and [0025](../decisions/0025-feature-review-and-self-reviewed-stories.md) came from them and are implemented (#860-#875). What each resolved is in [analysis.md](analysis.md), "Next".
+
 | File | What it holds |
 |---|---|
 | [analysis.md](analysis.md) | The method, the utility tree with its ranking, and the findings: sensitivity points, tradeoff points, risks and non-risks |

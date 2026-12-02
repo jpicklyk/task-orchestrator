@@ -2,6 +2,8 @@
 
 Abbreviations. SCHEMA = `current/src/main/resources/config/config.schema.json` (JSON Schema, every level `additionalProperties:false`). CR = `current/docs/config-reference.md`. CF = `claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md`. PLUG = `claude-plugins/task-orchestrator/`. KT = `current/src/main/kotlin/io/github/jpicklyk/mcptask/current/`. Description only; no recommendations.
 
+**Superseded in part (2026-12-02).** Decisions [0024](../decisions/0024-seats-are-explicit.md) and [0025](../decisions/0025-feature-review-and-self-reviewed-stories.md), implemented in #866-#875, changed what sections 2, 4, 6, 10 and 11 state: an `auto` parent with a review phase cascades into review and `complete` from queue or work is refused for such an item; a seat entry also takes `agent`, `model` and `effort`, its lists are its whole binding, and a type with no declared seats is excluded from runs while the server serves its `defaultSeats`; a seat's dispatch is the base a trait's `dispatch` overrides, with no class fallback; the rule and skill defaults and the add form are gone, and the skill gate also covers shell writes. The records and `current/docs/config-reference.md` are current.
+
 ## 0. Document, layers, delivery
 
 - Config is one YAML document. Top-level keys and owner (SCHEMA:8-76; CR:18-32): `project`, `work_item_schemas` (legacy alias `note_schemas`, never both), `traits`, `resources` (server file only), `note_limits`, `status_labels`, `independence`, `runs`, `decision_classes`, `extensions` (opaque). Removed/rejected: `actor_authentication` (fails startup), `schema_resolution`, top-level `orchestration`/`retrospective`/`actor_attribution` (rejected on push, warned at boot import).
