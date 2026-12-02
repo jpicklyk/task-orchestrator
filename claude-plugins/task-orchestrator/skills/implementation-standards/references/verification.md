@@ -13,6 +13,7 @@ before the fix and pass after it. Two points it leaves to you:
   the fix needs a declaration the test calls, add it first as a stub that keeps the current
   behaviour.
 - Report the failing run before the fix and the passing run after it, or why there is none.
+- Commit the failing test on its own, before the fix, so the history shows it failing first.
 
 ## What to run
 

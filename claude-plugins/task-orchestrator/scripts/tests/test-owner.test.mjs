@@ -574,3 +574,21 @@ test('S10 (Method B): stageResult needsTestAuthor:true on SA stops and dispatche
   assert.equal(res.reason, NTA_REASON)
   assert.equal(implPrompt, null)
 })
+
+// ---- planner prompt names the project's red-proof shapes (rule red-first removed; the values come from run-profile) ----
+
+for (const [name, load] of CORES) {
+  test(`redProofShape (${name} core): planner prompt lists the project's no-turn shapes once; no line without them`, () => {
+    const core = load()
+    const item = saItem()
+    const st = item.stages.find((s) => s.seat === 'planner')
+    const withShapes = core.seatPrompt(planFixture({ items: [item], project: { redProofShapesWithoutOrchestrator: ['red-first', ' skip ', ''] } }), item, st, {})
+    const line = "redProofShape: write one of red-first, skip, alone or followed by ': <reason>'; any other value asks the orchestrator for a red-proof turn."
+    assert.equal(withShapes.split('\n').filter((l) => l.trim() === line).length, 1)
+    const without = core.seatPrompt(planFixture({ items: [item], project: {} }), item, st, {})
+    assert.ok(!without.includes('redProofShape: write one of'))
+    const implStage = item.stages.find((s) => s.seat === 'implementer')
+    const impl = core.seatPrompt(planFixture({ items: [item], project: { redProofShapesWithoutOrchestrator: ['red-first'] } }), item, implStage, {})
+    assert.ok(!impl.includes('redProofShape: write one of'), 'only the planner prompt carries it')
+  })
+}

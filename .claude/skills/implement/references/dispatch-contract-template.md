@@ -83,7 +83,7 @@ missing-api-or-seam: <proposed NEW signature for a missing surface, or none>
 test-plan-status: <filled (<n> chars) | open — and why>
 main-files: <comma list>
 test-files: <comma list of NEW test files>
-red-proof-shape: <red-first (bug-fix, rule red-first) | skip: <category>>
+red-proof-shape: <red-first (bug-fix) | skip: <category>>
 ```
 
 The fields are the budget: the return may exceed any line budget when the fields have content, and
@@ -98,7 +98,7 @@ trimming a field to fit a target length is the failure this seat exists to preve
 | `test-plan-status` | Whether `test-plan` is filled and frozen (`filled (<n> chars)`) or still open, and why. |
 | `main-files` | The stream's production files (`src/main`), comma-separated. |
 | `test-files` | The stream's NEW test files, comma-separated: the test author's on an item carrying `needs-test-author`, otherwise the implementer's (rule `test-file-ownership`). |
-| `red-proof-shape` | `red-first` for a bug fix: its implementer writes the regression test and sees it red before the fix (served rule `red-first`). Every other item is `skip: <category>`; the orchestrator runs no red-proof. |
+| `red-proof-shape` | `red-first` for a bug fix: its implementer writes the regression test and sees it red before the fix (test first, per `task-orchestrator:implementation-standards`). Every other item is `skip: <category>`; both are listed in `run-profile.json` `redProofShapesWithoutOrchestrator`, so the orchestrator runs no red-proof. |
 
 ## Commit discipline
 
@@ -146,11 +146,11 @@ and when; this table keeps this repo's mechanics (lock helper, `-TestFiles`, `TO
 
 | Seat | Gradle it runs |
 |---|---|
-| Implementer | The two pinned compile tasks above, ONCE, through the lock helper. Plus, at most once more, a SCOPED run of the test classes in the packages it changed: `-TestFiles "<those test files>"` (the helper maps them to `--tests`). On a bug fix, also the scoped red and green runs of its regression test (rule `red-first`). Never bare `:current:test`, never `:current:ktlintCheck`, never `--rerun-tasks` — the helper refuses them. |
+| Implementer | The two pinned compile tasks above, ONCE, through the lock helper. Plus, at most once more, a SCOPED run of the test classes in the packages it changed: `-TestFiles "<those test files>"` (the helper maps them to `--tests`). On a bug fix, also the scoped red and green runs of its regression test (test first). Never bare `:current:test`, never `:current:ktlintCheck`, never `--rerun-tasks` — the helper refuses them. |
 | Test author | The two pinned compile tasks above, ONCE, through the lock helper. Plus scoped runs of ITS OWN test files (`-TestFiles`, the run plan's `<ownedTests>`) to see them red and then green. The same three nevers; a `VERIFY` line in `test-manifest` that cites a whole-suite count is a contract breach, not evidence. |
 | Hand-dispatched post-run seats (fix implementer, `<seat>-a<n>`, a second test author, a docs seat) | Exactly their base seat's row. Being dispatched outside the run plan does not lift the rule; the prompt points at this table like any other. |
 | Orchestrator | `wave-build` (`:current:ktlintCheck`, `:current:compileTestKotlin`, `:current:repoReadTest`) and the scoped run the front door "Verification command" names, through the lock helper, with `TO_GRADLE_OWNER=orchestrator` set inline on that call. The full suite runs in the PR's CI, not locally. `--rerun-tasks` only on the run after a dependency or Gradle upgrade, never routinely. |
-| Reviewer | None. The build state reviewers rely on is recorded in the Review scoping slot; a reviewer who wants a number reads it there or asks the orchestrator. A doubted red-first result is a finding, not a re-run (rule `red-first` point 6). |
+| Reviewer | None. The build state reviewers rely on is recorded in the Review scoping slot; a reviewer who wants a number reads it there or asks the orchestrator. A doubted red-first result is a finding, not a re-run (`review-quality` "Bug-fix test order"). |
 
 ## File ownership
 
@@ -283,7 +283,7 @@ violation.
 Build state reviewers rely on: `Build state: wave-build green|red at <sha>; full suite: CI <run url> pending|green|red` (no tally; the orchestrator's one wave run, and the PR's CI run of the same SHA). Reviewers run no gradle — see the Compile self-check slot's "Who runs gradle" table.
 
 Seat token (reviewer): `<path, or "none (hand-dispatch outside a run)">`, handled per rule `protocol.read-only-agent` `claude:`.
-Red-first results (bug-fix items): the `Red-first:` line in each item's `implementation-notes` (rule `red-first` point 5).
+Red-first results (bug-fix items): the `Red-first:` line in each item's `implementation-notes` (the form its guidance gives).
 
 Test run rules (every scoped or suite run; proposal `4ba93956`):
 1. Expected durations: the full Kotlin suite takes about 6-7 minutes locally; a targeted class run
