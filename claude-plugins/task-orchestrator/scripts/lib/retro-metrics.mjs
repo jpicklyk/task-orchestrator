@@ -7,7 +7,7 @@
 // non-cached measure (input + cacheWrite + output), cacheRead kept apart, and 'unknown' is a gap, never zero.
 
 import { createHash } from 'node:crypto';
-import { parseProvenance, parseExtraSeats, parseLayerMeters, STRUCTURED_RE, FIX_CYCLE_SEAT_RE } from '../provenance-lib.mjs';
+import { parseProvenance, parseExtraSeats, parseLayerMeters, parseReviewFails, STRUCTURED_RE, FIX_CYCLE_SEAT_RE, REVIEW_FAIL_RE, REVIEW_FAIL_CLASSES } from '../provenance-lib.mjs';
 import { TOOLS } from '../../hooks/lib/tool-names.mjs';
 import { readSection, childBlock } from '../../hooks/yaml-lite.mjs';
 
@@ -164,15 +164,20 @@ function sumKnown(values) {
   return { sum, gaps, any };
 }
 
+// A review-fail or layer-meters line records a Fail or a layer's cost, not a delegation: the form and the grammar
+// fields are read from the note without them, so a note holding only such lines is no legacy prose.
+const isRecordLine = (l) => REVIEW_FAIL_RE.test(l.trim()) || l.startsWith('layer-meters=');
+
 function analyseItem(item) {
   const text = lf(item && item.delegationMetadata);
-  const hasText = text.trim() !== '';
-  const first = text.split('\n')[0];
+  const body = text.split('\n').filter((l) => !isRecordLine(l)).join('\n');
+  const hasText = body.trim() !== '';
+  const first = body.split('\n').find((l) => l.trim() !== '') || '';
   const structured = hasText && STRUCTURED_RE.test(first);
   const form = !hasText ? 'none' : structured ? 'structured' : 'legacy';
-  const fields = structured ? parseProvenance(text) : null;
+  const fields = structured ? parseProvenance(first) : null;
   const extra = hasText
-    ? parseExtraSeats(text).map((r) => {
+    ? parseExtraSeats(body).map((r) => {
         const fix = FIX_CYCLE_SEAT_RE.exec(r.seat);
         const fieldsCount = r.meters ? 6 : r.effort !== undefined || r.cause !== undefined ? 5 : 3;
         return {
@@ -188,7 +193,7 @@ function analyseItem(item) {
         };
       })
     : [];
-  return { item, text, form, fields, extra };
+  return { item, text, body, form, fields, extra, fails: parseReviewFails(text) };
 }
 
 function delegationOf(a) {
@@ -203,7 +208,7 @@ function delegationOf(a) {
     : [];
   let isolation = null;
   if (f && f.isolation) isolation = f.isolation;
-  else if (a.form === 'legacy') isolation = /worktree/i.test(a.text) ? 'worktree' : /inline/i.test(a.text) ? 'inline' : null;
+  else if (a.form === 'legacy') isolation = /worktree/i.test(a.body) ? 'worktree' : /inline/i.test(a.body) ? 'inline' : null;
   return { item: a.item.id, form: a.form, seats, isolation, extraSeats: a.extra };
 }
 
@@ -342,6 +347,60 @@ function fixCycleOf(analysed, perRun) {
   return { cycles, other, loopTokens, runTokens, loopShare: runTokens > 0 ? round4(loopTokens / runTokens) : null, unknownTokenSeats, findings };
 }
 
+const FAIL_UNKNOWN = 'unknown';
+
+function failTally(rows) {
+  const byClass = Object.fromEntries(REVIEW_FAIL_CLASSES.map((c) => [c, 0]));
+  const byRuler = {};
+  let fixSeats = 0;
+  let fixRounds = 0;
+  for (const r of rows) {
+    byClass[r.class] = (byClass[r.class] || 0) + 1;
+    byRuler[r.ruledBy] = (byRuler[r.ruledBy] || 0) + 1;
+    fixSeats += r.fixSeats.length;
+    if (r.fixSeats.length > 0) fixRounds += 1;
+  }
+  return { fails: rows.length, byClass, byRuler, fixSeats, fixRounds, fixSeatsPerFail: rows.length > 0 ? round4(fixSeats / rows.length) : null };
+}
+
+/**
+ * reviewFailsOf(analysed) -> the failed reviews of the scope, read from the 'review-fail=' lines of each item's
+ * delegation-metadata (record 0025). rows: one per (item, run, cycle) with its class, ruler and fix seats (a line
+ * missing a field reads 'unknown'); the same totals per run and per item. fixSeats counts the seats dispatched for the
+ * Fails, fixRounds the Fails that dispatched at least one fix seat, fixSeatsPerFail their ratio (null with no Fail).
+ */
+function reviewFailsOf(analysed) {
+  const seen = new Set();
+  const rows = [];
+  for (const a of analysed) {
+    for (const f of a.fails) {
+      const run = f.run || runOf(a) || FAIL_UNKNOWN;
+      const key = `${a.item.id}\u0000${run}\u0000${f.cycle}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push({
+        item: a.item.id,
+        run,
+        cycle: f.cycle,
+        class: f.cls || FAIL_UNKNOWN,
+        ruledBy: f.ruledBy || FAIL_UNKNOWN,
+        fixSeats: f.fixSeats,
+        reason: f.reason
+      });
+    }
+  }
+  const group = (keyOf, label) => {
+    const by = new Map();
+    for (const r of rows) {
+      const k = keyOf(r);
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(r);
+    }
+    return [...by].map(([k, list]) => ({ [label]: k, ...failTally(list) }));
+  };
+  return { ...failTally(rows), perRun: group((r) => r.run, 'run'), perItem: group((r) => r.item, 'item'), rows };
+}
+
 function coverageOf(doc, analysed) {
   if (!isObj(doc) || !Array.isArray(doc.agents)) return { measured: false, reason: 'no session meters' };
   const rows = COVERAGE_CLASSES.map((cls) => {
@@ -457,7 +516,7 @@ function selfOf(self, runTokens) {
  *   baselines?: object|null,               parseBaselines() output, echoed in noteVolume.baselines,
  *   self?: {label, row: agents row|null, wallMs?} | {measured: false, reason} | null
  * }
- * -> {contract, delegations, perRun, perLayer, fixCycle, sessionCoverage, noteVolume, defects, self}.
+ * -> {contract, delegations, perRun, perLayer, fixCycle, reviewFails, sessionCoverage, noteVolume, defects, self}.
  * A section whose input is absent reads {measured: false, reason}; no section throws on a missing field.
  */
 export function retroMetrics(input) {
@@ -479,6 +538,7 @@ export function retroMetrics(input) {
     perRun,
     perLayer: perLayerRows(analysed, layerLinesOf(analysed, inp.layerLines)),
     fixCycle,
+    reviewFails: reviewFailsOf(analysed),
     sessionCoverage: coverageOf(inp.sessionMeters, analysed),
     noteVolume: noteVolumeOf(inp.noteVolume, inp.baselines),
     defects,

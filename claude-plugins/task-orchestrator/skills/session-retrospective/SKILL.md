@@ -49,7 +49,7 @@ A `measured: false` document or section is a gap: say so and carry on. No items 
 
 ## Step 2 - Aggregate
 
-Outcome distribution and the first-review fail rate (a `Review: pending - verdict in <key>` or `Review: <verdict> after A<n> ...` note counts by the named review note's final verdict), friction, observations, and from the document `fixCycle`, `noteVolume` against its `baselines` and `defects` by `fingerprint`.
+Outcome distribution and the first-review fail rate (a `Review: pending - verdict in <key>` or `Review: <verdict> after A<n> ...` note counts by the named note's final verdict), friction, observations, and from the JSON `fixCycle`, `reviewFails`, `noteVolume` against `baselines` and `defects` by `fingerprint`.
 
 ## Step 3 - Evaluate
 
