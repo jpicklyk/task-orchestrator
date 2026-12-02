@@ -4,7 +4,7 @@
 // In-process ports of two TO command hooks, semantics unchanged except that reads go through the
 // engine's own MCP connection (D2) and state lives in session-scoped `$.state` (D7), so no tmpdir
 // marker file is written while the mod runs:
-//   - phase-guard-record.mjs   -> classic.PostToolUse (advance), registered
+//   - phase-guard-record.mjs   -> classic.PostToolUse (advance and items_read), registered
 //   - phase-guard.mjs          -> classic.SubagentStop, returns { block }, registered
 // The 3.x skill-enforcement and actor-attribution PreToolUse ports are gone: 4.0 refuses a body actor,
 // and a PreToolUse wrapper could not carry the dedupe flag anyway (it would land inside tool_input).
@@ -22,10 +22,10 @@ import type { EngineInterface, On } from 'claude-code'
 import type { PhaseGuardEntry } from '../../types'
 import { MOD_ACTIVE_FLAG, PLUGIN, TO_SERVER, toToolName } from '../shared/constants.ts'
 import { parseToResult } from '../shared/to-client.ts'
-import { checkStop, normalizeEntry, recordAdvance } from './core.ts'
+import { checkStop, normalizeEntry, recordAdvance, recordContextRead } from './core.ts'
 import type { GuardIo } from './core.ts'
 
-export { checkStop, recordAdvance } from './core.ts'
+export { checkStop, recordAdvance, recordContextRead } from './core.ts'
 
 function guardIo($: EngineInterface): GuardIo {
   return {
@@ -39,12 +39,17 @@ function guardIo($: EngineInterface): GuardIo {
 }
 
 export function registerPhaseGuard(on: On): void {
-  // phase-guard-record.mjs: remember which items a subagent entered a phase for.
+  // phase-guard-record.mjs: remember which items a subagent entered a phase for (an advance, or a seat's first
+  // context read of an item already in its phase).
   on('classic.PostToolUse', async ($, e, next) => {
-    // Not an advance call, or one this plugin's own `$` call raised: pass through untouched (D4).
-    if (toToolName(e.tool_name) !== 'advance' || next.origin?.plugin === PLUGIN) return next(e)
+    // One this plugin's own `$` call raised (its context and schema reads), or not an advance or items_read call:
+    // pass through untouched (D4).
+    if (next.origin?.plugin === PLUGIN) return next(e)
+    const tool = toToolName(e.tool_name)
+    if (tool !== 'advance' && tool !== 'items_read') return next(e)
     try {
-      await recordAdvance(guardIo($), e as never)
+      if (tool === 'advance') await recordAdvance(guardIo($), e as never)
+      else await recordContextRead(guardIo($), e as never)
     } catch {
       return next(e)
     }

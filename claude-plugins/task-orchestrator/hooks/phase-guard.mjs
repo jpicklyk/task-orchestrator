@@ -36,6 +36,13 @@
 // FIRST raw missing key, so the block reason surfaces them only when that first raw key is also the
 // first key left after the bucket filter.
 //
+// Unresolved reads: an item phase-guard-record.mjs recorded from a context read after keeping reads
+// the context view could not settle (its `conditional`, in the `unresolvedReadsPath` file) is
+// settled here, only when that item's gate could block: each kept item's served schema is read, and
+// when one declares a seat the agent type names, the conditional item was not the seat's first read
+// and is dropped (a failed read or an overflowed list drops it too: fail-open). The file is removed
+// once settled and wherever the marker is.
+//
 // Known limitation (non-goal, not addressed here): the guard only engages for subagents that
 // either send `start` or, as a phase-owner seat, make an item-mode context read of an item
 // already in their phase. A subagent dispatched under an orchestrator-owns-transitions contract
@@ -74,7 +81,7 @@ import { emitEmpty as writeEmpty, emitBlock as writeBlock, emitSystemMessage } f
 import { createMarkerOnce, sessionMarkerPath } from './lib/markers.mjs';
 import { loadServedRuleKeys } from './lib/served-rules.mjs';
 import { locateConfig } from './config-locator.mjs';
-import { phaseGuardMarkerPath, readPhaseGuardMarker, writePhaseGuardMarker, contextSeatOf } from './phase-guard-record.mjs';
+import { phaseGuardMarkerPath, readPhaseGuardMarker, writePhaseGuardMarker, contextSeatOf, unresolvedReadsPath, readUnresolvedReads } from './phase-guard-record.mjs';
 import { isHeadlessIteration } from './execution-mode.mjs';
 import { seatNameFor } from './lib/seat-skills.mjs';
 
@@ -217,11 +224,13 @@ async function main() {
     }
 
     const path = phaseGuardMarkerPath(hookInput.session_id, hookInput.agent_id);
+    const readsPath = unresolvedReadsPath(hookInput.session_id, hookInput.agent_id);
     const marker = readPhaseGuardMarker(path);
     if (!marker.items || marker.items.length === 0) emitEmpty();
 
     if (marker.blocks >= MAX_BLOCKS_PER_AGENT) {
       deleteMarker(path);
+      deleteMarker(readsPath);
       emitEmpty();
     }
 
@@ -232,14 +241,29 @@ async function main() {
     const mayBlock = (g) => g && BLOCKING_ROLES.has(g.role)
       && ((Array.isArray(g.gateStatus?.missing) && g.gateStatus.missing.length > 0) || g.gateStatus?.canAdvance === false);
     const schemaIds = agentType ? gates.filter(mayBlock).map((g) => g.itemId) : [];
-    const schemas = await Promise.all(schemaIds.map((itemId) => fetchSchema(itemId)));
+
+    // A conditional read record is settled only when its gate could block (see the header). Its kept items' schemas
+    // are read in the same round as the gates' schemas, so settling adds no sequential round to the hook's time.
+    const reads = readUnresolvedReads(readsPath);
+    const conditionalGate = reads.conditional && marker.items.includes(reads.conditional) ? gates.find((g) => g && g.itemId === reads.conditional) : null;
+    const settle = Boolean(conditionalGate && mayBlock(conditionalGate));
+    const keptIds = settle && !reads.overflow && agentType ? reads.items : [];
+    const fetched = await Promise.all([...schemaIds, ...keptIds].map((itemId) => fetchSchema(itemId)));
+    const schemas = fetched.slice(0, schemaIds.length);
+    const kept = fetched.slice(schemaIds.length);
     const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, schemas[i]]));
+    let dropped = null;
+    if (settle) {
+      if (keptIds.length === 0 || kept.some((s) => s === null || seatNameFor({ agentType, seats: s.seats }) !== null)) dropped = reads.conditional;
+      deleteMarker(readsPath);
+    }
 
     const enteredRoles = marker.enteredRoles || {};
 
     const blockers = [];
     for (const gate of gates) {
       if (!gate) continue; // non-2xx / fetch error / timeout for this item — does not block
+      if (gate.itemId === dropped) continue; // a read record that was not the seat's first read
       const enteredRole = enteredRoles[gate.itemId];
       // A recorded entered role takes precedence over the item's current role: only block when
       // the item is STILL in the role this agent entered. A later seat advancing the item past it
@@ -311,10 +335,13 @@ async function main() {
 
     if (blockers.length === 0) {
       deleteMarker(path);
+      deleteMarker(readsPath);
       emitEmpty();
     }
 
-    writePhaseGuardMarker(path, { items: marker.items, blocks: marker.blocks + 1, enteredRoles: marker.enteredRoles || {},
+    const keptRoles = { ...(marker.enteredRoles || {}) };
+    if (dropped) delete keptRoles[dropped];
+    writePhaseGuardMarker(path, { items: marker.items.filter((id) => id !== dropped), blocks: marker.blocks + 1, enteredRoles: keptRoles,
       contextReadSeen: marker.contextReadSeen,
     });
     // Served rule keys, read lazily: only when a hint would name a skillPointer, and only with a rootId.
