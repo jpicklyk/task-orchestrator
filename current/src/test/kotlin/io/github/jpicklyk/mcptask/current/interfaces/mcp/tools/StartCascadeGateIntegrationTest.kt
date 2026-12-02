@@ -213,12 +213,14 @@ class StartCascadeGateIntegrationTest {
 
             val child = createItem("Only child", parentId = parent.id) // schema-free, advances freely
 
-            // Drive the child to TERMINAL; the parent's own notes are all filled so it cascades
-            // all the way to TERMINAL too, alongside the child.
+            // Drive the child to TERMINAL; the parent's own notes are all filled so it cascades too: into REVIEW, since
+            // its schema has a review phase (record 0025), and its own `start` then takes it to TERMINAL.
             advance(transitionObj(child.id, "start")) // -> work
             val rComplete =
                 advance(transitionObj(child.id, "start")) // -> terminal
             assertTransitionSuccess(rComplete, "terminal")
+            assertEquals(Role.REVIEW, getItem(parent.id).role, "sanity check: parent must be kept in REVIEW")
+            assertTransitionSuccess(advance(transitionObj(parent.id, "start")), "terminal")
             assertEquals(Role.TERMINAL, getItem(parent.id).role, "sanity check: parent must have reached TERMINAL")
 
             // Now delete every parent note so the parent is left with ZERO filled notes.

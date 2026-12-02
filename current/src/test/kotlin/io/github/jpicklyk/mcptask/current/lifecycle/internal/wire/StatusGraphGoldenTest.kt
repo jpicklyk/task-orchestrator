@@ -18,7 +18,8 @@ import kotlin.test.assertNotNull
  * from `StatusGraphBuilder().buildStatusGraph(schemas)` encoded with
  * `McpJson.encodeToString(StatusGraphDto.serializer(), dto)` for the schema inputs below. The goldens were not
  * produced from the post-change code. Line endings are normalised to LF on read so a CRLF checkout cannot fake a
- * difference (the encoded JSON itself contains no line break).
+ * difference (the encoded JSON itself contains no line break). One deliberate edit since: record 0025 removed `complete`
+ * from the queue and work rows of a type with a review phase (`golden-review`), which reaches terminal only from review.
  */
 class StatusGraphGoldenTest {
     private val plain =

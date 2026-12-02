@@ -469,6 +469,7 @@ traits:
             "seatWrites",
             "orchestratorNotes",
             "resumeGate",
+            "terminalFromReview",
             "answerProvenance",
             "decisionTools",
             "waitingOn",

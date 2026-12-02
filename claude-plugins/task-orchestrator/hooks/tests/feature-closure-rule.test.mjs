@@ -46,10 +46,12 @@ const tmp = (p) => {
 
 // ---- S1 / S2 / S3: the rule file and its manifest entry ----------------------------------------------------------------
 
-test('S1: manifest["feature-closure"] is exactly [sha256 of the normalized rule file]', () => {
+test('S1: manifest["feature-closure"] ends with the sha256 of the normalized rule file (the list is append-only)', () => {
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf-8'));
   const expected = sha256(normalizeForFingerprint(readFileSync(RULE_FILE)));
-  assert.deepEqual(manifest['feature-closure'], [expected]);
+  // The first entry is the rule's original release; record 0025 appended the review-phase edit.
+  assert.equal(manifest['feature-closure'][0], '0a2694a66a0e51fadf78f1b1135c56aeb99d3997f637d3f26453b68cb1c2cd95');
+  assert.equal(manifest['feature-closure'].at(-1), expected);
   assert.match(expected, /^[0-9a-f]{64}$/);
 });
 

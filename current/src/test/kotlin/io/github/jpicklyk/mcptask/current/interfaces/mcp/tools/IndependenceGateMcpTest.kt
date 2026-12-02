@@ -503,7 +503,8 @@ work_item_schemas:
         runBlocking {
             val toolContext = newToolContext(tempDir, globalConfig("reject"))
             val root = createRoot(toolContext)
-            val item = createItem(toolContext, root, "indep-gate")
+            // In review: the schema has a review phase, so complete reaches terminal only from review (record 0025).
+            val item = createItem(toolContext, root, "indep-gate", Role.REVIEW)
             upsertNote(toolContext, item.id, "implementation-notes", "work", "impl", actorId = "same-agent")
             upsertNote(toolContext, item.id, "test-manifest", "work", "tm", actorId = "same-agent")
 
@@ -528,7 +529,8 @@ work_item_schemas:
         runBlocking {
             val toolContext = newToolContext(tempDir, globalConfig("warn"))
             val root = createRoot(toolContext)
-            val item = createItem(toolContext, root, "indep-gate")
+            // In review: the schema has a review phase, so complete reaches terminal only from review (record 0025).
+            val item = createItem(toolContext, root, "indep-gate", Role.REVIEW)
             upsertNote(toolContext, item.id, "implementation-notes", "work", "impl", actorId = "same-agent")
             upsertNote(toolContext, item.id, "test-manifest", "work", "tm", actorId = "same-agent")
 
@@ -686,8 +688,8 @@ work_item_schemas:
             assertTrue(cascade.applied, "cascade: $cascade")
             assertEquals(null, cascade.violationsJson(), "a clean cascade reports no violations: $cascade")
 
-            // complete_tree applied entry: no violations key.
-            val ctItem = createItem(toolContext, root, "indep-gate")
+            // complete_tree applied entry: no violations key. In review: complete reaches terminal only from review.
+            val ctItem = createItem(toolContext, root, "indep-gate", Role.REVIEW)
             upsertNote(toolContext, ctItem.id, "implementation-notes", "work", "impl", actorId = "agent-s")
             upsertNote(toolContext, ctItem.id, "test-manifest", "work", "tm", actorId = "agent-n")
             upsertNote(toolContext, ctItem.id, "review-checklist", "review", "rc", actorId = "agent-r")
@@ -697,9 +699,10 @@ work_item_schemas:
 
             // complete_tree failure entry, unrelated to independence (unfilled notes): no
             // violations key either -- independence is never evaluated when N itself isn't FILLED.
-            val failItem = createItem(toolContext, root, "indep-gate")
+            val failItem = createItem(toolContext, root, "indep-gate", Role.REVIEW)
             val ctFailed = completeTree(toolContext, failItem.id)
             assertEquals("failed", ctFailed["outcome"]!!.jsonPrimitive.content, "complete_tree failure: $ctFailed")
+            assertEquals("gate_blocked", ctFailed["error"]!!.jsonObject["code"]!!.jsonPrimitive.content, "complete_tree failure: $ctFailed")
             assertFalse(ctFailed["error"]!!.jsonObject["detail"]!!.jsonObject.containsKey("violations"), "complete_tree failure: $ctFailed")
         }
 

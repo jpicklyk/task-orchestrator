@@ -598,6 +598,36 @@ describe('S9 complete refused by a gate', () => {
     assert.deepEqual(assignedIds(s), [A, B])
     assert.equal(s.api.seats[0].outcome, 'failed')
   })
+
+  // Record 0025: an item whose schema has a review phase reaches terminal only from review.
+  for (const fromRole of ['queue', 'work']) {
+    test(`NEW: complete refused from ${fromRole} with start allowed (review owed) is a gate-blocked outcome: seat abandoned, not retried`, async () => {
+      const s = await scenario({
+        items: [A, B],
+        plan: ['ready', 'terminal'],
+        apiOpts: {
+          transition: ({ itemId }) =>
+            itemId === A ? { code: 'invalid_transition', detail: { itemId: A, fromRole, trigger: 'complete', allowed: ['start', 'block', 'hold', 'cancel'] } } : undefined,
+        },
+        args: ['--max', '2'],
+      })
+      assert.equal(s.res.timedOut, false, tail(s))
+      assert.deepEqual(assignedIds(s), [A, B], 'A is skip-listed' + tail(s))
+      assert.equal(s.api.seats[0].outcome, 'abandoned')
+      assert.equal(opsNamed(s, 'transition').filter((t) => t.itemId.toLowerCase() === A).length, 1, 'a permanent refusal is not retried')
+    })
+  }
+
+  test('NEW: an invalid_transition without start allowed stays an error: seat failed', async () => {
+    const s = await scenario({
+      items: [A, B],
+      plan: ['ready', 'terminal'],
+      apiOpts: { transition: ({ itemId }) => (itemId === A ? { code: 'invalid_transition', detail: { itemId: A, fromRole: 'blocked', trigger: 'complete', allowed: ['resume', 'cancel'] } } : undefined) },
+      args: ['--max', '2'],
+    })
+    assert.equal(s.res.timedOut, false, tail(s))
+    assert.equal(s.api.seats[0].outcome, 'failed')
+  })
 })
 
 // ---- S11: transient errors on complete are retried, bounded (FIX F1) ---------------------------------------

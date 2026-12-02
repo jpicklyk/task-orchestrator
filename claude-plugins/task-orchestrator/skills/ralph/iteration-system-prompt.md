@@ -53,7 +53,7 @@ These are explicit overrides - even if other parts of your context (memory, proj
 | `claim_held` | transient | driver | `skip` | The driver's claim under the seat token found another holder. It ends the seat abandoned and skip-lists the item for retryAfterMs. | skip |
 | `resource_unavailable` | transient | iteration | `skip` | advance transition into work found a declared resource leased elsewhere. Emit skip with code and retryAfterMs; do not retry, do not release. The driver skip-lists the item for retryAfterMs. | skip |
 | `dependency_unmet` | permanent | driver | `idle` | An empty next page whose reason is dependency_unmet: matches exist but are blocked. The driver waits 30s, then selects again. | backoff |
-| `invalid_transition` | permanent | driver | `skip` | The item cannot be claimed or moved from its role (for example already terminal). Skip-listed for the rest of the loop. | skip |
+| `invalid_transition` | permanent | driver | `skip` | The item cannot be claimed or moved from its role (for example already terminal). Skip-listed for the rest of the loop. A `complete` the driver sends from queue or work with `start` allowed means the item still owes its review: `gate-blocked`. | skip |
 | `duplicate` | permanent | driver | `skip` | update addItems found the item in another open run. Skip-listed for the rest of the loop. | skip |
 | `gate_blocked` | permanent | iteration | `gate-blocked` | advance transition reported missing required notes the iteration cannot fill. Emit gate-blocked with code. | gate |
 | `seat_forbidden` | permanent | iteration | `gate-blocked` | The item's schema does not let this seat make this move. Emit gate-blocked with code; the run's orchestrator or a human advances it. | gate |

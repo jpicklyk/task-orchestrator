@@ -83,7 +83,7 @@ Items progress via named triggers — never update the role directly:
 | Trigger | Effect |
 |---------|--------|
 | `start` | queue→work, work→review, review→terminal |
-| `complete` | queue, work or review to terminal (not from blocked) |
+| `complete` | queue, work or review to terminal (not from blocked); an item whose schema has a review phase only from review |
 | `block` / `hold` | queue, work or review to blocked (saves previous role; not from blocked or terminal) |
 | `resume` | blocked → previous role |
 | `cancel` | queue, work, review or blocked to terminal (statusLabel: "cancelled"); not from terminal |
