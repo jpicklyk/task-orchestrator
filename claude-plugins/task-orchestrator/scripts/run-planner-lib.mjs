@@ -747,7 +747,7 @@ const DISPATCH_FIELDS = ['agent', 'model', 'effort'];
  * Field by field (decision 0024): the seat's own entry (`schema.seats`, the entry of that name and phase, a fix-cycle
  * name reading its base seat's) is the base, else `base` when given (the inserted extractor's class); then the
  * trait's phase dispatch (`dispatch[phase]`, for the seat that enters the phase or an implicit owner) overrides it;
- * then the served per-seat override (`dispatchBySeat[phase][seat]`). An override field that is null or absent
+ * then the served per-seat override (`dispatchBySeat[phase][seat]`, else its base seat's for `<seat>-a<n>`). An override field that is null or absent
  * leaves the value below it in place. Nothing falls back to a class chosen by the seat's name or phase: a field no
  * layer sets is null, and the run planner refuses a seat whose model or effort is null.
  */
@@ -757,7 +757,9 @@ export function resolveDispatch(schema, seat, phase, entryInfo = {}) {
   const entry = seats.find((x) => x.name === seat && x.phase === phase)
     || seats.find((x) => x.name === baseSeatName(seat) && x.phase === phase)
     || null;
-  const bySeat = (schema && schema.dispatchBySeat && schema.dispatchBySeat[phase] && schema.dispatchBySeat[phase][seat]) || {};
+  const phaseBySeat = (schema && schema.dispatchBySeat && schema.dispatchBySeat[phase]) || {};
+  // A fix-cycle seat `<seat>-a<n>` takes its base seat's per-seat override when it has none of its own.
+  const bySeat = phaseBySeat[seat] || phaseBySeat[baseSeatName(seat)] || {};
   const eligibleForPhase = !!(enters || implicitOwner);
   const byPhase = eligibleForPhase ? ((schema && schema.dispatch && schema.dispatch[phase]) || {}) : {};
   const layers = [entry || (base && typeof base === 'object' ? base : {}), byPhase, bySeat];
@@ -768,6 +770,20 @@ export function resolveDispatch(schema, seat, phase, entryInfo = {}) {
     result[f] = v;
   }
   return result;
+}
+
+/**
+ * featureReviewDispatchErrors(snap) -> string[]: the plan error for the scope parent's review seat when the snapshot
+ * carries its schema (ancestorSchema), the schema has a review phase, and the seat's dispatch (its entry, then the review
+ * phase's, then its override; the first declared review seat, else 'reviewer') resolves with no model or effort.
+ */
+export function featureReviewDispatchErrors(snap) {
+  const schema = snap && isPlainObject(snap.ancestorSchema) ? snap.ancestorSchema : null;
+  if (!schema || !(schema.notes || []).some((n) => n && n.role === 'review')) return [];
+  const declared = (schema.seats || []).find((x) => x && x.phase === 'review' && x.name !== 'orchestrator');
+  const seat = declared ? declared.name : 'reviewer';
+  const err = dispatchErrorOf(resolveDispatch(schema, seat, 'review', { implicitOwner: true }), seat, { id: snap.ancestorId });
+  return err ? [err.replace(`of item`, `of feature`)] : [];
 }
 
 /** The plan error for a seat whose dispatch resolves with no model or no effort, or null when both are set. */
@@ -1905,8 +1921,10 @@ export function buildPlanDoc(snap, opts = {}) {
   }
   const finalIds = capResult.kept.filter((id) => lockKeptSet.has(id));
 
-  // Decision 0024: a seat that will run must resolve a model and an effort; only admitted items are checked.
+  // Decision 0024: a seat that will run must resolve a model and an effort; only admitted items are checked, and the
+  // scope parent's review seat too when the run can end in its feature review (snapshot ancestorSchema).
   const dispatchErrors = finalIds.flatMap((id) => (derivedById[id] && derivedById[id].dispatchErrors) || []);
+  if (finalIds.length) dispatchErrors.push(...featureReviewDispatchErrors(snap));
   if (dispatchErrors.length) {
     return { ok: false, refused: true, errors: dispatchErrors };
   }

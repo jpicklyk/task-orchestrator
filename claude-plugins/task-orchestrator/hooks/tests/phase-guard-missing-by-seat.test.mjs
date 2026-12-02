@@ -148,6 +148,7 @@ function gate(over) {
     gateStatus,
   };
   if ('seats' in over) data.seats = over.seats;
+  if ('schema' in over) data.schema = over.schema;
   if (over.skillPointer) data.skillPointer = over.skillPointer;
   return { status: 200, body: { ok: true, data, meta: { reqId: 'req00001' } } };
 }
@@ -499,4 +500,22 @@ test('probe replay: seat-mode block with blocks=1 still blocks and counts to 2; 
   assert.equal(second.marker.blocks, 2);
   const capped = await run({ agentType: IMPL, items: [item], blocks: 2 });
   assert.deepEqual(capped.out, {});
+});
+
+// Decision 0024: without missingBySeat, a missing note whose served owner is another declared seat is not this seat's.
+test('S5c (0024): no missingBySeat, a test-manifest owned by the declared test-author seat never blocks the implementer; its own note does', async () => {
+  const seats = W;
+  const schema = [
+    { key: 'test-manifest', role: 'work', owningSeat: 'test-author' },
+    { key: 'implementation-notes', role: 'work', owningSeat: 'implementer' },
+  ];
+  const skipped = await run({ agentType: IMPL, items: [{ missing: ['test-manifest'], seats, schema }] });
+  assertAllow(skipped);
+  const own = await run({ agentType: IMPL, items: [{ missing: ['test-manifest', 'implementation-notes'], seats, schema }] });
+  assertBlock(own);
+  assert.ok(own.out.reason.includes('implementation-notes'), own.out.reason);
+  assert.ok(!own.out.reason.includes('test-manifest'), own.out.reason);
+  // Twin: an owner that is not a declared seat does not excuse the note.
+  const undeclared = await run({ agentType: IMPL, items: [{ missing: ['test-manifest'], seats: W.filter((x) => x.name !== 'test-author'), schema }] });
+  assertBlock(undeclared);
 });

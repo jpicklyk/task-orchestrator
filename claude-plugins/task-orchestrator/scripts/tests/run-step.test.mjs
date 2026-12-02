@@ -1280,12 +1280,12 @@ const parentWrites = (ex, key) => ex.calls.filter((a) => hasOp(a, 'notes_write',
 const waitsOf = (ex, re) => ex.all.filter((a) => a.kind === 'wait' && re.test(norm(a.saveAs)))
 
 // Answers the reads of the wave parent (PARENT): its schema, its context and children, and its notes.
-function parentFault({ schemaNotes, bodies = {}, feature = false, dispatchBySeat, fault } = {}) {
+function parentFault({ schemaNotes, bodies = {}, feature = false, dispatchBySeat, seats, fault } = {}) {
   const notes = schemaNotes || [{ key: 'delegation-metadata', role: 'work' }, { key: 'session-tracking', role: 'work' }]
   return (a, ex) => {
     const args = a.args || {}
     if (isTool(a, 'items_read') && String(args.itemId) === PARENT) {
-      if (args.select === 'schema') return { ok: true, data: { type: 'feature', notes, ...(dispatchBySeat ? { dispatchBySeat } : {}) } }
+      if (args.select === 'schema') return { ok: true, data: { type: 'feature', notes, ...(seats ? { seats } : {}), ...(dispatchBySeat ? { dispatchBySeat } : {}) } }
       if (args.select === 'context') return { ok: true, data: { item: { id: PARENT, role: 'review' }, schema: feature ? [{ key: 'review-checklist', role: 'review' }] : [] } }
     }
     if (isTool(a, 'items_read') && args.select === 'list' && String(args.parentId) === PARENT) {
@@ -2054,7 +2054,8 @@ test('FU-S10: a feature reviewer whose parent schema names an agent override is 
 const flatDecisions = (flat) => flat.filter((a) => a.kind === 'report' && a.event === 'decision').map((a) => a.text)
 const parentTransition = (a, trigger) => isTool(a, 'advance') && opsOf(a).some((o) => o.op === 'transition' && String(o.itemId) === PARENT && o.trigger === trigger)
 const featureFault = ({ role = 'review', refuse = {} } = {}) => {
-  const base = parentFault({ feature: true })
+  // 0024: the feature type declares its reviewer seat with its dispatch, as a real config does.
+  const base = parentFault({ feature: true, seats: [{ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' }] })
   return (a, ex) => {
     const args = a.args || {}
     if (isTool(a, 'items_read') && args.select === 'context' && String(args.itemId) === PARENT) {
@@ -2083,6 +2084,26 @@ test('0025 7b: a refused complete of the feature is a decision report; an accept
   const acceptedFlat = mergeFlow(accepted)
   assert.ok(accepted.calls.some((a) => parentTransition(a, 'complete')), 'the parent complete is sent')
   assert.ok(!flatDecisions(acceptedFlat).some((t) => t.includes(`complete the feature ${P8}`)), flatDecisions(acceptedFlat).join('\n'))
+})
+
+test('0024 7b: a work-role parent whose review seat has no model or effort is never started; a failed schema read is reported as a read', () => {
+  const contextWork = (inner) => (a, ex) => {
+    const args = a.args || {}
+    if (isTool(a, 'items_read') && args.select === 'context' && String(args.itemId) === PARENT) {
+      return { ok: true, data: { item: { id: PARENT, role: 'work' }, schema: [{ key: 'review-checklist', role: 'review' }] } }
+    }
+    return inner(a, ex)
+  }
+  const noDispatch = runToDone({ mutatePlan: withParent, fault: contextWork(parentFault({ feature: true })) })
+  const flat = mergeFlow(noDispatch)
+  assert.equal(noDispatch.calls.some((a) => parentTransition(a, 'start')), false, 'the parent is not started')
+  assert.ok(flatDecisions(flat).some((t) => t.includes(`declare model and effort on the review seat of ${P8}`)), flatDecisions(flat).join(String.fromCharCode(10)))
+  const failing = (a) => (isTool(a, 'items_read') && (a.args || {}).select === 'schema' && String((a.args || {}).itemId) === PARENT ? errorAnswer('unavailable') : undefined)
+  const unread = runToDone({ mutatePlan: withParent, fault: contextWork((a, ex) => failing(a) || parentFault({ feature: true })(a, ex)) })
+  const unreadFlat = mergeFlow(unread)
+  assert.equal(unread.calls.some((a) => parentTransition(a, 'start')), false)
+  assert.ok(flatDecisions(unreadFlat).some((t) => t.includes(`read the schema of the feature ${P8} (unavailable)`)), flatDecisions(unreadFlat).join(String.fromCharCode(10)))
+  assert.equal(flatDecisions(unreadFlat).some((t) => t.includes('declare model and effort')), false)
 })
 
 test('FU-S11: under onFail stop a ruling of "mechanical test-author" seats test-author-a1 and neither implementer-a1 nor planner-a1', () => {

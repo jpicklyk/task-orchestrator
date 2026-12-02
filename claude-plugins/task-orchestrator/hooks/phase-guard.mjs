@@ -27,7 +27,8 @@
 // `seats` array names that seat (exact match) and its bucket is absent or an array, the hook blocks only
 // on `missingBySeat[seat]` (an absent bucket is empty). The `unowned` bucket and other seats' buckets
 // never block: the server's note owner decides which notes are this seat's (decision 0024). Otherwise
-// the flat `missing` list applies whole. The DTO's `skillPointer`/`guidanceKey` describe only the
+// the flat `missing` list applies, less each note whose served `owningSeat` (the context view's
+// `schema`) is another declared seat. The DTO's `skillPointer`/`guidanceKey` describe only the
 // FIRST raw missing key, so the block reason surfaces them only when that first raw key is also the
 // first key left after the bucket filter.
 //
@@ -117,6 +118,7 @@ async function fetchGate(itemId) {
       role: d.item?.role,
       gateStatus: d.gateStatus,
       seats: d.seats,
+      schema: d.schema,
       guidanceKey: d.guidanceKey,
       skillPointer: d.skillPointer,
     };
@@ -224,7 +226,20 @@ async function main() {
         stopSeat !== null &&
         Array.isArray(gate.seats) && gate.seats.some((s) => s && s.name === stopSeat) &&
         (buckets[stopSeat] === undefined || Array.isArray(buckets[stopSeat]));
-      const missing = bucketMode ? (buckets[stopSeat] ?? []).map(missingKey).filter(Boolean) : normalizedMissing;
+      // Without buckets, a missing note whose served owner (owningSeat) is another declared seat is that seat's to
+      // write, never this one's (decision 0024: the server's owner decides, no key list by seat name).
+      const declaredNames = Array.isArray(gate.seats) ? gate.seats.map((s) => s && s.name).filter((n) => typeof n === 'string') : [];
+      const ownerOf = (key) => {
+        const n = Array.isArray(gate.schema) ? gate.schema.find((e) => e && e.key === key) : null;
+        return n && typeof n.owningSeat === 'string' ? n.owningSeat : null;
+      };
+      const othersNote = (key) => {
+        const owner = ownerOf(key);
+        return stopSeat !== null && owner !== null && owner !== stopSeat && owner !== 'orchestrator' && declaredNames.includes(owner);
+      };
+      const missing = bucketMode
+        ? (buckets[stopSeat] ?? []).map(missingKey).filter(Boolean)
+        : normalizedMissing.filter((key) => !othersNote(key));
 
       // A2: only a REJECT-mode block can ever contribute a violation-based blocker. `canAdvance`
       // alone is not the signal — it is also false whenever the gate's raw `missing` list is

@@ -189,7 +189,7 @@ function resolveFor(facts, seat, itemPhase) {
 }
 
 function hintText({ seat, itemId, phase, gate, required, source, enforce }) {
-  const point = gate === 'edit' ? 'your first file edit' : `your first ${phase} note write`;
+  const point = gate === 'edit' ? 'your first file edit or shell write' : `your first ${phase} note write`;
   let text =
     `${SEAT_SKILLS_PREFIX} you are the ${seat} seat on item ${itemId}. Invoke each of these skills with the Skill tool ` +
     `before ${point}, in this order: ${quoteList(required)}. ${bindingSourceText(source)} ${UNKNOWN_SKILL_TEXT}`;

@@ -428,6 +428,11 @@ async function build(input, io) {
     else throw stop(3, 'refused', { reason: 'no features source: no schema answer carried features and the well-known document is unavailable' });
   }
 
+  // The scope parent's schema (decision 0024): plan checks its review seat's dispatch before a run that ends in its
+  // feature review. A failed read leaves the member out; plan then checks nothing up front and Step 7b reports it.
+  let ancestorSchema;
+  if (ancestorId) ancestorSchema = projectSchema(await io.call('items_read', { select: 'schema', itemId: ancestorId }));
+
   // parents
   const parents = {};
   for (const c of candidates) {
@@ -510,6 +515,7 @@ async function build(input, io) {
     blocked,
     schemas
   };
+  if (ancestorSchema && ancestorSchema.status === 'ok') snapshot.ancestorSchema = ancestorSchema;
   if (scopes !== undefined) snapshot.scopes = scopes;
   if (Object.keys(carryIns).length > 0) snapshot.carryIns = carryIns;
   if (otherRuns.length > 0) snapshot.otherRuns = otherRuns;

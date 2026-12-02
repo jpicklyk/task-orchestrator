@@ -1349,6 +1349,21 @@ function featureClosure(ctx) {
   // Every parent with a review phase is reviewed, one child or many (record 0025): the server keeps it in review.
   const allTerminal = children.length >= 1 && children.every((c) => c && c.role === 'terminal')
   if (!schemaHasReview || !allTerminal) return true
+  // The parent's own schema names its reviewer seat's agent, model and effort (decision 0024). It is read and checked
+  // before the parent is started, so a parent is never moved into review that no reviewer can be dispatched for.
+  const parentSchema = ctx.call(`feature-${p}/schema`, { tool: 'items_read', args: { select: 'schema', itemId: parentId } })
+  if (parentSchema === PENDING) return false
+  const se = callError(parentSchema)
+  if (se) {
+    ctx.report(`feature-${p}/report-schema`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `read the schema of the feature ${p} (${se.code || 'failed'}), then retry the feature review` }))
+    return true
+  }
+  const parentData = dataOf(parentSchema)
+  const d = resolveDispatch(parentData, reviewSeatOf(parentData), 'review', { implicitOwner: true })
+  if (!d.model || !d.effort) {
+    ctx.report(`feature-${p}/report-dispatch`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `declare model and effort on the review seat of ${p}` }))
+    return true
+  }
   const role = cx.item && cx.item.role
   if (role === 'work') {
     const adv = ctx.call(`feature-${p}/start`, { tool: 'advance', ops: [{ op: 'transition', itemId: parentId, trigger: 'start' }] })
@@ -1359,15 +1374,6 @@ function featureClosure(ctx) {
       ctx.report(`feature-${p}/report-start`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `start the feature ${p} into review (${ae.code})` }))
       return true
     }
-  }
-  // The parent's own schema names its reviewer seat's agent, model and effort.
-  const parentSchema = ctx.call(`feature-${p}/schema`, { tool: 'items_read', args: { select: 'schema', itemId: parentId } })
-  if (parentSchema === PENDING) return false
-  const parentData = callError(parentSchema) ? {} : dataOf(parentSchema)
-  const d = resolveDispatch(parentData, reviewSeatOf(parentData), 'review', { implicitOwner: true })
-  if (!d.model || !d.effort) {
-    ctx.report(`feature-${p}/report-dispatch`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `declare model and effort on the review seat of ${p}` }))
-    return true
   }
   const review = ctx.dispatch(`feature-${p}/review`, {
     subagent_type: d.agent || 'task-orchestrator:reviewer',

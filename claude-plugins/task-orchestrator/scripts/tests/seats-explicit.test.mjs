@@ -22,6 +22,7 @@ import {
   NO_DECLARED_SEATS,
   INDEPENDENT_AUTHOR_OUTPUT,
   EXTRACTOR_CLASS,
+  featureReviewDispatchErrors,
 } from '../run-planner-lib.mjs'
 import { projectForClass } from '../lib/dispatch-overlay.mjs'
 
@@ -184,3 +185,28 @@ test('F1: seatDispatch is a required server feature; Method A without it is refu
   assert.equal(built.ok, false)
   assert.ok(built.errors.some((e) => e.includes('server lacks seatDispatch')), JSON.stringify(built.errors))
 })
+
+// ---- review follow-ups ----------------------------------------------------------------------------------------------
+
+test('D3: a fix-cycle seat takes its base seat per-seat override when it has none of its own', () => {
+  const schema = { seats: SCHEMA.seats, dispatchBySeat: { work: { checker: { effort: 'xhigh' } } } }
+  assert.equal(resolveDispatch(schema, 'checker-a1', 'work', {}).effort, 'xhigh')
+  const own = { ...schema, dispatchBySeat: { work: { checker: { effort: 'xhigh' }, 'checker-a1': { effort: 'max' } } } }
+  assert.equal(resolveDispatch(own, 'checker-a1', 'work', {}).effort, 'max')
+})
+
+test('R4: plan refuses when the scope parent has a review phase and its review seat resolves no model or effort', () => {
+  const parent = (seats) => ({ status: 'ok', type: 'feature', notes: [{ key: 'review-checklist', role: 'review', required: true }], seats })
+  const snap = snapshot()
+  snap.ancestorSchema = parent([{ name: 'reviewer', phase: 'review' }])
+  const built = buildPlanDoc(snap, { now: NOW })
+  assert.equal(built.ok, false)
+  assert.ok(built.errors.some((e) => e.includes('seat reviewer of feature') && e.includes('no model or effort')), JSON.stringify(built.errors))
+  // Twins: a declared model and effort plans; a parent without a review phase is not checked; no member is not checked.
+  const ok = snapshot()
+  ok.ancestorSchema = parent([{ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' }])
+  assert.equal(buildPlanDoc(ok, { now: NOW }).ok, true)
+  assert.deepEqual(featureReviewDispatchErrors({ ancestorSchema: { status: 'ok', notes: [], seats: [] } }), [])
+  assert.deepEqual(featureReviewDispatchErrors({}), [])
+})
+
