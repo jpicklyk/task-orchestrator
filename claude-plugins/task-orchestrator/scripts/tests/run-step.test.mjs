@@ -1391,6 +1391,20 @@ test('AC4: onFail stop reads the ruling: mechanical dispatches implementer-a1 on
   assert.equal(dispatches(reask, 'implementer-a1:aaaaaaaa').length, 1)
 })
 
+test('0025: under onFail stop a ruling that changes the class records the ruling words as the reason; one that keeps it keeps the judged reason', () => {
+  const onFailStop = (b) => { b.meta.review = { ...(b.meta.review || {}), onFail: 'stop' } }
+  const run = (text) => runToDone(fixCycleOpts({
+    mutatePlan: onFailStop, delegationMetadata: true,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed', reason: 'B1 changes an oracle' }, PASS_O2()],
+    waitText: (a) => (/\/aaaaaaaa\/ruling-0(\.r\d+)?\.json$/.test(norm(a.saveAs)) ? text : undefined),
+  }))
+  const failLine = (ex) => lastProvenanceBody(ex, 'aaaaaaaa').split(/\r?\n/).find((l) => l.startsWith('review-fail='))
+  const changed = run('mechanical implementer the fix is pinned')
+  assert.match(failLine(changed), / class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 .* reason=the%20fix%20is%20pinned$/)
+  const kept = run('ruling-needed')
+  assert.match(failLine(kept), / class=ruling-needed ruled-by=planner .* reason=B1%20changes%20an%20oracle$/)
+})
+
 test('AC5: a ruling-needed Fail with no planner stage reports a decision and waits [amended, stop]; amended runs the fix seat then a re-review, stop ends the item', () => {
   const noPlanner = (b) => b.args.items.forEach((it) => { it.stages = it.stages.filter((st) => st.seat !== 'planner') })
   const opts = (text) => ({

@@ -1146,6 +1146,7 @@ function reviewItem(ctx, item, reviewWave) {
     reviewedFixed = null
     // The ruling replaces the judged class when onFail is stop: mechanical [<work seat>], ruling-needed or stop.
     let cls = outcome.class
+    let reason = outcome.reason
     let fixBase = outcome.fixSeat || seats.entry
     if (onFail === 'stop') {
       ctx.report(`${s}/report-fail-${k}`, 'decision', reportText(ctx, 'decision', { needs: `rule the review fail class of ${s} (cycle A${off + k + 1}): mechanical [seat], ruling-needed or stop` }))
@@ -1155,6 +1156,12 @@ function reviewItem(ctx, item, reviewWave) {
         ctx.stop(s, 'review fail stopped by ruling')
         return true
       }
+      // A ruling that changes the judged class carries its own reason: the answer's words after the class word.
+      if (ruling.word !== cls) {
+        const words = String(ruling.text || '').trim().split(/\s+/).slice(1)
+        if (words.length > 0 && seats.work.some((w) => w.toLowerCase() === words[0].toLowerCase())) words.shift()
+        reason = words.join(' ') || `ruled ${ruling.word} by decision`
+      }
       cls = ruling.word
       const seatWord = String(ruling.text.split(/\s+/)[1] || '').toLowerCase()
       fixBase = seats.work.find((w) => w.toLowerCase() === seatWord) || seats.entry
@@ -1162,7 +1169,7 @@ function reviewItem(ctx, item, reviewWave) {
     const n = off + k + 1
     // Record 0025: the class, its reason and who rules the fix. A ruling-needed Fail is ruled by the item's planner
     // seat where it declares one, else by the orchestrator; a mechanical Fail needs no ruling beyond its class.
-    recordReviewFail(ctx, item, { cycle: n, cls, reason: outcome.reason, ruledBy: cls === 'ruling-needed' && seats.planner ? seats.planner : 'orchestrator' })
+    recordReviewFail(ctx, item, { cycle: n, cls, reason, ruledBy: cls === 'ruling-needed' && seats.planner ? seats.planner : 'orchestrator' })
     if (cls === 'mechanical') {
       if (!fixSeat(ctx, item, fixBase, n, 'review', outcome.blocking)) return it.status === 'stopped'
     } else {

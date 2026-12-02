@@ -4,7 +4,8 @@ Four habits keep the orchestrator's context lean, every seat's record intact and
 
 1. **Do not delegate verification.** Never dispatch a subagent to verify or double-check your own
    work: a redundant verifier adds cost and catches nothing the author could not. Verification is
-   the review phase (a separate reviewer seat) or, on a Direct-tier item, your own inline review.
+   the review phase where the item's schema has one (a separate reviewer seat), the parent's one
+   feature review, or, on a Direct-tier item, your own inline review.
    Independent test authoring under a trait that requires it is not verification: it is production
    work, and the separation between writing code and writing its tests is the point.
 2. **Batch writes (workflow mode).** In workflow mode, avoid three or more write calls in a single
