@@ -322,7 +322,7 @@ In code: none yet.
 
 One of Direct, Delegated or Parallel: how much machinery a piece of work gets.
 - Direct: done inline by the orchestrator.
-- Delegated: one implementer subagent, with review by a separate agent.
+- Delegated: one implementer subagent, with review by a separate agent when its schema has a review phase.
 - Parallel: worktree agents run as a wave.
 
 Distinct from: orchestrator placement, which says what hosts the orchestrator of a run, and from the session layers, which say who is acting.
