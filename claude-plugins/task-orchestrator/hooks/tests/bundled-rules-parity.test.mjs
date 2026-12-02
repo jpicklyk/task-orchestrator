@@ -78,10 +78,13 @@ for (const key of KEYS) {
   });
 }
 
-// The guard protects the hashes of rules that have shipped: it walks only commits reachable from
-// main (origin/main when present), and starts at the merge-base of HEAD and that ref, so a branch
-// that is behind main, or a release branch, is checked against history it actually contains. A key
-// that exists only on an unmerged branch may still be removed.
+// The guard protects the hashes of rules that have shipped: it walks main's first-parent history
+// (origin/main when present), the states main itself pointed at, and starts at the merge-base of
+// HEAD and that ref, so a branch that is behind main, or a release branch, is checked against
+// history it actually contains. A key that exists only on an unmerged branch may still be removed.
+// First-parent only: a feature branch merged with a merge commit brings its intermediate commits
+// into main's reachable history, and an unreleased hash a later commit on that branch replaced
+// (protocol.commit 94b00b79, replaced in 17faec787 before #859 merged) was never a state of main.
 function releasedBase() {
   for (const ref of ['origin/main', 'main']) {
     try {
@@ -94,8 +97,8 @@ function releasedBase() {
   assert.fail('neither origin/main nor main is available: check out with full history (fetch-depth 0)');
 }
 
-test('75f0e354 S17: manifest.json is append-only across released history (commits reachable from main) — every historical hash list is a prefix of the current one', () => {
-  const commits = execFileSync('git', ['log', '--format=%H', releasedBase(), '--', MANIFEST_REL], { cwd: REPO_ROOT, encoding: 'utf-8' })
+test('75f0e354 S17: manifest.json is append-only across released history (main first-parent history) — every historical hash list is a prefix of the current one', () => {
+  const commits = execFileSync('git', ['log', '--first-parent', '--format=%H', releasedBase(), '--', MANIFEST_REL], { cwd: REPO_ROOT, encoding: 'utf-8' })
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
