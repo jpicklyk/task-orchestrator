@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.lifecycle.internal.app
 
-import io.github.jpicklyk.mcptask.current.config.bindingListJson
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.PhaseNoteContext
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
@@ -216,12 +215,25 @@ fun buildResourcesJson(resources: List<ResourceRequirement>): JsonArray? {
 
 /**
  * Builds the `seats` JSON array for `items_read` `select=schema` and `select=context` item
- * mode: `[{name, phase, enters?, writes, after?, readsExclude?, transitions?, rules?, skills?}]`, in [seats]' order (merged order for a
+ * mode: `[{name, phase, enters?, writes, after?, readsExclude?, transitions?, rules?, skills?, agent?, model?, effort?}]`, in [seats]' order (merged order for a
  * trait-merged schema). `enters` is included only when `true`; `writes` is always present (the declared value, else true in the work phase: absent must never mean false, since an older server omits it); `after`/`readsExclude` only when
- * non-empty; `transitions`, `rules` and `skills` only when declared (an empty declared list is served as `[]`). Returns null — never an empty array — when [seats] is empty; callers omit the `seats`
+ * non-empty; `transitions`, `rules` and `skills` only when declared (an empty declared list is served as `[]`; `rules` and `skills` are always plain
+ * lists); `agent`, `model` and `effort` (the seat's own dispatch, decision 0024) only when declared. Returns null — never an empty array — when [seats] is empty; callers omit the `seats`
  * key entirely in that case (same omit-when-empty contract as [buildDispatchByRoleJson]).
  */
-fun buildSeatsJson(seats: List<SeatDefinition>): JsonArray? {
+fun buildSeatsJson(seats: List<SeatDefinition>): JsonArray? = seatsJson(seats, declared = true)
+
+/**
+ * The `defaultSeats` JSON array of a seat-less or schema-free item's `items_read` `select=schema` read (decision 0024):
+ * the server's default seats ([io.github.jpicklyk.mcptask.current.model.run.RunSeat.defaultSeatDefinitions]) in the
+ * [buildSeatsJson] entry shape, each with `declared: false`. They declare no `rules`, `skills` or dispatch.
+ */
+fun buildDefaultSeatsJson(seats: List<SeatDefinition>): JsonArray? = seatsJson(seats, declared = false)
+
+private fun seatsJson(
+    seats: List<SeatDefinition>,
+    declared: Boolean,
+): JsonArray? {
     if (seats.isEmpty()) return null
     return JsonArray(
         seats.map { seat ->
@@ -235,8 +247,12 @@ fun buildSeatsJson(seats: List<SeatDefinition>): JsonArray? {
                     put("readsExclude", JsonArray(seat.readsExclude.map { JsonPrimitive(it) }))
                 }
                 seat.transitions?.let { declared -> put("transitions", JsonArray(declared.map { JsonPrimitive(it) })) }
-                seat.rules?.let { declared -> put("rules", bindingListJson(declared, seat.rulesMode)) }
-                seat.skills?.let { declared -> put("skills", bindingListJson(declared, seat.skillsMode)) }
+                seat.rules?.let { list -> put("rules", JsonArray(list.map { JsonPrimitive(it) })) }
+                seat.skills?.let { list -> put("skills", JsonArray(list.map { JsonPrimitive(it) })) }
+                seat.agent?.let { put("agent", JsonPrimitive(it)) }
+                seat.model?.let { put("model", JsonPrimitive(it)) }
+                seat.effort?.let { put("effort", JsonPrimitive(it)) }
+                if (!declared) put("declared", JsonPrimitive(false))
             }
         }
     )

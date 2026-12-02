@@ -1,7 +1,6 @@
 package io.github.jpicklyk.mcptask.current.platform.rest.dto
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 
 /** DTO for actor attribution on a note or role-transition. */
 @Serializable
@@ -83,14 +82,13 @@ data class TraitDto(
 
 /**
  * An orchestrator binding as served by `config` `effective`. A null list is omitted (not declared); a declared empty
- * list is served as `[]`, so the defaults stay null and never `emptyList()`. Each list is a JSON array, or the object
- * `{"add": [..]}` when the resolved list is still additive: a root add with no server list, a root add over a server
- * add, or a server add with no root list.
+ * list is served as `[]`, so the defaults stay null and never `emptyList()`. Each list is the whole binding (decision
+ * 0024): a plain JSON array.
  */
 @Serializable
 data class OrchestratorBindingDto(
-    val rules: JsonElement? = null,
-    val skills: JsonElement? = null,
+    val rules: List<String>? = null,
+    val skills: List<String>? = null,
 )
 
 /**

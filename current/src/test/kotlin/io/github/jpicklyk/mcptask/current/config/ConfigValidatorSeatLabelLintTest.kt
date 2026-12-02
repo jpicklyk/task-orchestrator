@@ -4,6 +4,7 @@ import io.github.jpicklyk.mcptask.current.config.internal.wire.GlobalConfigFile
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
+import io.github.jpicklyk.mcptask.current.test.withoutSeatsExplicitAdvisories
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.nio.file.Files
@@ -119,7 +120,7 @@ class ConfigValidatorSeatLabelLintTest {
     ): List<ConfigViolation> {
         val p = parsed(text)
         assertEquals(emptyList(), validator.validate(p, ConfigScope.ROOT, server).errors, "fixture must validate without errors")
-        return validator.lint(p, server, emptySet())
+        return validator.lint(p, server, emptySet()).withoutSeatsExplicitAdvisories()
     }
 
     private fun List<ConfigViolation>.paths(sub: String): List<String> = filter { it.reason.contains(sub) }.map { it.path }
@@ -441,7 +442,7 @@ class ConfigValidatorSeatLabelLintTest {
             )
         val p = parsed(text)
         val result = validator.validate(p, ConfigScope.ROOT, null)
-        val findings = validator.lint(p, null, emptySet())
+        val findings = validator.lint(p, null, emptySet()).withoutSeatsExplicitAdvisories()
         val lintTexts = listOf("names seat", "independent_of seat", underAfter, overridesDispatch)
 
         assertTrue(result.isValid)

@@ -7,7 +7,6 @@ import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.note.OwningSeat
-import io.github.jpicklyk.mcptask.current.model.schema.BindingListMode
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 
 /**
@@ -148,7 +147,9 @@ class ConfigValidator(
      * Checks: a seat that owns no note of its phase (a note labelled `orchestrator` counts for a seat of that name in any phase); an unseated optional note on a seat-aware schema or trait; an optional note
      * (or a required trait note no schema here lists) whose seat no seat owns; an `independent_of` or seat `after` name no
      * seat declares; a trait `dispatch` seat override no seat declares for its phase; the same guidance on several notes; a per-root schema or trait that shadows a server one; a trait with no
-     * `applies_when`; a seat `rules` entry that is not served; a seat or note skill that names a served rule. The
+     * `applies_when`; a seat `rules` entry that is not served; a seat or note skill that names a served rule; a seat that
+     * declares no `skills`; a seat of a type here whose dispatch (its type's `default_traits` dispatch for its phase and
+     * seat, each unset or cleared field taking the seat entry's value) resolves without a model or an effort. The
      * required-unowned-note case is [validate]'s warning and is not repeated here. The result is
      * distinct and sorted by path, then reason. The caller passes a valid document (the paths use the positions of a
      * strict parse; the parser collapses a repeated seat rule or skill, so those two use raw positions).
@@ -169,7 +170,8 @@ class ConfigValidator(
         val traits = document.traits.filterKeys { rawTraits?.containsKey(it) == true }
 
         // Every schema of this document as the gates resolve it: the real trait merge, so a server-layer trait counts.
-        val resolver = TraitResolver(traitLayers(document, ConfigScope.ROOT, serverLayer))
+        val layers = traitLayers(document, ConfigScope.ROOT, serverLayer)
+        val resolver = TraitResolver(layers)
         val mergedAll = document.workItemSchemas.mapValues { (name, schema) -> resolver.mergeSchema(schema, emptyList(), name) }
 
         // Every seat visible to this document. A server trait's seats count only when this document does not declare a
@@ -227,14 +229,6 @@ class ConfigValidator(
             notes: List<NoteSchemaEntry>,
         ): Boolean = OwningSeat.keysOf(seat.name, notes, listOf(seat)).isNotEmpty()
 
-        fun rawBindingList(raw: Any?): List<*>? = raw as? List<*> ?: (raw as? Map<*, *>)?.get("add") as? List<*>
-
-        fun bindingListPath(
-            seatPath: Array<String>,
-            field: String,
-            mode: BindingListMode
-        ): Array<String> = if (mode == BindingListMode.ADD) arrayOf(*seatPath, field, "add") else arrayOf(*seatPath, field)
-
         fun seatChecks(
             seats: List<SeatDefinition>,
             rawSeats: List<*>?,
@@ -245,11 +239,19 @@ class ConfigValidator(
                 val rawSeat = rawSeats?.getOrNull(i) as? Map<*, *>
                 // The parser collapses a repeated rule or skill, so a kept entry's index in the parsed list is not its
                 // position in the document: point at its first occurrence in the raw list.
-                // The object form `{add: [..]}` keeps its entries under `add`, so the pointer gains that segment.
-                val rawRules = rawBindingList(rawSeat?.get("rules"))
-                val rawSkills = rawBindingList(rawSeat?.get("skills"))
-                val rulesPath = bindingListPath(seatPath, "rules", seat.rulesMode)
-                val skillsPath = bindingListPath(seatPath, "skills", seat.skillsMode)
+                val rawRules = rawSeat?.get("rules") as? List<*>
+                val rawSkills = rawSeat?.get("skills") as? List<*>
+                val rulesPath = arrayOf(*seatPath, "rules")
+                val skillsPath = arrayOf(*seatPath, "skills")
+                if (seat.skills == null) {
+                    out.add(
+                        ConfigViolation(
+                            pointer(*seatPath),
+                            "seat '${seat.name}' declares no skills, so it is bound to no skill (decision 0024); list the " +
+                                "skills it works under, or declare skills: [] to bind none"
+                        )
+                    )
+                }
                 seat.rules.orEmpty().forEachIndexed { parsedIndex, rule ->
                     val j = rawRules?.indexOf(rule)?.takeIf { it >= 0 } ?: parsedIndex
                     if (rule !in servedRuleKeys) {
@@ -362,6 +364,43 @@ class ConfigValidator(
             }
             seatChecks(schema.seats, rawSchema?.get("seats") as? List<*>, base)
             noteSkillChecks(schema.notes, rawSchema?.get("notes") as? List<*>, base)
+        }
+
+        // A seat whose dispatch resolves without a model or an effort (decision 0024), per type: its type's default_traits
+        // dispatch for the seat (seat override over phase profile), each field it leaves unset or clears taking the seat's.
+        schemas.forEach { (name, schema) ->
+            val merged = mergedAll.getValue(name)
+            if (merged.seats.isEmpty()) return@forEach
+            val traits = TraitResolver.order(emptyList(), schema.defaultTraits)
+            val resolved = resolver.dispatchBySeat(traits, merged.seats, withSeatEntries = true)
+            merged.seats.forEach { seat ->
+                val profile = resolved[seat.phase]?.get(seat.name)
+                val missing =
+                    listOfNotNull(
+                        "model".takeIf { profile?.model == null },
+                        "effort".takeIf { profile?.effort == null },
+                    )
+                if (missing.isEmpty()) return@forEach
+                val ownIndex = schema.seats.indexOfFirst { it.name == seat.name }
+                val own = ownIndex >= 0
+                val supplier = traits.takeUnless { own }?.firstOrNull { trait -> layers.traitSeats(trait).any { it.name == seat.name } }
+                val supplierIndex = supplier?.let { schema.defaultTraits.indexOf(it).toString() }
+                val path =
+                    when {
+                        own -> pointer("work_item_schemas", name, "seats", ownIndex.toString())
+                        supplierIndex != null -> pointer("work_item_schemas", name, "default_traits", supplierIndex)
+                        else -> pointer("work_item_schemas", name)
+                    }
+                val via = if (supplier != null) " (from trait '$supplier')" else ""
+                out.add(
+                    ConfigViolation(
+                        path,
+                        "seat '${seat.name}'$via (${seat.phase.name.lowercase()}) of type '$name' resolves its dispatch without " +
+                            "${missing.joinToString(" or ")}; declare it on the seat entry or in a trait's dispatch, or the run " +
+                            "planner refuses the seat (decision 0024)"
+                    )
+                )
+            }
         }
 
         // L1, L2, L7, L8, L9 over traits.

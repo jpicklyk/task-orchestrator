@@ -285,22 +285,8 @@ class SeatRulesConfigTest {
                 .getValue("rules")
                 .jsonObject
         assertFalse(rulesProp.containsKey("oneOf"), "rules is one schema, not a oneOf: $rulesProp")
-        assertEquals(
-            listOf("array", "object"),
-            rulesProp.getValue("type").jsonArray.map { it.jsonPrimitive.content },
-            "rules is a list or an { add } object: $rulesProp"
-        )
-        assertEquals(JsonPrimitive(false), rulesProp["additionalProperties"], "the add form is closed")
-        assertEquals(listOf("add"), rulesProp.getValue("required").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(setOf("add"), rulesProp.getValue("properties").jsonObject.keys)
-        val add =
-            rulesProp
-                .getValue("properties")
-                .jsonObject
-                .getValue("add")
-                .jsonObject
-        assertEquals("array", add.getValue("type").jsonPrimitive.content)
-        assertEquals(rulesProp.getValue("items"), add.getValue("items"), "add holds the same item rule")
+        assertEquals(JsonPrimitive("array"), rulesProp["type"], "rules is a plain list (the add form is removed, 0024): $rulesProp")
+        assertFalse(rulesProp.containsKey("properties"), "no { add } object form: $rulesProp")
         val items = rulesProp.getValue("items").jsonObject
         assertEquals("string", items.getValue("type").jsonPrimitive.content)
         assertEquals("^[a-z0-9][a-z0-9._-]{0,99}\$", items.getValue("pattern").jsonPrimitive.content)

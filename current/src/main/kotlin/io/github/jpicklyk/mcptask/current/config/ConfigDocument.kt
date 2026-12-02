@@ -9,7 +9,6 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
 import io.github.jpicklyk.mcptask.current.model.run.RunBudget
 import io.github.jpicklyk.mcptask.current.model.run.SeatDispatchOverride
-import io.github.jpicklyk.mcptask.current.model.schema.BindingListMode
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
@@ -103,21 +102,13 @@ data class ConfigDocument(
 
 /**
  * An `orchestrator:` block, at the config root or under a trait: the rule keys and skill names that bind the
- * orchestrator. A null list means "not set" (the plugin's defaults apply); an empty list means none. [rulesMode] and
- * [skillsMode] say whether a declared list is the whole list ([BindingListMode.REPLACE]) or the `{ add: [..] }` form
- * that extends the list of the layer below ([BindingListMode.ADD]); ADD never pairs with a null list.
+ * orchestrator. Each declared list is the whole list (decision 0024). A null list means "not set" (a root binding then
+ * inherits the server layer's list whole; with none the orchestrator is bound to nothing); an empty list means none.
  */
 data class OrchestratorBinding(
     val rules: List<String>? = null,
     val skills: List<String>? = null,
-    val rulesMode: BindingListMode = BindingListMode.REPLACE,
-    val skillsMode: BindingListMode = BindingListMode.REPLACE,
 ) {
-    init {
-        require(rulesMode == BindingListMode.REPLACE || rules != null) { "rulesMode ADD needs a rules list" }
-        require(skillsMode == BindingListMode.REPLACE || skills != null) { "skillsMode ADD needs a skills list" }
-    }
-
     /** True when the block declares nothing: no list set. An empty list is a declaration, an absent one is not. */
     val isEmpty: Boolean get() = rules == null && skills == null
 }

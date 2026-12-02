@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.config
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
+import io.github.jpicklyk.mcptask.current.test.withoutSeatsExplicitAdvisories
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -67,7 +68,7 @@ class ConfigValidatorLintTest {
     ): List<ConfigViolation> {
         val p = parsed(text)
         assertEquals(emptyList(), validator.validate(p, ConfigScope.ROOT, server).errors, "fixture must validate without errors")
-        return validator.lint(p, server, served)
+        return validator.lint(p, server, served).withoutSeatsExplicitAdvisories()
     }
 
     private fun List<ConfigViolation>.paths(re: Regex): List<String> = map { it.path }.filter { re.matches(it) }
