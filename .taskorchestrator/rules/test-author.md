@@ -73,7 +73,7 @@ author to read narrowly (no reading tool has a declarations-only mode).
 ## 5. Red-proofs and who runs gradle
 
 A test-author seat runs no red-proof: mutation budgets and revert runs are not part of this
-project's process. A bug fix is test-driven by its implementer (rule `red-first`); a bug-fix item
+project's process. A bug fix is test-driven by its implementer (test first, per its implementation standards); a bug-fix item
 carries no test-author seat by default.
 
 1. **Who runs gradle.** The whole suite belongs to the orchestrator, once per wave. A seat

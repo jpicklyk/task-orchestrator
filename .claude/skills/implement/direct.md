@@ -47,8 +47,8 @@ refusal: front door "Planning rules".
 Implement directly: edit the files, then run front door "Verification command" on the branch's
 checkout.
 
-**A bug-fix** runs test-first-then-fix per rule `red-first`, recording its `Red-first:` line in
-`implementation-notes`.
+**A bug-fix** runs test-first-then-fix (test first, per `task-orchestrator:implementation-standards`), recording its `Red-first:` line in
+`implementation-notes` in the form its guidance gives.
 
 ---
 

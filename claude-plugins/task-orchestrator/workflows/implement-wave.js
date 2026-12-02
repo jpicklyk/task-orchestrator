@@ -1865,6 +1865,15 @@ function promptReturn(stage, item, plan) {
     lines.push(
       'sweep: [] only when this item changes no enumerated surface and no script; otherwise one entry per grep, 0 hits included.'
     )
+    const noTurnShapes = plan && plan.project && Array.isArray(plan.project.redProofShapesWithoutOrchestrator)
+      ? plan.project.redProofShapesWithoutOrchestrator.filter((s) => typeof s === 'string' && s.trim() !== '').map((s) => s.trim())
+      : []
+    if (noTurnShapes.length > 0) {
+      lines.push(
+        `redProofShape: write one of ${noTurnShapes.join(', ')}, alone or followed by ': <reason>'; ` +
+          'any other value asks the orchestrator for a red-proof turn.'
+      )
+    }
     if (item && item.stages.some((s) => s.output === 'test-author-v1')) {
       lines.push('Test-author stage: present')
     } else if (item && noTestOwner(item)) {

@@ -62,7 +62,7 @@ Who runs gradle, and when: rule `test-author` section 5 point 1; the table keeps
 | Own test classes, red then green (`-TestFiles`) | while writing them | test author |
 | Changed packages' test classes (`-TestFiles`), at most once (a bug fix adds its red-first runs) | before committing | implementer |
 | Orchestrator `verify` entries (front door "Verification command") | once, after the last writer commits, before the reviewer | orchestrator |
-| Bug-fix regression test, red then green (rule `red-first`) | before the fix, then after it | implementer |
+| Bug-fix regression test, red then green (test first, per `task-orchestrator:implementation-standards`) | before the fix, then after it | implementer |
 | Reviewer | reads the recorded `Verified:` line; runs nothing | - |
 
 Use `items_read` `schema` (`itemId`) with `fields: ["guidance"]` for the work-phase notes. Follow
@@ -87,7 +87,7 @@ Agent(
   <Item carrying needs-test-author:> Do NOT create or modify any file under src/test/**; if your
   change surfaces a needed test update, report it in your return; never edit the test yourself.
   <Any other item:> You own the test files your planner names, new or existing: write, run and
-  commit them with the change (rule test-file-ownership; on a bug fix, rule red-first).
+  commit them with the change (rule test-file-ownership; on a bug fix, test first).
 
   Before committing, run exactly: <the pasted verify command(s)>
   Read the final EXIT=<n> line. EXIT=0: commit. Otherwise fix your files and re-run, at most

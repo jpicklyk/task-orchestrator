@@ -8,7 +8,7 @@ Who owns an item's test files follows the `needs-test-author` trait (decision 00
 - **Any other item:** the implementer owns the test files its planner names, new or existing, and
   writes, runs and commits them with the change; the item's review reads them as part of the
   change, or the feature review for a story without one (decision 0025). A
-  bug fix's regression test follows rule `red-first`.
+  bug fix's regression test is written first, before the fix.
 
 The orchestrator's contract-change sweep owns construction repairs on every item.
 
