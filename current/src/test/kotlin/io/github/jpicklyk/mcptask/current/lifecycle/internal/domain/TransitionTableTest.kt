@@ -1,6 +1,7 @@
 package io.github.jpicklyk.mcptask.current.lifecycle.internal.domain
 
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable.Cell
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable.InvalidReason
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable.Resolution
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -84,15 +85,36 @@ class TransitionTableTest {
         role: Role,
         t: Trigger.User,
         hasReview: Boolean
-    ): Role? = if (role == WORK && t == start) (if (hasReview) REVIEW else TERMINAL) else userRows.getValue(role).getValue(t)
+    ): Role? =
+        when {
+            role == WORK && t == start -> if (hasReview) REVIEW else TERMINAL
+            reviewHeld(role, t, hasReview) -> null
+            else -> userRows.getValue(role).getValue(t)
+        }
 
-    /** Cascade table (AUTO only). Value = target role; absent = NotApplicable. */
+    /** Record 0025: with a review phase, `complete` from QUEUE or WORK is invalid (terminal only from review). */
+    private fun reviewHeld(
+        role: Role,
+        t: Trigger.User,
+        hasReview: Boolean
+    ): Boolean = hasReview && t == complete && role in setOf(QUEUE, WORK)
+
+    /**
+     * Cascade table (AUTO only). Value = target role; absent = NotApplicable. Record 0025: with a review phase the complete
+     * cascade lands a QUEUE, WORK or BLOCKED parent in REVIEW.
+     */
     private fun cascadeTarget(
         role: Role,
-        t: Trigger.Cascade
+        t: Trigger.Cascade,
+        hasReview: Boolean = false
     ): Role? =
         when (t) {
-            is Trigger.Cascade.Complete -> if (role == TERMINAL) null else TERMINAL
+            is Trigger.Cascade.Complete ->
+                when {
+                    role == TERMINAL -> null
+                    hasReview && role != REVIEW -> REVIEW
+                    else -> TERMINAL
+                }
             Trigger.Cascade.Start -> if (role == QUEUE) WORK else null
             Trigger.Cascade.Reopen -> if (role == TERMINAL) WORK else null
         }
@@ -130,7 +152,9 @@ class TransitionTableTest {
                                         role == BLOCKED && trigger == resume -> Resolution.To(WORK)
                                         else -> {
                                             val target = userTarget(role, trigger, hasReview)
-                                            if (target == null) {
+                                            if (target == null && reviewHeld(role, trigger, hasReview)) {
+                                                Resolution.Invalid(expectedAllowed(role, hasReview, WORK), InvalidReason.REVIEW_HOLD)
+                                            } else if (target == null) {
                                                 Resolution.Invalid(expectedAllowed(role, hasReview, WORK))
                                             } else {
                                                 Resolution.To(target)
@@ -138,7 +162,7 @@ class TransitionTableTest {
                                         }
                                     }
                                 is Trigger.Cascade -> {
-                                    val target = if (lifecycle == LifecycleMode.AUTO) cascadeTarget(role, trigger) else null
+                                    val target = if (lifecycle == LifecycleMode.AUTO) cascadeTarget(role, trigger, hasReview) else null
                                     if (target == null) Resolution.NotApplicable else Resolution.To(target)
                                 }
                                 is Trigger.Structural -> error("not in matrix")
@@ -209,9 +233,14 @@ class TransitionTableTest {
             listOf(start, complete, block, hold, cancel),
             TransitionTable.allowedUserTriggers(QUEUE, SchemaFacts(false, LifecycleMode.AUTO), null)
         )
+        // Record 0025: with a review phase, `complete` is not allowed from work.
+        assertEquals(
+            listOf(start, block, hold, cancel),
+            TransitionTable.allowedUserTriggers(WORK, SchemaFacts(true, LifecycleMode.AUTO), null)
+        )
         assertEquals(
             listOf(start, complete, block, hold, cancel),
-            TransitionTable.allowedUserTriggers(WORK, SchemaFacts(true, LifecycleMode.AUTO), null)
+            TransitionTable.allowedUserTriggers(WORK, SchemaFacts(false, LifecycleMode.AUTO), null)
         )
         assertEquals(
             listOf(start, complete, block, hold, cancel),

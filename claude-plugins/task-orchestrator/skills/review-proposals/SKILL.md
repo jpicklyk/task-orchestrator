@@ -60,7 +60,7 @@ Classify each candidate by role and notes:
 
 - **Pending**: role `queue`, no `adoption-decision` note yet. The main triage set.
 - **Deferred**: role `queue`, with an `adoption-decision` note whose body starts with "deferred". List separately; do not re-offer unless the user asks to revisit deferred proposals or the stated revisit condition plausibly holds now.
-- **Stalled**: role `work` (accepted and advanced by `start` but never reached `review` or terminal: an interrupted adoption). Flag as **stalled adoption**; offer to resume (fill remaining notes and `complete`) or cancel.
+- **Stalled**: role `work` (accepted and advanced by `start` but never reached `review` or terminal: an interrupted adoption). Flag as **stalled adoption**; offer to resume (fill remaining notes and `start` it into review; `complete` from work is refused for this type) or cancel.
 - **Awaiting verification**: role `review` (accepted and applied; `outcome-verification` unfilled). List separately as `` `<short-id>` - awaiting verification (accepted <date from its adoption-decision note>) ``. No decision is offered: `/session-retrospective` Step 8a fills `outcome-verification` once at least 2 later retrospectives exist.
 - **Terminal**: skip.
 

@@ -194,15 +194,17 @@ const val REVIEW_PENDING_REASON: String = "review-pending"
  * A single cascade transition evaluated as a side effect of the primary advance, inside the same
  * unit of work.
  *
- * Covers terminal cascades (child completion auto-completing a parent), start cascades (first
+ * Covers terminal cascades (child completion auto-completing a parent, or moving a parent whose schema has a review
+ * phase into REVIEW: the review hold, reported as an applied event with [targetRole] REVIEW), start cascades (first
  * child starting auto-advancing a queued parent), and reopen cascades. The structured form lets the
  * tool and route layers build their own JSON/DTO shapes.
  *
  * @property gateBlocked true when a cascade was suppressed by a gate; in that case [applied] is false. Either the
  *   parent had unfilled required notes (or a blocking independence finding), in which case [gateMissingNotes] lists
  *   them, or the review-pending gate held it, in which case [gateMissingNotes] is empty and [gateReason] names the
- *   gate. Raised by TERMINAL cascades (all required notes, all phases, except a cancel-origin chain) and by START
- *   cascades (the parent's CURRENT-phase required notes only). REOPEN cascades never raise it.
+ *   gate. Raised by TERMINAL cascades (all required notes, all phases, except a cancel-origin chain; a cascade into
+ *   REVIEW checks the parent's current phase and work only) and by START cascades (the parent's CURRENT-phase required
+ *   notes only). REOPEN cascades never raise it.
  * @property gateReason why a [gateBlocked] cascade was suppressed when it is not a missing-note block; today only
  *   [REVIEW_PENDING_REASON] (a TERMINAL cascade never moves a REVIEW parent). Null otherwise.
  * @property gateMissingNotes structured required notes missing on the parent (only when [gateBlocked] and the block

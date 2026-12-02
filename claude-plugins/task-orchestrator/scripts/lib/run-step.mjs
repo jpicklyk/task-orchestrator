@@ -1333,7 +1333,8 @@ function featureClosure(ctx) {
   const cx = dataOf(context)
   const children = dataOf(kids).items || []
   const schemaHasReview = (cx.schema || []).some((n) => n && n.role === 'review')
-  const allTerminal = children.length >= 2 && children.every((c) => c && c.role === 'terminal')
+  // Every parent with a review phase is reviewed, one child or many (record 0025): the server holds it in review.
+  const allTerminal = children.length >= 1 && children.every((c) => c && c.role === 'terminal')
   if (!schemaHasReview || !allTerminal) return true
   const role = cx.item && cx.item.role
   if (role === 'work') {

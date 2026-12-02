@@ -20,6 +20,10 @@ import io.github.jpicklyk.mcptask.current.model.schema.SchemaFacts
  * A null role is a lifecycle-free (NONE) item: every user trigger is invalid with
  * [InvalidReason.LIFECYCLE_FREE] and no trigger in the table resolves, and every cascade is not
  * applicable whatever the lifecycle.
+ *
+ * The review hold (decision 0025): an item whose schema has a review phase reaches TERMINAL only from REVIEW
+ * (or by `cancel`). `complete` from QUEUE or WORK is invalid for it ([InvalidReason.REVIEW_HOLD]), and the
+ * complete cascade moves such a parent from QUEUE, WORK or BLOCKED into REVIEW instead of TERMINAL.
  */
 object TransitionTable {
     /** A static cell, independent of the item's saved previous role. */
@@ -60,10 +64,16 @@ object TransitionTable {
         NOT_IN_TABLE,
 
         /** The item is lifecycle-free (null role): no user trigger applies. */
-        LIFECYCLE_FREE
+        LIFECYCLE_FREE,
+
+        /** `complete` from QUEUE or WORK on an item whose schema has a review phase: it reaches TERMINAL only from REVIEW. */
+        REVIEW_HOLD
     }
 
-    /** Table targets. [AfterWork] is REVIEW when the schema has a review phase, else TERMINAL. */
+    /**
+     * Table targets. [AfterWork] is REVIEW when the schema has a review phase, else TERMINAL. [TerminalUnlessReview] is
+     * TERMINAL when the schema has no review phase, else invalid (the review hold).
+     */
     private sealed interface Target {
         data class Fixed(
             val role: Role
@@ -72,6 +82,8 @@ object TransitionTable {
         data object Previous : Target
 
         data object AfterWork : Target
+
+        data object TerminalUnlessReview : Target
     }
 
     private fun to(role: Role): Target = Target.Fixed(role)
@@ -82,7 +94,7 @@ object TransitionTable {
             QUEUE to
                 mapOf(
                     User.START to to(WORK),
-                    User.COMPLETE to to(TERMINAL),
+                    User.COMPLETE to Target.TerminalUnlessReview,
                     User.BLOCK to to(BLOCKED),
                     User.HOLD to to(BLOCKED),
                     User.CANCEL to to(TERMINAL)
@@ -90,7 +102,7 @@ object TransitionTable {
             WORK to
                 mapOf(
                     User.START to Target.AfterWork,
-                    User.COMPLETE to to(TERMINAL),
+                    User.COMPLETE to Target.TerminalUnlessReview,
                     User.BLOCK to to(BLOCKED),
                     User.HOLD to to(BLOCKED),
                     User.CANCEL to to(TERMINAL)
@@ -116,18 +128,22 @@ object TransitionTable {
 
     private enum class CascadeKind { COMPLETE, START, REOPEN }
 
-    /** Cascade triggers. Apply only under [LifecycleMode.AUTO]. */
-    private val CASCADE: Map<CascadeKind, Map<Role, Role>> =
+    /**
+     * Cascade triggers. Apply only under [LifecycleMode.AUTO]. A complete cascade from QUEUE, WORK or BLOCKED lands in
+     * [Target.AfterWork] (REVIEW under a review phase: the review hold); from REVIEW it names TERMINAL, which the
+     * review-pending gate refuses.
+     */
+    private val CASCADE: Map<CascadeKind, Map<Role, Target>> =
         mapOf(
             CascadeKind.COMPLETE to
                 mapOf(
-                    QUEUE to TERMINAL,
-                    WORK to TERMINAL,
-                    REVIEW to TERMINAL,
-                    BLOCKED to TERMINAL
+                    QUEUE to Target.AfterWork,
+                    WORK to Target.AfterWork,
+                    REVIEW to to(TERMINAL),
+                    BLOCKED to Target.AfterWork
                 ),
-            CascadeKind.START to mapOf(QUEUE to WORK),
-            CascadeKind.REOPEN to mapOf(TERMINAL to WORK)
+            CascadeKind.START to mapOf(QUEUE to to(WORK)),
+            CascadeKind.REOPEN to mapOf(TERMINAL to to(WORK))
         )
 
     /** Roles that `resume` may return to. */
@@ -154,25 +170,44 @@ object TransitionTable {
             is User -> {
                 when (val target = role?.let { USER.getValue(it)[trigger] }) {
                     null -> Cell.Invalid
-                    is Target.Fixed -> Cell.To(target.role)
                     Target.Previous -> Cell.ToPrevious
-                    Target.AfterWork -> Cell.To(if (facts.hasReviewPhase) REVIEW else TERMINAL)
+                    else -> fixedRole(target, facts)?.let { Cell.To(it) } ?: Cell.Invalid
                 }
             }
             is Cascade -> {
                 if (role == null || facts.lifecycle != LifecycleMode.AUTO) {
                     Cell.NotApplicable
                 } else {
-                    CASCADE.getValue(kindOf(trigger))[role]?.let { Cell.To(it) } ?: Cell.NotApplicable
+                    CASCADE.getValue(kindOf(trigger))[role]?.let { fixedRole(it, facts) }?.let { Cell.To(it) } ?: Cell.NotApplicable
                 }
             }
             is Trigger.Structural -> throw IllegalArgumentException("Structural trigger ${trigger.wire} is not in the transition table")
         }
 
+    /** The role a non-[Target.Previous] target names under [facts]; null when the review hold makes it invalid. */
+    private fun fixedRole(
+        target: Target,
+        facts: SchemaFacts
+    ): Role? =
+        when (target) {
+            is Target.Fixed -> target.role
+            Target.AfterWork -> if (facts.hasReviewPhase) REVIEW else TERMINAL
+            Target.TerminalUnlessReview -> if (facts.hasReviewPhase) null else TERMINAL
+            Target.Previous -> error("Target.Previous resolves against the saved previous role")
+        }
+
+    /** Whether [trigger] from [role] is refused by the review hold: `complete` from QUEUE or WORK under a review phase. */
+    private fun reviewHeld(
+        role: Role,
+        trigger: Trigger,
+        facts: SchemaFacts
+    ): Boolean = trigger == User.COMPLETE && facts.hasReviewPhase && USER.getValue(role)[trigger] == Target.TerminalUnlessReview
+
     /**
      * The cell resolved for an item whose saved previous role is [previousRole]. `resume` from
      * BLOCKED resolves to [previousRole] when it is QUEUE, WORK or REVIEW, else it is invalid. For a
-     * null (lifecycle-free) [role], every user trigger is `Invalid([], LIFECYCLE_FREE)`.
+     * null (lifecycle-free) [role], every user trigger is `Invalid([], LIFECYCLE_FREE)`; a `complete` the review
+     * hold refuses is `Invalid(allowed, REVIEW_HOLD)`.
      *
      * @throws IllegalArgumentException for a [Trigger.Structural] trigger.
      */
@@ -191,10 +226,11 @@ object TransitionTable {
                     Resolution.Invalid(allowedUserTriggers(role, facts, previousRole))
                 }
             Cell.Invalid ->
-                if (role == null) {
-                    Resolution.Invalid(emptyList(), InvalidReason.LIFECYCLE_FREE)
-                } else {
-                    Resolution.Invalid(allowedUserTriggers(role, facts, previousRole))
+                when {
+                    role == null -> Resolution.Invalid(emptyList(), InvalidReason.LIFECYCLE_FREE)
+                    reviewHeld(role, trigger, facts) ->
+                        Resolution.Invalid(allowedUserTriggers(role, facts, previousRole), InvalidReason.REVIEW_HOLD)
+                    else -> Resolution.Invalid(allowedUserTriggers(role, facts, previousRole))
                 }
             Cell.NotApplicable -> Resolution.NotApplicable
         }

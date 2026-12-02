@@ -467,6 +467,16 @@ work_item_schemas:
         required: false
 """
 
+    /** No review phase: the parent's only note is a required work note nothing fills. */
+    private const val GATED_WORK_PARENT_YAML = """
+work_item_schemas:
+  default:
+    notes:
+      - key: work-notes
+        role: work
+        required: true
+"""
+
     private const val MANUAL_PARENT_YAML = """
 work_item_schemas:
   default:
@@ -505,16 +515,18 @@ work_item_schemas:
     }
 
     /**
-     * A parent in [parentRole] over one work child, with [yaml] pushed as the root's config. The seeder stamps no item type, so only
-     * the `default` schema applies, to the parent and the child alike.
+     * A parent in [parentRole] over one child in [childRole], with [yaml] pushed as the root's config. The seeder stamps no item type,
+     * so only the `default` schema applies, to the parent and the child alike. A child whose schema has a review phase completes only
+     * from review (record 0025), so a scenario that completes it seeds it there.
      */
     private fun seedConfiguredParent(
         yaml: String,
-        parentRole: Role
+        parentRole: Role,
+        childRole: Role = Role.WORK
     ): suspend ParitySeeder.() -> Unit =
         {
             item(rp, "Configured parent", role = parentRole)
-            item(rc1, "Work child", parent = rp, role = Role.WORK)
+            item(rc1, "Work child", parent = rp, role = childRole)
             config(rp, yaml)
         }
 
@@ -566,7 +578,7 @@ work_item_schemas:
             reviewCascade(
                 "advance transition 7cb8a3df S2 a REVIEW parent with no required note outstanding is suppressed the same way",
                 ops(completeOp(rc1)),
-                seedConfiguredParent(NOTED_PARENT_YAML, Role.REVIEW),
+                seedConfiguredParent(NOTED_PARENT_YAML, Role.REVIEW, childRole = Role.REVIEW),
                 contains = reviewPendingEntry,
                 absent = listOf("\"applied\":true", "\"missing\"")
             ),
@@ -641,7 +653,7 @@ work_item_schemas:
             reviewCascade(
                 "advance transition 7cb8a3df S12 a manual REVIEW parent produces no cascade entry",
                 ops(completeOp(rc1)),
-                seedConfiguredParent(MANUAL_PARENT_YAML, Role.REVIEW),
+                seedConfiguredParent(MANUAL_PARENT_YAML, Role.REVIEW, childRole = Role.REVIEW),
                 contains = listOf("\"itemId\":\"$rc1\"", "\"newRole\":\"terminal\""),
                 absent = listOf("\"cascades\"", "review-pending", "\"applied\"")
             ),
@@ -661,11 +673,26 @@ work_item_schemas:
                         ),
                 absent = listOf("\"applied\":true", "\"missing\"")
             ),
-            // S15 (author addition, D4): the cancel-origin note-gate skip is unchanged for a parent that is not in review.
+            // S15 (author addition, D4): the cancel-origin note-gate skip is unchanged for a parent that is not in review. The
+            // parent's schema has a review phase, so the cascade holds it in review (record 0025) rather than closing it.
             reviewCascade(
                 "advance transition 7cb8a3df S15 a child cancel under a WORK parent with unfilled notes still cascades",
                 ops(transitionOf(rc1, "cancel")),
                 seedConfiguredParent(GATED_PARENT_YAML, Role.WORK),
+                contains =
+                    listOf(
+                        "\"itemId\":\"$rp\"",
+                        "\"previousRole\":\"work\"",
+                        "\"targetRole\":\"review\"",
+                        "\"applied\":true"
+                    ),
+                absent = listOf("\"blocked\"", "\"reason\"", "\"missing\"", "review-pending")
+            ),
+            // S15 variant (record 0025): without a review phase the cancel-origin cascade still closes the parent, notes unfilled.
+            reviewCascade(
+                "advance transition 7cb8a3df S15 variant a child cancel under a WORK parent with no review phase cascades to terminal",
+                ops(transitionOf(rc1, "cancel")),
+                seedConfiguredParent(GATED_WORK_PARENT_YAML, Role.WORK),
                 contains =
                     listOf(
                         "\"itemId\":\"$rp\"",

@@ -521,14 +521,14 @@ the answer is `{schemaFree: true, orchestrator?}` (root binding, plus the item's
 Giving both `type` and `itemId`, or `rootId` with `itemId`, is `invalid_request`.
 
 **Server feature advertisement.** `features` lists the optional-response capabilities this server can serve
-(`seats`, `dispatchBySeat`, `independent_of`, `rules`, `seatSkills`, `seatWrites`, `orchestratorNotes`, `resumeGate`, `answerProvenance`, `decisionTools`, `waitingOn`, `decisionAuthority`, `profileSets`, `rank`, `createTreeExistingDeps`, `declaredTypes`, `orchestratorBinding`, `bindingListAdd`), unconditionally, whatever the resolved config
+(`seats`, `dispatchBySeat`, `independent_of`, `rules`, `seatSkills`, `seatWrites`, `orchestratorNotes`, `resumeGate`, `reviewPhaseHold`, `answerProvenance`, `decisionTools`, `waitingOn`, `decisionAuthority`, `profileSets`, `rank`, `createTreeExistingDeps`, `declaredTypes`, `orchestratorBinding`, `bindingListAdd`), unconditionally, whatever the resolved config
 declares, so a client can tell an old server from a config that declares no seats. `features` also appears
 on REST `GET /api/v1/info` and the `.well-known` service descriptor. `rules` advertises
 per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSkills` advertises a seat's `skills` list in
 the served `seats` and the `callerSeat` member of `context` and `transition`. `seatWrites` advertises the `writes` member
 every served seat carries (always present: the declared value, else true in the work phase; never enforced).
 `orchestratorNotes` advertises that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry
-carries `owningSeat`. `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `bindingListAdd` advertises that a seat's `rules` or `skills`, or an orchestrator list, may be served as the object `{add: [..]}` instead of an array.
+carries `owningSeat`. `reviewPhaseHold` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `bindingListAdd` advertises that a seat's `rules` or `skills`, or an orchestrator list, may be served as the object `{add: [..]}` instead of an array.
 
 **`search`.** Ranked full-text hits through the shared search service. `kinds` picks the content: `item`
 (title, summary, description), `note` (bodies) and/or `document` (title and body of plan, rule and page
@@ -623,7 +623,7 @@ omitted from `blockers` while its item stays listed.
   "item": { "id": "550e8400", "type": "feature-task", "title": "JWT Handler", "role": "work", "priority": "high", "depth": 2, "version": 4 },
   "schema": [ { "key": "task-scope", "role": "queue", "required": true, "exists": true, "filled": true, "seat": "planner" } ],
   "gateStatus": { "canAdvance": false, "phase": "work", "missing": ["implementation-notes"], "missingBySeat": { "implementer": ["implementation-notes"] }, "blockedBy": "note" },
-  "transitions": { "block": "blocked", "cancel": "terminal", "complete": "terminal", "hold": "blocked", "start": "review" },
+  "transitions": { "block": "blocked", "cancel": "terminal", "hold": "blocked", "start": "review" },
   "guidanceKey": "implementation-notes",
   "skillPointer": "spec-quality",
   "dispatch": { "agent": "task-orchestrator:implementer" }
@@ -1298,6 +1298,13 @@ names two or more and `skillMode` is `method-on-diff` when the note applies the 
 phase just entered. `violations` is `[{key, seat?, constraint, conflictingSeat?, waived?}]`, present only when the list is
 non-empty. Empty and null members are omitted.
 
+**Review phase.** An item whose resolved schema has a review phase reaches `terminal` only from `review`, or by `cancel`
+from any role. `complete` from `queue` or `work` fails `invalid_transition` (`allowed` lists `start`, and the message says
+to `start` the item into review, from `queue` through `work`), so the status graph and `context` `transitions` omit it
+there. The terminal cascade moves such a parent into `review` instead of `terminal` (see Cascades). The refusal holds for
+every lifecycle with roles (`auto`, `manual`, `permanent`); the cascade applies to `auto` parents only. The
+`reviewPhaseHold` feature advertises it.
+
 **Block and hold.** `block` and `hold` take an optional `reason` (`awaiting_decision`, `dependency`, `resource` or
 `manual`, default `manual`). `decisionId` is allowed only with `awaiting_decision`, where it names an open decision on that
 item, and is then required. Under a restricted scope a decision is as visible as its root: one outside the scope answers like an unused id (`names no decision`), so under a tag scope a decision whose root lacks a listed tag is hidden even for the caller's own item (the same rule as `raise` and `answer`). The reason and the decision id are stored with the blocked role and cleared by every way out of
@@ -1363,8 +1370,10 @@ caused it (see Suppressed below), and a cascade applies only when the parent's s
   in `queue` moves to `work`. It does not climb further.
 - **terminal.** A transition that lands an item in `terminal` (`complete`, `cancel`, or `start` out of `review`)
   evaluates its immediate parent: the parent moves to `terminal` only when it has at least one child and every child
-  is `terminal`. An applied terminal cascade evaluates its own parent in turn, so the chain climbs while each ancestor
-  qualifies. A parent in `review` is never moved by this cascade: it leaves `review` only by an explicit advance (see
+  is `terminal`. A parent whose schema has a review phase moves to `review` instead, from `queue` or `work`, whatever
+  the origin (a `cancel` included), and the entry reports `targetRole: review`, `applied: true`. An applied terminal
+  cascade evaluates its own parent in turn, so the chain climbs while each ancestor qualifies; one that lands in
+  `review` stops the chain there. A parent in `review` is never moved by this cascade: it leaves `review` only by an explicit advance (see
   `blocked: gate` below). A reparent away from a parent, and a delete under it, re-evaluate that old parent the same way
   ([`items_write`](#items_write)).
 - **reopen.** `reopen` of a terminal item evaluates its immediate parent: a `terminal` parent moves back to `work`.
@@ -1376,7 +1385,7 @@ caused it (see Suppressed below), and a cascade applies only when the parent's s
   checked before every other gate; the parent keeps its role and claim and the chain stops there; `items_write`
   reports `reason: not_claim_holder`), `blocked: seat` (the parent is a member of a run that is not closed (open or paused) whose pinned schema declares
   `seats` and the write's caller could not send the equivalent trigger to it directly: `start` for a start cascade,
-  `complete` for a terminal cascade, `reopen` for a reopen cascade; this holds for a `start`, `complete`, `cancel` or
+  `complete` for a terminal cascade (`start` for one into `review`), `reopen` for a reopen cascade; this holds for a `start`, `complete`, `cancel` or
   `reopen` and for the reparent and delete cascades of `items_write`. The check runs in the order ownership, then
   seat, then the other gates. The run token and a human credential pass. A member-seat token passes only for
   the one item it is bound to, so a seat child cascades into a member parent only when its token is bound to that
@@ -1384,7 +1393,8 @@ caused it (see Suppressed below), and a cascade applies only when the parent's s
   its role and claim and the chain stops there; the wire shows `blocked: seat` and no seat, run or holder, and
   `items_write` reports `reason: seat_forbidden`. To recover, the run token or a human credential advances the
   parent directly), `blocked: gate` (the parent lacks required notes; a terminal cascade checks every phase's notes
-  unless it descends from a `cancel`, a start cascade checks the parent's current phase only, a reopen cascade
+  unless it descends from a `cancel` (one into `review` checks only the parent's current phase and `work`, as a `start`
+  into review would), a start cascade checks the parent's current phase only, a reopen cascade
   never checks notes; a terminal cascade into a parent in `review` is always suppressed, whatever its origin, with
   `reason: review-pending` and no `missing`, and the chain stops there), `blocked: dependency` (the parent has an unmet blocker; `blockers`), `blocked: resource`
   (a start or reopen cascade into `work` whose exclusive lease is held elsewhere; `contended`), or `blocked: role`

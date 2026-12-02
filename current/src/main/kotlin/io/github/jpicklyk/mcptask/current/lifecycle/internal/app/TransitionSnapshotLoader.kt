@@ -149,7 +149,7 @@ class TransitionSnapshotLoader(
         var independence: IndependenceFacts? = null
         var notes: List<Note>? = null
         // No table target means the policy stops at TABLE: the note facts are never read, so skip them.
-        if (schema != null && target != null && noteScopeOf(trigger) != null) {
+        if (schema != null && target != null && noteScopeOf(trigger, target) != null) {
             val itemNotes: List<Note> = noteRepository.findByItemId(item.id)
             notes = itemNotes
             filledKeys = GatePredicate.filledNoteKeys(itemNotes)

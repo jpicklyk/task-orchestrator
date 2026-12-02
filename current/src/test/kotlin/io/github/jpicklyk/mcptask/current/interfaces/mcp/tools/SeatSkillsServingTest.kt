@@ -88,6 +88,7 @@ class SeatSkillsServingTest {
             "seatWrites",
             "orchestratorNotes",
             "resumeGate",
+            "reviewPhaseHold",
             "answerProvenance",
             "decisionTools",
             "waitingOn",

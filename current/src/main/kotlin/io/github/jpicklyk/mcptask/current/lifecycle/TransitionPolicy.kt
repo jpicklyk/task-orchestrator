@@ -67,14 +67,18 @@ internal fun evaluateNotes(
     snapshot: TransitionSnapshot,
     trigger: Trigger
 ): NoteEvaluation? {
-    val scope = noteScopeOf(trigger) ?: return null
+    val item = snapshot.item
+    val target = (TransitionTable.resolve(item.role, trigger, snapshot.schema, item.previousRole) as? TransitionTable.Resolution.To)?.role
+    val scope = noteScopeOf(trigger, target) ?: return null
     val required = snapshot.requiredNotes ?: return null
-    val missing = required.inScope(scope, snapshot.item.role) { it.role }.filter { it.key !in snapshot.filledKeys }
+    val missing = required.inScope(scope, item.role) { it.role }.filter { it.key !in snapshot.filledKeys }
     val independence = snapshot.independence
     val violations =
         when (scope) {
             NoteScope.CURRENT_PHASE -> independence?.currentPhase
             NoteScope.ALL_PHASES -> independence?.allPhases
+            // From WORK this is the current phase; from QUEUE it spans two phases, so every phase's findings apply.
+            NoteScope.THROUGH_WORK -> if (item.role == Role.WORK) independence?.currentPhase else independence?.allPhases
         }
     val independenceBlocks =
         independence?.mode == IndependenceMode.REJECT && violations.orEmpty().any { !it.waived }
@@ -128,14 +132,28 @@ object StandardGates {
     /**
      * The table: invalid user cells reject; inapplicable cascade cells stop with NotApplicable. A
      * lifecycle-free item rejects with `fromRole` "none" and no allowed triggers, and its cascades are
-     * not applicable for [NotApplicableReason.LIFECYCLE].
+     * not applicable for [NotApplicableReason.LIFECYCLE]. A `complete` the review hold refuses names the way into
+     * review in its message.
      */
     val TABLE: TransitionGate =
         TransitionGate { input ->
             when (val r = input.resolution) {
                 is TransitionTable.Resolution.To -> null
                 is TransitionTable.Resolution.Invalid ->
-                    invalidTransition(GateId.TABLE, input.snapshot.item.id, input.from, input.trigger.wire, r.allowed.map { it.wire })
+                    invalidTransition(
+                        GateId.TABLE,
+                        input.snapshot.item.id,
+                        input.from,
+                        input.trigger.wire,
+                        r.allowed.map { it.wire },
+                        if (r.reason ==
+                            TransitionTable.InvalidReason.REVIEW_HOLD
+                        ) {
+                            reviewHoldMessage(input.snapshot.item.id, input.from)
+                        } else {
+                            null
+                        }
+                    )
                 TransitionTable.Resolution.NotApplicable ->
                     Decision.NotApplicable(
                         if (input.from == null || input.snapshot.schema.lifecycle != LifecycleMode.AUTO) {
@@ -379,7 +397,8 @@ internal fun cascadeSeatAllowed(
     val equivalent =
         when (trigger) {
             Cascade.Start -> User.START
-            is Cascade.Complete -> User.COMPLETE
+            // A complete cascade the review hold lands in REVIEW is what a `start` into review would do.
+            is Cascade.Complete -> if (target == Role.REVIEW) User.START else User.COMPLETE
             Cascade.Reopen -> User.REOPEN
         }
     return seatAllows(facts, equivalent, itemId, target)
@@ -422,19 +441,38 @@ private fun seatForbidden(
     )
 }
 
+/**
+ * The message of a `complete` the review hold refuses: the item's schema has a review phase, so it reaches terminal only
+ * from review; from WORK `start` moves it there, from QUEUE `start` moves it to work first.
+ */
+private fun reviewHoldMessage(
+    itemId: UUID,
+    from: Role?
+): String {
+    val way =
+        if (from == Role.QUEUE) {
+            "start it into work, then start it into review, where the review gate applies"
+        } else {
+            "start it into review, where the review gate applies"
+        }
+    return "Item $itemId has a review phase, so complete is refused from ${from.wireOrNone()}: it reaches terminal only " +
+        "from review. To finish it, $way; cancel stays available."
+}
+
 internal fun invalidTransition(
     gate: GateId,
     itemId: UUID,
     from: Role?,
     trigger: String,
-    allowed: List<String>
+    allowed: List<String>,
+    message: String? = null
 ): Decision.Reject {
     val fromWire = from.wireOrNone()
     return Decision.Reject(
         gate,
         DomainError(
             code = ErrorCode.INVALID_TRANSITION,
-            message = "Trigger $trigger is not valid for item $itemId in role $fromWire.",
+            message = message ?: "Trigger $trigger is not valid for item $itemId in role $fromWire.",
             detail = ErrorDetail.InvalidTransition(itemId, fromWire, trigger, allowed),
             fixArgs = mapOf("itemId" to itemId.toString(), "trigger" to trigger, "fromRole" to fromWire)
         )
