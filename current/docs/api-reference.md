@@ -253,6 +253,9 @@ then the root. Per item:
 - already `terminal`, or terminalized by a cascade earlier in this call: `{itemId, outcome: "skipped", reason:
   "already_terminal"}`, never gate-checked, and its dependents still run. No `error` member: an already-done item is
   not a failure.
+- moved into `review` by a cascade earlier in this call (a parent whose schema has a review phase): not skipped; its
+  own turn applies the trigger from `review`, so `complete` checks every phase's notes there and a missing review note
+  fails it `gate_blocked` like any other gate failure.
 - an in-set blocker failed (directly or upstream): `{itemId, outcome: "skipped", reason: "upstream_failed",
   blockedBy: [<failed in-set ids>]}`.
 - applied: `{itemId, outcome: "applied", previousRole, newRole, statusLabel?, cascades?, unblocked?, violations?}` in
