@@ -2,6 +2,8 @@
 
 Working file for item `a2d8f6bd` (deliverable 1 of 3). It maps every point where a background orchestrator touches the plugin, the host and the server today, as input to a design for a predefined `task-orchestrator:orchestrator` agent. Line numbers are as of `28dd84ff3` and go stale as the code moves. Paths are relative to `claude-plugins/task-orchestrator/` unless they start with `design/` or `current/`.
 
+**Superseded in part (2026-12-02):** under [0024](../decisions/0024-seats-are-explicit.md) (#870) B7 no longer names a seat from a fixed list of seat names: the seat is `callerSeat`, else the declared seat whose name is the agent type's last segment, else in the main session the seat that enters the phase; and G2's plugin defaults for the orchestrator are gone, so the root `skills` list is the orchestrator's whole binding.
+
 "Background orchestrator" means the subagent a director launches for a run (tiers 2 and 2b in `skills/director/references/coordinator-tiers.md`), or one a user session hands a run to. The two tiers give it different jobs:
 - **Tier 2 (Method A).** The orchestrator runs run-wave Steps 0-5a and returns `planned` with `{runId, serverRunId, args}`. The director then calls `Workflow` itself and forwards the altitude-safe result to the orchestrator by `SendMessage`, and the orchestrator runs post-run (`coordinator-tiers.md:64-90`). It is a planner and post-runner that is resumed by message, not the driver of the seats.
 - **Tier 2b (Method B, Code Mode).** The orchestrator drives the whole run itself: it dispatches every seat and receives every seat result (`coordinator-tiers.md:95-117`).

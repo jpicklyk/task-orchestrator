@@ -1,8 +1,8 @@
 # Architecture breakdown
 
-**Status:** Reviewed; its three decisions are settled (2026-11-24). Each package becomes items only when the owner approves materializing it. | **Date:** 2026-11-24, packages P9-P13 and additions to P2, P4, P6 and P7 on 2026-11-26, and the pass 10 decisions G1-G12 applied the same day; P14 and the [0021](decisions/0021-parsed-formats.md) additions to P4, P10 and P12 on 2026-11-30
+**Status:** Reviewed; its three decisions are settled (2026-11-24). Each package becomes items only when the owner approves materializing it. | **Date:** 2026-11-24, packages P9-P13 and additions to P2, P4, P6 and P7 on 2026-11-26, and the pass 10 decisions G1-G12 applied the same day; P14 and the [0021](decisions/0021-parsed-formats.md) additions to P4, P10 and P12 on 2026-11-30; the 0023-0025 implementation recorded on 2026-12-02
 
-This document turns the settled design into work packages: what each one changes, which layer it lands in, what it depends on and in what order the packages can run. It is the bridge between the design documents in this folder and the work items that will carry the work. It is not an implementation plan: once the owner approves a package, it becomes a parent item, and its planner seat writes the plan.
+This document turns the settled design into work packages: what each one changes, which layer it lands in, what it depends on and in what order the packages can run. It is the bridge between the design documents in this folder and the work items that will carry the work. It is not an implementation plan: once the owner approves a package, it becomes a parent item, which the orchestrator plans with the owner ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)).
 
 Inputs: the [decision records](decisions/README.md), the server change table and shared gaps in [entry-skills.html](entry-skills.html), the real gaps and guard rails in [journey-config-fit.html](journey-config-fit.html), and the leaks in [evidence/journey-knowledge-base.md](evidence/journey-knowledge-base.md). Since 2026-11-26 also [target-architecture.md](target-architecture.md), which the packages move the code towards, and [journey-overlay.md](journey-overlay.md), which grades the journeys against it and names, per package, the journey steps it turns into fits.
 
@@ -116,13 +116,12 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** nothing (the rank sort lands after P1 phase 1, see above).
 - **Size:** M.
 
-### P9 Seat model (server and dogfood done, #812)
+### P9 Seat model (done, #812, #870; seat-name refusal open)
 
 - **Records:** [0016](decisions/0016-seat-capability-and-orchestrator-notes.md); the design is [seat-model.md](seat-model.md).
 - **Layer:** server (seat contract, note ownership, run-token reads, refusal details), plugin (seat resolver, run planner and executor), dogfood config.
 - **Contents:**
   - Server (open): seat names `orchestrator` and `coordinator` already warn; they are refused one release later. The required-kind value `coordinator` in `RunPermissions.kt` becomes `orchestrator` in the 5.0 sweep, not in this package.
-  - Plugin (open): verify order follows `after`; a seat whose name has no defaults row gets none (the defaults rows themselves go with [0024](decisions/0024-seats-are-explicit.md): a seat that declares no list is bound to nothing).
 - **Depends on:** P0.
 - **Size:** L. **Risk:** a config-contract change (refused seat names) and a behaviour change for `seat: orchestrator` notes in a seat-aware schema with no declared entry, each behind its own feature string.
 
@@ -147,14 +146,14 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P9.
 - **Size:** M.
 
-### P12 Plugin defaults and rule classes
+### P12 Plugin defaults and rule classes (landed, #859; its defaults reversed, #866, #868, #870)
 
 - **Records:** [0018](decisions/0018-content-placement.md); the defaults and the dispatch class by seat name it delivered are reversed by [0024](decisions/0024-seats-are-explicit.md).
 - **Layer:** plugin data and bundled rules, plugin text, dogfood rules.
 - **Contents:**
-  - The capability table and the `orchestrator` row exist; skill defaults stay keyed by seat name. Two rule classes: protocol rule and seat default (landed, #859; reversed by [0024](decisions/0024-seats-are-explicit.md): the defaults rows go and the second class becomes the bound rule, a rule a list names).
-  - `commit-discipline` splits: the item tag, `Seat:` trailer and path-scoped commits become the protocol rule `protocol.commit` for every writing seat; the subject style and `Co-Authored-By` become the seat default `commit-message`. New bundled rule `feature-closure` (`protocol.orchestrator` landed, #837).
-  - Parsed formats out of the defaults ([0021](decisions/0021-parsed-formats.md)): the three seat protocol rules lose their style lines (report brevity, never start a background command, seat names) to seat defaults; the planner's `sweep` envelope moves from `planning-sweeps` to the planner's agent definition; a generic `declarations-extractor` rule ships.
+  - Two rule classes: protocol rule and seat default (landed, #859). Under [0024](decisions/0024-seats-are-explicit.md) the defaults rows and skill defaults are gone and the second class is the bound rule, a rule a list names (#870).
+  - `commit-discipline` splits: the item tag, `Seat:` trailer and path-scoped commits become the protocol rule `protocol.commit` for every writing seat; the subject style and `Co-Authored-By` become the bound rule `commit-message`. New bundled rule `feature-closure` (`protocol.orchestrator` landed, #837).
+  - Parsed formats out of the defaults ([0021](decisions/0021-parsed-formats.md)): the three seat protocol rules lose their style lines (report brevity, never start a background command, seat names) to bound conduct rules; the planner's `sweep` envelope moves from `planning-sweeps` to the planner's agent definition; a generic `declarations-extractor` rule ships.
   - The dogfood copies of bundled rules go, and the parity test checks for no unintended copies.
   - The `coordinator` dispatch class is renamed `orchestrator` (alias one release); then a project dispatch overlay, documented in config-format, folds in `tier-policy.json`.
   - The layer test (which layer a process change goes to) ships as a mechanics reference that tune and manage-schemas read. Root `CLAUDE.md` already keeps only a short summary pointing at 0018 (done 2026-11-26).
@@ -173,7 +172,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P10 (post-run finds notes by purpose) and P12 (rule classes).
 - **Size:** L.
 
-### P14 Additive binding lists (server and plugin done, #854; withdrawn by 0024)
+### P14 Additive binding lists (built #854; withdrawn by 0024 and removed, #868, #870)
 
 - **Records:** [0022](decisions/0022-additive-binding-lists.md), withdrawn by [0024](decisions/0024-seats-are-explicit.md): the add form is removed and a list states the whole binding. What follows is the history of what landed.
 - **Layer:** server (config contract), plugin resolvers, docs; dogfood config after deploy.
@@ -184,9 +183,16 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P11 (done). Runs before P12, which edits the same plugin resolvers.
 - **Size:** S-M.
 
-### Pending: seats are explicit and test ownership
+### Seats are explicit, test ownership and feature review (done)
 
-The implementation of [0024](decisions/0024-seats-are-explicit.md) (no defaults by seat name, no add form, seat dispatch declared on the seat, hooks naming seats from served facts) and of [0023](decisions/0023-test-ownership-follows-the-trait.md) (test authorship declared only by the `needs-test-author` trait) is pending; the records carry the scope.
+The records carry the scope; the work landed in these PRs:
+
+- [0023](decisions/0023-test-ownership-follows-the-trait.md): #860.
+- [0024](decisions/0024-seats-are-explicit.md): config #866, #869; server #868; plugin #870, #872, #875.
+- [0025](decisions/0025-feature-review-and-self-reviewed-stories.md): config #860, #871; server #867; plugin #872, #873, #874.
+- The [0018](decisions/0018-content-placement.md) cleanup the analysis found (theme T3): #864, #865.
+
+Still open: feature-review meters (theme T4 of the [schema tradeoff analysis](schema-tradeoff/analysis.md)), setup templates with the recommended lists (P6), test-first order ([seat-model.md](seat-model.md)), and ralph's fixed `implementer` seat.
 
 ### Held until evidence asks
 

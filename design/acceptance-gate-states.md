@@ -2,6 +2,8 @@
 
 **Status:** Ruled 2026-11-24; the decisions are recorded in [0012](decisions/0012-acceptance-gate-note-form.md) and [0008](decisions/0008-acceptance-is-a-server-gate.md), which win where this document differs. | **Date:** 2026-11-24 | **Base:** main at `256b2bd34`
 
+**Superseded in part (2026-12-02):** since [0025](decisions/0025-feature-review-and-self-reviewed-stories.md) (#867) an item whose schema has a review phase reaches terminal only from review: `complete` from queue or work is refused, and the complete cascade moves an `auto` parent into review instead of terminal. The "Today" bullets, the queue and work edges to terminal in diagram 1, the parent's edges to terminal in diagram 3 and answer 6 describe the earlier table; they still hold for a type without a review phase.
+
 ## Purpose
 
 [0008](decisions/0008-acceptance-is-a-server-gate.md) makes acceptance a server gate, and [0012](decisions/0012-acceptance-gate-note-form.md) gives it the note form: a required acceptance note that counts as filled only when an answered decision of a named decision class, with a named option, exists for the item. This document draws that gate as state machines: the item's phases, the decision's own states, and how events on one move the other. It then uses the diagrams to propose answers to the six questions 0012 leaves for P4's design (see [architecture-breakdown.md](architecture-breakdown.md), "Gate form"), and lists the new questions the diagrams exposed. Every answer below is a proposal.

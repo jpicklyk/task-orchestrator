@@ -1,6 +1,6 @@
 # Config layering
 
-How configuration reaches Task Orchestrator: the server config (global floor) and each root's project config, traits and their replace rule, the plugin's tables, the client files only the plugin reads, the paths each one travels, and which document owns which half of the contract. It is for contributors changing config handling, the plugin's config readers or the shipped defaults, and for agents deciding where a process change belongs. It describes origin/main at `ce75ca2a8` on 2026-11-26, updated on 2026-12-01 for P12 (the two rule classes, the dispatch overlay, bundled rules without repo copies); each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked); where one has a record, the record is linked. Zones are those of [target-architecture.md](target-architecture.md); seams are catalogued in [seams.md](seams.md).
+How configuration reaches Task Orchestrator: the server config (global floor) and each root's project config, traits and their replace rule, the plugin's tables, the client files only the plugin reads, the paths each one travels, and which document owns which half of the contract. It is for contributors changing config handling, the plugin's config readers or the shipped defaults, and for agents deciding where a process change belongs. It describes origin/main at `ce75ca2a8` on 2026-11-26, updated on 2026-12-01 for P12 (the two rule classes, the dispatch overlay, bundled rules without repo copies) and on 2026-12-02 for [0024](decisions/0024-seats-are-explicit.md) (#866-#870); each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked); where one has a record, the record is linked. Zones are those of [target-architecture.md](target-architecture.md); seams are catalogued in [seams.md](seams.md).
 
 ## The invariants
 
@@ -8,7 +8,7 @@ How configuration reaches Task Orchestrator: the server config (global floor) an
 - **One precedence rule.** A specific declaration beats a generic one, and the root beats the server at the same level. The per-facet table is in [config-format.md, "How the layers combine"](../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#how-the-layers-combine); this document does not copy it.
 - **Every field is inherited whole or replaced whole.** A root inherits a field from the server config or replaces it whole; no list composes across layers, and a seat's or the orchestrator binding's list states the whole binding ([0024](decisions/0024-seats-are-explicit.md)).
 - **A trait is replaced whole.** When a root's `traits:` map names a trait, every dimension of it (notes, seats, resources, dispatch, `builds`) comes from the root's entry, and a dimension it omits is empty. So a project that overrides a server-config trait to add one line must restate the rest. This is what lets the server config ship mechanism traits safely: a project replaces one by name and never merges into it.
-- **The server stores what it does not act on.** `skill`, `skill_mode`, seat `rules` and `skills`, `extensions`, seat `writes` and the orchestrator binding (and, in the target, note `purpose`) are parsed, validated and served, never enforced by the server. The plugin is their reader.
+- **The server stores what it does not act on.** `skill`, `skill_mode`, seat `rules`, `skills`, `agent`, `model` and `effort`, `extensions`, seat `writes` and the orchestrator binding (and, in the target, note `purpose`) are parsed, validated and served, never enforced by the server. The plugin is their reader.
 - **Client files never reach the server.** `run-profile.json`, `tier-policy.json` and the project dispatch overlay hold local paths and client choices; the plugin reads them from the checkout.
 
 ## The two server-side layers
@@ -24,7 +24,7 @@ The file `deploy/global-config/.taskorchestrator/config.yaml`, mounted as `AGENT
 
 **Target** (boundary decision 19):
 
-- The server config ships the seat-less mechanism traits, each note carrying its `purpose` ([0015](decisions/0015-note-purpose.md)): `session-tracked` (`closure-record`, an orchestrator note), `delegated` (`dispatch-provenance`, `required: false`, guidance pointing at the provenance grammar, and the agent routing for the plugin's seat agents), `reviewed` (`findings-register`, `finding-dispositions`, `fix-cycle-rulings`, without any project's skill or arbitration lines) and `has-carry-ins` (`carry-in-dispositions` for the planner's record and the orchestrator's late record). They are inert until a type names them.
+- The server config ships the seat-less mechanism traits, each note carrying its `purpose` ([0015](decisions/0015-note-purpose.md)): `session-tracked` (`closure-record`, an orchestrator note), `delegated` (`dispatch-provenance`, `required: false`, guidance pointing at the provenance grammar; agent routing is on the seats since #872), `reviewed` (`findings-register`, `finding-dispositions`, `fix-cycle-rulings`, without any project's skill or arbitration lines) and `has-carry-ins` (`carry-in-dispositions` for the planner's record and the orchestrator's late record). They are inert until a type names them.
 - `container` becomes `permanent`.
 - The header rule becomes: the server config holds the process types and the seat-less traits plugin mechanics read; project traits stay per root.
 - Process-type guidance speaks of closure records and dispatch provenance, never of a project's note keys, and the retrospective method is bound to its note with `skill:` instead of described in guidance.
@@ -42,6 +42,7 @@ One root's `.taskorchestrator/config.yaml`, pushed per root and layered over the
 |---|---|---|
 | `purpose` on a note entry | Schema and trait notes | [0015](decisions/0015-note-purpose.md) |
 | `writes` on a seat entry (optional; default from phase; built) | Schema and trait seats | [0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [seat-model.md](seat-model.md) |
+| `agent`, `model`, `effort` on a seat entry (built, feature `seatDispatch`; a trait's `dispatch` overrides them field by field) | Schema and trait seats | [0024](decisions/0024-seats-are-explicit.md) |
 | The orchestrator binding (`orchestrator:` with `rules`, `skills`; built) | Config root and traits only; a schema reaches a trait's binding through `default_traits` | [0017](decisions/0017-orchestrator-binding.md) |
 | Approval routing: what plan approval sets in motion | An `extensions.claude-code` key (name set when it lands); default today's behaviour; each setup template sets it | [run-execution.md](run-execution.md), "Front door" (boundary decision 16) |
 
@@ -51,13 +52,12 @@ A seat named `orchestrator` or `coordinator` already warns and is refused one re
 
 ## Plugin tables
 
-Data the plugin ships (zone Z3 Shipped defaults). Under [0024](decisions/0024-seats-are-explicit.md) no table binds rules or skills by seat name; a project binds them in its own lists, and a setup template writes the recommended lists once.
+Data the plugin ships (zone Z3 Shipped defaults). No table binds rules or skills by seat name ([0024](decisions/0024-seats-are-explicit.md), #870); a project binds them in its own lists, and a setup template writes the recommended lists once.
 
 | Table | Holds | Today | Target |
 |---|---|---|---|
-| `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json` | Rule keys per seat | Two rule classes ([0018](decisions/0018-content-placement.md)): the protocol rule, chosen from the served `enters` and `writes` (`capabilities` block), and defaults rows keyed by seat name, which a declared `rules` list replaces and an `{add: [...]}` form extends (#854); an `orchestrator` row holds the defaults of the orchestrator binding. The role derived from name and phase remains for a server without `seatWrites`. See [seat-model.md](seat-model.md) | The capability table and `protocol.orchestrator` stay; the defaults rows and the `orchestrator` defaults row go ([0024](decisions/0024-seats-are-explicit.md)) |
-| `claude-plugins/task-orchestrator/hooks/lib/seat-skill-defaults.json` | Skill names per seat | Keyed by seat name; a declared `skills` list replaces it and an `{add: [...]}` form extends it (#854) | Removed ([0024](decisions/0024-seats-are-explicit.md)) |
-| `claude-plugins/task-orchestrator/dispatch-policy.json` | `models` (host), `classes` (model and effort per class of work that is not a seat, [0024](decisions/0024-seats-are-explicit.md)), `tiers` (sizing), `escalation` | The class is named `orchestrator`, the old name `coordinator` accepted for one release (`CLASS_ALIASES`); the project dispatch overlay `.taskorchestrator/dispatch-policy.json` replaces a class's `model` and `effort` and merges `tiers` (below) | The alias is removed in the next release; a seat's `agent`, `model` and `effort` are declared on the seat, not chosen by class ([0024](decisions/0024-seats-are-explicit.md)) |
+| `claude-plugins/task-orchestrator/hooks/lib/seat-rules.json` | Protocol rule keys | The capability table (the protocol rule from the served `enters` and `writes`, [0018](decisions/0018-content-placement.md)), `protocol.orchestrator`, the run-inserted declarations extractor's binding (`inserted`), and the role rows that remain for a server without `seatWrites`. See [seat-model.md](seat-model.md) | The role rows go one release after `seatWrites` |
+| `claude-plugins/task-orchestrator/dispatch-policy.json` | `models` (host), `classes` (model and effort per class of work that is not a seat, and the inserted extractor's `extraction` class), `tiers` (sizing), `escalation` | The class is named `orchestrator`, the old name `coordinator` accepted for one release (`CLASS_ALIASES`); the project dispatch overlay `.taskorchestrator/dispatch-policy.json` replaces a class's `model` and `effort` and merges `tiers` (below). A seat's dispatch is declared on the seat, never chosen by class ([0024](decisions/0024-seats-are-explicit.md)) | The alias is removed in the next release |
 | `claude-plugins/task-orchestrator/bundled-rules/` with its `manifest.json` | Rule text for protocol rules and bound rules | The sole source; the parity test refuses a project copy under a bundled key unless it is a declared override (boundary decision 21). A project copy under a bundled key still replaces it and stops receiving updates | Unchanged |
 
 **Binding** is the project's declared list and nothing else: a list states the whole binding, a seat that declares no list is bound to nothing, and no list removes a protocol rule. The layer and concept tables are in [0018](decisions/0018-content-placement.md) and [0024](decisions/0024-seats-are-explicit.md).
@@ -83,7 +83,7 @@ One file with one reader (the run-wave snapshot), so it is split by section, not
 
 **Today** `.taskorchestrator/dispatch-policy.json` carries `classes` (`model`, `effort` per class) and `tiers` over the plugin's file, read by `claude-plugins/task-orchestrator/scripts/lib/dispatch-overlay.mjs` from beside a project-scope config only, and documented in `config-format.md` under "Dispatch overlay". `.taskorchestrator/tier-policy.json` is a deprecated alias for `tiers`, used with a warning only when the overlay has none.
 
-**Target**: unchanged (boundary decision 22); the alias keys and `tier-policy.json` go in the next release. A seat's own `agent`, `model` and `effort` are declared on the seat, and a trait's `dispatch.<phase>.seats.<seat>` entry still overrides them for items carrying the trait ([0024](decisions/0024-seats-are-explicit.md)); neither is this file.
+**Target**: unchanged (boundary decision 22); the alias keys and `tier-policy.json` go in the next release. A seat's own `agent`, `model` and `effort` and a trait's `dispatch` overrides are project config, not this file ([0024](decisions/0024-seats-are-explicit.md)).
 
 ## Delivery paths
 
@@ -105,7 +105,7 @@ flowchart LR
   Sync[config-sync hook]
   Store[(Stored config and rules)]
   Resolver[Server resolver]
-  Tables[Plugin defaults tables]
+  Tables[Plugin protocol table]
   Overlay[Project dispatch overlay]
   RunProf[Run profile]
   Readers[Plugin readers]
@@ -117,8 +117,8 @@ flowchart LR
   BRules -->|by manifest hash, sole source| Sync
   Sync --> Store
   Store -->|stored head, read per call| Resolver
-  Resolver -->|schema, seats with writes, orchestrator binding| Readers
-  Tables -->|protocol from enters and writes, protocol rules from enters and writes| Readers
+  Resolver -->|schema, seats with writes and dispatch, default seats, orchestrator binding| Readers
+  Tables -->|protocol rules from enters and writes| Readers
   Overlay -->|classes and tiers over dispatch-policy.json| Readers
   RunProf -->|read from the checkout, never delivered| Readers
   KClient -.->|no delivery path, held| Store
