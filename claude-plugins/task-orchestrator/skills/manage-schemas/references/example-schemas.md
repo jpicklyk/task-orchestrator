@@ -97,6 +97,18 @@ A seat's `skills` and `rules` lists and its `model` and `effort` state everythin
           skills: [task-orchestrator:review-method],
           rules: [review-scoping, review-cited-claims, seat-conduct] }
 
+  feature-implementation:
+    seats:
+      - { name: reviewer,    phase: review, model: <review model>, effort: <review effort>,
+          skills: [task-orchestrator:review-method, task-orchestrator:feature-review],
+          rules: [review-scoping, review-cited-claims, seat-conduct] }
+
+  feature-task:
+    seats:
+      - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
+          skills: [task-orchestrator:implementation-standards, task-orchestrator:self-review],
+          rules: [closure-notes, commit-message, seat-conduct] }
+
 traits:
   needs-test-author:
     seats:
@@ -107,6 +119,8 @@ traits:
 orchestrator:
   rules: [orchestration-discipline, closure-notes, feature-closure]
 ```
+
+A story that one agent builds, tests and checks binds `task-orchestrator:self-review` on its implementer, as `feature-task` does here; its parent's reviewer binds `task-orchestrator:feature-review` beside the review method, for the one review of the stories' merged result. A type with a reviewer of its own, such as `bug-fix`, leaves self-review out of its recommended list; a project may add it.
 
 Declaring seats makes the schema seat-aware: give every required note a `seat` (the base notes and the trait notes alike, `seat: orchestrator` for the orchestrator's records), or the run planner excludes the item for an unowned required note. A type that declares no seats is worked by the orchestrator inline and never planned into a run (`no declared seats`). The test author is an independent author because the trait's `test-manifest` note declares `independent_of: [implementer]` with `seat: test-author`, not because of its name.
 
