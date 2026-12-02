@@ -1,6 +1,6 @@
 ---
 name: review-quality
-description: This codebase's review supplement. Repo-specific review inputs for the work-to-review gate: how build state is read, the needs-test-author inputs and judgments, the docs-accuracy checks, and two checks the generic review method lacks. Referenced by schema guidance fields during review-phase note filling.
+description: This codebase's review supplement. Repo-specific review inputs for the work-to-review gate: how build state is read, the needs-test-author inputs and judgments, the docs-accuracy checks, where a feature review finds its inputs and lanes here, and two checks the generic review method lacks. Referenced by schema guidance fields during review-phase note filling.
 user-invocable: false
 ---
 
@@ -60,6 +60,21 @@ until its source is opened.
   changelog fragment under `changelog.d/`, never an edit to `CHANGELOG.md`.
 - Scan changed files for bytes below 0x20 other than TAB and LF, non-UTF-8 bytes and CR line
   endings.
+
+## Feature review: inputs and lanes
+
+The method is the shipped `task-orchestrator:feature-review`; this section only says where its
+inputs live in this project's schema.
+
+- **Goal and breakdown.** The parent's `feature-summary` and `work-breakdown`. Each child's
+  criteria are its own `acceptance-criteria` note, numbered `AC n`.
+- **The builder's record.** The child's `implementation-notes`: `Tests:` maps each `AC n` to a
+  test, `Self-review:` gives the depth and what it covered, `Verified:` the command and SHA.
+- **Running behaviour.** A change to behaviour seen in a running session or server process is
+  checked against rule `live-checks`: every entry on the child's `**Live-owed**:` line ends
+  `run <date>: <result>` or `deferred: <item id>`; an entry with neither is a finding.
+- **Lanes.** Server (`current/`), plugin (`claude-plugins/`), config and rules
+  (`.taskorchestrator/`), and docs and records (`current/docs/`, `design/`, `GLOSSARY.md`).
 
 ## Two checks the generic method lacks
 

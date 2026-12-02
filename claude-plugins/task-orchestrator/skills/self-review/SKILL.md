@@ -1,0 +1,71 @@
+---
+name: self-review
+description: "How the builder of a change checks its own work before handing it over, at a depth that fits the size of the change: every acceptance criterion shown by a test that can fail, the diff read for scope and correctness, errors and edges, the checks run, documents kept in step, and a record someone else can verify. Use after building and testing a change and before reporting it done, whether or not an independent review follows."
+user-invocable: false
+---
+
+# Self-Review
+
+## Stance
+
+You built the change and wrote its tests. Before you hand it over, check it the way a reviewer
+would, at a depth that fits its size. An author tends to explain its own work rather than test it,
+so read the diff as someone looking for what is wrong with it.
+
+This is the builder's check, not an independent one. Record it as such, in the record your own work
+fills, never in a review record. A later independent review may read your record and judge it, so
+write each claim so someone else can verify it.
+
+## Size the review to the change
+
+- **Small** (a few files, around a hundred changed lines or fewer): read the whole diff once, then
+  do the checks below.
+- **Medium**: read the diff file by file; for every changed function, read its callers and its
+  tests.
+- **Large or cross-cutting** (a shared type, a contract, a data format, many callers): also search
+  for every other use of what you changed and confirm each still holds.
+
+A depth smaller than the change is the first thing a later reviewer will question.
+
+## The checks
+
+1. **Every acceptance criterion has a test that shows it.** Name the test for each criterion, and
+   check that it exercises the behaviour the criterion states, not a neighbouring one. A criterion
+   you could not test is not done: say so and why.
+2. **The tests can fail.** For each new test, name the change to the code that would make it fail.
+   A test that would pass on the code without your change proves nothing; where you can, run it
+   there and see it fail.
+3. **The diff is the scope and nothing else.** No unrelated edits, no leftover debugging, no
+   commented-out code, no file outside the scope you were given.
+4. **Errors and edges.** Each new failure path is handled or reported with context, inputs at the
+   edges (empty, absent, at the limit, repeated) behave as the criteria say, and nothing is
+   silently swallowed.
+5. **It reads like the code around it.** Names, structure, error handling and test style follow
+   the local patterns, and domain words are the project's own.
+6. **The checks pass.** The verify command you were given is green at your final commit, with no
+   new warnings.
+7. **Documents move with behaviour.** A document that states the behaviour you changed is updated
+   in the same change, or named as owed.
+
+These checks look back at a change built to `task-orchestrator:implementation-standards`; that
+skill holds the method, this one checks its result.
+
+## Stop and report instead of finishing
+
+- A criterion cannot be met as written, or meeting it needs a change outside your scope.
+- The planned approach turned out wrong and you took another one.
+- You are not sure the change is correct and cannot settle it with a test.
+
+Record each one as a deviation or as scope not done, with the reason. Never mark a criterion met
+to finish.
+
+## What to record
+
+The record's shape is the guidance of the note your work fills. Its content:
+
+- for each criterion, the test that shows it, or `not tested` with the reason;
+- the depth you reviewed at and what that covered;
+- the verify command and the commit it was green at;
+- anything not done, and anything that departs from the plan.
+
+Keep it to what a reviewer needs to check you: the diff already shows what changed.
