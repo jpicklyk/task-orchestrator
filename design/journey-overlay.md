@@ -47,8 +47,8 @@ What the results show:
 | Steps | First walk rested on | Now rests on |
 |---|---|---|
 | Journey 1 steps 4-6; journey 4 step 1; stages 1.4, 6.2 | The `orchestrator:` block at root, schema and trait level | The orchestrator binding at root (and trait) level ([0017](decisions/0017-orchestrator-binding.md)). The root binding is what reaches the main session before an item exists; no step used the dropped schema level |
-| Journey 1 step 12; journey 2 step 18 | Seat `writes` plus `kind` | Seat `writes`, with rule and skill defaults keyed by seat name ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)). Fits on the dogfood seat names; a custom-named seat declares its own `rules:`, `skills:` and dispatch override |
-| Journey 1 step 12 (rules resolved) | Three rule classes | Two rule classes: protocol rule (including `protocol.commit` for every writing seat) and seat default ([0018](decisions/0018-content-placement.md)) |
+| Journey 1 step 12; journey 2 step 18 | Seat `writes` plus `kind` | Seat `writes`; each seat's `skills:` and `rules:` state the whole binding, and a seat that declares no list is bound to nothing ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0024](decisions/0024-seats-are-explicit.md)). A setup template writes the recommended lists, so a custom-named seat fits the same way |
+| Journey 1 step 12 (rules resolved) | Three rule classes | Two rule classes: protocol rule (including `protocol.commit` for every writing seat) and bound rule, a rule a list names ([0018](decisions/0018-content-placement.md), [0024](decisions/0024-seats-are-explicit.md); the first grading called the second class "seat default") |
 | Journey 1 step 17 | A separate claims note beside the answered decision | The claims (commit, verify command and result, count of disposed findings) carried in the acceptance decision's `context` and `links`; the gate checks their presence on the answered decision, as provenance ([0012](decisions/0012-acceptance-gate-note-form.md)) |
 | Journey 1 steps 18, 21, 23 (J-F1) | A server rule letting an entry skill act as the run's orchestrator, with a new refusal code | No server rule. The accept skill uses the run token from the run files, or hands the step to the run's orchestrator; `seat_forbidden` and `note_owned_by_other` gain a `fixArgs` hint naming the run ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)). The acceptance note is an orchestrator note, which the run token may write |
 | Journey 1 step 22; journey 4 step 17; stages 3.3, 3.5 | Decision 9 pending | Taken: [0003](decisions/0003-role-neutral-decisions-surface.md) is the destination (`decisions_*` on every profile that needs them, authority from the class and a credential's `decide` capability). Today director mode uses two connections, `answer`, `ack` and `escalate` being served on the director profile only ([0002](decisions/0002-director-on-orchestrator-tools.md)) |
@@ -110,7 +110,7 @@ A server fact the journeys depend on, checked against the code.
 | 8 | fits (was gap) | Plan store on every host (owner decision 26; P7) |
 | 9 | fits | `create_tree` validation |
 | 10-11 | fits | Relayed answer on the decisions surface, class `answerers`, credential (P2) |
-| 12 | fits | Seat facts, `writes`, effective `transitions` in the dispatch, defaults by seat name, two rule classes ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0018](decisions/0018-content-placement.md); P9, P12) |
+| 12 | fits | Seat facts, `writes`, effective `transitions` in the dispatch, seat lists that state the whole binding, two rule classes ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0018](decisions/0018-content-placement.md), [0024](decisions/0024-seats-are-explicit.md); P9, P12) |
 | 13 | fits | `enters`; seat gate, note gate |
 | 14 | fits | Review lanes from declared seats (P9) |
 | 15-16 | fits | Notes by purpose (P10) |
@@ -136,7 +136,7 @@ A server fact the journeys depend on, checked against the code.
 | 15 | fits | `create_tree` |
 | 16 | fits | The grant offered as one plain choice and recorded in the user's own words; harness-neutral (G1; P4, P7) |
 | 17 | fits | Decisions surface, acceptance gate (P2, P4) |
-| 18 | fits | `writes`, defaults by seat name, dispatch guard ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md); P9) |
+| 18 | fits | `writes`, seat lists that state the whole binding, dispatch guard ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0024](decisions/0024-seats-are-explicit.md); P9) |
 | 19-20 | fits | Seat-less type, no run; phase gates |
 | 21-23 | fits | `next` returns startable work ([0004](decisions/0004-next-means-startable.md); P1), in the order the plan or the user stated through rank ([0013](decisions/0013-sibling-rank.md); P8) |
 | 24 | fits | - |
@@ -279,7 +279,7 @@ These fit in the target and not today. A row leaves this list when its package l
 | P6 Setup and templates, with approval routing | Journey 2 steps 1-5, 14, 26-27; journey 3 steps 1-4, 20 (the synthesis note, G6) and 27 (the maturity rule, G7); journey 4 step 12 (`finding` guidance, G4); stages 1.1, 2.4, 3.2, 6.4, 6.5, 7.1, 7.3, 7.6, 8.1, 8.5, 8.7 |
 | P7 Entry skills | Journey 1 steps 2 and 8 (plan store, single-change planning), 7 (the grant offered in the plan proposal, G1), 18-21, 23 (accept card, accept with the run token, claims raised as evidence); journey 2 steps 16 (G1) and 25 (learn's upstream sources, G2); journey 3 step 29 (G2); journey 4 steps 12 (the ruling from the `finding`, G4) and 21 (a ruling's dependents, G5); stages 5.2, 6.4, 6.7, 7.5, 8.8 |
 | P10 Note purpose | Journey 1 steps 3, 15-16; journey 2 step 8; journey 4 steps 5, 12 (the `implementation-standards` section, G4), 18; stages 1.2, 1.8, 6.1, 6.4, 7.2 |
-| P12 Plugin defaults and rule classes | Journey 1 step 12 (rules resolved by two classes); stage 5.4 (the layer-test reference) |
+| P12 Plugin defaults and rule classes (the defaults part reversed by [0024](decisions/0024-seats-are-explicit.md)) | Journey 1 step 12 (rules resolved by two classes); stage 5.4 (the layer-test reference) |
 | P13 Plugin boundary fixes | Stage 3.7 (ralph's text names the guards `headless-iteration` turns off, G9) |
 | No package | Stage 4.8: the stage is reworded (owner decision 29). The retrospective reports cost by meter and model today (`PLUG/skills/session-retrospective/references/metrics.md`); setting it against the run's sizing tier is not built |
 

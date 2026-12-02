@@ -122,7 +122,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Layer:** server (seat contract, note ownership, run-token reads, refusal details), plugin (seat resolver, run planner and executor), dogfood config.
 - **Contents:**
   - Server (open): seat names `orchestrator` and `coordinator` already warn; they are refused one release later. The required-kind value `coordinator` in `RunPermissions.kt` becomes `orchestrator` in the 5.0 sweep, not in this package.
-  - Plugin (open): verify order follows `after`; a seat whose name has no defaults row gets none.
+  - Plugin (open): verify order follows `after`; a seat whose name has no defaults row gets none (the defaults rows themselves go with [0024](decisions/0024-seats-are-explicit.md): a seat that declares no list is bound to nothing).
 - **Depends on:** P0.
 - **Size:** L. **Risk:** a config-contract change (refused seat names) and a behaviour change for `seat: orchestrator` notes in a seat-aware schema with no declared entry, each behind its own feature string.
 
@@ -149,10 +149,10 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 
 ### P12 Plugin defaults and rule classes
 
-- **Records:** [0018](decisions/0018-content-placement.md).
+- **Records:** [0018](decisions/0018-content-placement.md); the defaults and the dispatch class by seat name it delivered are reversed by [0024](decisions/0024-seats-are-explicit.md).
 - **Layer:** plugin data and bundled rules, plugin text, dogfood rules.
 - **Contents:**
-  - The capability table and the `orchestrator` row exist; skill defaults stay keyed by seat name. Two rule classes: protocol rule and seat default.
+  - The capability table and the `orchestrator` row exist; skill defaults stay keyed by seat name. Two rule classes: protocol rule and seat default (landed, #859; reversed by [0024](decisions/0024-seats-are-explicit.md): the defaults rows go and the second class becomes the bound rule, a rule a list names).
   - `commit-discipline` splits: the item tag, `Seat:` trailer and path-scoped commits become the protocol rule `protocol.commit` for every writing seat; the subject style and `Co-Authored-By` become the seat default `commit-message`. New bundled rule `feature-closure` (`protocol.orchestrator` landed, #837).
   - Parsed formats out of the defaults ([0021](decisions/0021-parsed-formats.md)): the three seat protocol rules lose their style lines (report brevity, never start a background command, seat names) to seat defaults; the planner's `sweep` envelope moves from `planning-sweeps` to the planner's agent definition; a generic `declarations-extractor` rule ships.
   - The dogfood copies of bundled rules go, and the parity test checks for no unintended copies.
@@ -173,9 +173,9 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P10 (post-run finds notes by purpose) and P12 (rule classes).
 - **Size:** L.
 
-### P14 Additive binding lists (server and plugin done, #854)
+### P14 Additive binding lists (server and plugin done, #854; withdrawn by 0024)
 
-- **Records:** [0022](decisions/0022-additive-binding-lists.md).
+- **Records:** [0022](decisions/0022-additive-binding-lists.md), withdrawn by [0024](decisions/0024-seats-are-explicit.md): the add form is removed and a list states the whole binding. What follows is the history of what landed.
 - **Layer:** server (config contract), plugin resolvers, docs; dogfood config after deploy.
 - **Contents:**
   - Server: `{ add: [...] }` beside the plain list on a seat's `skills` and `rules` and on the root `orchestrator` lists, parsed, validated and served with a feature string. A root add composes on the lower layer's declared list; the object form on a trait's orchestrator list is a soft finding, since a trait list already adds (owner answers 2026-11-30).
@@ -183,6 +183,10 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
   - Dogfood config: the implementer, reviewer and root lists stop restating defaults, once the server with the add form is deployed.
 - **Depends on:** P11 (done). Runs before P12, which edits the same plugin resolvers.
 - **Size:** S-M.
+
+### Pending: seats are explicit and test ownership
+
+The implementation of [0024](decisions/0024-seats-are-explicit.md) (no defaults by seat name, no add form, seat dispatch declared on the seat, hooks naming seats from served facts) and of [0023](decisions/0023-test-ownership-follows-the-trait.md) (test authorship declared only by the `needs-test-author` trait) is pending; the records carry the scope.
 
 ### Held until evidence asks
 
