@@ -62,11 +62,11 @@ oracles, and the public signatures tests compile against>`.
 
 | Item | Title | Decision / scope anchor | State matrix |
 |---|---|---|---|
-| `<short-uuid>` | `<title>` | `<the scope decision already made — what layer the fix lives at, what stays from an earlier wave, what an agent may not re-litigate>` | `<the spec note key holding the matrix (task-scope, diagnosis or specification), or n/a - <reason>>` |
+| `<short-uuid>` | `<title>` | `<the scope decision already made — what layer the fix lives at, what stays from an earlier wave, what an agent may not re-litigate>` | `<the spec note key holding the matrix (task-scope, diagnosis or specification; the feature's plan document for a story with none), or n/a - <reason>>` |
 
 ## Planning seat return template
 
-One `planning`-class agent (`task-orchestrator:model-effort`) per stream returns this block verbatim (field names fixed; `none` is a valid
+One planning agent per stream whose items declare a planner seat (model and effort as that seat declares) returns this block verbatim (field names fixed; `none` is a valid
 value for any field except `main-files`/`test-files`, and `defect-class-siblings` may say `none`
 only with the sweep that found none). Field semantics: the table below the block. Under run-wave the
 `planner-v1` stage returns its own schema-checked shape instead, and its generated prompt does not

@@ -191,7 +191,8 @@ rule, any other pointer is invoked as a skill; see `schema-workflow`).
 **Plans carry the State matrix.** Each plan carries or points at the item's State matrix, or one
 `State matrix: n/a - <reason>` line, per rule `live-checks`.
 
-**Seat timing for `needs-test-author` items.** The planning seat fills and freezes `test-plan`
+**Seat timing for `needs-test-author` items.** The planning seat (on a story, the `planned` trait's
+planner, which `needs-test-author` brings) fills and freezes `test-plan`
 before the queue-to-work `start`, per the `test-plan` note's `role: queue` and
 `seat: planner`.
 
