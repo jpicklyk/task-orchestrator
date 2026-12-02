@@ -166,6 +166,55 @@ Each (H, *) scenario traced against [coupling-matrix.md](coupling-matrix.md) (U,
 | **T3 Method in the wrong layer** | R5, R9, SP5 | G1, G2, B2 | Cleanup items applying 0018, red-first first (it also fixes S1); no new record | No: 0018 decides it |
 | **T4 Costs the records cannot show** | R3, the seat start time | B4, F1 | Feature-review meters; item `ef7c04ab` for seat start | No |
 
+## T1 options
+
+T1 holds two choices: where an item's correctness is reviewed (TP1), and how an item's process scales with its size (D1). U3, how a failed review is ruled, is settled in the same record because it is the third part of how much review and fix process an item carries.
+
+### Evidence added for T1
+
+The feature reviews of the three most recent multi-child features, read from their `review-checklist` notes and transition histories (2026-12-01):
+
+| Feature | Children | Feature review found, after every child had passed its own review | Fix rounds | Did the parent pass through `review`? |
+|---|---|---|---|---|
+| `1f7c67b2` P12 | 9 | 6 blocking (B1-B6), 4 observations: a stage missing two rules, commit style left in a protocol rule, no changelog fragments, a run prompt contradicting the new rule, two defects introduced by earlier fixes | 3 | No: work to terminal by cascade |
+| `333e0248` director decisions | 6 | 1 blocking, 9 observations: a user-facing guide contradicting the skill, three copies of one criterion | 1 | Yes: work, review, terminal |
+| `9b3cdb82` P14 | 2 | 2 blocking, 3 observations: the dogfood config never pushed (the feature's live acceptance), a record amendment missing | 1 | No: work to terminal by `complete` |
+
+- **Every feature review found blocking defects that no child review could see:** coherence across children's files, a later fix breaking an earlier one, live acceptance, records the change should have amended. Child reviews meanwhile failed 26% of first reviews on defects inside one child (VSM). The two reviews catch different defect classes; neither substitutes for the other on this evidence.
+- **The feature review is held by discipline, not by the phase.** Two of the three parents left `work` for `terminal` without entering `review`, one by the children's completion cascade and one by `complete` from `work`; the review ran while the parent sat in `work`, and the note gate passed because the `review-checklist` already existed. Rule `feature-closure` point 4 assumes the parent is in `review`.
+- **R3 stays unpriced in tokens** (the feature reviewer runs outside a run and records no meters), but its yield is clear: 9 blocking findings across 3 features, against a median 185k tokens per child review.
+
+### Choice 1: where correctness is reviewed (TP1)
+
+| Option | Child reviews | Feature review | Cost | Assurance | Notes |
+|---|---|---|---|---|---|
+| **1a. Both, as today, made explicit** | Every child | Every multi-child feature | Highest: a child review per child plus the feature review | Highest | Records what runs today, so nothing is decided nowhere |
+| **1b. Feature review only** | None | Scope widened to each child's own correctness | Lowest seat count; one very large review (P12's was already 3 rounds) | Loses early detection for children that later waves build on; one reviewer holds 9 children's correctness | Couples to `feature-closure` and the `review-checklist` scope line |
+| **1c. Child review where it pays, feature review always** | Only for a child that a later wave builds on, or that carries a risk trait (`needs-test-author`, a review trait); other children are reviewed inside the feature review | Always, scope widened to the children without their own review | Drops the child reviews of leaf and content-only children | Keeps early detection where dependents exist and keeps the feature-level class | Generalises the `implement` skill's consolidated reviewer for content-only waves; the wave structure in `work-breakdown` already says which children have dependents |
+
+### Choice 2: how process scales with item size (D1)
+
+| Option | How | Language change | Risk |
+|---|---|---|---|
+| **2a. A light variant type** | A second type per kind (for example `feature-task` and `light-task`) with its own explicit seats: no planner seat (its queue note is an orchestrator note filled at refinement), and review per Choice 1 | None | More types to keep in step; with explicit seats ([0024](../decisions/0024-seats-are-explicit.md)) each type reads whole, so a setup template can carry both |
+| **2b. Traits chosen at creation from the size** | `reviewed` and the planner seat move into traits the orchestrator applies by tier | None | A gate becomes an orchestrator choice: rule `trait-selection`'s "a missing trait is a missing gate"; `task-scope` loses its owning seat on items without the planner trait |
+| **2c. A subtractive form** | An item drops a default trait or a seat | New config language | Against the "grow only on evidence" stance; makes an item's effective schema harder to read, the opposite of 0024 |
+
+### Choice 3: how a failed review is ruled (U3)
+
+| Option | How |
+|---|---|
+| **3a. Keep the judgement, make it visible** | The run's `review-outcome` decision still classes a Fail `mechanical` or `ruling-needed`; the class and its reason are recorded on the item (one line per Fail in `orchestrator-confirmation`), so a reader sees why a planner did or did not rule |
+| **3b. Declare it** | The schema or run profile states which findings need a ruling (for example: any spec-axis blocking finding) |
+
+### Recommendation
+
+- **1c**, with one structural fix: a parent that has a review phase reaches `terminal` only through `review`, so the feature review is held by the phase as rule `feature-closure` already assumes (today a cascade or a `complete` from `work` skips it).
+- **2a**, because the type is already the declared, pinned unit an item is created with, and with explicit seats a light type is as readable as a full one. 2b turns a gate into a choice; 2c adds the kind of language 0024 removes.
+- **3a**: the classification is a judgement about a finding, which no schema field states well; recording it closes the part that is decided nowhere.
+
+Decided as [0025](../decisions/0025-feature-review-and-self-reviewed-stories.md), which keeps the phase fix and 3a but replaces 1c and 2a with the owner's model: one story type built, tested and self-reviewed by its implementer, opt-in `story-review` and `planned` traits, and one independent feature review.
+
 ## Outside this analysis
 
 Found while building the tree, owned elsewhere, and tracked as item `ef7c04ab`.

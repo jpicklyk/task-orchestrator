@@ -4,6 +4,8 @@
 
 **Amended 2026-12-01:** the run tooling recognises an independent author from its note's `independent_of`, not from the seat name `test-author`. Why: that name was the one seat-name meaning the first draft left in place.
 
+**Amended 2026-12-01 (second):** two delivery routes for skills, core and method, with the criterion that separates them; the skill gate is the guarantee for method skills and also gates shell writes. Why: an agent type can preload skills through the host, and that route must not carry what a project may replace.
+
 ## Decision
 
 Everything a seat or the orchestrator is bound to is resolved from what the config declares, and nothing from a table the config does not show. A seat's `skills:` and `rules:` and the orchestrator binding's `rules:` and `skills:` are plain lists that state the whole binding; a seat or binding that declares no list is bound to nothing. The plugin keeps no defaults by seat name and no orchestrator defaults row, and the `{ add: [...] }` form is removed. Setup templates ([0009](0009-setup-applies-tested-templates.md)) write the plugin's recommended lists into a project's config once, where they are visible and pinned.
@@ -14,6 +16,13 @@ The plugin identifies a seat from what the server serves, never from a list of k
 
 The run tooling recognises an independent author from the same served facts, never from the name `test-author`. A seat that owns a note declaring `independent_of: [<seat>]` authors independently of that seat: the run inserts the declarations extractor over the named seat's changes before it, gives it the independent-author return contract, and verify checks that its commits follow the named seat's and that the two seats' file ranges do not overlap. The note-level `independent_of` already exists and the server already enforces it as an attestation gate; the trait that brings such a seat, `needs-test-author` in this project, declares it on the seat's note.
 
+**Core skills and method skills.** A skill reaches a seat's agent by one of two routes, and the criterion is the one [0021](0021-parsed-formats.md) uses for parsed formats: can a project usefully choose something else?
+
+- A **core skill** is what the agent needs to play its role at all, in any project: how to drive its phase, fill its notes, hand off and use the tools for its seat. No project can usefully replace it. It is declared in the plugin's agent file (frontmatter `skills:`), and the host preloads its full text into the agent's context before its first turn. It is traceable from the schema in one declared hop: the seat names its `agent`, and the agent's file names its core skills.
+- A **method skill** is how to do the work well in this project: implementation standards, testing practice, self-review, review method. A project may replace it. It is declared only in the seat's `skills:` list, and the skill gate holds it: the agent cannot make its first edit, shell write or note write for the phase until it has invoked every method skill its seat binds that its agent type does not already preload.
+
+Two guardrails keep the routes apart. No engineering method goes into an agent file's preload, since a preload cannot be replaced per project. And a core preload stays small, because every preloaded byte is read on every dispatch of that agent type. A project may point a seat at an agent type of its own whose file preloads that seat's method skills, to save the agent's skill calls; that file is generated from the seat's list, never edited beside it, and the gate still requires any bound skill the file misses.
+
 Across the two config layers, every field is inherited whole or replaced whole: a per-root config that is silent on a list inherits the server config's list exactly, and one that declares a list gets exactly that list, as a per-root type already replaces a server type of the same name.
 
 ## What stays
@@ -22,6 +31,7 @@ Across the two config layers, every field is inherited whole or replaced whole: 
 - **Trait composition** stays: a trait's notes, seats and orchestrator list join the items that carry it ([0017](0017-orchestrator-binding.md)). Both the trait and the base are declared in the config, and the item's trait list says which apply, so reading the config and the item gives the whole answer. This is composition of declared parts, not a default.
 - **Rule and skill text resolved by key** stays: a bound key names a bundled rule, a project rule or a skill, as a reference names a library. What is bound is explicit; where its text lives is the key's resolution.
 - **The server's default seats for a seat-less item** (`planner`, `implementer`, plus `reviewer` when the schema has a review note) stay, because a schema-free or seat-less item has no schema to declare them in. They carry no bindings and no dispatch: a project that wants skills, rules or a model on its seats declares the seats. The server serves these default seats' facts (phase, `enters`, `writes`) on the item's schema read, so the plugin reads them like declared seats instead of keeping its own copy (today `DEFAULT_SEAT_PHASE` and `unlistedSeatPhase` in the seat-skill hooks mirror them).
+- **Core skills preloaded by an agent type** stay outside the config, like protocol rules: they are tool mechanics declared in the plugin's agent files, reached through the seat's declared `agent`.
 - **Dispatch classes for work that is not a seat** (research agents, retrospectives, audits) stay in the dispatch policy; they are outside the schema.
 
 ## Context
@@ -38,6 +48,8 @@ The run tooling also gives one seat name a meaning of its own: a seat named exac
 
 Neither defaults table (`hooks/lib/seat-rules.json` defaults rows, `hooks/lib/seat-skill-defaults.json`) exists in v4.0.2, the latest release, so no released project depends on them. The server's global config declares types only, so no project inherits a list across layers today.
 
+The host offers two ways to put a skill in front of a subagent: frontmatter `skills:` in its agent file, which preloads the full text at start (up to 32 skills, fixed per agent type), and a SubagentStart hook's `additionalContext`, capped at 10,000 characters. The Agent tool has no per-call skills parameter. The plugin's skill gate already refuses a subagent's first file edit or phase note write until its bound skills are invoked, but it does not match `Bash`, so a shell write passes. None of the plugin's six agent files preloads a skill today; their role mechanics live in the agent body and the protocol rules.
+
 ## Alternatives rejected
 
 - **Keep defaults and the add form (0022 as accepted).** Short config and automatic plugin improvements, at the cost of a schema that does not say what its seats read, and of silent changes on plugin upgrade.
@@ -47,6 +59,8 @@ Neither defaults table (`hooks/lib/seat-rules.json` defaults rows, `hooks/lib/se
 - **Declare every seat's dispatch in a default trait's `dispatch` block** (for example `delegated`). Needs no new config keys, since trait dispatch already takes `agent`, `model` and `effort` per phase and per seat, but it splits one seat across two places: its bindings on the type, its model on a trait. The seat entry is where an owner looks.
 - **A new seat field marking the independent author** (for example `blind: true`). Explicit, but new config language for a fact the note-level `independent_of` already declares and the server already enforces; two declarations of one fact can disagree.
 - **A note purpose for the test manifest.** [0015](0015-note-purpose.md) rejected that purpose because no mechanism needed it; finding the seat through its note's `independent_of` needs no new value.
+- **Preload every bound skill through the agent file, with no gate.** Certain loading, but the Agent tool takes no per-call skills, so the list would be fixed per agent type, and a method skill in an agent file cannot be replaced per project.
+- **Inject skill text from a SubagentStart hook.** Per seat and certain, but the host caps that context at 10,000 characters and spills the rest to a file with a short preview; two or three bound skills overflow it.
 - **Keep the seat-name lists in the hooks as a fallback after the served facts.** Keeps hints for agents dispatched outside a run with a familiar agent type, but it is the same hidden lookup, and the agent type can be matched against the declared seat names instead.
 
 ## Consequences
@@ -65,6 +79,7 @@ Neither defaults table (`hooks/lib/seat-rules.json` defaults rows, `hooks/lib/se
 - Dispatch: the server's seat entry key set (`YamlSchemaParser.kt` `SEAT_ENTRY`) gains `agent`, `model` and `effort`, parsed and served like the dispatch profile; `config validate` reports a seat whose dispatch resolves without a model or an effort. In the plugin, `SEAT_CLASS`, `PHASE_CLASS` and `policyClassFor` go from `scripts/run-planner-lib.mjs`, `resolveDispatch` reads the seat entry and then trait overrides, and the run planner refuses a seat with no model or effort. `.taskorchestrator/dispatch-policy.json` keeps only classes for work that is not a seat.
 - Independent author: `isTestAuthorSeat` in `scripts/run-planner-lib.mjs`, `hasTestAuthorStage` in `scripts/run-exec-lib.mjs` and `noTestOwner` in `workflows/implement-wave.js` read the served `independent_of` of the seat's owned notes instead of the seat name; the `test-author-v1` contract is renamed for what it is (an independent-author contract) when the code changes. The `phase-guard.mjs` fallback `TEST_AUTHOR_OWNED_KEYS` goes, since the server's note owner already decides.
 - Hooks: `KNOWN_SEATS`, `PHASE_SEAT` and `DEFAULT_SEAT_PHASE` go from `hooks/lib/seat-skills.mjs`, `hooks/seat-skill-hint.mjs` and `hooks/lib/seat-skill-state.mjs`; seat identity follows the order in the Decision, and the "Binding source: plugin default" label goes, since every binding is the schema's. The server serves the default seats of a seat-less item on the schema read.
+- Skill gate: `hooks/seat-skill-gate.mjs` also matches `Bash`, so a shell write before the seat's method skills are invoked is refused like an `Edit`; its existing rule (bound skills minus the agent file's preloaded skills) is the check that a generated agent file has not drifted from the seat's list.
 
 **Config and templates:**
 - This project's `.taskorchestrator/config.yaml` states full lists, `model` and `effort` on every seat, and the root orchestrator binding's full list (reverses #855); the `delegated` trait's phase agents move onto the seats it routes; the `needs-test-author` trait's `test-manifest` declares `independent_of: [implementer]`; the planners' `rules: [red-first]` question (S1) is decided by what the list says, with [0023](0023-test-ownership-follows-the-trait.md) and the T3 cleanup.
