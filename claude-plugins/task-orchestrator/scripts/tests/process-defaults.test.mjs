@@ -48,6 +48,10 @@ function reviewFixture(reviewNotes) {
   const dir = mkdtempSync(join(tmpdir(), 'process-defaults-'))
   const snap = JSON.parse(readFileSync(join(PLUGIN, 'scripts', 'tests', 'fixtures', 'run-planner', 'independent-two.json'), 'utf8'))
   snap.schemas[RA_A].notes.push(...reviewNotes)
+  // Each review seat declares its dispatch (decision 0024: the planner refuses a run seat without a model and effort).
+  for (const seat of [...new Set(reviewNotes.map((n) => n.seat).filter(Boolean))]) {
+    snap.schemas[RA_A].seats.push({ name: seat, phase: 'review', model: 'opus', effort: 'high' })
+  }
   const planRes = cli(['plan', '--now', '2026-09-28T12:00:00Z', '--scratchpad', join(dir, 'sp')], snap)
   assert.equal(planRes.status, 0, planRes.stderr)
   const planPath = join(dir, 'plan.json')
@@ -131,7 +135,7 @@ function rawPlan(laneStages) {
   return {
     contract: 'review-wave/args-v1', runId: 'r-test-0001', rootId: 'root-test-0001', baseSha: 'e77c3e95',
     worktreeMode: 'shared', entryMode: 'pre-entered',
-    capabilities: { features: ['seats', 'dispatchBySeat', 'rules'], phase0Hooks: true },
+    capabilities: { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'rules'], phase0Hooks: true },
     items: [rawItem('aaaaaaaa', laneStages)], deferred: [],
   }
 }
@@ -211,8 +215,8 @@ function seatSchema(notes, seats) {
   return { status: 'ok', type: 'scratch-x', configFingerprint: 'fp-pd', configSource: 'per-root', notes, seats }
 }
 const SEATS = (name, extra = {}) => [
-  { name: 'planner', phase: 'queue' },
-  { name: 'implementer', phase: 'work', enters: true },
+  { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+  { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
   { name, phase: 'work', after: ['implementer'], ...extra },
 ]
 const BASE_NOTES = [
@@ -223,14 +227,14 @@ const derive = (schema, served = EXTRACTOR_SERVED) =>
   deriveStages(CANDIDATE, schema, { rulesServed: served, noteOwners: [] })
 const stageOf = (result, seat) => result.stages.find((s) => s.seat === seat)
 
-test("S7: the seat named test-author owning a skill-less test-manifest is a test-author-v1 stage with the extractor directly before it", () => {
+test("S7: the seat named test-author owning a skill-less test-manifest is a independent-author-v1 stage with the extractor directly before it", () => {
   const result = derive(seatSchema(
-    [...BASE_NOTES, { key: 'test-manifest', role: 'work', required: true, seat: 'test-author' }],
+    [...BASE_NOTES, { key: 'test-manifest', role: 'work', required: true, seat: 'test-author', independentOf: ['implementer'] }],
     SEATS('test-author', { readsExclude: ['implementation-notes'] }),
   ))
   const idx = result.stages.findIndex((s) => s.seat === 'test-author')
   assert.ok(idx > 0, 'test-author stage exists')
-  assert.equal(result.stages[idx].output, 'test-author-v1')
+  assert.equal(result.stages[idx].output, 'independent-author-v1')
   assert.equal(result.stages[idx - 1].seat, 'declarations-extractor')
   assert.equal(result.stages[idx - 1].inserted, true)
 })
@@ -254,22 +258,22 @@ const QUEUE_NOTES = [
 test("S9: inputNotes are the queue notes sharing the test-manifest's skill; a skill-less test-manifest has no inputNotes field", () => {
   const withSkill = derive(seatSchema(
     [...QUEUE_NOTES, { key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' },
-      { key: 'test-manifest', role: 'work', required: true, seat: 'test-author', skill: 'tm' }],
+      { key: 'test-manifest', role: 'work', required: true, seat: 'test-author', skill: 'tm', independentOf: ['implementer'] }],
     SEATS('test-author', { readsExclude: ['implementation-notes'] }),
   ))
   assert.deepEqual(stageOf(withSkill, 'test-author').inputNotes, ['p1'])
   // Fixture condition: p2 carries skill 'test-author', so a hard-coded skill match would list it here.
   const skillless = derive(seatSchema(
     [...QUEUE_NOTES, { key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' },
-      { key: 'test-manifest', role: 'work', required: true, seat: 'test-author' }],
+      { key: 'test-manifest', role: 'work', required: true, seat: 'test-author', independentOf: ['implementer'] }],
     SEATS('test-author', { readsExclude: ['implementation-notes'] }),
   ))
   assert.equal(Object.hasOwn(stageOf(skillless, 'test-author'), 'inputNotes'), false)
 })
 
 // ---------------------------------------------------------------------------------------------
-// AC4 / R5, D6: closure-notes is the default rule of the implementer seat (declared without rules, or the implicit one),
-// so it reaches the stage whatever its notes name as a skill; a declared rules list replaces it.
+// AC4 / R5, D6, amended for decision 0024: closure-notes reaches the implementer only through its declared rules list
+// (the list a setup template writes), once whatever its notes name as a skill; a different declared list leaves it out.
 // ---------------------------------------------------------------------------------------------
 
 const CLOSURE = 'closure-notes'
@@ -277,14 +281,14 @@ const CLOSURE_SERVED = [...EXTRACTOR_SERVED, { key: CLOSURE, rulesVersion: '1' }
 const countOf = (list, key) => (list ?? []).filter((k) => k === key).length
 const implementerRules = (workNotes) =>
   stageOf(derive(seatSchema([{ key: 'task-scope', role: 'queue', required: true, seat: 'planner' }, ...workNotes],
-    [{ name: 'planner', phase: 'queue' }, { name: 'implementer', phase: 'work', enters: true }]), CLOSURE_SERVED), 'implementer').rules
+    [{ name: 'planner', phase: 'queue', model: 'opus', effort: 'high' }, { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, rules: [CLOSURE] }]), CLOSURE_SERVED), 'implementer').rules
 
 test('S10 (R5, D6): the implementer yields closure-notes once with or without a note skill naming it', () => {
   assert.equal(countOf(implementerRules([{ key: 'implementation-notes', role: 'work', required: true, seat: 'implementer', skill: CLOSURE }]), CLOSURE), 1)
   assert.equal(countOf(implementerRules([{ key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' }]), CLOSURE), 1)
 })
 
-test("S11 (R5, D6): a skill-less session-tracking still yields closure-notes once (the default); a note named 'wrap-up' with that skill yields it once, not twice", () => {
+test("S11 (R5, D6): a skill-less session-tracking still yields closure-notes once (the declared list); a note named 'wrap-up' with that skill yields it once, not twice", () => {
   assert.equal(countOf(implementerRules([{ key: 'session-tracking', role: 'work', required: true, seat: 'implementer' }]), CLOSURE), 1)
   assert.equal(countOf(implementerRules([{ key: 'wrap-up', role: 'work', required: true, seat: 'implementer', skill: CLOSURE }]), CLOSURE), 1)
 })
@@ -293,7 +297,7 @@ test('S11 (R5, D6): an implementer declaring rules [x-rule] is not given closure
   const served = [...CLOSURE_SERVED, { key: 'x-rule', rulesVersion: '1' }]
   const result = derive(seatSchema(
     [{ key: 'task-scope', role: 'queue', required: true, seat: 'planner' }, { key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' }],
-    [{ name: 'planner', phase: 'queue' }, { name: 'implementer', phase: 'work', enters: true, rules: ['x-rule'] }]), served)
+    [{ name: 'planner', phase: 'queue', model: 'opus', effort: 'high' }, { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, rules: ['x-rule'] }]), served)
   assert.deepEqual(stageOf(result, 'implementer').rules, ['x-rule'])
 })
 
@@ -326,7 +330,7 @@ test("S13: an absent or empty searchScope sweeps the whole repository", () => {
   }
 })
 
-test("S14: the smoke-root line is on every implementer-v1 prompt, never on planner-v1 or test-author-v1", () => {
+test("S14: the smoke-root line is on every implementer-v1 prompt, never on planner-v1 or independent-author-v1", () => {
   const SMOKE = /throwaway run root/
   assert.match(promptOf({ seat: 'implementer', outs: { planner: { mainFiles: ['current/src/Main.kt'] } } }), SMOKE)
   assert.match(promptOf({ seat: 'implementer' }), SMOKE)
@@ -338,17 +342,17 @@ test("S14: the smoke-root line is on every implementer-v1 prompt, never on plann
 // Probes.
 // ---------------------------------------------------------------------------------------------
 
-test("probe: seat 'Test-Author' (case differs) is not a test-author-v1 stage and gets no extractor", () => {
+test("probe: seat 'Test-Author' (case differs) is not a independent-author-v1 stage and gets no extractor", () => {
   const result = derive(seatSchema(
     [...BASE_NOTES, { key: 'test-manifest', role: 'work', required: true, seat: 'Test-Author' }],
     SEATS('Test-Author', { readsExclude: ['implementation-notes'] }),
   ))
-  assert.notEqual(stageOf(result, 'Test-Author').output, 'test-author-v1')
+  assert.notEqual(stageOf(result, 'Test-Author').output, 'independent-author-v1')
   assert.equal(result.stages.some((s) => s.seat === 'declarations-extractor'), false)
 })
 
 test("probe: an empty-string skill is no skill (implementer default only, and review lanes)", () => {
-  // R5/D6: the empty skill adds nothing of its own; closure-notes is present once because it is the implementer default.
+  // R5/D6: the empty skill adds nothing of its own; closure-notes is present once because the implementer declares it.
   assert.deepEqual(implementerRules([{ key: 'implementation-notes', role: 'work', required: true, seat: 'implementer', skill: '' }]), [CLOSURE])
   const args = reviewArgsOf([{ key: 'note-e', role: 'review', required: true, seat: 'reviewer', skill: '' }])
   assert.deepEqual(Object.keys(lanesOf(args)), ['reviewer'])

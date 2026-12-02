@@ -12,7 +12,7 @@
     "capabilities": {
       "features": [
         "seats",
-        "dispatchBySeat",
+        "dispatchBySeat", "seatDispatch",
         "independent_of",
         "rules"
       ],

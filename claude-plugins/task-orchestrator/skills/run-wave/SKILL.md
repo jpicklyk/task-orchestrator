@@ -133,7 +133,7 @@ Each check is re-run on every invocation (capabilities change between sessions);
 |---|---|---|
 | F0 | this session | the helper resolves and `node "<helper>" probe` exits 0 (Helper resolution above) |
 | F1 | this session | `Workflow` is callable: the executor file's `workflow`; without it `step` plans Method B |
-| F2 | `step` | the snapshot's `probe.serverCompat` is null and its `features` cover `seats`, `dispatchBySeat` and `rules`; else it stops in both methods |
+| F2 | `step` | the snapshot's `probe.serverCompat` is null and its `features` cover `seats`, `dispatchBySeat`, `rules` and `seatDispatch`; else it stops in both methods |
 | F3 | `step` | the snapshot's `rulesServed` holds the three protocol rules; else it stops, and a new session's config-sync or the init rule seeding serves them |
 | F4 | `step` (the plan) | `probe.phase0Hooks`; without it the plan's entry mode is `pre-entered` and `step` moves each queue item to work before launch |
 | F5 | `step` (the plan) | the size guideline against `meta.estAgents`: an advisory line only |

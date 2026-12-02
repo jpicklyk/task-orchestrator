@@ -20,7 +20,8 @@ const SNAP = path.join(FIXTURES, "independent-two.json");
 const A = "aaaaaaaa-1111-4111-8111-111111111111";
 const B = "bbbbbbbb-2222-4222-8222-222222222222";
 const NOW = "2026-09-28T12:00:00Z";
-const DEFAULT_RULES = ["orchestration-discipline", "closure-notes"];
+// 0024: the plugin keeps no orchestrator defaults, so no member (or a binding not read) binds no rule.
+const DEFAULT_RULES = [];
 
 const served = (...keys) => keys.map((key) => ({ key, rulesVersion: "1" }));
 const L = (snap, o) => orchestratorLineText({ rootId: snap.rootId, ...o });
@@ -62,7 +63,7 @@ test("PL1: root lists of the first member, traits of every member in order, one 
         L(withProtocol, { rules: ["protocol.orchestrator", "x", "y"], skills: ["s1", "s2", "s3"], degradations: [], servedKnown: true, state: "read" }));
 });
 
-test("PL2: no member gives the defaults, [] gives none, [] with a trait gives the trait's rules", () => {
+test("PL2 (0024): no member gives no rule, [] gives none, [] with a trait gives the trait's rules", () => {
     const none = snapWith({ rulesServed: BASE_SERVED });
     assert.equal(plan(none).args.orchestratorLine,
         L(none, { rules: DEFAULT_RULES, skills: [], degradations: [], servedKnown: true, state: "read" }));
@@ -74,7 +75,7 @@ test("PL2: no member gives the defaults, [] gives none, [] with a trait gives th
         L(trait, { rules: ["y"], skills: [], degradations: [], servedKnown: true, state: "read" }));
 });
 
-test("PL3: a server without orchestratorBinding gives the defaults and the not-read state", () => {
+test("PL3 (0024): a server without orchestratorBinding gives no rule and the not-read state", () => {
     const snap = snapWith({ aOrch: AC1_A, bOrch: AC1_B, rulesServed: BASE_SERVED, advertise: false });
     assert.equal(plan(snap).args.orchestratorLine,
         L(snap, { rules: DEFAULT_RULES, skills: [], degradations: [], servedKnown: true, state: "not-advertised" }));

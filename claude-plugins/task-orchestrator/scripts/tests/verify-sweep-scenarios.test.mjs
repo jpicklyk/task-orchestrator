@@ -58,7 +58,7 @@ function runVerify({
 } = {}) {
   const plannerStage = { seat: 'planner', phase: 'queue', notes: [], writes: false, dispatch: {}, output: 'planner-v1' }
   const implStage = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: [], dispatch: { agent: 'task-orchestrator:implementer' }, output: 'implementer-v1' }
-  const testStage = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'test-author-v1', readsExclude: [] }
+  const testStage = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'independent-author-v1', readsExclude: [] }
   const stagesDef = withAuthor ? [plannerStage, implStage, testStage] : [plannerStage, implStage]
   const item = itemFixture({ short: SHORT, stages: stagesDef })
   const args = planFixture({ items: [item], baseSha: BASE })

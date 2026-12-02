@@ -48,7 +48,7 @@ const AUTHOR_OUT = {
 }
 
 const IMPL_STAGE = { seat: 'implementer', phase: 'work', enters: true, writes: true, notes: [], dispatch: { agent: 'task-orchestrator:implementer' }, output: 'implementer-v1' }
-const AUTHOR_STAGE = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'test-author-v1', readsExclude: [] }
+const AUTHOR_STAGE = { seat: 'test-author', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'independent-author-v1', readsExclude: [] }
 const PLANNER_STAGE = { seat: 'planner', phase: 'queue', notes: [], writes: false, dispatch: {}, output: 'planner-v1' }
 
 const stageRow = (seat, commits = { pre: '', post: '' }, status = 'done') =>
@@ -329,6 +329,8 @@ test('S6: reviewPrompt narrows the diff to the prior\'s owned files', () => {
 function argsFixture() {
   const snap = JSON.parse(readFileSync(join(HERE, 'fixtures', 'run-planner', 'independent-two.json'), 'utf8'))
   snap.schemas['aaaaaaaa-1111-4111-8111-111111111111'].notes.push({ key: 'n-a', role: 'review', required: true, seat: 'reviewer', skill: 'rule-a' })
+  // 0024: the review lane seat declares its dispatch, or the planner refuses it.
+  snap.schemas['aaaaaaaa-1111-4111-8111-111111111111'].seats.push({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' })
   const built = buildPlanDoc(snap, { now: '2026-09-28T12:00:00Z' })
   assert.equal(built.ok, true, JSON.stringify(built.errors))
   const doc = built.doc

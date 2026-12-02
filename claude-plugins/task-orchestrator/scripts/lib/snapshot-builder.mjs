@@ -73,6 +73,8 @@ function projectNote(n) {
   if (n.skills !== undefined) out.skills = n.skills;
   if (n.skillMode !== undefined) out.skillMode = n.skillMode;
   if (n.lane !== undefined) out.lane = stripText(n.lane);
+  // the served independent_of (decision 0024): the owner of such a note authors independently of the named seats
+  if (Array.isArray(n.independentOf) && n.independentOf.length > 0) out.independentOf = n.independentOf.slice();
   if (Number.isInteger(n.maxLength) && n.maxLength >= 1) out.maxLength = n.maxLength;
   return out;
 }
@@ -96,7 +98,7 @@ export function projectSchema(answer) {
       configSource: d.configSource,
       notes: d.notes.filter(isPlain).map(projectNote)
     };
-    for (const k of ['seats', 'dispatch', 'dispatchBySeat', 'resources', 'orchestrator']) {
+    for (const k of ['seats', 'defaultSeats', 'dispatch', 'dispatchBySeat', 'resources', 'orchestrator']) {
       if (d[k] !== undefined) out[k] = stripText(d[k]);
     }
     return out;
@@ -426,6 +428,11 @@ async function build(input, io) {
     else throw stop(3, 'refused', { reason: 'no features source: no schema answer carried features and the well-known document is unavailable' });
   }
 
+  // The scope parent's schema (decision 0024): plan checks its review seat's dispatch before a run that ends in its
+  // feature review. A failed read leaves the member out; plan then checks nothing up front and Step 7b reports it.
+  let ancestorSchema;
+  if (ancestorId) ancestorSchema = projectSchema(await io.call('items_read', { select: 'schema', itemId: ancestorId }));
+
   // parents
   const parents = {};
   for (const c of candidates) {
@@ -508,6 +515,7 @@ async function build(input, io) {
     blocked,
     schemas
   };
+  if (ancestorSchema && ancestorSchema.status === 'ok') snapshot.ancestorSchema = ancestorSchema;
   if (scopes !== undefined) snapshot.scopes = scopes;
   if (Object.keys(carryIns).length > 0) snapshot.carryIns = carryIns;
   if (otherRuns.length > 0) snapshot.otherRuns = otherRuns;

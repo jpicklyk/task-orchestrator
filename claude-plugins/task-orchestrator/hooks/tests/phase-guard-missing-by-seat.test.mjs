@@ -36,14 +36,14 @@ const TEST_AUTHOR = 'task-orchestrator:test-author';
 
 /** Work-phase seats of the dogfood feature-task schema. */
 const W = [
-  { name: 'implementer', phase: 'work', enters: true },
-  { name: 'orchestrator', phase: 'work', after: ['implementer'] },
-  { name: 'test-author', phase: 'work', after: ['implementer'] },
+  { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+  { name: 'orchestrator', phase: 'work', model: 'sonnet', effort: 'medium', after: ['implementer'] },
+  { name: 'test-author', phase: 'work', model: 'sonnet', effort: 'medium', after: ['implementer'] },
 ];
 
 const REVIEW_SEATS = [
-  { name: 'reviewer', phase: 'review' },
-  { name: 'security-reviewer', phase: 'review' },
+  { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' },
+  { name: 'security-reviewer', phase: 'review', model: 'opus', effort: 'high' },
 ];
 
 function freshTempDir() {
@@ -148,6 +148,7 @@ function gate(over) {
     gateStatus,
   };
   if ('seats' in over) data.seats = over.seats;
+  if ('schema' in over) data.schema = over.schema;
   if (over.skillPointer) data.skillPointer = over.skillPointer;
   return { status: 200, body: { ok: true, data, meta: { reqId: 'req00001' } } };
 }
@@ -341,9 +342,10 @@ test('S5: no missingBySeat / seats -> flat filter: implementer blocks on session
   assert.ok(r.out.reason.includes('session-tracking'), r.out.reason);
 });
 
-test('S5b: no missingBySeat / seats -> flat filter: implementer is not blocked by test-manifest', async () => {
+test('S5b: no missingBySeat / seats -> the flat list applies whole (no key fallback, decision 0024): implementer is blocked by test-manifest', async () => {
   const r = await run({ agentType: IMPL, items: [{ missing: ['test-manifest'] }] });
-  assertAllow(r);
+  assertBlock(r);
+  assert.ok(r.out.reason.includes('test-manifest'), r.out.reason);
 });
 
 test('S7: implementer not named in seats (custom seat `coder`) -> flat filter, every non-test-author key blocks', async () => {
@@ -353,7 +355,7 @@ test('S7: implementer not named in seats (custom seat `coder`) -> flat filter, e
       {
         missing: ['implementation-notes', 'session-tracking'],
         missingBySeat: { coder: ['implementation-notes'], orchestrator: ['session-tracking'] },
-        seats: [{ name: 'coder', phase: 'work', enters: true }],
+        seats: [{ name: 'coder', phase: 'work', model: 'sonnet', effort: 'medium', enters: true }],
       },
     ],
   });
@@ -362,7 +364,7 @@ test('S7: implementer not named in seats (custom seat `coder`) -> flat filter, e
   assert.ok(r.out.reason.includes('session-tracking'), r.out.reason);
 });
 
-test('S8: no agent_type -> flat filter even with missingBySeat + seats: blocks on session-tracking, not test-manifest', async () => {
+test('S8: no agent_type -> the flat list even with missingBySeat + seats: blocks on session-tracking and test-manifest', async () => {
   const r = await run({
     agentType: undefined,
     items: [
@@ -375,7 +377,7 @@ test('S8: no agent_type -> flat filter even with missingBySeat + seats: blocks o
   });
   assertBlock(r);
   assert.ok(r.out.reason.includes('session-tracking'), r.out.reason);
-  assert.ok(!r.out.reason.includes('test-manifest'), r.out.reason);
+  assert.ok(r.out.reason.includes('test-manifest'), r.out.reason);
 });
 
 for (const [label, bySeat] of [
@@ -404,7 +406,7 @@ test('probe casing: seat name in `seats` differs only by case -> exact match fai
         missingBySeat: { orchestrator: ['session-tracking'] },
         seats: [
           { name: 'Implementer', phase: 'work', enters: true },
-          { name: 'orchestrator', phase: 'work' },
+          { name: 'orchestrator', phase: 'work', model: 'sonnet', effort: 'medium' },
         ],
       },
     ],
@@ -498,4 +500,22 @@ test('probe replay: seat-mode block with blocks=1 still blocks and counts to 2; 
   assert.equal(second.marker.blocks, 2);
   const capped = await run({ agentType: IMPL, items: [item], blocks: 2 });
   assert.deepEqual(capped.out, {});
+});
+
+// Decision 0024: without missingBySeat, a missing note whose served owner is another declared seat is not this seat's.
+test('S5c (0024): no missingBySeat, a test-manifest owned by the declared test-author seat never blocks the implementer; its own note does', async () => {
+  const seats = W;
+  const schema = [
+    { key: 'test-manifest', role: 'work', owningSeat: 'test-author' },
+    { key: 'implementation-notes', role: 'work', owningSeat: 'implementer' },
+  ];
+  const skipped = await run({ agentType: IMPL, items: [{ missing: ['test-manifest'], seats, schema }] });
+  assertAllow(skipped);
+  const own = await run({ agentType: IMPL, items: [{ missing: ['test-manifest', 'implementation-notes'], seats, schema }] });
+  assertBlock(own);
+  assert.ok(own.out.reason.includes('implementation-notes'), own.out.reason);
+  assert.ok(!own.out.reason.includes('test-manifest'), own.out.reason);
+  // Twin: an owner that is not a declared seat does not excuse the note.
+  const undeclared = await run({ agentType: IMPL, items: [{ missing: ['test-manifest'], seats: W.filter((x) => x.name !== 'test-author'), schema }] });
+  assertBlock(undeclared);
 });

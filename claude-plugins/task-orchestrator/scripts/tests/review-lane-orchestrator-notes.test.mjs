@@ -31,10 +31,10 @@ function cli(args, input) {
 }
 
 const SEATS = [
-  { name: 'planner', phase: 'queue' },
-  { name: 'implementer', phase: 'work', enters: true },
-  { name: 'orchestrator', phase: 'work' },
-  { name: 'reviewer', phase: 'review' },
+  { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+  { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+  { name: 'orchestrator', phase: 'work', model: 'sonnet', effort: 'medium' },
+  { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' },
 ]
 
 function seatAwareNotes(extra) {
@@ -50,14 +50,17 @@ const CHECKLIST = { key: 'review-checklist', role: 'review', required: true, sea
 const CONFIRM = (over = {}) => ({ key: 'orchestrator-confirmation', role: 'review', required: false, seat: 'orchestrator', ...over })
 
 // reviewNotes: the item review-phase notes; seatAware: declare seats, else the schema is seat-less.
-function fixture({ reviewNotes, seatAware, bind = true }) {
+function fixture({ reviewNotes, seatAware, bind = true, extraSeats = [] }) {
   const dir = mkdtempSync(join(tmpdir(), 'review-lane-orch-'))
   const snap = JSON.parse(readFileSync(join(HERE, 'fixtures', 'run-planner', 'independent-two.json'), 'utf8'))
   const schema = snap.schemas[A]
   if (seatAware) {
     schema.notes = seatAwareNotes(reviewNotes)
-    schema.seats = SEATS
+    schema.seats = [...SEATS, ...extraSeats]
   } else {
+    // 0024: a seat-less schema declares no seats and owns no note.
+    delete schema.seats
+    schema.notes = schema.notes.map((n) => ({ ...n, seat: null }))
     schema.notes.push(...reviewNotes)
   }
   schema.dispatchBySeat = { review: { reviewer: { agent: 'task-orchestrator:reviewer', model: 'opus', effort: 'high' } } }
@@ -117,21 +120,13 @@ test('S1: seat-aware optional orchestrator-confirmation forms no stage and no la
 
 // ---- S2: seat-less ------------------------------------------------------------------------
 
-test('S2: seat-less orchestrator-confirmation lands in orchestratorNotes and out of the reviewer lane', () => {
+test('S2 (0024): a seat-less schema is excluded with no declared seats, so its review notes form no lane', () => {
   const noSeat = (n) => ({ ...n, seat: null })
   const fx = fixture({ reviewNotes: [noSeat(CHECKLIST), noSeat(CONFIRM())], seatAware: false })
-  assert.ok(plannedItem(fx).orchestratorNotes.includes('orchestrator-confirmation'), 'plan orchestratorNotes')
-  const item = itemOf(okArgs(fx))
-  const laneNotes = item.stages.flatMap((s) => s.notes || [])
-  assert.ok(laneNotes.includes('review-checklist'))
-  assert.equal(laneNotes.includes('orchestrator-confirmation'), false)
-  // the lane runs under seat reviewer with its own token file, and review-wave accepts it
-  const reviewLane = item.stages.find((s) => (s.notes || []).includes('review-checklist'))
-  assert.equal(reviewLane.seat, 'reviewer')
-  assert.ok(/tokens.aaaaaaaa[.]reviewer[.]token$/.test(reviewLane.tokenFile), reviewLane.tokenFile)
-  const norm = normalizeArgs(okArgs(fx))
-  assert.equal(norm.ok, true, norm.reason)
-  assert.deepEqual(preflight(norm.plan).refused, [])
+  assert.equal(plannedItem(fx), undefined, 'the seat-less item is not planned')
+  assert.deepEqual(fx.doc.meta.excluded.filter((e) => e.id === A).map((e) => e.reason), ['no declared seats'])
+  // Twin: the same notes on a seat-aware schema plan the item.
+  assert.ok(plannedItem(fixture({ reviewNotes: [CHECKLIST, CONFIRM()], seatAware: true })))
 })
 
 // ---- S3: required orchestrator-confirmation -----------------------------------------------
@@ -250,7 +245,12 @@ test('S8: a seat-aware review note owned by reviewer and absent from orchestrato
 })
 
 test('probe: a note owned by a differently cased seat is not dropped as orchestrator-owned (exact match)', () => {
-  const fx = fixture({ reviewNotes: [CHECKLIST, CONFIRM({ key: 'case-probe', seat: 'Orchestrator' })], seatAware: true })
+  // 0024: a run seat declares its dispatch, so the differently cased seat is declared with one.
+  const fx = fixture({
+    reviewNotes: [CHECKLIST, CONFIRM({ key: 'case-probe', seat: 'Orchestrator' })],
+    seatAware: true,
+    extraSeats: [{ name: 'Orchestrator', phase: 'review', model: 'opus', effort: 'high' }],
+  })
   const res = reviewArgs(fx)
   // Either the note is kept in a stage or review list, or the plan refuses the unknown seat; it is never silently dropped.
   if (res.status === 0) {

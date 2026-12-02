@@ -60,7 +60,7 @@ Model and effort per kind of work come from the plugin's dispatch policy: load `
 
 ### Dispatching an item's phase owner
 
-This applies only to the agent that OWNS the phase being entered (the implementer entering work, the reviewer entering review), never to the test author, planning seats or the docs seat; those take their class from `task-orchestrator:model-effort`.
+This applies only to the agent that OWNS the phase being entered (the implementer entering work, the reviewer entering review), never to the test author, planning seats or the docs seat; those take their seat's declared dispatch (below), or on a seat-less item their class from `task-orchestrator:model-effort`.
 
 Read the profile for the phase you dispatch INTO, not the item's current phase:
 
@@ -80,7 +80,7 @@ When the profile names an `agent`, dispatch with `subagent_type` set to it. Whet
 
 Pass the effort on the Agent tool's own `effort` parameter, with or without an `agent`. The shipped agent definitions carry no `effort` of their own, so an omitted parameter runs at the model's default. `CLAUDE_CODE_EFFORT_LEVEL` and organization caps outrank the parameter. Auxiliary dispatches on the same item (the test-author seat, planning seats, the docs seat) use the same rule with their own class.
 
-For a **seat-aware** item (its schema declares `seats`), read every seat's profile, test author and planning seats included, from the resolved `dispatchBySeat`; it supersedes the class values for those seats. A model-selecting seat-only override wins whatever the trait order (see [Seat dispatch precedence](../../../../current/docs/config-reference.md#seat-dispatch-precedence)). To change a pinned `model`, change it through the project's config traits, not by overriding it at dispatch time.
+For a **seat-aware** item (its schema declares `seats`), every seat's profile, test author and planning seats included, is its `seats` entry's own `agent`, `model` and `effort`, then the phase's `dispatch` (for the seat that enters the phase), then the resolved `dispatchBySeat`, field by field; it supersedes the class values for those seats, and a seat that declares no model or effort is a config gap to fix, not a reason to fall back to a class. A model-selecting seat-only override wins whatever the trait order (see [Seat dispatch precedence](../../../../current/docs/config-reference.md#seat-dispatch-precedence)). To change a pinned `model`, change it through the project's config traits, not by overriding it at dispatch time.
 
 Before dispatching a seat at a feature or wave parent, branch on the parent's role with the pre-dispatch recipe in `/task-orchestrator:schema-workflow` ("Pre-dispatch recipe: a seat at a parent"): never a reviewer at a work-role parent.
 

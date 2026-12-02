@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { loadSeatRules, seatProtocolFor, seatDefaultsRoleFor, promptKeysFor } from '../../hooks/lib/seat-rules.mjs'
+import { loadSeatRules, seatProtocolFor, promptKeysFor } from '../../hooks/lib/seat-rules.mjs'
 import { deriveStages, ownership, laneSeatOf, SERVER_DEFAULT_TRANSITIONS } from '../run-planner-lib.mjs'
 import * as execLib from '../run-exec-lib.mjs'
 import { loadWaveCore } from '../lib/wave-core.mjs'
@@ -25,8 +25,8 @@ const REPO = resolve(PLUGIN, '..', '..')
 const IMPLEMENT = join(PLUGIN, 'workflows', 'implement-wave.js')
 
 const TABLE = loadSeatRules()
-const SERVED_FEATURES = ['seats', 'dispatchBySeat', 'rules', 'seatWrites', 'orchestratorNotes']
-const OLD_FEATURES = ['seats', 'dispatchBySeat', 'rules']
+const SERVED_FEATURES = ['seats', 'dispatchBySeat', 'seatDispatch', 'rules', 'seatWrites', 'orchestratorNotes']
+const OLD_FEATURES = ['seats', 'dispatchBySeat', 'seatDispatch', 'rules']
 const served = (...keys) => keys.map((key) => ({ key, rulesVersion: '1' }))
 const RULES = served('planning-sweeps', 'review-cited-claims', 'protocol.commit', 'commit-message', 'commit-discipline', 'closure-notes', 'zero-warnings', 'review-scoping')
 
@@ -45,9 +45,9 @@ const dogfood = (over = {}) => ({
     { key: 'orchestrator-confirmation', role: 'review', required: false, owningSeat: 'orchestrator' },
   ],
   seats: [
-    { name: 'planner', phase: 'queue', writes: false },
-    { name: 'implementer', phase: 'work', enters: true, writes: true, rules: ['closure-notes', 'zero-warnings'] },
-    { name: 'reviewer', phase: 'review', writes: false },
+    { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', writes: false, rules: ['planning-sweeps', 'review-cited-claims'] },
+    { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true, rules: ['closure-notes', 'zero-warnings'] },
+    { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', writes: false },
   ],
   ...over,
 })
@@ -75,7 +75,7 @@ function prompts(result, seat) {
 
 // ---- AC1 ---------------------------------------------------------------------------------------------------------
 
-test('AC1: served dogfood feature-task: planner is read-only with its defaults, implementer keeps the entry protocol, on both prompts', () => {
+test('AC1: served dogfood feature-task: planner is read-only with its declared rules, implementer keeps the entry protocol, on both prompts', () => {
   const result = derive(dogfood())
   const planner = prompts(result, 'planner')
   const impl = prompts(result, 'implementer')
@@ -91,14 +91,12 @@ test('AC1: served dogfood feature-task: planner is read-only with its defaults, 
 
 // ---- AC2 ---------------------------------------------------------------------------------------------------------
 
-test('AC2: protocol from enters and writes, defaults by seat name (resolver level)', () => {
+test('AC2: protocol from enters and writes (resolver level); no defaults by seat name (0024)', () => {
   assert.equal(seatProtocolFor(TABLE, { enters: true, writes: true }), 'protocol.entry-seat')
   assert.equal(seatProtocolFor(TABLE, { enters: false, writes: true }), 'protocol.in-phase-seat')
   assert.equal(seatProtocolFor(TABLE, { enters: false, writes: false }), 'protocol.read-only-agent')
   assert.equal(seatProtocolFor({ roles: {}, capabilities: null }, { enters: true, writes: true }), null)
-  assert.equal(seatDefaultsRoleFor(TABLE, 'test-author-a2'), 'test-author')
-  assert.equal(seatDefaultsRoleFor(TABLE, 'fixer'), null)
-  assert.equal(seatDefaultsRoleFor(TABLE, 'work-seat'), null, 'a roles row that is not a seat row gives no defaults')
+  for (const row of Object.values(TABLE.roles)) assert.deepEqual(Object.keys(row), ['protocol'])
   // an entering work seat named test-author with writes true; a review seat fixer with writes true
   assert.deepEqual(
     promptKeysFor(TABLE, { seat: 'test-author', phase: 'work', enters: true, writes: true, protocol: seatProtocolFor(TABLE, { enters: true, writes: true }), rules: ['protocol.commit'] }),
@@ -119,31 +117,29 @@ test('AC2: protocol from enters and writes, defaults by seat name (resolver leve
   )
 })
 
-test('AC2: a queue seat drafter with no row and no rules or skills gets only its protocol key and one advisory naming it', () => {
+test('AC2 (0024): a queue seat drafter with no rules or skills gets only its protocol key and no plugin advisory', () => {
   const entry = dogfood({
     notes: [
       { key: 'draft', role: 'queue', required: true, owningSeat: 'drafter' },
       { key: 'session-tracking', role: 'work', required: true, owningSeat: 'implementer' },
     ],
     seats: [
-      { name: 'drafter', phase: 'queue', writes: false },
-      { name: 'implementer', phase: 'work', enters: true, writes: true },
+      { name: 'drafter', phase: 'queue', model: 'opus', effort: 'high', writes: false },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true },
     ],
   })
   const result = derive(entry)
   const drafter = result.stages.find((s) => s.seat === 'drafter')
   assert.deepEqual(drafter.rules, [])
   assert.equal(drafter.protocol, 'protocol.read-only-agent')
-  const adv = result.degradations.filter((d) => d.includes('drafter'))
-  assert.deepEqual(adv, ['seat drafter of feature-task has no defaults row: no rule or skill defaults (declare rules: and skills:)'])
-  assert.equal(result.degradations.some((d) => d.includes('implementer')), false, 'implementer has a row: no advisory')
+  assert.deepEqual(result.degradations.filter((d) => d.includes('drafter')), [], 'config validate reports a missing skills list, not the planner')
   assert.deepEqual(keysOf(prompts(result, 'drafter').workflow), ['protocol.read-only-agent'])
   // declaring both rules and skills silences it
   const declared = dogfood({
     ...entry,
     seats: [
-      { name: 'drafter', phase: 'queue', writes: false, rules: [], skills: [] },
-      { name: 'implementer', phase: 'work', enters: true, writes: true },
+      { name: 'drafter', phase: 'queue', model: 'opus', effort: 'high', writes: false, rules: [], skills: [] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true },
     ],
   })
   assert.deepEqual(derive(declared).degradations.filter((d) => d.includes('drafter')), [])
@@ -153,13 +149,13 @@ test('AC2: a served test-author seat that enters with writes true gets the entry
   const entry = dogfood({
     notes: [
       { key: 'specification', role: 'queue', required: true, owningSeat: 'planner' },
-      { key: 'test-manifest', role: 'work', required: true, owningSeat: 'test-author' },
+      { key: 'test-manifest', role: 'work', required: true, owningSeat: 'test-author', independentOf: ['implementer'] },
       { key: 'session-tracking', role: 'work', required: true, owningSeat: 'implementer' },
     ],
     seats: [
-      { name: 'planner', phase: 'queue', writes: false },
-      { name: 'test-author', phase: 'work', enters: true, writes: true },
-      { name: 'implementer', phase: 'work', writes: true, after: ['test-author'] },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', writes: false },
+      { name: 'test-author', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true, rules: ['commit-message'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', writes: true, after: ['test-author'] },
     ],
   })
   const result = derive(entry)
@@ -176,9 +172,9 @@ test('AC2: a served test-author seat that enters with writes true gets the entry
 test('AC3: served writes and transitions: entering seat with none declared, declared [complete] without entering, the exact line', () => {
   const entry = dogfood({
     seats: [
-      { name: 'planner', phase: 'queue', writes: false, transitions: ['complete'] },
-      { name: 'implementer', phase: 'work', enters: true, writes: true },
-      { name: 'reviewer', phase: 'review', writes: false },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', writes: false, transitions: ['complete'] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true },
+      { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', writes: false },
     ],
   })
   const result = derive(entry)
@@ -193,9 +189,9 @@ test('AC3: served writes and transitions: entering seat with none declared, decl
 test('AC3: a seat whose served transitions are empty and that does not enter gets the "accepts no trigger" line', () => {
   const entry = dogfood({
     seats: [
-      { name: 'planner', phase: 'queue', writes: false, transitions: [] },
-      { name: 'implementer', phase: 'work', enters: true, writes: true },
-      { name: 'reviewer', phase: 'review', writes: false },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', writes: false, transitions: [] },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true },
+      { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', writes: false },
     ],
   })
   const result = derive(entry)
@@ -203,7 +199,7 @@ test('AC3: a seat whose served transitions are empty and that does not enter get
   assert.match(prompts(result, 'planner').workflow, /^TRANSITIONS: in an open run the server accepts no trigger from your seat on item b0000000\. Send none\.$/m)
 })
 
-test('AC3: a seat-less schema carries neither transitions nor the line, and the served stage writes equals the served value', () => {
+test('AC3: a seat-less schema derives no stage (0024: no declared seats), and the served stage writes equals the served value', () => {
   const seatless = {
     status: 'ok', type: 'feature-task', configFingerprint: 'fp-sl', configSource: 'per-root',
     notes: [
@@ -212,16 +208,14 @@ test('AC3: a seat-less schema carries neither transitions nor the line, and the 
     ],
   }
   const result = derive(seatless)
-  for (const stage of result.stages) assert.equal('transitions' in stage, false, stage.seat)
-  assert.equal(prompts(result, 'implementer').workflow.includes('TRANSITIONS:'), false)
-  assert.equal(result.stages.find((s) => s.seat === 'implementer').protocol, 'protocol.entry-seat')
-  assert.equal(result.stages.find((s) => s.seat === 'planner').protocol, 'protocol.read-only-agent')
+  assert.deepEqual(result.stages, [])
+  assert.equal(result.exclude, 'no declared seats')
   // a queue seat declared writes true is a writer on the served path (the old path guessed from the phase)
   const writer = dogfood({
     seats: [
-      { name: 'planner', phase: 'queue', writes: true },
-      { name: 'implementer', phase: 'work', enters: true, writes: false },
-      { name: 'reviewer', phase: 'review', writes: false },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', writes: true },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: false },
+      { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', writes: false },
     ],
   })
   const w = derive(writer)
@@ -291,11 +285,11 @@ test('AC5: served owner, seat-aware schema with no declared orchestrator seat: s
 })
 
 test('AC5: a required note with a null served owner is unowned on the served path', () => {
-  const schema = { seats: [{ name: 'planner', phase: 'queue' }], notes: [{ key: 'a', role: 'queue', required: true, owningSeat: null }, { key: 'b', role: 'queue', required: false, owningSeat: null }, { key: 'c', role: 'queue', required: true, owningSeat: 'planner' }] }
+  const schema = { seats: [{ name: 'planner', phase: 'queue', model: 'opus', effort: 'high' }], notes: [{ key: 'a', role: 'queue', required: true, owningSeat: null }, { key: 'b', role: 'queue', required: false, owningSeat: null }, { key: 'c', role: 'queue', required: true, owningSeat: 'planner' }] }
   assert.deepEqual(ownership(schema, ['queue'], true), { unowned: ['a'], orchestratorNotes: [] })
 })
 
-test('AC5: seat-less schema: a served orchestrator note is in orchestratorNotes; an unannotated delegation-metadata goes to the implicit implementer on the served path only', () => {
+test('AC5 (0024): a seat-less schema is excluded with no declared seats on the served and the old path alike', () => {
   const seatless = {
     status: 'ok', type: 'feature-task', configFingerprint: 'fp-sl', configSource: 'per-root',
     notes: [
@@ -305,12 +299,11 @@ test('AC5: seat-less schema: a served orchestrator note is in orchestratorNotes;
       { key: 'orchestrator-confirmation', role: 'review', required: false, owningSeat: 'orchestrator' },
     ],
   }
-  const servedResult = derive(seatless)
-  assert.deepEqual(servedResult.orchestratorNotes, ['orchestrator-confirmation'])
-  assert.deepEqual(servedResult.stages.find((s) => s.seat === 'implementer').notes, ['session-tracking', 'delegation-metadata'])
-  const oldResult = derive(seatless, OLD_FEATURES)
-  assert.deepEqual(oldResult.orchestratorNotes.sort(), ['delegation-metadata', 'orchestrator-confirmation'])
-  assert.deepEqual(oldResult.stages.find((s) => s.seat === 'implementer').notes, ['session-tracking'])
+  for (const features of [SERVED_FEATURES, OLD_FEATURES]) {
+    const r = derive(seatless, features)
+    assert.equal(r.exclude, 'no declared seats')
+    assert.deepEqual(r.stages, [])
+  }
 })
 
 // ---- AC6 ---------------------------------------------------------------------------------------------------------
@@ -348,7 +341,7 @@ function verifyRow(stageList, rows, commits) {
 }
 
 const planner = { seat: 'planner', phase: 'queue', notes: [], writes: false, dispatch: {}, output: 'planner-v1' }
-const author = { seat: 'test-author', phase: 'work', enters: true, writes: true, notes: [], dispatch: {}, output: 'test-author-v1', readsExclude: [] }
+const author = { seat: 'test-author', phase: 'work', enters: true, writes: true, notes: [], dispatch: {}, output: 'independent-author-v1', readsExclude: [] }
 const implAfter = { seat: 'implementer', phase: 'work', writes: true, notes: [], dispatch: {}, output: 'implementer-v1' }
 const authorRow = { seat: 'test-author', pre: '9999999', post: '8888888', files: ['scripts/tests/x.test.mjs'] }
 const implRow = { seat: 'implementer', pre: 'aaaa000', post: 'bbbb111', files: ['src/x.js'] }
@@ -414,20 +407,20 @@ test('AC8: a schema whose only review seat is auditor and whose review note is u
       { key: 'review-checklist', role: 'review', required: false, owningSeat: null },
     ],
     seats: [
-      { name: 'planner', phase: 'queue', writes: false },
-      { name: 'implementer', phase: 'work', enters: true, writes: true },
-      { name: 'auditor', phase: 'review', writes: false },
+      { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', writes: false },
+      { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true },
+      { name: 'auditor', phase: 'review', model: 'opus', effort: 'high', writes: false },
     ],
   })
   assert.equal(laneSeatOf(entry.notes[2], entry, true), 'auditor')
   assert.equal(laneSeatOf({ key: 'x', role: 'review', owningSeat: 'reviewer' }, entry, true), 'reviewer', 'an owner wins')
   assert.equal(laneSeatOf({ key: 'x', role: 'review', reviewer: 'lead' }, entry, true), 'lead', 'a note reviewer wins over the one declared seat')
   assert.equal(laneSeatOf(entry.notes[2], { seats: [] }, true), 'reviewer', 'no declared review seat: the server default')
-  assert.equal(laneSeatOf(entry.notes[2], { seats: [{ name: 'a', phase: 'review' }, { name: 'b', phase: 'review' }] }, true), 'reviewer', 'two review seats: not guessed')
+  assert.equal(laneSeatOf(entry.notes[2], { seats: [{ name: 'a', phase: 'review', model: 'opus', effort: 'high' }, { name: 'b', phase: 'review', model: 'opus', effort: 'high' }] }, true), 'reviewer', 'two review seats: not guessed')
   const result = derive(entry)
   assert.deepEqual(result.reviewSeats, ['auditor'])
-  assert.deepEqual(result.degradations.filter((d) => d.includes('auditor')), ['seat auditor of feature-task has no defaults row: no rule or skill defaults (declare rules: and skills:)'])
-  assert.equal(result.reviewRules, null, 'an undeclared auditor has no rule defaults')
+  assert.deepEqual(result.degradations.filter((d) => d.includes('auditor')), [])
+  assert.equal(result.reviewRules, null, 'an auditor declaring no rules has none')
   // the same lane declaring rules and skills gets its rules under the auditor seat and no advisory
   const declared = dogfood({ ...entry, seats: entry.seats.map((s) => (s.name === 'auditor' ? { ...s, rules: ['review-scoping'], skills: [] } : s)) })
   const declaredResult = derive(declared)

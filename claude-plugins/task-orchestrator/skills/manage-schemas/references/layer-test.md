@@ -27,11 +27,11 @@ Question: is it how to do a seat's work well (method, criteria) in this project?
 Goes in: a skill the project owns, named on the seat's `skills` or on a note's `skill`.
 Owner: [config-format.md](config-format.md) "Seat-entry fields (`seats[]`, schema-level or trait-level)" (the `skills` row), "`skill` - exact-name rule".
 
-## 5. Seat default
+## 5. Seat binding
 
-Question: is it a shipped default, a skill or a rule a seat gets by its name, that this project keeps, drops or extends for one seat?
-Goes in: that seat's `skills` or `rules`. A plain list replaces the defaults, `[]` declares none, `{add: [...]}` keeps them and appends. Never an edit of the plugin's tables.
-Owner: [config-format.md](config-format.md) "Seat-entry fields (`seats[]`, schema-level or trait-level)" (the `rules` and `skills` rows); the tables are `hooks/lib/seat-rules.json` and `hooks/lib/seat-skill-defaults.json` in the plugin root; [audit-workflow.md](audit-workflow.md) "Stage 2 - Pointer (skill names)" shows where each binding comes from.
+Question: is it a recommended skill or rule (one the plugin ships for a seat to take up) that this project keeps, drops or extends for one seat?
+Goes in: that seat's `skills` or `rules`, a plain list that is the seat's whole binding: a seat that declares none is bound to nothing ([0024](../../../../../design/decisions/0024-seats-are-explicit.md)). Never an edit of the plugin's tables.
+Owner: [config-format.md](config-format.md) "Seat-entry fields (`seats[]`, schema-level or trait-level)" (the `rules` and `skills` rows); [example-schemas.md](example-schemas.md) "Seats: the recommended lists"; [audit-workflow.md](audit-workflow.md) "Stage 2 - Pointer (skill names)" shows where each binding comes from.
 
 ## 6. Protocol rule
 

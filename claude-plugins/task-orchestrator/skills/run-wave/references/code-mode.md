@@ -442,7 +442,7 @@ async function r1() {
   }
 
   // F2: the server features, F3: the protocol rules served for this root
-  const missingFeatures = ['seats', 'dispatchBySeat', 'rules'].filter((f) => !(snapshot.features || []).includes(f));
+  const missingFeatures = ['seats', 'dispatchBySeat', 'rules', 'seatDispatch'].filter((f) => !(snapshot.features || []).includes(f));
   if (missingFeatures.length) return { stopped: true, check: 'F2', missing: missingFeatures };
   const served = (snapshot.rulesServed || []).map((r) => r.key);
   const missingRules = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent'].filter((k) => !served.includes(k));
@@ -521,7 +521,7 @@ async function r1() {
       const s = await call('items_read', { select: 'schema', itemId: it.id });
       if (s.ok && features === null) features = s.data.features || [];
       schemas[it.id] = s.ok
-        ? { status: 'ok', type: s.data.type, configFingerprint: s.data.configFingerprint, configSource: s.data.configSource, notes: s.data.notes, seats: s.data.seats, dispatch: s.data.dispatch, dispatchBySeat: s.data.dispatchBySeat, resources: s.data.resources, orchestrator: s.data.orchestrator }
+        ? { status: 'ok', type: s.data.type, configFingerprint: s.data.configFingerprint, configSource: s.data.configSource, notes: s.data.notes, seats: s.data.seats, defaultSeats: s.data.defaultSeats, dispatch: s.data.dispatch, dispatchBySeat: s.data.dispatchBySeat, resources: s.data.resources, orchestrator: s.data.orchestrator }
         : { status: s.code === 'not_found' ? 'not-found' : 'unavailable' };
       if (source === 'work') {
         const keys = (s.ok ? s.data.notes : []).map((n) => n.key);

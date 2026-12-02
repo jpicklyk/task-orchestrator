@@ -37,7 +37,7 @@ function sent(k, id = ITEM_ID) {
 function authorStage(overrides = {}) {
   return {
     seat: 'test-author', phase: 'work', writes: true, notes: ['test-manifest'], dispatch: {},
-    output: 'test-author-v1', inputNotes: ['test-plan'], ...overrides,
+    output: 'independent-author-v1', inputNotes: ['test-plan'], ...overrides,
   }
 }
 
@@ -235,13 +235,13 @@ test('S8: a resumed item whose stages have no planner-v1 stage still renders the
 
 // ---- S9 ----
 
-test('S9: OUTPUT_SCHEMAS["test-author-v1"] requires manifestScenarios as an array of strings, also inside envelopeSchema', () => {
+test('S9: OUTPUT_SCHEMAS["independent-author-v1"] requires manifestScenarios as an array of strings, also inside envelopeSchema', () => {
   const core = loadCore(SCRIPT_PATH)
   const expected = { type: 'array', items: { type: 'string' } }
-  const schema = core.OUTPUT_SCHEMAS['test-author-v1']
+  const schema = core.OUTPUT_SCHEMAS['independent-author-v1']
   assert.ok(schema.required.includes('manifestScenarios'))
   assert.deepEqual(schema.properties.manifestScenarios, expected)
-  const env = core.envelopeSchema('test-author-v1')
+  const env = core.envelopeSchema('independent-author-v1')
   const out = env.properties.output
   assert.ok(out.required.includes('manifestScenarios'))
   assert.deepEqual(out.properties.manifestScenarios, expected)
@@ -272,7 +272,7 @@ test('S10: Method B stageResult rejects a test-author envelope lacking manifestS
 
 // ---- S11 ----
 
-test('S11: every test-author-v1 prompt carries the manifestScenarios line once in its RETURN paragraph; planner and implementer prompts do not', () => {
+test('S11: every independent-author-v1 prompt carries the manifestScenarios line once in its RETURN paragraph; planner and implementer prompts do not', () => {
   const core = loadCore(SCRIPT_PATH)
   for (const bound of [false, true]) {
     for (const withInput of [true, false]) {

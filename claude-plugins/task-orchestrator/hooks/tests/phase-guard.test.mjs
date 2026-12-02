@@ -533,7 +533,7 @@ test('multiple recorded items — only the ones with missing work/review notes a
 
 // ── Seat awareness (8b4afacc / 8c6170d6 / 2c90be3d): agent_type-driven seat filtering ──────────
 
-test('S1: implementer, work, missing [test-manifest] -> {}, marker deleted', async () => {
+test('S1: implementer, work, missing [test-manifest], no missingBySeat -> blocks on test-manifest (no key fallback, 0024)', async () => {
   const tempDir = freshTempDir();
   const sessionId = `seat-s1-${randomUUID()}`;
   const agentId = 'agent-1';
@@ -548,16 +548,17 @@ test('S1: implementer, work, missing [test-manifest] -> {}, marker deleted', asy
       tempDir,
       `http://127.0.0.1:${server.address().port}`
     );
-    assert.equal(res.status, 0);
-    assert.equal(res.stdout.trim(), '{}');
-    assert.deepEqual(readMarker(tempDir, sessionId, agentId).items, []);
+    // Decision 0024: no plugin fallback by key; without missingBySeat the flat missing list applies whole.
+    const out = JSON.parse(res.stdout);
+    assert.equal(out.decision, 'block');
+    assert.ok(out.reason.includes('test-manifest'), out.reason);
   } finally {
     await stopStub(server);
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
-test('S2: implementer, work, missing [session-tracking, test-manifest] -> blocks on session-tracking only', async () => {
+test('S2: implementer, work, missing [session-tracking, test-manifest], no missingBySeat -> blocks on both', async () => {
   const tempDir = freshTempDir();
   const sessionId = `seat-s2-${randomUUID()}`;
   const agentId = 'agent-1';
@@ -575,7 +576,7 @@ test('S2: implementer, work, missing [session-tracking, test-manifest] -> blocks
     const out = JSON.parse(res.stdout);
     assert.equal(out.decision, 'block');
     assert.ok(out.reason.includes('session-tracking'), out.reason);
-    assert.ok(!out.reason.includes('test-manifest'), out.reason);
+    assert.ok(out.reason.includes('test-manifest'), out.reason);
     assert.equal(readMarker(tempDir, sessionId, agentId).blocks, 1);
   } finally {
     await stopStub(server);
@@ -677,7 +678,7 @@ test('S6: implementer seat, item in review, missing [review-checklist] -> {} (se
   }
 });
 
-test('S7-seat: agent_type absent, work, missing [session-tracking, test-manifest] -> blocks on session-tracking only', async () => {
+test('S7-seat: agent_type absent, work, missing [session-tracking, test-manifest] -> blocks on both', async () => {
   const tempDir = freshTempDir();
   const sessionId = `seat-s7-${randomUUID()}`;
   const agentId = 'agent-1';
@@ -691,14 +692,14 @@ test('S7-seat: agent_type absent, work, missing [session-tracking, test-manifest
     const out = JSON.parse(res.stdout);
     assert.equal(out.decision, 'block');
     assert.ok(out.reason.includes('session-tracking'), out.reason);
-    assert.ok(!out.reason.includes('test-manifest'), out.reason);
+    assert.ok(out.reason.includes('test-manifest'), out.reason);
   } finally {
     await stopStub(server);
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
-test('S8-seat: agent_type absent, work, missing [test-manifest] -> {}', async () => {
+test('S8-seat: agent_type absent, work, missing [test-manifest] -> blocks on it', async () => {
   const tempDir = freshTempDir();
   const sessionId = `seat-s8-${randomUUID()}`;
   const agentId = 'agent-1';
@@ -709,8 +710,10 @@ test('S8-seat: agent_type absent, work, missing [test-manifest] -> {}', async ()
   });
   try {
     const res = await runHook({ session_id: sessionId, agent_id: agentId }, tempDir, `http://127.0.0.1:${server.address().port}`);
-    assert.equal(res.status, 0);
-    assert.equal(res.stdout.trim(), '{}');
+    // Decision 0024: no plugin fallback by key; without missingBySeat the flat missing list applies whole.
+    const out = JSON.parse(res.stdout);
+    assert.equal(out.decision, 'block');
+    assert.ok(out.reason.includes('test-manifest'), out.reason);
   } finally {
     await stopStub(server);
     rmSync(tempDir, { recursive: true, force: true });
@@ -758,8 +761,10 @@ test('S10: bare "implementer" behaves exactly like S1', async () => {
       tempDir,
       `http://127.0.0.1:${server.address().port}`
     );
-    assert.equal(res.status, 0);
-    assert.equal(res.stdout.trim(), '{}');
+    // Decision 0024: no plugin fallback by key; without missingBySeat the flat missing list applies whole.
+    const out = JSON.parse(res.stdout);
+    assert.equal(out.decision, 'block');
+    assert.ok(out.reason.includes('test-manifest'), out.reason);
   } finally {
     await stopStub(server);
     rmSync(tempDir, { recursive: true, force: true });
@@ -790,7 +795,7 @@ test('S11: task-orchestrator:implementer-helper, review, missing [x] -> blocks (
   }
 });
 
-test('S12-seat: two items, A filters to empty (test-manifest only), B has its own missing key -> reason names only B', async () => {
+test('S12-seat: two items, A missing test-manifest, B missing its own key -> reason names both', async () => {
   const tempDir = freshTempDir();
   const sessionId = `seat-s12-${randomUUID()}`;
   const agentId = 'agent-1';
@@ -809,7 +814,7 @@ test('S12-seat: two items, A filters to empty (test-manifest only), B has its ow
     );
     const out = JSON.parse(res.stdout);
     assert.equal(out.decision, 'block');
-    assert.ok(!out.reason.includes(itemA.slice(0, 8)), out.reason);
+    assert.ok(out.reason.includes(itemA.slice(0, 8)), out.reason);
     assert.ok(out.reason.includes(itemB.slice(0, 8)), out.reason);
     assert.ok(out.reason.includes('session-tracking'), out.reason);
   } finally {
@@ -818,7 +823,7 @@ test('S12-seat: two items, A filters to empty (test-manifest only), B has its ow
   }
 });
 
-test('S13: raw missing [test-manifest, session-tracking] with skillPointer test-author -> reason omits the hint', async () => {
+test('S13: raw missing [test-manifest, session-tracking] with skillPointer test-author -> the first key is kept and its hint shown', async () => {
   const tempDir = freshTempDir();
   const sessionId = `seat-s13-${randomUUID()}`;
   const agentId = 'agent-1';
@@ -836,7 +841,8 @@ test('S13: raw missing [test-manifest, session-tracking] with skillPointer test-
     const out = JSON.parse(res.stdout);
     assert.equal(out.decision, 'block');
     assert.ok(out.reason.includes('session-tracking'), out.reason);
-    assert.ok(!out.reason.includes('test-author'), out.reason);
+    assert.ok(out.reason.includes('test-manifest'), out.reason);
+    assert.ok(out.reason.includes('test-author'), 'the first raw key is kept, so its skill pointer hint is shown');
   } finally {
     await stopStub(server);
     rmSync(tempDir, { recursive: true, force: true });

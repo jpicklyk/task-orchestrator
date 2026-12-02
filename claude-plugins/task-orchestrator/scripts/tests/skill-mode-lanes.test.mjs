@@ -46,6 +46,10 @@ const snapshot = () => JSON.parse(readFileSync(join(FIXTURES, 'independent-two.j
 function argsFor(reviewNotes) {
   const snap = snapshot()
   snap.schemas[ITEM].notes.push(...reviewNotes)
+  // 0024: every review seat a note names is declared, with its dispatch (the planner refuses a seat without one).
+  for (const seat of [...new Set(reviewNotes.map((n) => n.seat).filter(Boolean))]) {
+    snap.schemas[ITEM].seats.push({ name: seat, phase: 'review', model: 'opus', effort: 'high' })
+  }
   const built = buildPlanDoc(snap, { now: NOW })
   assert.equal(built.ok, true, JSON.stringify(built.errors))
   const doc = built.doc
@@ -129,7 +133,7 @@ function rawPlan(stage) {
   return {
     contract: 'review-wave/args-v1', runId: 'r-test-0001', rootId: 'root-test-0001', baseSha: 'e77c3e95',
     worktreeMode: 'shared', entryMode: 'pre-entered',
-    capabilities: { features: ['seats', 'dispatchBySeat', 'rules'], phase0Hooks: true },
+    capabilities: { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'rules'], phase0Hooks: true },
     items: [{
       id: 'item-aaaaaaaa', short: 'aaaaaaaa', type: 'test-item', configFingerprint: 'fp-1', traits: [],
       worktree: '/tmp/wt-aaaaaaaa', stages: [stage],
@@ -207,7 +211,12 @@ const CANDIDATE = {
   complexity: 2, type: 'scratch-x', role: 'queue', parentId: null, traits: [], hasChildren: false, source: 'ready',
 }
 const SERVED = [{ key: 'rule-r', rulesVersion: '1' }]
-const schemaWith = (notes) => ({ status: 'ok', type: 'scratch-x', configFingerprint: 'fp-79', configSource: 'per-root', notes })
+// 0024: a type planned into a run declares its seats, with their dispatch.
+const SEATS = [
+  { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+  { name: 'implementer', phase: 'work', enters: true, model: 'sonnet', effort: 'medium' },
+]
+const schemaWith = (notes) => ({ status: 'ok', type: 'scratch-x', configFingerprint: 'fp-79', configSource: 'per-root', seats: SEATS, notes })
 const derive = (notes) => deriveStages(CANDIDATE, schemaWith(notes), { rulesServed: SERVED, noteOwners: [] })
 const stageOf = (result, seat) => result.stages.find((s) => s.seat === seat)
 

@@ -187,7 +187,9 @@ test('S2: proseExceptions holds nothing for agents/ or bundled-rules/ files', ()
 // section), which the seat fetches first; the agent definitions no longer restate it.
 for (const name of SEAT_AGENTS) {
   test(`S3: the protocol rule of agents/${name}.md states the seat-token rule (seatToken, unauthenticated); the agent does not restate it`, () => {
-    const protocol = JSON.parse(readFileSync(join(PLUGIN, 'hooks', 'lib', 'seat-rules.json'), 'utf8')).roles[name].protocol;
+    // The test-author agent works an in-phase work seat; the table keeps no row by that seat name (decision 0024).
+    const row = name === 'test-author' ? 'work-seat' : name;
+    const protocol = JSON.parse(readFileSync(join(PLUGIN, 'hooks', 'lib', 'seat-rules.json'), 'utf8')).roles[row].protocol;
     const section = sectionOf(readText(rulePath(protocol)), 'claude:');
     assert.notEqual(section, null, `${protocol} has a "## claude:" section`);
     assert.deepEqual(missingPlain(section, ['seatToken', 'unauthenticated']), []);
@@ -389,7 +391,12 @@ test('S13: an unknown snake_case token would be caught by the S6 vocabulary', ()
   assert.deepEqual(tokens.filter((t) => !VOCAB.has(t)), ['advance_item']);
 });
 const SEAT_RULES_TABLE = JSON.parse(readFileSync(join(PLUGIN, 'hooks', 'lib', 'seat-rules.json'), 'utf8'));
-const TABLE_KEYS = [...new Set([...Object.values(SEAT_RULES_TABLE.roles).flatMap((r) => [r.protocol, ...r.defaults]), SEAT_RULES_TABLE.capabilities.commit])];
+// The table holds protocol keys and the run-inserted extractor's own binding (decision 0024: no defaults by seat name).
+const TABLE_KEYS = [...new Set([
+  ...Object.values(SEAT_RULES_TABLE.roles).map((r) => r.protocol),
+  ...Object.values(SEAT_RULES_TABLE.inserted || {}).flatMap((r) => r.rules || []),
+  SEAT_RULES_TABLE.capabilities.commit,
+])];
 
 // S14 (AC1, D9): a seat agent file cites the one data file for its protocol and plugin-chosen keys and names no key the table holds.
 test('S14: every seat agent file cites hooks/lib/seat-rules.json', () => {
@@ -398,8 +405,8 @@ test('S14: every seat agent file cites hooks/lib/seat-rules.json', () => {
   }
 });
 
-test('S14: no seat agent file names a key in play (a protocol, plugin-chosen or default key of the table)', () => {
-  assert.ok(TABLE_KEYS.length >= 9, 'fixture: the table yields its keys: ' + TABLE_KEYS.join(','));
+test('S14: no seat agent file names a key in play (a protocol key or the inserted binding of the table)', () => {
+  assert.ok(TABLE_KEYS.length >= 6, 'fixture: the table yields its keys: ' + TABLE_KEYS.join(','));
   for (const name of SEAT_AGENTS) {
     const text = readText(agentPath(name));
     for (const key of TABLE_KEYS) {

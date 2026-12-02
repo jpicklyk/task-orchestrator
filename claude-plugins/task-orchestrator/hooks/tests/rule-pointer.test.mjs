@@ -463,8 +463,8 @@ test('S12: no config, an invalid rootId (a/b) or no project block -> no rules re
 
 test('S13: PG makes no rules request without a hint to build (no pointer, an invalid hint, no block)', async () => {
   const W = [
-    { name: 'implementer', phase: 'work', enters: true },
-    { name: 'orchestrator', phase: 'work', after: ['implementer'] },
+    { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true },
+    { name: 'orchestrator', phase: 'work', model: 'sonnet', effort: 'medium', after: ['implementer'] },
   ];
   const noPointer = await pgOnce({ rules: rulesOk(R, ['x-rule']), gate: {} });
   assert.equal(noPointer.out.decision, 'block');

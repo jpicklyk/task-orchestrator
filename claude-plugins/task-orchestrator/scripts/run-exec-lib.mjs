@@ -22,9 +22,8 @@ import { sumUsage, transcriptMeters } from './lib/meters.mjs'
 import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report.mjs'
 // The dispatch policy and the seat rule table are the files read outside io: reseat escalates a fix cycle's
 // effort with the policy; the review prompt and review-wave args take the reviewer's keys from the table.
-import { escalate, ceilingReached, forClass, loadPolicy } from './lib/dispatch-policy.mjs'
-import { projectForClass } from './lib/dispatch-overlay.mjs'
-import { policyClassFor, selectPostRunSteps, laneSeatOf, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
+import { escalate, ceilingReached, loadPolicy } from './lib/dispatch-policy.mjs'
+import { selectPostRunSteps, laneSeatOf, resolveDispatch, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
 
 export const STATE_CONTRACT = 'run-wave/state-v1'
@@ -461,7 +460,7 @@ export function next(core, doc, state) {
       seat: stage.seat,
       model: stage.dispatch.model,
       effort: stage.dispatch.effort,
-      agentType: stage.dispatch.agent ?? (isMethodB(doc) && stage.output === 'test-author-v1' ? 'task-orchestrator:test-author' : null),
+      agentType: stage.dispatch.agent ?? (isMethodB(doc) && stage.output === 'independent-author-v1' ? 'task-orchestrator:test-author' : null),
       lockKeys: keys,
     })
   }
@@ -539,7 +538,7 @@ const RESEAT_SEAT_RE = FIX_CYCLE_SEAT_RE
 /** reseat causes: only a review Fail or a test failure is a failure that escalates effort. */
 export const RESEAT_CAUSES = ['review', 'test', 'carry-in', 'breach']
 const ESCALATING_CAUSES = new Set(['review', 'test'])
-const ESCALATING_OUTPUTS = new Set(['implementer-v1', 'test-author-v1'])
+const ESCALATING_OUTPUTS = new Set(['implementer-v1', 'independent-author-v1'])
 
 /** Anthropic's "stop and report when checks pass" line, added to a fix cycle that runs at the escalation ceiling. */
 export const CEILING_STOP_LINE = 'When the checks pass, stop and report; do not start further review rounds.'
@@ -694,7 +693,7 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   const outs = Object.assign({}, resItem.outputs || {})
   const declStage = item.stages.find((s) => s.output === 'declarations-v1')
   if (opts.declarations !== undefined && opts.declarations !== null) {
-    if (baseStage.output !== 'test-author-v1') {
+    if (baseStage.output !== 'independent-author-v1') {
       throw new Error('invalid args: --declarations is valid only for a test-author base seat')
     }
     if (!declStage) {
@@ -704,7 +703,7 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
       outs[declStage.seat] = Object.assign({}, outs[declStage.seat] || {}, { declarations: opts.declarations })
     }
   }
-  if (baseStage.output === 'test-author-v1' && declStage) {
+  if (baseStage.output === 'independent-author-v1' && declStage) {
     const d = outs[declStage.seat]
     if (!d || isAbsentDeclaration(d.declarations)) {
       return { ok: false, error: `missingDeclaration: ${seat} has no declarations` }
@@ -770,10 +769,10 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   const ledger = Array.isArray(outItem.reseats) ? outItem.reseats : []
   let entry = ledger.find((e) => e.seat === seat)
 
-  const baseEffort = (baseStage.dispatch && baseStage.dispatch.effort) ||
-    (opts.policyPath
-      ? forClass(policyClassFor(baseSeat, baseStage.phase), opts.policyPath)
-      : projectForClass(policyClassFor(baseSeat, baseStage.phase))).effort
+  // The base seat's declared dispatch (decision 0024): the planner refuses a seat with no effort, so a plan stage
+  // without one is a malformed plan, never a reason to fall back to a class chosen by the seat's name.
+  const baseEffort = baseStage.dispatch && baseStage.dispatch.effort
+  if (!baseEffort) throw new Error(`invalid args: base seat ${baseSeat} has no dispatch effort`)
   const escalates = ESCALATING_CAUSES.has(cause) && ESCALATING_OUTPUTS.has(baseStage.output)
   // A replay returns what the row recorded; a new row (or an old row lacking step) computes it.
   const step = entry && Number.isInteger(entry.step) && entry.step >= 1
@@ -1372,7 +1371,7 @@ export function scanTextEncoding(path, bytes) {
  * 'planner sweep <kind> "<grep cut to 60 characters>" disposed <d> of <h>'; a sweep that is not an
  * array is the warning '<short> planner sweep not reported' (`[]` is reported); each `unowned`
  * file of an entry is the warning '<short> docs sweep unowned <file>'. When the planner's
- * testPlanScenarios and the test-author-v1 output's manifestScenarios are both arrays, each
+ * testPlanScenarios and the independent-author-v1 output's manifestScenarios are both arrays, each
  * distinct plan id absent from the manifest (exact compare, plan order) is the finding
  * 'test-manifest misses plan scenario <id>'; manifest ids absent from the plan are ignored.
  * Optional priorResult (a raw earlier result-v1 or state-v1) supplies the planner output of an item
@@ -1438,12 +1437,12 @@ export function verify(doc, result, gitFacts, priorResult) {
     const declared = declaredBy(argItem)
     const plannerOut = declared.plannerOut
 
-    // D5: with no test-author-v1 stage on this item, the implementer's owned set widens to
+    // D5: with no independent-author-v1 stage on this item, the implementer's owned set widens to
     // include the planner's testFiles/existingTestEdits — those tests are "unowned" by anyone
     // else, so the implementer writing them is not a foreign-file finding.
-    const hasTestAuthorStage = argItem.stages.some((s) => s.output === 'test-author-v1')
+    const hasIndependentAuthorStage = argItem.stages.some((s) => s.output === 'independent-author-v1')
     const implOwner = makeOwner(
-      [...declared.main, ...declared.docs, ...(hasTestAuthorStage ? [] : [...declared.tests, ...declared.edits])],
+      [...declared.main, ...declared.docs, ...(hasIndependentAuthorStage ? [] : [...declared.tests, ...declared.edits])],
       roots
     )
     const authorOwner = makeOwner([...declared.tests, ...declared.edits], roots)
@@ -1504,9 +1503,9 @@ export function verify(doc, result, gitFacts, priorResult) {
           findings.push(`missing Seat trailer ${commit.sha.slice(0, 7)}`)
         }
         const files = (commit.files || []).map((f) => relativizePath(f, roots))
-        const who = stage.output === 'implementer-v1' ? 'implementer' : 'test-author'
+        const who = stage.seat
         const owner = stage.output === 'implementer-v1' ? implOwner
-          : stage.output === 'test-author-v1' ? authorOwner : null
+          : stage.output === 'independent-author-v1' ? authorOwner : null
         if (owner) {
           for (const f of files) {
             const foreign = foreignOwner(f, owner)
@@ -1590,7 +1589,7 @@ export function verify(doc, result, gitFacts, priorResult) {
         }
       }
       const planIds = plannerOut.testPlanScenarios
-      const authorOut = outputForStageId(resItem, argItem, 'test-author-v1')
+      const authorOut = outputForStageId(resItem, argItem, 'independent-author-v1')
       const manifestIds = authorOut ? authorOut.manifestScenarios : undefined
       if (Array.isArray(planIds) && Array.isArray(manifestIds)) {
         const inManifest = new Set(manifestIds)
@@ -2470,9 +2469,10 @@ export function reviewWaveArgs(core, doc, snapshot, result, shorts, priorResult)
     }
     const stages = []
     for (const [lane, g] of groups) {
-      const dispatch =
-        (schema.dispatchBySeat && schema.dispatchBySeat.review && schema.dispatchBySeat.review[g.seat]) ||
-        (schema.dispatch && schema.dispatch.review) || {}
+      // The lane seat's own dispatch, then the review phase's, then its per-seat override, field by field (0024).
+      const dispatch = Object.fromEntries(
+        Object.entries(resolveDispatch(schema, g.seat, 'review', { implicitOwner: true })).filter(([, v]) => v != null)
+      )
       const stage = {
         seat: g.seat,
         lane,
@@ -2511,7 +2511,13 @@ export function reviewWaveArgs(core, doc, snapshot, result, shorts, priorResult)
       return seen
     }
     const po = plannerOut || {}
+    // The implementer and independent-author stages by their output contract, never by seat name (decision 0024).
+    const seatOfOutput = (output) => {
+      const st = (item.stages || []).find((s) => s && s.output === output)
+      return st ? st.seat : null
+    }
     const postOf = (seat) => {
+      if (!seat) return []
       const st = resItem && (resItem.stages || []).find((s) => s.seat === seat)
       const post = st && st.commits && st.commits.post
       return post ? [post] : []
@@ -2533,7 +2539,11 @@ export function reviewWaveArgs(core, doc, snapshot, result, shorts, priorResult)
           testAuthor: rel([].concat(po.testFiles || [], (po.existingTestEdits || []).filter((e) => e && e.file).map((e) => e.file))),
           docs: rel(po.docFiles || []),
         },
-        commits: { implementer: postOf('implementer'), testAuthor: postOf('test-author'), fixtureRepairs: [] },
+        commits: {
+          implementer: postOf(seatOfOutput('implementer-v1')),
+          testAuthor: postOf(seatOfOutput('independent-author-v1')),
+          fixtureRepairs: [],
+        },
       },
     })
   }

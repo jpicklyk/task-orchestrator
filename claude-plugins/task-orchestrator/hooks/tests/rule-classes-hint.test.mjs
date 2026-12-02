@@ -25,7 +25,7 @@ const READ_TOOL = 'mcp__mcp-task-orchestrator__items_read'
 const R = '11111111-1111-1111-1111-111111111111'
 const U1 = '4a468f6c-9434-4cbf-97e8-b6c546c1b112'
 const PC = 'protocol.commit'
-const SERVED_FEATURES = ['seats', 'dispatchBySeat', 'seatSkills', 'seatWrites']
+const SERVED_FEATURES = ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills', 'seatWrites']
 const OTHER = ['commit-message', 'closure-notes', 'planning-sweeps', 'review-cited-claims', 'review-scoping', 'protocol.in-phase-seat', 'protocol.entry-seat', 'protocol.read-only-agent']
 
 const tracked = []
@@ -47,10 +47,10 @@ const fixture = () => {
 const okEnvelope = (data) => ({ status: 200, body: { ok: true, data, meta: { reqId: 'req00001' } } })
 const rulesOk = (keys) => okEnvelope({ results: [{ ok: true, rootId: R, rules: keys.map((key) => ({ key, rulesVersion: 'v1', updatedAt: '2026-01-01T00:00:00Z' })) }], summary: { ok: 1, failed: 0 } })
 const SEATS = [
-  { name: 'planner', phase: 'queue', writes: false, skills: [] },
-  { name: 'implementer', phase: 'work', enters: true, writes: true, skills: [] },
-  { name: 'test-author', phase: 'work', writes: true, skills: [] },
-  { name: 'reviewer', phase: 'review', writes: false, skills: [] },
+  { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', writes: false, skills: [], rules: ['planning-sweeps', 'review-cited-claims'] },
+  { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true, skills: [], rules: ['closure-notes', 'commit-message'] },
+  { name: 'test-author', phase: 'work', model: 'sonnet', effort: 'medium', writes: true, skills: [], rules: ['commit-message'] },
+  { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', writes: false, skills: [], rules: ['review-scoping', 'review-cited-claims'] },
 ]
 const schemaView = (features) => okEnvelope({ type: 'feature-task', configFingerprint: 'fp', configSource: 'per-root', notes: [], seats: SEATS, features })
 
@@ -163,6 +163,6 @@ test('S10 probes: a served test-author gets in-phase, protocol.commit, commit-me
   assert.equal(author.fatal, 'protocol.in-phase-seat')
   const planner = parsed(await hintText({ rules: [PC, ...OTHER], ctx: CTX.planner }))
   assert.deepEqual(planner.keys, ['protocol.read-only-agent', 'planning-sweeps', 'review-cited-claims'])
-  const old = parsed(await hintText({ rules: [PC, ...OTHER], features: ['seats', 'dispatchBySeat', 'seatSkills'], ctx: CTX.implementer }))
+  const old = parsed(await hintText({ rules: [PC, ...OTHER], features: ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills'], ctx: CTX.implementer }))
   assert.deepEqual(old.keys, ['protocol.entry-seat', PC, 'closure-notes', 'commit-message'])
 })

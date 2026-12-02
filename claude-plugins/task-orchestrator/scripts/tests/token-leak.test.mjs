@@ -261,7 +261,7 @@ test('S12 (review-wave): lane prompts, log lines and the result carry no seeded 
   const raw = {
     contract: 'review-wave/args-v1', runId: w.bound.args.runId, rootId: 'root-test-0001', baseSha: 'e77c3e95',
     worktreeMode: 'shared', entryMode: 'pre-entered', serverRunId: SERVER_RUN,
-    capabilities: { features: ['seats', 'dispatchBySeat', 'rules'], phase0Hooks: true },
+    capabilities: { features: ['seats', 'dispatchBySeat', 'seatDispatch', 'rules'], phase0Hooks: true },
     deferred: [],
     items: [{
       id: `item-aaaaaaaa`, short: 'aaaaaaaa', type: 'test-item', configFingerprint: 'fp-1', traits: [], worktree: '/tmp/wt-aaaaaaaa',

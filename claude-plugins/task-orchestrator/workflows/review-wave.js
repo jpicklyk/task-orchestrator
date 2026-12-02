@@ -30,88 +30,48 @@ const SEAT_RULES = Object.freeze({
     "entry": "protocol.entry-seat",
     "inPhase": "protocol.in-phase-seat",
     "readOnly": "protocol.read-only-agent",
-    "commit": "protocol.commit",
-    "seatRows": [
-      "planner",
-      "implementer",
-      "test-author",
-      "reviewer",
-      "declarations-extractor"
-    ]
+    "commit": "protocol.commit"
   },
   "roles": {
     "planner": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": [
-        "planning-sweeps",
-        "review-cited-claims",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.in-phase-seat"
     },
     "implementer": {
-      "protocol": "protocol.entry-seat",
-      "defaults": [
-        "closure-notes",
-        "commit-message",
-        "seat-conduct"
-      ]
-    },
-    "test-author": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": [
-        "commit-message",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.entry-seat"
     },
     "reviewer": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": [
-        "review-scoping",
-        "review-cited-claims",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.read-only-agent"
     },
     "declarations-extractor": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": [
-        "declarations-extractor",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.read-only-agent"
     },
     "work-seat": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": [
-        "commit-message",
-        "seat-conduct"
-      ]
+      "protocol": "protocol.in-phase-seat"
     },
     "queue-seat": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": [
-        "seat-conduct"
-      ]
+      "protocol": "protocol.in-phase-seat"
     },
     "read-only": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": [
-        "seat-conduct"
-      ]
+      "protocol": "protocol.read-only-agent"
     },
     "orchestrator": {
-      "protocol": "protocol.orchestrator",
-      "defaults": [
-        "orchestration-discipline",
-        "closure-notes",
-        "feature-closure"
+      "protocol": "protocol.orchestrator"
+    }
+  },
+  "inserted": {
+    "declarations-extractor": {
+      "rules": [
+        "declarations-extractor",
+        "seat-conduct"
       ]
     }
   }
 })
 /**
  * seatRoleOf(stage) -> role | null (old path: a server without seatWrites; remove one release after seatWrites). stage = {seat, phase, output, enters, writes, notes}.
- * orchestrator: null; review phase: reviewer; a known output, else a known seat name (an `-a<n>` fix-cycle
- * suffix read as its base): that role; writes false with no notes: read-only; work phase: implementer when it
- * enters, else work-seat; otherwise queue-seat.
+ * The role only picks a protocol key. orchestrator: null; review phase: reviewer; a known output contract: its role;
+ * a planner or implementer name (an `-a<n>` suffix read as its base): that role; writes false with no notes: read-only;
+ * work phase: implementer when it enters, else work-seat; otherwise queue-seat.
  */
 function seatRoleOf(stage) {
   const s = stage && typeof stage === 'object' ? stage : {};
@@ -121,12 +81,13 @@ function seatRoleOf(stage) {
   const byOutput = {
     'planner-v1': 'planner',
     'implementer-v1': 'implementer',
-    'test-author-v1': 'test-author',
+    'independent-author-v1': 'work-seat',
     'declarations-v1': 'declarations-extractor',
   };
   if (typeof s.output === 'string' && Object.prototype.hasOwnProperty.call(byOutput, s.output)) return byOutput[s.output];
+  // Old path only: a server without seatWrites serves no writes fact to choose a protocol from.
   const base = seat.replace(/-a[1-9][0-9]*$/, '');
-  if (base === 'planner' || base === 'implementer' || base === 'test-author') return base;
+  if (base === 'planner' || base === 'implementer') return base;
   if (!s.writes && (!Array.isArray(s.notes) || s.notes.length === 0)) return 'read-only';
   if (s.phase === 'work') return s.enters ? 'implementer' : 'work-seat';
   return 'queue-seat';
@@ -160,64 +121,23 @@ function seatProtocolFor(table, facts) {
   return f.writes ? c.inPhase : c.readOnly;
 }
 
-/**
- * seatDefaultsRoleFor(table, seat) -> the role whose defaults row a seat name gets (its `-a<n>` fix-cycle suffix
- * stripped), when that name is one of capabilities.seatRows with a roles row; null (no defaults) otherwise.
- */
-function seatDefaultsRoleFor(table, seat) {
-  const c = table && table.capabilities;
-  if (!c || typeof seat !== 'string') return null;
-  const base = seat.replace(/-a[1-9][0-9]*$/, '');
-  const roles = (table && table.roles) || {};
-  return c.seatRows.includes(base) && roles[base] ? base : null;
-}
-
-/**
- * bindingListEntries(value, defaults, addSupported) -> {entries: [{k, from}], mode}
- * One reading of a binding list. An array replaces the defaults (from 'declared', mode 'declared'). When
- * addSupported is true, a plain object whose only own key is `add` holding an array gives the defaults
- * (from 'default') then the add entries (from 'declared'), mode 'added'. Anything else (absent, null, a
- * malformed object, an add form without the flag) gives the defaults, mode 'default'. A non-array defaults
- * reads as []. No dedupe or filtering here: each resolver keeps its own.
- */
-function bindingListEntries(value, defaults, addSupported) {
-  const base = Array.isArray(defaults) ? defaults : [];
-  if (Array.isArray(value)) return { entries: value.map((k) => ({ k, from: 'declared' })), mode: 'declared' };
-  if (
-    addSupported === true &&
-    value !== null &&
-    typeof value === 'object' &&
-    Object.getPrototypeOf(value) === Object.prototype &&
-    Object.keys(value).length === 1 &&
-    Array.isArray(value.add)
-  ) {
-    return {
-      entries: base.map((k) => ({ k, from: 'default' })).concat(value.add.map((k) => ({ k, from: 'declared' }))),
-      mode: 'added',
-    };
-  }
-  return { entries: base.map((k) => ({ k, from: 'default' })), mode: 'default' };
-}
-
 function seatRulesIsProtocol(k) {
   return typeof k === 'string' && k.indexOf('protocol.') === 0;
 }
 
 /**
- * seatRulesFor(table, {role, seat, enters, writes, declared, addSupported, noteRules, served, protocol}) -> {rules, degradations}
+ * seatRulesFor(table, {role, seat, enters, writes, declared, noteRules, served, protocol}) -> {rules, degradations}
  * With writes true and capabilities.commit set, the commit protocol rule comes first (a writing seat that also
  * declares it lists it once; a non-writing seat that declares it gets the another-role drop below; an unserved
- * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then the note-derived rules, then the seat's declared list (an array, `[]` is none; with addSupported an
- * `{add: [...]}` form extends the defaults) or else the role's defaults, deduped with order kept. A protocol key other than the role's own is dropped and reported as
- * `seat rule <k> dropped: protocol rule of another role (<seat>)`. served (a Set) filters: an unserved
- * declared key is reported as `seat rule <k> not served (<seat>)`, an unserved default is dropped silently;
- * served null filters nothing. protocol, when a string, is the seat's own protocol key (the served path) in
- * place of the role row's.
+ * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then the note-derived rules, then the seat's
+ * declared list (a plain array; anything else, absent included, binds nothing), deduped with order kept. A protocol
+ * key other than the seat's own is dropped and reported as `seat rule <k> dropped: protocol rule of another role
+ * (<seat>)`. served (a Set) filters: an unserved declared key is reported as `seat rule <k> not served (<seat>)`, an
+ * unserved note rule is dropped silently; served null filters nothing. protocol, when a string, is the seat's own
+ * protocol key (the served path) in place of the role row's.
  */
 function seatRulesFor(table, opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
-  const roles = (table && table.roles) || {};
-  const row = o.role ? roles[o.role] : null;
   const own = typeof o.protocol === 'string' ? o.protocol : seatRulesOwnProtocol(table, o.role, o.enters);
   const served = o.served instanceof Set ? o.served : null;
   const seat = o.seat || o.role || 'seat';
@@ -225,7 +145,7 @@ function seatRulesFor(table, opts) {
   const wanted = [];
   if (commitKey) wanted.push({ k: commitKey, from: 'declared' });
   for (const k of Array.isArray(o.noteRules) ? o.noteRules : []) wanted.push({ k, from: 'note' });
-  for (const e of bindingListEntries(o.declared, row ? row.defaults : [], o.addSupported).entries) wanted.push({ k: e.k, from: e.from });
+  for (const k of Array.isArray(o.declared) ? o.declared : []) wanted.push({ k, from: 'declared' });
   const rules = [];
   const degradations = [];
   const seen = [];
@@ -289,7 +209,7 @@ const ENVELOPE_VERSION = 'envelope-v1'
 const VERDICTS = ['pass', 'pass-with-observations', 'fail-blocking']
 const INDEPENDENCE_MODES = ['independent', 'independent-degraded', 'not-independent', 'n/a']
 const SKILL_MODES = ['invoke', 'method-on-diff']
-const REQUIRED_FEATURES = ['seats', 'dispatchBySeat', 'rules']
+const REQUIRED_FEATURES = ['seats', 'dispatchBySeat', 'rules', 'seatDispatch']
 
 /** Output schema catalog, keyed by output-schema id (a lane's declared output contract). */
 const REVIEW_OUTPUT_SCHEMAS = {

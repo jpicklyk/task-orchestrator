@@ -463,11 +463,13 @@ describe('S14 callers read the overlay (child process, cwd = project)', () => {
     writeFileSync(script, [
       `import { launchProfile } from ${JSON.stringify(url('scripts', 'coordinator-tiers.mjs'))};`,
       `import { iterationDispatch } from ${JSON.stringify(url('scripts', 'ralph-lib.mjs'))};`,
-      `import { resolveDispatch } from ${JSON.stringify(url('scripts', 'run-planner-lib.mjs'))};`,
+      `import { resolveDispatch, EXTRACTOR_CLASS } from ${JSON.stringify(url('scripts', 'run-planner-lib.mjs'))};`,
+      `import { projectForClass } from ${JSON.stringify(url('scripts', 'lib', 'dispatch-overlay.mjs'))};`,
       'const out = {',
       '  launch: launchProfile(1),',
       '  iteration: iterationDispatch({}),',
-      "  review: resolveDispatch({}, 'reviewer', 'review'),",
+      // The run-inserted extractor is the planner's one class-dispatched stage (decision 0024: seats declare theirs).
+      "  extractor: resolveDispatch({}, 'declarations-extractor', 'work', { base: projectForClass(EXTRACTOR_CLASS) }),",
       '};',
       'process.stdout.write(JSON.stringify(out));',
     ].join('\n'));
@@ -480,14 +482,14 @@ describe('S14 callers read the overlay (child process, cwd = project)', () => {
     const p = makeProject({
       overlay: {
         classes: {
-          orchestrator: { effort: 'high' }, implementation: { model: 'opus' }, review: { effort: 'low' },
+          orchestrator: { effort: 'high' }, implementation: { model: 'opus' }, extraction: { effort: 'high' },
         },
       },
     });
     const out = probe(p);
     assert.equal(out.launch.startSession.effort, 'high');
     assert.equal(out.iteration.model, 'opus');
-    assert.equal(out.review.effort, 'low');
+    assert.equal(out.extractor.effort, 'high');
   });
 
   test('control: without an overlay the same calls return the plugin values', () => {
@@ -495,8 +497,8 @@ describe('S14 callers read the overlay (child process, cwd = project)', () => {
     const out = probe(p);
     assert.equal(out.launch.startSession.effort, forClass('orchestrator').effort);
     assert.equal(out.iteration.model, forClass('implementation').model);
-    assert.equal(out.review.effort, forClass('review').effort);
-    assert.equal(out.review.model, forClass('review').model);
+    assert.equal(out.extractor.effort, forClass('extraction').effort);
+    assert.equal(out.extractor.model, forClass('extraction').model);
   });
 });
 

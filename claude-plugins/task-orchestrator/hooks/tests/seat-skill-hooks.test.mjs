@@ -1,8 +1,8 @@
 // Item ec7874fe (F3-C): seat-skill-hint.mjs, skill-record.mjs and seat-skill-gate.mjs as spawned node hook scripts.
 // Scenarios S1-S7, S11-S16, S18 and S20 of the frozen test-plan note plus S21 from ruling A1 and S25 and S26 from ruling A2
 // (S8-S10, S17, S22, S23 and S24 live in skill-enforcement-deny.test.mjs, S19 in scripts/tests/seat-skills.test.mjs).
-// S25: a plugin-default seat binding is advisory unless the server lists seatSkills; S26: an unwritable armed-probe path
-// fails open. Blind test-author seat: no production .mjs file was opened; the inputs and
+// S25 (decision 0024): seat identity from served facts only, the default seats of a seat-less item and the Bash and
+// PowerShell write gate; S26: an unwritable armed-probe path fails open. Blind test-author seat: no production .mjs file was opened; the inputs and
 // outputs below come from the task-scope decisions D1-D9 and AC1-AC9, the supplied declarations (exported prefix strings),
 // lib-emit.test.mjs (the stdout shapes of deny / context / systemMessage), phase-guard-record-read.test.mjs (the PostToolUse
 // tool_response shape) and rule-pointer.test.mjs (the REST stub wire shapes).
@@ -10,8 +10,7 @@
 // Oracles: task-scope AC1-AC9, D1-D9. State is observed only through the hooks (a hint, then a Skill record, then a gate);
 // marker files are never read. Hooks run as async children because the REST stub lives in this process (spawnSync would
 // starve it and give a false green). Every child gets its own TEMP/TMP/TMPDIR, a pinned empty TASK_ORCHESTRATOR_HOME and a
-// fixture cwd. The shipped seat defaults table names one engineering skill per seat (scripts/tests/seat-skills.test.mjs S8),
-// so a case where "absent" must mean "none" runs on a plugin copy with an empty table (pluginCopy({})).
+// fixture cwd. The plugin keeps no seat defaults (decision 0024): a seat that declares no list is bound to nothing.
 //
 // Fixture condition for each absence assertion: a twin fixture in the same test (or the next one) produces the output.
 // Forbidden-construct declaration: none.
@@ -22,19 +21,18 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, cpSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, sep } from 'node:path';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { orchestratorToolMatcher } from '../registration.mjs';
-import { SEAT_SKILLS_PREFIX, SEAT_SKILLS_REQUIRED_PREFIX, bindingSourceLabel, bindingSourceText } from '../lib/seat-skill-state.mjs';
+import { SEAT_SKILLS_PREFIX, SEAT_SKILLS_REQUIRED_PREFIX, BINDING_SOURCE, bindingSourceText } from '../lib/seat-skill-state.mjs';
 
 // The literal texts frozen by ruling A1 (the amendment is the oracle, not the code).
 const SRC_SCHEMA = 'Binding source: schema.';
 const UNK = 'If the Skill tool answers Unknown skill, or you have no Skill tool, do not retry: stop and report the seat, the skill name and the binding source.';
 const ADVISORY = '(advisory: nothing is refused)';
 const SRC_DEFAULT = 'Binding source: plugin default.';
-const SHIPPED_IMPL = 'task-orchestrator:implementation-standards';
 
 const HINT = fileURLToPath(new URL('../seat-skill-hint.mjs', import.meta.url));
 const GATE = fileURLToPath(new URL('../seat-skill-gate.mjs', import.meta.url));
@@ -74,13 +72,13 @@ const okEnvelope = (data) => ({ status: 200, body: { ok: true, data, meta: { req
 const errEnvelope = (status, code) => ({ status, body: { ok: false, error: { code, kind: 'permanent', message: `${code} fixture` }, meta: { reqId: 'req00002' } } });
 
 const SEATS = (implSkills, extra = {}) => [
-  { name: 'planner', phase: 'queue', ...(extra.planner ? { skills: extra.planner } : {}) },
-  { name: 'implementer', phase: 'work', enters: true, ...(implSkills === undefined ? {} : { skills: implSkills }) },
-  { name: 'reviewer', phase: 'review', ...(extra.reviewer ? { skills: extra.reviewer } : {}) },
+  { name: 'planner', phase: 'queue', model: 'opus', effort: 'high', ...(extra.planner ? { skills: extra.planner } : {}) },
+  { name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, ...(implSkills === undefined ? {} : { skills: implSkills }) },
+  { name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', ...(extra.reviewer ? { skills: extra.reviewer } : {}) },
 ];
 
 /** The items_read schema view of a feature-task style type. */
-const schemaView = ({ seats = SEATS(['p:a', 'p:b']), features = ['seats', 'dispatchBySeat', 'seatSkills'], notes = [] } = {}) =>
+const schemaView = ({ seats = SEATS(['p:a', 'p:b']), features = ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills'], notes = [] } = {}) =>
   okEnvelope({ type: 'feature-task', configFingerprint: 'fp', configSource: 'per-root', notes, seats, features });
 
 /** Stub. `schema`: a reply or (itemId) => reply. `delays`: ms before answering per route. `rules`: the `config` op `rules` reply (absent: 404 not_found, a served read that fails). */
@@ -372,26 +370,28 @@ test('S5: no callerSeat on a general-purpose agent gives no hint and no denial',
   });
 });
 
-test('S5 (R6, D7, test-plan S3): a declared empty skills list (shipped hooks) and an absent list (a plugin copy with an empty defaults table) both give no SEAT SKILLS text, a SEAT RULES text listing the implementer keys, and no denial', async () => {
-  const empty = pluginCopy({});
-  const cases = [
-    { seats: SEATS([]), hint: HINT, gatePath: GATE },
-    { seats: SEATS(undefined), hint: empty.hint, gatePath: empty.gate },
-  ];
-  for (const { seats, hint, gatePath } of cases) {
+test('S5 (R6, D7, test-plan S3, decision 0024): a declared empty skills list and an absent list both give no SEAT SKILLS text and no denial; a seat with no rules list gets only its protocol keys', async () => {
+  for (const seats of [SEATS([]), SEATS(undefined)]) {
     await withStub({ schema: schemaView({ seats }) }, async (server, fx) => {
       const s = sid('s5e');
-      const res = await run(hint, ctxCall(s), fx, { apiUrl: server.origin });
+      const res = await run(HINT, ctxCall(s), fx, { apiUrl: server.origin });
       assert.equal(res.status, 0, res.stderr);
       const text = contextOf(res);
-      // Oracle D7: the rules text is given whenever a role resolves, skills or not; with no skills there is no SEAT SKILLS text.
+      // Oracle D7: the rules text is given whenever a protocol resolves, skills or not; with no skills there is no SEAT SKILLS text.
       assert.ok(text.startsWith('SEAT RULES:'), JSON.stringify(seats) + text);
       assert.equal(text.includes(SEAT_SKILLS_PREFIX), false, text);
-      const at = (k) => text.indexOf(k);
-      assert.ok(at('protocol.entry-seat') !== -1 && at('protocol.entry-seat') < at('protocol.commit') && at('protocol.commit') < at('closure-notes') && at('closure-notes') < at('commit-message'), text);
-      assert.equal(isDeny(await gate(fx, editCall(s, 'agent-1'), { gatePath })), false, 'the empty skills list refuses nothing');
+      assert.ok(text.indexOf('protocol.entry-seat') !== -1 && text.indexOf('protocol.entry-seat') < text.indexOf('protocol.commit'), text);
+      // No plugin default by seat name: the implementer's old default rules are absent.
+      for (const k of ['closure-notes', 'commit-message', 'seat-conduct']) assert.equal(text.includes(k), false, `${k}: ${text}`);
+      assert.equal(isDeny(await gate(fx, editCall(s, 'agent-1'))), false, 'no skills list refuses nothing');
     });
   }
+  // Twin: the same seat declaring a rules list names it after the protocol keys.
+  const seats = SEATS([]).map((x) => (x.name === 'implementer' ? { ...x, rules: ['closure-notes'] } : x));
+  await withStub({ schema: schemaView({ seats }) }, async (server, fx) => {
+    const text = contextOf(await run(HINT, ctxCall(sid('s5t')), fx, { apiUrl: server.origin }));
+    assert.ok(text.indexOf('protocol.commit') < text.indexOf('closure-notes'), text);
+  });
 });
 
 // ---- S6 / S7: gate points (AC3) --------------------------------------------------------------------------
@@ -488,17 +488,16 @@ test('S12: with no REST URL the hint is empty and nothing is denied', async () =
   });
 });
 
-test('S13: a server without seatSkills (seats carry skills) ignores the declared list: the hint names the shipped default as advisory and nothing is denied', async () => {
-  await withStub({ schema: schemaView({ features: ['seats', 'dispatchBySeat'] }) }, async (server, fx) => {
+test('S13: a server without seatSkills (seats carry skills) binds no skill: no SEAT SKILLS text, no plugin default, and nothing is denied', async () => {
+  await withStub({ schema: schemaView({ features: ['seats', 'dispatchBySeat', 'seatDispatch'] }) }, async (server, fx) => {
     const s = sid('s13');
     const res = await boot(server, fx, s);
     assert.equal(res.status, 0, res.stderr);
     const text = contextOf(res);
-    assert.ok(text.startsWith(SEAT_SKILLS_PREFIX), text);
-    assert.ok(text.includes(`"${SHIPPED_IMPL}"`), text);
-    assert.ok(text.includes(SRC_DEFAULT), text);
-    assert.ok(text.includes(ADVISORY), text);
-    assert.ok(!text.includes('p:a'), 'the declared list is ignored');
+    assert.equal(text.includes(SEAT_SKILLS_PREFIX), false, text);
+    assert.equal(text.includes(SRC_DEFAULT), false, text);
+    assert.ok(!text.includes('p:a'), 'the list is not read without seatSkills');
+    assert.ok(text.startsWith('SEAT RULES:'), text);
     assert.ok(!isDeny(await gate(fx, editCall(s, 'agent-1'))));
   });
 });
@@ -537,72 +536,80 @@ test('S14 twin: once the skill is recorded the same call is allowed silently, so
 
 // ---- S25: plugin-default binding is advisory without seatSkills (ruling A2, O4) ---------------------------
 
-/**
- * A throwaway copy of the plugin (hooks/, scripts/ and .claude-plugin/, without their tests/ folders) whose hooks/lib/seat-skill-defaults.json
- * holds `defaults`. The shipped table is never touched. The copied files are never opened by this test, only run.
- */
-function pluginCopy(defaults) {
-  const root = fresh('to-seat-skill-plugin-');
-  const pluginRoot = fileURLToPath(new URL('../../', import.meta.url));
-  for (const part of ['hooks', 'scripts', '.claude-plugin']) {
-    const from = join(pluginRoot, part);
-    if (!existsSync(from)) continue;
-    cpSync(from, join(root, part), { recursive: true, filter: (src) => relative(from, src).split(sep)[0] !== 'tests' });
-  }
-  writeFileSync(join(root, 'hooks', 'lib', 'seat-skill-defaults.json'), JSON.stringify(defaults), 'utf-8');
-  return { hint: join(root, 'hooks', 'seat-skill-hint.mjs'), gate: join(root, 'hooks', 'seat-skill-gate.mjs') };
-}
+// ---- S25: decision 0024 - identity from served facts, default seats, the shell write gate ----------------
 
-test('S25: a plugin-default seat binding on a server without seatSkills is advisory (hint says so, Edit, Write and NotebookEdit are never denied); with seatSkills it is enforced', async () => {
-  const copy = pluginCopy({ implementer: ['p:a'] });
-  const seats = SEATS(undefined); // the implementer seat declares no skills key, so the plugin default binds
-  await withStub({ schema: schemaView({ seats, features: ['seats', 'dispatchBySeat'] }) }, async (server, fx) => {
-    const s = sid('s25');
-    const hint = await run(copy.hint, ctxCall(s), fx, { apiUrl: server.origin });
-    assert.equal(hint.status, 0, hint.stderr);
-    const text = contextOf(hint);
+const BASH = (s, agentId, command) => toolCall(s, agentId, 'Bash', { command });
+const PS = (s, agentId, command) => toolCall(s, agentId, 'PowerShell', { command });
+
+test('S25a: the agent type matches a declared seat of any name; a known plugin agent type whose name no seat declares gets nothing', async () => {
+  const seats = [{ name: 'drafter', phase: 'work', enters: true, model: 'sonnet', effort: 'medium', skills: ['p:a'] }];
+  await withStub({ schema: schemaView({ seats }) }, async (server, fx) => {
+    const s = sid('s25a');
+    const res = await boot(server, fx, s, { agentType: 'my-plugin:drafter', callerSeat: null });
+    const text = contextOf(res);
     assert.ok(text.startsWith(SEAT_SKILLS_PREFIX), text);
-    assert.ok(text.includes('"p:a"'), text);
-    assert.ok(text.includes(SRC_DEFAULT), text);
-    assert.ok(text.includes(UNK), text);
-    assert.ok(text.includes(ADVISORY), text);
-    for (const attempt of [1, 2, 3]) {
-      for (const tool of ['Edit', 'Write', 'NotebookEdit']) {
-        const res = await gate(fx, editCall(s, 'agent-1', tool), { gatePath: copy.gate });
-        assert.equal(res.status, 0, `${tool} attempt ${attempt}: ${res.stderr}`);
-        assert.ok(!isDeny(res), `${tool} attempt ${attempt}: ${res.stdout}`);
-      }
-    }
-  });
-  // Twin: the same copy and defaults with seatSkills among the features hints without the advisory suffix and denies Edit.
-  await withStub({ schema: schemaView({ seats, features: ['seats', 'dispatchBySeat', 'seatSkills'] }) }, async (server, fx) => {
-    const s = sid('s25t');
-    const hint = await run(copy.hint, ctxCall(s), fx, { apiUrl: server.origin });
-    const text = contextOf(hint);
-    assert.ok(text.startsWith(SEAT_SKILLS_PREFIX), text);
-    assert.ok(text.includes('"p:a"'), text);
-    assert.ok(text.includes(SRC_DEFAULT), text);
-    assert.ok(!text.includes(ADVISORY), text);
-    const res = await gate(fx, editCall(s, 'agent-1'), { gatePath: copy.gate });
-    assert.ok(isDeny(res), res.stdout);
-    assert.ok(denyReason(res).startsWith(SEAT_SKILLS_REQUIRED_PREFIX), denyReason(res));
-    assert.ok(denyReason(res).includes('"p:a"'), denyReason(res));
+    assert.ok(text.includes('you are the drafter seat'), text);
+    assert.ok(isDeny(await gate(fx, editCall(s, 'agent-1'))));
+    // Twin: the plugin's implementer agent type, but this schema declares no implementer seat: no hint, no gate.
+    const t = sid('s25at');
+    const none = await boot(server, fx, t, { agentType: IMPL, callerSeat: null });
+    assert.ok(isEmptyOut(none), none.stdout);
+    assert.ok(isEmptyOut(await gate(fx, editCall(t, 'agent-1'))));
   });
 });
 
-test('S25 probe: with the shipped defaults table the same plugin-default fixture binds the shipped implementer skill, not p:a, so p:a above comes from the copied table', async () => {
-  await withStub({ schema: schemaView({ seats: SEATS(undefined), features: ['seats', 'dispatchBySeat', 'seatSkills'] }) }, async (server, fx) => {
-    const s = sid('s25n');
-    const hint = await boot(server, fx, s);
-    assert.equal(hint.status, 0, hint.stderr);
-    const text = contextOf(hint);
-    assert.ok(text.startsWith(SEAT_SKILLS_PREFIX), text);
-    assert.ok(text.includes(`"${SHIPPED_IMPL}"`), text);
-    assert.ok(text.includes(SRC_DEFAULT), text);
-    assert.ok(!text.includes('p:a'), text);
-    const res = await gate(fx, editCall(s, 'agent-1'));
-    assert.ok(isDeny(res), res.stdout);
-    assert.ok(denyReason(res).includes(`"${SHIPPED_IMPL}"`), denyReason(res));
+test('S25b: a seat-less item identifies the seat among the served defaultSeats; a default seat carries no skills, so only rules are hinted', async () => {
+  const defaultSeats = [
+    { name: 'planner', phase: 'queue', writes: false, declared: false },
+    { name: 'implementer', phase: 'work', enters: true, writes: true, declared: false },
+  ];
+  const view = okEnvelope({ type: 'scratch', configFingerprint: 'fp', configSource: 'per-root', notes: [], defaultSeats, features: ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills', 'seatWrites'] });
+  await withStub({ schema: view }, async (server, fx) => {
+    const s = sid('s25b');
+    const text = contextOf(await boot(server, fx, s, { callerSeat: null }));
+    assert.ok(text.startsWith('SEAT RULES:'), text);
+    assert.ok(text.includes('you are the implementer seat'), text);
+    assert.ok(text.includes('protocol.entry-seat'), text);
+    assert.equal(text.includes(SEAT_SKILLS_PREFIX), false, text);
+  });
+});
+
+test('S25c: the main session names the seat that enters the phase, whatever its name; a fix-cycle callerSeat reads its base seat entry', async () => {
+  const seats = [
+    { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+    { name: 'builder', phase: 'work', enters: true, model: 'sonnet', effort: 'medium', skills: ['p:a'] },
+  ];
+  await withStub({ schema: schemaView({ seats }) }, async (server, fx) => {
+    const s = sid('s25c');
+    const main = await run(HINT, advCall(s, { ok: true, itemId: U1, newRole: 'work' }, { agentId: null, agentType: null }), fx, { apiUrl: server.origin });
+    assert.ok(contextOf(main).includes('you are the builder seat'), main.stdout);
+    const fix = await boot(server, fx, sid('s25cf'), { agentType: 'general-purpose', callerSeat: 'builder-a1' });
+    const text = contextOf(fix);
+    assert.ok(text.includes('you are the builder-a1 seat'), text);
+    assert.ok(text.includes('"p:a"'), text);
+  });
+});
+
+test('S25d: a shell write is gated like an Edit, a read-only command is not, and the main session is never refused', async () => {
+  await withStub({}, async (server, fx) => {
+    const s = sid('s25d');
+    await boot(server, fx, s);
+    for (const cmd of ['git status', 'git log --oneline -3', 'ls -la', 'cat a.txt | grep x', 'node --test "D:/x/*.test.mjs"', 'git diff 2>&1']) {
+      assert.ok(isEmptyOut(await gate(fx, BASH(s, 'agent-1', cmd))), cmd);
+    }
+    for (const cmd of ['echo x > a.txt', 'rm -rf build', 'git commit -m x', 'sed -i s/a/b/ f', './gradlew test']) {
+      const res = await gate(fx, BASH(s, 'agent-1', cmd));
+      assert.ok(isDeny(res), cmd);
+      assert.ok(denyReason(res).includes('before a shell write'), denyReason(res));
+    }
+    assert.ok(isEmptyOut(await gate(fx, PS(s, 'agent-1', 'Get-ChildItem -Recurse | Select-String foo'))));
+    assert.ok(isDeny(await gate(fx, PS(s, 'agent-1', 'Set-Content a.txt x'))));
+    // The main session (no agent_id) is never refused, whatever it runs.
+    assert.ok(isEmptyOut(await gate(fx, BASH(s, null, 'rm -rf build'))));
+    // Once the skills are on record the write passes.
+    await record(fx, s, 'agent-1', 'p:a');
+    await record(fx, s, 'agent-1', 'p:b');
+    assert.ok(isEmptyOut(await gate(fx, BASH(s, 'agent-1', 'echo x > a.txt'))));
   });
 });
 
@@ -633,12 +640,9 @@ test('S26: when the armed-probe path cannot be written (a non-empty directory si
 
 // ---- S21: binding source labels (ruling A1) ---------------------------------------------------------------
 
-test('S21: bindingSourceLabel maps declared to schema, default to plugin default, anything else to null; bindingSourceText names the label', () => {
-  assert.equal(bindingSourceLabel('declared'), 'schema');
-  assert.equal(bindingSourceLabel('default'), 'plugin default');
-  for (const other of ['none', '', undefined, null, 'Declared', 'schema']) assert.equal(bindingSourceLabel(other), null, String(other));
+test('S21: the only binding source is the schema; bindingSourceText names the label', () => {
+  assert.equal(BINDING_SOURCE, 'schema');
   assert.equal(bindingSourceText('schema'), 'Binding source: schema.');
-  assert.equal(bindingSourceText('plugin default'), 'Binding source: plugin default.');
 });
 
 // ---- S15: preloaded through agent frontmatter (AC5) -------------------------------------------------------
@@ -754,10 +758,10 @@ test('S20: seat-skill-hint sits in the advance|items_read PostToolUse group besi
   assert.equal('onFailure' in def, false);
 });
 
-test('S20: seat-skill-gate is on PreToolUse Edit|Write|NotebookEdit and in the notes_write group beside skill-enforcement, timeout 5', () => {
+test('S20: seat-skill-gate is on PreToolUse Edit|Write|NotebookEdit|Bash|PowerShell and in the notes_write group beside skill-enforcement, timeout 5', () => {
   const entries = entriesWith('PreToolUse', 'seat-skill-gate.mjs');
   const matchers = entries.map((e) => e.matcher).sort();
-  assert.deepEqual(matchers, ['Edit|Write|NotebookEdit', orchestratorToolMatcher(['notes_write'])].sort());
+  assert.deepEqual(matchers, ['Edit|Write|NotebookEdit|Bash|PowerShell', orchestratorToolMatcher(['notes_write'])].sort());
   const notes = entries.find((e) => e.matcher === orchestratorToolMatcher(['notes_write']));
   assert.ok(notes.hooks.some((h) => h.command.includes('skill-enforcement.mjs')));
   for (const e of entries) {

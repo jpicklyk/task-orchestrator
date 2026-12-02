@@ -688,7 +688,8 @@ test('S11 (AC2): R5 sends the adopt-notes delete and upsert after the assign and
     const mine = log.filter((l) => l.item === item.short);
     const kinds = mine.map((l) => l.kind + ':' + (l.op || l.seat));
     assert.deepEqual(kinds, ['note:delete', 'note:upsert', 'agent:planner'], item.short + ' ' + JSON.stringify(kinds));
-    assert.equal(mine[0].token, false, 'a seat-less item deletes token-less');
+    // 0024: the fixture items declare their seats (no implicitOwner stage), so the delete goes under the planner token too.
+    assert.equal(mine[0].token, true, 'a seat-aware item deletes under the planner token');
     assert.equal(mine[1].token, true, 'the upsert goes under the planner token');
     assert.ok(mine[1].body.startsWith('PRE-FILLED'), 'the note body is re-created as it was');
   }
@@ -1103,7 +1104,7 @@ test('S18 (AC7): a snapshot without the rules feature stops F2, one without the 
     assert.ok(!existsSync(scratch + '/run-wave/pre-a0/plan-draft.json'), 'plan ran after a stop');
     return out;
   };
-  assert.deepEqual(await run1((s) => { s.features = ['seats', 'dispatchBySeat']; }), { stopped: true, check: 'F2', missing: ['rules'] });
+  assert.deepEqual(await run1((s) => { s.features = ['seats', 'dispatchBySeat', 'seatDispatch']; }), { stopped: true, check: 'F2', missing: ['rules'] });
   assert.deepEqual(await run1((s) => { s.rulesServed = [{ key: 'protocol.entry-seat', rulesVersion: '1' }]; }), { stopped: true, check: 'F3', missing: ['protocol.in-phase-seat', 'protocol.read-only-agent'] });
 });
 
@@ -1229,6 +1230,8 @@ test('S19 (AC8): a member target is written under the coordinator token; a seat-
   const own = r2Setup();
   const plan2 = JSON.parse(readFileSync(own.runDir + '/plan.json', 'utf8'));
   plan2.meta.scopeId = plan2.args.items[0].id;
+  // 0024: the planner no longer plans seat-less items; an implicitOwner stage stands for a plan made before that.
+  for (const st of plan2.args.items[0].stages) if (st.output === 'implementer-v1') st.implicitOwner = true;
   writeFileSync(own.runDir + '/plan.json', JSON.stringify(plan2));
   own.declared.value = ['session-tracking'];
   const o2 = await run(2, { runDir: own.runDir, scratch: own.scratch, tools: own.tools });

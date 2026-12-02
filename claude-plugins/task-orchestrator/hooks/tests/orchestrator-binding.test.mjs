@@ -5,6 +5,8 @@
 // module's output; the line is one bullet of the scope section. SessionStart gives the line only for an orchestration
 // session with a project or personal root that is not suppressed and not a knowledge session, and makes no items_read
 // or config request otherwise.
+// Amended for decision 0024: the plugin keeps no orchestrator defaults; the row holds the protocol key only, a root that
+// declares no list (or a binding that was not read) binds no project rule, and a list is a plain array.
 // Forbidden-construct declaration: none.
 
 import './hermetic-claude-config.mjs';
@@ -24,6 +26,7 @@ import { directorMarkerPath } from '../execution-mode.mjs';
 const HOOK = fileURLToPath(new URL('../session-start.mjs', import.meta.url));
 const ROOT = '11111111-1111-1111-1111-111111111111';
 const TABLE = loadSeatRules();
+// The keys the removed orchestrator defaults row named: no binding brings them now.
 const DEFAULTS = ['orchestration-discipline', 'closure-notes', 'feature-closure'];
 const FEATURE = 'orchestratorBinding';
 const set = (...k) => new Set(k);
@@ -34,7 +37,7 @@ const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each of these skills with the S
 const NO_RULES = "ORCHESTRATOR RULES: no rule keys are bound to this session's orchestrator.";
 const SKIP = ' A not_found answer for a key: skip that key.';
 const NOT_READ =
-  " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): these keys are the plugin defaults.";
+  " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.";
 const DEFAULTS_SENTENCE = `${HEAD}orchestration-discipline, closure-notes, feature-closure.`;
 
 const tracked = [];
@@ -49,23 +52,21 @@ const tmp = (p) => {
 
 // ---- the key resolver ---------------------------------------------------------------------------------------------
 
-test('row: the orchestrator row holds protocol.orchestrator and the defaults, and is not a seat row', () => {
-  assert.deepEqual(TABLE.roles.orchestrator, { protocol: 'protocol.orchestrator', defaults: DEFAULTS });
-  assert.equal(TABLE.capabilities.seatRows.includes('orchestrator'), false);
+test('row: the orchestrator row holds protocol.orchestrator only (no defaults)', () => {
+  assert.deepEqual(TABLE.roles.orchestrator, { protocol: 'protocol.orchestrator' });
 });
 
-test('keys: no binding gives the row defaults; the protocol key is named only when the served set holds it', () => {
+test('keys: no binding gives the protocol key alone, named only when the served set holds it', () => {
   const all = set('protocol.orchestrator', ...DEFAULTS);
-  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: all, state: 'read' }).rules, ['protocol.orchestrator', ...DEFAULTS]);
-  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: set(...DEFAULTS), state: 'read' }).rules, DEFAULTS, 'protocol key not served');
-  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: null, state: 'read' }).rules, DEFAULTS, 'served set unknown');
-  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: set('closure-notes'), state: 'read' }).rules, ['closure-notes'], 'an unserved default is dropped silently');
+  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: all, state: 'read' }).rules, ['protocol.orchestrator']);
+  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: set(...DEFAULTS), state: 'read' }).rules, [], 'protocol key not served');
+  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: null, state: 'read' }).rules, [], 'served set unknown');
   assert.deepEqual(orchestratorKeysFor(TABLE, { binding: null, served: set('closure-notes'), state: 'read' }).degradations, []);
   assert.equal(orchestratorKeysFor(TABLE, { binding: null, served: all, state: 'read' }).servedKnown, true);
   assert.equal(orchestratorKeysFor(TABLE, { binding: null, served: null, state: 'read' }).servedKnown, false);
 });
 
-test('keys: a root rules list replaces the defaults, [] declares none, trait rules follow in order, duplicates collapse', () => {
+test('keys: a root rules list is the whole binding, [] declares none, trait rules follow in order, duplicates collapse', () => {
   const served = set('protocol.orchestrator', 'a', 'b', 'c', ...DEFAULTS);
   const r = orchestratorKeysFor(TABLE, {
     binding: { rules: ['a', 'b'], traits: [{ name: 't1', rules: ['c', 'a'] }, { name: 't2', rules: ['b'] }] },
@@ -74,7 +75,8 @@ test('keys: a root rules list replaces the defaults, [] declares none, trait rul
   });
   assert.deepEqual(r.rules, ['protocol.orchestrator', 'a', 'b', 'c']);
   assert.deepEqual(orchestratorKeysFor(TABLE, { binding: { rules: [] }, served, state: 'read' }).rules, ['protocol.orchestrator']);
-  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: { skills: ['x'] }, served, state: 'read' }).rules, ['protocol.orchestrator', ...DEFAULTS], 'a binding without rules keeps the defaults');
+  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: { skills: ['x'] }, served, state: 'read' }).rules, ['protocol.orchestrator'], 'a binding without rules binds no rule');
+  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: { rules: { add: ['a'] } }, served, state: 'read' }).rules, ['protocol.orchestrator'], 'the withdrawn add form binds nothing');
 });
 
 test('keys: another protocol key is dropped and reported; an unserved declared key is reported; no served set filters nothing else', () => {
@@ -96,7 +98,7 @@ test('keys: a trait protocol key is dropped too; a trait key the root does not s
     served: set(...DEFAULTS),
     state: 'read',
   });
-  assert.deepEqual(r.rules, DEFAULTS);
+  assert.deepEqual(r.rules, []);
   assert.deepEqual(r.degradations, ['orchestrator rule protocol.in-phase-seat dropped: protocol rule of a seat', 'orchestrator rule nope2 not served']);
 });
 
@@ -110,10 +112,11 @@ test('keys: skills are the root skills then each trait skills, distinct, none by
   assert.deepEqual(r.skills, ['s1', 's2', 's3']);
 });
 
-test('keys: a binding that was not read is ignored: the defaults apply', () => {
+test('keys: a binding that was not read is ignored: only the protocol key, no project rule', () => {
   for (const state of ['not-advertised', 'unreachable', 'not-read']) {
     const r = orchestratorKeysFor(TABLE, { binding: { rules: ['a'], skills: ['s'] }, served: null, state });
-    assert.deepEqual(r.rules, DEFAULTS, state);
+    assert.deepEqual(r.rules, [], state);
+    assert.deepEqual(orchestratorKeysFor(TABLE, { binding: { rules: ['a'] }, served: set('protocol.orchestrator', 'a'), state }).rules, ['protocol.orchestrator'], state);
     assert.deepEqual(r.skills, [], state);
   }
 });
@@ -135,13 +138,13 @@ test('keys: malformed input never throws and is read as absent', () => {
     assert.deepEqual(orchestratorKeysFor(table, { binding: { rules: ['a'] }, served: null, state: 'read' }).rules, ['a']);
   }
   const r = orchestratorKeysFor(TABLE, { binding: { rules: 'x', skills: [1, '', 's'], traits: 'no' }, served, state: 'read' });
-  assert.deepEqual(r.rules, ['protocol.orchestrator', ...DEFAULTS]);
+  assert.deepEqual(r.rules, ['protocol.orchestrator']);
   assert.deepEqual(r.skills, ['s']);
-  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: 'a string', served, state: 'read' }).rules, ['protocol.orchestrator', ...DEFAULTS]);
-  assert.deepEqual(orchestratorKeysFor(TABLE, undefined).rules, DEFAULTS);
+  assert.deepEqual(orchestratorKeysFor(TABLE, { binding: 'a string', served, state: 'read' }).rules, ['protocol.orchestrator']);
+  assert.deepEqual(orchestratorKeysFor(TABLE, undefined).rules, []);
   assert.deepEqual(
     orchestratorKeysFor(TABLE, { binding: { traits: [null, 3, { rules: 'x' }] }, served, state: 'read' }).rules,
-    ['protocol.orchestrator', ...DEFAULTS],
+    ['protocol.orchestrator'],
   );
 });
 
@@ -356,12 +359,18 @@ test('session-start: a served binding is resolved into the Project Scope section
   }
 });
 
-test('session-start: a root that declares nothing gets the defaults, with the protocol key only when served', async () => {
+test('session-start: a root that declares nothing binds no rule, with the protocol key only when served', async () => {
   const s = await startServer({ features: [FEATURE], rules: [...DEFAULTS] });
   try {
-    assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: s.url }))), [`- ${DEFAULTS_SENTENCE}`]);
+    assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: s.url }))), [`- ${NO_RULES}`]);
   } finally {
     await stop(s);
+  }
+  const p = await startServer({ features: [FEATURE], rules: ['protocol.orchestrator', ...DEFAULTS] });
+  try {
+    assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: p.url }))), [`- ${HEAD}protocol.orchestrator.`]);
+  } finally {
+    await stop(p);
   }
 });
 
@@ -369,7 +378,7 @@ test('session-start: a server without the feature, an unreachable server and no 
   const old = await startServer({ features: ['seats'], orchestrator: { rules: ['ignored'] }, rules: ['ignored', ...DEFAULTS] });
   try {
     const ctx = ctxOf(await runHook(project(), { apiUrl: old.url }));
-    assert.deepEqual(bullets(ctx), [`- ${DEFAULTS_SENTENCE}${NOT_READ}`]);
+    assert.deepEqual(bullets(ctx), [`- ${NO_RULES}${NOT_READ}`]);
     assert.ok(!ctx.includes('ignored'));
   } finally {
     await stop(old);
@@ -377,8 +386,8 @@ test('session-start: a server without the feature, an unreachable server and no 
   const dead = await startServer({ features: [], rules: [] });
   const deadUrl = dead.url;
   await stop(dead);
-  assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: deadUrl }))), [`- ${DEFAULTS_SENTENCE}${SKIP}${NOT_READ}`]);
-  assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: '' }))), [`- ${DEFAULTS_SENTENCE}${SKIP}${NOT_READ}`]);
+  assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: deadUrl }))), [`- ${NO_RULES}${NOT_READ}`]);
+  assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: '' }))), [`- ${NO_RULES}${NOT_READ}`]);
 });
 
 // B6: every case that gets no line, against a fake the hook can reach, makes neither request.

@@ -25,7 +25,7 @@ import {
 export const REQUEST_CONTRACT = 'run-wave/request-v1'
 export const CHECKPOINTS = ['collaborative', 'autonomous', 'post-plan']
 const PROTOCOL_RULES = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent']
-const REQUIRED_FEATURES = ['seats', 'dispatchBySeat', 'rules']
+const REQUIRED_FEATURES = ['seats', 'dispatchBySeat', 'rules', 'seatDispatch']
 const HELPER = `${PLUGIN_ROOT}/scripts/run-planner.mjs`
 const WORKFLOW = 'task-orchestrator:implement-wave'
 

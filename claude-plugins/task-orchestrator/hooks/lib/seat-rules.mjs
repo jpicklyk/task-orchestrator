@@ -3,24 +3,21 @@
 // Pure at import (the table is read on each loadSeatRules call); fail-open: a read or parse failure
 // yields an empty table, never a throw.
 //
-// The table (hooks/lib/seat-rules.json) holds two classes of rule key (decision 0018):
-// - protocol rule: tool and platform mechanics the plugin chooses; always first in a seat's keys, and no declared
-//   list removes it or adds another role's. Its role protocol comes from the seat's enters and writes, plus the
-//   commit protocol (capabilities.commit) for a writing seat, listed right after it.
-// - seat default: the role's rules when its seat declares no `rules` list; a declared list replaces them, and an
-//   `{add: [...]}` form (when the server serves bindingListAdd) extends them (bindingListEntries below).
+// The table (hooks/lib/seat-rules.json) holds protocol rules (decisions 0018, 0024): tool and platform mechanics the
+// plugin chooses from a seat's declared facts. A seat's protocol comes from its enters and writes (capabilities),
+// plus the commit protocol (capabilities.commit) for a writing seat, listed right after it. Every other key a seat
+// fetches is its notes' rule skills and its own declared `rules` list (a plain array): a seat that declares no list
+// is bound to nothing, and the plugin keeps no defaults by seat name (decision 0024).
 //
-// The table also holds an `orchestrator` row (its protocol key and defaults). The orchestrator is not a seat: the row
-// is not a capabilities.seatRows entry, seatRoleOf never returns it and the resolver below never reads it; its line is
-// resolved by hooks/lib/orchestrator-binding.mjs.
+// The `roles` rows name the protocol of each role of the old path (seatRoleOf, a server without seatWrites) and the
+// `orchestrator` protocol key; the orchestrator is not a seat and its line is resolved by
+// hooks/lib/orchestrator-binding.mjs. `inserted` holds the binding of a stage the run inserts itself and no config
+// declares: the declarations extractor (plugin mechanics, read by the run planner through insertedBindingFor).
 //
 // The block between the shared markers below is copied, without `export`, into the generated
 // seat-rules region of workflows/implement-wave.js and workflows/review-wave.js by
 // scripts/gen-seat-rules.mjs, because a workflow script cannot import. Keep it import-free.
 import { readFileSync } from 'node:fs';
-
-/** The server feature string that says a binding list may be the `{add: [...]}` form. */
-export const BINDING_LIST_ADD_FEATURE = 'bindingListAdd';
 
 /** The prefix of the hint text that names a seat's rule keys. */
 export const SEAT_RULES_PREFIX = 'SEAT RULES:';
@@ -41,47 +38,52 @@ function cleanCapabilities(raw) {
   const inPhase = str(raw.inPhase);
   const readOnly = str(raw.readOnly);
   if (!entry || !inPhase || !readOnly) return null;
-  return {
-    entry,
-    inPhase,
-    readOnly,
-    commit: str(raw.commit),
-    seatRows: cleanKeys(raw.seatRows),
-  };
+  return { entry, inPhase, readOnly, commit: str(raw.commit) };
 }
 
+const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
 /**
- * The table {roles: {<role>: {protocol, defaults}}, capabilities}; {roles: {}, capabilities: null}
- * on a read or parse failure. capabilities is null when absent or malformed (the planner then takes the old path).
+ * The table {roles: {<role>: {protocol}}, capabilities, inserted: {<stage seat>: {rules}}}; {roles: {}, capabilities:
+ * null, inserted: {}} on a read or parse failure. capabilities is null when absent or malformed (the planner then
+ * takes the old path).
  */
 export function loadSeatRules() {
   const roles = {};
+  const inserted = {};
   let capabilities = null;
   try {
     const raw = JSON.parse(readFileSync(new URL('./seat-rules.json', import.meta.url), 'utf8'));
-    const src = raw && typeof raw === 'object' && raw.roles && typeof raw.roles === 'object' && !Array.isArray(raw.roles)
-      ? raw.roles
-      : {};
+    const src = raw && isMap(raw.roles) ? raw.roles : {};
     for (const [role, row] of Object.entries(src)) {
-      if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
-      roles[role] = {
-        protocol: typeof row.protocol === 'string' && row.protocol ? row.protocol : null,
-        defaults: cleanKeys(row.defaults),
-      };
+      if (!isMap(row)) continue;
+      roles[role] = { protocol: typeof row.protocol === 'string' && row.protocol ? row.protocol : null };
+    }
+    for (const [seat, row] of Object.entries(raw && isMap(raw.inserted) ? raw.inserted : {})) {
+      if (isMap(row)) inserted[seat] = { rules: cleanKeys(row.rules) };
     }
     capabilities = cleanCapabilities(raw && raw.capabilities);
   } catch {
     // fail-open: an empty table
   }
-  return { roles, capabilities };
+  return { roles, capabilities, inserted };
+}
+
+/**
+ * insertedBindingFor(table, seat) -> string[]: the rules the run binds to a stage it inserts itself (the declarations
+ * extractor); [] for any other seat. Plugin mechanics, never a default for a declared seat.
+ */
+export function insertedBindingFor(table, seat) {
+  const ins = table && isMap(table.inserted) ? table.inserted : {};
+  return ins[seat] && Array.isArray(ins[seat].rules) ? ins[seat].rules.slice() : [];
 }
 
 // @seat-rules-shared-begin
 /**
  * seatRoleOf(stage) -> role | null (old path: a server without seatWrites; remove one release after seatWrites). stage = {seat, phase, output, enters, writes, notes}.
- * orchestrator: null; review phase: reviewer; a known output, else a known seat name (an `-a<n>` fix-cycle
- * suffix read as its base): that role; writes false with no notes: read-only; work phase: implementer when it
- * enters, else work-seat; otherwise queue-seat.
+ * The role only picks a protocol key. orchestrator: null; review phase: reviewer; a known output contract: its role;
+ * a planner or implementer name (an `-a<n>` suffix read as its base): that role; writes false with no notes: read-only;
+ * work phase: implementer when it enters, else work-seat; otherwise queue-seat.
  */
 export function seatRoleOf(stage) {
   const s = stage && typeof stage === 'object' ? stage : {};
@@ -91,12 +93,13 @@ export function seatRoleOf(stage) {
   const byOutput = {
     'planner-v1': 'planner',
     'implementer-v1': 'implementer',
-    'test-author-v1': 'test-author',
+    'independent-author-v1': 'work-seat',
     'declarations-v1': 'declarations-extractor',
   };
   if (typeof s.output === 'string' && Object.prototype.hasOwnProperty.call(byOutput, s.output)) return byOutput[s.output];
+  // Old path only: a server without seatWrites serves no writes fact to choose a protocol from.
   const base = seat.replace(/-a[1-9][0-9]*$/, '');
-  if (base === 'planner' || base === 'implementer' || base === 'test-author') return base;
+  if (base === 'planner' || base === 'implementer') return base;
   if (!s.writes && (!Array.isArray(s.notes) || s.notes.length === 0)) return 'read-only';
   if (s.phase === 'work') return s.enters ? 'implementer' : 'work-seat';
   return 'queue-seat';
@@ -130,64 +133,23 @@ export function seatProtocolFor(table, facts) {
   return f.writes ? c.inPhase : c.readOnly;
 }
 
-/**
- * seatDefaultsRoleFor(table, seat) -> the role whose defaults row a seat name gets (its `-a<n>` fix-cycle suffix
- * stripped), when that name is one of capabilities.seatRows with a roles row; null (no defaults) otherwise.
- */
-export function seatDefaultsRoleFor(table, seat) {
-  const c = table && table.capabilities;
-  if (!c || typeof seat !== 'string') return null;
-  const base = seat.replace(/-a[1-9][0-9]*$/, '');
-  const roles = (table && table.roles) || {};
-  return c.seatRows.includes(base) && roles[base] ? base : null;
-}
-
-/**
- * bindingListEntries(value, defaults, addSupported) -> {entries: [{k, from}], mode}
- * One reading of a binding list. An array replaces the defaults (from 'declared', mode 'declared'). When
- * addSupported is true, a plain object whose only own key is `add` holding an array gives the defaults
- * (from 'default') then the add entries (from 'declared'), mode 'added'. Anything else (absent, null, a
- * malformed object, an add form without the flag) gives the defaults, mode 'default'. A non-array defaults
- * reads as []. No dedupe or filtering here: each resolver keeps its own.
- */
-export function bindingListEntries(value, defaults, addSupported) {
-  const base = Array.isArray(defaults) ? defaults : [];
-  if (Array.isArray(value)) return { entries: value.map((k) => ({ k, from: 'declared' })), mode: 'declared' };
-  if (
-    addSupported === true &&
-    value !== null &&
-    typeof value === 'object' &&
-    Object.getPrototypeOf(value) === Object.prototype &&
-    Object.keys(value).length === 1 &&
-    Array.isArray(value.add)
-  ) {
-    return {
-      entries: base.map((k) => ({ k, from: 'default' })).concat(value.add.map((k) => ({ k, from: 'declared' }))),
-      mode: 'added',
-    };
-  }
-  return { entries: base.map((k) => ({ k, from: 'default' })), mode: 'default' };
-}
-
 function seatRulesIsProtocol(k) {
   return typeof k === 'string' && k.indexOf('protocol.') === 0;
 }
 
 /**
- * seatRulesFor(table, {role, seat, enters, writes, declared, addSupported, noteRules, served, protocol}) -> {rules, degradations}
+ * seatRulesFor(table, {role, seat, enters, writes, declared, noteRules, served, protocol}) -> {rules, degradations}
  * With writes true and capabilities.commit set, the commit protocol rule comes first (a writing seat that also
  * declares it lists it once; a non-writing seat that declares it gets the another-role drop below; an unserved
- * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then the note-derived rules, then the seat's declared list (an array, `[]` is none; with addSupported an
- * `{add: [...]}` form extends the defaults) or else the role's defaults, deduped with order kept. A protocol key other than the role's own is dropped and reported as
- * `seat rule <k> dropped: protocol rule of another role (<seat>)`. served (a Set) filters: an unserved
- * declared key is reported as `seat rule <k> not served (<seat>)`, an unserved default is dropped silently;
- * served null filters nothing. protocol, when a string, is the seat's own protocol key (the served path) in
- * place of the role row's.
+ * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then the note-derived rules, then the seat's
+ * declared list (a plain array; anything else, absent included, binds nothing), deduped with order kept. A protocol
+ * key other than the seat's own is dropped and reported as `seat rule <k> dropped: protocol rule of another role
+ * (<seat>)`. served (a Set) filters: an unserved declared key is reported as `seat rule <k> not served (<seat>)`, an
+ * unserved note rule is dropped silently; served null filters nothing. protocol, when a string, is the seat's own
+ * protocol key (the served path) in place of the role row's.
  */
 export function seatRulesFor(table, opts) {
   const o = opts && typeof opts === 'object' ? opts : {};
-  const roles = (table && table.roles) || {};
-  const row = o.role ? roles[o.role] : null;
   const own = typeof o.protocol === 'string' ? o.protocol : seatRulesOwnProtocol(table, o.role, o.enters);
   const served = o.served instanceof Set ? o.served : null;
   const seat = o.seat || o.role || 'seat';
@@ -195,7 +157,7 @@ export function seatRulesFor(table, opts) {
   const wanted = [];
   if (commitKey) wanted.push({ k: commitKey, from: 'declared' });
   for (const k of Array.isArray(o.noteRules) ? o.noteRules : []) wanted.push({ k, from: 'note' });
-  for (const e of bindingListEntries(o.declared, row ? row.defaults : [], o.addSupported).entries) wanted.push({ k: e.k, from: e.from });
+  for (const k of Array.isArray(o.declared) ? o.declared : []) wanted.push({ k, from: 'declared' });
   const rules = [];
   const degradations = [];
   const seen = [];

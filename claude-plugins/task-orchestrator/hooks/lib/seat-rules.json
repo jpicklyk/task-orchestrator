@@ -3,45 +3,19 @@
     "entry": "protocol.entry-seat",
     "inPhase": "protocol.in-phase-seat",
     "readOnly": "protocol.read-only-agent",
-    "commit": "protocol.commit",
-    "seatRows": ["planner", "implementer", "test-author", "reviewer", "declarations-extractor"]
+    "commit": "protocol.commit"
   },
   "roles": {
-    "planner": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": ["planning-sweeps", "review-cited-claims", "seat-conduct"]
-    },
-    "implementer": {
-      "protocol": "protocol.entry-seat",
-      "defaults": ["closure-notes", "commit-message", "seat-conduct"]
-    },
-    "test-author": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": ["commit-message", "seat-conduct"]
-    },
-    "reviewer": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": ["review-scoping", "review-cited-claims", "seat-conduct"]
-    },
-    "declarations-extractor": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": ["declarations-extractor", "seat-conduct"]
-    },
-    "work-seat": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": ["commit-message", "seat-conduct"]
-    },
-    "queue-seat": {
-      "protocol": "protocol.in-phase-seat",
-      "defaults": ["seat-conduct"]
-    },
-    "read-only": {
-      "protocol": "protocol.read-only-agent",
-      "defaults": ["seat-conduct"]
-    },
-    "orchestrator": {
-      "protocol": "protocol.orchestrator",
-      "defaults": ["orchestration-discipline", "closure-notes", "feature-closure"]
-    }
+    "planner": { "protocol": "protocol.in-phase-seat" },
+    "implementer": { "protocol": "protocol.entry-seat" },
+    "reviewer": { "protocol": "protocol.read-only-agent" },
+    "declarations-extractor": { "protocol": "protocol.read-only-agent" },
+    "work-seat": { "protocol": "protocol.in-phase-seat" },
+    "queue-seat": { "protocol": "protocol.in-phase-seat" },
+    "read-only": { "protocol": "protocol.read-only-agent" },
+    "orchestrator": { "protocol": "protocol.orchestrator" }
+  },
+  "inserted": {
+    "declarations-extractor": { "rules": ["declarations-extractor", "seat-conduct"] }
   }
 }

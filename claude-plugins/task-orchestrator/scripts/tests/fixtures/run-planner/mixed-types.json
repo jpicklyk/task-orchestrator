@@ -3,7 +3,7 @@
   "rootId": "00000000-0000-4000-8000-000000000000",
   "ancestorId": "cccccccc-3333-4333-8333-333333333333",
   "capturedAt": "2026-09-28T12:00:00Z",
-  "features": ["seats", "dispatchBySeat", "independent_of", "rules"],
+  "features": ["seats", "dispatchBySeat", "seatDispatch", "independent_of", "rules"],
   "rulesServed": [{ "key": "commit-discipline", "rulesVersion": "1" }, { "key": "protocol.commit", "rulesVersion": "1" }, { "key": "declarations-extractor", "rulesVersion": "1" }],
   "candidates": [
     {
@@ -58,13 +58,13 @@
         { "key": "test-plan", "role": "queue", "required": true, "seat": "planner", "skill": "test-author" },
         { "key": "implementation-notes", "role": "work", "required": true, "seat": "implementer" },
         { "key": "session-tracking", "role": "work", "required": true, "seat": "orchestrator" },
-        { "key": "test-manifest", "role": "work", "required": true, "seat": "test-author", "skill": "test-author" }
+        { "key": "test-manifest", "role": "work", "required": true, "seat": "test-author", "skill": "test-author", "independentOf": ["implementer"] }
       ],
       "seats": [
-        { "name": "planner", "phase": "queue" },
-        { "name": "implementer", "phase": "work", "enters": true },
-        { "name": "orchestrator", "phase": "work" },
-        { "name": "test-author", "phase": "work", "after": ["implementer"], "readsExclude": ["implementation-notes", "session-tracking"] }
+        { "name": "planner", "phase": "queue", "model": "opus", "effort": "high" },
+        { "name": "implementer", "phase": "work", "model": "sonnet", "effort": "medium", "enters": true },
+        { "name": "orchestrator", "phase": "work", "model": "sonnet", "effort": "medium" },
+        { "name": "test-author", "phase": "work", "model": "sonnet", "effort": "medium", "after": ["implementer"], "readsExclude": ["implementation-notes", "session-tracking"] }
       ],
       "dispatch": { "work": { "agent": "task-orchestrator:implementer" } },
       "dispatchBySeat": { "work": { "test-author": { "agent": null, "model": "sonnet" } } }

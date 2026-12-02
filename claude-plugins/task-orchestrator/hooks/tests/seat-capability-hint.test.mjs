@@ -56,10 +56,10 @@ const okEnvelope = (data) => ({ status: 200, body: { ok: true, data, meta: { req
 const errEnvelope = (status, code) => ({ status, body: { ok: false, error: { code, kind: 'permanent', message: `${code} fixture` }, meta: { reqId: 'req00002' } } })
 const rulesOk = (keys) => okEnvelope({ results: [{ ok: true, rootId: R, rules: keys.map((key) => ({ key, rulesVersion: 'v1', updatedAt: '2026-01-01T00:00:00Z' })) }], summary: { ok: 1, failed: 0 } })
 
-const planner = (extra = {}) => ({ name: 'planner', phase: 'queue', ...extra })
-const implementer = (extra = {}) => ({ name: 'implementer', phase: 'work', enters: true, ...extra })
-const reviewer = (extra = {}) => ({ name: 'reviewer', phase: 'review', ...extra })
-const schemaView = ({ seats = [planner(), implementer(), reviewer()], notes = [], features = ['seats', 'dispatchBySeat', 'seatSkills'] } = {}) =>
+const planner = (extra = {}) => ({ name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['planning-sweeps', 'review-cited-claims'], ...extra })
+const implementer = (extra = {}) => ({ name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, rules: ['closure-notes', 'commit-message'], ...extra })
+const reviewer = (extra = {}) => ({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', rules: ['review-scoping', 'review-cited-claims'], ...extra })
+const schemaView = ({ seats = [planner(), implementer(), reviewer()], notes = [], features = ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills'] } = {}) =>
   okEnvelope({ type: 'feature-task', configFingerprint: 'fp', configSource: 'per-root', notes, ...(seats === null ? {} : { seats }), features })
 
 async function startStub({ schema = schemaView(), rules = rulesOk(ALL_SERVED), rulesDelay = 0 } = {}) {
@@ -188,8 +188,8 @@ const assertRulesText = (text, opts) => assert.ok(expectedTexts(opts).some((t) =
 const rulesRequests = (server) => server.requests.filter((r) => r.url === '/api/v1/ops/config' && r.body?.ops?.[0]?.op === 'rules')
 
 
-const SERVED_FEATURES = ['seats', 'dispatchBySeat', 'seatSkills', 'seatWrites', 'orchestratorNotes']
-const OLD_FEATURES = ['seats', 'dispatchBySeat', 'seatSkills']
+const SERVED_FEATURES = ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills', 'seatWrites', 'orchestratorNotes']
+const OLD_FEATURES = ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills']
 const ENTRY = 'protocol.entry-seat'
 const IN_PHASE = 'protocol.in-phase-seat'
 const READ_ONLY = 'protocol.read-only-agent'
@@ -218,7 +218,7 @@ test('AC1 (hint): the same schema without seatWrites keeps the role path: the pl
 })
 
 test('AC2 (hint): a served test-author that enters with writes gets the entry protocol, protocol.commit and commit-message; a review seat fixer with writes gets in-phase and protocol.commit', async () => {
-  const seats = [planner({ writes: false }), { name: 'test-author', phase: 'work', enters: true, writes: true }, { name: 'fixer', phase: 'review', writes: true }]
+  const seats = [planner({ writes: false }), { name: 'test-author', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, writes: true, rules: ['commit-message'] }, { name: 'fixer', phase: 'review', model: 'opus', effort: 'high', writes: true }]
   const author = await hintFor({ seats, features: SERVED_FEATURES, ctx: { agentType: 'task-orchestrator:test-author', role: 'work', callerSeat: 'test-author' } })
   assertRulesText(author, { seat: 'test-author', keys: [ENTRY, 'protocol.commit', 'commit-message'] })
   const fixer = await hintFor({ seats, features: SERVED_FEATURES, ctx: { agentType: 'task-orchestrator:reviewer', role: 'review', callerSeat: 'fixer' } })
@@ -226,7 +226,7 @@ test('AC2 (hint): a served test-author that enters with writes gets the entry pr
 })
 
 test('AC2 (hint): a served queue seat with no defaults row and no declared rules gets its protocol key only', async () => {
-  const seats = [{ name: 'drafter', phase: 'queue', writes: false }, implementer({ writes: true })]
+  const seats = [{ name: 'drafter', phase: 'queue', model: 'opus', effort: 'high', writes: false }, implementer({ writes: true })]
   const text = await hintFor({ seats, features: SERVED_FEATURES, ctx: { agentType: 'task-orchestrator:planner', role: 'queue', callerSeat: 'drafter' } })
   assertRulesText(text, { seat: 'drafter', keys: [READ_ONLY] })
 })

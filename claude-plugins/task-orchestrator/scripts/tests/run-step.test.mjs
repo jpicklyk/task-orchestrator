@@ -342,15 +342,21 @@ class Executor {
       const args = a.args || {}
       const item = items.find((it) => it.id === args.itemId || it.short === String(args.itemId).slice(0, 8)) || items[0]
       if (args.select === 'schema') {
+        // 0024: the type declares its seats with their dispatch; the review lane seat's model and effort come from its entry.
         const notes = [
-          { key: 'specification', role: 'queue', required: true, seat: null },
-          { key: 'session-tracking', role: 'work', required: true, seat: null },
+          { key: 'specification', role: 'queue', required: true, seat: 'planner' },
+          { key: 'session-tracking', role: 'work', required: true, seat: 'implementer' },
+        ]
+        const seats = [
+          { name: 'planner', phase: 'queue', model: 'opus', effort: 'high' },
+          { name: 'implementer', phase: 'work', enters: true, model: 'sonnet', effort: 'medium' },
         ]
         if ((h.reviewItems || []).includes(item.short)) {
           notes.push({ key: 'review-checklist', role: 'review', required: true, seat: 'reviewer' })
           notes.push({ key: 'orchestrator-confirmation', role: 'review', required: false, seat: 'orchestrator' })
+          seats.push({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' })
         }
-        return wrap({ type: item.type, configFingerprint: 'fp1', configSource: 'per-root', notes })
+        return wrap({ type: item.type, configFingerprint: 'fp1', configSource: 'per-root', notes, seats })
       }
       return wrap({ id: item.id, title: item.title, type: item.type, role: 'work', parentId: null, traits: [] })
     }
@@ -1274,12 +1280,12 @@ const parentWrites = (ex, key) => ex.calls.filter((a) => hasOp(a, 'notes_write',
 const waitsOf = (ex, re) => ex.all.filter((a) => a.kind === 'wait' && re.test(norm(a.saveAs)))
 
 // Answers the reads of the wave parent (PARENT): its schema, its context and children, and its notes.
-function parentFault({ schemaNotes, bodies = {}, feature = false, dispatchBySeat, fault } = {}) {
+function parentFault({ schemaNotes, bodies = {}, feature = false, dispatchBySeat, seats, fault } = {}) {
   const notes = schemaNotes || [{ key: 'delegation-metadata', role: 'work' }, { key: 'session-tracking', role: 'work' }]
   return (a, ex) => {
     const args = a.args || {}
     if (isTool(a, 'items_read') && String(args.itemId) === PARENT) {
-      if (args.select === 'schema') return { ok: true, data: { type: 'feature', notes, ...(dispatchBySeat ? { dispatchBySeat } : {}) } }
+      if (args.select === 'schema') return { ok: true, data: { type: 'feature', notes, ...(seats ? { seats } : {}), ...(dispatchBySeat ? { dispatchBySeat } : {}) } }
       if (args.select === 'context') return { ok: true, data: { item: { id: PARENT, role: 'review' }, schema: feature ? [{ key: 'review-checklist', role: 'review' }] : [] } }
     }
     if (isTool(a, 'items_read') && args.select === 'list' && String(args.parentId) === PARENT) {
@@ -1523,11 +1529,17 @@ test('AC12 and AC13: the feature reviewer takes model and effort from the parent
   assert.equal(d.agent.effort, 'high')
   assert.equal(d.agent.subagent_type, 'task-orchestrator:reviewer')
   assert.equal('agent' in d.agent, false)
-  const bad = runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true }), badDecide: { dispositions: DECIDE_SETUPS.dispositions.bad, times: 2 } })
+  // 0024: the feature reviewer runs only with a model and an effort, so the bad-dispositions case declares them too.
+  const reviewerDispatch = { review: { reviewer: { model: 'opus', effort: 'high' } } }
+  const bad = runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true, dispatchBySeat: reviewerDispatch }), badDecide: { dispositions: DECIDE_SETUPS.dispositions.bad, times: 2 } })
   const flat2 = mergeFlow(bad)
   assert.ok(flat2.some((a) => a.kind === 'report' && new RegExp(`feature dispositions of ${P8} invalid twice`).test(a.text)))
   assert.equal(flat2.filter((a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => o.key === 'orchestrator-confirmation')).length, 0)
   assert.ok(!flat2.some((a) => isTool(a, 'advance') && transitionsOf(a).some((t) => t.itemId === PARENT && t.trigger === 'complete')))
+  // 0024: with no model or effort for the parent's review seat, no feature reviewer is dispatched and a decision says so.
+  const none = mergeFlow(runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true }) }))
+  assert.equal(none.some((a) => a.kind === 'dispatch' && a.agent.description === `reviewer:${P8}`), false)
+  assert.ok(none.some((a) => a.kind === 'report' && new RegExp(`declare model and effort on the review seat of ${P8}`).test(a.text)))
 })
 
 test('AC14: run_closed ends in a closed report and done with no second close; forbidden then abandon ends in done with a decision report, the phase unchanged and tokens/ kept', () => {
@@ -2042,7 +2054,8 @@ test('FU-S10: a feature reviewer whose parent schema names an agent override is 
 const flatDecisions = (flat) => flat.filter((a) => a.kind === 'report' && a.event === 'decision').map((a) => a.text)
 const parentTransition = (a, trigger) => isTool(a, 'advance') && opsOf(a).some((o) => o.op === 'transition' && String(o.itemId) === PARENT && o.trigger === trigger)
 const featureFault = ({ role = 'review', refuse = {} } = {}) => {
-  const base = parentFault({ feature: true })
+  // 0024: the feature type declares its reviewer seat with its dispatch, as a real config does.
+  const base = parentFault({ feature: true, seats: [{ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' }] })
   return (a, ex) => {
     const args = a.args || {}
     if (isTool(a, 'items_read') && args.select === 'context' && String(args.itemId) === PARENT) {
@@ -2071,6 +2084,26 @@ test('0025 7b: a refused complete of the feature is a decision report; an accept
   const acceptedFlat = mergeFlow(accepted)
   assert.ok(accepted.calls.some((a) => parentTransition(a, 'complete')), 'the parent complete is sent')
   assert.ok(!flatDecisions(acceptedFlat).some((t) => t.includes(`complete the feature ${P8}`)), flatDecisions(acceptedFlat).join('\n'))
+})
+
+test('0024 7b: a work-role parent whose review seat has no model or effort is never started; a failed schema read is reported as a read', () => {
+  const contextWork = (inner) => (a, ex) => {
+    const args = a.args || {}
+    if (isTool(a, 'items_read') && args.select === 'context' && String(args.itemId) === PARENT) {
+      return { ok: true, data: { item: { id: PARENT, role: 'work' }, schema: [{ key: 'review-checklist', role: 'review' }] } }
+    }
+    return inner(a, ex)
+  }
+  const noDispatch = runToDone({ mutatePlan: withParent, fault: contextWork(parentFault({ feature: true })) })
+  const flat = mergeFlow(noDispatch)
+  assert.equal(noDispatch.calls.some((a) => parentTransition(a, 'start')), false, 'the parent is not started')
+  assert.ok(flatDecisions(flat).some((t) => t.includes(`declare model and effort on the review seat of ${P8}`)), flatDecisions(flat).join(String.fromCharCode(10)))
+  const failing = (a) => (isTool(a, 'items_read') && (a.args || {}).select === 'schema' && String((a.args || {}).itemId) === PARENT ? errorAnswer('unavailable') : undefined)
+  const unread = runToDone({ mutatePlan: withParent, fault: contextWork((a, ex) => failing(a) || parentFault({ feature: true })(a, ex)) })
+  const unreadFlat = mergeFlow(unread)
+  assert.equal(unread.calls.some((a) => parentTransition(a, 'start')), false)
+  assert.ok(flatDecisions(unreadFlat).some((t) => t.includes(`read the schema of the feature ${P8} (unavailable)`)), flatDecisions(unreadFlat).join(String.fromCharCode(10)))
+  assert.equal(flatDecisions(unreadFlat).some((t) => t.includes('declare model and effort')), false)
 })
 
 test('FU-S11: under onFail stop a ruling of "mechanical test-author" seats test-author-a1 and neither implementer-a1 nor planner-a1', () => {

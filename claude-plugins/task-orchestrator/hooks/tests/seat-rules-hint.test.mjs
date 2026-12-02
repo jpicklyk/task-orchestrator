@@ -9,6 +9,9 @@
 // served read went unanswered; given when a role resolves, skills or not, on the same triggers. The lists are test-plan P, I and V.
 // BLIND test author: no production file was opened. The stub speaks the wire shapes of rule-pointer.test.mjs and seat-skill-hooks.test.mjs.
 //
+// Amended for decision 0024: the plugin keeps no rule defaults by seat name, so each fixture seat declares the rules list a
+// setup template writes (planner P, implementer I, reviewer V, each with seat-conduct, which the served set leaves out), and a
+// seat-less schema serves the server's defaultSeats, which bind nothing: those seats are told their protocol keys only.
 // Fixture condition for each absence assertion: the twin in the same test (or the next) produces the text.
 // Forbidden-construct declaration: none.
 
@@ -36,7 +39,7 @@ const R = '11111111-1111-1111-1111-111111111111'
 const U1 = '4a468f6c-9434-4cbf-97e8-b6c546c1b112'
 const P = ['protocol.in-phase-seat', 'planning-sweeps', 'review-cited-claims']
 const I = ['protocol.entry-seat', 'protocol.commit', 'closure-notes', 'commit-message']
-const I_CONDUCT = [...I, 'seat-conduct']  // unfiltered (served null): the seat default seat-conduct follows the role defaults
+const I_CONDUCT = [...I, 'seat-conduct']  // unfiltered (served null): the declared seat-conduct follows the other declared rules
 const V = ['protocol.read-only-agent', 'review-scoping', 'review-cited-claims']
 const ALL_SERVED = ['protocol.commit', 'commit-message', 'commit-discipline', 'planning-sweeps', 'review-cited-claims', 'closure-notes', 'review-scoping', 'declarations-extractor', 'x-rule',
   'protocol.in-phase-seat', 'protocol.entry-seat', 'protocol.read-only-agent']
@@ -63,11 +66,21 @@ const okEnvelope = (data) => ({ status: 200, body: { ok: true, data, meta: { req
 const errEnvelope = (status, code) => ({ status, body: { ok: false, error: { code, kind: 'permanent', message: `${code} fixture` }, meta: { reqId: 'req00002' } } })
 const rulesOk = (keys) => okEnvelope({ results: [{ ok: true, rootId: R, rules: keys.map((key) => ({ key, rulesVersion: 'v1', updatedAt: '2026-01-01T00:00:00Z' })) }], summary: { ok: 1, failed: 0 } })
 
-const planner = (extra = {}) => ({ name: 'planner', phase: 'queue', ...extra })
-const implementer = (extra = {}) => ({ name: 'implementer', phase: 'work', enters: true, ...extra })
-const reviewer = (extra = {}) => ({ name: 'reviewer', phase: 'review', ...extra })
-const schemaView = ({ seats = [planner(), implementer(), reviewer()], notes = [], features = ['seats', 'dispatchBySeat', 'seatSkills'] } = {}) =>
-  okEnvelope({ type: 'feature-task', configFingerprint: 'fp', configSource: 'per-root', notes, ...(seats === null ? {} : { seats }), features })
+const planner = (extra = {}) => ({ name: 'planner', phase: 'queue', model: 'opus', effort: 'high', rules: ['planning-sweeps', 'review-cited-claims', 'seat-conduct'], ...extra })
+const implementer = (extra = {}) => ({ name: 'implementer', phase: 'work', model: 'sonnet', effort: 'medium', enters: true, rules: ['closure-notes', 'commit-message', 'seat-conduct'], ...extra })
+const reviewer = (extra = {}) => ({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high', rules: ['review-scoping', 'review-cited-claims', 'seat-conduct'], ...extra })
+// The server's default seats of a seat-less item (decision 0024): no bindings, no dispatch.
+const DEFAULT_SEATS = [
+  { name: 'planner', phase: 'queue', writes: false, declared: false },
+  { name: 'implementer', phase: 'work', enters: true, writes: true, declared: false },
+  { name: 'reviewer', phase: 'review', writes: false, declared: false },
+]
+const schemaView = ({ seats = [planner(), implementer(), reviewer()], notes = [], features = ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills'] } = {}) =>
+  okEnvelope({ type: 'feature-task', configFingerprint: 'fp', configSource: 'per-root', notes, ...(seats === null ? { defaultSeats: DEFAULT_SEATS } : { seats }), features })
+// The keys a default seat of a seat-less item is told: its protocol keys only.
+const P0 = ['protocol.in-phase-seat']
+const I0 = ['protocol.entry-seat', 'protocol.commit']
+const V0 = ['protocol.read-only-agent']
 
 async function startStub({ schema = schemaView(), rules = rulesOk(ALL_SERVED), rulesDelay = 0 } = {}) {
   const requests = []
@@ -207,8 +220,8 @@ for (const [seat, keys] of [['planner', P], ['implementer', I], ['reviewer', V]]
   })
 }
 
-for (const [seat, keys] of [['planner', P], ['implementer', I]]) {
-  test(`S2 (R5): a seatless schema gives the ${seat} the keys ${keys.join(', ')} on the hint`, async () => {
+for (const [seat, keys] of [['planner', P0], ['implementer', I0]]) {
+  test(`S2 (R5, 0024): a seatless schema gives the ${seat} default seat its protocol keys ${keys.join(', ')} only`, async () => {
     await withStub({ schema: schemaView({ seats: null }) }, async (server, fx) => {
       const res = await run(HINT, ctxCall(sid('s2'), ROLE_CTX[seat]), fx, { apiUrl: server.origin })
       assert.equal(res.status, 0, res.stderr)
@@ -406,13 +419,13 @@ const listedKeys = (text) => {
   return m[1].split(', ')
 }
 
-test('S15 (A1, AC2, D2, D6): a seatless schema, item in queue, an implementer agent: the keys are I, and a queue note\'s rule skill is not among them', async () => {
+test('S15 (A1, AC2, D2, D6): a seatless schema, item in queue, an implementer agent: the keys are I0, and a queue note\'s rule skill is not among them', async () => {
   const notes = [note('task-scope', 'queue', { skill: 'x-q' }), note('implementation-notes', 'work')]
   await withStub({ schema: schemaView({ seats: null, notes }), rules: ALL_SERVED_PLUS('x-q') }, async (server, fx) => {
     const res = await run(HINT, ctxCall(sid('s15'), { role: 'queue' }), fx, { apiUrl: server.origin })
     assert.equal(res.status, 0, res.stderr)
     const text = contextOf(res)
-    assertRulesText(text, { seat: 'implementer', keys: I })
+    assertRulesText(text, { seat: 'implementer', keys: I0 })
     assert.equal(text.includes('x-q'), false, text)
   })
 })
@@ -421,7 +434,7 @@ test('S15 twin: the same fixture with x-q as a WORK note\'s skill lists x-q besi
   const notes = [note('task-scope', 'queue'), note('implementation-notes', 'work', { skill: 'x-q' })]
   await withStub({ schema: schemaView({ seats: null, notes }), rules: ALL_SERVED_PLUS('x-q') }, async (server, fx) => {
     const text = contextOf(await run(HINT, ctxCall(sid('s15t'), { role: 'queue' }), fx, { apiUrl: server.origin }))
-    assert.deepEqual([...listedKeys(text)].sort(), [...I, 'x-q'].sort(), text)
+    assert.deepEqual([...listedKeys(text)].sort(), [...I0, 'x-q'].sort(), text)
     assert.equal(listedKeys(text)[0], 'protocol.entry-seat', text)
   })
 })
@@ -432,7 +445,7 @@ test('S16 (A1, AC2, D2, D4): a seatless schema, item in work, a reviewer agent: 
     const res = await run(HINT, ctxCall(sid('s16'), { ...ROLE_CTX.reviewer, role: 'work' }), fx, { apiUrl: server.origin })
     assert.equal(res.status, 0, res.stderr)
     const text = contextOf(res)
-    assertRulesText(text, { seat: 'reviewer', keys: V })
+    assertRulesText(text, { seat: 'reviewer', keys: V0 })
     assert.equal(text.includes('x-w'), false, text)
   })
 })
@@ -441,7 +454,7 @@ test('S16 twin: the same fixture with x-w as a REVIEW note\'s skill lists x-w be
   const notes = [note('implementation-notes', 'work'), note('review-checklist', 'review', { skill: 'x-w' })]
   await withStub({ schema: schemaView({ seats: null, notes }), rules: ALL_SERVED_PLUS('x-w') }, async (server, fx) => {
     const text = contextOf(await run(HINT, ctxCall(sid('s16t'), { ...ROLE_CTX.reviewer, role: 'work' }), fx, { apiUrl: server.origin }))
-    assert.deepEqual([...listedKeys(text)].sort(), [...V, 'x-w'].sort(), text)
+    assert.deepEqual([...listedKeys(text)].sort(), [...V0, 'x-w'].sort(), text)
     assert.equal(listedKeys(text)[0], 'protocol.read-only-agent', text)
   })
 })
