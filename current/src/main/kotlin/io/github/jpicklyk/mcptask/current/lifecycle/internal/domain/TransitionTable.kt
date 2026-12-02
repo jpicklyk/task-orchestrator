@@ -21,8 +21,8 @@ import io.github.jpicklyk.mcptask.current.model.schema.SchemaFacts
  * [InvalidReason.LIFECYCLE_FREE] and no trigger in the table resolves, and every cascade is not
  * applicable whatever the lifecycle.
  *
- * The review hold (decision 0025): an item whose schema has a review phase reaches TERMINAL only from REVIEW
- * (or by `cancel`). `complete` from QUEUE or WORK is invalid for it ([InvalidReason.REVIEW_HOLD]), and the
+ * The review requirement (decision 0025): an item whose schema has a review phase reaches TERMINAL only from REVIEW
+ * (or by `cancel`). `complete` from QUEUE or WORK is invalid for it ([InvalidReason.REVIEW_REQUIRED]), and the
  * complete cascade moves such a parent from QUEUE, WORK or BLOCKED into REVIEW instead of TERMINAL.
  */
 object TransitionTable {
@@ -67,12 +67,12 @@ object TransitionTable {
         LIFECYCLE_FREE,
 
         /** `complete` from QUEUE or WORK on an item whose schema has a review phase: it reaches TERMINAL only from REVIEW. */
-        REVIEW_HOLD
+        REVIEW_REQUIRED
     }
 
     /**
      * Table targets. [AfterWork] is REVIEW when the schema has a review phase, else TERMINAL. [TerminalUnlessReview] is
-     * TERMINAL when the schema has no review phase, else invalid (the review hold).
+     * TERMINAL when the schema has no review phase, else invalid (the review requirement).
      */
     private sealed interface Target {
         data class Fixed(
@@ -130,7 +130,7 @@ object TransitionTable {
 
     /**
      * Cascade triggers. Apply only under [LifecycleMode.AUTO]. A complete cascade from QUEUE, WORK or BLOCKED lands in
-     * [Target.AfterWork] (REVIEW under a review phase: the review hold); from REVIEW it names TERMINAL, which the
+     * [Target.AfterWork] (REVIEW under a review phase: the review requirement); from REVIEW it names TERMINAL, which the
      * review-pending gate refuses.
      */
     private val CASCADE: Map<CascadeKind, Map<Role, Target>> =
@@ -184,7 +184,7 @@ object TransitionTable {
             is Trigger.Structural -> throw IllegalArgumentException("Structural trigger ${trigger.wire} is not in the transition table")
         }
 
-    /** The role a non-[Target.Previous] target names under [facts]; null when the review hold makes it invalid. */
+    /** The role a non-[Target.Previous] target names under [facts]; null when the review requirement makes it invalid. */
     private fun fixedRole(
         target: Target,
         facts: SchemaFacts
@@ -196,8 +196,8 @@ object TransitionTable {
             Target.Previous -> error("Target.Previous resolves against the saved previous role")
         }
 
-    /** Whether [trigger] from [role] is refused by the review hold: `complete` from QUEUE or WORK under a review phase. */
-    private fun reviewHeld(
+    /** Whether [trigger] from [role] is refused by the review requirement: `complete` from QUEUE or WORK under a review phase. */
+    private fun reviewRequired(
         role: Role,
         trigger: Trigger,
         facts: SchemaFacts
@@ -207,7 +207,7 @@ object TransitionTable {
      * The cell resolved for an item whose saved previous role is [previousRole]. `resume` from
      * BLOCKED resolves to [previousRole] when it is QUEUE, WORK or REVIEW, else it is invalid. For a
      * null (lifecycle-free) [role], every user trigger is `Invalid([], LIFECYCLE_FREE)`; a `complete` the review
-     * hold refuses is `Invalid(allowed, REVIEW_HOLD)`.
+     * hold refuses is `Invalid(allowed, REVIEW_REQUIRED)`.
      *
      * @throws IllegalArgumentException for a [Trigger.Structural] trigger.
      */
@@ -228,8 +228,8 @@ object TransitionTable {
             Cell.Invalid ->
                 when {
                     role == null -> Resolution.Invalid(emptyList(), InvalidReason.LIFECYCLE_FREE)
-                    reviewHeld(role, trigger, facts) ->
-                        Resolution.Invalid(allowedUserTriggers(role, facts, previousRole), InvalidReason.REVIEW_HOLD)
+                    reviewRequired(role, trigger, facts) ->
+                        Resolution.Invalid(allowedUserTriggers(role, facts, previousRole), InvalidReason.REVIEW_REQUIRED)
                     else -> Resolution.Invalid(allowedUserTriggers(role, facts, previousRole))
                 }
             Cell.NotApplicable -> Resolution.NotApplicable

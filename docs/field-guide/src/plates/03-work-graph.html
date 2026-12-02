@@ -71,7 +71,7 @@ select{font:400 13px/1.3 var(--mono);padding:5px 8px;border:1.5px solid var(--in
   <h2>Parents move without a call</h2>
   <div class="grid3">
     <div class="rule"><h3>Start cascade</h3><p class="small">When a child enters work, by <code>start</code> or by <code>resume</code>, a parent still in queue moves to work. One level up only, and only if the parent's own gates pass.</p></div>
-    <div class="rule"><h3>Terminal cascade</h3><p class="small">When a child reaches terminal, the parent reaches terminal too, but only if it has at least one child and every child is terminal. The check repeats up the ancestor chain. A parent in review is never completed this way: a reviewer's explicit advance moves it, and the cascade is reported as <code>review-pending</code>.</p></div>
+    <div class="rule"><h3>Terminal cascade</h3><p class="small">When a child reaches terminal, the parent reaches terminal too, but only if it has at least one child and every child is terminal. The check repeats up the ancestor chain. A parent whose schema has a review phase moves to review instead, and the chain stops there. A parent in review is never completed this way: a reviewer's explicit advance moves it, and the cascade is reported as <code>review-pending</code>.</p></div>
     <div class="rule"><h3>Reopen cascade</h3><p class="small">Reopening a child under a terminal parent sends that parent back to work. One level up only.</p></div>
     <div class="rule"><h3>Reparent and delete</h3><p class="small">Moving a child to another parent, or deleting it, re-evaluates its old parent with the same terminal check. The <code>items_write</code> result reports it.</p></div>
   </div>

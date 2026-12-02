@@ -15,6 +15,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.PendingDecision
 import io.github.jpicklyk.mcptask.current.lifecycle.RequiredNote
 import io.github.jpicklyk.mcptask.current.lifecycle.TransitionSnapshot
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.GatePredicate
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.NoteScope
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.SeatFacts
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.noteScopeOf
@@ -157,7 +158,13 @@ class TransitionSnapshotLoader(
             // A table target implies a lifecycle role: a lifecycle-free item never reaches here.
             val current = item.role?.let { GatePredicate.violationsForStart(schema, it, itemNotes, policy) }
             val all = GatePredicate.violationsForComplete(schema, itemNotes, policy)
-            if (current != null || all != null) independence = IndependenceFacts(policy.mode, current, all)
+            val throughWork =
+                if (noteScopeOf(trigger, target) == NoteScope.THROUGH_WORK) {
+                    item.role?.let { GatePredicate.violationsThroughWork(schema, it, itemNotes, policy) }
+                } else {
+                    null
+                }
+            if (current != null || all != null) independence = IndependenceFacts(policy.mode, current, all, throughWork)
         }
 
         val children =

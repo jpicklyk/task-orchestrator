@@ -1,16 +1,25 @@
 package io.github.jpicklyk.mcptask.current.interfaces.mcp.tools
 
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.config.ConfigPushResult
 import io.github.jpicklyk.mcptask.current.config.ServerFeatures
+import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
+import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.orFail
+import io.github.jpicklyk.mcptask.current.itemwrite.ItemCreateCommand
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.note.Note
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
+import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.test.TestConfigResolver
 import io.github.jpicklyk.mcptask.current.test.advanceTool
+import io.github.jpicklyk.mcptask.current.test.completeTreeOp
+import io.github.jpicklyk.mcptask.current.test.itemsWrite
+import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.strings
 import io.github.jpicklyk.mcptask.current.test.transitionOp
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -21,8 +30,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,9 +44,12 @@ import kotlin.test.assertTrue
  * from `review`. `complete` from `queue` or `work` is `invalid_transition` (`cancel` stays available), and the completion
  * cascade moves an `auto` parent with a review phase into `review`, not `terminal`. Through the production `advance` tool.
  */
-class ReviewPhaseHoldTest {
+class ReviewRequiredTest {
     @RegisterExtension
     val db = SqliteTestDatabase.perMethod()
+
+    @TempDir
+    lateinit var dir: Path
 
     private lateinit var context: ToolExecutionContext
 
@@ -57,8 +72,11 @@ class ReviewPhaseHoldTest {
                     schema("feature", LifecycleMode.AUTO, review = true),
                     schema("task", LifecycleMode.AUTO, review = false),
                     schema("manual-feature", LifecycleMode.MANUAL, review = true),
-                    schema("permanent-feature", LifecycleMode.PERMANENT, review = true)
-                )
+                    schema("permanent-feature", LifecycleMode.PERMANENT, review = true),
+                    // No review note of its own: a default trait brings one.
+                    "traited" to WorkItemSchema(type = "traited", notes = listOf(queueNote, workNote), defaultTraits = listOf("reviewed"))
+                ),
+                traits = mapOf("reviewed" to listOf(reviewNote))
             )
         context =
             ToolExecutionContext(
@@ -72,10 +90,11 @@ class ReviewPhaseHoldTest {
 
     private suspend fun create(
         type: String,
-        parent: WorkItem? = null
+        parent: WorkItem? = null,
+        traits: List<String> = emptyList()
     ): WorkItem =
         context.workItemRepository().create(
-            WorkItem(title = "$type item", type = type, parentId = parent?.id, depth = parent?.let { it.depth + 1 } ?: 0)
+            WorkItem(title = "$type item", type = type, parentId = parent?.id, depth = parent?.let { it.depth + 1 } ?: 0, traits = traits)
         )
 
     private suspend fun fill(
@@ -222,8 +241,8 @@ class ReviewPhaseHoldTest {
         }
 
     @Test
-    fun `the advertised features name reviewPhaseHold once`() {
-        assertEquals(1, ServerFeatures.ADVERTISED.count { it == "reviewPhaseHold" }, "${ServerFeatures.ADVERTISED}")
+    fun `the advertised features name terminalFromReview once`() {
+        assertEquals(1, ServerFeatures.ADVERTISED.count { it == "terminalFromReview" }, "${ServerFeatures.ADVERTISED}")
     }
 
     // ---------------------------------------------------------------- the completion cascade
@@ -376,4 +395,124 @@ class ReviewPhaseHoldTest {
             assertNotNull(c["blocked"])
             assertEquals(Role.REVIEW, role(parent))
         }
+
+    // ---------------------------------------------------------------- where the review phase comes from
+
+    @Test
+    fun `a review phase a default trait brings refuses complete from work`(): Unit =
+        runBlocking {
+            val item = create("traited")
+            toWork(item)
+            fill(item, workNote, reviewNote)
+
+            assertRefusedComplete(send(item, "complete"), item, "work", "start it into review")
+            assertEquals("review", send(item, "start").str("newRole"))
+        }
+
+    @Test
+    fun `a review phase an item-level trait brings refuses complete from work, and the same type without it completes`(): Unit =
+        runBlocking {
+            val traited = create("task", traits = listOf("reviewed"))
+            toWork(traited)
+            fill(traited, workNote, reviewNote)
+            assertRefusedComplete(send(traited, "complete"), traited, "work", "start it into review")
+
+            val plain = create("task")
+            toWork(plain)
+            fill(plain, workNote)
+            assertEquals("terminal", send(plain, "complete").str("newRole"))
+        }
+
+    @Test
+    fun `an item pinned to a schema version with review notes refuses complete from work after the head drops them`(): Unit =
+        runBlocking {
+            val rig = EventLogRig.build(db.db, dir, PIN_SERVER_YAML)
+            val root =
+                rig.ctx.itemCommandService
+                    .create(ItemCreateCommand(parentId = null, title = "R", type = "test-item"))
+                    .orFail()
+
+            suspend fun push(yaml: String) = assertIs<ConfigPushResult.Success>(checkNotNull(rig.ctx.configService).push(root.id, yaml))
+            push(PIN_V1)
+            val pinned =
+                rig.ctx.itemCommandService
+                    .create(ItemCreateCommand(parentId = root.id, title = "P", type = "pinned"))
+                    .orFail()
+            push(PIN_V2)
+            val fresh =
+                rig.ctx.itemCommandService
+                    .create(ItemCreateCommand(parentId = root.id, title = "F", type = "pinned"))
+                    .orFail()
+
+            suspend fun move(
+                item: WorkItem,
+                trigger: String
+            ): JsonObject =
+                rig.ctx
+                    .advanceTool(transitionOp(item.id, trigger))
+                    .getValue("data")
+                    .jsonObject
+                    .getValue("results")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            for (item in listOf(pinned, fresh)) {
+                for ((key, role) in listOf("spec" to "queue", "impl" to "work")) {
+                    rig.raw.noteRepository().upsert(Note(itemId = item.id, key = key, role = role, body = "Filled $key"))
+                }
+                assertTrue(move(item, "start").ok(), "start into work")
+            }
+
+            assertRefusedComplete(move(pinned, "complete"), pinned, "work", "start it into review")
+            // Control: an item pinned to the head, which has no review phase, completes from work.
+            assertEquals("terminal", move(fresh, "complete").str("newRole"))
+        }
+
+    // ---------------------------------------------------------------- complete_tree
+
+    @Test
+    fun `complete_tree runs a child before its parent, so a parent the cascade moved into review completes from review`(): Unit =
+        runBlocking {
+            val parent = create("feature")
+            toWork(parent)
+            fill(parent, workNote, reviewNote)
+            val child = create("task", parent)
+            toWork(child)
+            fill(child, workNote)
+
+            // Target order names the parent first; the child still runs first.
+            val tree =
+                context
+                    .itemsWrite(
+                        completeTreeOp(
+                            "itemIds" to strings(parent.id.toString(), child.id.toString()),
+                            "trigger" to JsonPrimitive("complete")
+                        ),
+                        profile = ToolProfile.ORCHESTRATION
+                    ).okResult(0)
+            val entries = tree.getValue("items").jsonArray.map { it.jsonObject }
+            assertEquals(listOf(child.id.toString(), parent.id.toString()), entries.map { it.str("itemId") }, "$tree")
+            val parentEntry = entries.last()
+            assertEquals("applied", parentEntry.str("outcome"), "$parentEntry")
+            assertEquals("review", parentEntry.str("previousRole"))
+            assertEquals("terminal", parentEntry.str("newRole"))
+            assertEquals(Role.TERMINAL, role(parent))
+        }
+
+    private companion object {
+        const val PIN_SERVER_YAML = "work_item_schemas:\n  test-item:\n    notes: []\n"
+        const val PIN_V1 =
+            "work_item_schemas:\n" +
+                "  pinned:\n" +
+                "    notes:\n" +
+                "      - key: spec\n        role: queue\n        required: true\n" +
+                "      - key: impl\n        role: work\n        required: true\n" +
+                "      - key: verdict\n        role: review\n        required: true\n"
+        const val PIN_V2 =
+            "work_item_schemas:\n" +
+                "  pinned:\n" +
+                "    notes:\n" +
+                "      - key: spec\n        role: queue\n        required: true\n" +
+                "      - key: impl\n        role: work\n        required: true\n"
+    }
 }

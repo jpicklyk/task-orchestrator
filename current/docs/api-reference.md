@@ -247,15 +247,15 @@ tool. Orchestration profile only; capability `advance`. Field semantics:
 - `trigger`: `complete` (default) or `cancel` (bypasses the note gate, not ownership).
 - `includeRoot`: With `rootId`: also the root.
 
-Items run in blocking order: `TopoOrder` over the in-set blocking edges (ties in target order; items on a cycle last),
-then the root. Per item:
+Items run in blocking order: `TopoOrder` over the in-set blocking edges (ties deepest first, so a child runs before its
+parent unless an edge says otherwise, then in target order; items on a cycle last), then the root. Per item:
 
 - already `terminal`, or terminalized by a cascade earlier in this call: `{itemId, outcome: "skipped", reason:
   "already_terminal"}`, never gate-checked, and its dependents still run. No `error` member: an already-done item is
   not a failure.
-- moved into `review` by a cascade earlier in this call (a parent whose schema has a review phase): not skipped; its
-  own turn applies the trigger from `review`, so `complete` checks every phase's notes there and a missing review note
-  fails it `gate_blocked` like any other gate failure.
+- moved into `review` by a cascade earlier in this call (a parent whose schema has a review phase, after its last
+  child): not skipped; its own turn applies the trigger from `review`, so `complete` checks every phase's notes there
+  and a missing review note fails it `gate_blocked` like any other gate failure.
 - an in-set blocker failed (directly or upstream): `{itemId, outcome: "skipped", reason: "upstream_failed",
   blockedBy: [<failed in-set ids>]}`.
 - applied: `{itemId, outcome: "applied", previousRole, newRole, statusLabel?, cascades?, unblocked?, violations?}` in
@@ -524,14 +524,14 @@ the answer is `{schemaFree: true, orchestrator?}` (root binding, plus the item's
 Giving both `type` and `itemId`, or `rootId` with `itemId`, is `invalid_request`.
 
 **Server feature advertisement.** `features` lists the optional-response capabilities this server can serve
-(`seats`, `dispatchBySeat`, `independent_of`, `rules`, `seatSkills`, `seatWrites`, `orchestratorNotes`, `resumeGate`, `reviewPhaseHold`, `answerProvenance`, `decisionTools`, `waitingOn`, `decisionAuthority`, `profileSets`, `rank`, `createTreeExistingDeps`, `declaredTypes`, `orchestratorBinding`, `bindingListAdd`), unconditionally, whatever the resolved config
+(`seats`, `dispatchBySeat`, `independent_of`, `rules`, `seatSkills`, `seatWrites`, `orchestratorNotes`, `resumeGate`, `terminalFromReview`, `answerProvenance`, `decisionTools`, `waitingOn`, `decisionAuthority`, `profileSets`, `rank`, `createTreeExistingDeps`, `declaredTypes`, `orchestratorBinding`, `bindingListAdd`), unconditionally, whatever the resolved config
 declares, so a client can tell an old server from a config that declares no seats. `features` also appears
 on REST `GET /api/v1/info` and the `.well-known` service descriptor. `rules` advertises
 per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSkills` advertises a seat's `skills` list in
 the served `seats` and the `callerSeat` member of `context` and `transition`. `seatWrites` advertises the `writes` member
 every served seat carries (always present: the declared value, else true in the work phase; never enforced).
 `orchestratorNotes` advertises that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry
-carries `owningSeat`. `reviewPhaseHold` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `bindingListAdd` advertises that a seat's `rules` or `skills`, or an orchestrator list, may be served as the object `{add: [..]}` instead of an array.
+carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `bindingListAdd` advertises that a seat's `rules` or `skills`, or an orchestrator list, may be served as the object `{add: [..]}` instead of an array.
 
 **`search`.** Ranked full-text hits through the shared search service. `kinds` picks the content: `item`
 (title, summary, description), `note` (bodies) and/or `document` (title and body of plan, rule and page
@@ -1306,7 +1306,7 @@ from any role. `complete` from `queue` or `work` fails `invalid_transition` (`al
 to `start` the item into review, from `queue` through `work`), so the status graph and `context` `transitions` omit it
 there. The terminal cascade moves such a parent into `review` instead of `terminal` (see Cascades). The refusal holds for
 every lifecycle with roles (`auto`, `manual`, `permanent`); the cascade applies to `auto` parents only. The
-`reviewPhaseHold` feature advertises it.
+`terminalFromReview` feature advertises it.
 
 **Block and hold.** `block` and `hold` take an optional `reason` (`awaiting_decision`, `dependency`, `resource` or
 `manual`, default `manual`). `decisionId` is allowed only with `awaiting_decision`, where it names an open decision on that

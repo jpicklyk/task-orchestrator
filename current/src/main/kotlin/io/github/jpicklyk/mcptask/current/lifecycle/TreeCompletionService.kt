@@ -47,7 +47,8 @@ data class TreeCompletionResult(
 
 /**
  * The tree completion algorithm (AR-96), shared by the `items_write` `complete_tree` op: the target set, its blocking
- * order ([TopoOrder] over the in-set blocking edges, ties in target order, cyclic items last), and one trigger per item
+ * order ([TopoOrder] over the in-set blocking edges, ties deepest first and then in target order, cyclic items last),
+ * and one trigger per item
  * through the SAME [AdvanceService] pipeline the `advance` `transition` op runs (ownership, dependencies, note gate,
  * leases, cascades, unblocks; claim ownership and leases always enforced).
  *
@@ -89,7 +90,9 @@ class TreeCompletionService(
         assignmentId: UUID? = null,
         seatCaller: SeatCaller = SeatCaller.NONE
     ): Outcome<TreeCompletionResult> {
-        val distinct = targets.distinctBy { it.id }.filter { it.id != root?.id }
+        // Deepest first (stable, so target order breaks ties): a child runs before its parent unless a blocking edge says
+        // otherwise, so a parent the cascade moved into review earlier in the call takes its own turn from review.
+        val distinct = targets.distinctBy { it.id }.filter { it.id != root?.id }.sortedByDescending { it.depth }
         val byId = distinct.associateBy { it.id }
         val ids = distinct.map { it.id }
         val idSet = ids.toSet()

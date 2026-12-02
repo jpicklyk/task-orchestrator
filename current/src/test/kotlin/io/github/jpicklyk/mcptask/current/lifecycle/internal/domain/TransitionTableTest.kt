@@ -88,12 +88,12 @@ class TransitionTableTest {
     ): Role? =
         when {
             role == WORK && t == start -> if (hasReview) REVIEW else TERMINAL
-            reviewHeld(role, t, hasReview) -> null
+            reviewRequired(role, t, hasReview) -> null
             else -> userRows.getValue(role).getValue(t)
         }
 
     /** Record 0025: with a review phase, `complete` from QUEUE or WORK is invalid (terminal only from review). */
-    private fun reviewHeld(
+    private fun reviewRequired(
         role: Role,
         t: Trigger.User,
         hasReview: Boolean
@@ -152,8 +152,8 @@ class TransitionTableTest {
                                         role == BLOCKED && trigger == resume -> Resolution.To(WORK)
                                         else -> {
                                             val target = userTarget(role, trigger, hasReview)
-                                            if (target == null && reviewHeld(role, trigger, hasReview)) {
-                                                Resolution.Invalid(expectedAllowed(role, hasReview, WORK), InvalidReason.REVIEW_HOLD)
+                                            if (target == null && reviewRequired(role, trigger, hasReview)) {
+                                                Resolution.Invalid(expectedAllowed(role, hasReview, WORK), InvalidReason.REVIEW_REQUIRED)
                                             } else if (target == null) {
                                                 Resolution.Invalid(expectedAllowed(role, hasReview, WORK))
                                             } else {

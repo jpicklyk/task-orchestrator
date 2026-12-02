@@ -29,7 +29,7 @@ interface StatusLabelService {
 
 /**
  * The `status_labels` key a transition looks up: `"cascade"` for the terminal cascade
- * ([Trigger.Cascade.Complete]), except `"start"` when the review hold lands it in REVIEW (it moves the parent the way
+ * ([Trigger.Cascade.Complete]), except `"start"` when the review requirement lands it in REVIEW (it moves the parent the way
  * a `start` into review would); `"start"` and `"reopen"` for the start and reopen cascades, which move
  * a parent into WORK the way those user triggers would (bug f328cceb: they used `"cascade"` and
  * stamped the terminal `done` label on a working parent); `"complete"` for a `start` whose target is

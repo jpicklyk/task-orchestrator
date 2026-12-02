@@ -942,7 +942,7 @@ class SchemaGatedLifecycleTest {
             assertTransitionSuccess(rComplete, "terminal")
             assertEquals(Role.TERMINAL, getItem(child.id).role)
 
-            // Record 0025: the parent has a review phase, so the cascade holds it in REVIEW, never TERMINAL
+            // Record 0025: the parent has a review phase, so the cascade keeps it in REVIEW, never TERMINAL
             assertEquals(Role.REVIEW, getItem(parent.id).role)
 
             // Verify cascade event reports success

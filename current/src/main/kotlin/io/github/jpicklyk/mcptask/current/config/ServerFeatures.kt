@@ -15,7 +15,7 @@ package io.github.jpicklyk.mcptask.current.config
  * `"seatWrites"` advertises the `writes` member the served `seats` carry on every seat. `"orchestratorNotes"` advertises
  * that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry carries its
  * computed `owningSeat`. `"resumeGate"` advertises that `advance` `resume` is refused (`gate_blocked`, violation
- * `decision-pending`) while the decision an `awaiting_decision` block names is open or acknowledged. `"reviewPhaseHold"`
+ * `decision-pending`) while the decision an `awaiting_decision` block names is open or acknowledged. `"terminalFromReview"`
  * advertises that an item whose schema has a review phase reaches terminal only from review (record 0025): `complete` from
  * queue or work is `invalid_transition`, and the complete cascade moves such an `auto` parent into review. `"answerProvenance"`
  * advertises that an answered decision records who decided it and why (`decidedBy`, `basis`, `relayed`, `withinAutonomy`)
@@ -43,7 +43,7 @@ object ServerFeatures {
             "seatWrites",
             "orchestratorNotes",
             "resumeGate",
-            "reviewPhaseHold",
+            "terminalFromReview",
             "answerProvenance",
             "decisionTools",
             "waitingOn",

@@ -674,7 +674,7 @@ work_item_schemas:
                 absent = listOf("\"applied\":true", "\"missing\"")
             ),
             // S15 (author addition, D4): the cancel-origin note-gate skip is unchanged for a parent that is not in review. The
-            // parent's schema has a review phase, so the cascade holds it in review (record 0025) rather than closing it.
+            // parent's schema has a review phase, so the cascade keeps it in review (record 0025) rather than closing it.
             reviewCascade(
                 "advance transition 7cb8a3df S15 a child cancel under a WORK parent with unfilled notes still cascades",
                 ops(transitionOf(rc1, "cancel")),

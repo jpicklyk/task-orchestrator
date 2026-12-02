@@ -1,7 +1,10 @@
 package io.github.jpicklyk.mcptask.current.lifecycle
 
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.GatePredicate
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.SeatFacts
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable
+import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
+import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -12,21 +15,29 @@ import io.github.jpicklyk.mcptask.current.model.item.Role.TERMINAL
 import io.github.jpicklyk.mcptask.current.model.item.Role.WORK
 import io.github.jpicklyk.mcptask.current.model.item.Trigger
 import io.github.jpicklyk.mcptask.current.model.item.Trigger.User
+import io.github.jpicklyk.mcptask.current.model.note.Note
+import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
+import io.github.jpicklyk.mcptask.current.model.schema.IndependenceConstraint
+import io.github.jpicklyk.mcptask.current.model.schema.IndependenceMode
+import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
+import io.github.jpicklyk.mcptask.current.model.schema.IndependenceViolation
 import io.github.jpicklyk.mcptask.current.model.schema.SchemaFacts
 import io.github.jpicklyk.mcptask.current.model.schema.SeatCaller
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
+import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
  * Decision record 0025, "The phase holds the review", at the policy: the table, the note scope of a cascade into review,
  * and the seat equivalent of that cascade.
  */
-class ReviewPhaseHoldPolicyTest {
+class ReviewRequiredPolicyTest {
     private val policy = TransitionPolicy()
     private val id = UUID.fromString("00000000-0000-0000-0000-000000000025")
 
@@ -62,9 +73,9 @@ class ReviewPhaseHoldPolicyTest {
     }
 
     @Test
-    fun `complete from work resolves REVIEW_HOLD under a review phase and TERMINAL without one`() {
+    fun `complete from work resolves REVIEW_REQUIRED under a review phase and TERMINAL without one`() {
         val held = assertIs<TransitionTable.Resolution.Invalid>(TransitionTable.resolve(WORK, User.COMPLETE, review, null))
-        assertEquals(TransitionTable.InvalidReason.REVIEW_HOLD, held.reason)
+        assertEquals(TransitionTable.InvalidReason.REVIEW_REQUIRED, held.reason)
         assertEquals(TransitionTable.Resolution.To(TERMINAL), TransitionTable.resolve(WORK, User.COMPLETE, noReview, null))
         assertEquals(TransitionTable.Resolution.To(TERMINAL), TransitionTable.resolve(REVIEW, User.COMPLETE, review, null))
         // Any other invalid cell keeps its reason.
@@ -141,5 +152,54 @@ class ReviewPhaseHoldPolicyTest {
         // Into review the equivalent is `start` into review, which only the seat entering review may send.
         assertFalse(cascadeSeatAllowed(facts("implementer"), Trigger.Cascade.Complete(), id, REVIEW))
         assertTrue(cascadeSeatAllowed(facts("reviewer"), Trigger.Cascade.Complete(), id, REVIEW))
+    }
+
+    // ---------------------------------------------------------------- independence of a cascade into review
+
+    /** q (queue, seat a), w (work, seat b, independent of a), r (review, seat c, independent of a): one actor wrote all. */
+    private val indepSchema =
+        WorkItemSchema(
+            type = "indep-review",
+            notes =
+                listOf(
+                    NoteSchemaEntry(key = "q", role = QUEUE, required = true, seat = "a"),
+                    NoteSchemaEntry(key = "w", role = WORK, required = true, seat = "b", independentOf = listOf("a")),
+                    NoteSchemaEntry(key = "r", role = REVIEW, required = true, seat = "c", independentOf = listOf("a"))
+                )
+        )
+
+    private fun sameActorNotes(): List<Note> =
+        listOf("q" to "queue", "w" to "work", "r" to "review").map { (key, role) ->
+            Note(itemId = id, key = key, role = role, body = "filled", actorClaim = ActorClaim(id = "same", kind = ActorKind.SUBAGENT))
+        }
+
+    @Test
+    fun `the independence findings of a cascade into review cover the current phase and work, never a review note`() {
+        val reject = IndependencePolicy(IndependenceMode.REJECT)
+        val throughWork = assertNotNull(GatePredicate.violationsThroughWork(indepSchema, QUEUE, sameActorNotes(), reject))
+        assertEquals(listOf("w"), throughWork.map { it.key }.distinct(), "queue and work only: $throughWork")
+        // Control: the every-phase list does carry the review note's finding.
+        val all = assertNotNull(GatePredicate.violationsForComplete(indepSchema, sameActorNotes(), reject))
+        assertTrue("r" in all.map { it.key }, "fixture condition: the review note has a finding: $all")
+    }
+
+    @Test
+    fun `a review-phase finding never blocks a cascade from queue into review`() {
+        val reviewOnly = listOf(IndependenceViolation("r", "c", IndependenceConstraint.SAME_ACTOR, "a"))
+        val snapshot =
+            snap(QUEUE, review, filled = setOf("q", "w")).copy(
+                independence =
+                    IndependenceFacts(
+                        IndependenceMode.REJECT,
+                        currentPhase = emptyList(),
+                        allPhases = reviewOnly,
+                        throughWork = emptyList()
+                    )
+            )
+        assertEquals(REVIEW, assertIs<Decision.Allow>(policy.evaluate(snapshot, Trigger.Cascade.Complete())).target)
+        // Control: a work-phase finding in the through-work list does block it.
+        val workFinding = listOf(IndependenceViolation("w", "b", IndependenceConstraint.SAME_ACTOR, "a"))
+        val blocked = snapshot.copy(independence = snapshot.independence!!.copy(throughWork = workFinding))
+        assertEquals(GateId.NOTE, assertIs<Decision.Reject>(policy.evaluate(blocked, Trigger.Cascade.Complete())).gate)
     }
 }

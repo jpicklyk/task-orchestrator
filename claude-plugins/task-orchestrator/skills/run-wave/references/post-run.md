@@ -672,7 +672,7 @@ its required notes are filled).
 On 4.0 the old hazard is gone: a terminal cascade into a parent in `review` is always
 suppressed (`blocked: gate`, reason `review-pending`), so finishing a child never closes a
 review-role parent, and the parent leaves review only by the explicit advance in item 4. The
-server also holds the parent in review: the cascade from the last child moves a work-role parent
+server also keeps the parent in review: the cascade from the last child moves a work-role parent
 into review, never to terminal, and `complete` from work is refused for it.
 
 1. **Dispatch one feature reviewer.** The parent is in review (Step 5 "Wave parent review").

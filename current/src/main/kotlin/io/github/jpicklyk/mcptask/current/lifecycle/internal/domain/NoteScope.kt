@@ -13,7 +13,7 @@ internal enum class NoteScope { CURRENT_PHASE, ALL_PHASES, THROUGH_WORK }
 
 /**
  * START and the start cascade check the current phase; COMPLETE and a non-cancel-origin complete cascade check every
- * phase, except that a complete cascade into REVIEW (the review hold, [target]) checks the parent's current phase and
+ * phase, except that a complete cascade into REVIEW (the review requirement, [target]) checks the parent's current phase and
  * work, as a `start` into review from work would, without the review notes its reviewer has yet to write. Every other
  * trigger, and a cancel-origin complete cascade, skips the note gate.
  */

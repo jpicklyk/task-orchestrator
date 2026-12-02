@@ -195,7 +195,7 @@ const val REVIEW_PENDING_REASON: String = "review-pending"
  * unit of work.
  *
  * Covers terminal cascades (child completion auto-completing a parent, or moving a parent whose schema has a review
- * phase into REVIEW: the review hold, reported as an applied event with [targetRole] REVIEW), start cascades (first
+ * phase into REVIEW: the review requirement, reported as an applied event with [targetRole] REVIEW), start cascades (first
  * child starting auto-advancing a queued parent), and reopen cascades. The structured form lets the
  * tool and route layers build their own JSON/DTO shapes.
  *

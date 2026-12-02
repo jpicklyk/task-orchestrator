@@ -219,7 +219,7 @@ class StartCascadeGateIntegrationTest {
             val rComplete =
                 advance(transitionObj(child.id, "start")) // -> terminal
             assertTransitionSuccess(rComplete, "terminal")
-            assertEquals(Role.REVIEW, getItem(parent.id).role, "sanity check: parent must be held in REVIEW")
+            assertEquals(Role.REVIEW, getItem(parent.id).role, "sanity check: parent must be kept in REVIEW")
             assertTransitionSuccess(advance(transitionObj(parent.id, "start")), "terminal")
             assertEquals(Role.TERMINAL, getItem(parent.id).role, "sanity check: parent must have reached TERMINAL")
 

@@ -705,7 +705,15 @@ async function completeReady({ itemId, token }) {
         return { status: "error", code, reason, pauseReason: detail.pauseReason, decisionId: detail.pauseDecisionId };
     }
     if (code === "gate_blocked" || code === "seat_forbidden" || code === "note_owned_by_other") return { status: "gate-blocked", code, reason };
+    // An item whose schema has a review phase reaches terminal only from review: complete from queue or work is refused
+    // with start allowed. The item still owes its review, so it is treated like a gate block, not reported as a fault.
+    if (code === "invalid_transition" && reviewOwed(lastError.detail)) return { status: "gate-blocked", code, reason };
     return { status: "error", code, reason };
+}
+
+/** Whether an invalid_transition detail is a complete refused before review: from queue or work, with start allowed. */
+function reviewOwed(detail) {
+    return (detail?.fromRole === "queue" || detail?.fromRole === "work") && Array.isArray(detail?.allowed) && detail.allowed.includes("start");
 }
 
 /**

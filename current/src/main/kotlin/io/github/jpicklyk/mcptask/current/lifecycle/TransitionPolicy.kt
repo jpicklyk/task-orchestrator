@@ -77,8 +77,8 @@ internal fun evaluateNotes(
         when (scope) {
             NoteScope.CURRENT_PHASE -> independence?.currentPhase
             NoteScope.ALL_PHASES -> independence?.allPhases
-            // From WORK this is the current phase; from QUEUE it spans two phases, so every phase's findings apply.
-            NoteScope.THROUGH_WORK -> if (item.role == Role.WORK) independence?.currentPhase else independence?.allPhases
+            // The current phase and work, never a review-phase finding.
+            NoteScope.THROUGH_WORK -> independence?.throughWork
         }
     val independenceBlocks =
         independence?.mode == IndependenceMode.REJECT && violations.orEmpty().any { !it.waived }
@@ -132,7 +132,7 @@ object StandardGates {
     /**
      * The table: invalid user cells reject; inapplicable cascade cells stop with NotApplicable. A
      * lifecycle-free item rejects with `fromRole` "none" and no allowed triggers, and its cascades are
-     * not applicable for [NotApplicableReason.LIFECYCLE]. A `complete` the review hold refuses names the way into
+     * not applicable for [NotApplicableReason.LIFECYCLE]. A `complete` the review requirement refuses names the way into
      * review in its message.
      */
     val TABLE: TransitionGate =
@@ -147,9 +147,9 @@ object StandardGates {
                         input.trigger.wire,
                         r.allowed.map { it.wire },
                         if (r.reason ==
-                            TransitionTable.InvalidReason.REVIEW_HOLD
+                            TransitionTable.InvalidReason.REVIEW_REQUIRED
                         ) {
-                            reviewHoldMessage(input.snapshot.item.id, input.from)
+                            reviewRequiredMessage(input.snapshot.item.id, input.from)
                         } else {
                             null
                         }
@@ -397,7 +397,7 @@ internal fun cascadeSeatAllowed(
     val equivalent =
         when (trigger) {
             Cascade.Start -> User.START
-            // A complete cascade the review hold lands in REVIEW is what a `start` into review would do.
+            // A complete cascade the review requirement lands in REVIEW is what a `start` into review would do.
             is Cascade.Complete -> if (target == Role.REVIEW) User.START else User.COMPLETE
             Cascade.Reopen -> User.REOPEN
         }
@@ -442,10 +442,10 @@ private fun seatForbidden(
 }
 
 /**
- * The message of a `complete` the review hold refuses: the item's schema has a review phase, so it reaches terminal only
+ * The message of a `complete` the review requirement refuses: the item's schema has a review phase, so it reaches terminal only
  * from review; from WORK `start` moves it there, from QUEUE `start` moves it to work first.
  */
-private fun reviewHoldMessage(
+private fun reviewRequiredMessage(
     itemId: UUID,
     from: Role?
 ): String {
