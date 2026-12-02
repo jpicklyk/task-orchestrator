@@ -8,7 +8,8 @@ process: plugin hooks, hook-injected context or skill text, output styles, mod m
 config load or hot-reload, transport or REST behaviour. Otherwise the spec carries one line,
 `State matrix: n/a - <reason>` (docs-only, test-only, pure refactor, domain logic fully unit-tested,
 agent-read process prose). A missing line is an omission, not a decision. The matrix lives in the
-item's spec note (`task-scope`, `diagnosis` or `specification`); a plan may carry it or point at it,
+item's spec note (`task-scope`, `diagnosis` or `specification`), or, for a story with none of them,
+in the feature's plan document; a plan may carry it or point at it,
 and a dispatch contract only points at it and never copies its cells.
 
 - **Rows (minimum):** fresh session (no prior markers or state); configured; unconfigured, one row per

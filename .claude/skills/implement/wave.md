@@ -75,9 +75,11 @@ plan mode:
    the exit hook in collaborative mode, by hand in autonomous mode).
 4. Advance the item: `advance` `transition` with `trigger: "start"`.
 
-**Planning seat (one `planning`-class agent per stream, after materialization and before any
-implementer).** Under run-wave this is the `planner-v1` stage; by hand, dispatch it as
-[hand-dispatch.md](hand-dispatch.md) says.
+**Planning seat (one agent per stream whose items declare a planner seat, after materialization
+and before any implementer).** An item whose resolved schema declares no planner seat is not
+planned by an agent: the orchestrator's notes from this step are its plan (decision 0025). Under
+run-wave this is the `planner-v1` stage; by hand, dispatch it as [hand-dispatch.md](hand-dispatch.md)
+says, with the model and effort the planner seat declares.
 
 ---
 
@@ -201,18 +203,12 @@ and a reviewer seat assigned per item (`post-run.md` Step 5).
 - **`newRole` is `review`:** dispatch a **separate** review agent; the agent that implemented the
   code must not review its own work.
 
-**Reviewer scoping.** Per-child reviewers remain the default for code-bearing
-waves. When every child in the wave is content-only (config, skill, or doc edits — no `src/main`
-or `src/test` changes) AND the wave shares a pinned plan-file contract (Step 2), dispatch ONE
-consolidated reviewer (model and effort from the review seat's `dispatchBySeat`) over the full feature-branch diff (`git diff main...<FEATURE_BRANCH>`)
-instead of N per-child reviewers. Cross-file coherence defects — sibling skills stating
-contradictory rules, gate placement contradicting seat timing, an example contradicting its own
-rule — are visible only to a reviewer holding the whole diff; per-child reviewers structurally
-cannot see them, and a shared naming contract does not prevent them. The consolidated reviewer
-fills each reviewed child's review-phase notes (all under the same reviewer actor). When the
-children's schema has no review phase, this Step 5 consolidated pass is skipped. Either way the parent feature's
-`review-checklist` is never filled here: the parent is reviewed once, in Step 6, "When all children reach terminal", item 3 (`run-wave`
-`post-run.md` Step 7b), after every child is terminal.
+**Reviewer scoping.** Only a child whose resolved schema has a review phase gets a reviewer here
+(a story carrying `story-review`, or a type that declares a reviewer seat); every other child is
+checked by the feature review (decision 0025). Coherence across the children's files is that
+review's job, not a per-child reviewer's. The parent feature's `review-checklist` is never filled
+here: the parent is reviewed once, in Step 6, "When all children reach terminal", item 3, after
+every child is terminal.
 
 A per-child reviewer reads **that child's owned files** in the shared worktree, per rule
 `review-scoping` point 1 and the contract's **Review scoping** slot.
@@ -269,12 +265,7 @@ taken after any base merge, so main's commits are not in it (`run-planner-lib.mj
 table is the "Label rule" of run-wave `post-run.md`; do not restate it). On a run-wave run, which is open under
 `review: "handoff"` with a reviewer seat assigned per item (`post-run.md` Step 5), append to the template the SEAT
 TOKEN and END SEAT parts that `node "<helper>" review-prompt --plan <plan> --item <short> --result <result>` renders for
-a bound run: copy those two paragraphs from its output and never write the token rules by hand. The consolidated
-reviewer gets each child's reviewer token file (`tokens/<short>.reviewer.token`), passes the matching child's token on
-that child's calls, and ends each child's seat. A consolidated reviewer is one Agent, labelled `reviewer:<short>` with
-the short id of the first child in plan order: `provenance` looks a seat's meters up as `<seat>:<item short>`, so
-`--extra-seats reviewer:<model>` goes on that first child only, and every other child's `delegation-metadata` carries,
-from line 3 on, a prose pointer to that child instead. The session coverage counts the one label once.
+a bound run: copy those two paragraphs from its output and never write the token rules by hand.
 
 **Handling the verdict:**
 
@@ -345,21 +336,19 @@ merge, step 8):
    commit. If a writer seat committed after it (a fix seat, a merge round), that run was not the
    last writer's, so Step 4c runs again before the PR.
 3. Advance the parent to review. The orchestrator never authors the parent's `review-checklist`,
-   whatever the child count. With 2+ children, run the feature review of `run-wave`
-   `post-run.md` Step 7b: one independent `task-orchestrator:reviewer` (explicit `model`, Agent `description`
-   `reviewer:<parent-short>`; it runs under an assigned reviewer seat only when the parent is a member of the
-   open run, otherwise token-less) over
+   whatever the child count. Run the feature review (rule `feature-closure`, `run-wave`
+   `post-run.md` Step 7b), with one child or many: one independent agent dispatched as the
+   feature type's reviewer seat declares (its `agent`, `model` and `effort`; Agent `description`
+   `reviewer:<parent-short>`; it runs under an assigned reviewer seat only when the parent is a
+   member of the open run, otherwise token-less) over
    `git -C <feature-worktree-path> diff origin/main...HEAD`, handed each child's verdict and
-   disposition count lines (a child with no review phase is listed as such). The reviewer
-   writes only feature-level findings, never re-lists a child's disposed observation, and fills
-   the parent's `review-checklist`. The orchestrator records one line per finding in the
-   parent's `orchestrator-confirmation` (`fixed <sha|PR> | follow-up <item-id> |
-   accepted: <reason>`, ending `N of N disposed`). With exactly one child, Step 7b
-   does not apply (it covers 2+ children only), but the rule is the same: the parent review is
-   still done by an independent `task-orchestrator:reviewer` (explicit `model`) over the feature
-   range, never by the orchestrator, handed the child's verdict and disposition count lines (or
-   listed as review-less), and the dispositions go in the parent's `orchestrator-confirmation`.
-   See Step 5's reviewer scoping, which never fills the parent note.
+   disposition count lines (a child with no review phase is listed as such). It follows the
+   skills its seat binds, records findings on a child without a review of its own on the parent,
+   never re-lists a reviewed child's disposed observation, and fills the parent's
+   `review-checklist`. The orchestrator records one line per finding in the parent's
+   `orchestrator-confirmation` (`fixed <sha|PR> | follow-up <item-id> | accepted: <reason>`,
+   ending `N of N disposed`) and rules a ruling-needed Fail itself, since the parent has no
+   planner seat. See Step 5's reviewer scoping, which never fills the parent note.
 4. **CHANGELOG check and Docs line** - as front door "Merge gate" says: the fragment the
    orchestrator or docs seat wrote before review (Step 4c), or `Changelog: none (<why>)` in the PR
    body; the Docs line and the fragment requirement are built from
@@ -423,7 +412,7 @@ terminal (`trigger: "complete"`) follows its PR's `MERGED` (front door "Merge ga
 `complete`); a review-less item is already terminal and takes no further advance. That advance runs
 under the coordinator token while the run is open; a token-less write to an orchestrator-seat key of a run member is refused
 (`post-run.md` Step 3). When every item has its verdict, close the run with `post-run.md` Step 7. A
-parent with 2+ children and a review phase gets `post-run.md` Step 7b's feature closure once its
+parent with a review phase, with one child or many, gets `post-run.md` Step 7b's feature closure once its
 last child's PR has merged. Then front door "Retrospective".
 
 ### Hand-off

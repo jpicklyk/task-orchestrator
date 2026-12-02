@@ -80,14 +80,14 @@ project's verify commands"):
 Agent(
   prompt="""
   Item: <full UUID> (<short>). Implement its work phase as its queue notes
-  (<task-scope | diagnosis | specification>) describe, and fill the work-phase notes your seat owns.
+  (<acceptance-criteria and any task-scope | diagnosis | specification>) describe, and fill the work-phase notes your seat owns.
   Working directory: <absolute path of the checkout>
   Branch (already checked out): <branch-name>
   Scope (modify ONLY these files): <explicit list>
   <Item carrying needs-test-author:> Do NOT create or modify any file under src/test/**; if your
   change surfaces a needed test update, report it in your return; never edit the test yourself.
-  <Any other item:> You own the test files your planner names, new or existing: write, run and
-  commit them with the change (rule test-file-ownership; on a bug fix, test first).
+  <Any other item:> You own the test files your change needs, new or existing (and any its planning
+  note names): write, run and commit them with the change (rule test-file-ownership; on a bug fix, test first).
 
   Before committing, run exactly: <the pasted verify command(s)>
   Read the final EXIT=<n> line. EXIT=0: commit. Otherwise fix your files and re-run, at most

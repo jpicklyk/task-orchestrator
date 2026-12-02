@@ -33,23 +33,30 @@ work_item_schemas:
   feature-implementation:
     lifecycle: auto
     default_traits: [delegated, session-tracked, reviewed]
+    # Planned once by the orchestrator with the user; reviewed once, as a whole, by the feature
+    # review before its pull request (decision 0025).
+    seats:
+      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method, repo-architecture, feature-review], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes:
       - key: feature-summary
         role: queue
         required: true
+        seat: orchestrator
         description: "Lean feature-level summary - goal and a non-goals pointer."
         skill: "spec-quality"
-        guidance: "Keep this lean - target under 1k chars. Cover: (1) the goal in 2-3 sentences, (2) a pointer to where non-goals and alternatives are recorded. The cut into PRs and child items, with its dependency edges and waves, is recorded in work-breakdown; alternatives, blast radius, risk flags and test strategy are recorded in each child's task-scope note, not here."
+        guidance: "Keep this lean - target under 1k chars. Cover: (1) the goal in 2-3 sentences, (2) a pointer to where non-goals and alternatives are recorded. The cut into PRs and child items, with its dependency edges, waves and opt-in traits, is recorded in work-breakdown; each child's acceptance criteria are in its own acceptance-criteria note, and the technical plan of a child that carries planned is in its task-scope note, not here."
       - key: work-breakdown
         role: queue
         required: true
-        description: "The cut of the planned scope into PRs and child items."
+        seat: orchestrator
+        description: "The cut of the planned scope into PRs and child items, with each child's opt-in traits."
         skill: "task-orchestrator:decomposing-work"
         maxLength: 4000
-        guidance: "Record the cut, not how it was made. Sections in this order: `PRs:` each PR with its scope, plus the reason that justifies the split at each boundary between PRs, or the one line `One PR` when nothing splits; `Items:` one line per child item - a short label, its type and a one-line scope (the child's own queue note holds the detail); `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`; `Waves:` the dependency layers the edges produce, for example `{A, C} then {B}`; `Shared files:` each file more than one item edits, with the edge or wave split that keeps them apart, or that the project's tooling serializes its edits in one wave, or `none`. In a plan split into several parents the first parent (the one that adopts the plan document) holds the whole cut; each later parent opens with `PRs: see <first-parent-short> work-breakdown (PR n of m)` and records only its own Items, Edges, Waves and Shared files. Never restate a child's acceptance criteria or file list. Target under 2500 characters; the 4000 maxLength is a backstop, not a goal."
+        guidance: "Record the cut, not how it was made. Sections in this order: `PRs:` each PR with its scope, plus the reason that justifies the split at each boundary between PRs, or the one line `One PR` when nothing splits; `Items:` one line per child item - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults (story-review, planned, needs-test-author, ...) each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`; `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`; `Waves:` the dependency layers the edges produce, for example `{A, C} then {B}`; `Shared files:` each file more than one item edits, with the edge or wave split that keeps them apart, or that the project's tooling serializes its edits in one wave, or `none`. In a plan split into several parents the first parent (the one that adopts the plan document) holds the whole cut; each later parent opens with `PRs: see <first-parent-short> work-breakdown (PR n of m)` and records only its own Items, Edges, Waves and Shared files. Acceptance criteria never go here: each child's are in its own acceptance-criteria note. Never restate a child's file list. Target under 2500 characters; the 4000 maxLength is a backstop, not a goal."
       - key: implementation-notes
         role: work
         required: true
+        seat: orchestrator
         description: "Cross-child record - decisions, merges, carry-ins and deferrals no child's notes hold."
         guidance: "Cross-child record only: what no child's notes can hold. `Decisions:` ordering or interface choices made between children; `Merges:` a shared-worktree merge that changed a child's behaviour after its review (what, which child, sha); `Carry-ins:` findings routed between children (from -> to, child ids); `Deferred:` scope deliberately left to a follow-up feature (item id). Never re-list the children's commits, files, test counts or findings; each child's notes and `orchestrator-confirmation` hold them. When nothing crossed child boundaries, the whole body is the one line `No cross-child decisions; each child's notes stand alone.` and that satisfies the gate. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
         maxLength: 3000
@@ -63,27 +70,26 @@ work_item_schemas:
 
   feature-task:
     # A story is built, tested and self-reviewed by its implementer; its correctness is checked by the
-    # feature review. A separate reviewer is opt-in through the story-review trait (decision 0025).
+    # feature review. A separate reviewer is opt-in through the story-review trait, a planner through
+    # the planned trait (decision 0025).
     lifecycle: auto
     default_traits: [delegated, session-tracked]
     seats:
-      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
       - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards, repo-architecture, self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
     notes:
-      - key: task-scope
+      - key: acceptance-criteria
         role: queue
         required: true
-        seat: planner
-        description: "What to build — target files, acceptance criteria, constraints."
-        skill: "spec-quality"
-        guidance: "Define the narrow scope of this task. Include: what to build (specific behavior or component), target files and modules, acceptance criteria (how to verify it works), and constraints or dependencies on other tasks. The parent feature-summary covers the 'why' and points at non-goals; this note covers the 'what' for this specific task, and its alternatives when the item touches behaviour. Size the note to the change: a docs-class or single-file item needs the goal, the file list, the acceptance criteria and the verify command, in under 3000 characters; alternatives, blast radius and risk flags are recorded for items that touch behaviour. Cite `file:line` for a fact the implementer must not re-derive, not for every file mentioned; more than about 30 citations means the verified-facts list should be a `page` document the note names."
-        maxLength: 12000
+        seat: orchestrator
+        description: "The story's acceptance criteria, numbered AC n, written when the feature is broken down."
+        maxLength: 3000
+        guidance: "Written by the orchestrator when the feature is broken down, before the story starts; this note is the story's only home for its acceptance criteria (never the parent's work-breakdown, never task-scope). One numbered line per criterion, `AC n: <criterion>`, each testable on its own: an observable behaviour or result a test or a named command can show, never an activity such as 'refactor X'. The implementer's `Tests:` lines and the feature review cite these numbers. Target under 1500 characters; the 3000 maxLength is a backstop, not a goal."
       - key: implementation-notes
         role: work
         required: true
         seat: implementer
         description: "Context handoff — tests per acceptance criterion, the self-review, deviations and decisions that affect dependent work."
-        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed and where. Always open with three lines: `Tests:` one entry per acceptance criterion, `AC n -> <test file>::<test name>` or `AC n -> not tested: <why>`; `Self-review: <small|medium|large> - <what it covered>` in one or two lines; `Verified: <command> green at <sha>`. Then sections, each omitted when empty: `Deviations:` where the code departs from task-scope and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause; `Not done:` scope left out or verification not run, each with the reason; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, test counts. When no section applies, the three lines plus `No deviations; nothing a reader of the diff would miss.` satisfy the gate. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~500-1800 characters; the 4000 maxLength is a backstop, not a goal."
+        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed and where. Always open with three lines: `Tests:` one entry per line of the story's acceptance-criteria note, `AC n -> <test file>::<test name>` or `AC n -> not tested: <why>`; `Self-review: <small|medium|large> - <what it covered>` in one or two lines; `Verified: <command> green at <sha>`. Then sections, each omitted when empty: `Deviations:` where the code departs from acceptance-criteria (or from task-scope, on a story that carries planned) and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause; `Not done:` scope left out or verification not run, each with the reason; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, test counts. When no section applies, the three lines plus `No deviations; nothing a reader of the diff would miss.` satisfy the gate. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~500-1800 characters; the 4000 maxLength is a backstop, not a goal."
         maxLength: 4000
 
   bug-fix:
@@ -154,7 +160,7 @@ work_item_schemas:
 traits:
   needs-migration-review:
     description: "Adds the migration-assessment planning note: schema change, table recreation and rollback plan."
-    applies_when: "a Flyway migration, ALTER TABLE or any other database schema change."
+    applies_when: "a Flyway migration, ALTER TABLE or any other database schema change. On a feature-task, apply together with planned, whose planner seat owns this trait's note."
     notes:
       - key: migration-assessment
         role: queue
@@ -204,7 +210,7 @@ traits:
 
   needs-perf-review:
     description: "Adds the performance-baseline planning note: affected hot paths and a measurement plan."
-    applies_when: "a hot path or per-request or per-item work is touched."
+    applies_when: "a hot path or per-request or per-item work is touched. On a feature-task, apply together with planned, whose planner seat owns this trait's note."
     notes:
       - key: performance-baseline
         role: queue
@@ -224,8 +230,7 @@ traits:
         required: false
         description: "Model, isolation, rationale, and outcome for a delegated dispatch (orchestrator-filled)."
         guidance: "Filled by the orchestrator AFTER the run (the seats do not know their model). Line 1 is the run's structured provenance line, copied verbatim, never retyped. Line 2, when any seat ran outside the run (a fix seat, a docs seat, a resumed or reseated reviewer), is its `extra-seats=` row list, with tokens and meters from the seat transcripts, never the Agent result. Prose (rationale, outcome) may follow on line 3 or later and must not restate a model the line already records. Optional; absent is tolerated, but a prose-only note is a defect the retrospective flags."
-    # Model and effort come from the plugin dispatch policy (dispatch-policy.json, class defaults);
-    # only the agents are declared here, so a trait lists a model or effort only for a real override.
+    # Seats declare their own agent, model and effort (0024); this block goes once the plugin reads seat dispatch.
     dispatch:
       work:
         agent: task-orchestrator:implementer
@@ -268,7 +273,7 @@ traits:
         description: "Review record - findings register, AC proof, build state and the two axis verdicts."
         skill: "review-quality"
         maxLength: 4000
-        guidance: "The record of the review; how to review comes from the skills bound to the reviewer. This note is the item's findings register: number every finding once here (B1.. blocking, O1.. observation), one line each: axis (spec|standards), location, expected and source, found, confidence. Sibling review notes cite these ids and never restate a finding. Then one `AC n: met (<one citation>)` line per acceptance criterion, one `Build state: <command> green|red at <sha>` line, and the verdicts `Spec: <verdict>` and `Standards: <verdict>`. A child with its own review keeps its findings on the child; a parent review lists feature-level findings and the findings on children that had no review of their own, and never re-lists a reviewed child's. Target 1500-2500 characters whatever the item size; the 4000 maxLength is a backstop. A review that needs more is a sign the plan should have been split, not that the note should grow. Nothing else is recorded: walkthroughs that re-derive the code are never written, the reviewer reads the code and writes only what it found."
+        guidance: "The record of the review; how to review comes from the skills bound to the reviewer. This note is the item's findings register: number every finding once here (B1.. blocking, O1.. observation), one line each: axis (spec|standards), location, expected and source, found, confidence. Sibling review notes cite these ids and never restate a finding. Then one `AC n: met (<one citation>)` line per acceptance criterion; on a feature, the AC lines cover its goal (`Goal: met (<citation>)`, against feature-summary) and every child's acceptance criteria with the test that shows each (`<child-short> AC n: met (<test>)`). Then one `Build state: <command> green|red at <sha>` line, and the verdicts `Spec: <verdict>` and `Standards: <verdict>`. A child with its own review keeps its findings on the child; the feature review lists feature-level findings and the findings on children that had no review of their own, and never re-lists a reviewed child's. Target 1500-2500 characters whatever the item size; the 4000 maxLength is a backstop. A review that needs more is a sign the plan should have been split, not that the note should grow. Nothing else is recorded: walkthroughs that re-derive the code are never written, the reviewer reads the code and writes only what it found."
       - key: orchestrator-confirmation
         role: review
         required: false
@@ -282,7 +287,7 @@ traits:
         seat: planner
         maxLength: 4000
         description: "Fix-cycle rulings A1.., rewritten in full each cycle: decision, files, test edits; no line-level trace."
-        guidance: "Written after a review Fail; the frozen task-scope, diagnosis or specification above is never edited. Rewrite this note in full each cycle so it describes the current ruling set: for each finding, one block of at most eight lines - the ruling (confirmed | refined | rejected, with the one-sentence reason), the implementer's change in behavioural terms (what, in which file; no line-by-line patch trace, the reviewer re-traces the code anyway), and the test-author's edits by file. Superseded rulings collapse to one line `A<n>: <what changed>, <sha>`. Target 1000-2500 characters; the 4000 maxLength is a backstop."
+        guidance: "Written after a review Fail; the frozen planning notes (acceptance-criteria, task-scope, diagnosis or specification) are never edited. Rewrite this note in full each cycle so it describes the current ruling set: for each finding, one block of at most eight lines - the ruling (confirmed | refined | rejected, with the one-sentence reason), the implementer's change in behavioural terms (what, in which file; no line-by-line patch trace, the reviewer re-traces the code anyway), and the test-author's edits by file. Superseded rulings collapse to one line `A<n>: <what changed>, <sha>`. Target 1000-2500 characters; the 4000 maxLength is a backstop."
 
   # Decision 0025: a story's separate reviewer is opt-in. The review record is the reviewed trait's notes.
   story-review:
@@ -292,9 +297,25 @@ traits:
       - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes: *reviewed-notes
 
+  # Decision 0025: a story is planned by an agent only when it carries planned.
+  planned:
+    description: "Adds a planner seat and its task-scope note to a feature-task: the technical plan, written after reading the code, against the story's acceptance-criteria."
+    applies_when: "a feature-task whose acceptance criteria cannot be written well without reading the code. needs-test-author brings it, and so does a trait that adds a planner-owned note to a feature-task (needs-migration-review, needs-perf-review, has-carry-ins). Other types declare their own planner."
+    seats:
+      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+    notes:
+      - key: task-scope
+        role: queue
+        required: true
+        seat: planner
+        description: "Technical plan for this story - target files, approach, constraints - against its acceptance-criteria."
+        skill: "spec-quality"
+        guidance: "The technical plan, written after reading the code, against the story's acceptance-criteria note, which holds the criteria: never restate them here. Include: what to build (specific behavior or component), target files and modules, and constraints or dependencies on other tasks. A criterion the code shows cannot be met or tested as written goes under `Criteria issues:` with the evidence, for the orchestrator to amend acceptance-criteria. The parent feature-summary covers the 'why' and points at non-goals; this note covers the 'how' for this specific task, and its alternatives when the item touches behaviour. Size the note to the change: a docs-class or single-file item needs the goal, the file list and the verify command, in under 3000 characters; alternatives, blast radius and risk flags are recorded for items that touch behaviour. Cite `file:line` for a fact the implementer must not re-derive, not for every file mentioned; more than about 30 citations means the verified-facts list should be a `page` document the note names."
+        maxLength: 12000
+
   needs-test-author:
     description: "Adds the test-author seat with test-plan, test-manifest and test-independence-audit notes, so tests are written blind to the implementation."
-    applies_when: "on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. On a feature-task, apply together with story-review, whose reviewer seat owns test-independence-audit."
+    applies_when: "on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. It brings planned, whose planner seat owns test-plan, and story-review, whose reviewer seat owns test-independence-audit: apply all three together."
     seats:
       - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], model: sonnet, effort: medium, skills: [task-orchestrator:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns] }
     orchestrator: { rules: [arbitration, declarations-extractor] }
@@ -339,7 +360,7 @@ traits:
   # Proposal a3f733b6: the orchestrator adds this trait when it writes the first carry-in-* note on an item.
   has-carry-ins:
     description: "Adds the carry-in-dispositions planning note: one line per carry-in-* note."
-    applies_when: "the orchestrator writes the first carry-in-* note on the item."
+    applies_when: "the orchestrator writes the first carry-in-* note on the item. On a feature-task, apply together with planned, whose planner seat owns this trait's note."
     notes:
       - key: carry-in-dispositions
         role: queue
@@ -347,7 +368,7 @@ traits:
         required: true
         maxLength: 3000
         description: "One line per carry-in-* note on this item: in scope (AC n) | deferred to <item-id> | rejected because <reason>."
-        guidance: "List every note on this item whose key starts with carry-in, using the exact key, one line each: `<key>: in scope (AC n) | deferred to <item-id> | rejected because <reason>`. End with the row count as N of N. A carry-in added after you froze task-scope is added to this note by the orchestrator before dispatch. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
+        guidance: "List every note on this item whose key starts with carry-in, using the exact key, one line each: `<key>: in scope (AC n) | deferred to <item-id> | rejected because <reason>`. End with the row count as N of N. A carry-in added after you froze your planning note is added to this note by the orchestrator before dispatch. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
 
   # Proposal 091bbb95: apply to docs, CHANGELOG and hook-text-only feature-tasks at materialization.
   needs-docs-accuracy-review:

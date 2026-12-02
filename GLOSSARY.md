@@ -94,6 +94,14 @@ Distinct from: seat token, which a member seat of one item holds and which `assi
 Don't call it: coordinator pseudo-seat.
 In code: `orchestratorToken` (`coordinatorToken` is its deprecated alias until 5.0), `RunSeat.ORCHESTRATOR` (its stored value is still `coordinator`), `RunPermissions`.
 
+### Feature review
+
+The one independent review of a parent item whose schema has a review phase, done in its review phase by the reviewer seat its type declares, after every child is terminal, whatever the child count. It judges the children's merged result against the parent's goal and every child's acceptance criteria, and holds the findings on children that had no review of their own ([0025](design/decisions/0025-feature-review-and-self-reviewed-stories.md)).
+
+Distinct from: a child's own review, which only a child whose schema has a review phase gets; and self-review, the implementer's check of its own change, recorded in its work note and never in a review note.
+Don't call it: consolidated review.
+In code: rule `feature-closure`; the `feature-implementation` type's `reviewer` seat in this project's config.
+
 ## Skills and defaults
 
 ### Mechanics skill
@@ -305,7 +313,7 @@ In code: none yet (`purpose: goal`, [0015](design/decisions/0015-note-purpose.md
 
 The user's verdict that an item delivers what was asked, judged against its own notes and the rulings on it, after which it is shipped or sent back. An item at any depth of the tree can be accepted.
 
-Distinct from: review, a seat's independent check of the work against its plan. Review comes before acceptance and does not replace it.
+Distinct from: review, a seat's independent check of the work against its plan. Review comes before acceptance and does not replace it. Also distinct from acceptance criteria, the testable statements a schema's note records for an item, which its tests and reviews are checked against.
 In code: none yet.
 
 ## Sizing
