@@ -127,7 +127,7 @@ The response `data` includes:
     { "key": "review-checklist", "role": "review", "required": true, "exists": false, "filled": false }
   ],
   "gateStatus": { "canAdvance": false, "phase": "queue", "missing": ["feature-summary"], "blockedBy": "note" },
-  "transitions": { "block": "blocked", "cancel": "terminal", "complete": "terminal", "hold": "blocked", "start": "work" },
+  "transitions": { "block": "blocked", "cancel": "terminal", "hold": "blocked", "start": "work" },
   "guidanceKey": "feature-summary"
 }
 ```
@@ -388,7 +388,7 @@ Status labels are human-readable strings automatically set on WorkItems during r
 
 ### Label Precedence
 
-1. **Config-driven label**: one rule for every applied transition: the `status_labels` entry for the trigger (per-root config, then the global config, then the defaults above). A `start` that lands in `terminal` uses the `complete` label; the cascade that completes a parent uses the `cascade` label, while a cascade that moves a parent into `work` (a child started, or a child was reopened) uses the `start` or `reopen` label. A configured `cancel` label takes effect (there is no hardcoded override).
+1. **Config-driven label**: one rule for every applied transition: the `status_labels` entry for the trigger (per-root config, then the global config, then the defaults above). A `start` that lands in `terminal` uses the `complete` label; the cascade that completes a parent uses the `cascade` label, while a cascade that moves a parent into `work` (a child started, or a child was reopened) uses the `start` or `reopen` label, and one that moves a parent with a review phase into `review` uses the `start` label. A configured `cancel` label takes effect (there is no hardcoded override).
 2. **No label configured**: when the resolved label is null, a transition into `blocked` keeps the item's current label; any other transition clears it.
 
 ### Customizing Labels
@@ -493,7 +493,7 @@ By default a dependency is satisfied when the blocking item reaches `terminal`. 
 
 ### Cascade Behavior
 
-A transition can re-evaluate the item's immediate parent in the same transaction (a start cascade moves a queued parent into `work`, a terminal cascade completes a parent whose children are all terminal and climbs while each ancestor qualifies, a reopen cascade reopens a terminal parent), and a cascade stopped by a gate is reported with its reason rather than failing the child's transition. The rules (lifecycle, gates, suppression reasons, what is and is not reported) are specified once, in the `advance` section of the API reference: [Cascades](./api-reference.md#advance).
+A transition can re-evaluate the item's immediate parent in the same transaction (a start cascade moves a queued parent into `work`, a terminal cascade completes a parent whose children are all terminal and climbs while each ancestor qualifies, or moves the parent into `review` when its schema has a review phase, a reopen cascade reopens a terminal parent), and a cascade stopped by a gate is reported with its reason rather than failing the child's transition. The rules (lifecycle, gates, suppression reasons, what is and is not reported) are specified once, in the `advance` section of the API reference: [Cascades](./api-reference.md#advance).
 
 ### Unblock Reporting in `advance`
 

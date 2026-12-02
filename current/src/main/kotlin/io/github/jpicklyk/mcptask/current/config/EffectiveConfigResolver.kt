@@ -302,6 +302,16 @@ class EffectiveConfigResolver private constructor(
         return TraitResolver(layered(rootId)).dispatchBySeat(traits, seats)
     }
 
+    /**
+     * [schema] merged with its own `default_traits` under [rootId] (no item traits): what the type path reads to decide
+     * whether the type is seat-less and has a review phase, so a type whose seats come from its default traits is not
+     * served the default seats.
+     */
+    suspend fun typeSchemaWithDefaultTraits(
+        schema: WorkItemSchema,
+        rootId: UUID?
+    ): WorkItemSchema = TraitResolver(layered(rootId)).mergeSchema(schema, emptyList(), schema.type)
+
     /** Resource registry visible to [rootId]: the server registry only (see [LayeredConfig.resourceRegistry]). */
     suspend fun resolveResourceRegistry(rootId: UUID?): Map<String, ResourceDefinition> = layered(rootId).resourceRegistry()
 
@@ -329,7 +339,8 @@ class EffectiveConfigResolver private constructor(
     /**
      * The ONE label policy for an applied transition: the status label for [trigger] entering [target]
      * under [rootId] (per-root `status_labels` key, else global, else the built-in defaults). The key is
-     * [statusLabelKey]: `"cascade"` for the terminal cascade, `"start"`/`"reopen"` for the start and reopen
+     * [statusLabelKey]: `"cascade"` for the terminal cascade (`"start"` when it lands in REVIEW),
+     * `"start"`/`"reopen"` for the start and reopen
      * cascades, `"complete"` for a `start` into TERMINAL, else the trigger's wire name. One per-root read per call.
      */
     suspend fun labelFor(

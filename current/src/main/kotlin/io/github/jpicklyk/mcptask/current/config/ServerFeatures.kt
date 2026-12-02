@@ -15,7 +15,9 @@ package io.github.jpicklyk.mcptask.current.config
  * `"seatWrites"` advertises the `writes` member the served `seats` carry on every seat. `"orchestratorNotes"` advertises
  * that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry carries its
  * computed `owningSeat`. `"resumeGate"` advertises that `advance` `resume` is refused (`gate_blocked`, violation
- * `decision-pending`) while the decision an `awaiting_decision` block names is open or acknowledged. `"answerProvenance"`
+ * `decision-pending`) while the decision an `awaiting_decision` block names is open or acknowledged. `"terminalFromReview"`
+ * advertises that an item whose schema has a review phase reaches terminal only from review (record 0025): `complete` from
+ * queue or work is `invalid_transition`, and the complete cascade moves such an `auto` parent into review. `"answerProvenance"`
  * advertises that an answered decision records who decided it and why (`decidedBy`, `basis`, `relayed`, `withinAutonomy`)
  * and the cited `links`. `"waitingOn"` advertises that a pending decision records who it waits on (`waitingOn`,
  * `waitingReason`), set by `delegate` and `escalate`. `"decisionTools"` advertises the `decisions_read` and
@@ -27,8 +29,10 @@ package io.github.jpicklyk.mcptask.current.config
  * ends `fromId` and `toId` may name existing items. `"declaredTypes"` advertises `items_read` `schema` with neither `type`
  * nor `itemId`: the declared type names and their lifecycle.
  * `"orchestratorBinding"` advertises the `orchestrator` member (`rules`, `skills`, per-trait `traits`) of `items_read` `schema`
- * in every form and of `config` `effective` (top level and per trait). `"bindingListAdd"` advertises that a seat's `rules` and
- * `skills`, and the orchestrator's, may be served as the object `{add: [..]}` instead of a list.
+ * in every form and of `config` `effective` (top level and per trait). `"seatDispatch"` advertises that a served seat carries
+ * its own `agent`, `model` and `effort` when declared, that a seat-less or schema-free item's `items_read` `schema` read
+ * serves the server's default seats as `defaultSeats` (each `declared: false`), and that every `rules` and `skills` list is
+ * a plain list (the `{add: [..]}` form was removed, decision 0024).
  */
 object ServerFeatures {
     val ADVERTISED: List<String> =
@@ -41,6 +45,7 @@ object ServerFeatures {
             "seatWrites",
             "orchestratorNotes",
             "resumeGate",
+            "terminalFromReview",
             "answerProvenance",
             "decisionTools",
             "waitingOn",
@@ -50,6 +55,6 @@ object ServerFeatures {
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "bindingListAdd"
+            "seatDispatch"
         )
 }

@@ -2037,6 +2037,42 @@ test('FU-S10: a feature reviewer whose parent schema names an agent override is 
   assert.equal('agent' in d.agent, false)
 })
 
+// Record 0025: the server keeps a feature in review, so Step 7b stops on a refused transition of the parent instead of
+// reviewing a parent that never entered review or reporting a feature closed that was not completed.
+const flatDecisions = (flat) => flat.filter((a) => a.kind === 'report' && a.event === 'decision').map((a) => a.text)
+const parentTransition = (a, trigger) => isTool(a, 'advance') && opsOf(a).some((o) => o.op === 'transition' && String(o.itemId) === PARENT && o.trigger === trigger)
+const featureFault = ({ role = 'review', refuse = {} } = {}) => {
+  const base = parentFault({ feature: true })
+  return (a, ex) => {
+    const args = a.args || {}
+    if (isTool(a, 'items_read') && args.select === 'context' && String(args.itemId) === PARENT) {
+      return { ok: true, data: { item: { id: PARENT, role }, schema: [{ key: 'review-checklist', role: 'review' }] } }
+    }
+    for (const [trigger, code] of Object.entries(refuse)) if (parentTransition(a, trigger)) return partialFailure(code)
+    return base(a, ex)
+  }
+}
+
+test('0025 7b: a refused start of a work-role parent into review is a decision report and no feature reviewer is dispatched', () => {
+  const ex = runToDone({ mutatePlan: withParent, fault: featureFault({ role: 'work', refuse: { start: 'gate_blocked' } }) })
+  const flat = mergeFlow(ex)
+  assert.ok(ex.calls.some((a) => parentTransition(a, 'start')), 'the parent start is sent')
+  assert.equal(flat.filter((a) => a.kind === 'dispatch' && a.agent.description === `reviewer:${P8}`).length, 0, 'no feature reviewer')
+  assert.ok(flatDecisions(flat).some((t) => t.includes(`start the feature ${P8} into review (gate_blocked)`)), flatDecisions(flat).join('\n'))
+})
+
+test('0025 7b: a refused complete of the feature is a decision report; an accepted one is not', () => {
+  const refused = runToDone({ mutatePlan: withParent, fault: featureFault({ refuse: { complete: 'gate_blocked' } }) })
+  const refusedFlat = mergeFlow(refused)
+  assert.ok(refused.calls.some((a) => parentTransition(a, 'complete')), 'the parent complete is sent')
+  assert.ok(flatDecisions(refusedFlat).some((t) => t.includes(`complete the feature ${P8} (gate_blocked)`)), flatDecisions(refusedFlat).join('\n'))
+
+  const accepted = runToDone({ mutatePlan: withParent, fault: featureFault() })
+  const acceptedFlat = mergeFlow(accepted)
+  assert.ok(accepted.calls.some((a) => parentTransition(a, 'complete')), 'the parent complete is sent')
+  assert.ok(!flatDecisions(acceptedFlat).some((t) => t.includes(`complete the feature ${P8}`)), flatDecisions(acceptedFlat).join('\n'))
+})
+
 test('FU-S11: under onFail stop a ruling of "mechanical test-author" seats test-author-a1 and neither implementer-a1 nor planner-a1', () => {
   const onFailStop = (b) => { b.meta.review = { ...(b.meta.review || {}), onFail: 'stop' } }
   const ex = runToDone(fixCycleOpts({

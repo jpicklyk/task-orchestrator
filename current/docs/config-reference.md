@@ -101,6 +101,34 @@ implementer to opus. A model-only override on a seat that `delegated` gives `age
 an earlier trait whose override for that seat is not itself model-selecting (the earliest overrider decides); the warning is kept for one release as a
 migration aid. It checks `default_traits` lists only, because the validator does not see item traits.
 
+The served `dispatchBySeat` is the trait resolution alone. A seat's own dispatch (below) is served on the seat, and a
+dispatching client lays the trait resolution over it.
+
+### Seat dispatch
+
+A seat entry may declare `agent`, `model` and `effort`, its own dispatch profile
+([0024](../../design/decisions/0024-seats-are-explicit.md)). Each is read like the same field of a trait's
+`dispatch.<phase>` profile: a non-blank string, `effort` one of `low`, `medium`, `high`, `xhigh` or `max`
+(case-sensitive); any other value, an explicit `null` included, is a parser finding at `<seat>/<field>` and the field is
+unset. The server serves each declared field on the seat in `items_read` `schema` and `context` and enforces nothing. A
+trait's `dispatch` overrides it for the items that carry the trait. The `seatDispatch` feature advertises it.
+
+`config` `validate` lints a seat of a type in the document whose dispatch resolves without a `model` or an `effort`: the
+type's `default_traits` dispatch for the seat (the seat override over the phase profile), with each field it leaves unset
+or clears taking the seat entry's value. A trait field set to `null` clears only the traits' value; the seat entry's value
+then applies, as it does for a client laying the served `dispatchBySeat` over the seat. The finding is at the seat, or at the
+`default_traits` entry of the trait that brings the seat. Item traits are not seen. It is a lint finding: the push still
+succeeds, and the run planner refuses such a seat.
+
+### Default seats
+
+A schema that has no seat (its own and its default traits' seats), and a schema-free item, have the server's default seats: `planner` (queue), `implementer`
+(enters work) and, when the schema has a review-role note, `reviewer` (review). A run's `assign` accepts them for such an
+item. They carry no rules, skills or dispatch, so a run never dispatches them; a type whose items run agents in a run
+declares its seats. `items_read` `schema` serves them as `defaultSeats`, in the `seats` entry shape with `declared: false`,
+so a client reads their phase, `enters` and `writes` from the server. A seat-less schema still serves no `seats`. A
+lifecycle-free schema (`lifecycle: none`) serves none. The `seatDispatch` feature advertises it.
+
 ### Note entry `skill` and `skill_mode`
 
 A note entry's `skill` is a string or a non-empty list of distinct non-blank strings, kept in invocation order.
@@ -153,53 +181,49 @@ holds the default. The `seatWrites` feature advertises it.
 
 ### Seat rules
 
-A seat entry may declare `rules`, a list of rule keys. It is absent when not declared (the plugin's defaults for that
-seat's role apply) and `[]` declares no rule. Duplicates collapse in first order; a non-string element or a key that does not
+A seat entry may declare `rules`, a list of rule keys: the seat's whole rule binding. A seat that does not declare it is
+bound to no rule (there are no defaults by seat name, [0024](../../design/decisions/0024-seats-are-explicit.md)) and `[]`
+declares none. Duplicates collapse in first order; a non-string element or a key that does not
 match the rule key grammar is a parser finding and is dropped. Existence is not checked, because rules are pushed
 separately: the server only serves the list, and only on a seat that declares it. Nothing in the server enforces it.
 
-`rules` may also be the object `{add: [..]}`: the entries extend the seat's defaults instead of replacing them. The object has
-exactly one key, `add`, holding a list that is checked like a plain one. Any other key is a parser finding at
-`<seat>/rules/<key>` and the list is kept, a non-list `add` is a finding at `<seat>/rules/add` and the field is absent, and `{}`
-is a finding at `<seat>/rules` and the field is absent. It is served as declared,
-`{"add": [..]}`, and the plugin composes it on the defaults. The `bindingListAdd` feature advertises it.
+The `{add: [..]}` object form is removed (0024). In a pushed or validated document a mapping under `rules` or `skills` (a
+seat's or an orchestrator binding's) is an error at the field that says to state the whole list. A version stored before
+the removal still loads: its `add` entries are read as the whole list, with a warning.
 
 The plugin gives each seat two classes of rule key, from one table (`claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`):
 the seat's protocol rule (`protocol.entry-seat`, `protocol.in-phase-seat` or `protocol.read-only-agent`; chosen from the
 seat's served `enters` and `writes`, [0016](../../design/decisions/0016-seat-capability-and-orchestrator-notes.md)), tool
 mechanics the plugin chooses, plus `protocol.commit`, the commit form, for a seat that writes; and the
-seat's defaults (by seat name), which a declared `rules` list replaces. No declared list removes a protocol rule, and a declared
+seat's declared `rules`. No declared list removes a protocol rule, and a declared
 `protocol.*` key that is not the seat's own is dropped and reported. A project may still replace a protocol rule's text
 by serving its own copy under the same key: that copy stops receiving plugin updates, and the manage-schemas audit
 reports it as project-authored. Conduct for a seat is added with a project rule on the seat's `rules` list.
 
 ### Seat skills
 
-A seat entry may declare `skills`, a list of skill names. It is absent when not declared (the plugin's defaults for that
-seat apply), `[]` declares no skill, and a declared list is served as written. Each name is kept verbatim (no trim, no
+A seat entry may declare `skills`, a list of skill names: the seat's whole skill binding. A seat that does not declare it
+is bound to no skill, `[]` declares none, and a declared list is served as written. Each name is kept verbatim (no trim, no
 pattern: a plugin skill carries a `plugin:` prefix, a project skill is bare). Duplicates collapse in first order; a
-non-string or blank element is a parser finding and is dropped, and a value that is neither a list nor the `{add: [..]}`
-object form is a parser finding and the field is absent. Existence is not checked and nothing in the server enforces the list: the server only serves it, and only on
-a seat that declares it. The `seatSkills` feature advertises it. `skills` takes the same `{add: [..]}` object form as `rules`
-(findings at `<seat>/skills/add`), served as declared.
+non-string or blank element is a parser finding and is dropped, and a value that is not a list is a parser finding and the
+field is absent. Existence is not checked and nothing in the server enforces the list: the server only serves it, and only on
+a seat that declares it. The `seatSkills` feature advertises it. `config` `validate` lints a seat that does not declare
+`skills` (declare `skills: []` to bind none on purpose).
 
 ### Orchestrator binding
 
 An `orchestrator:` block, at the config root and under a trait (nowhere else), binds the orchestrator with `rules` (rule keys,
-checked like a seat's) and `skills` (skill names). Absent means the plugin's defaults apply, `[]` means none, and an empty block
-declares nothing. The root block resolves per field: the per-root list, else the server's. A root list may be the object
-`{add: [..]}` instead: a per-root `add` over a server list is composed by the server into one plain list (the server's
-entries first, then the added ones, duplicates dropped with the first occurrence kept); with no server list it is served as
-`{"add": [..]}`, and over a server `{add: [..]}` as one `{"add": [..]}` (server entries first). A per-root plain list replaces.
-A trait's own lists are always plain lists, because a trait list already adds to the root's: a mapping there is one parser
-finding at `/traits/<name>/orchestrator/<field>` and the field is absent. A trait's block is replaced whole by
-a per-root trait of the same name, and is never merged with the root's.
+checked like a seat's) and `skills` (skill names), each the whole list. Absent means the orchestrator is bound to nothing
+from that layer, `[]` means none, and an empty block declares nothing. The root block resolves per field, each list whole:
+a per-root config that is silent on a list inherits the server's exactly, and one that declares it gets exactly that list.
+A trait's block is replaced whole by a per-root trait of the same name, and is never merged with the root's; a trait's
+lists join the root's as the trait's own entry.
 
 The server serves it and enforces nothing, and never merges in plugin defaults. `items_read` `schema` (every form) and `config`
 `effective` carry `orchestrator`: `{rules?, skills?, traits?: [{name, rules?, skills?}]}`, the root lists and the traits that
 declare a binding in trait order; `config` `effective` puts the trait's own block on each trait instead of a `traits` list, and an
 item's view reads the config version the item is pinned to. The member is omitted when nothing is declared. The
-`orchestratorBinding` feature advertises it, and `bindingListAdd` advertises that a list may be served as `{add: [..]}`. How the plugin reads it is in the plugin's `config-format.md`.
+`orchestratorBinding` feature advertises it; every list is served as a plain JSON array. How the plugin reads it is in the plugin's `config-format.md`.
 
 ## Runs (`runs:`)
 

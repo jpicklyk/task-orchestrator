@@ -68,7 +68,7 @@ class ConfigValidateLintTest {
         "work_item_schemas:\n" +
             "  x:\n" +
             "    seats:\n" +
-            "      - { name: implementer, phase: work, enters: true, rules: [alpha, nope] }\n" +
+            "      - { name: implementer, phase: work, enters: true, rules: [alpha, nope], skills: [], model: m, effort: low }\n" +
             "    notes:\n" +
             "      - key: impl\n" +
             "        role: work\n" +

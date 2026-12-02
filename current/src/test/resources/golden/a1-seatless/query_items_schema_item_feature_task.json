@@ -50,6 +50,21 @@
                 "effort": "high"
             }
         },
+        "defaultSeats": [
+            {
+                "name": "planner",
+                "phase": "queue",
+                "writes": false,
+                "declared": false
+            },
+            {
+                "name": "implementer",
+                "phase": "work",
+                "enters": true,
+                "writes": true,
+                "declared": false
+            }
+        ],
         "features": [
             "seats",
             "dispatchBySeat",
@@ -59,6 +74,7 @@
             "seatWrites",
             "orchestratorNotes",
             "resumeGate",
+            "terminalFromReview",
             "answerProvenance",
             "decisionTools",
             "waitingOn",
@@ -68,7 +84,7 @@
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "bindingListAdd"
+            "seatDispatch"
         ]
     },
     "metadata": {

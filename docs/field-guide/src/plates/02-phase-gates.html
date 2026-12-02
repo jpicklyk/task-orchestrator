@@ -104,7 +104,7 @@ select{font:400 13px/1.3 var(--mono);padding:5px 8px;border:1.5px solid var(--in
     <thead><tr><th>Trigger</th><th>From</th><th>To</th><th>Gate</th></tr></thead>
     <tbody>
       <tr><td><code>start</code></td><td>queue, work or review</td><td>the next role on the line</td><td>Dependencies satisfied, then required notes of the current phase. Entry into work also takes the item's resource leases.</td></tr>
-      <tr><td><code>complete</code></td><td>queue, work or review</td><td>terminal</td><td>Dependencies satisfied, then required notes of every phase. A blocked item must resume first.</td></tr>
+      <tr><td><code>complete</code></td><td>queue, work or review</td><td>terminal</td><td>Dependencies satisfied, then required notes of every phase. A blocked item must resume first. An item whose schema has a review phase completes only from review: from queue or work it is refused, so <code>start</code> it into review.</td></tr>
       <tr><td><code>block</code> / <code>hold</code></td><td>queue, work or review</td><td>blocked</td><td>No dependency or note check. Invalid from blocked. Saves the previous role and a reason.</td></tr>
       <tr><td><code>resume</code></td><td>blocked</td><td>the saved role</td><td>Dependencies satisfied when the saved role is work or review, plus the lease when it is work. Back to queue is not gated.</td></tr>
       <tr><td><code>cancel</code></td><td>queue, work, review or blocked</td><td>terminal</td><td>No dependency or note check, but ownership and seat still apply. Sets the status label to cancelled.</td></tr>

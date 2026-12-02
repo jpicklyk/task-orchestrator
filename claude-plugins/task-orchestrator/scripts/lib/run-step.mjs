@@ -1333,12 +1333,19 @@ function featureClosure(ctx) {
   const cx = dataOf(context)
   const children = dataOf(kids).items || []
   const schemaHasReview = (cx.schema || []).some((n) => n && n.role === 'review')
-  const allTerminal = children.length >= 2 && children.every((c) => c && c.role === 'terminal')
+  // Every parent with a review phase is reviewed, one child or many (record 0025): the server keeps it in review.
+  const allTerminal = children.length >= 1 && children.every((c) => c && c.role === 'terminal')
   if (!schemaHasReview || !allTerminal) return true
   const role = cx.item && cx.item.role
   if (role === 'work') {
     const adv = ctx.call(`feature-${p}/start`, { tool: 'advance', ops: [{ op: 'transition', itemId: parentId, trigger: 'start' }] })
     if (adv === PENDING) return false
+    const ae = firstError(adv)
+    if (ae) {
+      // no reviewer is dispatched at a parent that did not enter review
+      ctx.report(`feature-${p}/report-start`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `start the feature ${p} into review (${ae.code})` }))
+      return true
+    }
   }
   // The parent's own schema names its reviewer seat's agent, model and effort.
   const parentSchema = ctx.call(`feature-${p}/schema`, { tool: 'items_read', args: { select: 'schema', itemId: parentId } })
@@ -1375,7 +1382,13 @@ function featureClosure(ctx) {
     return true
   }
   const done = ctx.call(`feature-${p}/complete`, { tool: 'advance', ops: [{ op: 'transition', itemId: parentId, trigger: 'complete' }] })
-  return done !== PENDING
+  if (done === PENDING) return false
+  const de = firstError(done)
+  if (de) {
+    // the feature is not closed: its complete was refused
+    ctx.report(`feature-${p}/report-complete`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `complete the feature ${p} (${de.code})` }))
+  }
+  return true
 }
 
 // ---------------------------------------------------------------------------------------

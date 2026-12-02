@@ -89,7 +89,7 @@ Omit a line when its field is empty.
 | Trigger | From | To | Notes |
 |---|---|---|---|
 | `start` | queue, work, review | work, review, terminal | review to terminal; work to terminal when the schema has no review notes. Gates the current phase |
-| `complete` | any non-terminal, non-blocked | terminal | checks required notes of every phase |
+| `complete` | any non-terminal, non-blocked | terminal | checks required notes of every phase; refused from queue and work when the schema has a review phase |
 | `cancel` | any non-terminal | terminal | statusLabel cancelled; bypasses note gates, not claim ownership |
 | `block` / `hold` | any non-terminal, non-blocked | blocked | take `reason` (below) |
 | `resume` | blocked | previous role | clears the reason |
@@ -127,11 +127,11 @@ Use `/dependency-manager` to view or change the edges.
 
 **Item is in the blocked role and `start` fails.** `start` is not valid from blocked. Read `blockedReason` first. A pending decision (`awaiting_decision`, not `resumable`) must be answered, not resumed. Otherwise send `resume` (see Triggers), re-read `context`, then `start`.
 
-**Skip the review phase.** `complete` jumps from work straight to terminal but checks every phase's required notes; fill what is missing or use `cancel`.
+**`complete` fails `invalid_transition` from work.** An item whose schema has a review phase reaches terminal only from review: `complete` from queue or work is refused (`allowed` lists `start`). `start` it into review and let the review run, or `cancel` it. Without a review phase, `complete` from work checks every phase's required notes.
 
 **`resource_unavailable` (kind transient).** A shared resource the item declares through a trait is held by another item. This is not a note gate: do not fill notes and do not spin-retry. Report `data.results[0].error.detail.resources[]` and `data.results[0].error.retryAfterMs`, work a different item, and retry later. To see the holder, read `context` `resourceLeases` (`holderItemId`, `expiresAt`); an operator can clear a stuck lease with `DELETE /api/v1/resources/leases/{key}` (admin).
 
-**A parent cascaded unexpectedly.** Cascades are by design: the first child starting moves a queued parent to work; the last child reaching terminal moves the parent to terminal. The `cascades` list shows each parent and why. A parent in review is never moved by that cascade (`applied: false`, review-pending): it needs its own explicit `complete` (or its review, then `start`).
+**A parent cascaded unexpectedly.** Cascades are by design: the first child starting moves a queued parent to work; the last child reaching terminal moves the parent to terminal, or to review when the parent's schema has a review phase. The `cascades` list shows each parent and why. A parent in review is never moved by that cascade (`applied: false`, review-pending): it needs its own explicit `complete` (or its review, then `start`).
 
 **`invalid_transition`.** Read `data.results[0].error.detail.fromRole` and `.allowed`. A terminal item allows only `reopen`; a lifecycle-free item (`fromRole: none`) allows nothing.
 
@@ -165,7 +165,7 @@ For work inside an open run, the run's frontier is the authoritative ready list 
 | In queue, no gate | `start` |
 | In queue, notes missing | fill them, then `start` |
 | In work, ready for review | `start` |
-| In work, skip review | `complete` (checks all phases) |
+| In work, no review phase | `start` or `complete` (lands terminal; `complete` checks all phases) |
 | In review, verified | `start` (lands terminal) |
 | Needs pausing | `block` or `hold` with a `reason` |
 | In blocked, decision pending | have it answered (director), then `resume` once `resumable` |

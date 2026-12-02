@@ -88,6 +88,7 @@ class SeatSkillsServingTest {
             "seatWrites",
             "orchestratorNotes",
             "resumeGate",
+            "terminalFromReview",
             "answerProvenance",
             "decisionTools",
             "waitingOn",
@@ -97,7 +98,7 @@ class SeatSkillsServingTest {
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "bindingListAdd"
+            "seatDispatch"
         )
 
     private fun world(block: suspend (SeatWorld) -> Unit) =

@@ -397,21 +397,22 @@ class SchemaGatedLifecycleTest {
         runBlocking {
             val item = createItem("Feature for complete test", tags = "feature-implementation")
 
-            // Attempt complete from QUEUE with no notes -> gate rejection
+            // Record 0025: the type has a review phase, so complete is refused from QUEUE whatever its notes
             val complete1 =
                 advance(transitionObj(item.id, "complete"))
-            assertGateRejection(complete1, "specification")
+            assertEquals("invalid_transition", extractResults(complete1)[0].jsonObject.errorCode())
 
-            // Fill only the queue-phase note
+            // Through work into review
             createNote(item.id, key = "specification", role = Role.QUEUE)
+            assertTransitionSuccess(advance(transitionObj(item.id, "start")), "work")
+            createNote(item.id, key = "implementation-notes", role = Role.WORK)
+            assertTransitionSuccess(advance(transitionObj(item.id, "start")), "review")
 
-            // Attempt complete again -> still fails (work and review notes missing)
+            // Attempt complete from REVIEW -> the all-phases gate names the review note
             val complete2 =
                 advance(transitionObj(item.id, "complete"))
-            assertGateRejection(complete2, "implementation-notes")
+            assertGateRejection(complete2, "review-checklist")
 
-            // Fill all 3 notes
-            createNote(item.id, key = "implementation-notes", role = Role.WORK)
             createNote(item.id, key = "review-checklist", role = Role.REVIEW)
 
             // Attempt complete -> succeeds, role is TERMINAL
@@ -788,14 +789,17 @@ class SchemaGatedLifecycleTest {
         runBlocking {
             val item = createItem("Complete mixed item", tags = "mixed-schema")
 
-            // Attempt complete with no notes → should fail on "requirements"
+            // Attempt start with no notes -> should fail on "requirements"
             val r1 =
-                advance(transitionObj(item.id, "complete"))
+                advance(transitionObj(item.id, "start"))
             assertGateRejection(r1, "requirements")
 
-            // Fill only the two required notes (skip all optional)
+            // Fill only the two required notes (skip all optional); the optional review notes still make a review
+            // phase, so the item reaches terminal from review (record 0025)
             createNote(item.id, key = "requirements", role = Role.QUEUE)
             createNote(item.id, key = "design-decisions", role = Role.WORK)
+            assertTransitionSuccess(advance(transitionObj(item.id, "start")), "work")
+            assertTransitionSuccess(advance(transitionObj(item.id, "start")), "review")
 
             // Complete should succeed — no required notes in review phase
             val r2 =
@@ -869,7 +873,7 @@ class SchemaGatedLifecycleTest {
     // ──────────────────────────────────────────────
 
     @Test
-    fun `cascade to terminal blocked when parent has schema with unfilled required notes`(): Unit =
+    fun `cascade into review blocked when parent has schema with unfilled required notes`(): Unit =
         runBlocking {
             // Parent with schema tag — has required notes across all phases
             val parent = createItem("Gated parent", tags = "feature-implementation")
@@ -908,11 +912,11 @@ class SchemaGatedLifecycleTest {
             assertEquals("gate", cascade["blocked"]!!.jsonPrimitive.content, "Cascade should report the gate block")
             val missingNotes = cascade["missing"]!!.jsonArray
             assertTrue(missingNotes.isNotEmpty(), "Should report missing notes")
-            // All three required notes should be listed
+            // Record 0025: the parent has a review phase, so the cascade targets review and checks the queue and work
+            // notes only; the review note is its reviewer's to write
+            assertEquals("review", cascade["targetRole"]!!.jsonPrimitive.content)
             val missingKeys = missingNotes.map { it.jsonObject["key"]!!.jsonPrimitive.content }.toSet()
-            assertTrue(missingKeys.contains("specification"), "Should list specification as missing")
-            assertTrue(missingKeys.contains("implementation-notes"), "Should list implementation-notes as missing")
-            assertTrue(missingKeys.contains("review-checklist"), "Should list review-checklist as missing")
+            assertEquals(setOf("specification", "implementation-notes"), missingKeys)
         }
 
     // ──────────────────────────────────────────────
@@ -921,13 +925,12 @@ class SchemaGatedLifecycleTest {
     // ──────────────────────────────────────────────
 
     @Test
-    fun `cascade to terminal succeeds when parent has all required notes filled`(): Unit =
+    fun `cascade into review succeeds when parent has its queue and work notes filled`(): Unit =
         runBlocking {
-            // Parent with schema tag — fill ALL required notes upfront
+            // Parent with schema tag - fill the queue and work notes upfront; the review note stays for its reviewer
             val parent = createItem("Fully noted parent", tags = "feature-implementation")
             createNote(parent.id, key = "specification", role = Role.QUEUE)
             createNote(parent.id, key = "implementation-notes", role = Role.WORK)
-            createNote(parent.id, key = "review-checklist", role = Role.REVIEW)
 
             // Single child (schema-free)
             val child = createItem("Only child", parentId = parent.id)
@@ -939,13 +942,14 @@ class SchemaGatedLifecycleTest {
             assertTransitionSuccess(rComplete, "terminal")
             assertEquals(Role.TERMINAL, getItem(child.id).role)
 
-            // Parent SHOULD have cascaded to TERMINAL (all notes filled)
-            assertEquals(Role.TERMINAL, getItem(parent.id).role)
+            // Record 0025: the parent has a review phase, so the cascade keeps it in REVIEW, never TERMINAL
+            assertEquals(Role.REVIEW, getItem(parent.id).role)
 
             // Verify cascade event reports success
             val results = extractResults(rComplete)
             val cascade = results[0].jsonObject["cascades"]!!.jsonArray[0].jsonObject
             assertTrue(cascade["applied"]!!.jsonPrimitive.boolean, "Cascade should have been applied")
+            assertEquals("review", cascade["targetRole"]!!.jsonPrimitive.content)
             assertNull(cascade["blocked"], "Should not have a blocked field")
         }
 
@@ -955,7 +959,7 @@ class SchemaGatedLifecycleTest {
     // ──────────────────────────────────────────────
 
     @Test
-    fun `cascade to terminal blocked when parent has only some required notes filled`(): Unit =
+    fun `cascade into review blocked when parent has only some required notes filled`(): Unit =
         runBlocking {
             // Parent with schema tag — fill only ONE of three required notes
             val parent = createItem("Partial parent", tags = "feature-implementation")
@@ -971,15 +975,17 @@ class SchemaGatedLifecycleTest {
                 advance(transitionObj(child.id, "start"))
             assertTransitionSuccess(rComplete, "terminal")
 
-            // Parent should NOT cascade to TERMINAL (missing notes)
+            // Parent should NOT cascade (missing notes)
             assertEquals(Role.WORK, getItem(parent.id).role)
 
-            // Verify the cascade event reports exactly the missing notes
+            // Verify the cascade event reports exactly the missing notes: a cascade into review (record 0025) checks
+            // the work parent's work notes, as a start into review would, not the review note
             val cascade = extractResults(rComplete)[0].jsonObject["cascades"]!!.jsonArray[0].jsonObject
             assertFalse(cascade["applied"]!!.jsonPrimitive.boolean)
             assertEquals("gate", cascade["blocked"]!!.jsonPrimitive.content)
+            assertEquals("review", cascade["targetRole"]!!.jsonPrimitive.content)
             val missingKeys = cascade["missing"]!!.jsonArray.map { it.jsonObject["key"]!!.jsonPrimitive.content }.toSet()
-            assertEquals(setOf("implementation-notes", "review-checklist"), missingKeys)
+            assertEquals(setOf("implementation-notes"), missingKeys)
         }
 
     // ──────────────────────────────────────────────
@@ -1271,10 +1277,18 @@ class SchemaGatedLifecycleTest {
 
             assertEquals(Role.WORK, getItemIn(ctx, item.id).role)
 
+            // The trait's review note gives the item a review phase, so complete is refused from work (record 0025)
+            val refused = ctx.advanceTool(transitionOp(item.id, "complete"))
+            val r0 = (refused["data"] as JsonObject)["results"]!!.jsonArray[0].jsonObject
+            assertEquals("invalid_transition", r0.errorCode(), "complete from work is refused under a review phase")
+            ctx.advanceTool(transitionOp(item.id, "start")) // work->review
+            assertEquals(Role.REVIEW, getItemIn(ctx, item.id).role)
+
             // Try to complete — should fail because security-assessment (from trait) is not filled
             val completeResult = ctx.advanceTool(transitionOp(item.id, "complete"))
             val r = (completeResult["data"] as JsonObject)["results"]!!.jsonArray[0].jsonObject
             assertFalse(r["ok"]!!.jsonPrimitive.boolean, "Should fail because trait note security-assessment is missing")
+            assertEquals("gate_blocked", r.errorCode())
 
             // Fill the trait-required note and complete
             createNoteIn(ctx, item.id, "security-assessment", Role.REVIEW)

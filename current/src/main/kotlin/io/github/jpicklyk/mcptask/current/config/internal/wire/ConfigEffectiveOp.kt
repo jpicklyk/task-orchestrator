@@ -6,7 +6,6 @@ import io.github.jpicklyk.mcptask.current.config.ConfigToolServices
 import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.SchemaMatch
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
-import io.github.jpicklyk.mcptask.current.config.bindingListJson
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -159,8 +158,8 @@ private fun OrchestratorBinding.toDto(): OrchestratorBindingDto? =
         null
     } else {
         OrchestratorBindingDto(
-            rules = rules?.let { bindingListJson(it, rulesMode) },
-            skills = skills?.let { bindingListJson(it, skillsMode) }
+            rules = rules,
+            skills = skills
         )
     }
 

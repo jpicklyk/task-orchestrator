@@ -82,7 +82,6 @@
         "transitions": {
             "block": "blocked",
             "cancel": "terminal",
-            "complete": "terminal",
             "hold": "blocked",
             "start": "review"
         },
