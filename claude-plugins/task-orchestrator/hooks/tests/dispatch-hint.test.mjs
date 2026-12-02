@@ -366,3 +366,20 @@ test('0024: a failed schema read or a schema with no seat for the phase falls ba
     await new Promise((r) => server.close(r));
   }
 });
+
+test('0024: the trait phase dispatch reaches a work owner only when it enters the phase, and every review seat', async () => {
+  const schema = (enters) => ({
+    seats: [{ name: 'w', phase: 'work', ...(enters ? { enters: true } : {}), model: 'sonnet', effort: 'low' }, { name: 'r', phase: 'review', model: 'opus', effort: 'high' }],
+    dispatch: { work: { model: 'haiku' }, review: { agent: 'x:reviewer' } },
+  })
+  const server = await startSchemaStub({ [A]: schema(false), [B]: schema(true) })
+  try {
+    const out = await runAsync(BASE, call([ok(A, 'work'), ok(B, 'work'), ok(A, 'review')]), `http://127.0.0.1:${server.address().port}`)
+    const lines = ctx(out).split(String.fromCharCode(10))
+    assert.match(lines[0], /seat w dispatch: agent=none model=sonnet effort=low/)
+    assert.match(lines[1], /seat w dispatch: agent=none model=haiku effort=low/)
+    assert.match(lines[2], /seat r dispatch: agent=x:reviewer model=opus effort=high/)
+  } finally {
+    await new Promise((r) => server.close(r))
+  }
+})

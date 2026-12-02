@@ -619,7 +619,8 @@ function escalationStep(ledger, seat, baseSeat, cycle) {
  * notes written after the plan: CARRY-INS lists the plan item's carryIns then each given key not in it
  * (the plan is not mutated), and the FIX CYCLE ruling clause names the given keys. Each key must start
  * 'carry-in-', not be 'carry-in-dispositions' and be at most 200 chars, else invalid args. opts =
- * {cause, findings?, carryIns?, declarations?, model?, tokens?, pre?, assignment?, policyPath?}. On a bound run the reseat runs under the BASE seat's server assignment (the
+ * {cause, findings?, carryIns?, declarations?, model?, tokens?, pre?, assignment?, policyPath?, baseStage?}; baseStage, used
+ * only when the plan has no stage of the base seat, is that seat's derived stage. On a bound run the reseat runs under the BASE seat's server assignment (the
  * orchestrator re-assigns the base seat first, which supersedes it as attempt n+1, and writes the new
  * token to the base seat's token file); the prompt names that file (tokenFile, null when unbound).
  * `result` in the return is a copy with items[i].reseats upserted {seat, baseSeat, cycle, step, model,
@@ -672,7 +673,9 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   } catch (e) {
     throw new Error(`invalid args: ${e.message}`)
   }
+  // opts.baseStage stands in for a declared seat the plan did not stage (the planner of an item resumed in work).
   const baseStage = item.stages.find((s) => s.seat === baseSeat)
+    || (opts.baseStage && opts.baseStage.seat === baseSeat ? opts.baseStage : null)
   if (!baseStage) throw new Error(`invalid args: unknown base seat ${baseSeat} for ${item.short}`)
   if (!result || !Array.isArray(result.items)) throw new Error('invalid args: result required')
   const resItem = result.items.find((r) => r.id === item.id)

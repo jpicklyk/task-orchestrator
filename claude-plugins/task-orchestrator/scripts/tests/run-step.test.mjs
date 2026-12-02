@@ -27,6 +27,7 @@ import { loadWaveCore } from '../lib/wave-core.mjs'
 import { initState, next, stageResult, resultFromState } from '../run-exec-lib.mjs'
 import {
   STEP_CONTRACT, EXECUTOR_CONTRACT, EXECUTOR_KINDS, DECIDE_KINDS, DECIDE_SCHEMAS, findTokenKey, liveOwedOpen,
+  checkDecide, mergeProvenanceBody, declaredPlannerOf,
 } from '../lib/run-step.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -357,6 +358,11 @@ class Executor {
           seats.push({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' })
         }
         if (h.delegationMetadata) notes.push({ key: 'delegation-metadata', role: 'work', required: false, seat: 'orchestrator' })
+        // A type that declares no planner seat (a story without one): its queue note is the orchestrator's.
+        if (h.noPlannerSeat) {
+          seats.splice(seats.findIndex((x) => x.name === 'planner'), 1)
+          notes[0] = { ...notes[0], seat: 'orchestrator' }
+        }
         return wrap({ type: item.type, configFingerprint: 'fp1', configSource: 'per-root', notes, seats })
       }
       return wrap({ id: item.id, title: item.title, type: item.type, role: 'work', parentId: null, traits: [] })
@@ -1405,10 +1411,26 @@ test('0025: under onFail stop a ruling that changes the class records the ruling
   assert.match(failLine(kept), / class=ruling-needed ruled-by=planner .* reason=B1%20changes%20an%20oracle$/)
 })
 
-test('AC5: a ruling-needed Fail with no planner stage reports a decision and waits [amended, stop]; amended runs the fix seat then a re-review, stop ends the item', () => {
+test('0025: a resumed item (no planner stage) whose type declares a planner seat: that seat rules the ruling-needed Fail as planner-a<n>, no decision', () => {
+  const resumed = (b) => b.args.items.forEach((it) => { it.stages = it.stages.filter((st) => st.seat !== 'planner') })
+  const ex = runToDone(fixCycleOpts({
+    mutatePlan: resumed, delegationMetadata: true,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed', reason: 'B1 changes an oracle' }, PASS_O2()],
+  }))
+  const planner = dispatches(ex, 'planner-a1:aaaaaaaa')
+  assert.equal(planner.length, 1)
+  assert.equal(planner[0].agent.model, 'opus')
+  assert.equal(planner[0].agent.effort, 'high')
+  assert.ok(ex.all.indexOf(planner[0]) < ex.all.indexOf(dispatches(ex, 'implementer-a1:aaaaaaaa')[0]))
+  assert.equal(waitsOf(ex, /\/aaaaaaaa\/amended-0\.json$/).length, 0, 'no orchestrator ruling is asked')
+  const fail = lastProvenanceBody(ex, 'aaaaaaaa').split(/\r?\n/).find((l) => l.startsWith('review-fail='))
+  assert.match(fail, / class=ruling-needed ruled-by=planner fix-seats=planner-a1,implementer-a1 /)
+})
+
+test('AC5: a ruling-needed Fail on an item whose type declares no planner seat reports a decision and waits [amended, stop]; amended runs the fix seat then a re-review, stop ends the item', () => {
   const noPlanner = (b) => b.args.items.forEach((it) => { it.stages = it.stages.filter((st) => st.seat !== 'planner') })
   const opts = (text) => ({
-    reviewItems: ['aaaaaaaa'], headRepo: true, mutatePlan: noPlanner,
+    reviewItems: ['aaaaaaaa'], headRepo: true, mutatePlan: noPlanner, noPlannerSeat: true,
     reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed' }, PASS_O2()], dispositionLines: GOOD_LINES(),
     waitText: (a) => (/\/aaaaaaaa\/amended-0\.json$/.test(norm(a.saveAs)) ? text : undefined),
   })
@@ -1458,12 +1480,12 @@ test('0025: a ruling-needed Fail on an item with a planner seat is ruled by that
   assert.equal(fail, `review-fail=A1 class=ruling-needed ruled-by=planner fix-seats=planner-a1,implementer-a1 run=${ex.bound.args.runId} reason=B1%20changes%20an%20oracle`)
 })
 
-test('0025: a Fail without a one-line reason is a bad review-outcome judgement, asked again with the reason named', () => {
+test('0025: a Fail without a reason is a bad review-outcome judgement, asked again with the reason named', () => {
   const noReason = { ...FAIL_B1() }
   delete noReason.reason
   const ex = runToDone(fixCycleOpts({ reviewOutcomes: [noReason, FAIL_B1(), PASS_O2()] }))
   const asks = decidesOf(ex, 'review-outcome')
-  assert.ok(JSON.stringify(asks).includes('reason: a fail states the one-line reason for its class'), JSON.stringify(asks))
+  assert.ok(JSON.stringify(asks).includes('reason: a fail states the reason for its class'), JSON.stringify(asks))
   assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
 })
 
@@ -2300,4 +2322,47 @@ test('S9 (AC5, AC6): post-run.md Step 5 lists the three wait marks, Step 7 says 
   assert.equal(/`report --event closed`[^.]*\bcarries\b[^.]*`friction:`/.test(step7), false, 'Step 7 no longer says the `report --event closed` block carries `friction:`')
   const unowned = readFileSync(join(RUN_WAVE_REFS, 'methods', 'route-unowned.md'), 'utf8')
   assert.ok(unowned.includes('stopped'), 'route-unowned.md names a stopped target')
+})
+
+// ---- 0025 review follow-ups: the review-outcome checks, the provenance merge, the declared planner -------------
+
+test('0025: checkDecide review-outcome: a multi-line reason passes (it is collapsed); fixSeat is checked only on a mechanical Fail or an observation fix', () => {
+  const nl = String.fromCharCode(10)
+  const base = { verdict: 'fail', blocking: ['B1'], observations: ['O1'], fixObservations: [] }
+  const inputs = { short: 'aaaaaaaa', fixSeats: ['implementer'] }
+  assert.deepEqual(checkDecide('review-outcome', inputs, { ...base, class: 'ruling-needed', reason: 'a' + nl + 'b', fixSeat: 'test-author' }), [])
+  assert.deepEqual(checkDecide('review-outcome', inputs, { ...base, class: 'ruling-needed', reason: '  ' }), ['reason: a fail states the reason for its class'])
+  assert.deepEqual(checkDecide('review-outcome', inputs, { ...base, class: 'mechanical', reason: 'r', fixSeat: 'test-author' }), ['fixSeat: test-author is not a fix seat of aaaaaaaa (implementer)'])
+  const pass = { verdict: 'pass-with-observations', blocking: [], observations: ['O1'], fixSeat: 'test-author' }
+  assert.deepEqual(checkDecide('review-outcome', inputs, { ...pass, fixObservations: [] }), [])
+  assert.equal(checkDecide('review-outcome', inputs, { ...pass, fixObservations: ['O1'] }).length, 1)
+})
+
+test('0025: mergeProvenanceBody replaces only a structured first line, keys review-fail lines by cycle and run, keeps malformed and other-run lines', () => {
+  const nl = String.fromCharCode(10)
+  const g1 = 'adapter=claude-workflow run=r-2 seats=implementer:sonnet'
+  const f1 = 'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-2 reason=x'
+  const fresh = [g1, 'extra-seats=implementer-a1:sonnet:unknown', f1].join(nl)
+  const current = [
+    'adapter=claude-workflow run=r-2 seats=implementer:opus',
+    'review-fail=A1 class=ruling-needed ruled-by=orchestrator fix-seats=none run=r-2 reason=old',
+    'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-1 reason=earlier%20run',
+    'review-fail=garbled',
+    'rationale prose',
+  ].join(nl)
+  assert.equal(mergeProvenanceBody(current, fresh), [
+    g1, 'extra-seats=implementer-a1:sonnet:unknown', f1,
+    'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-1 reason=earlier%20run',
+    'review-fail=garbled', 'rationale prose',
+  ].join(nl))
+  // A prose first line is kept, after the fresh lines; an exact repeat of a fresh line is dropped.
+  assert.equal(mergeProvenanceBody(['prose first', f1].join(nl), [g1, f1].join(nl)), [g1, f1, 'prose first'].join(nl))
+  // A hand-written extra-seats line stays when the fresh lines carry none.
+  assert.equal(mergeProvenanceBody([g1, 'extra-seats=reviewer-a1:opus:unknown'].join(nl), g1), [g1, 'extra-seats=reviewer-a1:opus:unknown'].join(nl))
+})
+
+test('0025: declaredPlannerOf names the type\'s first queue seat without after, never the orchestrator; null with none', () => {
+  assert.equal(declaredPlannerOf({ seats: [{ name: 'orchestrator', phase: 'queue' }, { name: 'shaper', phase: 'queue', after: ['lead'] }, { name: 'lead', phase: 'queue' }] }), 'lead')
+  assert.equal(declaredPlannerOf({ seats: [{ name: 'implementer', phase: 'work' }] }), null)
+  assert.equal(declaredPlannerOf({}), null)
 })

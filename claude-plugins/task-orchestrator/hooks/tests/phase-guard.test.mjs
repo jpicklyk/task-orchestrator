@@ -66,7 +66,7 @@ function readMarker(tempDir, sessionId, agentId) {
  * given, serves the 3.x GET /api/v1/items/{id}/gate route from it (id -> {status, body}) so a test
  * can prove the hook never falls back to it. Every request is recorded on `server.requests` as
  * {method, url, body}. Resolves once listening. */
-function startStub(routes, { legacyGate } = {}) {
+function startStub(routes, { legacyGate, schemas } = {}) {
   return new Promise((resolveListen) => {
     const requests = [];
     const server = createServer((req, res) => {
@@ -84,12 +84,22 @@ function startStub(routes, { legacyGate } = {}) {
           return;
         }
         let id = null;
+        let select = null;
         if (req.method === 'POST' && req.url === '/api/v1/ops/items_read') {
           try {
-            id = JSON.parse(raw).itemId ?? null;
+            const parsed = JSON.parse(raw);
+            id = parsed.itemId ?? null;
+            select = parsed.select ?? null;
           } catch {
             id = null;
           }
+        }
+        // `schemas`, when given, answers the `select: "schema"` reads (an item absent from it gets not_found).
+        if (schemas && select === 'schema') {
+          const data = id ? schemas[id] : undefined;
+          res.writeHead(data ? 200 : 404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(data ? { ok: true, data } : { ok: false, error: { code: 'not_found', kind: 'permanent', message: 'no item' } }));
+          return;
         }
         const route = id ? routes[id] : undefined;
         if (route === undefined) {
@@ -1333,4 +1343,48 @@ test('S12: with an API URL set the inert line is never emitted (config located, 
     await stopStub(server);
     rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+// ---- 0024: a seat the item's type declares blocks only on the notes it owns (served schema) -----------------
+
+// A plugin-change-like type: its implementer owns no work-phase note; session-tracking is the orchestrator's.
+const PLUGIN_CHANGE_SCHEMA = {
+  seats: [
+    { name: 'planner', phase: 'queue' },
+    { name: 'implementer', phase: 'work', enters: true },
+    { name: 'reviewer', phase: 'review' },
+  ],
+  notes: [
+    { key: 'specification', role: 'queue', owningSeat: 'planner' },
+    { key: 'session-tracking', role: 'work', owningSeat: 'orchestrator' },
+    { key: 'build-notes', role: 'work', owningSeat: 'implementer' },
+    { key: 'review-checklist', role: 'review', owningSeat: 'reviewer' },
+  ],
+};
+
+async function guardWith(itemId, gate, agentType) {
+  const tempDir = freshTempDir();
+  const sessionId = `served-${randomUUID()}`;
+  seedMarker(tempDir, sessionId, 'agent-1', { items: [itemId], blocks: 0 });
+  const server = await startStub({ [itemId]: gate }, { schemas: { [itemId]: PLUGIN_CHANGE_SCHEMA } });
+  try {
+    return await runHook({ session_id: sessionId, agent_id: 'agent-1', agent_type: agentType }, tempDir, `http://127.0.0.1:${server.address().port}`);
+  } finally {
+    await stopStub(server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+test('0024: a plugin-change implementer is never blocked on the orchestrator-owned session-tracking; it is on its own note', async () => {
+  const id = '0c0c0c0c-1111-2222-3333-444444444444';
+  const other = await guardWith(id, gateOk({ itemId: id, role: 'work', missing: ['session-tracking'] }), 'task-orchestrator:implementer');
+  assert.equal(other.stdout.trim(), '{}');
+  const own = await guardWith(id, gateOk({ itemId: id, role: 'work', missing: ['session-tracking', 'build-notes'] }), 'task-orchestrator:implementer');
+  const out = JSON.parse(own.stdout);
+  assert.equal(out.decision, 'block');
+  assert.ok(out.reason.includes('build-notes') && !out.reason.includes('session-tracking'), out.reason);
+  // A seat the type declares for another phase never blocks here; an agent type naming no seat keeps the flat list.
+  assert.equal((await guardWith(id, gateOk({ itemId: id, role: 'work', missing: ['build-notes'] }), 'task-orchestrator:reviewer')).stdout.trim(), '{}');
+  const anon = JSON.parse((await guardWith(id, gateOk({ itemId: id, role: 'work', missing: ['session-tracking'] }), 'general-purpose')).stdout);
+  assert.equal(anon.decision, 'block');
 });

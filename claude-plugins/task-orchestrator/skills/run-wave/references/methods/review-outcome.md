@@ -16,8 +16,8 @@ Read the verdict and the finding ids from the findings register: the item's `rev
   the fix. When unsure which class a Fail is, it is ruling-needed.
 
 State the class's reason in one line (`reason`): which finding makes it ruling-needed, or that every
-blocking finding pins its fix. `step` records the class, the reason, who rules (the item's planner seat
-where it declares one, else the orchestrator) and the fix seats it dispatches in the item's dispatch
+blocking finding pins its fix. `step` records the class, the reason, who rules (the planner seat the
+item's type declares, else the orchestrator) and the fix seats it dispatches in the item's dispatch
 provenance.
 
 ## Observation triage
@@ -30,4 +30,4 @@ seat tokens on full A1 cycles (trend `b1b8e194`).
 
 ## Output
 
-Answer with `outputSchema`: `{verdict, blocking, observations, fixObservations, class?, reason?, fixSeat?}`. `verdict` is `pass`, `pass-with-observations` or `fail`; `blocking` and `observations` are finding ids; on `fail`, `class` (`mechanical` or `ruling-needed`) and a one-line `reason` are required and `blocking` is not empty; `fixSeat`, one of `inputs.fixSeats`, names the seat of a mechanical fix or of an observation fix (absent: the seat that enters work); each of `fixObservations` must be in `observations`.
+Answer with `outputSchema`: `{verdict, blocking, observations, fixObservations, class?, reason?, fixSeat?}`. `verdict` is `pass`, `pass-with-observations` or `fail`; `blocking` and `observations` are finding ids; on `fail`, `class` (`mechanical` or `ruling-needed`) and a non-empty `reason` (recorded on one line, its whitespace collapsed) are required and `blocking` is not empty; `fixSeat`, one of `inputs.fixSeats`, names the seat of a mechanical fix or of an observation fix and is checked only there (absent: the seat that enters work); each of `fixObservations` must be in `observations`.

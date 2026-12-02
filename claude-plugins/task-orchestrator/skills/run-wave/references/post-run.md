@@ -369,10 +369,11 @@ prompt; each review note's guidance says how its pointed skill applies to that d
 
 **Fix cycle after a Fail.** Method: `methods/review-outcome.md`.
 
-**Who rules, and the record.** A ruling-needed Fail is ruled by the item's planner seat (the seat of
-its `planner-v1` stage) where it declares one, and by the orchestrator where it has none: on such an
-item `step` sends a `decision` report and waits for `amended`, and no `planner-a<n>` seat is dispatched
-for a planner the item does not declare. The orchestrator then writes amendment `A<n>` itself (step 1
+**Who rules, and the record.** A ruling-needed Fail is ruled by the planner seat the item's type
+declares (its served schema's first queue seat), dispatched as `<planner>-a<n>` even when the plan has
+no planner stage (an item resumed in work), and by the orchestrator only when the type declares none:
+on such an item `step` sends a `decision` report and waits for `amended`, and no `planner-a<n>` seat
+is dispatched for a planner the item does not declare. The orchestrator then writes amendment `A<n>` itself (step 1
 below, by the orchestrator instead of the planner) and the cycle goes on from step 2. A mechanical
 Fail needs no ruling beyond its class. Each Fail is recorded in the item's dispatch provenance (its
 `delegation-metadata`) as one `review-fail=` line: the class, its one-line reason, who ruled
@@ -711,19 +712,21 @@ into review, never to terminal, and `complete` from work is refused for it.
    never rewrites them.
 2. **On Fail**, the orchestrator rules it: a parent declares no planner seat. `step` records the Fail as a
    `review-fail=` line (`ruled-by=orchestrator`, `fix-seats=none`) in the parent's `delegation-metadata` and sends a
-   `decision` report; the fix seats below are the orchestrator's to dispatch and record. First read `meta.review.onFail` (Step 5): `stop` makes the Fail a Step 6 human checkpoint, and the
-   path below runs only after the human rules the class. Under `fix-cycle` the default fix path is a fix seat (a fresh `implementer-a<n>` with `description` `implementer-a<n>:<parent-short>`, scoped to the
-   finding's file, dispatched at the escalated effort: the step is 1 plus the seat's
-   earlier review or test fixes, as Step 5 states) against the PARENT feature: its dispatch prompt must name it a NON-ENTRY seat
-   that never transitions the parent. In shared mode it commits on the feature branch; in per-item
-   mode there is no feature branch, so the fix lands as its own small PR against the base branch
-   and the re-check reads that PR's diff. Either way it carries a `Seat: implementer-a<n>` trailer
-   and a `[<parent-short>]` tag, and the orchestrator records the dispatch in the parent's
-   `delegation-metadata`. Because a review-role parent no longer cascades to terminal, a child fix
-   path is also allowed when the finding belongs to one child's files: `reopen` that child, let its
-   own seats fix it, and complete it again — the parent stays in review. Prefer the parent seat
-   unless the fix clearly belongs to one child. Then resume the feature reviewer on the fix diff with
-   the fixed finding ids.
+   `decision` report. First read `meta.review.onFail` (Step 5): `stop` makes the Fail a Step 6 human checkpoint, and the
+   path below runs only after the human rules the class. A parent declares no work seat, so no fix seat is ever
+   dispatched against the parent itself (never an `implementer-a<n>` on the parent): each finding is fixed by a seat
+   the child it belongs to declares, the child whose files the finding names (one fix per child when it spans
+   several). Either `reopen` that child and let its own seats fix it and complete it again (the parent stays in
+   review: a review-role parent never cascades to terminal), or dispatch that child's work seat as a fresh
+   `<seat>-a<n>` (`description` `<seat>-a<n>:<child-short>`, Label rule), scoped to the finding's file, at the
+   escalated effort (the step is 1 plus the seat's earlier review or test fixes, as Step 5 states), as a NON-ENTRY
+   seat that never transitions the child or the parent. In shared mode it commits on the feature branch; in
+   per-item mode there is no feature branch, so the fix lands as its own small PR against the base branch and the
+   re-check reads that PR's diff. Either way the commit carries a `Seat: <seat>-a<n>` trailer and the
+   `[<child-short>]` tag; the orchestrator records the seat in the child's `delegation-metadata` and rewrites the
+   parent's `review-fail=` line for this run so `fix-seats=` lists every fix seat it dispatched, each as
+   `<child-short>:<seat>-a<n>` (still `none` when the children's own seats fixed it after a `reopen`). Then resume
+   the feature reviewer on the fix diff with the fixed finding ids.
 3. **Dispose every finding.** Method: `methods/dispositions.md`.
 4. **Complete.** The orchestrator's explicit `advance` `transition` `complete` on the parent, once
    the rule `feature-closure` allows it.

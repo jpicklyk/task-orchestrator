@@ -62,7 +62,8 @@ function phaseOwnerOf(schema, phase) {
 function seatLine(entry, schema) {
   const owner = phaseOwnerOf(schema, entry.newRole);
   if (!owner) return null;
-  const d = resolveSeatDispatch(schema, owner.name, entry.newRole, { enters: owner.enters === true, implicitOwner: true });
+  // As the run planner does: the trait's phase dispatch reaches the seat that enters the phase, and every review seat.
+  const d = resolveSeatDispatch(schema, owner.name, entry.newRole, { enters: owner.enters === true, implicitOwner: entry.newRole === 'review' });
   const agent = str(d.agent) ?? 'none';
   const model = str(d.model) ?? 'unset';
   const effort = str(d.effort) ?? 'unset';
