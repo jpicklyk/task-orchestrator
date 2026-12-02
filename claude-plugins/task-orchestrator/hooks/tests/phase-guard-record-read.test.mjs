@@ -9,7 +9,8 @@
 //        only means a required note is missing).
 //   O3 = TransitionPolicy.kt:273-279 (a gate_blocked's detail.role is the item's role BEFORE the
 //        transition, not a role the seat entered).
-//   O4 = SEAT_ROLE (implementer -> work, reviewer -> review).
+//   O4 = decision 0024: a read records only for the seat the view names among its current-phase `seats` (by the agent
+//        type's last segment); the fixtures serve a planner (queue), implementer (work) and reviewer (review).
 // Every scenario is EXISTING-SURFACE. Scenarios are labelled S1..S15 as in the frozen test-plan;
 // S16 is an addition for AC5 (readPhaseGuardMarker strictness).
 //
@@ -110,6 +111,19 @@ function seedMarker(tempDir, sessionId, agentId, marker) {
 
 // ── fixtures ──────────────────────────────────────────────────────────────────────────────────
 
+// The served seat facts of a typical seat-aware type (decision 0024): the context view's `seats` are the current
+// phase's declared seats, and its `schema` entries carry each note's declared `seat`.
+const SEATS_BY_ROLE = {
+  queue: [{ name: 'planner', phase: 'queue' }],
+  work: [{ name: 'implementer', phase: 'work', enters: true }],
+  review: [{ name: 'reviewer', phase: 'review' }],
+};
+const SEAT_SCHEMA = [
+  { key: 'task-scope', role: 'queue', required: true, seat: 'planner' },
+  { key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' },
+  { key: 'review-checklist', role: 'review', required: true, seat: 'reviewer' },
+];
+
 /** items_read context response: 4.0 envelope. data.item.id is the 8-hex short id of a compact view
  * (api-reference.md:446), so the hook can only learn the full id from the request. */
 function contextResponse(role, { shortId = 'c0ffee00' } = {}) {
@@ -120,6 +134,8 @@ function contextResponse(role, { shortId = 'c0ffee00' } = {}) {
       data: {
         item: { id: shortId, title: 'Widget frobnicator', role },
         gateStatus: { canAdvance: false, missing: ['implementation-notes'], violations: [] },
+        seats: SEATS_BY_ROLE[role] ?? [],
+        schema: SEAT_SCHEMA,
       },
       meta: { reqId: 'req00001' },
     },
@@ -212,7 +228,7 @@ function startGateStub(role, missing, requests) {
           res.end(
             JSON.stringify({
               ok: true,
-              data: { item: { id: body.itemId, title: 'Widget frobnicator', role }, gateStatus: { canAdvance: false, missing, violations: [] } },
+              data: { item: { id: body.itemId, title: 'Widget frobnicator', role }, gateStatus: { canAdvance: false, missing, violations: [] }, seats: SEATS_BY_ROLE[role] ?? [], schema: SEAT_SCHEMA },
               meta: { reqId: 'req00001' },
             }),
           );
@@ -526,9 +542,34 @@ test('S14 probe: a response whose item.id is a different full UUID still keys on
 
 // ── Response shapes and fail-open (AC6) ───────────────────────────────────────────────────────
 
+test('0024: a seat is named from the served seats, never from a known name: a project seat records, a plugin agent type the item does not declare does not', () => {
+  // The item's work seat is `builder`; the view serves it as the current phase's seat and the schema declares it.
+  const custom = (role) => ({
+    content: [{ type: 'text', text: 'ok' }],
+    structuredContent: {
+      ok: true,
+      data: {
+        item: { id: 'c0ffee00', title: 'Widget frobnicator', role },
+        gateStatus: { canAdvance: false, missing: ['build-notes'], violations: [] },
+        seats: role === 'work' ? [{ name: 'builder', phase: 'work', enters: true }] : [],
+        schema: [{ key: 'build-notes', role: 'work', required: true, seat: 'builder' }],
+      },
+    },
+  });
+  withTemp('custom-seat', (tempDir, sessionId) => {
+    spawnRecord(readCall(sessionId, { agentType: 'my-plugin:builder', itemId: U1, response: custom('work') }), tempDir);
+    assert.deepEqual(readMarker(tempDir, sessionId, 'agent-1').enteredRoles, { [U1]: 'work' });
+  });
+  withTemp('custom-seat-other-type', (tempDir, sessionId) => {
+    const res = spawnRecord(readCall(sessionId, { agentType: IMPL, itemId: U1, response: custom('work') }), tempDir);
+    assert.equal(res.stdout.trim(), '{}');
+    assert.equal(markerExists(tempDir, sessionId, 'agent-1'), false);
+  });
+});
+
 test('probe: the envelope delivered only as a JSON text block (content[0].text) records identically', () => {
   withTemp('textblock', (tempDir, sessionId) => {
-    const envelope = { ok: true, data: { item: { id: 'c0ffee00', role: 'work' } } };
+    const envelope = { ok: true, data: { item: { id: 'c0ffee00', role: 'work' }, seats: SEATS_BY_ROLE.work, schema: SEAT_SCHEMA } };
     const res = spawnRecord(readCall(sessionId, { itemId: U1, response: { content: [{ type: 'text', text: JSON.stringify(envelope) }] } }), tempDir);
     assert.equal(res.status, 0);
     assert.equal(res.stdout.trim(), '{}');

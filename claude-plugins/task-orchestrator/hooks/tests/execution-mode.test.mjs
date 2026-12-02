@@ -1,6 +1,7 @@
 // Unit tests for hooks/execution-mode.mjs - pure functions, no subprocess needed.
 // Oracles:
-//   - S1, S2, S14, S15 (existing surface): item 004d65fd's specification, "Design" section 1.
+//   - S1, S2 (existing surface): item 004d65fd's specification, "Design" section 1. S14 and S15 (phaseOwnerSeat,
+//     isTestAuthorAgentType) went with decision 0024: a seat is named from served facts, never from the agent type alone.
 //   - S3 (item 8cd79bc0 test-plan): task-scope AC2 (director detection) and AC3 (one gate): a director
 //     marker is a file at sessionMarkerPath(session_id, 'director'); any content counts; the session id
 //     comes from hook stdin; suppressionReason checks headless, then subagent, then director.
@@ -14,8 +15,6 @@ import {
   isHeadlessIteration,
   isSubagentInvocation,
   isPhaseOwnerAgentType,
-  phaseOwnerSeat,
-  isTestAuthorAgentType,
   DIRECTOR_MARKER_NAME,
   directorMarkerPath,
   isDirectorSession,
@@ -94,32 +93,6 @@ test('S2: isPhaseOwnerAgentType is false for other agent types, including near-m
   assert.equal(isPhaseOwnerAgentType('task-orchestrator:implementer-helper'), false);
   assert.equal(isPhaseOwnerAgentType(undefined), false);
   assert.equal(isPhaseOwnerAgentType(''), false);
-});
-
-// ── S14: phaseOwnerSeat ───────────────────────────────────────────────────────────────────────
-
-test('S14: phaseOwnerSeat returns the right value for bare, qualified, helper, undefined and empty inputs', () => {
-  assert.equal(phaseOwnerSeat('implementer'), 'implementer');
-  assert.equal(phaseOwnerSeat('reviewer'), 'reviewer');
-  assert.equal(phaseOwnerSeat('task-orchestrator:implementer'), 'implementer');
-  assert.equal(phaseOwnerSeat('task-orchestrator:reviewer'), 'reviewer');
-  assert.equal(phaseOwnerSeat('some-project-plugin:reviewer'), 'reviewer');
-  assert.equal(phaseOwnerSeat('task-orchestrator:implementer-helper'), null);
-  assert.equal(phaseOwnerSeat('general-purpose'), null);
-  assert.equal(phaseOwnerSeat(undefined), null);
-  assert.equal(phaseOwnerSeat(''), null);
-});
-
-// ── S15: isTestAuthorAgentType ────────────────────────────────────────────────────────────────
-
-test('S15: isTestAuthorAgentType returns the right value for the same kinds of input', () => {
-  assert.equal(isTestAuthorAgentType('test-author'), true);
-  assert.equal(isTestAuthorAgentType('task-orchestrator:test-author'), true);
-  assert.equal(isTestAuthorAgentType('x:test-author'), true);
-  assert.equal(isTestAuthorAgentType('task-orchestrator:test-author-helper'), false);
-  assert.equal(isTestAuthorAgentType('implementer'), false);
-  assert.equal(isTestAuthorAgentType(undefined), false);
-  assert.equal(isTestAuthorAgentType(''), false);
 });
 
 // ── S3: director marker ───────────────────────────────────────────────────────────────────────

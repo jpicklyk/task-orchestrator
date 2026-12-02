@@ -42,6 +42,12 @@ Optional tails:
 
 An optional second line `extra-seats=<seat>:<model>:<tokens>:<effort>:<cause>:<input>/<cacheWrite>/<cacheRead>/<output>,...` lists seats dispatched outside the run. A six-field row carries its four meters, which belong to the item's seats layer. A five-field row (an older note) has none, and a three-field `<seat>:<model>:<tokens>` row has no effort or cause: both read `legacyBasis` and stay out of the sums. A seat is typed after stripping a trailing fix-cycle suffix `-a<n>` (`reviewer-a1` is a reviewer). `cause` is `review`, `test`, `carry-in` or `breach`; `tokens` is the non-cached sum of the seat transcript's meters (never the Agent-reported figure).
 
+Then one line per failed review cycle, `review-fail=A<n> class=<mechanical|ruling-needed> ruled-by=<seat|orchestrator> fix-seats=<seat>,...|none run=<runId> reason=<text>` (record 0025): the class the run's `review-outcome` judgement gave the Fail, who ruled it (the item's planner seat where it declares one, else `orchestrator`; a mechanical Fail reads `orchestrator`), the fix seats dispatched for cycle `A<n>` (`none` when none was dispatched; on a parent's line each is `<child-short>:<seat>-a<n>`, the child's seat that fixed a feature-review finding) and the one-line reason, escaped like every value (spaces as `%20`) and always last. A parent's note may hold such a line without a grammar line above it. Example:
+
+```
+review-fail=A1 class=ruling-needed ruled-by=planner fix-seats=planner-a1,implementer-a1 run=r-20260928-b2d reason=B2%20changes%20the%20oracle%20of%20AC%203
+```
+
 ## Legacy forms
 
 - **Prose.** Free-form text naming model and isolation reads `form: legacy`. A run that mixes both forms scores both.

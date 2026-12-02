@@ -1,5 +1,6 @@
 // provenance-lib.mjs — formats and parses the §8 provenance grammar (line 1 is the grammar line,
-// the first line of a delegation-metadata note body; an optional line 2 is 'extra-seats=...'). Pure: no Date, Math.random, fs, process, git. Shared by
+// the first line of a delegation-metadata note body; an optional line 2 is 'extra-seats=...'; then one
+// 'review-fail=A<n> ...' line per failed review cycle). Pure: no Date, Math.random, fs, process, git. Shared by
 // run-exec-lib.mjs's provenance() and the session-retrospective doc-sync test.
 //
 // Token measure: every figure comes from a seat's transcript meters (input, cache write, cache
@@ -319,6 +320,61 @@ export function parseExtraSeats(text) {
         tokens: tok === 'unknown' ? 'unknown' : Number(tok),
       }
     })
+}
+
+/** The classes a review Fail is judged into (record 0025). */
+export const REVIEW_FAIL_CLASSES = ['mechanical', 'ruling-needed']
+
+/** Matches a review-fail line: 'review-fail=A<n>' then key=value tokens, the reason last. */
+export const REVIEW_FAIL_RE = /^review-fail=A([1-9][0-9]*)( [a-z-]+=\S*)+$/
+
+/**
+ * formatReviewFail({cycle, cls, ruledBy, fixSeats, run, reason}) -> one line
+ * 'review-fail=A<n> class=<cls> ruled-by=<seat|orchestrator> fix-seats=<seat>,...|none run=<runId> reason=<text>'.
+ * The record of one failed review (record 0025): its class, who ruled it and the fix seats dispatched for it. reason is
+ * collapsed to one line and escaped like every value (spaces -> '%20'); an empty fix-seat list is 'none'. It goes after
+ * the optional 'extra-seats=' line, one line per Fail cycle.
+ */
+export function formatReviewFail(f) {
+  const r = f || {}
+  const seats = Array.isArray(r.fixSeats) && r.fixSeats.length > 0 ? r.fixSeats.map(escapeValue).join(',') : 'none'
+  const reason = String(r.reason == null ? '' : r.reason).replace(/\s+/g, ' ').trim()
+  return [
+    `review-fail=A${r.cycle}`,
+    `class=${escapeValue(r.cls)}`,
+    `ruled-by=${escapeValue(r.ruledBy)}`,
+    `fix-seats=${seats}`,
+    `run=${escapeValue(r.run)}`,
+    `reason=${escapeValue(reason)}`,
+  ].join(' ')
+}
+
+/**
+ * parseReviewFails(text) -> [{cycle, cls, ruledBy, fixSeats, run, reason}], one per 'review-fail=' line of text, in
+ * order (a parent's note may hold one without a grammar line above it); [] when there is none or text is not a string.
+ * fix-seats 'none' parses to [].
+ */
+export function parseReviewFails(text) {
+  if (typeof text !== 'string') return []
+  const out = []
+  for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
+    const line = raw.trim()
+    const m = REVIEW_FAIL_RE.exec(line)
+    if (!m) continue
+    const row = { cycle: Number(m[1]), cls: undefined, ruledBy: undefined, fixSeats: [], run: undefined, reason: '' }
+    for (const tok of line.split(' ').slice(1)) {
+      const eq = tok.indexOf('=')
+      const key = tok.slice(0, eq)
+      const value = tok.slice(eq + 1)
+      if (key === 'class') row.cls = unescapeValue(value)
+      else if (key === 'ruled-by') row.ruledBy = unescapeValue(value)
+      else if (key === 'fix-seats') row.fixSeats = value === 'none' ? [] : value.split(',').filter(Boolean).map(unescapeValue)
+      else if (key === 'run') row.run = unescapeValue(value)
+      else if (key === 'reason') row.reason = unescapeValue(value)
+    }
+    out.push(row)
+  }
+  return out
 }
 
 /**

@@ -27,6 +27,7 @@ import { loadWaveCore } from '../lib/wave-core.mjs'
 import { initState, next, stageResult, resultFromState } from '../run-exec-lib.mjs'
 import {
   STEP_CONTRACT, EXECUTOR_CONTRACT, EXECUTOR_KINDS, DECIDE_KINDS, DECIDE_SCHEMAS, findTokenKey, liveOwedOpen,
+  checkDecide, mergeProvenanceBody, declaredPlannerOf,
 } from '../lib/run-step.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -355,6 +356,12 @@ class Executor {
           notes.push({ key: 'review-checklist', role: 'review', required: true, seat: 'reviewer' })
           notes.push({ key: 'orchestrator-confirmation', role: 'review', required: false, seat: 'orchestrator' })
           seats.push({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' })
+        }
+        if (h.delegationMetadata) notes.push({ key: 'delegation-metadata', role: 'work', required: false, seat: 'orchestrator' })
+        // A type that declares no planner seat (a story without one): its queue note is the orchestrator's.
+        if (h.noPlannerSeat) {
+          seats.splice(seats.findIndex((x) => x.name === 'planner'), 1)
+          notes[0] = { ...notes[0], seat: 'orchestrator' }
         }
         return wrap({ type: item.type, configFingerprint: 'fp1', configSource: 'per-root', notes, seats })
       }
@@ -1011,7 +1018,7 @@ test('probe: CRLF line endings in executor.json and a --result file are accepted
 // =============================================================================================
 
 
-const FAIL_B1 = () => ({ verdict: 'fail', blocking: ['B1'], observations: ['O1'], class: 'mechanical', fixSeat: 'implementer', fixObservations: [] })
+const FAIL_B1 = () => ({ verdict: 'fail', blocking: ['B1'], observations: ['O1'], class: 'mechanical', reason: 'B1 pins its fix', fixSeat: 'implementer', fixObservations: [] })
 const PASS_O2 = () => ({ verdict: 'pass-with-observations', blocking: [], observations: ['O2'], fixObservations: [] })
 const GOOD_LINES = () => ['B1: fixed abc1234', 'O1: accepted: noted', 'O2: accepted: noted']
 
@@ -1390,17 +1397,49 @@ test('AC4: onFail stop reads the ruling: mechanical dispatches implementer-a1 on
   assert.equal(dispatches(reask, 'implementer-a1:aaaaaaaa').length, 1)
 })
 
-test('AC5: a ruling-needed Fail with no planner stage reports a decision and waits [amended, stop]; amended runs the fix seat then a re-review, stop ends the item', () => {
+test('0025: under onFail stop a ruling that changes the class records the ruling words as the reason; one that keeps it keeps the judged reason', () => {
+  const onFailStop = (b) => { b.meta.review = { ...(b.meta.review || {}), onFail: 'stop' } }
+  const run = (text) => runToDone(fixCycleOpts({
+    mutatePlan: onFailStop, delegationMetadata: true,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed', reason: 'B1 changes an oracle' }, PASS_O2()],
+    waitText: (a) => (/\/aaaaaaaa\/ruling-0(\.r\d+)?\.json$/.test(norm(a.saveAs)) ? text : undefined),
+  }))
+  const failLine = (ex) => lastProvenanceBody(ex, 'aaaaaaaa').split(/\r?\n/).find((l) => l.startsWith('review-fail='))
+  const changed = run('mechanical implementer the fix is pinned')
+  assert.match(failLine(changed), / class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 .* reason=the%20fix%20is%20pinned$/)
+  const kept = run('ruling-needed')
+  assert.match(failLine(kept), / class=ruling-needed ruled-by=planner .* reason=B1%20changes%20an%20oracle$/)
+})
+
+test('0025: a resumed item (no planner stage) whose type declares a planner seat: that seat rules the ruling-needed Fail as planner-a<n>, no decision', () => {
+  const resumed = (b) => b.args.items.forEach((it) => { it.stages = it.stages.filter((st) => st.seat !== 'planner') })
+  const ex = runToDone(fixCycleOpts({
+    mutatePlan: resumed, delegationMetadata: true,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed', reason: 'B1 changes an oracle' }, PASS_O2()],
+  }))
+  const planner = dispatches(ex, 'planner-a1:aaaaaaaa')
+  assert.equal(planner.length, 1)
+  assert.equal(planner[0].agent.model, 'opus')
+  assert.equal(planner[0].agent.effort, 'high')
+  assert.ok(ex.all.indexOf(planner[0]) < ex.all.indexOf(dispatches(ex, 'implementer-a1:aaaaaaaa')[0]))
+  assert.equal(waitsOf(ex, /\/aaaaaaaa\/amended-0\.json$/).length, 0, 'no orchestrator ruling is asked')
+  const fail = lastProvenanceBody(ex, 'aaaaaaaa').split(/\r?\n/).find((l) => l.startsWith('review-fail='))
+  assert.match(fail, / class=ruling-needed ruled-by=planner fix-seats=planner-a1,implementer-a1 /)
+})
+
+test('AC5: a ruling-needed Fail on an item whose type declares no planner seat reports a decision and waits [amended, stop]; amended runs the fix seat then a re-review, stop ends the item', () => {
   const noPlanner = (b) => b.args.items.forEach((it) => { it.stages = it.stages.filter((st) => st.seat !== 'planner') })
   const opts = (text) => ({
-    reviewItems: ['aaaaaaaa'], headRepo: true, mutatePlan: noPlanner,
+    reviewItems: ['aaaaaaaa'], headRepo: true, mutatePlan: noPlanner, noPlannerSeat: true,
     reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed' }, PASS_O2()], dispositionLines: GOOD_LINES(),
     waitText: (a) => (/\/aaaaaaaa\/amended-0\.json$/.test(norm(a.saveAs)) ? text : undefined),
   })
   const ex = runToDone(opts('amended'))
   const wait = waitsOf(ex, /\/aaaaaaaa\/amended-0\.json$/)[0]
   assert.deepEqual(wait.accept, ['amended', 'stop'])
-  assert.ok(decisionTexts(ex).some((t) => /needs: write amendment A1 of aaaaaaaa \(no planner stage\), then answer amended/.test(t)))
+  assert.ok(decisionTexts(ex).some((t) => /needs: the orchestrator rules fail A1 of aaaaaaaa \(no planner seat\): write amendment A1, then answer amended/.test(t)))
+  // Record 0025: no planner-a<n> seat is dispatched for a planner the item does not declare.
+  assert.equal(dispatches(ex, 'planner-a1').length, 0)
   const at = (a) => ex.all.indexOf(a)
   const fix = dispatches(ex, 'implementer-a1:aaaaaaaa')
   const re = dispatches(ex, 'reviewer-a1:aaaaaaaa')
@@ -1412,6 +1451,42 @@ test('AC5: a ruling-needed Fail with no planner stage reports a decision and wai
   assert.equal(dispatches(stop, 'implementer-a1').length, 0)
   assert.equal(stop.readState().phase, 'closed')
   assert.match(JSON.stringify(stop.readState().postRun.items.aaaaaaaa), /stopped by ruling/)
+})
+
+// Record 0025: each review Fail's class, reason, ruler and fix seats go in the item's dispatch provenance.
+const provenanceWrites = (ex, short) => ex.calls.filter((a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => o.key === 'delegation-metadata' && String(o.itemId || '').startsWith(short)))
+const lastProvenanceBody = (ex, short) => {
+  const w = provenanceWrites(ex, short)
+  return w.length ? opsOf(w[w.length - 1]).find((o) => o.key === 'delegation-metadata').body : ''
+}
+
+test('0025: a mechanical Fail is recorded in the item delegation-metadata as a review-fail line: class, reason, ruled-by orchestrator, its fix seat', () => {
+  const ex = runToDone(fixCycleOpts({ delegationMetadata: true }))
+  const asks = decidesOf(ex, 'review-outcome')
+  assert.deepEqual(asks[0].inputs.fixSeats, ['implementer'])
+  const body = lastProvenanceBody(ex, 'aaaaaaaa')
+  const lines = body.split(/\r?\n/)
+  assert.match(lines[0], /^adapter=/)
+  const fail = lines.find((l) => l.startsWith('review-fail='))
+  assert.equal(fail, `review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=${ex.bound.args.runId} reason=B1%20pins%20its%20fix`)
+  const write = provenanceWrites(ex, 'aaaaaaaa').pop()
+  assert.equal(opsOf(write)[0].expectedVersion, 1, 'written under the version it read')
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('0025: a ruling-needed Fail on an item with a planner seat is ruled by that seat; its fix seats are the planner and the work seats', () => {
+  const ex = runToDone(fixCycleOpts({ delegationMetadata: true, reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed', reason: 'B1 changes an oracle' }, PASS_O2()] }))
+  const fail = lastProvenanceBody(ex, 'aaaaaaaa').split(/\r?\n/).find((l) => l.startsWith('review-fail='))
+  assert.equal(fail, `review-fail=A1 class=ruling-needed ruled-by=planner fix-seats=planner-a1,implementer-a1 run=${ex.bound.args.runId} reason=B1%20changes%20an%20oracle`)
+})
+
+test('0025: a Fail without a reason is a bad review-outcome judgement, asked again with the reason named', () => {
+  const noReason = { ...FAIL_B1() }
+  delete noReason.reason
+  const ex = runToDone(fixCycleOpts({ reviewOutcomes: [noReason, FAIL_B1(), PASS_O2()] }))
+  const asks = decidesOf(ex, 'review-outcome')
+  assert.ok(JSON.stringify(asks).includes('reason: a fail states the reason for its class'), JSON.stringify(asks))
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 1)
 })
 
 test('AC6: an amendment route reports and waits [routed, stop] before the first reviewer assign; stop ends the hit item; a follow-up route to an existing item waits for nothing', () => {
@@ -1540,6 +1615,24 @@ test('AC12 and AC13: the feature reviewer takes model and effort from the parent
   const none = mergeFlow(runToDone({ mutatePlan: withParent, fault: parentFault({ feature: true }) }))
   assert.equal(none.some((a) => a.kind === 'dispatch' && a.agent.description === `reviewer:${P8}`), false)
   assert.ok(none.some((a) => a.kind === 'report' && new RegExp(`declare model and effort on the review seat of ${P8}`).test(a.text)))
+})
+
+test('0025: a failed feature review is ruled by the orchestrator: a review-fail line on the parent delegation-metadata (token-less, after the existing lines) and a decision report', () => {
+  const reviewerDispatch = { review: { reviewer: { model: 'opus', effort: 'high' } } }
+  const fail = { verdict: 'fail', blocking: ['B1'], observations: [], class: 'ruling-needed', reason: 'B1 crosses two children', fixObservations: [] }
+  const ex = runToDone({
+    mutatePlan: withParent, reviewOutcomes: [fail],
+    fault: parentFault({ feature: true, dispatchBySeat: reviewerDispatch, bodies: { 'delegation-metadata': 'prose line' } }),
+  })
+  const flat = mergeFlow(ex)
+  const writes = flat.filter((a) => hasOp(a, 'notes_write', 'upsert') && opsOf(a).some((o) => o.key === 'delegation-metadata' && String(o.itemId) === PARENT))
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].seatToken, undefined)
+  const op = opsOf(writes[0])[0]
+  assert.equal(op.expectedVersion, 3)
+  assert.equal(op.body, `prose line\nreview-fail=A1 class=ruling-needed ruled-by=orchestrator fix-seats=none run=${ex.bound.args.runId} reason=B1%20crosses%20two%20children`)
+  assert.ok(flat.some((a) => a.kind === 'report' && new RegExp(`feature review of ${P8} failed \\(ruling-needed\\): the orchestrator rules its fix cycle`).test(a.text)))
+  assert.ok(!flat.some((a) => isTool(a, 'advance') && transitionsOf(a).some((t) => t.itemId === PARENT && t.trigger === 'complete')))
 })
 
 test('AC14: run_closed ends in a closed report and done with no second close; forbidden then abandon ends in done with a decision report, the phase unchanged and tokens/ kept', () => {
@@ -1789,7 +1882,7 @@ test('red-proof budget: an orchestrator verify entry whose appliesTo matches a f
 
 const OBS = (seat, ids = ['O1']) => ({ verdict: 'pass-with-observations', blocking: [], observations: ids, ...(seat ? { fixSeat: seat } : {}), fixObservations: ids })
 const PASS_NONE = () => ({ verdict: 'pass', blocking: [], observations: [], fixObservations: [] })
-const FAIL_MECH = (seat = 'implementer') => ({ verdict: 'fail', blocking: ['B1'], observations: [], class: 'mechanical', fixSeat: seat, fixObservations: [] })
+const FAIL_MECH = (seat = 'implementer') => ({ verdict: 'fail', blocking: ['B1'], observations: [], class: 'mechanical', reason: 'B1 pins its fix', fixSeat: seat, fixObservations: [] })
 const obsOpts = (extra = {}) => ({ reviewItems: ['aaaaaaaa'], headRepo: true, dispositionLines: ['O1: fixed abc1234'], ...extra })
 const promptLines = (a, needle) => a.agent.prompt.split(String.fromCharCode(10)).filter((l) => l.includes(needle))
 const assignsOf = (ex, seat) => ex.all.filter((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.op === 'assign' && o.seat === seat && String(o.itemId).startsWith('aaaaaaaa')))
@@ -1817,11 +1910,13 @@ test('OF-S2 (AC2, S11): no fixSeat seats implementer-a1 even when a test-author 
   assert.equal(decidesOf(none, 'observation-fix').length, 0)
 })
 
-test('OF-S3 (AC3): fixSeat test-author on an item without a test-author stage seats nothing and stops the item with the named reason', () => {
+test('OF-S3 (AC3): fixSeat test-author on an item without a test-author stage is a bad judgement (0024: inputs.fixSeats): asked again, then the item stops, seating nothing', () => {
   const ex = runToDone(obsOpts({ reviewOutcomes: [OBS('test-author')] }))
   assert.equal(dispatches(ex, 'test-author-a1').length + dispatches(ex, 'implementer-a1').length, 0)
   assert.equal(decidesOf(ex, 'observation-fix').length, 0)
-  assert.ok(stoppedText(ex).includes('fix seat test-author is not a stage of aaaaaaaa'), stoppedText(ex))
+  const asks = decidesOf(ex, 'review-outcome')
+  assert.deepEqual(asks[0].inputs.fixSeats, ['implementer'])
+  assert.ok(JSON.stringify(asks).includes('fixSeat: test-author is not a fix seat of aaaaaaaa (implementer)'), JSON.stringify(asks))
 })
 
 test('OF-S4 (AC4, AC5): after the fix seat answers, one observation-fix decide carries the findings, a base and the worktree; false seats no reviewer and the dispositions carry the fixed id', () => {
@@ -2227,4 +2322,47 @@ test('S9 (AC5, AC6): post-run.md Step 5 lists the three wait marks, Step 7 says 
   assert.equal(/`report --event closed`[^.]*\bcarries\b[^.]*`friction:`/.test(step7), false, 'Step 7 no longer says the `report --event closed` block carries `friction:`')
   const unowned = readFileSync(join(RUN_WAVE_REFS, 'methods', 'route-unowned.md'), 'utf8')
   assert.ok(unowned.includes('stopped'), 'route-unowned.md names a stopped target')
+})
+
+// ---- 0025 review follow-ups: the review-outcome checks, the provenance merge, the declared planner -------------
+
+test('0025: checkDecide review-outcome: a multi-line reason passes (it is collapsed); fixSeat is checked only on a mechanical Fail or an observation fix', () => {
+  const nl = String.fromCharCode(10)
+  const base = { verdict: 'fail', blocking: ['B1'], observations: ['O1'], fixObservations: [] }
+  const inputs = { short: 'aaaaaaaa', fixSeats: ['implementer'] }
+  assert.deepEqual(checkDecide('review-outcome', inputs, { ...base, class: 'ruling-needed', reason: 'a' + nl + 'b', fixSeat: 'test-author' }), [])
+  assert.deepEqual(checkDecide('review-outcome', inputs, { ...base, class: 'ruling-needed', reason: '  ' }), ['reason: a fail states the reason for its class'])
+  assert.deepEqual(checkDecide('review-outcome', inputs, { ...base, class: 'mechanical', reason: 'r', fixSeat: 'test-author' }), ['fixSeat: test-author is not a fix seat of aaaaaaaa (implementer)'])
+  const pass = { verdict: 'pass-with-observations', blocking: [], observations: ['O1'], fixSeat: 'test-author' }
+  assert.deepEqual(checkDecide('review-outcome', inputs, { ...pass, fixObservations: [] }), [])
+  assert.equal(checkDecide('review-outcome', inputs, { ...pass, fixObservations: ['O1'] }).length, 1)
+})
+
+test('0025: mergeProvenanceBody replaces only a structured first line, keys review-fail lines by cycle and run, keeps malformed and other-run lines', () => {
+  const nl = String.fromCharCode(10)
+  const g1 = 'adapter=claude-workflow run=r-2 seats=implementer:sonnet'
+  const f1 = 'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-2 reason=x'
+  const fresh = [g1, 'extra-seats=implementer-a1:sonnet:unknown', f1].join(nl)
+  const current = [
+    'adapter=claude-workflow run=r-2 seats=implementer:opus',
+    'review-fail=A1 class=ruling-needed ruled-by=orchestrator fix-seats=none run=r-2 reason=old',
+    'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-1 reason=earlier%20run',
+    'review-fail=garbled',
+    'rationale prose',
+  ].join(nl)
+  assert.equal(mergeProvenanceBody(current, fresh), [
+    g1, 'extra-seats=implementer-a1:sonnet:unknown', f1,
+    'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-1 reason=earlier%20run',
+    'review-fail=garbled', 'rationale prose',
+  ].join(nl))
+  // A prose first line is kept, after the fresh lines; an exact repeat of a fresh line is dropped.
+  assert.equal(mergeProvenanceBody(['prose first', f1].join(nl), [g1, f1].join(nl)), [g1, f1, 'prose first'].join(nl))
+  // A hand-written extra-seats line stays when the fresh lines carry none.
+  assert.equal(mergeProvenanceBody([g1, 'extra-seats=reviewer-a1:opus:unknown'].join(nl), g1), [g1, 'extra-seats=reviewer-a1:opus:unknown'].join(nl))
+})
+
+test('0025: declaredPlannerOf names the type\'s first queue seat without after, never the orchestrator; null with none', () => {
+  assert.equal(declaredPlannerOf({ seats: [{ name: 'orchestrator', phase: 'queue' }, { name: 'shaper', phase: 'queue', after: ['lead'] }, { name: 'lead', phase: 'queue' }] }), 'lead')
+  assert.equal(declaredPlannerOf({ seats: [{ name: 'implementer', phase: 'work' }] }), null)
+  assert.equal(declaredPlannerOf({}), null)
 })

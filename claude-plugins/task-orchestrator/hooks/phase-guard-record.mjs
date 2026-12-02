@@ -16,11 +16,13 @@
 //      `ok: true` with a string `newRole`, the role entered. `gate_blocked` is NEVER recorded:
 //      it means a required note is missing, and its `detail.role` is the item's role BEFORE the
 //      transition, not a phase the seat entered.
-//   2. context read: a phase-owner seat (implementer or reviewer, from `agent_type`) reads the
-//      role before its phase and sends `start` only from there, so a seat already in its phase
-//      sends no `start` at all. Its FIRST ok item-mode context read (`items_read` select
-//      "context" with a full-UUID itemId) is recorded when `data.item.role` equals the role the
-//      seat owns (SEAT_ROLE) and the marker holds no items yet. The id is the requested
+//   2. context read: a seat reads the role before its phase and sends `start` only from there, so
+//      a seat already in its phase sends no `start` at all. Its FIRST ok item-mode context read
+//      (`items_read` select "context" with a full-UUID itemId) is recorded when the read names
+//      the caller a seat of the item's current phase and the marker holds no items yet. The seat
+//      comes from served facts (decision 0024, `seatNameFor`): the view's `callerSeat`, else the
+//      declared seat of the view's `seats` (the current phase's seats) whose name equals the
+//      agent type's last segment; never from a list of known seat names. The id is the requested
 //      `tool_input.itemId`, never `data.item.id` (a short id in compact views). Only the first
 //      read counts (marker `contextReadSeen`), so reading a sibling or parent that also sits in
 //      work never adds a false block. The read path never emits anything but `{}`.
@@ -41,11 +43,10 @@ import { emitEmpty as writeEmpty, emitSystemMessage } from './lib/emit.mjs';
 import { sessionMarkerPath, readMarker, writeMarker } from './lib/markers.mjs';
 import { parseToolResult } from './lib/envelope.mjs';
 import { legacyShapeWarningOnce } from './lib/server-compat.mjs';
-import { isHeadlessIteration, phaseOwnerSeat } from './execution-mode.mjs';
+import { isHeadlessIteration } from './execution-mode.mjs';
+import { seatNameFor } from './lib/seat-skills.mjs';
 
 const MAX_ITEMS_PER_AGENT = 50;
-/** The role each phase-owner seat owns; phase-guard.mjs imports it too. */
-export const SEAT_ROLE = { implementer: 'work', reviewer: 'review' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -135,24 +136,41 @@ function emitEmpty() {
 }
 
 /**
- * Records the first item-mode context read of a phase-owner seat (see the header). Writes nothing
- * for a non-phase-owner agent_type, a non-context select, a non-full-UUID itemId, or a response
- * that is not `ok: true`; never emits.
+ * contextSeatOf({callerSeat, agentType, seats, schema}) -> {seat, declared} for one item-mode context view (decision
+ * 0024, served facts only). `seat` is the caller's seat when it is a seat of the item's current phase: the view's
+ * `callerSeat`, else the declared seat of the view's `seats` (the current phase's seats) named by the agent type's last
+ * segment; null otherwise. `declared` is true when the caller is a seat of the item at all: `seat` is set, or the agent
+ * type's last segment names a seat the view's `schema` entries declare (their `seat`) for another phase.
+ */
+export function contextSeatOf({ callerSeat, agentType, seats, schema } = {}) {
+  const seat = seatNameFor({ callerSeat, agentType, seats });
+  if (seat) return { seat, declared: true };
+  const last = typeof agentType === 'string' && agentType ? agentType.split(':').pop() : '';
+  const noteSeats = Array.isArray(schema) ? schema.map((e) => e && e.seat).filter((n) => typeof n === 'string' && n && n !== 'orchestrator') : [];
+  return { seat: null, declared: last !== '' && noteSeats.includes(last) };
+}
+
+/**
+ * Records the first item-mode context read of a seat of the item (see the header). Writes nothing
+ * for a caller that is no seat of the item, a non-context select, a non-full-UUID itemId, or a
+ * response that is not `ok: true`; never emits.
  */
 function recordContextRead(hookInput) {
   const input = hookInput.tool_input;
   if (input.select !== 'context' || !isFullUuid(input.itemId)) return;
-  const seat = phaseOwnerSeat(hookInput.agent_type);
-  if (!seat) return;
   const parsed = parseToolResult(hookInput.tool_response);
   if (!parsed || parsed.legacy || parsed.ok !== true) return;
+  const data = parsed.data && typeof parsed.data === 'object' ? parsed.data : {};
+  const identity = contextSeatOf({ callerSeat: data.callerSeat, agentType: hookInput.agent_type, seats: data.seats, schema: data.schema });
+  if (!identity.declared) return;
 
   const path = phaseGuardMarkerPath(hookInput.session_id, hookInput.agent_id);
   const marker = readPhaseGuardMarker(path);
   if (marker.contextReadSeen) return;
 
-  const role = parsed.data && typeof parsed.data === 'object' ? parsed.data.item?.role : undefined;
-  const record = marker.items.length === 0 && typeof role === 'string' && role === SEAT_ROLE[seat];
+  const role = data.item?.role;
+  // The view's `seats` are the current phase's: a seat named among them owns the role the item is in.
+  const record = marker.items.length === 0 && typeof role === 'string' && identity.seat !== null;
   writePhaseGuardMarker(path, {
     items: record ? [input.itemId] : marker.items,
     blocks: marker.blocks,

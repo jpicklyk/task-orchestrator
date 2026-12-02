@@ -11,8 +11,8 @@ in that skill). Hand off to the project's review step with the run open
 (its reviewers carry the label `reviewer:<short>`). The hand-off returns once the project's review
 step has a verdict for every advanced item; its advance is that project's
 own, not a second one. After the hand-off returns: re-run `dispatch-meta` and `provenance --item <short> --extra-seats reviewer:<model>` (`provenance` reads
-the `reviewer:<short>` transcript from the meta file, and `--extra-seats` needs `--item`; a consolidated reviewer over several
-children is one agent labelled for the first child in plan order, so its `reviewer:<model>` row goes on that child only), and re-upsert the item's
+the `reviewer:<short>` transcript from the meta file, and `--extra-seats` needs `--item`; one reviewer agent the project's step runs over several
+children is labelled for the first child in plan order, so its `reviewer:<model>` row goes on that child only), and re-upsert the item's
 `delegation-metadata` under the run token; write each `orchestrator-confirmation` and advance under the
 run token while the run is open. The costs, stated plainly: the root has an open
 run for the whole length of the review; a new run-wave on this run's own target resumes this run

@@ -7,7 +7,8 @@
 // Scenario ids S1-S10 and the probes match the item's frozen `test-plan` note.
 // Oracles: the item's `task-scope` Build 1-3 and AC1-AC5 (the exact reason and line strings are
 // spec text), never "what the code returns". SA = seat-aware planner + implementer stages, no
-// test-author stage, no implicitOwner. This suite never reads the source text of
+// test-author stage. Decision 0024: no seat-less item is planned, so the seat-less (implicitOwner) scenarios S6 are
+// gone and the probes run on an SA item. This suite never reads the source text of
 // implement-wave.js, run-exec-lib.mjs or wave-core.mjs; it uses only their exported surface plus
 // workflow-harness.mjs. existingTestEdits entries carry file and edit (the Method B envelope validator requires both).
 
@@ -61,16 +62,9 @@ function env(output, extra = {}) {
 
 const ENTERED = { entry: { applied: true, newRole: 'work' } }
 
-// SA item: planner + implementer (entering), no test-author, no implicitOwner.
+// SA item: planner + implementer (entering), no test-author.
 function saItem(overrides = {}) {
   return itemFixture({ short: SHORT, stages: stages.featureTaskLike(), ...overrides })
-}
-
-// Seat-less item: the implementer stage is the implicit owner of every note.
-function seatlessItem() {
-  const st = stages.featureTaskLike()
-  st[1].implicitOwner = true
-  return itemFixture({ short: SHORT, stages: st })
 }
 
 // Item WITH a test-author stage (and the declarations-extractor that precedes it).
@@ -267,33 +261,6 @@ test('#644: no boundary line when existingTestEdits is empty, or on an item with
 })
 
 // ============================================================================================
-// S6 - seat-less (implicitOwner) implementer: no stop; line lists testFiles then edits (AC4)
-// ============================================================================================
-
-for (const [name, load] of CORES) {
-  test(`S6 (${name} core, direct): seat-less item + testFiles [a] -> planner done, not stopped`, () => {
-    const core = load()
-    const item = seatlessItem()
-    const out = core.mapStageResult(plannerStageOf(item), env(plannerOut({ testFiles: ['t/a.test.mjs'] })), 'seat', item)
-    assert.equal(out.status, 'done')
-  })
-}
-
-test('S6 (Method A): seat-less item, testFiles [a] + edits [e] -> done; line == L(a, e)', async () => {
-  const item = seatlessItem()
-  const { r, implPrompt } = await runA(item, plannerOut({ testFiles: ['t/a.test.mjs'], existingTestEdits: [{ file: 't/e.test.mjs', edit: 'adjust assertion' }] }))
-  assert.equal(r.status, 'done')
-  assertOneOwnedLine(implPrompt, L(['t/a.test.mjs', 't/e.test.mjs']), 'A')
-})
-
-test('S6 (Method B): seat-less item, testFiles [a] + edits [e] -> done; line == L(a, e)', () => {
-  const item = seatlessItem()
-  const { res, implPrompt } = runB(item, plannerOut({ testFiles: ['t/a.test.mjs'], existingTestEdits: [{ file: 't/e.test.mjs', edit: 'adjust assertion' }] }))
-  assert.equal(res.status, 'done')
-  assertOneOwnedLine(implPrompt, L(['t/a.test.mjs', 't/e.test.mjs']), 'B')
-})
-
-// ============================================================================================
 // S7 - planner stop precedence: proceed:false wins over the test-owner stop
 // ============================================================================================
 
@@ -362,7 +329,7 @@ test('S9 (Method B): SA item, empty owned set with mainFiles [m] -> done; HANDOF
 
 const PARITY_CASES = [
   ['S4 SA edits-only', saItem, () => plannerOut({ mainFiles: ['src/m.js'], existingTestEdits: [{ file: 't/e.test.mjs', edit: 'adjust assertion' }] }), L(['t/e.test.mjs'])],
-  ['S6 seat-less testFiles+edits', seatlessItem, () => plannerOut({ testFiles: ['t/a.test.mjs'], existingTestEdits: [{ file: 't/e.test.mjs', edit: 'adjust assertion' }] }), L(['t/a.test.mjs', 't/e.test.mjs'])],
+  ['SA testFiles+edits', saItem, () => plannerOut({ testFiles: ['t/a.test.mjs'], existingTestEdits: [{ file: 't/e.test.mjs', edit: 'adjust assertion' }] }), L(['t/a.test.mjs', 't/e.test.mjs'])],
   ['S9 SA empty set', saItem, () => plannerOut({ mainFiles: ['src/m.js'] }), null],
 ]
 
@@ -382,16 +349,16 @@ for (const [label, mkItem, mkOut, expectedLine] of PARITY_CASES) {
 // Probes
 // ============================================================================================
 
-test('PROBE duplicates: seat-less testFiles [a] + edits [{file:a}] -> a listed once (A and B)', async () => {
+test('PROBE duplicates: SA testFiles [a] + edits [{file:a}] -> a listed once (A and B)', async () => {
   const mk = () => plannerOut({ testFiles: ['t/a.test.mjs'], existingTestEdits: [{ file: 't/a.test.mjs', edit: 'adjust assertion' }] })
-  const a = await runA(seatlessItem(), mk())
+  const a = await runA(saItem(), mk())
   assertOneOwnedLine(a.implPrompt, L(['t/a.test.mjs']), 'A')
-  const b = runB(seatlessItem(), mk())
+  const b = runB(saItem(), mk())
   assertOneOwnedLine(b.implPrompt, L(['t/a.test.mjs']), 'B')
 })
 
 test('PROBE duplicates: repeated entries inside testFiles and inside edits collapse to one occurrence each', async () => {
-  const { implPrompt } = await runA(seatlessItem(), plannerOut({
+  const { implPrompt } = await runA(saItem(), plannerOut({
     testFiles: ['t/a.test.mjs', 't/a.test.mjs'],
     existingTestEdits: [{ file: 't/e.test.mjs', edit: 'adjust assertion' }, { file: 't/e.test.mjs', edit: 'adjust assertion' }],
   }))
@@ -399,7 +366,7 @@ test('PROBE duplicates: repeated entries inside testFiles and inside edits colla
 })
 
 test('PROBE case-variant paths are distinct raw strings and kept verbatim (no normalization)', async () => {
-  const { implPrompt } = await runA(seatlessItem(), plannerOut({
+  const { implPrompt } = await runA(saItem(), plannerOut({
     testFiles: ['Tests/A.test.mjs'],
     existingTestEdits: [{ file: 'tests/a.test.mjs', edit: 'adjust assertion' }],
   }))
@@ -407,7 +374,7 @@ test('PROBE case-variant paths are distinct raw strings and kept verbatim (no no
 })
 
 test('PROBE order sensitivity: testFiles come before existingTestEdits regardless of path sort order', async () => {
-  const { implPrompt } = await runA(seatlessItem(), plannerOut({
+  const { implPrompt } = await runA(saItem(), plannerOut({
     testFiles: ['t/z.test.mjs'],
     existingTestEdits: [{ file: 't/a.test.mjs', edit: 'adjust assertion' }],
   }))
@@ -415,7 +382,7 @@ test('PROBE order sensitivity: testFiles come before existingTestEdits regardles
 })
 
 test('PROBE edits entries without a file, and a null entry, are skipped (Method A; the fake agent does no schema validation)', async () => {
-  const { r, implPrompt } = await runA(seatlessItem(), plannerOut({
+  const { r, implPrompt } = await runA(saItem(), plannerOut({
     existingTestEdits: [{}, null, { file: 't/e.test.mjs', edit: 'adjust assertion' }],
   }))
   assert.equal(r.status, 'done', `reason: ${r.reason}`)
@@ -518,11 +485,9 @@ for (const [name, load] of CORES) {
     assert.ok(!text.includes('Test-author stage: present'))
   })
 
-  test(`S10 (${name} core): seat-less item planner prompt carries neither line; implementer prompts never do`, () => {
+  test(`S10 (${name} core): implementer prompts never carry a Test-author stage line`, () => {
     const core = load()
-    const text = stageText(core, seatlessItem(), 'planner')
-    assert.ok(!text.includes('Test-author stage:'))
-    for (const item of [saItem(), seatlessItem(), withTestAuthorItem()]) {
+    for (const item of [saItem(), withTestAuthorItem()]) {
       assert.ok(!stageText(core, item, 'implementer').includes('Test-author stage:'))
     }
   })
@@ -543,9 +508,9 @@ for (const [name, load] of CORES) {
     }
   })
 
-  test(`S10 (${name} core): needsTestAuthor:true is ignored on seat-less and test-author items; false is inert`, () => {
+  test(`S10 (${name} core): needsTestAuthor:true is ignored on test-author items; false is inert`, () => {
     const core = load()
-    for (const item of [seatlessItem(), withTestAuthorItem()]) {
+    for (const item of [withTestAuthorItem()]) {
       const r = core.mapStageResult(plannerStageOf(item), env(plannerOut({ needsTestAuthor: true, mainFiles: ['src/m.js'] })), 'seat', item)
       assert.equal(r.status, 'done')
     }

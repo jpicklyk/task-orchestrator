@@ -1,7 +1,8 @@
 import './hermetic-claude-config.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -256,3 +257,129 @@ test('hooks-config registers a PostToolUse advance group running dispatch-hint',
   const n = (JSON.stringify(cfg).match(/dispatch-hint\.mjs/g) || []).length;
   assert.equal(n, 1);
 });
+
+// ---- 0024: the hint names the phase owner's seat dispatch from the item's served schema ---------------------
+
+function startSchemaStub(schemas) {
+  return new Promise((resolveListen) => {
+    const requests = [];
+    const server = createServer((req, res) => {
+      let raw = '';
+      req.on('data', (d) => { raw += d; });
+      req.on('end', () => {
+        let body = {};
+        try { body = JSON.parse(raw); } catch { body = {}; }
+        requests.push({ url: req.url, body });
+        const data = req.method === 'POST' && req.url === '/api/v1/ops/items_read' && body.select === 'schema' ? schemas[body.itemId] : undefined;
+        if (data === undefined) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: { code: 'not_found', kind: 'permanent', message: 'no item' } }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, data, meta: { reqId: 'r2' } }));
+      });
+    });
+    server.requests = requests;
+    server.listen(0, '127.0.0.1', () => resolveListen(server));
+  });
+}
+
+// The stub answers on this process's event loop, so the hook runs through an async spawn.
+function runAsync(config, stdin, apiUrl) {
+  const dir = tmp('to-dispatch-hint-');
+  writeConfig(dir, config);
+  const toHome = tmp('to-dispatch-hint-home-');
+  const tmpDir = tmp('to-dispatch-hint-tmp-');
+  return new Promise((resolveRun, rejectRun) => {
+    const child = spawn(process.execPath, [HOOK], {
+      env: {
+        ...process.env, AGENT_CONFIG_DIR: dir, HOME: dir, USERPROFILE: dir, CLAUDE_CONFIG_DIR: '', TASK_ORCHESTRATOR_HOME: toHome,
+        TASK_ORCHESTRATOR_MODE: '', TEMP: tmpDir, TMP: tmpDir, TMPDIR: tmpDir, TASK_ORCHESTRATOR_API_URL: apiUrl,
+      },
+      cwd: dir,
+    });
+    let stdout = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.on('error', rejectRun);
+    child.on('close', (status) => {
+      assert.equal(status, 0);
+      resolveRun(JSON.parse(stdout));
+    });
+    child.stdin.end(JSON.stringify(stdin));
+  });
+}
+
+// A story-like type after the delegated trait lost its dispatch block: the agents are on the seats only.
+const STORY = {
+  seats: [
+    { name: 'implementer', phase: 'work', enters: true, agent: 'task-orchestrator:implementer', model: 'sonnet', effort: 'medium' },
+    { name: 'test-author', phase: 'work', model: 'sonnet', effort: 'medium' },
+    { name: 'reviewer', phase: 'review', agent: 'task-orchestrator:reviewer', model: 'opus', effort: 'high' },
+  ],
+  dispatch: {},
+};
+
+test('0024: work and review lines name the seat that owns the phase with its own agent, model and effort, one schema read per item', async () => {
+  const server = await startSchemaStub({ [A]: STORY, [B]: STORY });
+  try {
+    const out = await runAsync(BASE, call([ok(A, 'work', {}), ok(B, 'review')]), `http://127.0.0.1:${server.address().port}`);
+    assert.equal(ctx(out), [
+      `↳ ${A} now in work; seat implementer dispatch: agent=task-orchestrator:implementer model=sonnet effort=medium - pass model and effort explicitly`,
+      `↳ ${B} now in review; seat reviewer dispatch: agent=task-orchestrator:reviewer model=opus effort=high - pass model and effort explicitly`,
+    ].join('\n'));
+    assert.ok(!ctx(out).includes('agent=none'));
+    assert.equal(server.requests.length, 2);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('0024: the seat entry, then the trait phase dispatch, then the per-seat override, field by field; an unset field reads unset', async () => {
+  const schema = {
+    seats: [{ name: 'builder', phase: 'work', enters: true, agent: 'x:builder', model: 'sonnet' }],
+    dispatch: { work: { model: 'haiku', effort: 'low' } },
+    dispatchBySeat: { work: { builder: { model: 'opus' } } },
+  };
+  const noEffort = { seats: [{ name: 'checker', phase: 'review', model: 'opus' }] };
+  const server = await startSchemaStub({ [A]: schema, [B]: noEffort });
+  try {
+    const out = await runAsync(BASE, call([ok(A, 'work'), ok(B, 'review')]), `http://127.0.0.1:${server.address().port}`);
+    assert.equal(ctx(out), [
+      `↳ ${A} now in work; seat builder dispatch: agent=x:builder model=opus effort=low - pass model and effort explicitly`,
+      `↳ ${B} now in review; seat checker dispatch: agent=none model=opus effort=unset - pass model and effort explicitly`,
+    ].join('\n'));
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('0024: a failed schema read or a schema with no seat for the phase falls back to the trait-level profile line', async () => {
+  const server = await startSchemaStub({ [B]: { seats: [{ name: 'planner', phase: 'queue', model: 'opus', effort: 'high' }] } });
+  try {
+    const out = await runAsync(BASE, call([ok(A, 'work', { agent: 'a:impl', model: 'sonnet' }), ok(B, 'review')]), `http://127.0.0.1:${server.address().port}`);
+    assert.equal(ctx(out), [
+      `↳ ${A} now in work; dispatch profile: agent=a:impl model=sonnet effort=class default - pass model and effort explicitly`,
+      `↳ ${B} now in review; dispatch profile: agent=none model=class default effort=class default - pass model and effort explicitly`,
+    ].join('\n'));
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('0024: the trait phase dispatch reaches a work owner only when it enters the phase, and every review seat', async () => {
+  const schema = (enters) => ({
+    seats: [{ name: 'w', phase: 'work', ...(enters ? { enters: true } : {}), model: 'sonnet', effort: 'low' }, { name: 'r', phase: 'review', model: 'opus', effort: 'high' }],
+    dispatch: { work: { model: 'haiku' }, review: { agent: 'x:reviewer' } },
+  })
+  const server = await startSchemaStub({ [A]: schema(false), [B]: schema(true) })
+  try {
+    const out = await runAsync(BASE, call([ok(A, 'work'), ok(B, 'work'), ok(A, 'review')]), `http://127.0.0.1:${server.address().port}`)
+    const lines = ctx(out).split(String.fromCharCode(10))
+    assert.match(lines[0], /seat w dispatch: agent=none model=sonnet effort=low/)
+    assert.match(lines[1], /seat w dispatch: agent=none model=haiku effort=low/)
+    assert.match(lines[2], /seat r dispatch: agent=x:reviewer model=opus effort=high/)
+  } finally {
+    await new Promise((r) => server.close(r))
+  }
+})

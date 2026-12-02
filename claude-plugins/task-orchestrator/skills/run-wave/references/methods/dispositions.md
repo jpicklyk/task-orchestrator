@@ -7,7 +7,7 @@
 **Dispositions at child close.** When a child's review returns Pass or Pass with observations,
 its `orchestrator-confirmation` holds one line per non-blocking finding id (`O#` from a
 review-checklist, `N#` from a docs-accuracy or similar review) as `fixed <sha>`,
-`follow-up <item-id>` (the item created first) or `accepted: <reason>`, ending `N of N disposed`. Nothing is left for the parent review to carry.
+`follow-up <item-id>` (the item created first) or `accepted: <reason>`, ending `N of N disposed`. Nothing is left for the feature review to carry.
 
 ## Dispose every finding
 

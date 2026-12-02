@@ -57,8 +57,8 @@ that checks whether a change is present in the codebase.
 | Criteria | Tier | Pipeline |
 |----------|------|----------|
 | 1-2 files, known fix, no migration/new API | **Direct** | Orchestrator edits, tests, reviews inline |
-| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | Single subagent, separate review agent |
-| 11+ files, multiple independent work streams, dependency edges | **Parallel** | Worktree agents, full pipeline |
+| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | One implementer subagent builds, tests and self-reviews; a separate reviewer only when the schema has a review phase |
+| 11+ files, multiple independent work streams, dependency edges | **Parallel** | Worktree agents as a wave, each self-reviewed; one feature review of the parent |
 
 **Force-UP signals** (bump tier regardless of file count):
 - Database migration -> min Delegated

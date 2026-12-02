@@ -122,6 +122,19 @@ function runHook(payload, tempDir, apiUrl) {
   });
 }
 
+// The served seat facts of a typical seat-aware type (decision 0024): the context view's `seats` are the current
+// phase's declared seats, and its `schema` entries carry each note's declared `seat`.
+const SEATS_BY_ROLE = {
+  queue: [{ name: 'planner', phase: 'queue' }],
+  work: [{ name: 'implementer', phase: 'work', enters: true }],
+  review: [{ name: 'reviewer', phase: 'review' }],
+};
+const SEAT_SCHEMA = [
+  { key: 'task-scope', role: 'queue', required: true, seat: 'planner' },
+  { key: 'implementation-notes', role: 'work', required: true, seat: 'implementer' },
+  { key: 'review-checklist', role: 'review', required: true, seat: 'reviewer' },
+];
+
 /** Builds an items_read context stub reply. `violations`, when passed, is the raw array (each entry
  * {key, seat?, constraint, conflictingSeat?, waived?} per task-scope-addendum's frozen JSON
  * shape); omitting it entirely (undefined) means the response has NO `violations` key at all --
@@ -137,6 +150,8 @@ const gateOk = (over = {}) => ({
         missing: over.missing ?? [],
         ...(over.violations !== undefined ? { violations: over.violations } : {}),
       },
+      seats: over.seats ?? SEATS_BY_ROLE[over.role ?? 'work'] ?? [],
+      schema: over.schema ?? SEAT_SCHEMA,
     },
     meta: { reqId: 'req00001' },
   },

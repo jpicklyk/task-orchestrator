@@ -580,7 +580,7 @@ A `{resume}` return sends the model to the Resume matrix of `SKILL.md` with the 
 
 ## R2: Steps 4, 5 and 5a: worktrees, open, parent check, pointer, pre-entered start, Method A assign
 
-Copies `plan-draft.json` (only when `plan.json` is absent) and the snapshot from `PRE_DIR` (the `preDir` R1 returned) into `<scratchpad>/run-wave/<runId>/`, creates the `meta.worktreesToCreate` worktrees with `git -C <args.repoRoot>` (a path that is already a worktree is reused; a branch that exists is added without `-b`), sends `run-ops --phase open`, binds the server run id and writes the run token. It then runs the Step 5 parent check and writes the pointer line (target: `meta.scopeId`, else the single item; the key is `run-pointers` when the target's schema declares it, else `session-tracking`, skipped on a seat-less item whose stage owns that note; written under the run token when the target is a run member, token-less otherwise). Under `entryMode: pre-entered` it starts every queue-role item and stops (`{stopped: 'pre-entered', notEntered}`) before any assign when one did not enter. Method A then assigns every schema seat whose token file is absent in one atomic call; Method B skips the assign (R5 assigns per batch). The last step records phase `planned` (both methods; R4 and R5 record `launched`). A rerun on a bound plan whose `tokens/coordinator.token` exists skips open and bind and rewrites the pointer's `parent=` field in place. Returns counts, `parent`, `parentMissing` and the worktree counts only.
+Copies `plan-draft.json` (only when `plan.json` is absent) and the snapshot from `PRE_DIR` (the `preDir` R1 returned) into `<scratchpad>/run-wave/<runId>/`, creates the `meta.worktreesToCreate` worktrees with `git -C <args.repoRoot>` (a path that is already a worktree is reused; a branch that exists is added without `-b`), sends `run-ops --phase open`, binds the server run id and writes the run token. It then runs the Step 5 parent check and writes the pointer line (target: `meta.scopeId`, else the single item; the key is `run-pointers` when the target's schema declares it, else `session-tracking`; written under the run token when the target is a run member, token-less otherwise). Under `entryMode: pre-entered` it starts every queue-role item and stops (`{stopped: 'pre-entered', notEntered}`) before any assign when one did not enter. Method A then assigns every schema seat whose token file is absent in one atomic call; Method B skips the assign (R5 assigns per batch). The last step records phase `planned` (both methods; R4 and R5 record `launched`). A rerun on a bound plan whose `tokens/coordinator.token` exists skips open and bind and rewrites the pointer's `parent=` field in place. Returns counts, `parent`, `parentMissing` and the worktree counts only.
 
 ```js
 async function r2() {
@@ -664,9 +664,7 @@ async function r2() {
     const declared = sch.data.notes || [];
     const row = declared.find((n) => n.key === 'run-pointers') || declared.find((n) => n.key === 'session-tracking');
     const item = member(target);
-    // SKILL Step 5: the skip applies to the session-tracking fallback only, and only on a seat-less schema (a stage with implicitOwner) whose stage owns that note
-    const seatless = Boolean(row && row.key === 'session-tracking' && item && (item.stages || []).some((s) => s.implicitOwner === true) && (item.stages || []).some((s) => (s.notes || []).includes('session-tracking')));
-    if (row && !seatless) {
+    if (row) {
       const g = await call('notes_read', { select: 'get', itemId: target, key: row.key });
       if (g.refused) return g.refused;
       if (!g.ok && g.code !== 'not_found') return await stop(g);
@@ -1170,7 +1168,7 @@ async function r9() {
 await r9()
 ```
 
-The review-wave launch, the fix cycle after a Fail, the wave parent review and the Step 6 human checkpoints stay prose (a Code Mode orchestrator has no `Workflow` tool). Run Step 0b's sweep again before closing: R11 does it.
+The review-wave launch, the fix cycle after a Fail, the feature review and the Step 6 human checkpoints stay prose (a Code Mode orchestrator has no `Workflow` tool). Run Step 0b's sweep again before closing: R11 does it.
 
 ## R10: orchestrator report
 
@@ -1428,7 +1426,7 @@ Every step of `SKILL.md`, `method-b.md` and `post-run.md` has a recipe or is pro
 | post-run Step 5 handoff | R12 |
 | post-run Step 5 review-wave launch | R12 |
 | post-run Step 5 fix cycle | R12 |
-| post-run Step 5 wave parent review | R12 |
+| post-run Step 5 feature review | R12 |
 | post-run Step 6 human checkpoints | R12 |
 | post-run Step 7 close | R12 |
 | post-run Step 7 run report | prose |

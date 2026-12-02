@@ -61,13 +61,14 @@ import {
   dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt,
   reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem, redProofHasWork,
 } from '../run-exec-lib.mjs'
-import { selectPostRunSteps, resolveDispatch } from '../run-planner-lib.mjs'
+import { selectPostRunSteps, resolveDispatch, deriveStages } from '../run-planner-lib.mjs'
 import {
   StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, waitWord, readJsonFile, reportText, PENDING, BAD, makeCtx, TokenLost, checkResults,
   TERMINAL_KINDS, runTokenCall, updatePhaseOps,
 } from './run-step-ctx.mjs'
 import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
+import { REVIEW_FAIL_CLASSES, REVIEW_FAIL_RE, STRUCTURED_RE, formatReviewFail } from '../provenance-lib.mjs'
 
 export { findTokenKey, waitWord, REQUEST_CONTRACT, validateRequest }
 
@@ -92,6 +93,20 @@ function hasReviewPhase(schemaAns) {
 
 function schemaNote(schemaAns, key) {
   return (dataOf(schemaAns).notes || []).find((n) => n && n.key === key) || null
+}
+
+/**
+ * The seats a fix cycle reseats, from the plan's stages and never from seat names (decision 0024): `planner` is the
+ * seat of the item's planner-v1 stage (its first queue seat, which owns the amendment) or null when it has none;
+ * `work` the writing work seats in stage order, the run-inserted extractor left out; `entry` the seat entering work
+ * (the implementer-v1 stage), else the first work seat.
+ */
+export function fixSeatsOf(item) {
+  const stages = (item && item.stages) || []
+  const planner = stages.find((x) => x.output === 'planner-v1')
+  const work = stages.filter((x) => x.phase === 'work' && x.inserted !== true && x.writes !== false).map((x) => x.seat)
+  const entering = stages.find((x) => x.output === 'implementer-v1' && work.includes(x.seat))
+  return { planner: planner ? planner.seat : null, work, entry: entering ? entering.seat : (work[0] || null) }
 }
 
 /** The open entries of a **Live-owed**: line, or of a State matrix's live-owed cells when no line exists. */
@@ -173,7 +188,7 @@ export const DECIDE_SCHEMAS = {
   'review-outcome': {
     type: 'object', required: ['verdict', 'blocking', 'observations', 'fixObservations'],
     properties: { verdict: { type: 'string', enum: ['pass', 'pass-with-observations', 'fail'] }, blocking: STRS, observations: STRS,
-      class: { type: 'string', enum: ['mechanical', 'ruling-needed'] }, fixSeat: { type: 'string', enum: ['implementer', 'test-author'] }, fixObservations: STRS },
+      class: { type: 'string', enum: REVIEW_FAIL_CLASSES }, reason: STR, fixSeat: STR, fixObservations: STRS },
   },
   dispositions: {
     type: 'object', required: ['lines', 'count'], properties: { lines: STRS, count: STR },
@@ -219,7 +234,18 @@ export function checkDecide(kind, inputs, output) {
     for (const r of output.routes) if (!/^(amendment:[0-9a-f]{8}|follow-up:\S+)$/.test(r.owner)) problems.push(`routes: owner ${r.owner}`)
   } else if (kind === 'review-outcome') {
     if (output.verdict === 'fail' && !output.class) problems.push('class: required on fail')
+    // The reason is recorded on one line (its whitespace collapsed), so only an empty one is refused.
+    if (output.verdict === 'fail' && !(typeof output.reason === 'string' && output.reason.trim())) {
+      problems.push('reason: a fail states the reason for its class')
+    }
     if (output.verdict === 'fail' && output.blocking.length === 0) problems.push('blocking: a fail names its blocking findings')
+    // The fix seat is one of the item's declared work seats the run can reseat (inputs.fixSeats), never a fixed name.
+    // It is used only by a mechanical Fail and an observation fix, so only those check it.
+    const seats = inputs && Array.isArray(inputs.fixSeats) ? inputs.fixSeats : null
+    const seated = (output.verdict === 'fail' && output.class === 'mechanical') || output.fixObservations.length > 0
+    if (seats && seated && output.fixSeat !== undefined && !seats.includes(output.fixSeat)) {
+      problems.push(`fixSeat: ${output.fixSeat} is not a fix seat of ${inputs.short} (${seats.join(', ') || 'none'})`)
+    }
     for (const id of output.fixObservations) if (!output.observations.includes(id)) problems.push(`fixObservations: ${id} is not an observation`)
   } else if (kind === 'dispositions') {
     const ids = []
@@ -500,9 +526,10 @@ function parentTarget(ctx) {
 /**
  * parentMerge(ctx, key, edit) -> true when settled, false while a call is pending. Reads the parent's schema
  * (token-less), skips a parent whose schema does not declare `key`, reads the note, and writes edit(body) whole
- * under the version it read. Any error is a gap named in the closed report's needs.
+ * under the version it read. Any error is a gap named in the closed report's needs. `tag` keeps a second merge of the
+ * same key apart from the first: its read and write are saved under their own names.
  */
-function parentMerge(ctx, key, edit) {
+function parentMerge(ctx, key, edit, tag = '') {
   const t = parentTarget(ctx)
   if (!t) return true
   const gap = (code) => {
@@ -516,7 +543,7 @@ function parentMerge(ctx, key, edit) {
   if (se) return gap(se.code || 'failed')
   const decl = schemaNote(schema, key)
   if (!decl) return true
-  const cur = ctx.call(`parent-${t.p}/${key}-read`, { tool: 'notes_read', args: { select: 'get', itemId: t.id, key } })
+  const cur = ctx.call(`parent-${t.p}/${key}${tag}-read`, { tool: 'notes_read', args: { select: 'get', itemId: t.id, key } })
   if (cur === PENDING) return false
   const ce = callError(cur)
   if (ce && ce.code !== 'not_found') return gap(ce.code || 'failed')
@@ -526,7 +553,7 @@ function parentMerge(ctx, key, edit) {
   const version = ce ? 0 : dataOf(cur).version
   const op = { op: 'upsert', itemId: t.id, key, role: decl.role || 'work', body: next }
   if (Number.isInteger(version)) op.expectedVersion = version
-  const w = ctx.call(`parent-${t.p}/${key}-write`, { tool: 'notes_write', ops: [op] })
+  const w = ctx.call(`parent-${t.p}/${key}${tag}-write`, { tool: 'notes_write', ops: [op] })
   if (w === PENDING) return false
   const we = firstError(w)
   return we ? gap(we.code || 'failed') : true
@@ -698,7 +725,7 @@ function stage4(ctx) {
 
 /**
  * The amendment routes step applies itself, in plan order: {<T>: {n, keys}}. T must be a plan item in review
- * with a planner-v1 planner stage and an implementer stage; n is the next amendment index of T (1 + the
+ * with a planner-v1 stage and a work seat (fixSeatsOf); n is the next amendment index of T (1 + the
  * highest cycle of its reseat ledger); keys are one carry-in-route-<hit> per hit item whose file routes to T.
  */
 function planRouteApply(ctx, routes, hits) {
@@ -706,8 +733,8 @@ function planRouteApply(ctx, routes, hits) {
   for (const item of ctx.plan.items) {
     const mine = routes.filter((r) => r.owner === `amendment:${item.short}`)
     if (mine.length === 0 || ctx.item(item.short).status !== 'reviewing') continue
-    const planner = item.stages.find((x) => x.seat === 'planner')
-    if (!planner || planner.output !== 'planner-v1' || !item.stages.some((x) => x.seat === 'implementer')) continue
+    const seats = fixSeatsOf(item)
+    if (!seats.planner || !seats.entry) continue
     const keys = []
     for (const h of hits) {
       if (!mine.some((r) => r.file === h.file)) continue
@@ -751,14 +778,15 @@ function applyAmendmentRoutes(ctx, routes, hits) {
     }
     const it = ctx.item(item.short)
     if (it.amendBase === undefined) it.amendBase = ra.n
-    if (!fixSeat(ctx, item, 'planner', ra.n, 'carry-in', undefined, ra.keys)) {
+    const seats = fixSeatsOf(item)
+    if (!fixSeat(ctx, item, seats.planner, ra.n, 'carry-in', undefined, ra.keys)) {
       if (it.status === 'stopped') {
         ra.stopped = true
         continue
       }
       return false
     }
-    if (!fixSeat(ctx, item, 'implementer', ra.n, 'carry-in', undefined, undefined)) {
+    if (!fixSeat(ctx, item, seats.entry, ra.n, 'carry-in', undefined, undefined)) {
       if (it.status === 'stopped') {
         ra.stopped = true
         continue
@@ -926,11 +954,46 @@ function writeConfirmation(ctx, name, itemId, role, disp, tokened) {
   return ctx.call(name, wrap({ tool: 'notes_write', ops: [op] }))
 }
 
+/**
+ * The planner seat the item's type declares (its served schema): the first queue seat with no `after`, else the first
+ * queue seat, the orchestrator excluded; null when the type declares none. It rules a ruling-needed Fail (record 0025)
+ * even when the plan has no planner stage, as on an item resumed in work.
+ */
+export function declaredPlannerOf(schemaData) {
+  const seats = ((schemaData && schemaData.seats) || [])
+    .filter((x) => x && typeof x.name === 'string' && x.name && x.name !== 'orchestrator' && x.phase === 'queue')
+  const first = seats.find((x) => !(Array.isArray(x.after) && x.after.length > 0)) || seats[0]
+  return first ? first.name : null
+}
+
+/**
+ * The stage a fix seat of `base` reseats: the plan's stage of that seat, else (a declared seat the plan did not stage,
+ * such as the planner of an item resumed in work) the stage the run planner derives for it from the item's served schema.
+ */
+function fixStageOf(ctx, item, base) {
+  const own = item.stages.find((x) => x.seat === base)
+  if (own) return own
+  const schema = dataOf(ctx.answer(`${item.short}/schema`))
+  if (!(schema.seats || []).some((x) => x && x.name === base)) return null
+  const snapshot = ctx.read(`${ctx.runDir}/snapshot.json`)
+  const derived = deriveStages({ id: item.id, short: item.short, role: 'queue' }, schema, {
+    features: (ctx.plan.capabilities && ctx.plan.capabilities.features) || [],
+    rulesServed: (snapshot && Array.isArray(snapshot.rulesServed)) ? snapshot.rulesServed : [],
+    noteOwners: [],
+  })
+  return (derived.stages || []).find((x) => x.seat === base && !x.inserted) || null
+}
+
 /** One fix-cycle seat: re-assign the base seat, render with reseat, dispatch fresh. -> true when its answer is saved. */
 function fixSeat(ctx, item, base, cycle, cause, findings, carryIns) {
   const s = item.short
+  if (!base) {
+    ctx.stop(s, `no work seat of ${s} to fix it: declare one`)
+    return false
+  }
   const seat = `${base}-a${cycle}`
-  if (!item.stages.some((x) => x.seat === base)) {
+  const stage = fixStageOf(ctx, item, base)
+  if (!stage) {
     ctx.stop(s, `fix seat ${base} is not a stage of ${s}`)
     return false
   }
@@ -942,6 +1005,7 @@ function fixSeat(ctx, item, base, cycle, cause, findings, carryIns) {
   const el = elementsOf(a)[0] || {}
   const out = reseat(ctx.core, ctx.doc, ctx.result, s, seat, {
     cause, findings, carryIns, pre: headOf(ctx, item), assignment: typeof el.assignmentId === 'string' ? el.assignmentId : undefined,
+    baseStage: stage,
   })
   if (!out.ok) {
     ctx.stop(s, out.error)
@@ -949,7 +1013,6 @@ function fixSeat(ctx, item, base, cycle, cause, findings, carryIns) {
   }
   ctx.result = out.result
   ctx.resultDirty = true
-  const stage = item.stages.find((x) => x.seat === base)
   ctx.dispatch(name, {
     subagent_type: (stage.dispatch && stage.dispatch.agent) || 'general-purpose',
     model: stage.dispatch.model, effort: out.effort, description: `${seat}:${s}`, prompt: out.prompt,
@@ -957,11 +1020,98 @@ function fixSeat(ctx, item, base, cycle, cause, findings, carryIns) {
   return false
 }
 
+/**
+ * Keeps a review Fail on the result item (`reviewFails`, one record per cycle, replaced on a replay), so provenance
+ * renders its review-fail line with the fix seats the reseat ledger holds for that cycle.
+ */
+function recordReviewFail(ctx, item, rec) {
+  const resItem = (ctx.result.items || []).find((r) => r.id === item.id)
+  if (!resItem) return
+  const reason = String(rec.reason || '').replace(/\s+/g, ' ').trim()
+  const row = { cycle: rec.cycle, cls: rec.cls, reason, ruledBy: rec.ruledBy }
+  const list = Array.isArray(resItem.reviewFails) ? resItem.reviewFails.filter((f) => f && f.cycle !== rec.cycle) : []
+  resItem.reviewFails = [...list, row].sort((a, b) => a.cycle - b.cycle)
+  ctx.resultDirty = true
+}
+
+/**
+ * A provenance body with `fresh` (the item's provenance lines: grammar line, extra-seats, review-fail lines) in place
+ * of the current body's grammar lines; any other line of the current body (prose) is kept after them.
+ */
+export function mergeProvenanceBody(current, fresh) {
+  const freshLines = String(fresh).replace(/\r\n/g, '\n').split('\n')
+  const lines = String(current || '').replace(/\r\n/g, '\n').split('\n')
+  // Only a structured grammar line is replaced; a prose first line is kept.
+  if (lines.length > 0 && STRUCTURED_RE.test(lines[0])) lines.shift()
+  const freshHasExtra = freshLines.some((l) => l.startsWith('extra-seats='))
+  // A review-fail line is keyed by its cycle and run: the fresh line of the same key replaces it, and a line of another
+  // run is kept. A malformed review-fail line is kept unless it repeats a fresh line exactly.
+  const failKey = (l) => {
+    const m = REVIEW_FAIL_RE.exec(l)
+    if (!m) return null
+    const run = / run=(\S*)/.exec(l)
+    return `A${m[1]} ${run ? run[1] : ''}`
+  }
+  const freshKeys = new Set(freshLines.map((l) => failKey(l.trim())).filter(Boolean))
+  const kept = lines.filter((l) => {
+    const t = l.trim()
+    if (t === '' || freshLines.includes(t)) return false
+    if (t.startsWith('extra-seats=')) return !freshHasExtra
+    const key = failKey(t)
+    return !(key && freshKeys.has(key))
+  })
+  return [...freshLines, ...kept].join('\n')
+}
+
+/**
+ * After an item with a recorded Fail settles, its delegation-metadata is rewritten under the run token with the item's
+ * provenance (the fix seats as extra-seats rows, then the review-fail lines), keeping any prose; a failed write is a
+ * gap. -> true when settled, false while a call is pending.
+ */
+function writeFailProvenance(ctx, item) {
+  const s = item.short
+  const schema = ctx.answer(`${s}/schema`)
+  const dm = schemaNote(schema, 'delegation-metadata')
+  if (!dm || stageOwns(item, 'delegation-metadata')) return true
+  const failBodies = ctx.pr.failProvenance || (ctx.pr.failProvenance = {})
+  if (typeof failBodies[s] !== 'string') {
+    const runView = ctx.pr.run && (ctx.pr.run.run || ctx.pr.run)
+    const openedAt = runView && typeof runView.openedAt === 'string' ? Date.parse(runView.openedAt) : NaN
+    const meta = collectDispatchMeta({
+      io: ctx.io,
+      roots: [`${ctx.io.homeDir()}/.claude/projects`],
+      labels: dispatchMetaLabels(ctx.doc),
+      since: Number.isNaN(openedAt) ? undefined : openedAt,
+    })
+    const method = ctx.state.method === 'B' || (ctx.doc.meta && ctx.doc.meta.method === 'B') ? 'B' : 'A'
+    const out = provenance({ core: ctx.core, doc: ctx.doc, result: ctx.result, method, turns: ctx.state.turns, meta, item: s, warnings: [] })
+    failBodies[s] = out[item.id]
+  }
+  const cur = ctx.call(`${s}/fail-provenance-read`, runTokenCall(ctx, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: 'delegation-metadata' } }))
+  if (cur === PENDING) return false
+  const gap = (code) => {
+    const text = `${s} delegation-metadata review-fail lines not written (${code})`
+    if (!ctx.gaps.includes(text)) (ctx.pr.gaps = ctx.pr.gaps || []).push(text)
+    return true
+  }
+  const ce = callError(cur)
+  if (ce && ce.code !== 'not_found') return gap(ce.code || 'failed')
+  const body = mergeProvenanceBody(ce ? '' : dataOf(cur).body, failBodies[s])
+  const op = { op: 'upsert', itemId: item.id, key: 'delegation-metadata', role: dm.role || 'work', body }
+  const version = ce ? 0 : dataOf(cur).version
+  if (Number.isInteger(version)) op.expectedVersion = version
+  const w = upsertOrphanAware(ctx, `${s}/fail-provenance-write`, op)
+  if (w === PENDING) return false
+  const we = w === BAD ? { code: 'run_paused' } : firstError(w)
+  return we ? gap(we.code || 'failed') : true
+}
+
 /** Step 5, per item in review: reviewer, verdict, fix cycles on the same run, dispositions. -> true when settled. */
 function reviewItem(ctx, item, reviewWave) {
   const s = item.short
   const it = ctx.item(s)
   const lane = laneOf(item)
+  const seats = fixSeatsOf(item)
   // A carry-in amendment applied by step took A1..A<amendBase>: the review cycles number after it.
   const off = it.amendBase || 0
   const onFail = (ctx.doc.meta && ctx.doc.meta.review && ctx.doc.meta.review.onFail) || 'fix-cycle'
@@ -1001,7 +1151,9 @@ function reviewItem(ctx, item, reviewWave) {
         return true
       }
     }
-    const outcome = ctx.decide(`${s}/outcome-${k}`, 'review-outcome', { short: s, cycle: k, review: ctx.file(k === 0 && reviewWave ? 'review-wave' : `${s}/review-${k}`) })
+    const outcome = ctx.decide(`${s}/outcome-${k}`, 'review-outcome', {
+      short: s, cycle: k, review: ctx.file(k === 0 && reviewWave ? 'review-wave' : `${s}/review-${k}`), fixSeats: seats.work,
+    })
     if (outcome === PENDING) return false
     if (outcome === BAD) {
       ctx.stop(s, 'review-outcome judgement invalid twice')
@@ -1011,7 +1163,7 @@ function reviewItem(ctx, item, reviewWave) {
     addIds(blocking, outcome.blocking)
     if (outcome.verdict !== 'fail') {
       if (outcome.fixObservations.length > 0) {
-        const done = fixSeat(ctx, item, outcome.fixSeat || 'implementer', off + k + 1, 'review', outcome.fixObservations)
+        const done = fixSeat(ctx, item, outcome.fixSeat || seats.entry, off + k + 1, 'review', outcome.fixObservations)
         if (!done) return it.status === 'stopped'
         addIds(fixed, outcome.fixObservations)
         const base = (it.reviewedShas && it.reviewedShas[k]) || ctx.plan.baseSha
@@ -1049,9 +1201,10 @@ function reviewItem(ctx, item, reviewWave) {
     }
     it.blocking = outcome.blocking
     reviewedFixed = null
-    // The ruling replaces the judged class when onFail is stop: mechanical [implementer|test-author], ruling-needed or stop.
+    // The ruling replaces the judged class when onFail is stop: mechanical [<work seat>], ruling-needed or stop.
     let cls = outcome.class
-    let fixBase = outcome.fixSeat || 'implementer'
+    let reason = outcome.reason
+    let fixBase = outcome.fixSeat || seats.entry
     if (onFail === 'stop') {
       ctx.report(`${s}/report-fail-${k}`, 'decision', reportText(ctx, 'decision', { needs: `rule the review fail class of ${s} (cycle A${off + k + 1}): mechanical [seat], ruling-needed or stop` }))
       const ruling = ctx.ask(`${s}/ruling-${k}`, ['mechanical', 'ruling-needed', 'stop'])
@@ -1060,18 +1213,30 @@ function reviewItem(ctx, item, reviewWave) {
         ctx.stop(s, 'review fail stopped by ruling')
         return true
       }
+      // A ruling that changes the judged class carries its own reason: the answer's words after the class word.
+      if (ruling.word !== cls) {
+        const words = String(ruling.text || '').trim().split(/\s+/).slice(1)
+        if (words.length > 0 && seats.work.some((w) => w.toLowerCase() === words[0].toLowerCase())) words.shift()
+        reason = words.join(' ') || `ruled ${ruling.word} by decision`
+      }
       cls = ruling.word
-      const seatWord = ruling.text.split(/\s+/)[1]
-      fixBase = ['implementer', 'test-author'].includes(String(seatWord).toLowerCase()) ? String(seatWord).toLowerCase() : 'implementer'
+      const seatWord = String(ruling.text.split(/\s+/)[1] || '').toLowerCase()
+      fixBase = seats.work.find((w) => w.toLowerCase() === seatWord) || seats.entry
     }
     const n = off + k + 1
+    // Record 0025: the class, its reason and who rules the fix. A ruling-needed Fail is ruled by the planner seat the
+    // item's type declares (dispatched as <planner>-a<n> even when the plan has no planner stage, as on an item resumed
+    // in work), else by the orchestrator; a mechanical Fail needs no ruling beyond its class.
+    const planner = seats.planner || declaredPlannerOf(dataOf(ctx.answer(`${s}/schema`)))
+    recordReviewFail(ctx, item, { cycle: n, cls, reason, ruledBy: cls === 'ruling-needed' && planner ? planner : 'orchestrator' })
     if (cls === 'mechanical') {
       if (!fixSeat(ctx, item, fixBase, n, 'review', outcome.blocking)) return it.status === 'stopped'
     } else {
-      const bases = ['planner', 'implementer', 'test-author'].filter((b) => item.stages.some((x) => x.seat === b))
-      if (!bases.includes('planner')) {
-        // No planner seat to render the amendment: the ruling is written by a person, then the fix seats run.
-        ctx.report(`${s}/report-ruling-${k}`, 'decision', reportText(ctx, 'decision', { needs: `write amendment A${n} of ${s} (no planner stage), then answer amended` }))
+      const bases = [...(planner ? [planner] : []), ...seats.work]
+      if (!planner) {
+        // No planner seat (a story without one): the orchestrator rules the Fail and writes amendment A<n>, then the
+        // fix seats run. No planner-a<n> seat is dispatched for an item that declares no planner.
+        ctx.report(`${s}/report-ruling-${k}`, 'decision', reportText(ctx, 'decision', { needs: `the orchestrator rules fail A${n} of ${s} (no planner seat): write amendment A${n}, then answer amended` }))
         const amended = ctx.ask(`${s}/amended-${k}`, ['amended', 'stop'])
         if (amended === PENDING) return false
         if (amended.word === 'stop') {
@@ -1154,6 +1319,13 @@ function stage5(ctx) {
   for (const it of reviewing) {
     if (ctx.item(it.short).status !== 'reviewing') continue
     if (!reviewItem(ctx, it, wave)) settled = false
+  }
+  // A settled item with a recorded Fail gets its review-fail lines in its dispatch provenance while the run is open.
+  for (const it of reviewing) {
+    if (ctx.item(it.short).status === 'reviewing') continue
+    const resItem = (ctx.result.items || []).find((r) => r.id === it.id)
+    if (!resItem || !Array.isArray(resItem.reviewFails) || resItem.reviewFails.length === 0) continue
+    if (!writeFailProvenance(ctx, it)) settled = false
   }
   return settled
 }
@@ -1385,7 +1557,26 @@ function featureClosure(ctx) {
   if (review === PENDING) return false
   const outcome = ctx.decide(`feature-${p}/outcome`, 'review-outcome', { short: p, cycle: 0, review: ctx.file(`feature-${p}/review`) })
   if (outcome === PENDING) return false
-  if (outcome === BAD || outcome.verdict === 'fail') {
+  if (outcome !== BAD && outcome.verdict === 'fail') {
+    // Record 0025: a feature has no planner seat, so the orchestrator rules its Fail; the run dispatches no fix seat, and
+    // the orchestrator's fix seats (each a child's declared seat) are written into the line's fix-seats later.
+    const runId = ctx.doc.args.runId
+    const edit = (body) => {
+      const lines = String(body || '').split('\n')
+      while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop()
+      const runTag = ` run=${runId} `
+      const at = lines.findIndex((l) => REVIEW_FAIL_RE.test(l.trim()) && l.includes(runTag))
+      const n = at !== -1 ? Number(REVIEW_FAIL_RE.exec(lines[at].trim())[1]) : 1 + lines.filter((l) => REVIEW_FAIL_RE.test(l.trim())).length
+      const line = formatReviewFail({ cycle: n, cls: outcome.class, ruledBy: 'orchestrator', fixSeats: [], run: runId, reason: outcome.reason })
+      if (at !== -1) lines[at] = line
+      else lines.push(line)
+      return lines.join('\n')
+    }
+    if (!parentMerge(ctx, 'delegation-metadata', edit, '-review-fail')) return false
+    ctx.report(`feature-${p}/report`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `feature review of ${p} failed (${outcome.class}): the orchestrator rules its fix cycle` }))
+    return true
+  }
+  if (outcome === BAD) {
     ctx.report(`feature-${p}/report`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `feature review of ${p} needs a fix cycle` }))
     return true
   }

@@ -17,14 +17,18 @@
 // falls back to the prior role-agnostic behavior (BLOCKING_ROLES + seat filtering only).
 //
 // Seat awareness: the hook-input `agent_type` (documented SubagentStop field, same as
-// SubagentStart) identifies which seat is stopping. `phaseOwnerSeat()` maps it to `'implementer'`
-// (owns `work`), `'reviewer'` (owns `review`), or `null` (unrecognised/pre-field build — keeps the
-// prior role-agnostic behaviour). A recognised seat never blocks on an item outside the role it
-// owns (SEAT_ROLE) — it is still fetched, just never named as a blocker.
+// SubagentStart) identifies which seat is stopping, per item and from served facts only (decision
+// 0024, `contextSeatOf` in phase-guard-record.mjs): the declared seat of the context view's `seats`
+// (the current phase's seats) whose name is the agent type's last segment. An agent type naming a
+// seat the item declares only for another phase (the view's `schema` entries' `seat`) never blocks
+// on that item: it is still fetched, just never named as a blocker. When the item's served schema
+// (`items_read` `select: "schema"`, read once per item beside the gate) is available, the declared
+// seats of every phase decide this: a seat the agent type names blocks only in its own phase and
+// only on the notes the schema says it owns (`owningSeat`), never on another seat's or the
+// orchestrator's note. An agent type naming no seat of the item keeps the role-agnostic behaviour.
 //
 // Seat buckets: when the context view's `gateStatus.missingBySeat` is an object, the stopping seat is
-// known (`phaseOwnerSeat()`, or `'test-author'` via `isTestAuthorAgentType`), the view's current-phase
-// `seats` array names that seat (exact match) and its bucket is absent or an array, the hook blocks only
+// named among the view's current-phase `seats` (exact match) and its bucket is absent or an array, the hook blocks only
 // on `missingBySeat[seat]` (an absent bucket is empty). The `unowned` bucket and other seats' buckets
 // never block: the server's note owner decides which notes are this seat's (decision 0024). Otherwise
 // the flat `missing` list applies, less each note whose served `owningSeat` (the context view's
@@ -70,8 +74,9 @@ import { emitEmpty as writeEmpty, emitBlock as writeBlock, emitSystemMessage } f
 import { createMarkerOnce, sessionMarkerPath } from './lib/markers.mjs';
 import { loadServedRuleKeys } from './lib/served-rules.mjs';
 import { locateConfig } from './config-locator.mjs';
-import { phaseGuardMarkerPath, readPhaseGuardMarker, writePhaseGuardMarker, SEAT_ROLE } from './phase-guard-record.mjs';
-import { isHeadlessIteration, phaseOwnerSeat, isTestAuthorAgentType } from './execution-mode.mjs';
+import { phaseGuardMarkerPath, readPhaseGuardMarker, writePhaseGuardMarker, contextSeatOf } from './phase-guard-record.mjs';
+import { isHeadlessIteration } from './execution-mode.mjs';
+import { seatNameFor } from './lib/seat-skills.mjs';
 
 const MAX_BLOCKS_PER_AGENT = 2;
 const GATE_TIMEOUT_MS = 2000;
@@ -125,6 +130,28 @@ async function fetchGate(itemId) {
   } catch {
     return null;
   }
+}
+
+/**
+ * The item's served schema (`items_read` `select: "schema"`), or null: kept only when it carries the declared `seats`
+ * and the `notes` with their owners, so a reply of any other shape leaves the hook on the context view's facts.
+ */
+async function fetchSchema(itemId) {
+  try {
+    const res = await callOp('items_read', { select: 'schema', itemId }, { timeoutMs: GATE_TIMEOUT_MS });
+    const d = res && res.ok === true ? res.data : null;
+    return d && typeof d === 'object' && Array.isArray(d.seats) && d.seats.length > 0 && Array.isArray(d.notes) ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The served owner of a note key (`owningSeat`, else its declared `seat`), or null. */
+function servedOwnerOf(schema, key) {
+  const n = schema.notes.find((e) => e && e.key === key);
+  if (!n) return null;
+  if (typeof n.owningSeat === 'string') return n.owningSeat;
+  return typeof n.seat === 'string' ? n.seat : null;
 }
 
 export const INERT_MESSAGE =
@@ -199,9 +226,15 @@ async function main() {
     }
 
     const gates = await Promise.all(marker.items.map((itemId) => fetchGate(itemId)));
+    // The served schema (the declared seats of every phase and each note's owner), read once per item and only for a
+    // gate that could block a named agent type: a work or review gate with a missing note or a refused advance.
+    const agentType = typeof hookInput.agent_type === 'string' ? hookInput.agent_type : '';
+    const mayBlock = (g) => g && BLOCKING_ROLES.has(g.role)
+      && ((Array.isArray(g.gateStatus?.missing) && g.gateStatus.missing.length > 0) || g.gateStatus?.canAdvance === false);
+    const schemaIds = agentType ? gates.filter(mayBlock).map((g) => g.itemId) : [];
+    const schemas = await Promise.all(schemaIds.map((itemId) => fetchSchema(itemId)));
+    const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, schemas[i]]));
 
-    const seat = phaseOwnerSeat(hookInput.agent_type);
-    const isTestAuthor = isTestAuthorAgentType(hookInput.agent_type);
     const enteredRoles = marker.enteredRoles || {};
 
     const blockers = [];
@@ -214,12 +247,19 @@ async function main() {
       // a phase this agent never owned.
       if (enteredRole && gate.role !== enteredRole) continue;
       if (!BLOCKING_ROLES.has(gate.role)) continue; // queue/blocked/terminal — never blocks
-      // A recognised seat only ever answers for the phase it owns — still fetched above, but
-      // never named as a blocker outside that role (e.g. a reviewer stopping on a work-phase item).
-      if (seat && gate.role !== SEAT_ROLE[seat]) continue;
+      // A seat of the item only ever answers for the phase it is declared in: still fetched above, but
+      // never named as a blocker outside it (e.g. a reviewer stopping on a work-phase item).
+      // The stopping seat: with the item's served schema, the declared seat (any phase) the agent type names, which
+      // blocks only in its own phase and only on the notes it owns; without it, the context view's facts.
+      const served = schemaByItem.get(gate.itemId);
+      const declared = served ? seatNameFor({ agentType: hookInput.agent_type, seats: served.seats }) : null;
+      if (declared && !served.seats.some((x) => x && x.name === declared && x.phase === gate.role)) continue;
+      const identity = declared ? { seat: declared, declared: true } : contextSeatOf({ agentType: hookInput.agent_type, seats: gate.seats, schema: gate.schema });
+      const seat = identity.seat;
+      if (identity.declared && !seat) continue;
       const rawMissing = Array.isArray(gate.gateStatus?.missing) ? gate.gateStatus.missing : [];
       const normalizedMissing = rawMissing.map(missingKey).filter(Boolean);
-      const stopSeat = seat ?? (isTestAuthor ? 'test-author' : null);
+      const stopSeat = seat;
       const buckets = gate.gateStatus?.missingBySeat;
       const bucketMode =
         buckets !== null && typeof buckets === 'object' && !Array.isArray(buckets) &&
@@ -231,7 +271,10 @@ async function main() {
       const declaredNames = Array.isArray(gate.seats) ? gate.seats.map((s) => s && s.name).filter((n) => typeof n === 'string') : [];
       const ownerOf = (key) => {
         const n = Array.isArray(gate.schema) ? gate.schema.find((e) => e && e.key === key) : null;
-        return n && typeof n.owningSeat === 'string' ? n.owningSeat : null;
+        if (!n) return null;
+        // The schema read serves `owningSeat`; the context view serves the entry's declared `seat`.
+        if (typeof n.owningSeat === 'string') return n.owningSeat;
+        return typeof n.seat === 'string' ? n.seat : null;
       };
       const othersNote = (key) => {
         const owner = ownerOf(key);
@@ -239,7 +282,9 @@ async function main() {
       };
       const missing = bucketMode
         ? (buckets[stopSeat] ?? []).map(missingKey).filter(Boolean)
-        : normalizedMissing.filter((key) => !othersNote(key));
+        : declared
+          ? normalizedMissing.filter((key) => servedOwnerOf(served, key) === declared)
+          : normalizedMissing.filter((key) => !othersNote(key));
 
       // A2: only a REJECT-mode block can ever contribute a violation-based blocker. `canAdvance`
       // alone is not the signal — it is also false whenever the gate's raw `missing` list is

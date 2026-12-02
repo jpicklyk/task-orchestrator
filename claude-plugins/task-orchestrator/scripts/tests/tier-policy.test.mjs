@@ -98,8 +98,8 @@ describe('S1 default render', () => {
       '| Criteria | Tier | Pipeline |',
       '|----------|------|----------|',
       '| 1-2 files, known fix, no migration/new API | **Direct** | Orchestrator edits, tests, reviews inline |',
-      '| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | Single subagent, separate review agent |',
-      '| 11+ files, multiple independent work streams, dependency edges | **Parallel** | Worktree agents, full pipeline |',
+      '| 3-10 files, single logical unit, clear or explorable scope | **Delegated** | One implementer subagent builds, tests and self-reviews; a separate reviewer only when the schema has a review phase |',
+      '| 11+ files, multiple independent work streams, dependency edges | **Parallel** | Worktree agents as a wave, each self-reviewed; one feature review of the parent |',
       '',
       UP,
       '- Database migration -> min Delegated',
@@ -198,7 +198,7 @@ describe('S4 row override', () => {
     const base = baseTiers();
     const merged = mergeTierOverride(base, { rows: { Parallel: { criteria: 'many streams' } } });
     const row = renderTierBlock(merged).split('\n').find((l) => l.includes('**Parallel**'));
-    assert.equal(row, '| 11+ files, many streams | **Parallel** | Worktree agents, full pipeline |');
+    assert.equal(row, '| 11+ files, many streams | **Parallel** | Worktree agents as a wave, each self-reviewed; one feature review of the parent |');
   });
 });
 

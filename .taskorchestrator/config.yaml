@@ -121,8 +121,8 @@ work_item_schemas:
     default_traits: [session-tracked, reviewed]
     seats:
       - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
-      - { name: reviewer,     phase: review, model: opus, effort: high, skills: [task-orchestrator:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
+      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
       - key: specification
         role: queue
@@ -221,7 +221,7 @@ traits:
         guidance: "Document: (1) which hot paths are affected (per-request, per-item loops, startup), (2) expected performance impact (new DB queries, JSON parsing, file I/O), (3) whether the change is O(n) where n could be large, (4) measurement plan — how to verify performance is acceptable. This note is optional — use it when the change touches known hot paths or adds significant new work."
 
   delegated:
-    description: "Makes the orchestrator-filled delegation-metadata note visible and routes work and review to the implementer and reviewer agents."
+    description: "Makes the orchestrator-filled delegation-metadata note visible."
     applies_when: "the item runs at Delegated or Parallel tier; feature-implementation, feature-task and bug-fix carry it by default; never on Direct tier."
     notes:
       - key: delegation-metadata
@@ -229,20 +229,12 @@ traits:
         seat: orchestrator
         required: false
         description: "Model, isolation, rationale, and outcome for a delegated dispatch (orchestrator-filled)."
-        guidance: "Filled by the orchestrator AFTER the run (the seats do not know their model). Line 1 is the run's structured provenance line, copied verbatim, never retyped. Line 2, when any seat ran outside the run (a fix seat, a docs seat, a resumed or reseated reviewer), is its `extra-seats=` row list, with tokens and meters from the seat transcripts, never the Agent result. Prose (rationale, outcome) may follow on line 3 or later and must not restate a model the line already records. Optional; absent is tolerated, but a prose-only note is a defect the retrospective flags."
-    # Seats declare their own agent, model and effort (0024); this block goes once the plugin reads seat dispatch.
-    dispatch:
-      work:
-        agent: task-orchestrator:implementer
-        seats:
-          test-author:  { agent: null }   # blind test author: not the implementer agent
-      review:
-        agent: task-orchestrator:reviewer
+        guidance: "Filled by the orchestrator AFTER the run (the seats do not know their model). Line 1 is the run's structured provenance line, copied verbatim, never retyped. Line 2, when any seat ran outside the run (a fix seat, a docs seat, a resumed or reseated reviewer), is its `extra-seats=` row list, with tokens and meters from the seat transcripts, never the Agent result. Then one `review-fail=` line per failed review cycle, written by the run (its class, reason, who ruled and the fix seats). Prose (rationale, outcome) may follow after those lines and must not restate a model the lines already record. Optional; absent is tolerated, but a prose-only note is a defect the retrospective flags."
 
   # Model-selection traits: seat-only dispatch overrides. A seat-only override that selects a model
-  # wins over `delegated`'s seat defaults whatever the trait order (current/docs/config-reference.md,
-  # "Seat dispatch precedence"), while inheriting its phase agent/effort. Both are opt-in, applied per
-  # item at tier classification (/implement Step 1).
+  # wins over another trait's dispatch whatever the trait order (current/docs/config-reference.md,
+  # "Seat dispatch precedence"); the seat's own entry supplies its agent and effort. Both are opt-in,
+  # applied per item at tier classification (/implement Step 1).
   complex-implementation:
     description: "Raises the implementer seat to the opus model."
     applies_when: "a new public API, a cross-layer seam, a subtle state machine or concurrency."
