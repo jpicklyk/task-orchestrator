@@ -1,5 +1,6 @@
 // Ported to 4.0 from main commit 576b25b2 (item cac1bffa, task-scope D11): the main test file, adapted only where AC names it (actor fields, planDocSlug -> serverRunId, ledger assignment, 4.0 file paths).
-// Coverage for item c5007c88, revised by decision 0023 (design/decisions/0023-test-ownership-follows-the-trait.md):
+// Coverage for item c5007c88, revised by decision 0023 (test ownership follows the trait; stated for
+// this repository in .taskorchestrator/rules/test-file-ownership.md):
 // an item whose planner lists testFiles but has no test-author stage gets its implementer as the test owner
 // (a TESTS ARE YOURS handoff line, no stop); only a planner's needsTestAuthor:true stops an item with no test owner,
 // identically in Method A (workflows/implement-wave.js runPlan) and Method B (run-exec-lib.mjs).

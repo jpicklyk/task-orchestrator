@@ -97,7 +97,7 @@ trimming a field to fit a target length is the failure this seat exists to preve
 | `missing-api-or-seam` | A surface the fix needs that does not exist yet, with the exact proposed NEW signature — or `none`. |
 | `test-plan-status` | Whether `test-plan` is filled and frozen (`filled (<n> chars)`) or still open, and why. |
 | `main-files` | The stream's production files (`src/main`), comma-separated. |
-| `test-files` | The stream's NEW test files (author-owned), comma-separated. |
+| `test-files` | The stream's NEW test files, comma-separated: the test author's on an item carrying `needs-test-author`, otherwise the implementer's (rule `test-file-ownership`). |
 | `red-proof-shape` | `red-first` for a bug fix: its implementer writes the regression test and sees it red before the fix (served rule `red-first`). Every other item is `skip: <category>`; the orchestrator runs no red-proof. |
 
 ## Commit discipline
@@ -160,10 +160,12 @@ seat-aware item: copy model and effort from the item's resolved `dispatchBySeat`
 else the `implementation` class, and change them by applying a model-selection trait (rule
 `trait-selection`), never by editing this column alone.
 
-| Stream | Item | Impl model | Production files owned (src/main unless noted) | New test files (author-owned) | Declared edits to EXISTING test files (author-owned) |
+| Stream | Item | Impl model | Production files owned (src/main unless noted) | New test files (test owner) | Declared edits to EXISTING test files (test owner) |
 |---|---|---|---|---|---|
 | `<stream>` | `<short-uuid>` | `<model>/<effort>` | `<path (the specific change, so a reader can tell scope from a filename)>` | `<path>` | `<path + the exact edit, e.g. "IdempotencyToolsTest.kt — delete the superseded swallow-asserting test at ~615-650 only" — or "none">` |
 
+The test owner is the test author on an item carrying `needs-test-author` and the implementer on any
+other item (rule `test-file-ownership`); write `(implementer)` or `(test author)` after the paths.
 The last column is the ONLY way an author may touch a file it did not create: a contract change
 that invalidates an existing test is declared here, named down to the edit, before dispatch —
 never discovered and performed mid-wave. An undeclared edit to an existing test file is a scope
@@ -185,7 +187,7 @@ each with where the excluded work goes instead>`.
 
 ## Test author protocol
 
-One author per item, `src/test/**` only, dispatched after that item's implementer returns. Fetch
+Only for an item carrying `needs-test-author`: one author per item, `src/test/**` only, dispatched after that item's implementer returns. Fetch
 rules `test-author`, `forbidden-test-patterns`, `test-assertion-vacuity`, `test-harness.full-wiring`,
 and `declarations-extractor` (each with `docs_read` `get`, `kind` `rule`, `slug` the rule name) for the
 full protocol — blindness, oracle-derivation, scope, forbidden patterns, harness wiring, and the
