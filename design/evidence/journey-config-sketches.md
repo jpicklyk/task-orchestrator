@@ -1,5 +1,7 @@
 # Journey config sketches
 
+**Superseded in part 2026-12-02 by [0024](../decisions/0024-seats-are-explicit.md) and [0025](../decisions/0025-feature-review-and-self-reviewed-stories.md):** a seat states its whole `skills:` and `rules:` lists and its `agent`, `model` and `effort`, with no defaults to replace (J6, Composition traps); the orchestrator is never a seat, and a seat-less type is worked inline, excluded from a run as `no declared seats` (B-goal-node, B-question); a story has one implementer seat and the feature one reviewer. The sketches below are kept as written.
+
 One project configuration per journey, written only with keys that exist today (config-catalogue.md). Stage ids n.m are from journey-stages.txt; R-numbers from journey-config-requirements.md; grades from journey-config-fit.md.
 
 Conventions used throughout:

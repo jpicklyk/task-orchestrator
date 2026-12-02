@@ -1,5 +1,7 @@
 # Journey requirements vs today's config: fit
 
+**Superseded in part 2026-12-02 by [0024](../decisions/0024-seats-are-explicit.md):** R16, a seat declares its own model and effort, and a trait's `dispatch` overrides them; only classes with no seat stay in the dispatch policy. The grades below are kept as written.
+
 Grades: **E** expressible (the config language says it), **W** awkward (sayable only by a workaround or convention), **X** impossible (no config can say it). Requirements: journey-config-requirements.md. Evidence: config-catalogue.md (section numbers in brackets).
 
 | # | Requirement (short) | Grade | Why |

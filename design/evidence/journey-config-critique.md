@@ -1,5 +1,7 @@
 # Critique of journey-config-fit.md
 
+**Superseded in part 2026-12-02 by [0024](../decisions/0024-seats-are-explicit.md) and [0025](../decisions/0025-feature-review-and-self-reviewed-stories.md):** R5, an `auto` parent with a review phase now moves to review when its children complete, and `complete` from work is refused for it; R16, a seat declares its own model and effort, and no class is chosen by seat name or phase. The findings below are kept as written.
+
 Method: every grade re-checked against source (config schema and validator, transition table and policy, decision service, run-planner, hooks, create-item, manage-schemas profiles), not the docs. Paths: KT = `current/src/main/kotlin/io/github/jpicklyk/mcptask/current/`, PLUG = `claude-plugins/task-orchestrator/`, CR = `current/docs/config-reference.md`.
 
 Headline: the fit misses two mechanisms that move six grades. (1) A decision raised with `block: true` blocks the item as `awaiting_decision`, works with an item id alone (no run), and a `human-only` class can only be answered by a human credential. (2) The retrospective `scope` boundary already fires per completed scope item. A third gap is the ten YAML reference profiles in manage-schemas.
