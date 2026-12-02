@@ -1,6 +1,7 @@
 // Ported to 4.0 from main commit 576b25b2 (item cac1bffa, task-scope D11): the main test file, adapted only where AC names it (actor fields, planDocSlug -> serverRunId, ledger assignment, 4.0 file paths).
-// Coverage for item c5007c88: an item whose planner lists testFiles but has no test-author stage
-// gets an explicit test owner (stop with "no-test-owner" or a TESTS ARE YOURS handoff line),
+// Coverage for item c5007c88, revised by decision 0023 (design/decisions/0023-test-ownership-follows-the-trait.md):
+// an item whose planner lists testFiles but has no test-author stage gets its implementer as the test owner
+// (a TESTS ARE YOURS handoff line, no stop); only a planner's needsTestAuthor:true stops an item with no test owner,
 // identically in Method A (workflows/implement-wave.js runPlan) and Method B (run-exec-lib.mjs).
 // Scenario ids S1-S10 and the probes match the item's frozen `test-plan` note.
 // Oracles: the item's `task-scope` Build 1-3 and AC1-AC5 (the exact reason and line strings are
@@ -26,11 +27,7 @@ const SHORT = 'aaaaaaaa'
 const HANDOFF_MARKER = 'HANDOFF from planner:'
 const BS = String.fromCharCode(92)
 
-// ---- spec strings (task-scope Build 1 and 3) ----
-
-function R(testFiles) {
-  return `no-test-owner: no test-author seat; apply a trait that declares one (config effective lists them) or clear testFiles (${testFiles.join(', ')})`
-}
+// ---- spec strings (task-scope Build 3; decision 0023 removed the testFiles stop of Build 1) ----
 
 function L(paths) {
   return `TESTS ARE YOURS: ${paths.join(', ')} - no test-author seat runs on this item; write, run and commit them yourself.`
@@ -132,16 +129,15 @@ function assertOneOwnedLine(text, expected, label) {
 }
 
 // ============================================================================================
-// S1 - direct mapStageResult stop (AC1), both cores
+// S1 - planned new test files no longer stop an SA item (0023), both cores
 // ============================================================================================
 
 for (const [name, load] of CORES) {
-  test(`S1 (${name} core): SA planner proceed:true with testFiles [a,b] -> stopped "no-test-owner: ... (a, b)"`, () => {
+  test(`S1 (${name} core): SA planner proceed:true with testFiles [a,b] -> done, not stopped (0023)`, () => {
     const core = load()
     const item = saItem()
     const out = core.mapStageResult(plannerStageOf(item), env(plannerOut({ testFiles: ['t/a.test.mjs', 't/b.test.mjs'] })), 'seat', item)
-    assert.equal(out.status, 'stopped')
-    assert.equal(out.reason, R(['t/a.test.mjs', 't/b.test.mjs']))
+    assert.equal(out.status, 'done', `reason: ${out.reason}`)
   })
 }
 
@@ -149,25 +145,23 @@ for (const [name, load] of CORES) {
 // S2 - Method A end to end (AC1)
 // ============================================================================================
 
-test('S2 (Method A): runPlan over an SA item whose planner returns testFiles [a] stops the item and never dispatches the implementer', async () => {
+test('S2 (Method A): runPlan over an SA item whose planner returns testFiles [a] dispatches the implementer, which owns [a] (0023)', async () => {
   const item = saItem()
-  const { r, calls } = await runA(item, plannerOut({ testFiles: ['t/a.test.mjs'], mainFiles: ['src/m.js'] }))
+  const { r, implPrompt } = await runA(item, plannerOut({ testFiles: ['t/a.test.mjs'], mainFiles: ['src/m.js'] }))
   assert.ok(r, 'item result present')
-  assert.equal(r.status, 'stopped')
-  assert.equal(r.reason, R(['t/a.test.mjs']))
-  assert.equal(calls.some((c) => c.label === `implementer:${item.short}`), false, 'implementer must not be dispatched')
+  assert.equal(r.status, 'done', `reason: ${r.reason}`)
+  assertOneOwnedLine(implPrompt, L(['t/a.test.mjs']), 'A')
 })
 
 // ============================================================================================
 // S3 - Method B end to end (AC1)
 // ============================================================================================
 
-test('S3 (Method B): run-exec stageResult for the SA planner seat stops with the exact reason and next() dispatches no implementer', () => {
+test('S3 (Method B): run-exec stageResult for the SA planner seat is done and the implementer prompt owns [a] (0023)', () => {
   const item = saItem()
-  const { res, nxt } = runB(item, plannerOut({ testFiles: ['t/a.test.mjs'], mainFiles: ['src/m.js'] }))
-  assert.equal(res.status, 'stopped')
-  assert.equal(res.reason, R(['t/a.test.mjs']))
-  assert.equal(nxt.dispatch.some((d) => d.item === item.short && d.seat === 'implementer'), false, 'no implementer dispatch after the stop')
+  const { res, implPrompt } = runB(item, plannerOut({ testFiles: ['t/a.test.mjs'], mainFiles: ['src/m.js'] }))
+  assert.equal(res.status, 'done', `reason: ${res.reason}`)
+  assertOneOwnedLine(implPrompt, L(['t/a.test.mjs']), 'B')
 })
 
 // ============================================================================================
@@ -428,12 +422,11 @@ test('PROBE edits entries without a file, and a null entry, are skipped (Method 
 })
 
 for (const [name, load] of CORES) {
-  test(`PROBE empty-string testFiles entry counts as non-empty (${name} core): [''] -> stopped`, () => {
+  test(`PROBE empty-string testFiles entry does not stop an SA item (${name} core): [''] -> done`, () => {
     const core = load()
     const item = saItem()
     const out = core.mapStageResult(plannerStageOf(item), env(plannerOut({ testFiles: [''] })), 'seat', item)
-    assert.equal(out.status, 'stopped')
-    assert.equal(out.reason, R(['']))
+    assert.equal(out.status, 'done', `reason: ${out.reason}`)
   })
 
   test(`PROBE absent vs [] vs null testFiles are all "no test files" (${name} core): done, no stop`, () => {
@@ -449,13 +442,12 @@ for (const [name, load] of CORES) {
     }
   })
 
-  test(`PROBE Windows absolute path appears verbatim in the reason (${name} core)`, () => {
+  test(`PROBE Windows absolute path in testFiles does not stop an SA item (${name} core)`, () => {
     const core = load()
     const item = saItem()
     const win = `C:${BS}Users${BS}dev${BS}proj${BS}t${BS}a.test.mjs`
     const out = core.mapStageResult(plannerStageOf(item), env(plannerOut({ testFiles: [win, 'T/B.test.mjs'] })), 'seat', item)
-    assert.equal(out.status, 'stopped')
-    assert.equal(out.reason, R([win, 'T/B.test.mjs']))
+    assert.equal(out.status, 'done', `reason: ${out.reason}`)
   })
 
   test(`PROBE replay: the same mapStageResult call twice gives the same result (${name} core)`, () => {
@@ -464,7 +456,7 @@ for (const [name, load] of CORES) {
     const e = env(plannerOut({ testFiles: ['t/a.test.mjs'] }))
     const one = core.mapStageResult(plannerStageOf(item), e, 'seat', item)
     const two = core.mapStageResult(plannerStageOf(item), e, 'seat', item)
-    assert.equal(one.status, 'stopped')
+    assert.equal(one.status, 'done')
     assert.deepEqual(two, one)
   })
 
@@ -484,7 +476,7 @@ test('PROBE replay (Method B): the same stageResult twice from the same state gi
   const text = JSON.stringify(env(plannerOut({ testFiles: ['t/a.test.mjs'] })))
   const one = stageResult(core, doc, state, item.short, 'planner', text)
   const two = stageResult(core, doc, state, item.short, 'planner', text)
-  assert.equal(one.status, 'stopped')
+  assert.equal(one.status, 'done')
   assert.equal(two.status, one.status)
   assert.equal(two.reason, one.reason)
 })
@@ -495,8 +487,9 @@ test('PROBE replay (Method B): the same stageResult twice from the same state gi
 
 const PRESENT_LINE = 'Test-author stage: present'
 const ABSENT_LINE =
-  'Test-author stage: absent - testFiles must be []; put doc or test assertion changes in existingTestEdits ' +
-  'on existing test files; if the change needs new test files, return needsTestAuthor: true instead.'
+  'Test-author stage: absent - the implementer writes and owns the tests of this item: list new test files in testFiles ' +
+  'and changes to existing ones in existingTestEdits; return needsTestAuthor: true only when the change needs ' +
+  'tests written blind to the implementation.'
 const NTA_REASON = 'no-test-owner: planner requested a test-author seat'
 
 function countLine(text, line) {
