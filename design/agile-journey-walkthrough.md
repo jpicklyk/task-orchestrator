@@ -2,7 +2,7 @@
 
 One feature taken through the incremental-delivery journey, from the epic's goal to accepted, merged and closed work, against the target design. It is for whoever builds the incremental-delivery setup template ([0009](decisions/0009-setup-applies-tested-templates.md)) and for reviewers checking that the template, the entry skills and the seams carry this journey. It was worked out on a shared whiteboard on 2026-11-30 ([IDEA Loop Whiteboard](https://claude.ai/artifact/NtLVCWfUQz4ghLHvWqALQA), private to its owner); this document is the durable record of it. Terms follow [GLOSSARY.md](../GLOSSARY.md); the journey is journey 6 in [user-journey-map.html](user-journey-map.html).
 
-The agile words here (epic, story, task, charter) are the template's schema vocabulary, never Task Orchestrator concepts ([0006](decisions/0006-method-words-are-schema-vocabulary.md)).
+The agile words here (epic, story, task, charter) are the template's schema vocabulary, never Task Orchestrator concepts ([0006](decisions/0006-method-words-are-schema-vocabulary.md)). In this template a `story` takes the part [0025](decisions/0025-feature-review-and-self-reviewed-stories.md) gives a feature (planned once, reviewed once as a whole), and a `task` the part it gives a story (built, tested and self-reviewed by its implementer).
 
 ## How to read the walkthrough
 
@@ -38,26 +38,26 @@ In the process lane a skill is set apart from config: a skill (a note's `skill:`
 
 - **Order comes in two kinds.** A real dependency is a `blocks` edge; a preferred order is `rank`, which never holds anything back ([0013](decisions/0013-sibling-rank.md)). Stories with no edge between them run in parallel.
 - **Materializing** writes the approved breakdown under the epic; the epic stays the parent. What approval sets going is the project's config (S22), and only refined, unblocked items start.
-- **A story is refined only once its `work-breakdown` is filled.** Cutting a story into tasks is the same loop one level down, now or later, but before it builds.
+- **A story is refined only once its `work-breakdown` is filled.** Cutting a story into tasks is the same loop one level down, now or later, but before it builds: the orchestrator plans it with the user, the breakdown records each task's opt-in traits with the reason for each, and each task's acceptance criteria go in its own `acceptance-criteria` note ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)).
 - **The conditional grant** is offered here, with the stories, in the user's own words ([0008](decisions/0008-acceptance-is-a-server-gate.md)).
 
 ## 3. Build a story
 
 | User | Agent | Process |
 |---|---|---|
-| Intend: approves the story's tasks. Look: `board`. Decide: answers on a card, or the director answers within the class | `next` picks refined, unblocked items by rank; a run opens; seats work in schema order; a seat that meets a call it may not make raises a decision; the orchestrator resumes the item with the ruling | the `task` type and its `task-scope`; seats with their skills and rules; `verify`; decision classes |
-| Decide: fix the code, or revise the ruling? | the reviewer seat checks the change against its task-scope, the story's goal note and the rulings, and records findings; a finding the orchestrator should not dispose alone is raised as a decision | the reviewer's skills; the required review notes, the project's definition of done |
+| Intend: approves the story's tasks. Look: `board`. Decide: answers on a card, or the director answers within the class | `next` picks refined, unblocked items by rank; a run opens; each task's implementer builds it, tests it and self-reviews it against its acceptance criteria; a seat that meets a call it may not make raises a decision; the orchestrator resumes the item with the ruling | the `task` type, its implementer seat and its `acceptance-criteria`; `verify`; decision classes |
+| Decide: fix the code, or revise the ruling? | the story's reviewer seat checks the merged result against the story's goal note, every task's acceptance criteria and the rulings, and records findings; a finding the orchestrator should not dispose alone is raised as a decision | the story's reviewer seat and its skills; the required review notes, the project's definition of done |
 
-- **Test first.** The test author enters the work phase first, blind to the code (`after`, `reads_exclude`); the implementer is the writing seat that commits.
-- **Two Decides.** Decisions come from the build seats and from review; a blocking raise stops only its own item.
-- **The story** has no build seats of its own; once its tasks are terminal it is reviewed once as a whole.
+- **Opt-in process per task.** A task gets a planner, its own reviewer or a blind test author only through a trait chosen at breakdown ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md); test ownership in [0023](decisions/0023-test-ownership-follows-the-trait.md)).
+- **Two Decides.** Decisions come from the build seats and from review; a blocking raise stops only its own item. A Fail that needs a ruling is ruled by the task's planner seat where `planned` gave it one, else by the orchestrator, and the run records who ruled.
+- **The story** has only its reviewer seat; once its tasks are terminal the server moves it to review, not terminal, and it is reviewed once as a whole.
 
 ## 4. Accept, merge and close
 
 | User | Agent | Process |
 |---|---|---|
 | Evaluate: accepts the story or sends it back (a fix cycle, or `shape` if scope changed) | the PR is open and green; the `accept` card raises the acceptance decision with its claims; the acceptance gate passes; merge is armed; the item goes terminal | the acceptance class; the acceptance note on gated types; the PR skill bound to the orchestrator; `postRun` steps |
-| Evaluate: accepts the epic, which is the ship decision. Adapt: `tune` from the retro | the top item gets its own review and acceptance; the run closes; a retrospective per accepted item | `release-gate` is `human-only`; retrospective settings |
+| Evaluate: accepts the epic, which is the ship decision. Adapt: `tune` from the retro | the top item gets its own acceptance; the run closes; a retrospective per accepted item | `release-gate` is `human-only`; retrospective settings |
 
 - **The epic's acceptance is the ship decision.** Its acceptance note is satisfied by the `release-gate` class with the option `ship`.
 - **On a gated type merge follows acceptance**, and a step's skill never carries its own trigger ([0021](decisions/0021-parsed-formats.md)).
@@ -65,13 +65,13 @@ In the process lane a skill is set apart from config: a skill (a note's `skill:`
 
 ## Specifications and decision records
 
-Specifications are charters: the epic's charter, each story's charter with its acceptance criteria, and the plan document as the specification of the cut. Agile frameworks require neither specifications nor decision records as artifacts; both are common practice beside them, so the template makes decision records opt-in.
+Specifications are charters: the epic's charter, each story's charter, each task's acceptance criteria, and the plan document as the specification of the cut. Agile frameworks require neither specifications nor decision records as artifacts; both are common practice beside them, so the template makes decision records opt-in.
 
 - **Decision record route.** A call worth a decision record is filed as a question item and ruled at once, at any level, so it gets a `ruling` note like any other question. The opt-in `records-decisions` trait adds a required `adr` note whose bound skill writes the record file and whose body links to it. Task Orchestrator never reads that file back ([0011](decisions/0011-no-sync-with-outside-tools.md)).
 
 ## The template's schema, as this walkthrough needs it
 
-Target design. Every seat and the orchestrator binding state their whole lists ([0024](decisions/0024-seats-are-explicit.md)), as a setup template writes the recommended lists. A shipped template carries the types, notes, purposes, traits and decision classes; every skill name and the `verify` command below are one project's bindings (lines marked `# project's`), which the template leaves to the project ([0018](decisions/0018-content-placement.md)).
+Target design. Every seat and the orchestrator binding state their whole lists, and every seat its agent, model and effort ([0024](decisions/0024-seats-are-explicit.md)), as a setup template writes them; a `<class model>` or `<class effort>` placeholder takes that class's value from `task-orchestrator:model-effort`. The opt-in traits are named in this template's words: `task-review` is what this project's config calls `story-review`. A shipped template carries the types, notes, purposes, traits and decision classes; every skill name and the `verify` command below are one project's bindings (lines marked `# project's`), which the template leaves to the project ([0018](decisions/0018-content-placement.md)).
 
 ```yaml
 work_item_schemas:
@@ -91,11 +91,15 @@ work_item_schemas:
         seat: orchestrator                 # 0016
         satisfied_by: { class: release-gate, options: [ship] }   # S06, 0012
   story:
-    lifecycle: auto
+    lifecycle: auto                        # 0025: held in review once its tasks complete
     default_traits: [delegated, session-tracked, reviewed]
+    seats:                                 # 0025: the one review of the story's tasks
+      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: <review model>, effort: <review effort>,
+          skills: [task-orchestrator:review-method, task-orchestrator:feature-review, review-quality],   # review-quality is project's
+          rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
-      - { key: charter, role: queue, required: true, purpose: goal, skill: spec-quality }   # project's
-      - { key: work-breakdown, role: queue, required: true, skill: task-orchestrator:decomposing-work }
+      - { key: charter, role: queue, required: true, seat: orchestrator, purpose: goal, skill: spec-quality }   # project's
+      - { key: work-breakdown, role: queue, required: true, seat: orchestrator, skill: task-orchestrator:decomposing-work }
       - key: acceptance
         role: review
         required: true
@@ -108,21 +112,29 @@ work_item_schemas:
       - { key: ruling, role: queue, required: true, purpose: ruling }
   task:
     lifecycle: auto
-    default_traits: [delegated, session-tracked, reviewed, needs-test-author]
-    seats:
-      - { name: test-author, phase: work, enters: true, writes: true, reads_exclude: [implementation-notes],
-          skills: [task-orchestrator:test-authoring], rules: [commit-message, seat-conduct] }   # 0024
-      - { name: implementer, phase: work, after: [test-author], writes: true,
-          skills: [task-orchestrator:implementation-standards, repo-architecture],   # 0024; repo-architecture is project's
+    default_traits: [delegated, session-tracked]   # opt-in: task-review, planned, needs-test-author (0025)
+    seats:                                 # 0025: one seat builds, tests and self-reviews
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer,
+          model: <implementation model>, effort: <implementation effort>,
+          skills: [task-orchestrator:implementation-standards, repo-architecture, task-orchestrator:self-review],   # repo-architecture is project's
           rules: [closure-notes, commit-message, seat-conduct] }
-      - { name: reviewer, phase: review,
-          skills: [task-orchestrator:review-method, review-quality],                 # 0024; review-quality is project's
-          rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
-      - { key: task-scope, role: queue, required: true, skill: spec-quality }   # project's
-      - { key: implementation-notes, role: work, required: true, seat: implementer }
+      - { key: acceptance-criteria, role: queue, required: true, seat: orchestrator }   # written at breakdown
+      - { key: implementation-notes, role: work, required: true, seat: implementer }   # Tests:, Self-review:, Verified:
 
 traits:
+  task-review:                             # opt-in: a reviewer before a dependent task builds
+    seats:
+      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: <review model>, effort: <review effort>,
+          skills: [task-orchestrator:review-method, review-quality], rules: [review-scoping, review-cited-claims, seat-conduct] }
+    # notes: the reviewed trait's review notes
+  planned:                                 # opt-in: the criteria need the code read first
+    seats:
+      - { name: planner, phase: queue, agent: task-orchestrator:planner, model: <planning model>, effort: <planning effort>,
+          skills: [task-orchestrator:planning-standards], rules: [planning-sweeps, seat-conduct] }
+    notes:
+      - { key: task-scope, role: queue, required: true, seat: planner }
+  # needs-test-author (0023) adds a test-author seat and brings planned and task-review
   records-decisions:                       # opt-in
     applies_when: the call is shared or hard to reverse
     notes:
@@ -144,7 +156,7 @@ verify:
   - { name: check, command: ./gradlew check }   # project's
 ```
 
-The `reviewed`, `session-tracked` and `needs-test-author` traits bring the notes whose grammar Task Orchestrator parses (`findings-register`, `finding-dispositions`, `closure-record`, `test-plan`); under [0021](decisions/0021-parsed-formats.md) each purpose brings its grammar and the guidance holds only the project's shape.
+The `reviewed` and `session-tracked` traits, and `needs-test-author` on a task that carries it, bring the notes whose grammar Task Orchestrator parses (`findings-register`, `finding-dispositions`, `closure-record`, `test-plan`); under [0021](decisions/0021-parsed-formats.md) each purpose brings its grammar and the guidance holds only the project's shape.
 
 ## Open
 

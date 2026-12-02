@@ -10,7 +10,7 @@ The acceptance gate appears as one box in every diagram. Its states are modelled
 
 ## How to read the diagrams
 
-- **Lanes.** User; Agent (the main session: the orchestrator in orchestration mode, or a background orchestrator in director mode); Entry skill (a user-facing mechanics skill, such as shape, accept, start, board or learn); Hook; Server; Seat agent (planner, implementer, reviewer); Director, only where a journey uses one.
+- **Lanes.** User; Agent (the main session: the orchestrator in orchestration mode, or a background orchestrator in director mode); Entry skill (a user-facing mechanics skill, such as shape, accept, start, board or learn); Hook; Server; Seat agent (a seat the item's type declares: by default a story's implementer and its feature's reviewer, [0025](decisions/0025-feature-review-and-self-reviewed-stories.md)); Director, only where a journey uses one.
 - **Harness-specific steps** sit inside a shaded box and their text starts with `CC:`. They depend on Claude Code: hooks, plan mode, permission modes or `AskUserQuestion`. Every unshaded step is harness-neutral; one that has a Claude Code form and a plain form names both in its text.
 - **Step numbers** are the diagram's own numbers; the lists below each diagram cite them.
 - **Owner concept** in the tables is one of: mechanics skill, engineering skill, rule, schema, hook, server, or judgement (the user's or the agent's, held in conversation, per [0007](decisions/0007-certainty-is-judgement.md)).
@@ -51,9 +51,10 @@ sequenceDiagram
     A->>S: Raise an acceptance decision on the root
     A->>S: Record the user's words as the answer, conditional option
   end
-  A->>T: Dispatch the seats the schema declares
-  T->>S: advance start, fill the phase notes
-  T->>S: Reviewer fills the review notes and its verdict
+  A->>T: Dispatch the seats each type declares
+  T->>S: Each story's implementer: advance start, build, test, self-review, fill implementation-notes
+  Note over S: the stories complete, so the cascade moves the feature to review, not terminal
+  T->>S: The feature's reviewer fills the review notes and its verdict
   A->>E: Load accept
   E->>S: Read the outcome, its notes, rulings and open decisions
   E->>E: Check build green at HEAD and findings disposed
@@ -93,7 +94,7 @@ sequenceDiagram
 | 8 | Agent | none named | `PLUG/hooks/plan-capture.mjs:1-5` (Claude Code hook over REST); fallback to the plan text in context (`PLUG/skills/post-plan-workflow/SKILL.md:21`) | nothing |
 | 9 | Server | server | `create_tree` with `docRef` (`PLUG/skills/post-plan-workflow/SKILL.md:23-29`), orchestration only (`KT/itemwrite/internal/wire/CreateTreeOp.kt:63`) | shape renders one `create_tree` (entry-skills investigation 6) |
 | 10-11, 20-22 | Agent, User, Director | server (class and credential) | `raise` is orchestration (`KT/run/internal/wire/RunsRaiseOp.kt:51`); `answer` is director only (`KT/run/internal/wire/RunsAnswerOp.kt:28`) | the grant as an answered decision (0012) |
-| 12-14 | Seat agent | schema, server | post-plan routes to run-wave or hand-dispatch (`PLUG/skills/post-plan-workflow/SKILL.md:63-101`) | unchanged |
+| 12-14 | Seat agent | schema, server | post-plan routes to run-wave or hand-dispatch (`PLUG/skills/post-plan-workflow/SKILL.md:63-101`) | each story self-reviewed by its implementer, one feature review held in the review phase by the server ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)) |
 | 15-17 | Entry skill | mechanics skill | No accept skill | the accept card and its checks (`design/entry-skills.html:464`; architecture P4) |
 | 18, 23-24 | Server | server | No acceptance gate (architecture P4 not started); on an open-run member, a token-less accept is refused (J-F1, `KT/lifecycle/TransitionPolicy.kt:122-124`) | a required note filled only by an answered decision carrying the claims as evidence (0012); the accept skill acts with the run token on a run member (0016) |
 | 25 | Entry skill | open | `postRun` `when` is `post-run` or `post-merge` only (`PLUG/scripts/run-planner-lib.mjs:104`) | `when: accept` (architecture P4); the hand-off is open |

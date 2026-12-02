@@ -72,7 +72,7 @@ ul.plain{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;m
   <span class="eyebrow">Design set · layer below the journeys</span>
   <h1>Journey Config Fit</h1>
   <p class="lede">Can a project's configuration express what each of the eight user journeys needs: seven for software development, one for keeping a knowledge base? Every journey stage was turned into a statement of what the config must be able to say, then graded against the config language as it stands. A critic re-checked each grade against source, a designer wrote one real config per development journey, and a third pass worked the knowledge base through the knowledge endpoint to find where the development design leaks into it.</p>
-  <p class="note">Brought to the state of 2026-11-30: grades and gaps that landed since are updated or removed.</p>
+  <p class="note">Brought to the state of 2026-12-02 (decisions 0024 and 0025): grades and gaps that landed since are updated or removed.</p>
   <p class="note">Sources: the Strategic Journey Map (v11), a catalogue of the config model built from <code>config.schema.json</code>, the parser and the plugin hooks, and the working files for requirements, fit, critique, sketches and the knowledge base, kept in <code>design/evidence/</code>. Grades below are reconciled across every pass.</p>
 </header>
 
@@ -136,9 +136,7 @@ work_item_schemas:
     <div><h3>A goal node with acceptance</h3>
 <pre>goal:
   lifecycle: manual          # children change, no cascade
-  seats:
-    - { name: orchestrator, phase: review }
-  notes:
+  notes:                     # no seats: worked inline
     - key: goal              # revisable in any phase
       role: queue
       required: true
@@ -178,10 +176,9 @@ extensions:
   <p>None of these is a missing feature. Each makes a correct-looking config behave wrongly. They are why setup applies pre-built, tested templates instead of composing blocks for users who never read the config.</p>
   <ul class="plain">
     <li><b>A trait that adds a seat makes the type seat-aware.</b> Every unseated required note on it becomes unowned, and run-wave then excludes the item.</li>
-    <li><b>A declared seat <code>rules</code> list replaces the defaults.</b> This trap is gone with decision 0024: there are no defaults by seat name and no <code>{add: [...]}</code> form; a seat's list is its whole binding.</li>
     <li><b>A <code>forceUp</code> or <code>forceDown</code> list in tier-policy replaces the plugin's whole list.</b></li>
     <li><b>A per-root copy of a floor type replaces it whole</b> and stops receiving floor updates.</li>
-    <li><b>An auto parent closes when its children do,</b> so a retrospective "per accepted node" fires before the user accepts unless the node is manual or carries a required acceptance note.</li>
+    <li><b>An auto parent with no review phase closes when its children do,</b> so a retrospective "per accepted node" fires before the user accepts unless the node is manual or carries a required acceptance note. One with a review phase moves to review instead (<a href="decisions/0025-feature-review-and-self-reviewed-stories.md">0025</a>).</li>
   </ul>
 </section>
 
@@ -242,7 +239,7 @@ const R=[
  ["R4","Notes required before an item may start","E","config","The queue gate.","2.3 6.5"],
  ["R5","A parent that stays open while children change, closed by the user","W","config","A manual lifecycle stops the cascade. That only the user closes it rests on gap 1.","1.2 3.1 6.7"],
  ["R6","A small exploratory node whose output is a finding","E","config","A type with a required work note and no review notes.","6.4"],
- ["R7","Reviewed phases, seats, their skills and rules","E","config","Declared fully. Seat skills and rules bind only inside runs and for subagents; the orchestrator has its own orchestrator: rules and skills at the config root and on a trait (#833, #834).","2.5 3.2 4.7"],
+ ["R7","Reviewed phases, seats, their skills and rules","E","config","Declared fully: each seat's lists are its whole binding (0024). Seat skills and rules bind only inside runs and for subagents; the orchestrator has its own orchestrator: rules and skills at the config root and on a trait (#833, #834).","2.5 3.2 4.7"],
  ["R8","Which types need the user's acceptance, judged against what","W","config","A required acceptance note already gates; a blocking decision under a human-only class is already a server-enforced human gate. Missing: the note being satisfied only by an answered decision of the right class. Settled: this becomes a gate (gap 1).","1.7 2.5 6.8 7.3"],
  ["R9","What follows acceptance: a ship or release step","W","config","A release type ordered by blocks edges, or a run-profile post-merge step. No trigger fires on acceptance.","1.7 2.6"],
  ["R10","Sending work back when acceptance fails","W","config","A reviewer Fail goes through a fix cycle; reopening one terminal child works. The user's own send-back has no path, and there is no review-to-work edge.","2.5"],
@@ -251,7 +248,7 @@ const R=[
  ["R13","Standing instructions to the director per class","O","host instructions","Conduct. The director session loads the project's own instructions; no config surface needed.","3.6"],
  ["R14","What plan approval sets in motion","W","config","Steering off silences the post-plan step, but also stops materializing. Nothing says 'materialize but do not build', or 'build only the refined items'. Settled: approval routing becomes an extensions.claude-code key, defaulting to today's behaviour and set by each template.","2.4 3.2 6.5 7.3"],
  ["R15","A standing-work policy for unattended draining","O","skill arguments","Filters and bounds are invocation arguments to ralph, like audit presets (R27), and recurrence is host scheduling (R34). Treated like R27 (2026-11-26); only a persisted policy is held, and ralph's text is to say which guards headless iteration turns off.","3.7"],
- ["R16","Model and effort per class of work","W","plugin file","A trait's dispatch covers every phase and seat. Classes with no seat (coordinator, research, audit) have no project override.","3.2 4.7"],
+ ["R16","Model and effort per class of work","W","config, plugin file","A seat declares its agent, model and effort, and a trait's dispatch overrides them (0024). Classes with no seat (coordinator, research, audit) stay in the dispatch policy.","3.2 4.7"],
  ["R17","How work is ordered","O","held","Held at your request: next orderBy plus item priority and complexity. No proposal.","1.3 2.2 7.4"],
  ["R18","A retrospective per closed run or per finished node","E","config","retrospective.boundary run or scope; scope fires per completed node. See the auto-parent trap.","3.8 5.1 6.9"],
  ["R19","Process changes with history and rollback","O","server contract","Config history and rollback exist; landing a change in the right layer is the tune skill's job. Obsolete as framed (2026-11-26): it is the tool contract, not project config.","5.4 5.5"],

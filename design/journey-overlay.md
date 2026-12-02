@@ -110,16 +110,16 @@ A server fact the journeys depend on, checked against the code.
 | 8 | fits (was gap) | Plan store on every host (owner decision 26; P7) |
 | 9 | fits | `create_tree` validation |
 | 10-11 | fits | Relayed answer on the decisions surface, class `answerers`, credential (P2) |
-| 12 | fits | Seat facts, `writes`, effective `transitions` in the dispatch, seat lists that state the whole binding, two rule classes ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0018](decisions/0018-content-placement.md), [0024](decisions/0024-seats-are-explicit.md); P9, P12) |
+| 12 | fits | Seat facts, `writes`, effective `transitions` in the dispatch, seat lists that state the whole binding, the seat's declared agent, model and effort, two rule classes ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0018](decisions/0018-content-placement.md), [0024](decisions/0024-seats-are-explicit.md); P9, P12) |
 | 13 | fits | `enters`; seat gate, note gate |
-| 14 | fits | Review lanes from declared seats (P9) |
+| 14 | fits | One feature review by the feature type's declared reviewer seat, with the server holding the feature in review; stories self-reviewed by their implementer ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md); P9) |
 | 15-16 | fits | Notes by purpose (P10) |
 | 17 | fits (was leak) | Claims as evidence on the acceptance decision, presence checked by the gate ([0012](decisions/0012-acceptance-gate-note-form.md); P4) |
 | 18 | fits | J-F1: the accept skill uses the run token (P7); acceptance gate (P4); seat gate |
 | 19-20 | fits | Accept card (P7), rendered through the shared presentation reference (owner decision 23) (P13) |
 | 21 | fits | Relayed answer (P2); acceptance note as an orchestrator note written with the run token (P9, P7) |
 | 22 | fits | Decisions surface on every profile, `decide` capability ([0003](decisions/0003-role-neutral-decisions-surface.md); P2) |
-| 23 | fits | Run token; fix cycle from seat facts (P7, P9) |
+| 23 | fits | Run token; fix cycle from seat facts, the Fail's class, reason and ruler recorded in dispatch provenance (P7, P9; [0025](decisions/0025-feature-review-and-self-reviewed-stories.md)) |
 | 24 | fits | Acceptance gate (P4) |
 | 25 | fits | `postRun[].when: accept` (P4) and `postRun[].skill` (P13) |
 
@@ -137,7 +137,7 @@ A server fact the journeys depend on, checked against the code.
 | 16 | fits | The grant offered as one plain choice and recorded in the user's own words; harness-neutral (G1; P4, P7) |
 | 17 | fits | Decisions surface, acceptance gate (P2, P4) |
 | 18 | fits | `writes`, seat lists that state the whole binding, dispatch guard ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [0024](decisions/0024-seats-are-explicit.md); P9) |
-| 19-20 | fits | Seat-less type, no run; phase gates |
+| 19-20 | fits | Seat-less type, worked inline and never planned into a run ([0024](decisions/0024-seats-are-explicit.md)); phase gates |
 | 21-23 | fits | `next` returns startable work ([0004](decisions/0004-next-means-startable.md); P1), in the order the plan or the user stated through rank ([0013](decisions/0013-sibling-rank.md); P8) |
 | 24 | fits | - |
 | 25 | fits (was gap) | learn fetches Task Orchestrator's docs, glossary and design at the installed version, plus the user's served schema and config (G2; [0019](decisions/0019-learn-reads-upstream-sources.md); S68; P7) |
