@@ -112,7 +112,15 @@ class SeatsExplicitParseTest {
     fun `a mapping with no add list reads as absent`() {
         val d = doc(seatDoc("rules: {remove: [a1]}"), ParseMode.MIGRATION)
         assertNull(seatOf(d).rules)
-        assertTrue(d.warningViolations.any { it.path == "$seatPath/rules" }, "${d.warningViolations}")
+        assertTrue(d.warningViolations.any { it.path == "$seatPath/rules" && "'remove'" in it.reason }, "${d.warningViolations}")
+    }
+
+    @Test
+    fun `a stored mapping names the keys other than add that it ignores`() {
+        val d = doc(seatDoc("rules: {add: [a1], other: 1}"), ParseMode.MIGRATION)
+        assertEquals(listOf("a1"), seatOf(d).rules)
+        val finding = d.warningViolations.single { it.path == "$seatPath/rules" }
+        assertTrue("ignoring key(s) 'other'" in finding.reason, finding.reason)
     }
 
     // ------------------------------------------------------------------ whole-field inheritance across layers

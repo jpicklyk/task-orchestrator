@@ -131,9 +131,10 @@ class TraitResolver(
      * neither an override nor a phase profile is omitted.
      *
      * With [withSeatEntries] the seat entry's own dispatch ([SeatDefinition.dispatch], decision 0024) is the lowest layer:
-     * each field of the phase profile falls back to the seat's, and the override is laid over that, so a field the
-     * override clears stays cleared. A seat whose resolved profile has no field set is then omitted too. The served
-     * `dispatchBySeat` does not pass it: a seat's own dispatch is served on the seat.
+     * each field the trait resolution above leaves unset (absent, or cleared by an override's explicit `null`, which
+     * clears only the traits' value) takes the seat's value. That is what a client sees when it lays the served
+     * `dispatchBySeat` (which omits unset fields) over the seat entry. A seat whose resolved profile has no field set is
+     * omitted. The served `dispatchBySeat` does not pass it: a seat's own dispatch is served on the seat.
      */
     fun dispatchBySeat(
         traits: List<String>,
@@ -169,12 +170,15 @@ class TraitResolver(
             val profiles = LinkedHashMap<String, DispatchProfile>()
             for (seat in seatsInOrder) {
                 val seatName = seat.name
-                val phaseDefault = if (withSeatEntries) overlay(phaseDefaults[role], seat.dispatch) else phaseDefaults[role]
+                val phaseDefault = phaseDefaults[role]
                 val override = selectingByRole[role]?.get(seatName) ?: roleOverrides[seatName]
-                when {
-                    override != null -> profiles[seatName] = override.applyTo(phaseDefault)
-                    phaseDefault != null -> profiles[seatName] = phaseDefault
-                }
+                val fromTraits =
+                    when {
+                        override != null -> override.applyTo(phaseDefault)
+                        else -> phaseDefault
+                    }
+                val profile = if (withSeatEntries) overlay(fromTraits, seat.dispatch) else fromTraits
+                profile?.let { profiles[seatName] = it }
             }
             if (profiles.isNotEmpty()) result[role] = profiles
         }

@@ -6,4 +6,4 @@
 
 ### Removed
 
-- **The `{ add: [..] }` form of a `rules` or `skills` list is gone.** A seat's and the orchestrator's lists are each the whole binding, inherited or replaced whole across the server and per-root layers. A pushed or validated document that still uses the add form is refused with an error that says to state the whole list; a config version stored before the change still loads, its entries read as the whole list. The `bindingListAdd` feature is no longer advertised.
+- **The `{ add: [..] }` form of a `rules` or `skills` list is gone.** A seat's and the orchestrator's lists are each the whole binding, inherited or replaced whole across the server and per-root layers. A pushed or validated document that still uses the add form is refused with an error that says to state the whole list, and a mounted global config file that still uses it stops the server at the boot import until the file states whole lists. A config version stored before the change, and an item pinned to one, still loads: its `add` entries are read as the whole list. The `bindingListAdd` feature is no longer advertised.

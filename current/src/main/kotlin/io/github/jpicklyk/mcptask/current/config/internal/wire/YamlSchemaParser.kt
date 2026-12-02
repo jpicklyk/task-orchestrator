@@ -964,7 +964,9 @@ internal object YamlSchemaParser {
         var list = raw as? List<*>
         var elementsPath = fieldPath
         if (list == null && raw is Map<*, *>) {
-            warnings.soft(fieldPath, addFormRemoved(subject, field))
+            val ignored = raw.keys.map { it.toString() }.filter { it != ConfigKeyCatalog.BINDING_LIST_ADD }
+            val ignoredText = if (ignored.isEmpty()) "" else "; ignoring key(s) ${ignored.joinToString(", ") { "'$it'" }}"
+            warnings.soft(fieldPath, addFormRemoved(subject, field) + ignoredText)
             list = raw[ConfigKeyCatalog.BINDING_LIST_ADD] as? List<*> ?: return null
             elementsPath = "$fieldPath/${ConfigKeyCatalog.BINDING_LIST_ADD}"
         }

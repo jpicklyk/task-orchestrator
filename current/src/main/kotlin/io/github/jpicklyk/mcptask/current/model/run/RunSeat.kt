@@ -112,6 +112,8 @@ data class RunSeat(
          * in the queue phase, `implementer` entering the work phase, and `reviewer` in the review phase when the schema has
          * one. The phases and the entering seat are the ones the plugin's seat hooks assumed for these names before the
          * server served them. They declare no `rules`, `skills`, `writes` or dispatch: a run never dispatches them.
+         * `assign` accepts them for any seat-less item, a `lifecycle: none` one included, but the schema read serves no
+         * `defaultSeats` for a `lifecycle: none` schema, which has no phases.
          */
         fun defaultSeatDefinitions(hasReviewPhase: Boolean): List<SeatDefinition> =
             listOfNotNull(

@@ -148,8 +148,8 @@ class ConfigValidator(
      * (or a required trait note no schema here lists) whose seat no seat owns; an `independent_of` or seat `after` name no
      * seat declares; a trait `dispatch` seat override no seat declares for its phase; the same guidance on several notes; a per-root schema or trait that shadows a server one; a trait with no
      * `applies_when`; a seat `rules` entry that is not served; a seat or note skill that names a served rule; a seat that
-     * declares no `skills`; a seat of a type here whose dispatch (its entry, then its type's `default_traits` dispatch
-     * for its phase and seat, field by field) resolves without a model or an effort. The
+     * declares no `skills`; a seat of a type here whose dispatch (its type's `default_traits` dispatch for its phase and
+     * seat, each unset or cleared field taking the seat entry's value) resolves without a model or an effort. The
      * required-unowned-note case is [validate]'s warning and is not repeated here. The result is
      * distinct and sorted by path, then reason. The caller passes a valid document (the paths use the positions of a
      * strict parse; the parser collapses a repeated seat rule or skill, so those two use raw positions).
@@ -366,8 +366,8 @@ class ConfigValidator(
             noteSkillChecks(schema.notes, rawSchema?.get("notes") as? List<*>, base)
         }
 
-        // A seat whose dispatch resolves without a model or an effort (decision 0024), per type: the seat entry, under its
-        // type's default_traits dispatch for that phase (each field falls back to the seat's), under the trait seat override.
+        // A seat whose dispatch resolves without a model or an effort (decision 0024), per type: its type's default_traits
+        // dispatch for the seat (seat override over phase profile), each field it leaves unset or clears taking the seat's.
         schemas.forEach { (name, schema) ->
             val merged = mergedAll.getValue(name)
             if (merged.seats.isEmpty()) return@forEach

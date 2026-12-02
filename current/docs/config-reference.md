@@ -114,8 +114,9 @@ unset. The server serves each declared field on the seat in `items_read` `schema
 trait's `dispatch` overrides it for the items that carry the trait. The `seatDispatch` feature advertises it.
 
 `config` `validate` lints a seat of a type in the document whose dispatch resolves without a `model` or an `effort`: the
-seat entry, under the type's `default_traits` phase dispatch for the seat's phase (each field falls back to the seat's),
-under the trait seat override (a field the override clears stays cleared). The finding is at the seat, or at the
+type's `default_traits` dispatch for the seat (the seat override over the phase profile), with each field it leaves unset
+or clears taking the seat entry's value. A trait field set to `null` clears only the traits' value; the seat entry's value
+then applies, as it does for a client laying the served `dispatchBySeat` over the seat. The finding is at the seat, or at the
 `default_traits` entry of the trait that brings the seat. Item traits are not seen. It is a lint finding: the push still
 succeeds, and the run planner refuses such a seat.
 

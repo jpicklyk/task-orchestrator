@@ -10,9 +10,9 @@ import kotlin.test.assertTrue
 
 /**
  * Decision 0024's `config validate` advisories, both warning-only lint findings: a declared seat that declares no `skills`,
- * and a seat of a type whose dispatch resolves without a model or an effort. The dispatch is the seat entry's, under its
- * type's `default_traits` phase dispatch for the seat's phase (each field falls back to the seat's), under the trait seat
- * override (a field it clears stays cleared).
+ * and a seat of a type whose dispatch resolves without a model or an effort. The dispatch is its type's `default_traits`
+ * dispatch for the seat (the seat override over the phase profile), each field that leaves unset, or clears with an
+ * explicit `null`, taking the seat entry's value: a trait clear removes only the traits' value.
  */
 class SeatsExplicitLintTest {
     private val validator = ConfigValidator(NetworkntConfigStructuralValidator(), GlobalConfigSource { null })
@@ -96,7 +96,7 @@ class SeatsExplicitLintTest {
     }
 
     @Test
-    fun `a default trait's seat override that clears a field leaves the seat without it`() {
+    fun `a default trait's seat override that clears a field clears only the traits' value, so the seat entry's applies`() {
         val traits =
             arrayOf(
                 "traits:",
@@ -108,10 +108,30 @@ class SeatsExplicitLintTest {
                 "        seats:",
                 "          implementer: { effort: null, agent: a }"
             )
-        val text = typeDoc(", skills: [s], model: m, effort: low", "    default_traits: [d]") + yaml(*traits)
-        val findings = noDispatch(lint(text))
-        assertEquals(listOf("/work_item_schemas/x/seats/0"), findings.map { it.path })
+        assertEquals(
+            emptyList(),
+            noDispatch(lint(typeDoc(", skills: [s], model: m, effort: low", "    default_traits: [d]") + yaml(*traits)))
+        )
+        val findings = noDispatch(lint(typeDoc(", skills: [s], model: m", "    default_traits: [d]") + yaml(*traits)))
+        assertEquals(listOf("/work_item_schemas/x/seats/0"), findings.map { it.path }, "control: no seat effort to fall back to")
         assertTrue("without effort" in findings.single().reason, findings.single().reason)
+    }
+
+    @Test
+    fun `a trait phase dispatch that clears nothing still lets the seat entry supply the rest`() {
+        val traits =
+            arrayOf(
+                "traits:",
+                "  d:",
+                "    applies_when: always",
+                "    notes: []",
+                "    dispatch:",
+                "      work: { agent: a }"
+            )
+        assertEquals(
+            emptyList(),
+            noDispatch(lint(typeDoc(", skills: [s], model: m, effort: low", "    default_traits: [d]") + yaml(*traits)))
+        )
     }
 
     @Test
