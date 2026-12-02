@@ -1,12 +1,12 @@
 ---
 name: self-review
-description: How the implementer of a story checks its own change before handing it over, at a depth that fits the size of the change - every acceptance criterion shown by a test, the diff read for scope and correctness, the checks run. Bound to the implementer seat; the independent check is the feature review.
+description: How the implementer of a story checks its own change before handing it over, at a depth that fits the size of the change - every acceptance criterion shown by a test, the diff read for scope and correctness, the checks run.
 user-invocable: false
 ---
 
 # Self-review
 
-You built the change and wrote its tests. Before you hand it over, check it the way a reviewer would, at a depth that fits its size. This is the builder's check, not an independent one: the feature review reads what you record here and checks it against the code.
+You built the change and wrote its tests. Before you hand it over, check it the way a reviewer would, at a depth that fits its size. This is the builder's check, not an independent one, so record it plainly enough for someone else to verify.
 
 ## Size the review to the change
 

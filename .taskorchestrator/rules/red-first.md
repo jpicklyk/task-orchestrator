@@ -10,10 +10,8 @@ item gets no red-proof.
 shapes that leave the orchestrator nothing to run; any other text asks it for a red-proof turn.
 
 1. **Test first.** Before any production edit, write the regression test from the `diagnosis`
-   reproduction, in the existing test file the `diagnosis` names (a run gives the implementer only
-   the test files its planner names as existing-test edits; a new test file needs a test-author
-   seat, so the `diagnosis` says when no test file fits and the item goes to the user before work
-   starts). Test through a surface that exists today: a bug is visible through existing behaviour. When the fix must add a
+   reproduction, in the test file the `diagnosis` names: an existing one, or a new one when none
+   fits, which the implementer creates (decision 0023). Test through a surface that exists today: a bug is visible through existing behaviour. When the fix must add a
    declaration the test needs, add it first as a stub that keeps the current (buggy) behaviour.
 2. **See it red.** Run the test scoped to its own test classes against the unfixed code. It must
    fail on the behaviour it asserts; a compile or setup failure is not red. A test that passes

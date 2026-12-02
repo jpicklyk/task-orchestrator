@@ -73,7 +73,7 @@ Example: `session-tracking` labelled `seat: orchestrator` is written by whoever 
 
 ### Orchestrator binding
 
-The `orchestrator:` block of a config, with `rules` (rule keys) and `skills` (skill names), declared at the config root or under a trait and never at schema level; a schema reaches a trait's binding through its `default_traits`. It names what binds the orchestrator, the way a seat's `rules` and `skills` name what binds that seat, without making a type seat-aware. An absent list means the plugin's defaults apply and `[]` means none. The root binding resolves per field (per-root, then server); a per-root `{add: [..]}` list composes on the server list (server entries first, duplicates dropped); a trait's binding replaces the server trait's whole, and an item's traits each keep their own. In code: `OrchestratorBinding` with a `BindingListMode` (`REPLACE` or `ADD`) per list.
+The `orchestrator:` block of a config, with `rules` (rule keys) and `skills` (skill names), declared at the config root or under a trait and never at schema level; a schema reaches a trait's binding through its `default_traits`. It names what binds the orchestrator, the way a seat's `rules` and `skills` name what binds that seat, without making a type seat-aware. A list states the whole binding: an absent list, after the server and root layers resolve, binds nothing beyond `protocol.orchestrator`, and `[]` means none. The root binding resolves per field: a per-root list replaces the server list whole, and a root that does not mention a list inherits the server's whole; a trait's binding replaces the server trait's whole, and an item's traits each keep their own ([0024](design/decisions/0024-seats-are-explicit.md)). In code: `OrchestratorBinding` with a `BindingListMode` per list, whose `ADD` mode 0024 removes.
 
 Distinct from: seat. A seat is a position a dispatched agent fills; the binding is declared for the orchestrator, which fills no seat.
 Don't call it: orchestrator seat.
@@ -102,12 +102,24 @@ A plugin skill that says how Task Orchestrator works: its tools, phases, gates, 
 
 Distinct from: an engineering skill, which holds method for a seat's work and which a project's binding may replace ([0018](design/decisions/0018-content-placement.md)).
 
+### Core skill
+
+A mechanics skill an agent type preloads through its agent file's frontmatter `skills:`, so it is in the agent's context before its first turn: what the agent needs to play its role in any project. No project replaces it, and it is kept small because every dispatch of that agent type reads it ([0024](design/decisions/0024-seats-are-explicit.md)).
+
+Distinct from: a method skill, which a seat binds and a project may replace.
+
+### Method skill
+
+An engineering skill a seat's `skills:` list (or a note's `skill:`) binds: how to do the work well in this project, such as implementation standards, testing practice, self-review or review method. A project may replace it, and the skill gate holds the seat's agent until it has invoked every method skill its seat binds ([0024](design/decisions/0024-seats-are-explicit.md)).
+
+Distinct from: a core skill, which the agent type preloads and no project replaces.
+
 ### Shipped default
 
-Generic policy the tool author ships and a project may replace: an engineering skill or conduct rule a seat gets by its name, a mechanism trait in the server config, a setup template. It reaches a project through the same seam the project uses to replace it, and it never carries a format Task Orchestrator parses.
+Generic policy the tool author ships for a project to take up or replace: an engineering skill or conduct rule a setup template writes into a seat's or the orchestrator's list, a mechanism trait in the server config, a setup template. It reaches a project as explicit config, never by a seat's name ([0024](design/decisions/0024-seats-are-explicit.md)), and it never carries a format Task Orchestrator parses.
 
 Distinct from: the project's own process and skills; and Task Orchestrator's mechanics, protocol rules and purpose grammars, which no project replaces.
-In code: the defaults tables `hooks/lib/seat-skill-defaults.json` and `hooks/lib/seat-rules.json`; the server config under `deploy/global-config/`.
+In code: the plugin's `skills/` and `bundled-rules/`, and the setup templates; the server config under `deploy/global-config/`. The defaults tables `hooks/lib/seat-skill-defaults.json` and the defaults rows of `hooks/lib/seat-rules.json` go with 0024.
 
 ## Session layers
 
