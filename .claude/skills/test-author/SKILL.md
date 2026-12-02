@@ -1,46 +1,20 @@
 ---
 name: test-author
-description: This codebase's supplements to the served rule test-author. Holds the numbered stubs that point at the rule, the tool-ban list, the claim-fixture instance, and the Kotlin, JUnit and MockK forbidden-pattern examples.
+description: This codebase's supplement to the shipped test-authoring skill, for planning and writing tests blind to the implementation. Holds the tool-ban list, the probes and harness gaps specific to this repo, the full-wiring method for server tests, the claim-fixture instance, the Kotlin, JUnit and MockK forbidden-pattern examples, and the note formats of the temporal-only mode.
 user-invocable: false
 ---
 
-# Test Authoring Framework
+# Test Authoring Supplement for This Codebase
 
-This skill is the Claude addendum to how test authorship is separated from implementation: the
-served rules hold the protocol, and what follows is what they lack for this codebase.
-
-The served rule `test-author` (`docs_read` `get`, `kind` `rule`, `slug` `test-author`, `rootId`) holds
-sections 1-10 below, together with the rules `forbidden-test-patterns` and `test-assertion-vacuity`.
-Sections 1-10 here are pointer stubs that keep their numbers (other files cite them) plus the
-Claude addendum the rules lack; section 11 holds only note formats. Where a stub and a rule differ, the
-rule wins.
+The method is the shipped `test-authoring` skill (scenarios and oracles, blindness, probes,
+forbidden patterns, vacuous negative assertions, fixtures by construction). The conduct is the
+served rules `test-author` and `forbidden-test-patterns`. What each note records is its guidance
+(`items_read` `schema`, `fields` `["guidance"]`). This file holds only what those lack for this
+codebase.
 
 ---
 
-## 1. When This Applies - The Two Seats
-
-Rule `test-author` section 1. Its single-item exception, when it applies, is section 11.
-
----
-
-## 2. Deriving Numbered Scenarios From Acceptance Criteria
-
-Rule `test-author` section 2 (happy / failure / edge partition, stable S-ids,
-`EXISTING-SURFACE` / `NEW-SURFACE` labels). The `declarationModules:`
-line is rule `test-author` section 1 (the extractor consumes it: rule `declarations-extractor`). The enumerated-surface `sweep:` line is rule `planning-sweeps` point 2.
-
----
-
-## 3. Oracle-Derivation Rule
-
-Rule `test-author` section 3.
-
----
-
-## 4. Blindness Rule - A Capability Boundary
-
-Rule `test-author` section 4 (declarations supplied, hard ban on implementation sources, filtered
-queries, stop and ask, self-disclosure). Claude addendum:
+## Blindness: tool ban
 
 - **Tool ban.** The ban covers `Read`, `Grep`, `sed`, `cat`, `head`, `Glob` preview and every
   `git diff`, `git show` and `git log -p` form except `git diff --name-only`.
@@ -49,53 +23,78 @@ queries, stop and ask, self-disclosure). Claude addendum:
 
 ---
 
-## 5. Red-Proofs and Who Runs Gradle
+## Can this assertion fail
 
-Rule `test-author` section 5 (read it there): a test author runs no red-proof. The manifest carries no mandatory per-scenario
-"what wrong behavior" line: see rule `test-assertion-vacuity` point 4, where an assertion that
-cannot name a bug it would catch is strengthened or marked `not-covered: <reason>`.
-
----
-
-## 6. Adversarial Probe Catalog
-
-Rule `test-author` section 6.
+The manifest carries no mandatory per-scenario "what wrong behavior" line: an assertion that cannot
+name a bug it would catch is strengthened or marked `not-covered: <reason>` (`test-authoring`
+`references/forbidden-patterns.md`, "Ask whether it can fail").
 
 ---
 
-## 7. Forbidden Patterns
+## Probes
 
-Rules `forbidden-test-patterns`, `test-author` section 7 and `test-assertion-vacuity`. Before/after
-examples are in `references/forbidden-patterns.md`. Claim-fixture instance: a claim built with
-`claimedAt = Instant.now()` and a past `claimExpiresAt` is rejected by `WorkItem.validate()`
-(through `ClaimState.orderingViolations`, `model/claim/ClaimState.kt`); derive `claimedAt = claimExpiresAt.minus(ttl)`.
+Besides the shipped probe list, try encoded or UNC-style variants of a path or identifier
+(`\\server\share\...`, `\\?\C:\...`). A platform-bound probe names the CI image it must be proven on.
 
 ---
 
-## 8. Ambiguity Arbitration
+## Harness gaps
 
-Rule `test-author` section 8. The orchestrator side of a red author-test is rule `arbitration`.
-
----
-
-## 9. On a Failing Test
-
-Rule `test-author` section 9.
+The Ktor `testApplication` harness merges repeated HTTP headers into one comma-joined value and
+sends no default `Host` header. A scenario that depends on raw multi-valued or missing-header
+behavior needs a harness that preserves that shape (a real engine over a raw socket, or an
+equivalent), not `testApplication` as-is.
 
 ---
 
-## 10. The Test Manifest
+## Full wiring
 
-Rule `test-author` section 10 and the `test-manifest` guidance (`items_read` `schema`, `fields`
-`["guidance"]`). A later pass rewrites the note in full, ending with a final `Amendments:` list.
+A test that drives a hand-built stand-in for a component, with inputs the author arranged, can
+pass without proving the real production wiring works. Assert through the public entry points
+production traffic uses, wired the way the running system wires them:
+
+1. **Public entry points.** Call the entry point an external caller would use: the tool's real
+   execution method built from the real composition root, the real routing layer with its real
+   middleware installed in the real order, or a public service or resolver method. Never an
+   internal helper reached only by pre-arranging its inputs by hand.
+2. **No hand-built replica of the wiring.** Never build a stripped-down, parallel execution
+   context, route table or service graph "for testing" that skips steps the real composition
+   performs (middleware order, content negotiation, dependency construction). A replica that
+   diverges can pass while the real system fails, or fail while it succeeds; either way the
+   verdict means nothing.
+3. **Build from the real composition root.** Where one canonical place assembles a component for
+   production, tests use that assembly path (fresh per test, or a fixture that itself uses it),
+   not the component's internals wired piece by piece.
+4. **Prefer the slower, real path.** Speed is not a reason to bypass the real wiring.
+
+In this codebase: MCP-tool tests call the tool's `execute` method built from the real composition
+entry point that assembles the production tool-execution context; REST-route tests install the
+real route-registration function with the same content-negotiation and middleware setup
+production uses, in the same order; service-layer tests call the public service or resolver
+methods, never internal helpers reached with pre-arranged fixture state. A hand-built replica of
+the tool-execution context or the route table is out of bounds even for convenience.
 
 ---
 
-## 11. Degraded Modes
+## Forbidden patterns: Kotlin examples
 
-Rule `test-author` section 1 names the single-item temporal-only mode; the separation that remains
-is in the shipped `test-authoring` skill's `references/blindness.md`, "Same-author work". Note
-formats for it:
+Before/after examples for this codebase are in `references/forbidden-patterns.md`. Claim-fixture
+instance: a claim built with `claimedAt = Instant.now()` and a past `claimExpiresAt` is rejected by
+`WorkItem.validate()` (through `ClaimState.orderingViolations`, `model/claim/ClaimState.kt`); derive
+`claimedAt = claimExpiresAt.minus(ttl)`.
+
+---
+
+## Test manifest
+
+A later pass rewrites the note in full, ending with a final `Amendments:` list.
+
+---
+
+## Degraded mode: one agent in both seats
+
+Rule `test-author` section 4 holds the conduct; the separation that remains is in the shipped
+`test-authoring` skill's `references/blindness.md`, "Same-author work". Note formats for it:
 
 - `test-manifest` first line is exactly `independence: temporal-only` (the waiver line,
   `manage-schemas` `references/config-format.md`, "The `independence: temporal-only` waiver"),

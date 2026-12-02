@@ -192,7 +192,7 @@ rule, any other pointer is invoked as a skill; see `schema-workflow`).
 `State matrix: n/a - <reason>` line, per rule `live-checks`.
 
 **Seat timing for `needs-test-author` items.** The planning seat fills and freezes `test-plan`
-before the queue-to-work `start`, per rule `test-author` section 1 and the `test-plan` note's
+before the queue-to-work `start`, per the `test-plan` note's `role: queue` and
 `seat: planner`.
 
 **Gate and lease failures.** On a `gate_blocked` reply, fill the notes in `detail.missing` from

@@ -45,7 +45,7 @@ exploration); `post-plan-workflow` only if child items need materialization. In 
 mode, ask the user to enter plan mode first.
 
 Front door "Planning rules" applies in full: the planning note's `skillPointer` (a served rule key is fetched as a rule, any other pointer
-is invoked as a skill, mechanics in `schema-workflow`; claims verified in source), rule `live-checks` (the State matrix) and rule `test-author` section 1 (`test-plan` frozen
+is invoked as a skill, mechanics in `schema-workflow`; claims verified in source), rule `live-checks` (the State matrix) and the `test-plan` note (a queue note the planner seat fills, so it is frozen
 before the advance).
 
 Advance: `advance` `transition` with `trigger: "start"`.
@@ -108,7 +108,7 @@ A fix after a failed test or review runs on a fresh agent at the raised effort (
 `references/post-run.md` "Fix cycle after a Fail").
 
 **Contract-change sweep discipline (orchestrator-owned, after the implementer returns and before
-build verification).** Follow rule `contract-change-sweep`, and declare each repair SHA in the
+build verification).** Follow rule `contract-change-sweep` with the `contract-change-sweep` skill, and declare each repair SHA in the
 review handoff. When a fix changes shipped behaviour after docs were written, grep the changed docs for claims
 about the old behaviour and fix or route each hit (dispositions as rule `planning-sweeps` point 3).
 
@@ -146,14 +146,15 @@ Agent(
   Working directory: <absolute path of the checkout>
   Branch (already checked out): <branch-name>
   Fetch these rules first (docs_read get, kind rule, slug the rule name): test-author,
-  forbidden-test-patterns, test-assertion-vacuity, test-harness.full-wiring, declarations-extractor.
+  forbidden-test-patterns, declarations-extractor. Read .claude/skills/test-author/SKILL.md (this repo's
+  test-authoring supplement: tool ban, harness gaps, full wiring, Kotlin examples).
   Declarations file (the public surface you may compile against): <path>
   Read notes only with a keys filter naming the item's queue-phase keys (items_read schema),
   never the seat's reads_exclude keys, and never open src/main by any tool.
   Before committing, run exactly: <the pasted verify command(s) for seat test-author>
   Run only your own test classes (-TestFiles) to see them red, then green. Never :current:test,
   :current:ktlintCheck or --rerun-tasks.
-  Commit as rules `protocol.commit` and `commit-message` say, then fill test-manifest per rule test-author section 10.
+  Commit as rules `protocol.commit` and `commit-message` say, then fill test-manifest per its guidance.
   Return line: <short>: commit <sha> | files: <list> | scenarios: <covered>/<total> |
   compile: EXIT=<n> [(own-file-errors: <files>)] | missing-declaration: <none or name>
   """,
