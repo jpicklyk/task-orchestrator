@@ -479,7 +479,7 @@ traits:
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "bindingListAdd"
+            "seatDispatch"
         )
 
     @Test

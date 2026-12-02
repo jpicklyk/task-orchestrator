@@ -15,7 +15,6 @@ import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.model.run.RunBudget
 import io.github.jpicklyk.mcptask.current.model.run.SeatDispatchOverride
-import io.github.jpicklyk.mcptask.current.model.schema.BindingListMode
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
 import io.github.jpicklyk.mcptask.current.model.schema.PinLayer
@@ -42,7 +41,7 @@ import java.util.concurrent.ConcurrentHashMap
  * |---|---|
  * | Schema for a type | per-root exact type -> server exact type -> per-root `"default"` -> server `"default"` -> none. A null type uses only the two `"default"` steps. Tags are never consulted. |
  * | Trait (every dimension) | when the per-root `traits:` map contains the name, notes, seats, resources, dispatch (by role and by seat), description, applies_when, builds and orchestrator ALL come from the per-root entry, and a dimension it does not declare is empty; otherwise all come from the server entry |
- * | orchestrator (root) | per FIELD (`rules` and `skills`): per-root value, else server, else unset (the plugin defaults apply); a per-root `{add}` composes on a server list (server entries first, deduped) |
+ * | orchestrator (root) | per FIELD (`rules` and `skills`), each list whole: a per-root list that is declared replaces the server's, a silent one inherits the server's exactly, else unset (bound to nothing) |
  * | Resource registry | server only (a per-root `resources:` section is ignored) |
  * | note_limits.mode | per-root explicit value, else server |
  * | independence (A2) | per-root block wins WHOLESALE (both `mode` and `require_verified` together), else server |
@@ -124,31 +123,13 @@ class LayeredConfig(
         if (perRootDeclaresTrait(name)) perRootDocument?.traitOrchestrator?.get(name) else global.traitOrchestratorBinding(name)
 
     /**
-     * The effective root `orchestrator:` binding, resolved per FIELD: the per-root `rules` (else the server's), the
-     * per-root `skills` (else the server's). Never null; a null field means no layer sets it.
+     * The effective root `orchestrator:` binding, resolved per FIELD, each list whole (decision 0024): the per-root
+     * `rules` when declared, else the server's; the same for `skills`. Never null; a null field means no layer sets it.
      */
     fun orchestratorBinding(): OrchestratorBinding {
         val local = perRootDocument?.orchestrator
         val server = global.orchestratorBinding()
-        val (rules, rulesMode) = composeBindingList(local?.rules, local?.rulesMode, server?.rules, server?.rulesMode)
-        val (skills, skillsMode) = composeBindingList(local?.skills, local?.skillsMode, server?.skills, server?.skillsMode)
-        return OrchestratorBinding(rules = rules, skills = skills, rulesMode = rulesMode, skillsMode = skillsMode)
-    }
-
-    /**
-     * One binding field across the two layers: per-root REPLACE (or no server list) wins as declared; a per-root ADD
-     * over a server list is that list followed by the added entries, duplicates dropped with the first occurrence kept,
-     * keeping the server list's own mode (a plain list stays plain, an ADD stays one ADD).
-     */
-    private fun composeBindingList(
-        local: List<String>?,
-        localMode: BindingListMode?,
-        server: List<String>?,
-        serverMode: BindingListMode?
-    ): Pair<List<String>?, BindingListMode> {
-        if (local == null) return server to (serverMode ?: BindingListMode.REPLACE)
-        if (localMode != BindingListMode.ADD || server == null) return local to (localMode ?: BindingListMode.REPLACE)
-        return (server + local).distinct() to (serverMode ?: BindingListMode.REPLACE)
+        return OrchestratorBinding(rules = local?.rules ?: server?.rules, skills = local?.skills ?: server?.skills)
     }
 
     /** Trait seats for [name] from the declaring layer; empty when that layer declares none. */

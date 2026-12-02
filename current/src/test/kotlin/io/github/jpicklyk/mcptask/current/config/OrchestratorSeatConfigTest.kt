@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.config
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
+import io.github.jpicklyk.mcptask.current.test.withoutSeatsExplicitAdvisories
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -35,7 +36,7 @@ class OrchestratorSeatConfigTest {
     private fun lint(text: String): List<ConfigViolation> {
         val p = parsed(text)
         assertEquals(emptyList(), validator.validate(p, ConfigScope.ROOT, null).errors, "fixture must validate without errors")
-        return validator.lint(p, null, emptySet())
+        return validator.lint(p, null, emptySet()).withoutSeatsExplicitAdvisories()
     }
 
     private val withConfirmation =

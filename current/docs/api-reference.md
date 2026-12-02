@@ -511,27 +511,31 @@ when given (one fixed order: per-root type, global type, per-root `default`, glo
 config). The `itemId` path resolves the item's fully trait-merged schema over its own `rootId` (a pinned item over
 its pinned config versions and base schema, so `configFingerprint` is the pinned layer's). The view is
 `{type, configFingerprint, configSource, schemaVersion?, stale?, notes: [{key, role, required, description,
-guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, dispatchBySeat?, orchestrator?, features}`;
+guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
 `schemaVersion` and `stale` are the item's pin view as in the full item view (item path only). `owningSeat` is the
 entry's [owning seat](../../GLOSSARY.md#owning-seat), a string or JSON `null` (unowned), on every entry. Seats,
 dispatch and the type-path vs item-path difference are described in
 [`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension).
-`orchestrator` is `{rules?, skills?, traits?: [{name, rules?, skills?}]}` (each list is an array, or `{"add": [..]}` when declared additively with no lower-layer list to extend; a seat's `rules` and `skills` take the same two forms): the layered root binding and, in trait order, the
+A seat carries its own `agent`, `model` and `effort` when it declares them. A schema that declares no seats (and has a
+lifecycle) serves `defaultSeats` instead of `seats`: the server's default seats (`planner` in queue, `implementer` entering
+work, and `reviewer` in review when the schema has a review-role note) in the seat shape, each with `declared: false`, and
+no rules, skills or dispatch ([config-reference.md](config-reference.md#default-seats)).
+`orchestrator` is `{rules?, skills?, traits?: [{name, rules?, skills?}]}` (each list is a plain array, as are a seat's `rules` and `skills`): the layered root binding and, in trait order, the
 traits that declare one (the item path reads item traits then the type's default traits through the item's pinned config; the type path
 reads the default traits; the declared-types form carries the root binding only). A declared empty list is `[]`, an absent list has
 no member, and the member is omitted when nothing is declared; the server never adds plugin defaults. No matching schema is not an error:
-the answer is `{schemaFree: true, orchestrator?}` (root binding, plus the item's own traits on the item path), with no `features`.
+the answer is `{schemaFree: true, defaultSeats, orchestrator?, features}` (`planner` and `implementer`; the root binding, plus the item's own traits on the item path).
 Giving both `type` and `itemId`, or `rootId` with `itemId`, is `invalid_request`.
 
 **Server feature advertisement.** `features` lists the optional-response capabilities this server can serve
-(`seats`, `dispatchBySeat`, `independent_of`, `rules`, `seatSkills`, `seatWrites`, `orchestratorNotes`, `resumeGate`, `terminalFromReview`, `answerProvenance`, `decisionTools`, `waitingOn`, `decisionAuthority`, `profileSets`, `rank`, `createTreeExistingDeps`, `declaredTypes`, `orchestratorBinding`, `bindingListAdd`), unconditionally, whatever the resolved config
+(`seats`, `dispatchBySeat`, `independent_of`, `rules`, `seatSkills`, `seatWrites`, `orchestratorNotes`, `resumeGate`, `terminalFromReview`, `answerProvenance`, `decisionTools`, `waitingOn`, `decisionAuthority`, `profileSets`, `rank`, `createTreeExistingDeps`, `declaredTypes`, `orchestratorBinding`, `seatDispatch`), unconditionally, whatever the resolved config
 declares, so a client can tell an old server from a config that declares no seats. `features` also appears
 on REST `GET /api/v1/info` and the `.well-known` service descriptor. `rules` advertises
 per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSkills` advertises a seat's `skills` list in
 the served `seats` and the `callerSeat` member of `context` and `transition`. `seatWrites` advertises the `writes` member
 every served seat carries (always present: the declared value, else true in the work phase; never enforced).
 `orchestratorNotes` advertises that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry
-carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `bindingListAdd` advertises that a seat's `rules` or `skills`, or an orchestrator list, may be served as the object `{add: [..]}` instead of an array.
+carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array.
 
 **`search`.** Ranked full-text hits through the shared search service. `kinds` picks the content: `item`
 (title, summary, description), `note` (bodies) and/or `document` (title and body of plan, rule and page
@@ -1542,7 +1546,7 @@ partial result.
 
 **`effective`** is one layered read. With `rootId` it is that root's config over the server's; without it, the
 server config alone (no scope check, `read` only). `schemas` lists every registered type resolved (`configSource`
-is `per-root` or `global`), `traits` carries `dispatch` and `resources` when declared, `orchestrator` (top level, and per trait that declares one) is `{rules?, skills?}` (arrays, or `{add: [..]}` when the resolved list is still additive: a root add with no server list, a root add over a server add, or a server add with no root list), `statusGraph` is the
+is `per-root` or `global`), `traits` carries `dispatch` and `resources` when declared, `orchestrator` (top level, and per trait that declares one) is `{rules?, skills?}` (plain arrays, each list resolved whole), `statusGraph` is the
 structural transition graph for those types, and the two fingerprints are omitted when that layer has none. The
 status graph is structural: it shows which triggers are valid per role, not whether an item's gates would pass.
 

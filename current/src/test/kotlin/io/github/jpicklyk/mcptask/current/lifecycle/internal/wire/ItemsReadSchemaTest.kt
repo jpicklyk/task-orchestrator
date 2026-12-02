@@ -260,7 +260,7 @@ class ItemsReadSchemaTest {
         }
 
     @Test
-    fun `DT7 the declared-types answer advertises declaredTypes once, then orchestratorBinding and bindingListAdd last and once`(): Unit =
+    fun `DT7 the declared-types answer advertises declaredTypes once, then orchestratorBinding and seatDispatch last and once`(): Unit =
         irApp(db.db, dir, yaml = yaml) { _ ->
             val features =
                 select(schema(""))
@@ -268,10 +268,10 @@ class ItemsReadSchemaTest {
                     .getValue("features")
                     .jsonArray
                     .map { it.jsonPrimitive.content }
-            assertEquals(listOf("orchestratorBinding", "bindingListAdd"), features.takeLast(2), "$features")
+            assertEquals(listOf("orchestratorBinding", "seatDispatch"), features.takeLast(2), "$features")
             assertEquals(1, features.count { it == "declaredTypes" }, "$features")
             assertEquals(1, features.count { it == "orchestratorBinding" }, "$features")
-            assertEquals(1, features.count { it == "bindingListAdd" }, "$features")
+            assertEquals(1, features.count { it == "seatDispatch" }, "$features")
         }
 
     @Test
@@ -388,7 +388,7 @@ class ItemsReadSchemaTest {
             val byType = select(schema(""","type":"no-such-type""""))
             assertTrue(byType.raw.contains("\"schemaFree\":true"), byType.raw)
             assertEquals("schemaFree", byType.data.keys.first(), byType.raw)
-            assertFalse("features" in byType.data, byType.raw)
+            assertTrue("features" in byType.data, "the schema-free answer carries features (0024): ${byType.raw}")
             val o = checkNotNull(byType.data.orchestrator())
             assertEquals(listOf("r1"), o.listOrNull("rules"))
             assertFalse("traits" in o, "$o")
@@ -399,14 +399,15 @@ class ItemsReadSchemaTest {
         }
 
     @Test
-    fun `OB6 nothing declared serves no orchestrator member in any form and schemaFree is exactly schemaFree true`(): Unit =
+    fun `OB6 nothing declared serves no orchestrator member and schemaFree carries only the default seats and features`(): Unit =
         irApp(db.db, dir, yaml = yaml) { rig ->
             assertFalse("orchestrator" in select(schema("")).data)
             assertFalse("orchestrator" in select(schema(""","type":"feature-task"""")).data)
             val free = select(schema(""","type":"no-such-type""""))
-            assertEquals("{\"schemaFree\":true}", free.data.toString())
+            assertEquals(listOf("schemaFree", "defaultSeats", "features"), free.data.keys.toList(), free.raw)
             val item = rig.make("Mystery", type = "no-such-type")
-            assertEquals("{\"schemaFree\":true}", select(schema(""","itemId":"${item.id}"""")).data.toString())
+            val byItem = select(schema(""","itemId":"${item.id}"""")).data
+            assertEquals(listOf("schemaFree", "defaultSeats", "features"), byItem.keys.toList(), "$byItem")
         }
 
     @Test

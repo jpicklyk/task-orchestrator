@@ -302,6 +302,16 @@ class EffectiveConfigResolver private constructor(
         return TraitResolver(layered(rootId)).dispatchBySeat(traits, seats)
     }
 
+    /**
+     * [schema] merged with its own `default_traits` under [rootId] (no item traits): what the type path reads to decide
+     * whether the type is seat-less and has a review phase, so a type whose seats come from its default traits is not
+     * served the default seats.
+     */
+    suspend fun typeSchemaWithDefaultTraits(
+        schema: WorkItemSchema,
+        rootId: UUID?
+    ): WorkItemSchema = TraitResolver(layered(rootId)).mergeSchema(schema, emptyList(), schema.type)
+
     /** Resource registry visible to [rootId]: the server registry only (see [LayeredConfig.resourceRegistry]). */
     suspend fun resolveResourceRegistry(rootId: UUID?): Map<String, ResourceDefinition> = layered(rootId).resourceRegistry()
 
