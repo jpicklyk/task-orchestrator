@@ -19,6 +19,10 @@ extensions:
         note-volume: { measured: 2026-11-02, review-share-pct: 31, review-checklist-avg-kb: 6.5, largest-note-kb: 37 }
         work-notes: { measured: 2026-11-07, work-avg-bytes: 1127, work-avg-target-bytes: 800 }
 
+# A note body over its maxLength is refused (note_too_long), not stored with a warning.
+note_limits:
+  mode: reject
+
 orchestrator:
   # The whole binding (decision 0024): nothing is added from plugin defaults.
   rules: [orchestration-discipline, closure-notes, feature-closure, trait-selection, live-checks, contract-change-sweep, test-file-ownership]
@@ -63,8 +67,8 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked]
     seats:
-      - { name: planner,      phase: queue, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture, self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
+      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards, repo-architecture, self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
     notes:
       - key: task-scope
         role: queue
@@ -86,9 +90,9 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked, reviewed]
     seats:
-      - { name: planner,      phase: queue, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
-      - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
+      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes:
       - key: diagnosis
         role: queue
@@ -110,9 +114,9 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [session-tracked, reviewed]
     seats:
-      - { name: planner,      phase: queue, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
-      - { name: reviewer,     phase: review, skills: [task-orchestrator:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
+      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
+      - { name: reviewer,     phase: review, model: opus, effort: high, skills: [task-orchestrator:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
       - key: specification
         role: queue
@@ -285,14 +289,14 @@ traits:
     description: "Adds a separate reviewer seat and the review record to a feature-task, so the story is checked independently before the feature review."
     applies_when: "a feature-task that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review)."
     seats:
-      - { name: reviewer, phase: review, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes: *reviewed-notes
 
   needs-test-author:
     description: "Adds the test-author seat with test-plan, test-manifest and test-independence-audit notes, so tests are written blind to the implementation."
     applies_when: "on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. On a feature-task, apply together with story-review, whose reviewer seat owns test-independence-audit."
     seats:
-      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], skills: [task-orchestrator:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns] }
+      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], model: sonnet, effort: medium, skills: [task-orchestrator:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns] }
     orchestrator: { rules: [arbitration, declarations-extractor] }
     notes:
       - key: test-plan
@@ -306,6 +310,7 @@ traits:
       - key: test-manifest
         role: work
         seat: test-author
+        independent_of: [implementer]
         required: true
         description: "Test-author record — files, commit SHA range, scenario coverage mapping, and forbidden-pattern declaration."
         maxLength: 3000
