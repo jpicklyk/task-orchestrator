@@ -137,7 +137,7 @@ and add no BLOCKS edge; a hand-dispatch still dispatches sequentially, without a
 **Test-file ownership boundary.** Rule `test-file-ownership`.
 
 **Contract-change sweep discipline (orchestrator-owned, after the implementers return and before
-build verification).** Follow rule `contract-change-sweep`, and declare each repair SHA in the
+build verification).** Follow rule `contract-change-sweep` with the `contract-change-sweep` skill, and declare each repair SHA in the
 review handoff (the Review scoping commit map). When a fix changes shipped behaviour after docs were written, grep the changed docs for claims
 about the old behaviour and fix or route each hit (dispositions as rule `planning-sweeps` point 3).
 

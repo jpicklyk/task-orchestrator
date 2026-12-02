@@ -188,11 +188,11 @@ each with where the excluded work goes instead>`.
 ## Test author protocol
 
 Only for an item carrying `needs-test-author`: one author per item, `src/test/**` only, dispatched after that item's implementer returns. Fetch
-rules `test-author`, `forbidden-test-patterns`, `test-assertion-vacuity`, `test-harness.full-wiring`,
-and `declarations-extractor` (each with `docs_read` `get`, `kind` `rule`, `slug` the rule name) for the
-full protocol — blindness, oracle-derivation, scope, forbidden patterns, harness wiring, and the
-declarations-extractor seat's accuracy contract and orchestrator scan all live there now. Inline
-here only what those rules cannot supply — the wave-specific parameters:
+rules `test-author`, `forbidden-test-patterns` and `declarations-extractor` (each with `docs_read` `get`,
+`kind` `rule`, `slug` the rule name) for the conduct (blindness, scope, forbidden patterns, the
+declarations-extractor seat's accuracy contract and orchestrator scan), and read
+`.claude/skills/test-author/SKILL.md` for this repo's test-authoring method (tool ban, harness gaps,
+full wiring, Kotlin examples). Inline here only what those cannot supply - the wave-specific parameters:
 
 **Declarations file:** `<path the declarations-extractor seat writes to for this item>`.
 
@@ -215,8 +215,8 @@ Return line (rule `test-author` `claude:`): `<short-uuid>: commit <sha> | files:
 ## Contract-change sweep
 
 Fetch rule `contract-change-sweep` with `docs_read` `get` (`rootId` the project root, `kind` `rule`, `slug` `contract-change-sweep`)
-for the full rule — timing, what counts as tightening, the sweep steps, and the construction-only
-repair discipline all live there now. Inline here only the wave-specific fact:
+for the timing and the construction-only repair discipline; what counts as tightening and the sweep
+steps are the `contract-change-sweep` skill. Inline here only the wave-specific fact:
 
 Tightening changes this wave: `<per item — the tightened contract, or "none">`.
 

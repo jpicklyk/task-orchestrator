@@ -24,8 +24,10 @@ Read the `Red-first:` line in `implementation-notes`; a doubted result is a find
 
 ## Test substance (every reviewed item, with or without `needs-test-author`)
 
-Fetch the served rules `forbidden-test-patterns` and `test-assertion-vacuity` as rules (`config` op
-`rules`, `key`, `rootId`) and judge every test the diff adds or changes against them. Also check
+Fetch the served rule `forbidden-test-patterns` as a rule (`config` op `rules`, `key`, `rootId`) and
+judge every test the diff adds or changes against it, against the vacuity checks of the
+`test-authoring` skill's `references/forbidden-patterns.md` ("Vacuous negative assertions"), and
+against the harness gaps and full-wiring method in `.claude/skills/test-author/SKILL.md`. Also check
 for happy-path-only coverage: tests that cover only the happy path of a change that has failure and
 edge cases are a gap to report.
 

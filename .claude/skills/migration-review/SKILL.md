@@ -67,9 +67,21 @@ Startup then verifies the trigger/FTS inventory and runs the FTS `integrity-chec
 - [ ] Is the schema change backward compatible with the previous application version?
 - [ ] Docker volume data survives container restarts — migration is permanent
 
+## Step 6: Upgrade Rehearsal Plan
+
+For a migration that copies, backfills or drops data, plan a Docker upgrade rehearsal. The upgrade
+harness migrates a seeded database; the rehearsal runs the real image upgrade against a populated
+volume, where a dropped, duplicated or mangled row shows up as a count that does not match.
+
+- **Never on a live volume.** The rehearsal runs only on throwaway volumes named `q<item>smoke-*`,
+  never on a volume a running server uses.
+- Populate the throwaway volume under the previous image, inject one malformed row the migration
+  must survive or reject, then start the new image on that volume.
+- State the expected before/after row count of each affected table, and the count log line the
+  migration must print; the rehearsal passes only when both match.
+
 ## Output
 
 Compose the `migration-assessment` note against the guidance items (1)-(6) (`items_read` `schema`,
-`fields` `["guidance"]`); do not restate their parts. Item (6), the Docker upgrade rehearsal the
-implementer owns, is written as a plan: the throwaway volumes, expected row counts, the injected
-malformed row and the count log line. Reference `.claude/skills/spec-quality/references/project-concerns.md` for additional codebase constraints.
+`fields` `["guidance"]`); do not restate their parts. Item (6) is the Step 6 rehearsal, written as
+a plan. Reference `.claude/skills/spec-quality/references/project-concerns.md` for additional codebase constraints.

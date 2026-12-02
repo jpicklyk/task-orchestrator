@@ -23,6 +23,7 @@ orchestrator:
   # The add form keeps the plugin defaults (orchestration-discipline, closure-notes) and appends this project's rules.
   # 0022 is withdrawn: this becomes a full plain list when the 0024 implementation removes the defaults and the add form.
   rules: { add: [trait-selection, live-checks, contract-change-sweep, test-file-ownership] }
+  skills: [contract-change-sweep]
 
 work_item_schemas:
 
@@ -153,7 +154,7 @@ traits:
         required: true
         description: "SQLite migration strategy — table recreation patterns, data migration, rollback plan."
         skill: "migration-review"
-        guidance: "Document: (1) what schema changes are needed (new columns, table recreation, index changes), (2) SQLite constraints, (3) data migration strategy for existing rows, (4) Flyway migration file name and version number, (5) FTS trigger/rebuild impact if a table with FTS triggers is recreated (see the migration-review table-recreation template), (6) for any migration that copies, backfills or drops data: a Docker upgrade rehearsal on throwaway volumes named q<item>smoke-* (never a live volume) with expected before/after row counts, one injected malformed row, and the count log line the rehearsal must show. The implementer owns the rehearsal."
+        guidance: "Document: (1) what schema changes are needed (new columns, table recreation, index changes), (2) SQLite constraints, (3) data migration strategy for existing rows, (4) Flyway migration file name and version number, (5) FTS trigger/rebuild impact if a table with FTS triggers is recreated, (6) for any migration that copies, backfills or drops data: a rehearsal plan - the throwaway volumes (named q<item>smoke-*), expected before/after row counts, one injected malformed row, the count log line the rehearsal must show, and that the implementer runs it."
 
   needs-api-compat-review:
     description: "Adds the api-compatibility review note: MCP tool surface and REST surface assessed separately."
@@ -287,7 +288,7 @@ traits:
     description: "Adds the test-author seat with test-plan, test-manifest and test-independence-audit notes, so tests are written blind to the implementation."
     applies_when: "on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. On a feature-task, apply together with story-review, whose reviewer seat owns test-independence-audit."
     seats:
-      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], rules: [test-author] }
+      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], skills: [task-orchestrator:test-authoring, test-author], rules: [test-author, forbidden-test-patterns] }
     orchestrator: { rules: [arbitration, declarations-extractor] }
     notes:
       - key: test-plan
@@ -297,14 +298,14 @@ traits:
         description: "Numbered test scenarios with frozen oracles, derived from acceptance criteria before implementation begins."
         skill: "test-author"
         maxLength: 3500
-        guidance: "Write numbered scenarios (S1, S2, ...) derived from the acceptance criteria, partitioned into happy path / failure / edge cases. For each scenario give: input, expected result, and **oracle source** — the spec clause, stated algorithm, or external reference the expected result comes from. Also include: an adversarial probe list (boundary/bypass inputs worth testing), the public signature the tests will compile against, and a separation declaration confirming this note is filled before implementation work begins. Target ~2000-2800 characters; the 3500 maxLength is a backstop, not a goal."
+        guidance: "Write numbered scenarios (S1, S2, ...) derived from the acceptance criteria, partitioned into happy path / failure / edge cases. For each scenario give: input, expected result, **oracle source** - the spec clause, stated algorithm, or external reference the expected result comes from - and a surface label: `EXISTING-SURFACE` (every declaration it touches predates the change) or `NEW-SURFACE` (it binds to a declaration the change introduces). Also include: an adversarial probe list (boundary/bypass inputs worth testing), the public signature the tests will compile against, a `declarationModules:` line listing each repo-relative module any scenario touches, and a separation declaration confirming this note is filled before implementation work begins. Target ~2000-2800 characters; the 3500 maxLength is a backstop, not a goal."
       - key: test-manifest
         role: work
         seat: test-author
         required: true
         description: "Test-author record — files, commit SHA range, scenario coverage mapping, and forbidden-pattern declaration."
         maxLength: 3000
-        guidance: "Filled by the test author after writing the tests: actor id, test file paths, and commit SHA range; an S-id -> test mapping (covered, or not-covered:reason for each scenario); the adversarial probes actually executed and their results; `platform-bound probes: <none | list>` (each with the CI image it must be proven on); a forbidden-pattern declaration listing every assumeTrue/@Disabled/escape used, each with justification; an arbitration record for any red-test disputes; and any implementer modification to test files with rationale. This is the audit trail review checks against the test-plan. Target ~1500-2200 characters; the 3000 maxLength is a backstop, not a goal. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA)."
+        guidance: "Filled by the test author after writing the tests: actor id, test file paths, and commit SHA range; an S-id -> test mapping (covered, or not-covered:reason for each scenario); the adversarial probes actually executed and their results; `platform-bound probes: <none | list>` (each with the CI image it must be proven on); a forbidden-pattern declaration listing every assumeTrue/@Disabled/escape used, each with justification (an empty declaration is a checked claim); the domain invariant each fixture satisfies by construction; for each negative or absence assertion, the fixture condition that would make it fail without the change; an arbitration record for any red-test disputes; and any implementer modification to test files with rationale. A field left out reads as not done; mark one that does not apply as not applicable, with the reason. This is the audit trail review checks against the test-plan. Target ~1500-2200 characters; the 3000 maxLength is a backstop, not a goal. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA)."
       - key: test-independence-audit
         role: review
         seat: reviewer
