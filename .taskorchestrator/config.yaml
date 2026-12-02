@@ -121,8 +121,8 @@ work_item_schemas:
     default_traits: [session-tracked, reviewed]
     seats:
       - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
-      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
+      - { name: reviewer,     phase: review, model: opus, effort: high, skills: [task-orchestrator:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
       - key: specification
         role: queue

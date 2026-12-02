@@ -17,7 +17,7 @@
 
 import { isOrchestratorServerKey } from '../hooks/registration.mjs';
 import { projectForClass } from './lib/dispatch-overlay.mjs';
-import { SEAT_SKILLS_FEATURE, seatSkillsFor, baseSeatName } from '../hooks/lib/seat-skills.mjs';
+import { SEAT_SKILLS_FEATURE, seatSkillsFor, resolveSeatDispatch } from '../hooks/lib/seat-skills.mjs';
 import { loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, insertedBindingFor } from '../hooks/lib/seat-rules.mjs';
 import { loadWaveCore } from './lib/wave-core.mjs';
 import { ORCHESTRATOR_BINDING_FEATURE, orchestratorKeysFor, orchestratorLineText } from '../hooks/lib/orchestrator-binding.mjs';
@@ -740,37 +740,11 @@ const EXTRACTOR_SEAT = seatRoleOf({ output: 'declarations-v1' });
 /** The dispatch-policy class of the run-inserted extractor, which no config declares (plugin mechanics). */
 export const EXTRACTOR_CLASS = 'extraction';
 
-const DISPATCH_FIELDS = ['agent', 'model', 'effort'];
-
 /**
- * resolveDispatch(schema, seat, phase, {enters, implicitOwner, base}) -> {agent|null, model|null, effort|null}
- * Field by field (decision 0024): the seat's own entry (`schema.seats`, the entry of that name and phase, a fix-cycle
- * name reading its base seat's) is the base, else `base` when given (the inserted extractor's class); then the
- * trait's phase dispatch (`dispatch[phase]`, for the seat that enters the phase or an implicit owner) overrides it;
- * then the served per-seat override (`dispatchBySeat[phase][seat]`, else its base seat's for `<seat>-a<n>`). An override field that is null or absent
- * leaves the value below it in place. Nothing falls back to a class chosen by the seat's name or phase: a field no
- * layer sets is null, and the run planner refuses a seat whose model or effort is null.
+ * resolveDispatch(schema, seat, phase, {enters, implicitOwner, base}): the seat dispatch resolver, shared with the hooks
+ * (`resolveSeatDispatch` in hooks/lib/seat-skills.mjs, which states the precedence).
  */
-export function resolveDispatch(schema, seat, phase, entryInfo = {}) {
-  const { enters, implicitOwner, base } = entryInfo || {};
-  const seats = (schema && Array.isArray(schema.seats) ? schema.seats : []).filter((x) => x && typeof x === 'object');
-  const entry = seats.find((x) => x.name === seat && x.phase === phase)
-    || seats.find((x) => x.name === baseSeatName(seat) && x.phase === phase)
-    || null;
-  const phaseBySeat = (schema && schema.dispatchBySeat && schema.dispatchBySeat[phase]) || {};
-  // A fix-cycle seat `<seat>-a<n>` takes its base seat's per-seat override when it has none of its own.
-  const bySeat = phaseBySeat[seat] || phaseBySeat[baseSeatName(seat)] || {};
-  const eligibleForPhase = !!(enters || implicitOwner);
-  const byPhase = eligibleForPhase ? ((schema && schema.dispatch && schema.dispatch[phase]) || {}) : {};
-  const layers = [entry || (base && typeof base === 'object' ? base : {}), byPhase, bySeat];
-  const result = {};
-  for (const f of DISPATCH_FIELDS) {
-    let v = null;
-    for (const layer of layers) if (layer && layer[f] != null) v = layer[f];
-    result[f] = v;
-  }
-  return result;
-}
+export const resolveDispatch = resolveSeatDispatch;
 
 /**
  * featureReviewDispatchErrors(snap) -> string[]: the plan error for the scope parent's review seat when the snapshot

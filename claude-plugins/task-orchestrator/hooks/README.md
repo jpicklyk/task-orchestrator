@@ -24,9 +24,9 @@ every module is pure at import (no top-level I/O) and never throws.
 
 The write-path hooks read the 4.0 contract, not the 3.x one. `phase-guard-record` (PostToolUse `advance` and `items_read`) and
 `dispatch-hint` parse `tool_response` with `parseToolResult` and read every `results[i]`: an element is recordable when
-`ok` with a `newRole` (`gate_blocked` records nothing: it means a note is missing). A phase-owner seat (`implementer` or
-`reviewer`) already in its phase sends no `start`, so its first item-mode context read is recorded instead, when the
-item's role is the one the seat owns and nothing is recorded yet; a non-empty top-level `seatToken` marks a run seat,
+`ok` with a `newRole` (`gate_blocked` records nothing: it means a note is missing). A seat already in its phase sends no
+`start`, so its first item-mode context read is recorded instead, when the view names the caller a seat of the item's
+current phase (`contextSeatOf`: the agent type's last segment among the view's `seats`) and nothing is recorded yet; a non-empty top-level `seatToken` marks a run seat,
 which is never recorded. A 3.x-shaped result records and hints
 nothing and shows the legacy-shape warning once per session. `phase-guard` (SubagentStop) reads each recorded item's
 gate with `items_read` `select: "context"` (`POST /api/v1/ops/items_read`) and skips `workflow-subagent`. It blocks a stopping seat only on that seat's own missing notes: when the gate carries `missingBySeat` and the view's `seats` names the stopping seat, only `missingBySeat[seat]` counts (the `unowned` bucket and other seats' keys never block); otherwise it falls back to the flat `missing` list minus the test-author-owned keys (kept when the stopping seat is the test author). When a block hint would name the gate's `skillPointer`, it reads the root's served rule keys once (`config` op `rules`, shared session marker, read capability) and hints a pointer that is a served rule key as a rule to fetch.
@@ -90,7 +90,7 @@ the hook has no check for that column; "non-injecting" means it adds no context.
 | `seat-skill-gate.mjs` | Not gated | Acts only inside a subagent with an enforcing record: a denial (`SEAT SKILLS REQUIRED:`) of every call at the seat's gate point while a skill is missing, no release; `{}` in the main session | Not read | Not gated |
 | `dispatch-model-guard.mjs` | `{}` | Not gated (guards the dispatch) | `off` gives `{}`; `schema` changes the deny reason | Not gated (still guarded) |
 | `decision-guard.mjs` | Not gated | Acts only inside a subagent (`agent_id` set): denies a `runs_write` call when any `ops[]` element has `op` exactly `answer`, `ack`, `pause`, `resume` or `reissue`, and a `decisions_write` call when one has `ack`, `answer`, `delegate` or `escalate`; `{}` otherwise and outside a subagent | Not read | Not gated |
-| `dispatch-hint.mjs` | `{}` | `{}` | `off` gives `{}`; `schema` changes the model token | Not gated |
+| `dispatch-hint.mjs` | `{}` | `{}` | `off` gives `{}`; the line names the phase owner's seat dispatch from the item's `items_read` `schema` (seat entry, then trait phase dispatch, then per-seat override), else the advance result's trait profile, where `schema` changes the fallback token | Not gated |
 | `retro-trigger.mjs` | `{}` | Records the open or close for the main session (a subagent's calls carry its `session_id`); no nudge (a subagent's close is recorded and not acted on) | Not read (`extensions.claude-code.retrospective.mode` `off` gives `{}`) | Always dispatch mode: `nudge` acts as `dispatch` and a would-be nudge is dispatched; like every session, only for a run this session opened or closed (at the scope boundary, see Ownership under Retrospective firing) |
 | `phase-guard-record.mjs` | `{}` | Acts only inside a subagent (`agent_id` set); run seats are not recorded; a context read is recorded only for a caller the view names a seat of the item's current phase (the agent type's last segment among the served `seats`) | Not read | Not gated |
 | `phase-guard.mjs` | `{}` | `workflow-subagent` gives `{}`; the stopping seat is the served seat of the item's current phase named by `agent_type`'s last segment | Not read | Not gated |

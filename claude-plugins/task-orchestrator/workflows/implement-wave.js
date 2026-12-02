@@ -997,15 +997,15 @@ function isNoneSentinel(s) {
 }
 
 /**
- * noTestOwner(item) -> true when a seat-aware item has no independent-author-v1 stage and its implementer-v1
- * stage is not implicitOwner (nobody owns new test files). The run planner gives a stage that contract when its seat
- * owns a note whose served independent_of names another seat, never by the seat's name (decision 0024). Shared by
- * the planner prompt line and the mapStageResult stop so the two cannot drift.
+ * noTestOwner(item) -> true when the item has no independent-author-v1 stage (no seat writes its tests apart from
+ * the implementer). The run planner gives a stage that contract when its seat owns a note whose served
+ * independent_of names another seat, never by the seat's name (decision 0024); every planned item declares its
+ * seats, so no stage is a seat-less implicit owner. Shared by the planner prompt line and the mapStageResult stop
+ * so the two cannot drift.
  */
 function noTestOwner(item) {
   const stages = (item && item.stages) || []
-  const impl = stages.find((s) => s.output === 'implementer-v1')
-  return !stages.some((s) => s.output === 'independent-author-v1') && !(impl && impl.implicitOwner === true)
+  return !stages.some((s) => s.output === 'independent-author-v1')
 }
 
 /**
@@ -1014,8 +1014,7 @@ function noTestOwner(item) {
  * stage.enters and not done); planner proceed===false; planner needsTestAuthor===true on a no-test-owner
  * item (when item is given); planner envelope-mismatch (proceed:true
  * with an empty mainFiles/docFiles/testFiles/existingTestEdits set while stage.notes is non-empty); no-test-owner (only
- * when item is given: planner proceed:true with testFiles, no independent-author-v1 stage on the item, and the
- * item's implementer-v1 stage not implicitOwner); test-author
+ * when item is given: planner proceed:true with testFiles and no independent-author-v1 stage on the item); test-author
  * missingDeclaration/breachDisclosure; else env.status when stopped|deferred; else done.
  */
 function mapStageResult(stage, env, entryMode = 'seat', item) {

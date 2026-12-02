@@ -260,7 +260,7 @@ export const stages = {
   },
   pluginChangeLike() {
     return [
-      stage({ seat: 'owner', phase: 'work', enters: true, implicitOwner: true, writes: true, output: 'implementer-v1', dispatch: { effort: 'medium' } }),
+      stage({ seat: 'owner', phase: 'work', enters: true, writes: true, output: 'implementer-v1', dispatch: { effort: 'medium' } }),
     ]
   },
   schemaFree() {

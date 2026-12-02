@@ -1,5 +1,5 @@
-// Seat skills and seat identity: one resolver for the skills a seat invokes and for which seat a caller plays,
-// shared by the run planner and the hooks. Pure; never throws.
+// Seat skills, seat identity and seat dispatch: one resolver each for the skills a seat invokes, for which seat a
+// caller plays and for a seat's agent, model and effort, shared by the run planner and the hooks. Pure; never throws.
 //
 // Skills: a seat's declared `skills` list (a plain array) is used as is; a seat that declares none is bound to none.
 // The plugin keeps no defaults by seat name (decision 0024).
@@ -99,4 +99,36 @@ export function resolveSeatSkills(input) {
   if (!seat) return { seat: null, entry: null, skills: [] };
   const entry = seatEntryFor(identitySeats({ seats, defaultSeats }), seat, phase);
   return { seat, entry, skills: seatSkillsFor(entry ? entry.skills : undefined) };
+}
+
+const DISPATCH_FIELDS = ['agent', 'model', 'effort'];
+
+/**
+ * resolveSeatDispatch(schema, seat, phase, {enters, implicitOwner, base}) -> {agent|null, model|null, effort|null}
+ * Field by field (decision 0024): the seat's own entry (`schema.seats`, the entry of that name and phase, a fix-cycle
+ * name reading its base seat's) is the base, else `base` when given (the inserted extractor's class); then the
+ * trait's phase dispatch (`dispatch[phase]`, for the seat that enters the phase or an implicit owner) overrides it;
+ * then the served per-seat override (`dispatchBySeat[phase][seat]`, else its base seat's for `<seat>-a<n>`). An override field that is null or absent
+ * leaves the value below it in place. Nothing falls back to a class chosen by the seat's name or phase: a field no
+ * layer sets is null, and the run planner refuses a seat whose model or effort is null.
+ */
+export function resolveSeatDispatch(schema, seat, phase, entryInfo = {}) {
+  const { enters, implicitOwner, base } = entryInfo || {};
+  const seats = (schema && Array.isArray(schema.seats) ? schema.seats : []).filter((x) => x && typeof x === 'object');
+  const entry = seats.find((x) => x.name === seat && x.phase === phase)
+    || seats.find((x) => x.name === baseSeatName(seat) && x.phase === phase)
+    || null;
+  const phaseBySeat = (schema && schema.dispatchBySeat && schema.dispatchBySeat[phase]) || {};
+  // A fix-cycle seat `<seat>-a<n>` takes its base seat's per-seat override when it has none of its own.
+  const bySeat = phaseBySeat[seat] || phaseBySeat[baseSeatName(seat)] || {};
+  const eligibleForPhase = !!(enters || implicitOwner);
+  const byPhase = eligibleForPhase ? ((schema && schema.dispatch && schema.dispatch[phase]) || {}) : {};
+  const layers = [entry || (base && typeof base === 'object' ? base : {}), byPhase, bySeat];
+  const result = {};
+  for (const f of DISPATCH_FIELDS) {
+    let v = null;
+    for (const layer of layers) if (layer && layer[f] != null) v = layer[f];
+    result[f] = v;
+  }
+  return result;
 }
