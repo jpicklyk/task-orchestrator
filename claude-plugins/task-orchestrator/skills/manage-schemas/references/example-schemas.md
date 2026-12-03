@@ -69,7 +69,7 @@ Root cause analysis before code, verification after.
 ```yaml
   bug-fix:
     lifecycle: auto
-    default_traits: [delegated, session-tracked, needs-test-author]
+    default_traits: [delegated, session-tracked]
     notes:
       - key: diagnosis
         role: queue
@@ -93,7 +93,9 @@ Root cause analysis before code, verification after.
 
 `session-tracking` comes from the `session-tracked` default trait, not an inline base note (same pattern as `feature-implementation` and `feature-task` above).
 
-**Who writes the regression test.** Two choices. A separate test author: `needs-test-author` adds a `test-plan` before work starts, a `test-manifest` at work and a `test-independence-audit` at review (see the Traits Example below), and a seat of its own only when the trait declares a `test-author` seat (`config-format.md`, Seats, Declaration form). That seat makes the schema seat-aware, so declare its planner, implementer and reviewer seats too and give every note a `seat`, as that Declaration form does. With the seat, the trait buys tests written apart from the fix, at the cost of a seat and three notes per bug; without it, the implementer fills all three notes. Or the implementer, test first: drop the trait from `default_traits`, and the implementer writes the failing test before the fix (`task-orchestrator:implementation-standards`, "On a bug fix, reproduce it in a test first"). Without a test-author seat the implementer owns the test files its planner names, new or existing, in a seat-aware schema as in a seat-less one. To record the red and green runs, or have review check them, add that to the `implementation-notes` and `review-checklist` guidance.
+**Who writes the regression test.** The implementer, test first, as the schema above shows: the implementer writes a test that fails on the bug, then the fix, and the same test passing shows the fix works (`task-orchestrator:implementation-standards`, "On a bug fix, reproduce it in a test first"). The test needs the same context as the fix, so one agent writing both costs no extra seat and no hand-off. The implementer owns the test files its planner names, new or existing, in a seat-aware schema as in a seat-less one. To record the red and green runs, or have review check them, add that to the `implementation-notes` and `review-checklist` guidance.
+
+A separate test author is opt-in, for a bug whose risk justifies tests written apart from the fix: add `needs-test-author` to the item's `traits` (or to `default_traits`). It adds a `test-plan` before work starts, a `test-manifest` at work and a `test-independence-audit` at review (see the Traits Example below), and a seat of its own only when the trait declares a `test-author` seat (`config-format.md`, Seats, Declaration form). That seat makes the schema seat-aware, so declare its planner, implementer and reviewer seats too and give every note a `seat`, as that Declaration form does. It costs a seat and three notes per bug; without the seat, the implementer fills all three notes.
 
 ## Seats: the recommended lists
 
