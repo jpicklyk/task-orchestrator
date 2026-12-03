@@ -118,7 +118,7 @@ Create the item and its notes in ONE `create_tree` call, which commits all or no
 Work tree (a feature with 2 or more named subtasks); every child needs a `type`:
 
 ```to-call
-{"tool": "items_write", "op": "create_tree", "args": {"root": {"title": "Add retry layer", "type": "feature-implementation", "priority": "medium"}, "parentId": "9f3a1c22", "children": [{"ref": "t1", "title": "Backoff policy", "type": "feature-task"}, {"ref": "t2", "title": "Retry tests", "type": "feature-task"}], "deps": [{"from": "t1", "to": "t2"}], "notes": [{"itemRef": "t1", "key": "task-scope", "role": "queue", "body": "Exponential backoff with jitter on 503 and 429."}]}}
+{"tool": "items_write", "op": "create_tree", "args": {"root": {"title": "Add retry layer", "type": "feature-implementation", "priority": "medium"}, "parentId": "9f3a1c22", "children": [{"ref": "t1", "title": "Backoff policy", "type": "feature-task"}, {"ref": "t2", "title": "Retry tests", "type": "feature-task"}], "deps": [{"from": "t1", "to": "t2"}], "notes": [{"itemRef": "t1", "key": "acceptance-criteria", "role": "queue", "body": "AC 1: A 503 or 429 is retried with exponential backoff and jitter."}]}}
 ```
 
 Default to a single item when scope is unclear. A tree answers `{ok, id, version, items, deps, notes}` with `items[]` `{ref, id, depth}` and `notes[]` `{itemRef, key, role, id, warning?}`; a `warning` on a note means the body exceeded its `maxLength` (trim it and upsert again in Step 6).
