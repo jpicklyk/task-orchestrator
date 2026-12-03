@@ -183,13 +183,17 @@ re-plan.
 
 - Several waves may run on one project root at once when their members, files and worktrees do not overlap: run-wave resumes the target's own open or paused run instead of starting a second, and defers what another run holds.
 - The tier-2 and tier-2b orchestrators, the agent that starts a tier-3 process, and tier 4 live inside the director
-  session and end with it. A tier-1 session does not.
-- Nothing wakes the director but an orchestrator report, a task notification or the user.
+  session and end with it. A tier-1 session does not, so a run that must outlive the director session goes to tier 1.
+- Nothing wakes the director but an orchestrator report, a task notification or the user. No detached run and no
+  scheduled refresh restarts a director. Server records are the state, so a new director session reads the open
+  runs from the board and a run's orchestrator resumes from the run view and its run files.
 - A tier-2 Workflow resume is not the director's call: the guard denies `Workflow` with a `scriptPath` or
   `resumeFromRunId`, so it falls to the orchestrator, a background agent that may lack `Workflow`
-  (run-wave post-run re-probes it for that reason). A resume may then have no one able to make it.
-- The director cannot plan: it reads no work files or note bodies, only skill and plugin files. New work is planned in orchestration mode before
-  entering director mode.
+  (run-wave post-run re-probes it for that reason). When no executor has `Workflow`, `step` stops and leaves the run
+  open, or closes it `abandoned`; the run is then re-planned, or resumed by a session that has `Workflow`.
+- The director cannot plan: it reads no work files or note bodies, only skill and plugin files. New work is planned and
+  materialized as items in an orchestration-mode session, before entering director mode (planning belongs to the
+  orchestrator, decision 0001). The director then dispatches an orchestrator over that scope and acts on the `planned` report.
 
 ## Tier 4: inline, with a warning
 
