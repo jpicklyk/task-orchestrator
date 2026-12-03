@@ -168,7 +168,7 @@ These templates carry no `skill:` lines: add a `skill:` to a note only for a ski
 
 ### After showing the template
 
-For the bug fix template, first ask who writes the regression test, with the trade-off under "Who writes the regression test" in `example-schemas.md`: the implementer, test first (the template as shown), or a separate test author (add `needs-test-author` to `default_traits` and define it as the Traits Example there does, with a `test-author` seat if it should get one; that seat needs the schema's other seats declared, as the paragraph there says).
+For the bug fix template, first ask who writes the regression test, with the trade-off under "Who writes the regression test" in `example-schemas.md`: the implementer, test first (the template as shown, and the recommended default), or a separate test author (opt-in: add `needs-test-author` to `default_traits` and define it as the Traits Example there does, with a `test-author` seat if it should get one; that seat needs the schema's other seats declared, as the paragraph there says).
 
 Ask via `AskUserQuestion`:
 
