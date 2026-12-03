@@ -32,7 +32,7 @@ Parse the file. If YAML is invalid, report the parse error with line number (if 
 - `project` is an optional top-level key — recognized, not schema-related; if present, must be a mapping containing `rootId` (string, required) and optionally `name` (string). Do not flag as unknown and do not modify it. See `references/config-format.md` → Project Scoping
 - `extensions` is an optional top-level key — if present, must be a mapping of namespaces; its contents are opaque to the server and are never edited here. Plugin settings live under `extensions.claude-code` (`references/config-format.md` → "Plugin settings")
 - `resources` is an optional top-level key — recognized, not schema-related; if present, must be a mapping of resource key → `{ description?, defaultTtlSeconds?, maxHolders? }`. Do not flag as unknown. See `references/config-format.md` → "Resources (Trait Dimension)"
-- `note_limits`, `status_labels`, `independence`, `runs` and `decision_classes` are recognized server-owned keys; do not flag as unknown
+- `note_limits`, `status_labels`, `independence`, `runs`, `decision_classes` and `orchestrator` are recognized server-owned keys; do not flag as unknown
 - Flag these as problems, each with the fix:
   - `actor_authentication` (error — a leftover key fails server startup): delete it. Caller identity comes from the server's `API_AUTH_MODE`
   - `auditing`, `schema_resolution` (remove): both are gone in 4.0

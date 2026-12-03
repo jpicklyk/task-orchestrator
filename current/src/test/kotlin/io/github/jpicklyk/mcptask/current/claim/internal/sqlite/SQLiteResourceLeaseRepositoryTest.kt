@@ -173,6 +173,25 @@ class SQLiteResourceLeaseRepositoryTest {
         }
 
     @Test
+    fun `three expired leases on different keys are all stolen by one acquire`(): Unit =
+        runBlocking {
+            val holderA = createHolder("Holder A")
+            val holderB = createHolder("Holder B")
+            val keys = listOf("key-a", "key-b", "key-c")
+
+            assertIs<LeaseAcquireResult.Success>(repository.acquireAll(holderA, "agent-a", keys.map { it to 900 }))
+            keys.forEach { expireLease(it, holderA) }
+
+            val result = repository.acquireAll(holderB, "agent-b", keys.map { it to 900 })
+
+            assertIs<LeaseAcquireResult.Success>(result)
+            assertEquals(keys.toSet(), result.leases.map { it.resourceKey }.toSet())
+            assertTrue(result.leases.all { it.holderItemId == holderB }, "Every stolen key must now be held by holder B")
+            assertTrue(repository.findActiveForItem(holderA).isEmpty(), "Holder A must keep none of the three keys")
+            assertEquals(keys.size, repository.findActiveForItem(holderB).size)
+        }
+
+    @Test
     fun `all-or-nothing - one contended key among several blocks the whole batch and persists nothing`(): Unit =
         runBlocking {
             val holderA = createHolder("Holder A")
