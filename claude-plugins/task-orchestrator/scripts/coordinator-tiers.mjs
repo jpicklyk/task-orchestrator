@@ -18,11 +18,11 @@ export const TIERS = Object.freeze([
   Object.freeze({ tier: 2, needs: Object.freeze(['Workflow']), coordinator: 'background agent plus Workflow in the director session' }),
   Object.freeze({ tier: '2b', needs: Object.freeze(['REPL', 'Agent']), coordinator: 'Code Mode orchestrator subagent running Method B' }),
   Object.freeze({ tier: 3, needs: Object.freeze(['claude CLI']), coordinator: 'headless claude -p process' }),
-  Object.freeze({ tier: 4, needs: Object.freeze([]), coordinator: 'inline in the director session' }),
+  Object.freeze({ tier: 4, needs: Object.freeze([]), coordinator: 'background orchestrator agent running Method B' }),
 ]);
 
 const TIER4_WARNING =
-  'No orchestrator placement is available: the run executes inline in the director session, which breaks the altitude rule (the director reads and dispatches seats itself). Keep the run small, or make the Workflow tool or the claude CLI available.';
+  'No Workflow, REPL, claude CLI or desktop-session placement is available: the run goes to one background orchestrator agent that carries it out with direct tool calls (Method B, no Code Mode).';
 
 const REPROBE_WARNING =
   'Only REPL and Poll were probed: in Code Mode, list the tools a script can call and probe again.';
@@ -39,7 +39,7 @@ function hasTool(tools, requirement) {
 /**
  * The best tier for the probed tool list: 1 needs `start_session` and (`SendMessage` or
  * `send_message`), 2 needs `Workflow`, '2b' needs `REPL` and `Agent` (Code Mode), 3 needs `claudeCli === true`, else 4. `warning` is null for
- * tiers 1, 2, 2b and 3 and the altitude warning for tier 4. A non-empty list made only of `REPL` and `Poll`
+ * tiers 1, 2, 2b and 3 and a placement note for tier 4. A non-empty list made only of `REPL` and `Poll`
  * entries (at least one `REPL`) when neither tier 1 nor tier 2 is met is the visible pair of Code
  * Mode, not the real list: it returns `{ tier: null, reprobe: true, warning }` (ahead of the
  * claudeCli and tier-4 branches) so the director lists the tools a script can call and probes again.
@@ -69,7 +69,7 @@ function orchestratorPrompt(tier, scope, target) {
   return `Orchestrate ${scope} ${flags} at tier ${tier} as coordinator:${target}.`;
 }
 
-/** The scope text a tier 2 or 2b launch needs: a non-empty string, else a throw naming scope. */
+/** The scope text a tier 2, 2b or 4 launch needs: a non-empty string, else a throw naming scope. */
 function requireScope(tier, o) {
   const scope = o.scope;
   if (typeof scope !== 'string' || scope.trim() === '') {
@@ -86,17 +86,18 @@ function requireScope(tier, o) {
  * the output style is set after start (set_session_output_style); no start_session parameter
  * carries crossSessionInbound, so the director sets it in desktop settings and checks it with
  * get_settings before launch. Tier 3 requires `opts.budgetUsd` (a finite number > 0) and
- * `opts.prompt` (a non-empty string), checked in that order. Tiers 2 and 2b require `opts.scope` (a non-empty
+ * `opts.prompt` (a non-empty string), checked in that order. Tiers 2, 2b and 4 require `opts.scope` (a non-empty
  * string) and return one Agent call of the `task-orchestrator:orchestrator` type with a one-line prompt;
- * tier 2 sets run_in_background, tier 2b does not (Code Mode Agent has none);
+ * tier 2 sets run_in_background, tiers 2b and 4 do not (the director adds it where its Agent tool has the field,
+ * per the altitude rule; Code Mode Agent has none);
  * `target` is `opts.target` or the first token of scope with hyphens removed, cut to 8 characters.
  * Any other tier throws.
- * Model and effort (tiers 1, 2, 2b and 3) default to the dispatch policy's `orchestrator` class (the project overlay applied); a
+ * Model and effort (tiers 1, 2, 2b, 3 and 4) default to the dispatch policy's `orchestrator` class (the project overlay applied); a
  * non-empty `opts.model` / `opts.effort` overrides each.
  */
 export function launchProfile(tier, opts = {}) {
   const given = opts && typeof opts === 'object' ? opts : {};
-  const cls = (tier === 1 || tier === 2 || tier === '2b' || tier === 3) ? projectForClass('orchestrator') : {};
+  const cls = (tier === 1 || tier === 2 || tier === '2b' || tier === 3 || tier === 4) ? projectForClass('orchestrator') : {};
   const pick = (v, d) => (v !== undefined && v !== null && v !== '' ? v : d);
   const o = { ...given, model: pick(given.model, cls.model), effort: pick(given.effort, cls.effort) };
   switch (tier) {
@@ -161,8 +162,23 @@ export function launchProfile(tier, opts = {}) {
       argv.push('--model', o.model, '--effort', o.effort);
       return { tier: 3, argv };
     }
-    case 4:
-      return { tier: 4, inline: true, warning: TIER4_WARNING };
+    case 4: {
+      const { scope, target } = requireScope(4, o);
+      return {
+        tier: 4,
+        agent: {
+          description: `coordinator:${target}`,
+          subagent_type: 'task-orchestrator:orchestrator',
+          model: o.model,
+          effort: o.effort,
+          prompt: orchestratorPrompt(4, scope, target),
+        },
+        method: 'B',
+        reportTo: 'main',
+        messaging: 'SendMessage',
+        warning: TIER4_WARNING,
+      };
+    }
     default:
       throw new Error(`unknown orchestrator placement: ${tier} (expected 1, 2, 2b, 3 or 4)`);
   }
