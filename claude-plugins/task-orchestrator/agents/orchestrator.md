@@ -31,8 +31,9 @@ between `Orchestrate ` and the first ` --`; the flags are the `--` options after
 
 **Code Mode.** When only `REPL` and `Poll` are visible, run the step loop of the run-wave skill's
 `references/code-mode.md` in place of items 2 and 3, and follow its "Rules the loop follows".
-`HELPER` is the Run helper path, `REPORT_TO` is `"main"`, `COORDINATOR_LABEL` is the label you were
-dispatched under and `SKILLS` is every skill name you list. Take each envelope from the
+`HELPER` is the Run helper path, `REPORT_TO` is `"main"`, `REQUEST.checkpoint` is `"autonomous"`,
+`COORDINATOR_LABEL` is the label you were dispatched under (it makes the script declare the executor
+kind `repl`, which has no Checkpoint 1 wait) and `SKILLS` is every skill name you list. Take each envelope from the
 task-notification result text, never from the `.output` file, and never use a standalone sleep.
 
 <!-- This agent has no tools line: a Code Mode probe called no tool outside its list, so a list is

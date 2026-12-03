@@ -242,7 +242,7 @@ test('[ffb4fb7d] CM12a: the loop on a notified run runs the real step helper and
   const lastBatch = JSON.parse(readFileSync(s.runDir + '/step-batch.json', 'utf8'));
   assert.equal(out.stop.id, lastBatch[lastBatch.length - 1].id, text);
   const ex = JSON.parse(readFileSync(s.scratch + '/run-wave/executor.json', 'utf8'));
-  assert.deepEqual(ex, { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'main', skills: ['x'] });
+  assert.deepEqual(ex, { contract: 'run-wave/executor-v1', kind: 'user-session', workflow: false, reissue: false, reportTo: 'main', skills: ['x'] });
   assert.ok(s.calls.length > 0, 'no server call was carried out');
   assert.ok(s.calls.filter((c) => c.ops).every((c) => c.seatToken === 'COORD' || c.seatToken === undefined), 'a write carried a token other than the run token');
   assert.ok(existsSync(s.runDir + '/step-batch.json'));
@@ -406,7 +406,7 @@ test('L1 (AC2, AC3, AC4): with no run the loop writes request.json and executor.
   assert.equal(req.contract, 'run-wave/request-v1');
   assert.equal(req.scratchpad, scratch);
   assert.deepEqual(req.target, { ancestorId: 'abcd1234-0000-4000-8000-000000000000' });
-  assert.deepEqual(JSON.parse(readFileSync(scratch + '/run-wave/executor.json', 'utf8')), { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: 'main', skills: ['x'] });
+  assert.deepEqual(JSON.parse(readFileSync(scratch + '/run-wave/executor.json', 'utf8')), { contract: 'run-wave/executor-v1', kind: 'user-session', workflow: false, reissue: false, reportTo: 'main', skills: ['x'] });
   // every action the real helper asked for was carried out and answered under the pre folder; a helper answer has the {exit, stdout, stderr} shape
   const batch = JSON.parse(readFileSync(out.run + '/step-batch.json', 'utf8'));
   assert.equal(batch[batch.length - 1].id, out.stop.id);
@@ -438,6 +438,88 @@ test('L2 (AC2): the loop follows the run the step output names: step-batch.json 
   assert.ok(stub.cmds[3].includes('--run ' + JSON.stringify(B)) && stub.cmds[3].includes('--result'), stub.cmds[3]);
 });
 
+// Drives the loop on the real helper to Checkpoint 1 of the independent-two fixture. A `snapshot --out` helper action writes the
+// fixture snapshot (no REST URL resolves here); every other command runs for real. Returns the stop (or done) and the run folder.
+const CP_ANC = 'cccccccc-3333-4333-8333-333333333333';
+const CP_ROOT = '00000000-0000-4000-8000-000000000000';
+async function toCheckpoint({ label, skills, checkpoint = 'collaborative', answers }) {
+  const { dir, scratch } = mk();
+  const repo = gitRepo(dir);
+  const snap = JSON.parse(readFileSync(join(FIXTURES, 'run-planner', 'independent-two.json'), 'utf8').replace(/^\uFEFF/, ''));
+  snap.rulesServed = PROTOCOL_RULES;
+  const LISTS = { planner: ['task-orchestrator:planning-standards', 'task-orchestrator:designing-modules'], implementer: ['task-orchestrator:implementation-standards'] };
+  for (const schema of Object.values(snap.schemas || {})) for (const seat of schema.seats || []) if (LISTS[seat.name] && seat.skills === undefined) seat.skills = LISTS[seat.name];
+  if (Array.isArray(snap.features) && !snap.features.includes('seatSkills')) snap.features.push('seatSkills');
+  const home = fwd(mkdtempSync(join(tmpdir(), 'cm-home-')));
+  const shellFn = (command) => {
+    const m = /"snapshot"/.test(command) && /"--out" "([^"]+)"/.exec(command);
+    if (!m) return shell(command, { cwd: repo, home });
+    mkdirSync(dirname(m[1]), { recursive: true });
+    writeFileSync(m[1], JSON.stringify(snap));
+    const p = { nothrow() { return p; }, then: (res) => res({ stdout: '', stderr: '', exitCode: 0 }) };
+    return p;
+  };
+  const tools = {
+    [ikey('items_read')]: async (a) => (a.select === 'schema' ? env({ notes: [], seats: [], features: [] }) : env({ items: [] })),
+    [ikey('config')]: async () => env({ results: [{ rules: PROTOCOL_RULES }] }),
+    [ikey('runs_read')]: async () => env({ items: [] }),
+  };
+  const opened = [];
+  tools[ikey('runs_write')] = async (a) => { opened.push(a); return env({ results: [{ ok: true }] }); };
+  const subst = {
+    'target: {}': "target: { ancestorId: '" + CP_ANC + "' }, rootId: '" + CP_ROOT + "'",
+    "checkpoint: 'collaborative'": "checkpoint: '" + checkpoint + "'",
+    'const SKILLS = [': 'const SKILLS = ' + JSON.stringify(skills) + '; const UNUSED = [',
+  };
+  if (label) subst['const COORDINATOR_LABEL = null;'] = "const COORDINATOR_LABEL = '" + label + "';";
+  let out = await loop({ scratch, cwd: repo, tools, shellFn, subst });
+  const seen = [out];
+  for (let i = 0; i < 6 && out.stop && !out.done; i += 1) {
+    const a = answers && answers[out.stop.kind + ':' + (out.stop.decideKind || '')];
+    if (a === undefined) break;
+    out = await loop({ scratch, cwd: repo, tools, shellFn, runDir: out.run, subst: { ...subst, 'const ANSWERS = {};': 'const ANSWERS = ' + JSON.stringify({ [out.stop.id]: a }) + ';' } });
+    seen.push(out);
+  }
+  return { out, seen, opened, scratch };
+}
+
+test('L8 (B1): a loop with no coordinator label declares user-session and stops at Checkpoint 1 with the explain table, a wait and nothing opened', async () => {
+  const r = await toCheckpoint({ skills: ['x'] });
+  const ex = JSON.parse(readFileSync(r.scratch + '/run-wave/executor.json', 'utf8'));
+  assert.equal(ex.kind, 'user-session');
+  assert.equal(ex.reissue, false);
+  const text = JSON.stringify(r.out);
+  assert.ok(r.out.stop && r.out.stop.kind === 'wait', 'the loop did not stop at a checkpoint wait: ' + text);
+  assert.deepEqual(r.out.stop.accept, ['recheck', 'stop'], text);
+  assert.ok((r.out.reports || []).some((t) => /Seat skills/.test(t)), 'the explain table was not reported: ' + text);
+  assert.equal(r.opened.length, 0, 'a runs_write call was carried out before the checkpoint');
+});
+
+test('L9 (B1): a loop with a coordinator label declares repl; Checkpoint 1 has no wait and the run stops before opening', async () => {
+  const r = await toCheckpoint({ skills: ['x'], label: 'coordinator:abcd1234' });
+  const ex = JSON.parse(readFileSync(r.scratch + '/run-wave/executor.json', 'utf8'));
+  assert.equal(ex.kind, 'repl');
+  assert.equal(ex.coordinatorLabel, 'coordinator:abcd1234');
+  const text = JSON.stringify(r.out);
+  assert.ok(!(r.out.stop && r.out.stop.kind === 'wait'), 'a tier-2b loop waited at Checkpoint 1: ' + text);
+  assert.equal(r.out.done, true, text);
+  assert.equal(r.opened.length, 0);
+});
+
+const SEAT_SKILLS = ['task-orchestrator:planning-standards', 'task-orchestrator:designing-modules', 'task-orchestrator:implementation-standards'];
+
+test('L10 (B1): with every seat skill loaded a user-session loop reports the explain table and waits for approve or stop; the repl loop of a tier-2b orchestrator does not wait', async () => {
+  const user = await toCheckpoint({ skills: SEAT_SKILLS });
+  const text = JSON.stringify(user.out);
+  assert.ok(user.out.stop && user.out.stop.kind === 'wait', 'the loop did not stop at the approval wait: ' + text);
+  assert.deepEqual(user.out.stop.accept, ['approve', 'stop'], text);
+  assert.ok((user.out.reports || []).some((t) => /Seat skills/.test(t)), 'the explain table was not reported: ' + text);
+  assert.equal(user.opened.length, 0, 'a run was opened before approval');
+  const tier2b = await toCheckpoint({ skills: SEAT_SKILLS, label: 'coordinator:abcd1234' });
+  const waits = tier2b.seen.filter((o) => o.stop && o.stop.kind === 'wait' && Array.isArray(o.stop.accept) && o.stop.accept.includes('approve'));
+  assert.equal(waits.length, 0, 'a tier-2b loop waited for approval: ' + JSON.stringify(tier2b.out));
+});
+
 test('L3 (AC4): a git action with env runs git with those variables and is answered {status, stdout}', async () => {
   const { scratch } = mk();
   const R = scratch + '/run-wave/pre-x';
@@ -454,7 +536,7 @@ test('L4 (AC4): a helper action is answered {exit, stdout, stderr}; a warning li
   const { scratch } = mk();
   const R = scratch + '/run-wave/pre-x';
   const script = scratch + '/emit.mjs';
-  writeFileSync(script, "console.log(JSON.stringify({ warning: 'w' }));\nconsole.log(JSON.stringify({ a: 1 }));\n");
+  writeFileSync(script, "if (process.argv[2] === 'x') { console.error('helper-failed'); process.exit(3); }\nconsole.log(JSON.stringify({ warning: 'w' }));\nconsole.log(JSON.stringify({ a: 1 }));\n");
   const helperAction = { id: '1.0', kind: 'helper', script, argv: [], saveAs: R + '/step/h.json' };
   const failing = { id: '1.1', kind: 'helper', script, argv: ['x'], saveAs: R + '/step/h2.json' };
   const wait = { id: '1.2', kind: 'wait', for: 'message', accept: ['ok'], saveAs: R + '/step/w.json' };
@@ -464,6 +546,36 @@ test('L4 (AC4): a helper action is answered {exit, stdout, stderr}; a warning li
   assert.equal(ans.exit, 0);
   assert.deepEqual(JSON.parse(ans.stdout), { a: 1 });
   assert.equal(typeof ans.stderr, 'string');
+  const bad = JSON.parse(readFileSync(R + '/step/h2.json', 'utf8'));
+  assert.equal(bad.exit, 3, JSON.stringify(bad));
+  assert.ok((bad.stdout + bad.stderr).includes('helper-failed'), JSON.stringify(bad));
+});
+
+test('L11 (AC2): EVENT on a closed run is written to step-event.json and sent as --result, and a step-batch.json left there is not used', async () => {
+  const { scratch } = mk();
+  const R = scratch + '/run-wave/r-closed';
+  mkdirSync(R, { recursive: true });
+  writeFileSync(R + '/step-batch.json', JSON.stringify([{ id: '1.0', kind: 'wait', for: 'message', accept: ['ok'], saveAs: R + '/step/w.json' }]));
+  const stub = stepStub({ scratch }, []);
+  const out = await loop({ scratch, runDir: R, shellFn: stub.shellFn, subst: { 'const EVENT = null;': "const EVENT = { event: 'merged', sha: 'abc123' };" } });
+  assert.deepEqual(JSON.parse(readFileSync(R + '/step-event.json', 'utf8')), [{ event: 'merged', sha: 'abc123' }]);
+  assert.ok(stub.cmds[0].includes('--run ' + JSON.stringify(R)) && stub.cmds[0].includes('--result') && stub.cmds[0].includes('step-event.json'), stub.cmds[0]);
+  assert.equal(out.done, true);
+});
+
+test('L12 (AC2): an answer given as {fromFile} is read from that file and saved at the action saveAs', async () => {
+  const { scratch } = mk();
+  const R = scratch + '/run-wave/pre-x';
+  const decide = { id: '1.0', kind: 'decide', decideKind: 'red-proof', inputs: {}, method: '/m/x.md', outputSchema: {}, saveAs: R + '/step/d.json' };
+  const stub = stepStub({ scratch }, [{ run: R, actions: [decide] }]);
+  const first = await loop({ scratch, shellFn: stub.shellFn });
+  assert.equal(first.stop.id, '1.0');
+  const src = scratch + '/answer-source.json';
+  writeFileSync(src, JSON.stringify({ items: [{ id: 'z' }] }));
+  const second = await loop({ scratch, runDir: R, shellFn: stub.shellFn, subst: answersSubst({ '1.0': { fromFile: src } }) });
+  assert.deepEqual(JSON.parse(readFileSync(R + '/step/d.json', 'utf8')), { items: [{ id: 'z' }] });
+  assert.equal(second.done, true);
+  assert.ok(stub.cmds[1].includes('--result'), stub.cmds[1]);
 });
 
 test('L5 (AC4): a workflow action returns unsupported_action naming its kind and id; so does a director-profile call', async () => {

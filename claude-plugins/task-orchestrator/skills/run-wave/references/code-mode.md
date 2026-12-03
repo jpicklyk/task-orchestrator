@@ -200,7 +200,7 @@ One script runs the whole run: it starts the run, carries out each batch `step` 
 - `ANSWERS`: the id of an action the last round left open mapped to its answer (below).
 - `EVENT`: null except on a closed run: `{event: 'merged', sha: '<merged sha>'}` starts Step 7a and `{event: 'closure'}` Step 7b.
 
-With `RUN` null the script writes `<SCRATCH>/run-wave/request.json` and calls `step --start`; with `RUN` set it goes on with `--run`, sending `--result` when `<RUN>/step-batch.json` has every answer. The executor document is written on every run to `<SCRATCH>/run-wave/executor.json`, so a changed `REPORT_TO` or `COORDINATOR_LABEL` reaches `step`: `reissue` false (a REPL has no director profile, so a lost run token ends the run's orchestration with a `decision` report), `workflow` false (review runs by dispatched reviewers), `reportTo` is `REPORT_TO`, or `user` when it is null.
+With `RUN` null the script writes `<SCRATCH>/run-wave/request.json` and calls `step --start`; with `RUN` set it goes on with `--run`, sending `--result` when `<RUN>/step-batch.json` has every answer. The executor document is written on every run to `<SCRATCH>/run-wave/executor.json`, so a changed `REPORT_TO` or `COORDINATOR_LABEL` reaches `step`: `kind` is `user-session` when `COORDINATOR_LABEL` is null (the user's own Code Mode session, so `step` runs Checkpoint 1: the `explain` table, and the `approve` or `stop` wait in collaborative mode or when the plan has exclusions or degradations) and `repl` for a tier-2b orchestrator (no checkpoint wait; its director holds the approval), `reissue` false (a REPL has no director profile, so a lost run token ends the run's orchestration with a `decision` report), `workflow` false (review runs by dispatched reviewers), `reportTo` is `REPORT_TO`, or `user` when it is null.
 
 ```js
 async function stepLoop() {
@@ -212,7 +212,7 @@ async function stepLoop() {
   const PRIOR_RESULT = null; // a retry: the retried run's result.json path, else null
   const ANSWERS = {}; // id of an open wait, decide or dispatch -> its answer: a JSON value, or {fromFile: path}
   const EVENT = null; // a closed run only: {event: 'merged', sha: '<merged sha>'} (Step 7a) or {event: 'closure'} (Step 7b)
-  const EXECUTOR = { contract: 'run-wave/executor-v1', kind: 'repl', workflow: false, reissue: false, reportTo: REPORT_TO || 'user', skills: SKILLS };
+  const EXECUTOR = { contract: 'run-wave/executor-v1', kind: COORDINATOR_LABEL === null ? 'user-session' : 'repl', workflow: false, reissue: false, reportTo: REPORT_TO || 'user', skills: SKILLS };
   if (COORDINATOR_LABEL !== null) EXECUTOR.coordinatorLabel = COORDINATOR_LABEL;
   const exFile = SCRATCH + '/run-wave/executor.json';
   await writeJson(exFile, EXECUTOR);
@@ -346,7 +346,7 @@ async function stepLoop() {
     const where = starting ? '--start ' + q(SCRATCH + '/run-wave/request.json') : '--run ' + q(runDir);
     const r = await helper('step', where + ' --executor ' + q(exFile) + (PRIOR_RESULT ? ' --prior-result ' + q(PRIOR_RESULT) : '') + (resultsPath ? ' --result ' + q(resultsPath) : ''));
     starting = false;
-    if (r.ref) return r.ref;
+    if (r.ref) return finish({ failed: true, step: 'step', code: 'refused', refused: r.ref });
     if (r.code !== 0 || !r.json || !Array.isArray(r.json.actions)) return finish({ failed: true, step: 'step', code: r.code, err: r.err });
     const moved = typeof r.json.run === 'string' && r.json.run !== runDir;
     if (typeof r.json.run === 'string') runDir = r.json.run;
@@ -376,6 +376,6 @@ async function stepLoop() {
 await stepLoop()
 ```
 
-The return is `{run, pending: [dispatch ids], done, stop?, reports?}`, `stop` being `{kind, id, decideKind?, method?, saveAs, for?, accept?, reason?}`: never an answer body, a prompt or a token. A failure returns `{run, failed: true, code, ...}`; a `call` that names a director `profile` and a `workflow` action are not carried out here and return `code: "unsupported_action"` with the action's `kind` and `id`.
+The return is `{run, pending: [dispatch ids], done, stop?, reports?}`, `stop` being `{kind, id, decideKind?, method?, saveAs, for?, accept?, reason?}`: never an answer body, a prompt or a token. A failure returns `{run, failed: true, code, ...}` (a refused helper call has `code: "refused"` and the refusal under `refused`); a `call` that names a director `profile` and a `workflow` action are not carried out here and return `code: "unsupported_action"` with the action's `kind` and `id`.
 
 **Answers.** A `decide` or `wait` answer saved at its `saveAs` is the only thing the model supplies; a bad `decide` answer comes back as a new `decide` action with the reason, once. Put it in `ANSWERS` under the action's id, as a JSON value or `{fromFile: <path>}`: a `wait`'s notification or output file (a message `wait` takes `{"text": "<answer>"}`, its first word lowercased one of the `accept` words the stop names; any other answer comes back as a new `wait` with a `reason`), a `decide`'s judgement (the method file its `method` names says how to make it; its `inputs` and `outputSchema` are in `<run>/step-batch.json`), or a finished dispatch's answer in the form `post-run.md` "Carrying out a batch" gives (`agentId` from its notification). The script saves each answer at that action's `saveAs` before it calls `step`. A dispatch that is still running keeps its id in `pending`: run the script again with `ANSWERS` holding the finished ones, and with no answer for it the script returns the same view without calling `step`. Run only Step 7's run report (items with reasons) by hand, as `post-run.md` says.

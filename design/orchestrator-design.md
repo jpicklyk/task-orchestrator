@@ -1,6 +1,6 @@
 # Orchestrator design: one owner for every part of orchestration
 
-**Status:** Every decision D1-D9 ruled by the owner on 2026-11-28 (see "Decisions"), and built on main by 2026-12-03: the `step` contract, `protocol.orchestrator`, the orchestrator agent and the cut of the duplicated prose (Migration step 6, done by item `7fe1ba71`). The parts that are built are described in [run-execution.md](run-execution.md), [seat-model.md](seat-model.md), [seams.md](seams.md) (S45, S76, S77) and [enforcement-map.md](enforcement-map.md); this file keeps the reasons. The decision is recorded in [0020](decisions/0020-one-owner-per-orchestration-concern.md); the measurement planned before it was dropped (D7, amended 2026-11-30). Item `a2d8f6bd`, deliverable 2. [0017](decisions/0017-orchestrator-binding.md) is amended for the delivery to the agent type. It describes `28dd84ff3` as **today**, and its evidence is [evidence/orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) (cited as "map A1", "map E9" and so on). Terms follow [GLOSSARY.md](../GLOSSARY.md); the name left to decide is under "Vocabulary".
+**Status:** Every decision D1-D9 ruled by the owner on 2026-11-28 (see "Decisions"), and built on main by 2026-12-03: the `step` contract, `protocol.orchestrator`, the orchestrator agent and the first cut of the duplicated prose (Migration step 6: the Code Mode recipes, the Steps table prose and the SessionStart clauses, done by item `7fe1ba71`; copies the register still lists, such as those in `post-run.md`, remain). The parts that are built are described in [run-execution.md](run-execution.md), [seat-model.md](seat-model.md), [seams.md](seams.md) (S45, S76, S77) and [enforcement-map.md](enforcement-map.md); this file keeps the reasons. The decision is recorded in [0020](decisions/0020-one-owner-per-orchestration-concern.md); the measurement planned before it was dropped (D7, amended 2026-11-30). Item `a2d8f6bd`, deliverable 2. [0017](decisions/0017-orchestrator-binding.md) is amended for the delivery to the agent type. It describes `28dd84ff3` as **today**, and its evidence is [evidence/orchestrator-agent-interaction-map.md](evidence/orchestrator-agent-interaction-map.md) (cited as "map A1", "map E9" and so on). Terms follow [GLOSSARY.md](../GLOSSARY.md); the name left to decide is under "Vocabulary".
 
 ## The problem
 
@@ -98,7 +98,7 @@ Code Mode keeps working: its recipes collapsed into one loop over `step`, so `co
 
 ## Ownership register
 
-One owner per concern. "Copies to remove" are the places that stated it at `28dd84ff3` and that became pointers or were cut; `7fe1ba71` removed the last of them, so a location in that column (`SKILL.md:193-209`, the `code-mode.md` Coverage table and R1-R11) is where the copy was, not where it is.
+One owner per concern. "Copies to remove" are the places that stated it at `28dd84ff3` and that became pointers or were cut; `7fe1ba71` removed three of them (the `code-mode.md` Coverage table and R1-R11, the restated prose of Steps table rows 1-7, and the SessionStart clauses `orchestration-discipline` owns), so those locations (`SKILL.md:193-209`, the Coverage table, R1-R11) are where the copy was, not where it is. Other copies in that column, such as the live-owed hold and the step-order headings of `post-run.md`, are still there.
 
 | Concern | Owner | Copies to remove or turn into a pointer |
 |---|---|---|
@@ -252,7 +252,7 @@ Parallel change throughout (check 7): add the new owner beside the old, move the
 3. **`protocol.orchestrator` and the `orchestrator` row.** (The `orchestrator` defaults row was removed under [0024](decisions/0024-seats-are-explicit.md) in #870: the binding's list names the bound rules, and a binding that declares no list is bound to nothing.) This is part of P12 in [architecture-breakdown.md](architecture-breakdown.md) (the two-class rule table, with `protocol.orchestrator` and `feature-closure` as new bundled rules). Move the five duplicated rules into it; turn each copy into a pointer. It does not need the server.
 4. **Delivery of the RULES and SKILLS line** (S45) at SessionStart, SubagentStart for the agent type, and the plan. The line shipped from the plugin's `orchestrator` defaults row with step 3, removed under [0024](decisions/0024-seats-are-explicit.md) in #870; the project's `orchestrator:` block joined it with the 0017 package (the server serves it, feature `orchestratorBinding`).
 5. **The agent definition** and `launchProfile` returning it for tiers 2 and 2b; `coordinator-tiers.md` loses its orchestrator half.
-6. **Cut** what is left: the Code Mode sequence, the Steps table rows `step` now owns, the SessionStart copies of `orchestration-discipline`. Done by `7fe1ba71`.
+6. **Cut** what is left: the Code Mode sequence, the Steps table rows `step` now owns, the SessionStart copies of `orchestration-discipline`. `7fe1ba71` did the three of these named there; the `post-run.md` copies the register lists remain.
 
 Risks to plan for:
 - `SKILL.md` text is pinned by many node tests; every cut runs the full node suite, not one file.

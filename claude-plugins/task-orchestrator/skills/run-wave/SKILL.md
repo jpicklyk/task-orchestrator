@@ -25,7 +25,7 @@ its output looks wrong, report the raw stderr/stdout rather than improvising a p
 MCP responses directly — the whole point of the helper split is that frontier/edge/stage logic
 is fixture-tested, not reasoned about fresh each run.
 
-**Code Mode.** In a Code Mode session (only `REPL` and `Poll` are visible), run **The loop** through the step loop script of `references/code-mode.md`; the steps, rules, checkpoints and reports here are unchanged.
+**Code Mode.** In a Code Mode session (only `REPL` and `Poll` are visible), run **The loop** through the step loop script of `references/code-mode.md`; the steps, rules, checkpoints and reports here are unchanged: with `COORDINATOR_LABEL` null the script declares the executor kind `user-session`, so Checkpoint 1 runs in your session as it does elsewhere.
 
 ---
 
@@ -172,7 +172,7 @@ Each row is a step id `step` reports and the owner of what it does; the text in 
 |---|---|
 | 1 Scope | `step` |
 | 2 Snapshot | `step`; `references/methods/scopes.md`, `references/methods/snapshot-by-hand.md` |
-| 3 Plan | `step`; Checkpoint 1 (the `explain` table and F8) waits for `approve` or `stop`; `references/methods/late-carry-ins.md` |
+| 3 Plan | `step`; Checkpoint 1 (the `explain` table and F8) waits for `approve` or `stop` only in collaborative mode or when the plan has exclusions or degradations; `references/methods/late-carry-ins.md` |
 | 4 Worktrees | `step` |
 | 5 Open | `step` |
 | 5a Assign | `step`; `references/method-b.md` |
@@ -224,7 +224,7 @@ pointer line in `run-pointers` (or `session-tracking`) pointing at a closed run 
 - `references/methods/` — one file per `decide` kind: the judgement a `decide` action names.
 - `references/snapshot.md` — the `run-wave/snapshot-v1` field reference.
 - `references/method-b.md` — the direct-Agent-dispatch loop `step` runs when `Workflow` is unavailable or the plan picks Method B, and the degradations Method B declares relative to Method A.
-- `references/code-mode.md` — the step loop script for a Code Mode session.
+- `references/code-mode.md` - the step loop script for a Code Mode session.
 - `/status-progression` — for a single item's own advance/gate state outside a run plan.
 - `/ralph` — for headless, unattended queue draining instead of an interactive run plan.
 - `/session-retrospective --run <runId>` — the retrospective scoped to this run's members (pass the
