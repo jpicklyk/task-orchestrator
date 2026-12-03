@@ -204,7 +204,7 @@ test('S8: frontmatter names the orchestrator, describes it, inherits the model a
   }
 });
 
-test('S8: the body points at the rules, the skills, the helper, the step loop, batch carrying and the Code Mode recipes', () => {
+test('S8: the body points at the rules, the skills, the helper, the step loop, batch carrying and the Code Mode step loop', () => {
   const { body } = parts();
   for (const needle of ['ORCHESTRATOR RULES', 'ORCHESTRATOR SKILLS', 'bundled-rules/protocol.orchestrator.md', 'Run helper', 'step --start',
     'Carrying out a batch', 'background-agent', 'coordinatorLabel', 'references/code-mode.md']) {

@@ -1,6 +1,6 @@
 // run-step.mjs - the run helper's `step` subcommand: the run sequence as a state machine that answers
 // batches of actions (contract run-wave/step-v1) for an executor to carry out. The planning half (Steps
-// 0-5a, the launch, Method B's loop, the Resume matrix) is run-step-plan.mjs; this file is the entry and
+// 0-5a, the launch, Method B's loop, resume) is run-step-plan.mjs; this file is the entry and
 // the post-run sequence (post-run Steps 0 to 7b). It is the only writer of state.json and result.json.
 //
 //   step --start <request.json> --executor <capabilities file> [--now <iso>]

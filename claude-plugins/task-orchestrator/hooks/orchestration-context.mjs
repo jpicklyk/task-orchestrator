@@ -10,7 +10,7 @@
 // user-visible deprecation line per session, kept by a marker).
 // Mode `workflow` (default, also for absent/invalid) or `schema` selects the variant.
 // When CLAUDE_CODE_EXPERIMENTAL_CODE_MODE is exactly '1' a short `## Code Mode` section is appended
-// after the variant: a routing hint to the run-wave Code Mode recipes, never a gate (the per-session
+// after the variant: a routing hint to the run-wave Code Mode step loop, never a gate (the per-session
 // code-mode marker cannot exist at SessionStart, so the variable is the only signal there). The hint is
 // conditional on a `REPL` tool, since a host can set the variable and still list the tools directly.
 // Fail-open: any throw yields `{}` and exit 0.
@@ -43,7 +43,7 @@ const CORE_CALLS = `## Core Calls
 {"tool":"items_write","op":"create_tree","args":{"root":{"title":"<title>","type":"<type>"}}}
 \`\`\``;
 
-const PRINCIPLE_AGENT_OWNED = `**Agent-owned phases** - a delegated agent enters its phase (one \`advance\` \`transition\` with \`trigger: "start"\`), fills that phase's required notes, and returns; the orchestrator owns every later transition (advance, inspect \`newRole\`, dispatch the next agent). **A queue->work \`advance\` can fail transiently** with \`resource_unavailable\` (a resource-bearing trait's lease is held elsewhere; \`retryAfterMs\`, when set, says when) - distinct from a gate block; do not fill more notes or retry immediately, work a different item and retry later. **A blocked item carries \`blockedReason\`**: \`awaiting_decision\` with a \`decisionId\` means a decision is open (raise one with \`runs_write\` \`raise\`). An answer never resumes the item: once \`items_read\` \`context\` shows the decision no longer pending, the orchestrator resumes it with one \`advance\` \`transition\` with \`trigger: "resume"\`; never while it is pending, and a seat never resumes it. **Never rewrite a seat-owned note:** the orchestrator never appends to or re-upserts a note another seat owns (for example a review or test note); a \`note_owned_by_other\` refusal is permanent (no takeover). After fixes the original reviewer re-checks the fix diff (a fresh reviewer seat only when it cannot be resumed), and the orchestrator's own confirmation goes under its own key \`orchestrator-confirmation\`; the rule \`orchestration-discipline\` holds both. An inline orchestrator review writes review notes only on an item outside a run.`;
+const PRINCIPLE_AGENT_OWNED = `**Agent-owned phases** - a delegated agent enters its phase (one \`advance\` \`transition\` with \`trigger: "start"\`), fills that phase's required notes, and returns; the orchestrator owns every later transition (advance, inspect \`newRole\`, dispatch the next agent). **A queue->work \`advance\` can fail transiently** with \`resource_unavailable\` (a resource-bearing trait's lease is held elsewhere; \`retryAfterMs\`, when set, says when) - distinct from a gate block; do not fill more notes or retry immediately, work a different item and retry later. **A blocked item carries \`blockedReason\`**: \`awaiting_decision\` with a \`decisionId\` means a decision is open (raise one with \`runs_write\` \`raise\`). An answer never resumes the item: once \`items_read\` \`context\` shows the decision no longer pending, the orchestrator resumes it with one \`advance\` \`transition\` with \`trigger: "resume"\`; never while it is pending, and a seat never resumes it. The rule \`orchestration-discipline\` holds how seat-owned notes are handled and what is re-checked after fixes. An inline orchestrator review writes review notes only on an item outside a run.`;
 
 const PRINCIPLE_FEATURE_CLOSURE = `**Feature closure** - close a parent that has a review phase by the rule \`feature-closure\`.`;
 
@@ -134,7 +134,7 @@ ${VISUAL}`;
 
 const CODE_MODE_SECTION = `## Code Mode
 
-With a \`REPL\` tool, every tool is a global inside a \`REPL\` script: run each run-wave orchestrator step through its recipe in the \`task-orchestrator:run-wave\` skill's \`references/code-mode.md\`, and take Task Orchestrator call shapes from \`skills/_generated/call-shapes-js.md\`. Keep seat prompts, tokens and note bodies inside the script and return only a projection. Without one, call tools directly and skip this section.`;
+With a \`REPL\` tool, every tool is a global inside a \`REPL\` script: run the run-wave step loop through its script in the \`task-orchestrator:run-wave\` skill's \`references/code-mode.md\`, and take Task Orchestrator call shapes from \`skills/_generated/call-shapes-js.md\`. Keep seat prompts, tokens and note bodies inside the script and return only a projection. Without one, call tools directly and skip this section.`;
 
 function buildOrchestrationContext(mode) {
   if (mode === 'schema') return SCHEMA_CONTEXT;

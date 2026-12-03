@@ -4,7 +4,7 @@
 // branchable value, builds fully qualified tool names, and formats a token file line without
 // echoing the token.
 //
-// SELF-CONTAINMENT RULE: a recipe inlines these into a script prelude by source text, so every
+// SELF-CONTAINMENT RULE: the step loop inlines these into a script prelude by source text, so every
 // export is an `export function name(...) {...}` declaration; there is no import statement, no
 // module-scope const, regex, helper or side effect (nested helpers and regex literals inside a
 // function body are fine); no instanceof (a vm or script realm has its own Error and Object),

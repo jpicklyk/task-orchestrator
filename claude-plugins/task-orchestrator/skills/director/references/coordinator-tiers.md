@@ -90,7 +90,7 @@ seats consume planner output in-process. Decisions land between runs.
 ## Tier 2b: Code Mode orchestrator subagent
 
 A director-mode session in Code Mode has `Agent` but may have no `Workflow`, and its orchestrator subagent has none either, so
-the orchestrator runs the whole run itself with Method B (run-wave `references/code-mode.md`); seat
+the orchestrator runs the whole run itself with Method B (the step loop of run-wave `references/code-mode.md`); seat
 results reach the orchestrator, not the director. When both 2 and 2b are available, pick 2 for a
 Method A run and 2b when Method B suits: the plan exits 3 on `--method A` because `maxActiveSeats` is
 below the schema-seat count, or the director wants no `Workflow` call in its context.
@@ -142,8 +142,7 @@ decision only from a manual refresh.
   <event>: <headline>`, then `run:`, `decisions:`, `items:`, `stopped:`, `close:` and `needs:` lines) of ids cut
   to 8 hex, counts and reasons cut to 120 characters. A report `step` builds can also carry `friction:` (a closed
   report with run friction) and `routes:` (a decision report that asks for routes to be applied); the `report`
-  command has no input for either, so a report it prints, the Code Mode recipes' `sendReport` included, never has
-  them. What a report may carry is rule `protocol.orchestrator`.
+  command has no input for either, so a report it prints never has them. What a report may carry is rule `protocol.orchestrator`.
 - **To whom.** Rule `protocol.orchestrator`'s claude section.
 - **What the director sends back.** After `decision` or `paused`: the decision answered, the run resumed or
   the run closed. An orchestrator whose `planned` report's `needs:` line is not `nothing`: `approved`

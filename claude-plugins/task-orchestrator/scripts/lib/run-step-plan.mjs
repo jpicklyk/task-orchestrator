@@ -1,5 +1,5 @@
 // run-step-plan.mjs - the planning half of the run helper's `step` subcommand: SKILL.md Steps 0-5a, the
-// Method A launch, the Method B dispatch loop and the Resume matrix, as batches of step-v1 actions over the
+// Method A launch, the Method B dispatch loop and resume, as batches of step-v1 actions over the
 // sequence record `state.planning`. run-step.mjs dispatches here and takes over at post-run.
 //
 //   step --start <request.json> --executor <file> [--now <iso>]
@@ -1067,7 +1067,7 @@ function stageBLoop(ctx) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Resume (the Resume matrix), entered from F7 in the run folder
+// Resume, entered from F7 in the run folder
 // ---------------------------------------------------------------------------------------
 
 /** Dirty worktrees with no `[<short>]` seat commit: the refs/wip snapshot, one git action per batch. */
@@ -1136,7 +1136,7 @@ function stageReassign(ctx) {
   return true
 }
 
-/** The Resume matrix row of the run's phase. -> the stage outcome. */
+/** The resume row of the run's phase. -> the stage outcome. */
 function stageResume(ctx) {
   const P = ctx.pr
   if (P.kind !== 'resume') return true

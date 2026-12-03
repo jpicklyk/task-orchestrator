@@ -73,16 +73,16 @@ test('the prelude has no export or import and its functions match the module', (
 
 test('every js block in code-mode.md parses as an async function body', () => {
   const blocks = jsBlocks(doc());
-  assert.ok(blocks.length >= 9, `only ${blocks.length} js blocks`);
+  assert.equal(blocks.length, 3, `${blocks.length} js blocks: the prelude, the kit and the step loop`);
   blocks.forEach((b, i) => {
     assert.doesNotThrow(() => new AsyncFunction(b), `js block ${i + 1} does not parse`);
   });
 });
 
-test('code-mode.md has a section per recipe and names the rules; SKILL.md routes to it', () => {
+test('code-mode.md has the step loop section and names the rules; SKILL.md routes to it', () => {
   const text = doc();
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) assert.ok(new RegExp(`^## R${n}: `, 'm').test(text), `R${n} section missing`);
-  for (const needle of ['stage-result', 'atomic: true', 'parseErrorTail', 'refusal', 'call-shapes-js.md']) {
+  assert.ok(/^## The step loop$/m.test(text), 'the step loop section is missing');
+  for (const needle of ['step --start', 'request.json', 'executor.json', 'parseErrorTail', 'refusal', 'call-shapes-js.md']) {
     assert.ok(text.includes(needle), `missing ${needle}`);
   }
   assert.ok(!text.includes('```to-call'));
@@ -95,16 +95,15 @@ test('code-mode.md has a section per recipe and names the rules; SKILL.md routes
 test('code-mode.md says the prelude and kit are defined once per REPL context and redefined after a reset', () => {
   const text = doc().replace(/\s+/g, ' ');
   assert.ok(text.includes('The REPL refuses `eval` and `Function`, so the prelude and the kit are defined once per REPL context as persistent globals'), 'once-per-context sentence missing');
-  assert.ok(text.includes('After a REPL context reset (a recipe fails with `<name> is not defined`, for example `readJson`) define them again and run that recipe again'), 'reset sentence missing');
-  assert.ok(text.includes('Defining the kit again puts `RUN_DIR`, `HELPER` and `REPORT_TO` back to their placeholder text, so set all three again before that recipe runs'), 'reset does not say to set the run globals again');
-  assert.ok(!text.includes('is the prelude block and the kit block below pasted verbatim'), 'the paste-into-every-script sentence is still there');
+  assert.ok(text.includes('After a REPL context reset (the script fails with `<name> is not defined`, for example `readJson`) define them again and run the script again'), 'reset sentence missing');
+  assert.ok(text.includes('Defining the kit again puts `HELPER` and `REPORT_TO` back to their placeholder text, so set both again before the script runs'), 'reset does not say to set the run globals again');
+  assert.ok(!text.includes('RUN_DIR'), 'RUN_DIR is gone from the kit');
 });
 
-test('code-mode.md makes the kit run globals reassignable and says when each is set', () => {
+test('code-mode.md makes the kit globals reassignable and says when each is set', () => {
   const text = doc().replace(/\s+/g, ' ');
-  assert.ok(text.includes("`RUN_DIR`, `HELPER` and `REPORT_TO` are `let`, not `const`"), 'let sentence missing');
-  assert.ok(text.includes("`HELPER = '<helper>';` once, right after the probe resolves the helper path (`SKILL.md` Step 0 F0), before R1 runs"), 'HELPER timing missing');
-  assert.ok(text.includes("`RUN_DIR = '<scratchpad>/run-wave/<runId>';` once R1 returns the plan's `runId`, before R2 copies the plan into it, and again for each new run of the Step 9 loop"), 'RUN_DIR timing missing');
-  assert.ok(text.includes("`REPORT_TO = 'main';` (or `null`) from the brief, before the first report"), 'REPORT_TO timing missing');
-  assert.ok(text.includes("The kit's `RUN_DIR`, `HELPER` and `REPORT_TO` are the exception to \"once\""), 'exception to the once rule missing');
+  assert.ok(text.includes('`HELPER` and `REPORT_TO` are `let`, not `const`'), 'let sentence missing');
+  assert.ok(text.includes("`HELPER = '<helper>';` once, right after the helper path resolves (`SKILL.md` The loop item 1)"), 'HELPER timing missing');
+  assert.ok(text.includes("`REPORT_TO = 'main';` (or `null`) before the first report"), 'REPORT_TO timing missing');
+  assert.ok(text.includes('`HELPER` and `REPORT_TO` are the exception to "once"'), 'exception to the once rule missing');
 });

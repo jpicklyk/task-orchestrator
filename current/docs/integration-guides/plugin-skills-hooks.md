@@ -91,7 +91,7 @@ Every dispatch (run-wave, `implement-wave`, ralph, orchestrators, retrospective 
 - audits note presence after the seats return with the helper subcommand `notes-audit`, which lists a required stage-owned note with no observed row as `missing` and never an optional one; who wrote a note is not audited, because the server enforces each seat's lane (`note_owned_by_other`, `seat_forbidden`);
 - runs the whole run through the helper subcommand `step` (`--start` from a request, then `--run` per batch: planning, launch, Method B's dispatch loop, post-run and resume), which answers each batch of actions (a server call, a helper run, a dispatch, a report, a judgement) for the executor to carry out; a judgement is made from the method file in `skills/run-wave/references/methods/` that its action names;
 - executes the plan through the `implement-wave` Workflow (Method A) or direct `Agent` dispatch (Method B).
-- in a Code Mode session (only `REPL` and `Poll` visible), runs each orchestrator step as a script from `skills/run-wave/references/code-mode.md`, so seat prompts, tokens and note bodies never enter the model's context; its prelude block is generated from `scripts/lib/code-mode-helpers.mjs`.
+- in a Code Mode session (only `REPL` and `Poll` visible), runs the run as one step-loop script from `skills/run-wave/references/code-mode.md`, so seat prompts, tokens and note bodies never enter the model's context; its prelude block is generated from `scripts/lib/code-mode-helpers.mjs`.
 
 The plan id (`r-…`) names the scratch directory and the run's label; the server run id (a UUID) is bound into the plan with `bind-run`. Details: `skills/run-wave/SKILL.md` and `references/post-run.md`.
 
