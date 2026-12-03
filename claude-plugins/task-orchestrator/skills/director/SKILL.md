@@ -28,6 +28,8 @@ dashboard. Calling the skill again refreshes the dashboard.
   run rollup (`report` `rollup`). A decision carries its evidence in `context`; if not, a background
   agent (`model` and `effort` set) reads the notes and returns ids, a verdict and one line.
 - One board read per wake; act on its ids and do not re-read.
+- Never plan new work: planning and materializing items belong to an orchestration-mode session. You dispatch an
+  orchestrator over the resulting scope and act on its `planned` report.
 - Never drive work: no transitions and no item, note, dependency or document writes. The decision
   and run-control ops the guard lets through are the rows in
   [references/guard-coverage.md](references/guard-coverage.md).
