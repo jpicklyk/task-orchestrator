@@ -230,10 +230,12 @@ async function stepLoop() {
     const spawn = "const r=require('child_process').spawnSync('git',JSON.parse(process.argv[1]),{encoding:'utf8',env:Object.assign({},process.env,JSON.parse(process.argv[2]))});process.stdout.write((r.stdout||'')+(r.stderr||''));process.exit(r.status===null?1:r.status)";
     return a.env ? 'node -e ' + q(spawn) + ' ' + q(JSON.stringify(a.argv)) + ' ' + q(JSON.stringify(a.env)) : 'git ' + a.argv.map(q).join(' ');
   };
+  // the one owner of the support decision: a director-profile call and any kind the loop does not carry
+  const unsupported = (a) => (a.kind === 'call' && Boolean(a.profile)) || !['call', 'git', 'helper', 'report', 'dispatch', 'decide', 'wait', 'done'].includes(a.kind);
+  const slimOf = (batch) => batch.map((a) => (a.kind === 'decide' || a.kind === 'wait' ? a : Object.assign({ id: a.id, kind: a.kind, saveAs: a.saveAs }, a.profile ? { profile: a.profile } : {}, a.redactTokenFiles ? { redactTokenFiles: a.redactTokenFiles } : {})));
   const carry = async (a) => {
     try {
       if (a.kind === 'call') {
-        if (a.profile) return { unsupported: true };
         if (a.afterMs) await new Promise((res) => setTimeout(res, a.afterMs));
         const args = a.args ? Object.assign({}, a.args) : { ops: a.ops };
         if (a.tokenFile) args.seatToken = await readToken(a.tokenFile);
@@ -272,13 +274,10 @@ async function stepLoop() {
       } else if (a.kind === 'dispatch') {
         if (a.sendTo) await SendMessage({ to: a.sendTo, message: a.message });
         else await Agent(a.agent);
-      } else {
-        return { unsupported: true };
       }
     } catch (e) {
       await writeJson(a.saveAs, { ok: false, error: { code: 'carry_failed', fix: String(e && e.message).slice(0, 200) } });
     }
-    return {};
   };
   const unanswered = async (batch) => {
     const open = [];
@@ -328,6 +327,8 @@ async function stepLoop() {
     } else if (await file(batchFile).exists()) {
       const last = await readJson(batchFile);
       if (last.length === 0) return finish({ done: true });
+      const refused = last.find(unsupported);
+      if (refused) return finish({ failed: true, code: 'unsupported_action', kind: refused.kind, id: refused.id });
       for (const a of last) {
         if (!Object.prototype.hasOwnProperty.call(ANSWERS, a.id)) continue;
         const v = ANSWERS[a.id];
@@ -356,16 +357,20 @@ async function stepLoop() {
       if (moved) continue;
       return finish({ failed: true, step: 'step', code: 'empty_batch' });
     }
+    const bad = batch.find(unsupported);
+    if (bad) {
+      await writeJson(runDir + '/step-batch.json', slimOf(batch));
+      return finish({ failed: true, code: 'unsupported_action', kind: bad.kind, id: bad.id });
+    }
     for (const a of batch) {
       if (a.kind === 'decide' || a.kind === 'wait' || a.kind === 'done') continue;
-      const c = await carry(a);
-      if (c.unsupported) return finish({ failed: true, code: 'unsupported_action', kind: a.kind, id: a.id });
+      await carry(a);
     }
     if (batch.some((a) => a.kind === 'done')) {
       await writeJson(runDir + '/step-batch.json', []);
       return finish({ done: true });
     }
-    const slim = batch.map((a) => (a.kind === 'decide' || a.kind === 'wait' ? a : Object.assign({ id: a.id, kind: a.kind, saveAs: a.saveAs }, a.redactTokenFiles ? { redactTokenFiles: a.redactTokenFiles } : {})));
+    const slim = slimOf(batch);
     await writeJson(runDir + '/step-batch.json', slim);
     const open = await unanswered(slim);
     if (open.length) return view(open);
@@ -376,6 +381,6 @@ async function stepLoop() {
 await stepLoop()
 ```
 
-The return is `{run, pending: [dispatch ids], done, stop?, reports?}`, `stop` being `{kind, id, decideKind?, method?, saveAs, for?, accept?, reason?}`: never an answer body, a prompt or a token. A failure returns `{run, failed: true, code, ...}` (a refused helper call has `code: "refused"` and the refusal under `refused`); a `call` that names a director `profile` and a `workflow` action are not carried out here and return `code: "unsupported_action"` with the action's `kind` and `id`.
+The return is `{run, pending: [dispatch ids], done, stop?, reports?}`, `stop` being `{kind, id, decideKind?, method?, saveAs, for?, accept?, reason?}`: never an answer body, a prompt or a token. A failure returns `{run, failed: true, code, ...}` (a refused helper call has `code: "refused"` and the refusal under `refused`); a `call` that names a director `profile` and a `workflow` action are not carried out here and return `code: "unsupported_action"` with the action's `kind` and `id`. A batch holding one is not carried out at all, not even its earlier actions, and is saved to `<run>/step-batch.json` as it stands; a rerun returns the same failure without calling `step` again.
 
-**Answers.** A `decide` or `wait` answer saved at its `saveAs` is the only thing the model supplies; a bad `decide` answer comes back as a new `decide` action with the reason, once. Put it in `ANSWERS` under the action's id, as a JSON value or `{fromFile: <path>}`: a `wait`'s notification or output file (a message `wait` takes `{"text": "<answer>"}`, its first word lowercased one of the `accept` words the stop names; any other answer comes back as a new `wait` with a `reason`), a `decide`'s judgement (the method file its `method` names says how to make it; its `inputs` and `outputSchema` are in `<run>/step-batch.json`), or a finished dispatch's answer in the form `post-run.md` "Carrying out a batch" gives (`agentId` from its notification). The script saves each answer at that action's `saveAs` before it calls `step`. A dispatch that is still running keeps its id in `pending`: run the script again with `ANSWERS` holding the finished ones, and with no answer for it the script returns the same view without calling `step`. Run only Step 7's run report (items with reasons) by hand, as `post-run.md` says.
+**Answers.** A `decide` or `wait` answer saved at its `saveAs` is the only thing the model supplies; a bad `decide` answer comes back as a new `decide` action with the reason, once. Put it in `ANSWERS` under the action's id, as a JSON value or `{fromFile: <path>}`: a `wait`'s notification or output file (a message `wait` takes `{"text": "<answer>"}`, its first word lowercased one of the `accept` words the stop names; any other answer comes back as a new `wait` with a `reason`), a `decide`'s judgement (the method file its `method` names says how to make it; its `inputs` and `outputSchema` are in `<run>/step-batch.json`), or a finished dispatch's answer in the form `post-run.md` "Carrying out a batch" gives (`agentId` from its notification). The script saves each answer at that action's `saveAs` before it calls `step`. The Agent a Code Mode script starts is always a background one, so the loop starts every dispatch that way whatever its `background` flag (under executor kind `user-session` `step` sets the flag false) and holds its id in `pending` until its notification. A dispatch that is still running keeps its id in `pending`: run the script again with `ANSWERS` holding the finished ones, and with no answer for it the script returns the same view without calling `step`. Run only Step 7's run report (items with reasons) by hand, as `post-run.md` says.

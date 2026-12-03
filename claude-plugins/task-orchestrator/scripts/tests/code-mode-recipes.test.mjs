@@ -92,7 +92,7 @@ function checkScript(src, dir) {
 }
 
 // RUN null (no runDir) starts a run; a runDir is the `run` the last return named.
-async function loop({ runDir, scratch, cwd, tools = {}, agent, sendMessage, subst = {}, shellFn }) {
+async function loop({ runDir, scratch, cwd, tools = {}, agent, sendMessage, subst = {}, shellFn, setTimeoutFn }) {
   const src = script({ runDir, scratch, subst });
   checkScript(src, fwd(dirname(scratch)));
   const home = fwd(mkdtempSync(join(tmpdir(), 'cm-home-')));
@@ -114,7 +114,7 @@ async function loop({ runDir, scratch, cwd, tools = {}, agent, sendMessage, subs
     $: shellFn || ((command) => shell(command, { cwd, home })),
     eval: refused('eval'),
     Function: refused('Function'),
-    setTimeout,
+    setTimeout: setTimeoutFn || setTimeout,
     log: () => {},
   };
   const names = Object.keys(g);
@@ -318,14 +318,13 @@ test('[14ce0792] CM12d: with REPORT_TO null the loop sends no message, returns t
   assert.deepEqual(sent, []);
 });
 
-test('[14ce0792] CM12e: the loop saves a failed call as ok false with its code, a git answer as {status, stdout}, and refuses a director-profile call', async () => {
+test('[14ce0792] CM12e: the loop saves a failed call as ok false with its code, and a git answer as {status, stdout}', async () => {
   const s = boundSetup();
   const stepDir = s.runDir + '/step';
   const failing = { id: '1.0', kind: 'call', tool: 'runs_write', ops: [{ op: 'close' }], saveAs: stepDir + '/call.json' };
   const batch = [
     failing,
     { id: '1.1', kind: 'git', argv: ['--version'], saveAs: stepDir + '/git.json' },
-    { id: '1.2', kind: 'call', tool: 'runs_write', profile: 'director', ops: [], saveAs: stepDir + '/director.json' },
     { id: '1.3', kind: 'decide', decideKind: 'red-proof', inputs: {}, method: '/m/x.md', outputSchema: {}, saveAs: stepDir + '/decide.json' },
   ];
   const tools = { [ikey('runs_write')]: async () => { throw thrown('forbidden'); } };
@@ -337,7 +336,7 @@ test('[14ce0792] CM12e: the loop saves a failed call as ok false with its code, 
   assert.ok(Number.isInteger(git.status) && git.status === 0, JSON.stringify(git));
   assert.equal(typeof git.stdout, 'string');
   assert.ok(!('exitCode' in git) && !('ok' in git), JSON.stringify(git));
-  assert.deepEqual(out, { failed: true, code: 'unsupported_action', kind: 'call', id: '1.2', run: s.runDir });
+  assert.equal(out.stop.id, '1.3');
   // a batch with the failing call and a decide: the decide's answer arrives through ANSWERS and the failure is recorded in the results
   const t = boundSetup();
   const tDir = t.runDir + '/step';
@@ -587,6 +586,92 @@ test('L5 (AC4): a workflow action returns unsupported_action naming its kind and
   const prof = { id: '1.0', kind: 'call', tool: 'runs_write', profile: 'director', ops: [], saveAs: R + '/step/p.json' };
   const again = await loop({ scratch, shellFn: stepStub({ scratch }, [{ run: R, actions: [prof] }]).shellFn });
   assert.deepEqual(again, { failed: true, code: 'unsupported_action', kind: 'call', id: '1.0', run: R });
+});
+
+test('L13 (AC1): a batch holding an unsupported action is carried out whole or not at all, and a rerun returns the same failure without calling step', async () => {
+  for (const variant of ['workflow', 'director']) {
+    const { scratch } = mk();
+    const R = scratch + '/run-wave/pre-x';
+    mkdirSync(R + '/step', { recursive: true });
+    writeFileSync(R + '/step-batch.json', JSON.stringify([{ id: '1.0', kind: 'report', saveAs: R + '/step/r.json' }]));
+    writeFileSync(R + '/step/r.json', JSON.stringify({ ok: true, sent: true }));
+    const bad = variant === 'workflow'
+      ? { id: '2.2', kind: 'workflow', workflow: 'w', args: {}, saveAs: R + '/step/wf.json' }
+      : { id: '2.2', kind: 'call', tool: 'runs_write', profile: 'director', ops: [], saveAs: R + '/step/dir.json' };
+    const batch = [
+      { id: '2.0', kind: 'call', tool: 'runs_write', ops: [], saveAs: R + '/step/c.json' },
+      { id: '2.1', kind: 'dispatch', agent: { subagent_type: 'x', description: 'seat:abcd1234', prompt: 'P' }, saveAs: R + '/step/d.json' },
+      bad,
+    ];
+    const stub = stepStub({ scratch }, [{ run: R, actions: batch }]);
+    let calls = 0;
+    const started = [];
+    const opts = { scratch, runDir: R, shellFn: stub.shellFn, tools: { [ikey('runs_write')]: async () => { calls += 1; return env({ results: [] }); } }, agent: async (a) => { started.push(a); return { agentId: 'ag' }; } };
+    const expected = { failed: true, code: 'unsupported_action', kind: bad.kind, id: '2.2', run: R };
+    assert.deepEqual(await loop(opts), expected, variant);
+    assert.equal(stub.cmds.length, 1);
+    assert.ok(stub.cmds[0].includes('step-results-1.0.json'), stub.cmds[0]);
+    assert.deepEqual(await loop(opts), expected, variant + ' rerun');
+    assert.equal(stub.cmds.length, 1, 'the rerun called step');
+    assert.equal(calls, 0);
+    assert.equal(started.length, 0);
+    assert.ok(!existsSync(R + '/step-results-2.0.json'));
+  }
+});
+
+test('L14 (AC2): a call with afterMs waits that long before it is sent', async () => {
+  const { scratch } = mk();
+  const R = scratch + '/run-wave/pre-x';
+  const order = [];
+  const batch = [{ id: '1.0', kind: 'call', tool: 'runs_write', ops: [], afterMs: 25, saveAs: R + '/step/c.json' }];
+  const stub = stepStub({ scratch }, [{ run: R, actions: batch }]);
+  const out = await loop({ scratch, shellFn: stub.shellFn, tools: { [ikey('runs_write')]: async () => { order.push('call'); return env({ results: [] }); } }, setTimeoutFn: (fn, ms) => { order.push('timer:' + ms); fn(); } });
+  assert.equal(out.done, true);
+  assert.deepEqual(order, ['timer:25', 'call']);
+});
+
+test('L15 (AC2): a refused step helper returns code refused with the refusal and the run', async () => {
+  const { scratch } = mk();
+  const R = scratch + '/run-wave/pre-x';
+  mkdirSync(R, { recursive: true });
+  const shellFn = () => { const p = { nothrow() { return p; }, then: (res) => res({ stdout: '', stderr: 'Permission denied for Bash: node', exitCode: 1 }) }; return p; };
+  const out = await loop({ scratch, runDir: R, shellFn });
+  assert.equal(out.failed, true);
+  assert.equal(out.step, 'step');
+  assert.equal(out.code, 'refused');
+  assert.equal(out.run, R);
+  assert.equal(out.refused.refused, true);
+  assert.equal(out.refused.tool, 'Bash');
+  assert.ok(out.refused.reason.startsWith('Permission denied'), JSON.stringify(out.refused));
+});
+
+test('L16 (AC2): an empty batch from the run already named returns empty_batch with the run', async () => {
+  const { scratch } = mk();
+  const R = scratch + '/run-wave/pre-x';
+  mkdirSync(R, { recursive: true });
+  const stub = stepStub({ scratch }, [{ run: R, actions: [] }]);
+  const out = await loop({ scratch, runDir: R, shellFn: stub.shellFn });
+  assert.deepEqual(out, { failed: true, step: 'step', code: 'empty_batch', run: R });
+  assert.equal(stub.cmds.length, 1);
+});
+
+test('L17 (AC2): empty batches that each name a different run stop at round_limit after 50 step commands', async () => {
+  const { scratch } = mk();
+  const A = scratch + '/run-wave/a';
+  const B = scratch + '/run-wave/b';
+  mkdirSync(A, { recursive: true });
+  const stub = stepStub({ scratch }, Array.from({ length: 50 }, (_, i) => ({ run: i % 2 ? A : B, actions: [] })));
+  const out = await loop({ scratch, runDir: A, shellFn: stub.shellFn });
+  assert.deepEqual(out, { failed: true, step: 'step', code: 'round_limit', run: A });
+  assert.equal(stub.cmds.length, 50);
+});
+
+test('D3 (AC3): code-mode.md and post-run.md say a Code Mode dispatch starts in the background whatever its background flag', () => {
+  const phrase = 'whatever its `background` flag';
+  const answers = section('The step loop').split('**Answers.**')[1];
+  assert.ok(answers && answers.includes(phrase) && answers.includes('user-session') && answers.includes('pending'), 'code-mode.md Answers paragraph');
+  const post = readFileSync(join(PLUGIN_ROOT, 'skills', 'run-wave', 'references', 'post-run.md'), 'utf8');
+  assert.ok(post.includes(phrase), 'post-run.md');
 });
 
 test('L6 (AC4): a dispatch answer through ANSWERS loses every redactTokenFiles value; a sendTo dispatch is one SendMessage and stays pending', async () => {
