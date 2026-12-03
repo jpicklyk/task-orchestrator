@@ -97,7 +97,3 @@ test("E6: Retrying a stopped seat is documented and the Method A launched row po
     for (const t of ["resumeFromRunId", "stage-result", "`transition` `start`", "Step 2"]) assert.ok(para.includes(t), t);
 });
 
-test("E7: code-mode R1 names F8", () => {
-    const text = readFileSync(path.join(PLUGIN, "skills", "run-wave", "references", "code-mode.md"), "utf8");
-    assert.ok(/Checkpoint 1, where it runs Step 0 F8/.test(text));
-});

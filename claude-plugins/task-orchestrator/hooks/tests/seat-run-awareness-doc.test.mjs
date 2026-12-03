@@ -108,12 +108,6 @@ test('S15: batch-complete outcome table lists seat_forbidden and unauthenticated
 
 // ---- S17: run-wave SKILL.md ---------------------------------------------------------------------------------
 
-test('S17: run-wave Step 5a row tells the coordinator not to launch after a failed assign element', () => {
-  const row = tableRow(RUN_WAVE, '5a Assign')
-  assert.ok(row, 'a table row for Step 5a')
-  assert.match(row, /not launch/i)
-})
-
 test('S17: run-wave tier-2 paragraph names maxActiveSeats and the exit-3 refusal of --method A', () => {
   const start = RUN_WAVE.indexOf('**Director tier 2.**')
   assert.ok(start !== -1, 'the tier-2 paragraph exists')
@@ -124,11 +118,25 @@ test('S17: run-wave tier-2 paragraph names maxActiveSeats and the exit-3 refusal
   assert.ok(para.includes('exit 3'), 'tier-2 paragraph names the exit-3 refusal')
 })
 
-test('S17: run-wave Step 3 says the plan meta.method decides, even when F1 did not pick Method B', () => {
-  const row = tableRow(RUN_WAVE, '3 Plan')
-  assert.ok(row, 'a table row for Step 3')
-  assert.ok(row.includes('maxActiveSeats'), 'Step 3 names maxActiveSeats')
-  assert.ok(row.includes('meta.method'), 'Step 3 names meta.method')
+test('AC6: run-wave Steps rows 1 to 7 are pointers only: each keeps its label and its references, and rows 8, 8a, 8b and 9 stay', () => {
+  const want = {
+    '1 Scope': ['`step`'],
+    '2 Snapshot': ['`step`', 'scopes.md', 'snapshot-by-hand.md'],
+    '3 Plan': ['`step`', 'Checkpoint 1', 'F8', '`approve` or `stop`', 'late-carry-ins.md'],
+    '4 Worktrees': ['`step`'],
+    '5 Open': ['`step`'],
+    '5a Assign': ['`step`', 'method-b.md'],
+    '6a Launch A': ['`step`', 'notification'],
+    '6b Launch B': ['`step`', 'method-b.md'],
+    '7 Post-run': ['`step`', 'post-run.md'],
+  }
+  for (const [label, words] of Object.entries(want)) {
+    const row = tableRow(RUN_WAVE, label)
+    assert.ok(row, 'a table row for Step ' + label)
+    for (const w of words) assert.ok(row.includes(w), label + ' keeps ' + w)
+    assert.ok(row.length < 220, label + ' restates what step does: ' + row)
+  }
+  for (const label of ['8 Review', '8a Declared post-merge steps', '8b Feature closure', '9 Loop']) assert.ok(tableRow(RUN_WAVE, label), 'row ' + label + ' stays')
 })
 
 // ---- AC6: ASCII punctuation (no invalid-UTF-8 / cp1252 bytes in the touched files) --------------------------------------

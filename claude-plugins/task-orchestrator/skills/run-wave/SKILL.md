@@ -25,7 +25,7 @@ its output looks wrong, report the raw stderr/stdout rather than improvising a p
 MCP responses directly — the whole point of the helper split is that frontier/edge/stage logic
 is fixture-tested, not reasoned about fresh each run.
 
-**Code Mode.** In a Code Mode session (only `REPL` and `Poll` are visible), run each step that `references/code-mode.md` covers through its recipe; the steps, rules, checkpoints and reports here are unchanged.
+**Code Mode.** In a Code Mode session (only `REPL` and `Poll` are visible), run **The loop** through the step loop script of `references/code-mode.md`; the steps, rules, checkpoints and reports here are unchanged.
 
 ---
 
@@ -160,7 +160,7 @@ Each `argument-hint` flag maps to a request field one-for-one:
 
 **Director tier 2.** (Needs director mode entered through the `/task-orchestrator:director` skill in a normal session: the hardened `claude --agent director` entry has neither `Workflow` nor `start_session`, so it probes tier 3 or 4.) When a director session drives the run, it does not run these steps itself (driving a run is an orchestrator's job, and the snapshot reads note bodies). It dispatches one named background `task-orchestrator:orchestrator` agent with the `Agent` call `launchProfile(2, {scope})` returns (`run_in_background: true`, `model` set), whose prompt carries `--altitude-safe --method A`; its executor file says `background-agent` with `workflow` false, and `step` hands the `Workflow` call to the director at launch. The plan refuses `--method A` (exit 3) when `runBudget.maxActiveSeats` is below the schema-seat count; the orchestrator returns that refusal instead of a `planned` report, and the director raises `maxActiveSeats` or drives tier 2b (Code Mode) or 3. Decisions land between runs. See `skills/director/references/coordinator-tiers.md`.
 
-**Director tier 2b.** A tier-2b orchestrator is a Code Mode subagent: it runs Steps 0-9 and post-run itself with `--method B` per `references/code-mode.md` and sends each report to `"main"`. The director's `Agent` call is `launchProfile('2b', {scope})` (agent `task-orchestrator:orchestrator`), whose prompt is the line `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`. Its launch gate is rule `protocol.orchestrator`'s; the director answers it with `approved` or `stop`, and the first dispatch round records `launched`.
+**Director tier 2b.** A tier-2b orchestrator is a Code Mode subagent: it runs **The loop** itself with `--method B`, through the step loop of `references/code-mode.md`, and sends each report to `"main"`. The director's `Agent` call is `launchProfile('2b', {scope})` (agent `task-orchestrator:orchestrator`), whose prompt is the line `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`. Its launch gate is rule `protocol.orchestrator`'s; the director answers it with `approved` or `stop`.
 
 ---
 
@@ -170,15 +170,15 @@ Each row is a step id `step` reports and the owner of what it does; the text in 
 
 | Step | Action |
 |---|---|
-| 1 Scope | `step`: the target from the request; `rootId` from the request, else the `configPath` file's `project.rootId`, else `.taskorchestrator/config.yaml`; none stops with a pointer to `/task-orchestrator:init` (or `--user`). A personal root is anchor-only, never the snapshot's `ancestorId` |
-| 2 Snapshot | `step`: resumes each answered decision token-less and carries its ruling into a `fix-decisions-<n>` note (listed at Checkpoint 1), then the snapshot in `<scratchpad>/run-wave/pre-<key>/` by the `snapshot` helper, with the `scopes` judgement (`references/methods/scopes.md`) when its summary needs scopes, or by hand (`references/methods/snapshot-by-hand.md`) when the helper cannot run |
-| 3 Plan | `step`: the plan in-process; its `meta.method` decides Steps 5a and 6, also when F1 did not pick Method B, since the plan picks B when `runBudget.maxActiveSeats` is below the schema-seat count. The run folder (snapshot, plan, state) is written before any open. Late carry-ins are disposed by `references/methods/late-carry-ins.md`. **Checkpoint 1:** the `explain` table and F8; collaborative mode, or a non-empty `meta.excluded` or `meta.degradations`, waits for `approve` or `stop`; autonomous and the post-plan hand-off go on. An empty plan stops with every deferral and exclusion |
-| 4 Worktrees | `step`: a `git worktree add` for each `meta.worktreesToCreate` path git does not list |
-| 5 Open | `step`: `open` (the run token lands in `tokens/coordinator.token`), the plan bound, the parent check, and the pointer line `run-wave: <runId> run=<uuid8> parent=<...>` on the parent (else the single item): to its `run-pointers` note when its schema declares that key, else to its `session-tracking` note. A `duplicate` element (another run took an item after the snapshot) stops the run |
-| 5a Assign | `step`: under `pre-entered`, every queue item moves to work first; an item that did not enter is left out of the launch and reported. Method A assigns every schema seat in one call and adopts the pre-filled planner notes; a failed element means do not launch. Method B assigns per dispatch round (`references/method-b.md`). Then the `planned` report |
-| 6a Launch A | `step`: the `workflow` action for `task-orchestrator:implement-wave`, its task id and Workflow run keys recorded, then the notification `wait`: end the turn and say so. Tier 2 hands the call to the director and waits for `launched` |
-| 6b Launch B | `step`: the Method B loop (`references/method-b.md`), one dispatch batch per round |
-| 7 Post-run | `step`: post-run Steps 0 to 7 (`references/post-run.md`: the `end-seats` sweep, verify, the notes audit, the orchestrator notes, the batched advance, review and close), entered on the notification or when Method B's `next` is complete |
+| 1 Scope | `step` |
+| 2 Snapshot | `step`; `references/methods/scopes.md`, `references/methods/snapshot-by-hand.md` |
+| 3 Plan | `step`; Checkpoint 1 (the `explain` table and F8) waits for `approve` or `stop`; `references/methods/late-carry-ins.md` |
+| 4 Worktrees | `step` |
+| 5 Open | `step` |
+| 5a Assign | `step`; `references/method-b.md` |
+| 6a Launch A | `step`; the notification `wait`: end the turn and say so |
+| 6b Launch B | `step`; `references/method-b.md` |
+| 7 Post-run | `step`; `references/post-run.md` |
 | 8 Review | `step`: Method B generic review unless `meta.review` (the project's `run-profile.json` `review`) has `mode` `handoff`, in which case the run stays open, a reviewer seat is assigned per item, and control passes to the review step it names; `onFail` `stop` makes a review Fail a human checkpoint |
 | 8a Declared post-merge steps | Once the PR that holds the wave's work has merged: `step --run <run> --result <file>` holding `[{"event": "merged", "sha": "<merged sha>"}]` runs the `post-merge` steps `run-profile.json` declares; see `references/post-run.md` Step 7a |
 | 8b Feature closure | A parent with 2+ children and a review phase: once every child is terminal, `step` runs one feature reviewer after Step 7a, or on `[{"event": "closure"}]` in shared mode; see `references/post-run.md` Step 7b |
@@ -224,7 +224,7 @@ pointer line in `run-pointers` (or `session-tracking`) pointing at a closed run 
 - `references/methods/` — one file per `decide` kind: the judgement a `decide` action names.
 - `references/snapshot.md` — the `run-wave/snapshot-v1` field reference.
 - `references/method-b.md` — the direct-Agent-dispatch loop `step` runs when `Workflow` is unavailable or the plan picks Method B, and the degradations Method B declares relative to Method A.
-- `references/code-mode.md` — the script recipes for a Code Mode session, with a Coverage table naming the recipe or `prose` for every step.
+- `references/code-mode.md` — the step loop script for a Code Mode session.
 - `/status-progression` — for a single item's own advance/gate state outside a run plan.
 - `/ralph` — for headless, unattended queue draining instead of an interactive run plan.
 - `/session-retrospective --run <runId>` — the retrospective scoped to this run's members (pass the

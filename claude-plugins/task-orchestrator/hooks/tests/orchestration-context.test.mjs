@@ -250,12 +250,27 @@ const textOf = (cfg) => ctxOf(run(cfg, { session_id: 's1' }));
 test('S5: both variants carry the core rules and omit excluded sections', () => {
   for (const [name, cfg] of VARIANTS) {
     const c = textOf(cfg);
-    for (const s of ['resource_unavailable', 'orchestrator-confirmation', 'task-orchestrator:run-wave', 'task-orchestrator:create-item', 'explicitly']) {
+    for (const s of ['resource_unavailable', 'orchestration-discipline', 'task-orchestrator:run-wave', 'task-orchestrator:create-item', 'explicitly']) {
       assert.ok(c.includes(s), `${name}: missing ${s}`);
     }
     assert.ok(!c.includes('## Project Scope'), name);
     assert.ok(!c.includes('| Criteria | Tier |'), name);
     assert.ok(!c.includes('GENERATED:tier-classification'), name);
+  }
+});
+
+test('7fe1ba71 D4: principle 2 points at orchestration-discipline instead of restating its clauses, and keeps the resume and resource_unavailable text', () => {
+  const BASE = "**A queue->work `advance` can fail transiently** with `resource_unavailable` (a resource-bearing trait's lease is held elsewhere; `retryAfterMs`, when set, says when) - distinct from a gate block; do not fill more notes or retry immediately, work a different item and retry later. **A blocked item carries `blockedReason`**: `awaiting_decision` with a `decisionId` means a decision is open (raise one with `runs_write` `raise`). An answer never resumes the item: once `items_read` `context` shows the decision no longer pending, the orchestrator resumes it with one `advance` `transition` with `trigger: \"resume\"`; never while it is pending, and a seat never resumes it.";
+  for (const [name, cfg] of VARIANTS) {
+    const c = textOf(cfg);
+    const at = c.indexOf('**Agent-owned phases**');
+    assert.ok(at !== -1, name);
+    const para = c.slice(at, c.indexOf(String.fromCharCode(10), at));
+    assert.ok(para.includes('orchestration-discipline'), name + ': no pointer to the rule');
+    for (const gone of ['orchestrator-confirmation', 'original reviewer', 'Never rewrite']) assert.ok(!para.includes(gone), name + ': still restates ' + gone);
+    const from = para.indexOf('**A queue->work');
+    const to = para.indexOf('a seat never resumes it.') + 'a seat never resumes it.'.length;
+    assert.equal(para.slice(from, to), BASE, name);
   }
 });
 

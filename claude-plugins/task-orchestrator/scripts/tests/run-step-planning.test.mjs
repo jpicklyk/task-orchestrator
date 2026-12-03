@@ -1025,7 +1025,7 @@ test('S17 (AC10): SKILL.md has no retry table or Resume rows, the four method fi
   for (const f of ['scopes', 'late-carry-ins', 'snapshot-by-hand', 'workflow-status']) {
     assert.ok(existsSync(join(PLUGIN_ROOT, 'skills', 'run-wave', 'references', 'methods', f + '.md')), f + '.md exists')
   }
-  for (const pin of ['probe.serverCompat', 'Seat skills:', '/reload-skills', 'Step 4', 'F8', 'meta.method', 'maxActiveSeats', '`run-pointers` note', 'else to its `session-tracking` note', 'exit 3', '**Carrying out a batch**']) {
+  for (const pin of ['probe.serverCompat', 'Seat skills:', '/reload-skills', 'Step 4', 'F8', 'maxActiveSeats', 'exit 3', '**Carrying out a batch**']) {
     assert.ok(skill.includes(pin), 'pin kept: ' + pin)
   }
   const postRun = readFileSync(join(PLUGIN_ROOT, 'skills', 'run-wave', 'references', 'post-run.md'), 'utf8')
@@ -1033,6 +1033,5 @@ test('S17 (AC10): SKILL.md has no retry table or Resume rows, the four method fi
   assert.ok(at !== -1 && at < postRun.indexOf('## Step 0'), 'Carrying out a batch stays before Step 0')
   const para = postRun.slice(at, postRun.indexOf('---', at))
   for (const word of ['--start', 'run', 'helper', 'redactTokenFiles', 'agentId', 'sendTo', 'handoff', 'stopTask', 'tokenOut', '{id, ok, error?}']) assert.ok(para.includes(word), 'the paragraph names ' + word)
-  assert.match(skill, /not launch/)
 })
 

@@ -19,7 +19,7 @@ around those calls, not the calls' internals.
 
 ## The loop
 
-The run helper's `step` does each numbered step below as actions and writes `state.json` itself (`SKILL.md`, The loop); the text here is the form a Code Mode session runs by hand (`code-mode.md`).
+The run helper's `step` does each numbered step below as actions and writes `state.json` itself (`SKILL.md`, The loop); no host runs them by hand.
 
 0. **Record `launched` on the first round.** When `state.json` `phase` is not yet `launched` (Step 5a recorded `planned`), run `node "<helper>" run-ops --plan <plan> --phase update --run-phase launched`, send the rendered `update` under the run token (the hints replace), and set `state.json` `phase` to `launched`. Later rounds find the phase recorded and skip this step. A tier-2b run that waits for the director's `approved` does not start the loop, so it stays `planned` until then.
 1. **Schedule.** `node "<helper>" next --plan <scratchpad>/run-wave/<runId>/plan.json --state <scratchpad>/run-wave/<runId>/state.json` returns `{dispatch:[{item, seat, model, effort, agentType, lockKeys}], waiting:[{item, seat, on}], settled:[{item, status, reason}], complete}`. `waiting` entries name what they're blocked on (`on`, e.g. `'planner <short>'` or a lock key); `settled` entries are items `next` has already resolved for this call (deferred, refused, or complete) — there is nothing left to dispatch for them.

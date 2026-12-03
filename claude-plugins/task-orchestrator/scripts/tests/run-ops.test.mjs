@@ -574,9 +574,9 @@ test('AC3: no run-wave text persists the plan or state as a document - no docs_w
   }
 })
 
-test('AC3: SKILL.md drives the run lifecycle through the helpers - open, bind-run, assign, end-seats, close - and names runs_write and runs_read', () => {
+test('AC3: SKILL.md names the run helpers and the run tools: run-ops, bind-run, runs_write and runs_read', () => {
   const text = skillText('SKILL.md')
-  for (const needle of ['run-ops', 'bind-run', 'end-seats', 'runs_write', 'runs_read', 'seatToken']) {
+  for (const needle of ['run-ops', 'bind-run', 'runs_write', 'runs_read', 'seatToken']) {
     assert.ok(has(text, needle), `SKILL.md does not mention ${needle}`)
   }
   // F7 and Resume read the run view, matching hints.plan
@@ -743,11 +743,9 @@ test('REPORT S9: run-ops open names the coordinator token file, keeps the ops an
   assert.equal(hasKeyDeep(out, 'seatToken'), false)
 })
 
-test('run-pointers: SKILL.md Step 5 names the run-pointers note with the session-tracking fallback, and post-run.md names run-pointers', () => {
+test('run-pointers: SKILL.md names both pointer notes in the stale-pointer sentence, and post-run.md names run-pointers', () => {
   const skill = skillText('SKILL.md')
   const post = skillText('references/post-run.md')
-  assert.ok(has(skill, '`run-pointers` note'), 'Step 5 names the run-pointers note')
-  assert.ok(has(skill, 'else to its `session-tracking` note'), 'Step 5 names the session-tracking fallback')
   assert.ok(has(skill, 'in `run-pointers` (or `session-tracking`)'), 'the stale-pointer sentence names both notes')
   assert.ok(has(post, 'run-pointers'), 'post-run.md names run-pointers')
 })
