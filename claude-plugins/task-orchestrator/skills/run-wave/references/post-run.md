@@ -522,8 +522,8 @@ files>`) plus the original blocking findings. The orchestrator never writes a no
 (`review-checklist`, `test-manifest`, `test-plan`, `test-independence-audit`, or any other seat-owned
 key): the server refuses it (`note_owned_by_other`), and a confirmation must never come from the
 seat's own verdict being rewritten. Any orchestrator confirmation goes under its own key,
-`orchestrator-confirmation` (role review, optional; a declared note with seat orchestrator on
-feature-task and bug-fix, no seat on feature-implementation).
+`orchestrator-confirmation` (role review, optional; where a schema declares it, its seat is
+`orchestrator`).
 
 **Recording out-of-run seats.** Every seat dispatched outside the run for an item (re-review,
 fix-cycle `<seat>-a<n>`, amendment planner) is recorded by re-running `dispatch-meta` (so the new transcripts are

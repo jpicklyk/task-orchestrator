@@ -115,8 +115,8 @@ work_item_schemas:
       - key: feature-summary
         role: queue
         required: true
-        description: "Lean feature-level summary — goal, findings-to-tasks mapping, dependency edges, non-goals pointer."
-        guidance: "Keep this lean - target under 2k chars. Cover: goal (2-3 sentences), a findings->tasks table mapping research/brainstorm findings to child task-scope items, dependency edges between those tasks, and a pointer to non-goals. Full planning depth (alternatives, blast radius, risk flags, test strategy) belongs in each child's task-scope note, not here."
+        description: "Lean feature-level summary - the goal and a non-goals pointer."
+        guidance: "Keep this lean - target under 1k chars. Cover: (1) the goal in 2-3 sentences, (2) a pointer to where non-goals and alternatives are recorded. Each child's acceptance criteria are in its own acceptance-criteria note, not here."
       - key: implementation-notes
         role: work
         required: true
@@ -130,8 +130,8 @@ work_item_schemas:
       - key: review-checklist
         role: review
         required: true
-        description: "Quality gate — plan alignment, test quality, simplification, verdict."
-        guidance: "Verify: (1) what was built aligns with the feature-summary and each child's task-scope, (2) tests cover the test strategy - not strawman tests, (3) no unnecessary complexity in changed files. Tag each finding spec or standards, then close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
+        description: "The feature review - the goal, every child's acceptance criteria, coherence across children."
+        guidance: "Number each finding once (B1.. blocking, O1.. observation), tagged spec or standards. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child. Close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
 ```
 
 ### Bug Fix Template
@@ -164,7 +164,7 @@ Show this schema to the user:
         guidance: "Verify: (1) fix addresses diagnosed root cause, (2) regression test exists, (3) edge cases covered. Tag each finding spec or standards, then close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
 ```
 
-These templates carry no `skill:` lines: add a `skill:` to a note only for a skill the workspace actually has (exact-name rule, see `config-format.md`). They declare no `seats:` either, so their items are worked inline and never planned into a run; to run them in a run, add seats with the recommended lists, `model` and `effort` from `example-schemas.md` ("Seats: the recommended lists"). A `default_traits` entry must name a trait defined in the same document or the server config (an unknown name rejects a push); see the trait library in `workflow-patterns.md`.
+These templates carry no `skill:` lines: add a `skill:` to a note only for a skill the workspace actually has (exact-name rule, see `config-format.md`). They declare no `seats:` either, so their items are worked inline and never planned into a run; to run them in a run, add seats with the recommended lists, `model` and `effort` from `example-schemas.md` ("Seats: the recommended lists"). A `default_traits` entry must name a trait defined in the same document or the server config (an unknown name rejects a push); see the trait library in `workflow-patterns.md`. The feature template's children are stories, the `feature-task` type in `example-schemas.md`: each carries the `acceptance-criteria` note the feature review cites.
 
 ### After showing the template
 
