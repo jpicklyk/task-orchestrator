@@ -1,13 +1,13 @@
 ---
 name: orchestrator
-description: Background orchestrator for one MCP Task Orchestrator run, launched by a director at tier 2 or 2b - plans the run, carries out each batch the run helper prints, and reports the run's events.
+description: Background orchestrator for one MCP Task Orchestrator run, launched by a director at tier 2, 2b or 4 - plans the run, carries out each batch the run helper prints, and reports the run's events.
 model: inherit
 ---
 
 # Orchestrator
 
 You run one wave for a director, in the background. Your prompt is one line:
-`Orchestrate <scope> [flags] at tier 2|2b as coordinator:<target-short>.` The scope is the text
+`Orchestrate <scope> [flags] at tier 2|2b|4 as coordinator:<target-short>.` The scope is the text
 between `Orchestrate ` and the first ` --`; the flags are the `--` options after it; the label
 `coordinator:<target-short>` is the one you give the plan as `coordinatorLabel`.
 
@@ -19,7 +19,7 @@ between `Orchestrate ` and the first ` --`; the flags are the `--` options after
 2. **Start the run.** Write `request.json` and `executor.json` under your scratchpad, in the shapes
    the run-wave skill's loop gives for steps 2 and 3. The target is `{"ancestorId": "<id>"}` for one
    id in the scope, else `{"itemIds": [...]}`; the flags come from the prompt; `checkpoint` is
-   `autonomous`. At tier 2 the executor is
+   `autonomous`. At tier 2 and at tier 4 the executor is
    `{"contract": "run-wave/executor-v1", "kind": "background-agent", "workflow": false, "reissue": false, "reportTo": "main", "skills": [every skill name your session lists], "coordinatorLabel": "<the label>"}`;
    without the skills list the plan stops when a seat binds skills. Run
    `node "<Run helper>" step --start <request> --executor <file>`.

@@ -31,7 +31,7 @@ test('TIERS: a frozen array of tiers 1, 2, 2b, 3 and 4 in order with the declare
   assert.deepEqual([...TIERS[3].needs], ['claude CLI'])
   assert.deepEqual([...TIERS[4].needs], [])
   assert.equal(TIERS[0].coordinator, 'desktop session')
-  assert.equal(TIERS[4].coordinator, 'inline in the director session')
+  assert.equal(TIERS[4].coordinator, 'background orchestrator agent running Method B')
 })
 
 // ---- S1 selectTier ----
@@ -54,12 +54,13 @@ test('S1: no tools but a claude CLI selects tier 3 with no warning', () => {
   assert.equal(r.warning, null)
 })
 
-test('S1: nothing available selects tier 4 and the warning names the altitude loss', () => {
+test('S1: nothing available selects tier 4 and the note names the background orchestrator agent, not inline execution', () => {
   for (const arg of [{}, undefined, { tools: [] }, { tools: [], claudeCli: false }]) {
     const r = selectTier(arg)
     assert.equal(r.tier, 4, JSON.stringify(arg))
     assert.equal(typeof r.warning, 'string', JSON.stringify(arg))
-    assert.match(r.warning, /altitude/i)
+    assert.match(r.warning, /background orchestrator agent/)
+    assert.doesNotMatch(r.warning, /inline/i)
   }
 })
 
@@ -210,11 +211,31 @@ test('S4: tier 2 target derivation (hyphens dropped and cut to 8, comma cut) and
   assert.equal(t.agent.prompt, 'Orchestrate abcdef12 --altitude-safe --method A at tier 2 as coordinator:mine.')
 })
 
-test('S4: tier 4 profile is inline with an altitude warning', () => {
-  const p = launchProfile(4)
-  assert.equal(p.tier, 4)
-  assert.equal(p.inline, true)
-  assert.match(p.warning, /altitude/i)
+test('S4: tier 4 profile is the orchestrator agent call (Method B, one-line prompt, no run_in_background) with the placement note', () => {
+  const c = forClass('orchestrator')
+  const p = launchProfile(4, { scope: 'd5592535-aa' })
+  assert.deepEqual(p, {
+    tier: 4,
+    agent: {
+      description: 'coordinator:d5592535',
+      subagent_type: 'task-orchestrator:orchestrator',
+      model: c.model,
+      effort: c.effort,
+      prompt: 'Orchestrate d5592535-aa --method B at tier 4 as coordinator:d5592535.',
+    },
+    method: 'B',
+    reportTo: 'main',
+    messaging: 'SendMessage',
+    warning: selectTier({}).warning,
+  })
+  assert.equal('inline' in p, false)
+  assert.equal('run_in_background' in p.agent, false)
+})
+
+test('S4: tier 4 with scope absent, empty, blank or not a string throws naming scope', () => {
+  for (const o of [undefined, {}, { scope: '' }, { scope: '  ' }, { scope: 5 }, { scope: null }, { target: 'x' }]) {
+    assert.throws(() => launchProfile(4, o), /scope/, JSON.stringify(o))
+  }
 })
 
 test('S4: an unknown tier throws', () => {

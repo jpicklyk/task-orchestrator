@@ -272,10 +272,10 @@ Poll pair.
 | 2 | The `Workflow` tool | A run executes as a background workflow; the director dispatches the `task-orchestrator:orchestrator` agent (`launchProfile(2, {scope})`, prompt `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`), makes the one `Workflow` call and relays its args and result, since a background orchestrator may lack `Workflow` |
 | 2b | `REPL` and `Agent` (Code Mode) | A Code Mode `task-orchestrator:orchestrator` subagent runs the whole run, Method B; its `Agent` prompt is the line `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`; with 2 also present, 2 for Method A (coordinator-tiers.md) |
 | 3 | Neither, but `claude -p` is available on the host | Orchestrators run as headless `claude -p` processes started by a background agent |
-| 4 | None of the above | No separate orchestrator: every read and edit goes through background `Agent` dispatches from this session |
+| 4 | None of the above | A background `task-orchestrator:orchestrator` agent runs the whole run, Method B with direct tool calls; its `Agent` prompt is the line `Orchestrate <scope> --method B at tier 4 as coordinator:<target-short>.` (`launchProfile(4, {scope})`) |
 
-At tier 4, warn the user once: the altitude holds only while each delegated agent reports a
-summary, not raw file content, so ask each agent for a short summary.
+At tier 4, state the profile's `warning` once; it is a placement note, not an altitude loss, because the director never
+runs the wave itself.
 
 How to launch an orchestrator at each tier is in [references/coordinator-tiers.md](references/coordinator-tiers.md).
 Tier 1 `start_session` brief: `Run /task-orchestrator:run-wave <scope> --altitude-safe. Report to

@@ -6,7 +6,7 @@
 - [Tier 3: headless claude -p](#tier-3-headless-claude--p)
 - [Orchestrator reports](#orchestrator-reports)
 - [Limits](#limits)
-- [Tier 4: inline, with a warning](#tier-4-inline-with-a-warning)
+- [Tier 4: a background orchestrator agent](#tier-4-a-background-orchestrator-agent)
 
 A director session never runs a wave itself. An orchestrator does: it plans the run, makes or
 receives the run's seat calls, and runs post-run, then reports a short summary. The tier says where
@@ -21,7 +21,7 @@ that orchestrator lives. `scripts/coordinator-tiers.mjs` holds the rule and the 
   Workflow not present) selects tier `2b`, a string id: tiers 1, 2, 3 and 4 stay numbers.
 - `launchProfile(tier, opts)` returns the launch profile below.
 - `node scripts/coordinator-tiers.mjs profile --tier N|2b [--budget-usd X] [--scope S] [--target T] [--model M] [--effort E] [--prompt-file F]`
-  prints it as JSON (`--tier 2` and `--tier 2b` need `--scope`; `--target` defaults to the first 8 hex of the scope id). The director may run it (the guard allows `node` on a plugin's own script), as may an orchestrator or
+  prints it as JSON (`--tier 2`, `--tier 2b` and `--tier 4` need `--scope`; `--target` defaults to the first 8 hex of the scope id). The director may run it (the guard allows `node` on a plugin's own script), as may an orchestrator or
   background agent.
 
 The director probes its own tool list with the same rule, once per entry, without a call.
@@ -34,7 +34,7 @@ rest), not the visible REPL and Poll pair.
 | 2 | `Workflow` | A background orchestrator agent; the director makes the one `Workflow` call | one `Agent` call from `launchProfile(2, {scope})`: `subagent_type` `task-orchestrator:orchestrator`, `run_in_background: true`, model/effort from the `orchestrator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --altitude-safe --method A at tier 2 as coordinator:<target-short>.`; then the `Workflow` call `task-orchestrator:implement-wave` with `args.altitudeSafe: true` |
 | 2b | `REPL` and `Agent` (Code Mode) | A background Code Mode orchestrator subagent that runs the whole run, Method B; seat results stop at it | one `Agent` call from `launchProfile('2b', {scope})`: `subagent_type` `task-orchestrator:orchestrator`, model/effort from the `orchestrator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --method B at tier 2b as coordinator:<target-short>.`; no `run_in_background` |
 | 3 | The `claude` CLI on the host | A headless `claude -p` process, or `node scripts/ralph-loop.mjs` (a queue drain), started by a background agent | `claude -p <prompt> --allowedTools Workflow --max-budget-usd <X> --model <M> --effort <E>`, never `--bare` |
-| 4 | Nothing above | None: the run executes inline | `inline: true` with the altitude warning |
+| 4 | Nothing above | A background orchestrator agent that runs the whole run, Method B with direct tool calls | one `Agent` call from `launchProfile(4, {scope})`: `subagent_type` `task-orchestrator:orchestrator`, model/effort from the `orchestrator` class, description `coordinator:<target-short>`, prompt `Orchestrate <scope> --method B at tier 4 as coordinator:<target-short>.`; the profile omits `run_in_background` and carries a placement note as `warning` |
 
 Tiers 1, 2 and 2b need director mode entered through the `/task-orchestrator:director` skill in a normal
 session. The hardened `claude --agent director` entry (`agents/director.md`) has neither `Workflow`
@@ -194,9 +194,13 @@ re-plan.
   materialized as items in an orchestration-mode session, before entering director mode (planning belongs to the
   orchestrator, decision 0001). The director then dispatches an orchestrator over that scope and acts on the `planned` report.
 
-## Tier 4: inline, with a warning
+## Tier 4: a background orchestrator agent
 
-With no orchestrator placement available, the run executes in the director session. Warn the user once:
-this breaks the altitude rule, because the director then reads and dispatches seats itself. Keep
-the run small, or make the `Workflow` tool or the `claude` CLI available. A small run (one or two
-items) needs no separate orchestrator at any tier: dispatch it as one background agent (explicit `model` and `effort`).
+With no other placement available, the director makes the one `Agent` call `launchProfile(4, {scope})` returns:
+`subagent_type` `task-orchestrator:orchestrator`, model and effort from the `orchestrator` class, description
+`coordinator:<target-short>`, prompt the line `Orchestrate <scope> --method B at tier 4 as coordinator:<target-short>.`.
+The agent runs the whole run with Method B and direct tool calls (no Code Mode), so it needs only the `Agent` tool, and
+it reports as at the other tiers (see Orchestrator reports). The profile omits `run_in_background`: the director adds it
+where its `Agent` tool has the field (the altitude rule in SKILL.md). The profile's `warning` is a placement note: state it
+once. The director never runs the wave itself at any tier. A small run (one or two items) needs no separate
+orchestrator: dispatch it as one background agent (explicit `model` and `effort`).
