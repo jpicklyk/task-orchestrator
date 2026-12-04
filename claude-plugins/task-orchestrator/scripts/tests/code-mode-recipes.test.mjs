@@ -229,7 +229,7 @@ function stepStub(s, batches) {
 }
 const answersSubst = (answers) => ({ 'const ANSWERS = {};': 'const ANSWERS = ' + JSON.stringify(answers) + ';' });
 
-test('[ffb4fb7d] CM12a: the loop on a notified run runs the real step helper and stops at a decide, a wait or done with no token in the return', async () => {
+test('[ffb4fb7d] CM12a: the loop on a notified run runs the real step helper and stops at the closure-lines decide with no token in the return', async () => {
   const s = r12Setup();
   const out = await loop({ runDir: s.runDir, scratch: s.scratch, tools: s.tools, sendMessage: s.sendMessage });
   const text = JSON.stringify(out);

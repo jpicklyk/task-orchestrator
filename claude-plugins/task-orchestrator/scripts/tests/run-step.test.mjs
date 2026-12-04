@@ -15,10 +15,10 @@
 // executor does: it saves every answer at the action's saveAs, writes tokenOut values to their files, and
 // answers with one `{id, ok}` per action in batch order.
 
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -40,6 +40,11 @@ const A = 'aaaaaaaa-1111-4111-8111-111111111111'
 const B = 'bbbbbbbb-2222-4222-8222-222222222222'
 const SHA_B = 'b'.repeat(40)
 const BS = String.fromCharCode(92)
+
+// Every temp dir a fixture makes is removed when the file's tests end (a81f3b63 AC10).
+const TMP_DIRS = []
+const tmpDir = (prefix) => { const d = mkdtempSync(join(tmpdir(), prefix)); TMP_DIRS.push(d); return d }
+after(() => { for (const d of TMP_DIRS) rmSync(d, { recursive: true, force: true, maxRetries: 5 }) })
 
 // ---------------------------------------------------------------------------------------------
 // Small helpers
@@ -84,11 +89,11 @@ function envelope(output, extra = {}) {
     modelReported: 'fake', entry: { applied: true, newRole: 'work' }, output, ...extra,
   }
 }
-function plannerOut({ sweep = [], redProofShape = 'none', short = 'x' } = {}) {
+function plannerOut({ sweep = [], redProofShape = 'none', short = 'x', mainFiles } = {}) {
   return {
     proceed: true, blockReason: 'none', diagnosisCorrections: 'none', defectClassSiblings: 'none',
     decisions: 'none', missingApiOrSeam: 'none', testPlanStatus: 'none',
-    mainFiles: [`src/${short}.js`], docFiles: [], testFiles: [], existingTestEdits: [], redProofShape, sweep,
+    mainFiles: mainFiles || [`src/${short}.js`], docFiles: [], testFiles: [], existingTestEdits: [], redProofShape, sweep,
   }
 }
 function implementerOut() {
@@ -99,7 +104,7 @@ function implementerOut() {
 }
 
 // A Method B run whose execution half is complete (every stage done), state phase `launched`.
-function completedMethodB(bound, { commitsB = false, sweepA = [], sweepB = [], shape = 'none', postB } = {}) {
+function completedMethodB(bound, { commitsB = false, sweepA = [], sweepB = [], shape = 'none', postB, mainFiles, declarations } = {}) {
   const core = loadWaveCore()
   let state = initState(bound, 'B')
   for (let i = 0; i < 20; i += 1) {
@@ -107,7 +112,9 @@ function completedMethodB(bound, { commitsB = false, sweepA = [], sweepB = [], s
     if (r.complete) break
     for (const d of r.dispatch) {
       const stage = bound.args.items.find((it) => it.short === d.item).stages.find((st) => st.seat === d.seat)
-      const out = d.seat === 'planner' ? plannerOut({ sweep: d.item === 'aaaaaaaa' ? sweepA : (d.item === 'bbbbbbbb' ? sweepB : []), redProofShape: shape, short: d.item }) : implementerOut()
+      const out = d.seat === 'declarations-extractor' ? { declarations: declarations === undefined ? 'none' : declarations, harnessPointers: 'none', gaps: 'none' }
+        : d.seat === 'test-author' && stage.output === 'independent-author-v1' ? { returnLine: 'none', testFiles: [], scenariosCovered: 'none', manifestScenarios: [], verify: [], redAuthorTests: [], missingDeclaration: 'none', breachDisclosure: 'none' }
+        : d.seat === 'planner' ? plannerOut({ sweep: d.item === 'aaaaaaaa' ? sweepA : (d.item === 'bbbbbbbb' ? sweepB : []), redProofShape: shape, short: d.item, mainFiles: mainFiles && mainFiles[d.item] }) : implementerOut()
       const extra = { notes: stage.notes.map((key) => ({ key })) }
       if (commitsB && d.item === 'bbbbbbbb' && d.seat === 'implementer') extra.commits = { pre: '', post: postB || SHA_B }
       const res = stageResult(core, bound, state, d.item, d.seat, JSON.stringify(envelope(out, extra)))
@@ -145,7 +152,7 @@ class Executor {
     // answer queues are consumed per executor, so a setup object shared by several executors stays whole
     this.opts = { ...opts }
     for (const k of ['reviewOutcomes', 'observationFixes']) if (Array.isArray(opts[k])) this.opts[k] = [...opts[k]]
-    this.dir = mkdtempSync(join(tmpdir(), 'run-step-'))
+    this.dir = tmpDir('run-step-')
     const method = opts.method || 'B'
     let mutate = opts.mutatePlan
     if (opts.testAuthorStage) {
@@ -2117,7 +2124,7 @@ test('FU-S8: a route to an existing follow-up item is not listed beside an amend
 })
 
 test('FU-S9: the run provenance carries the session meters summed from the session transcript of the home folder over the run window', () => {
-  const home = mkdtempSync(join(tmpdir(), 'run-step-home-'))
+  const home = tmpDir('run-step-home-')
   const proj = join(home, '.claude', 'projects', 'p')
   mkdirSync(join(proj, 's1', 'subagents'), { recursive: true })
   writeFileSync(join(proj, 's1', 'subagents', 'agent-x.meta.json'), JSON.stringify({ description: 'implementer:aaaaaaaa' }))
@@ -2365,4 +2372,153 @@ test('0025: declaredPlannerOf names the type\'s first queue seat without after, 
   assert.equal(declaredPlannerOf({ seats: [{ name: 'orchestrator', phase: 'queue' }, { name: 'shaper', phase: 'queue', after: ['lead'] }, { name: 'lead', phase: 'queue' }] }), 'lead')
   assert.equal(declaredPlannerOf({ seats: [{ name: 'implementer', phase: 'work' }] }), null)
   assert.equal(declaredPlannerOf({}), null)
+})
+
+// =============================================================================================
+// Item a81f3b63: step and R12 follow-ups (frozen test-plan S1-S12). BLIND test author: no production
+// source was opened; oracles are the item's acceptance criteria, the test-plan literals and the
+// existing tests cited per scenario. S1, S6 and S7 are regression pins that pass at base (D4).
+// =============================================================================================
+
+const gitArgvs = (ex) => ex.all.filter((a) => a.kind === 'git').map((a) => (a.argv || a.args || []).map(String))
+const updateRefs = (ex) => gitArgvs(ex).filter((argv) => argv.includes('update-ref'))
+
+test('a81f3b63 S1 (AC1, regression pin): an abandoned close emits no update-ref; a close that ends run_closed emits one update-ref -d for the wip snapshot', () => {
+  const abandoned = new Executor({
+    reviewItems: ['aaaaaaaa'], headRepo: true,
+    fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('forbidden') : undefined),
+    waitText: (a) => (/close-retry\.json$/.test(norm(a.saveAs)) ? 'abandon' : undefined),
+  })
+  gitIn(abandoned.repo, ['update-ref', 'refs/wip/aaaaaaaa', 'HEAD'])
+  const res = abandoned.run()
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.notEqual(abandoned.readState().phase, 'closed')
+  assert.deepEqual(updateRefs(abandoned), [], 'an abandoned close deletes no snapshot')
+  assert.equal(existsSync(join(abandoned.runDir, 'tokens')), true)
+  const closed = new Executor({
+    reviewItems: ['aaaaaaaa'], headRepo: true,
+    fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('run_closed') : undefined),
+  })
+  gitIn(closed.repo, ['update-ref', 'refs/wip/aaaaaaaa', 'HEAD'])
+  const res2 = closed.run()
+  assert.equal(res2.code, 0, res2.stderr + res2.stdout)
+  const refs = updateRefs(closed)
+  assert.equal(refs.length, 1, JSON.stringify(refs))
+  assert.ok(refs[0].includes('-d') && refs[0].includes('refs/wip/aaaaaaaa'), JSON.stringify(refs[0]))
+})
+
+test('a81f3b63 S1 probe: an abandoned close with no wip ref emits no update-ref', () => {
+  const ex = new Executor({
+    reviewItems: ['aaaaaaaa'], headRepo: true,
+    fault: (a) => (hasOp(a, 'runs_write', 'close') ? partialFailure('forbidden') : undefined),
+    waitText: (a) => (/close-retry\.json$/.test(norm(a.saveAs)) ? 'abandon' : undefined),
+  })
+  const res = ex.run()
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.deepEqual(updateRefs(ex), [])
+})
+
+const obsFixAsk = (ex) => decidesOf(ex, 'observation-fix')[0]
+const reviewerDiffLine = (ex) => {
+  const reviewer = dispatches(ex, 'reviewer:aaaaaaaa')[0]
+  assert.ok(reviewer, 'a reviewer:aaaaaaaa dispatch')
+  return reviewer.agent.prompt.split(String.fromCharCode(10)).find((l) => l.includes(' diff ') && l.includes('src/aaaaaaaa.js'))
+}
+
+test('a81f3b63 S3 (AC2): the observation-fix decide carries inputs.diff, the git diff command from base to HEAD restricted to the item owned files', () => {
+  const ex = runToDone(obsOpts({ reviewOutcomes: [OBS('implementer')], observationFixes: [{ beyondFinding: false }] }))
+  const ask = obsFixAsk(ex)
+  assert.ok(ask, 'an observation-fix decide')
+  const { diff, base, short, cycle, findings, worktree } = ask.inputs
+  assert.equal(typeof diff, 'string')
+  assert.ok(norm(diff).startsWith(norm(`git -C ${ex.repo} diff ${base}..HEAD`)), diff)
+  // the pathspec is the one the reviewer prompt carries on its diff line (its quoting is the host shell's)
+  const line = reviewerDiffLine(ex)
+  assert.ok(line && line.includes(' -- '), 'the reviewer prompt diff line: ' + line)
+  const suffix = line.slice(line.indexOf(' -- ')).trimEnd()
+  assert.ok(suffix.includes('(literal)src/aaaaaaaa.js'), suffix)
+  assert.ok(diff.endsWith(suffix), diff + ' vs ' + suffix)
+  assert.ok(!diff.includes('bbbbbbbb'), diff)
+  assert.equal(short, 'aaaaaaaa')
+  assert.equal(cycle, 1)
+  assert.deepEqual(findings, ['O1'])
+  assert.ok(String(base).startsWith(ex.heads[0].slice(0, 8)), base)
+  assert.equal(norm(worktree), norm(ex.repo))
+})
+
+test('a81f3b63 S3 probe: a whole-tree owned entry (mainFiles ".") gives a diff with no pathspec', () => {
+  const ex = new Executor(obsOpts({ mainFiles: { aaaaaaaa: ['.'] }, mutatePlan: (b) => { b.args.items = b.args.items.filter((i) => i.short === 'aaaaaaaa') }, reviewOutcomes: [OBS('implementer')], observationFixes: [{ beyondFinding: false }] }))
+  const rr = ex.run()
+  assert.equal(rr.code, 0, rr.stderr + rr.stdout)
+  const { diff, base } = obsFixAsk(ex).inputs
+  assert.equal(norm(diff), norm(`git -C ${ex.repo} diff ${base}..HEAD`))
+  assert.ok(!diff.includes(' -- '), diff)
+})
+
+// ---- S6 (AC4, regression pin, D1): an observation fix by a test-author seat on an item with a declarations stage ----
+
+const withDeclarationsStage = (b) => {
+  const it = b.args.items.find((i) => i.short === 'aaaaaaaa')
+  const impl = it.stages.find((st) => st.seat === 'implementer')
+  const author = { ...JSON.parse(JSON.stringify(impl)), seat: 'test-author', output: 'independent-author-v1' }
+  delete author.enters
+  delete author.implicitOwner
+  // the order of the shipped bug-fix stage list (workflow-harness.mjs stages.bugFixLike): the extractor before the author
+  it.stages.push({ seat: 'declarations-extractor', phase: 'work', inserted: true, notes: [], writes: false, dispatch: { effort: 'low' }, output: 'declarations-v1' })
+  it.stages.push(author)
+}
+
+test('a81f3b63 S6 (AC4, D1 regression pin): with declarations an observation fix by a test-author seat seats test-author-a1 with the declarations in its prompt', () => {
+  const DECL = 'export function f(x)'
+  const ex = runToDone(obsOpts({ mutatePlan: withDeclarationsStage, declarations: DECL, reviewOutcomes: [OBS('test-author')] }))
+  const fix = dispatches(ex, 'test-author-a1:aaaaaaaa')
+  assert.equal(fix.length, 1)
+  assert.equal(dispatches(ex, 'implementer-a1:aaaaaaaa').length, 0)
+  assert.ok(promptLines(fix[0], 'declarations:').some((l) => l.includes(DECL)), fix[0].agent.prompt)
+})
+
+test('a81f3b63 S6 (AC4, D1 regression pin): with declarations none an observation fix by a test-author seat stops the item with missingDeclaration', () => {
+  const ex = new Executor(obsOpts({ mutatePlan: withDeclarationsStage, declarations: 'none', reviewOutcomes: [OBS('test-author')] }))
+  const res = ex.run()
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.ok(stoppedText(ex).includes('missingDeclaration: test-author-a1 has no declarations'), stoppedText(ex))
+  assert.equal(dispatches(ex, 'test-author-a1:aaaaaaaa').length, 0)
+})
+
+// ---- S9-S11 (AC7, AC8, AC9): the process text, read from the document files ------------------------------------
+
+test('a81f3b63 S9 (AC7): post-run.md Step 7 names the friction text `step` appends, not "it", and keeps the `report` command sentence', () => {
+  const post = readFileSync(join(RUN_WAVE_REFS, 'post-run.md'), 'utf8')
+  const step7 = sectionOf(post, /^## Step 7 /m, /^## Step 7a /m)
+  assert.equal(step7.includes('`step` appends it'), false)
+  assert.ok(step7.includes('`step` appends that friction text'))
+  const sentences = step7.split(/(?<=[.!?])\s+/)
+  assert.ok(sentences.some((s) => s.includes('`report` command') && s.includes('`friction:`')), 'the `report` command sentence stays')
+})
+
+test('a81f3b63 S10 (AC8): route-unowned.md says a stopped target takes a new owner or its hit stops, and no sentence ties stopped to Late carry-ins', () => {
+  const text = readFileSync(join(RUN_WAVE_REFS, 'methods', 'route-unowned.md'), 'utf8')
+  assert.ok(text.includes('takes a new owner or its hit stops'))
+  const sentences = text.split(/(?<=[.!?])\s+/)
+  assert.deepEqual(sentences.filter((s) => s.includes('stopped') && s.includes('Late carry-ins')), [])
+})
+
+test('a81f3b63 S11 (AC9): post-run.md reseat row shape and recorded-once list include carryIns', () => {
+  const post = readFileSync(join(RUN_WAVE_REFS, 'post-run.md'), 'utf8')
+  assert.ok(post.includes('findings?, carryIns?, pre, assignment?'))
+  assert.ok(post.includes('`findings` and `carryIns`'))
+})
+
+// ---- S12 (AC10): fixtures leave no temp dirs behind (a child node run of a fixture subset gets its own temp root, counted after it ends) ----
+
+test('a81f3b63 S12 (AC10): a node --test run of the executor and provenance-home fixtures leaves no run-step-* temp dir behind', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tmpcount-'))
+  try {
+    const env = { ...process.env, TEMP: root, TMP: root, TMPDIR: root }
+    const r = spawnSync(process.execPath, ['--test', '--test-name-pattern=FU-S9|FU-S8|AC14', fileURLToPath(import.meta.url)], { encoding: 'utf8', env })
+    assert.equal(r.status, 0, r.stdout.slice(-2000) + r.stderr)
+    assert.deepEqual(readdirSync(root).filter((n) => n.startsWith('run-step-')), [])
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+  }
 })

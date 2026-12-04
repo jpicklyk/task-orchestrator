@@ -55,3 +55,43 @@ test('AC10: methods/observation-fix.md judges the fix diff and names beyondFindi
   assert.ok(text.includes('beyondFinding'));
   assert.ok(POST_RUN.includes('methods/observation-fix.md'));
 });
+
+// Item a81f3b63 (step and R12 follow-ups, frozen test-plan S2, S4, S5, S7, S8). Oracles: the plan's
+// literal wordings and the acceptance criteria; S7 is a regression pin that passes at base.
+
+test('a81f3b63 S2 (AC1): post-run Cleanup says an abandoned close keeps both the snapshots and tokens/', () => {
+  assert.ok(POST_RUN.includes('an abandoned close keeps both the snapshots and `tokens/`'));
+});
+
+test('a81f3b63 S4 (AC2): observation-fix.md names inputs.diff in its Judging section and its inputs line, and no pathspec-less diff command remains', () => {
+  const text = readFileSync(join(REFS, 'methods', 'observation-fix.md'), 'utf8');
+  const judging = methodSection('observation-fix.md', 'Judging the fix diff');
+  assert.ok(judging.includes('`inputs.diff`'), 'Judging names inputs.diff');
+  const inputsLine = text.split('\n').find((l) => l.includes('`inputs` holds'));
+  assert.ok(inputsLine, 'an inputs line');
+  assert.ok(inputsLine.includes('`diff`'), 'the inputs line lists diff');
+  assert.equal(text.includes('git -C <worktree> diff <base>..HEAD'), false, 'the pathspec-less command is gone');
+});
+
+test('a81f3b63 S5 (AC3): observation-fix.md describes base as the HEAD the reviewer judged', () => {
+  const text = readFileSync(join(REFS, 'methods', 'observation-fix.md'), 'utf8');
+  assert.ok(text.includes('`base` (the HEAD the reviewer judged)'));
+  assert.equal(text.includes('the sha the fix started from'), false);
+});
+
+test('a81f3b63 S7 (AC5, regression pin): review-outcome.md Output says fixSeat names the seat of a mechanical fix or of an observation fix', () => {
+  const para = methodSection('review-outcome.md', 'Output');
+  assert.ok(para.includes('names the seat of a mechanical fix or of an observation fix'));
+});
+
+test('a81f3b63 S8 (AC6): the Observation triage paragraph puts the Why: sentence before the class rule', () => {
+  const para = methodSection('review-outcome.md', 'Observation triage');
+  assert.ok(para.indexOf('Why:') >= 0);
+  assert.ok(para.indexOf('Why:') < para.indexOf('`class` is for blocking findings only'));
+});
+
+test('a81f3b63 S8b (AC6): the whole Observation triage paragraph is hard-wrapped at about 100 columns, as its first lines were', () => {
+  const para = methodSection('review-outcome.md', 'Observation triage');
+  const longest = Math.max(...para.split(String.fromCharCode(10)).map((l) => l.length));
+  assert.ok(longest <= 120, 'the longest line is ' + longest);
+});
