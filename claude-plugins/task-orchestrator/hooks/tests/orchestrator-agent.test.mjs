@@ -224,6 +224,8 @@ test('S8 probe: the body is plain ASCII punctuation, has no standalone-word "act
   assert.match(text, /^[\x00-\x7f]*$/, 'no cp1252 or other non-ASCII punctuation');
   assert.equal(/\bactor\b/i.test(text), false);
   assert.equal(/^effort:/m.test(text), false);
+  assert.equal(/\b(opus|sonnet|haiku)\b/i.test(text), false, 'no literal model name');
+  assert.equal(/\beffort\b\s*:/i.test(text), false, 'no effort key');
 });
 
 // ---- S10: the docs name the agent type -----------------------------------------------------------------------------

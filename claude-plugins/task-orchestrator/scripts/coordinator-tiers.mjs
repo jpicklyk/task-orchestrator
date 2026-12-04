@@ -66,7 +66,7 @@ export function selectTier({ tools = [], claudeCli = false } = {}) {
 /** The one-line prompt of the orchestrator agent: scope, flags, tier and the label for coordinatorLabel. */
 function orchestratorPrompt(tier, scope, target) {
   const flags = tier === 2 ? '--altitude-safe --method A' : '--method B';
-  return `Orchestrate ${scope} ${flags} at tier ${tier} as coordinator:${target}.`;
+  return `Orchestrate ${scope.trim().replace(/\s+/g, ' ')} ${flags} at tier ${tier} as coordinator:${target}.`;
 }
 
 /** The scope text a tier 2, 2b or 4 launch needs: a non-empty string, else a throw naming scope. */
