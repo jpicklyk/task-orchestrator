@@ -66,7 +66,7 @@ The plugin reads its own settings from `extensions.claude-code` in `.taskorchest
 
 ## Hooks
 
-Hooks fire automatically after installation: they inject context at session start, guard dispatches and phase transitions, record skill use and nudge the retrospective. Each hook is fail-open except `director-guard`, which fails closed under the director marker.
+Hooks fire automatically after installation: they inject context at session start, guard dispatches and phase transitions, record skill use and nudge the retrospective. Each hook is fail-open except `director-guard`, which denies a caught throw under the director marker and, through `onFailure: block`, blocks in every session when the script cannot start, crashes uncaught or times out.
 
 What each hook does, when it is inert and how it is gated is owned by [`hooks/README.md`](../../../claude-plugins/task-orchestrator/hooks/README.md).
 

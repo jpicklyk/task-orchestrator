@@ -7,7 +7,7 @@ Every check Task Orchestrator applies and where it sits: server gates, plugin ho
 - A check sits in the layer that holds the facts it judges, at the moment of the harm. The server holds state (items, notes, seats, runs, tokens, decisions) and judges transitions and writes. A hook sees one host event and what the host reports (`agent_id`, `subagent_type`, the tool input). A script sees a run's plan and commits. None of them judges prose.
 - A restriction that only prose states is advice. It is kept when it is a hint for a fact a layer enforces, moved when it belongs to a rule or reference the project can replace, and cut when nothing needs it.
 - No enforcement machinery is added for a failure nobody has observed: the rule is stated and reported back (boundary decision 28 below).
-- Every Claude Code hook fails open on its own error except the director guard, which fails closed under the director marker (`onFailure: block` in `claude-plugins/task-orchestrator/hooks/hooks-config.json`).
+- Every Claude Code hook fails open on its own error except the director guard. It denies a caught throw under the director marker, and its `onFailure: block` (in `claude-plugins/task-orchestrator/hooks/hooks-config.json`) blocks in every session, marker or not, when the script cannot start, crashes uncaught or times out.
 
 ## Server gates (zone Z1 Server)
 
