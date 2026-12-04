@@ -496,6 +496,12 @@ test('launchProfile tiers 2, 2b and 4 put the trimmed, whitespace-collapsed scop
   }
 })
 
+test('launchProfile derives the target from a messy scope when no target is given, and the prompt is the collapsed one', () => {
+  const p = launchProfile(2, { scope: '  alpha\tbeta\n gamma ' })
+  assert.equal(p.agent.prompt, 'Orchestrate alpha beta gamma --altitude-safe --method A at tier 2 as coordinator:alpha.')
+  assert.equal(p.agent.description, 'coordinator:alpha')
+})
+
 test('S9 (AC5): the doc tells the director about a stale plugin cache and that tiers 2 and 2b need --scope', () => {
   const doc = readFileSync(BRIEF_DOC, 'utf8')
   assert.match(doc, /unknown agent type/i, 'D-h names the failure')

@@ -55,7 +55,7 @@ denial name the binding source and tell the agent to stop and report the seat, t
 retrying. A server without the `seatSkills` feature, a failed or schema-free item schema view, no REST URL, the main
 session, an unknown seat, an empty list or an unwritable marker root (the probe cannot be written) is never refused.
 
-`session-start` also appends the orchestrator's resolved rules and skills line (one `ORCHESTRATOR RULES:` bullet that also names the skills, `lib/orchestrator-binding.mjs`) to the Project Scope or Personal Scope section of an orchestration session that is not suppressed. It reads the declared-types `items_read` `schema` and the served rule list over REST in the same ~1 s window as the server check; with no REST API, an unreachable server or a server that does not list the `orchestratorBinding` feature, the line names only the protocol key and says the project binding was not read.
+`session-start` appends the orchestrator's resolved rules and skills line (one `ORCHESTRATOR RULES:` bullet that also names the skills, `lib/orchestrator-binding.mjs`) to the Project Scope or Personal Scope section of an orchestration session that is not suppressed. It reads the declared-types `items_read` `schema` and the served rule list over REST in the same ~1 s window as the server check; with no REST API, an unreachable server or a server that does not list the `orchestratorBinding` feature, the line names only the protocol key and says the project binding was not read.
 
 `subagent-start` gives the `task-orchestrator:orchestrator` agent type the same `ORCHESTRATOR RULES:` line (skills included) plus `Run helper: <path of scripts/run-planner.mjs>` (nothing without a project or personal root), and never the phase protocol.
 

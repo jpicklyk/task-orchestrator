@@ -219,11 +219,10 @@ test('S8: the body holds no must-do that protocol.orchestrator owns', () => {
   }
 });
 
-test('S8 probe: the body is plain ASCII punctuation, has no standalone-word "actor" and no model or effort literal', () => {
+test('S8 probe: the whole agent file is plain ASCII punctuation, has no standalone-word "actor" and no model or effort literal', () => {
   const text = readFileSync(AGENT_MD, 'utf8');
   assert.match(text, /^[\x00-\x7f]*$/, 'no cp1252 or other non-ASCII punctuation');
   assert.equal(/\bactor\b/i.test(text), false);
-  assert.equal(/^effort:/m.test(text), false);
   assert.equal(/\b(opus|sonnet|haiku)\b/i.test(text), false, 'no literal model name');
   assert.equal(/\beffort\b\s*:/i.test(text), false, 'no effort key');
 });

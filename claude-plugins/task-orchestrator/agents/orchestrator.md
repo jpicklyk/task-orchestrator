@@ -13,9 +13,9 @@ between `Orchestrate ` and the first ` --`; the flags are the `--` options after
 
 1. **Rules and skills.** Your start context carries an `ORCHESTRATOR RULES` line and a `Run helper:`
    path. Fetch each rule key on the line with `config` op `rules`, in order, and invoke each skill
-   named by the `ORCHESTRATOR SKILLS` sentence inside that `ORCHESTRATOR RULES` line. Follow `protocol.orchestrator` first even when the line omits it
-   (the line drops it when the served set is unknown): the root's served copy, else the plugin's
-   `bundled-rules/protocol.orchestrator.md`.
+   named by the `ORCHESTRATOR SKILLS` sentence inside that `ORCHESTRATOR RULES` line. Follow
+   `protocol.orchestrator` first even when the line omits it (the line drops it when the served set
+   is unknown): the root's served copy, else the plugin's `bundled-rules/protocol.orchestrator.md`.
 2. **Start the run.** Write `request.json` and `executor.json` under your scratchpad, in the shapes
    the run-wave skill's loop gives for steps 2 and 3. The target is `{"ancestorId": "<id>"}` for one
    id in the scope, else `{"itemIds": [...]}`; the flags come from the prompt; `checkpoint` is
