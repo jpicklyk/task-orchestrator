@@ -620,7 +620,7 @@ stop or `--reason abandoned` for a Resume re-plan of an unrecoverable run (any o
 2). Send it under the run token. Close through the `runs_write` tool, not REST: the retrospective trigger watches the tool call. `invalid_run_state` on a `completed` close means a seat is
 still active: run Step 0b's sweep, then close again. The answer's `snapshot` carries `openDecisions`,
 the number of decisions still open (a close withdraws none): save the close answer as `close.json`, then send the `closed` report
-(`report --event closed --result <result.json> --close <close.json>`). The `closed` report `step` builds carries a `friction:` line (between `close:` and `needs:`, absent when none) with `runFriction` (methods/closure-lines.md); the `report` command prints neither `friction:` nor `routes:`. `step` appends that friction text (the run's friction joined with the planning friction) to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
+(`report --event closed --result <result.json> --close <close.json>`). The `closed` report `step` builds carries a `friction:` line (between `close:` and `needs:`, absent when none) with the judged `runFriction` (methods/closure-lines.md), joined with the planning friction when planning left any; the `report` command prints neither `friction:` nor `routes:`. `step` appends that friction text, the same joined text, to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
 
 Report, in one place, every item that was **deferred** (cross-run edge, resource contention,
 run-size cap — with reasons), every item that was **stopped** (invalid envelope, verify/notes-audit

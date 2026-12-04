@@ -29,7 +29,10 @@ wording, test-depth or style observation is `follow-up` or `accepted`. Why: a wa
 both passed with observations spent about 80% of its own seat tokens on full A1 cycles (trend
 `b1b8e194`).
 `class` is for blocking findings only.
-`fixSeat` also names the seat of an observation fix, one of `inputs.fixSeats`: the seat that owns the fixed observations' files (the independent test author's for observations about its tests), else the first; one seat fixes a cycle's `fixObservations`, so an observation that needs another seat is `follow-up`.
+`fixSeat` also names the seat of an observation fix, one of `inputs.fixSeats`: the seat that
+owns the fixed observations' files (the independent test author's for observations about its
+tests), else the first; one seat fixes a cycle's `fixObservations`, so an observation that
+needs another seat is `follow-up`.
 
 ## Output
 

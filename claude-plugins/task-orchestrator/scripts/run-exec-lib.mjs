@@ -1952,16 +1952,27 @@ export function ownedDiffSpec(plan, item, plannerOut) {
 }
 
 /**
+ * The item's owned-file diff from base to HEAD, the one lookup the reviewer prompt and the observation-fix
+ * judgement share. Returns {command, unrooted, known}: known is false when no planner output is known for the
+ * item (no result entry and no prior result), and command is then the bare diff; unrooted lists the owned
+ * entries the pathspec cannot carry.
+ */
+function ownedDiffFor(plan, item, result, priorResult, base) {
+  const resItem = result ? (result.items || []).find((r) => r.id === item.id) : undefined
+  const plannerOut = resItem || priorResult ? plannerOutputFor(resItem || { stages: [], outputs: {} }, item, priorResult) : null
+  const { pathspec, unrooted } = plannerOut ? ownedDiffSpec(plan, item, plannerOut) : { pathspec: '', unrooted: [] }
+  return { command: `git -C ${item.worktree} diff ${base}..HEAD${pathspec}`, unrooted, known: Boolean(plannerOut) }
+}
+
+/**
  * The diff command of an item's fix, <base>..HEAD restricted to its owned files (the reviewer prompt's pathspec);
- * a bare diff when the planner output is unknown.
+ * a bare diff when the planner output is unknown. Owned entries the pathspec cannot carry are named in a trailing
+ * shell comment, ' # UNROOTED (not in pathspec): ...', so running the command as given still works.
  */
 export function ownedDiffCommand(core, doc, idOrShort, result, priorResult, base) {
   const { plan } = resolvePlan(core, doc)
-  const item = findItem(plan, idOrShort)
-  const resItem = result ? (result.items || []).find((r) => r.id === item.id) : undefined
-  const plannerOut = resItem || priorResult ? plannerOutputFor(resItem || { stages: [], outputs: {} }, item, priorResult) : null
-  const pathspec = plannerOut ? ownedDiffSpec(plan, item, plannerOut).pathspec : ''
-  return `git -C ${item.worktree} diff ${base}..HEAD${pathspec}`
+  const { command, unrooted } = ownedDiffFor(plan, findItem(plan, idOrShort), result, priorResult, base)
+  return unrooted.length > 0 ? `${command} # UNROOTED (not in pathspec): ${unrooted.join(' ')}` : command
 }
 
 /**
@@ -1990,14 +2001,12 @@ export function reviewPrompt(core, doc, idOrShort, result, priorResult) {
   parts.push(`SEAT: ${laneSeat} for item ${item.id} (${item.short}) "${item.title || item.short}". Run ${plan.runId}.`)
 
   if (result || priorResult) {
-    const resItem = result ? (result.items || []).find((r) => r.id === item.id) : undefined
-    const plannerOut = resItem || priorResult ? plannerOutputFor(resItem || { stages: [], outputs: {} }, item, priorResult) : null
-    if (plannerOut) {
-      const { pathspec, unrooted } = ownedDiffSpec(plan, item, plannerOut)
-      parts.push(`git -C ${item.worktree} diff ${plan.baseSha}..HEAD${pathspec}`)
+    const { command, unrooted, known } = ownedDiffFor(plan, item, result, priorResult, plan.baseSha)
+    if (known) {
+      parts.push(command)
       if (unrooted.length > 0) parts.push(`UNROOTED (not in pathspec): ${unrooted.join(' ')}`)
     } else {
-      parts.push(`git -C ${item.worktree} diff ${plan.baseSha}..HEAD (owned files: planner output)`)
+      parts.push(`${command} (owned files: planner output)`)
     }
   } else {
     parts.push(`git -C ${item.worktree} diff ${plan.baseSha}..HEAD (no result — owned files: planner output)`)
