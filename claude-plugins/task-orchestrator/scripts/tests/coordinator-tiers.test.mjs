@@ -481,7 +481,25 @@ test('S9: coordinator-tiers.md quotes both tier lines, names the agent type, kee
   // Arbitration (test-manifest, ambiguity A1): the test-plan lists '**To whom.**' as gone, but task-scope AC5 says
   // that bullet is REPLACED BY A POINTER to protocol.orchestrator's claude section, so the label may stay. The
   // oracle used is AC5: the reporting contract is a pointer, not restated.
-  assert.ok(doc.includes('protocol.orchestrator'), 'the To whom bullet is a pointer to protocol.orchestrator')
+  const bullet = doc.split('\n').find((l) => l.startsWith('- **To whom.**'))
+  assert.ok(bullet !== undefined, 'the To whom bullet exists')
+  assert.ok(bullet.includes('protocol.orchestrator'), 'the To whom bullet is a pointer to protocol.orchestrator')
+})
+
+test('launchProfile tiers 2, 2b and 4 put the trimmed, whitespace-collapsed scope in a one-line prompt', () => {
+  const scope = '  alpha\tbeta\ngamma  '
+  const flags = { 2: '--altitude-safe --method A', '2b': '--method B', 4: '--method B' }
+  for (const tier of [2, '2b', 4]) {
+    const p = launchProfile(tier, { scope, target: 'tgt' })
+    assert.equal(p.agent.prompt, `Orchestrate alpha beta gamma ${flags[tier]} at tier ${tier} as coordinator:tgt.`)
+    assert.equal(p.agent.description, 'coordinator:tgt')
+  }
+})
+
+test('launchProfile derives the target from a messy scope when no target is given, and the prompt is the collapsed one', () => {
+  const p = launchProfile(2, { scope: '  alpha\tbeta\n gamma ' })
+  assert.equal(p.agent.prompt, 'Orchestrate alpha beta gamma --altitude-safe --method A at tier 2 as coordinator:alpha.')
+  assert.equal(p.agent.description, 'coordinator:alpha')
 })
 
 test('S9 (AC5): the doc tells the director about a stale plugin cache and that tiers 2 and 2b need --scope', () => {
