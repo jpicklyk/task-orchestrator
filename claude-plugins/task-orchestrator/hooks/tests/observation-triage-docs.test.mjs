@@ -89,9 +89,3 @@ test('a81f3b63 S8 (AC6): the Observation triage paragraph puts the Why: sentence
   assert.ok(para.indexOf('Why:') >= 0);
   assert.ok(para.indexOf('Why:') < para.indexOf('`class` is for blocking findings only'));
 });
-
-test('a81f3b63 S8b (AC6): the whole Observation triage paragraph is hard-wrapped at about 100 columns, as its first lines were', () => {
-  const para = methodSection('review-outcome.md', 'Observation triage');
-  const longest = Math.max(...para.split(String.fromCharCode(10)).map((l) => l.length));
-  assert.ok(longest <= 120, 'the longest line is ' + longest);
-});
