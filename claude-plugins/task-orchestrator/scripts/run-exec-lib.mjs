@@ -1917,6 +1917,54 @@ export function reviewFailLines(resItem, runId) {
 }
 
 /**
+ * The owned-file pathspec of an item's diff, shared by the reviewer prompt and the observation-fix judgement
+ * so the two never disagree on which files are the item's. Returns {pathspec, unrooted}: pathspec is ''
+ * (whole tree, or nothing owned) or ' -- ' plus the quoted specs; unrooted lists the non-empty entries left
+ * out of it.
+ * D5: every owned path (main + docs + tests + existing-test edits), relativized against the
+ * worktree and repo root, deduped in order, with explicit pathspec magic so a literal path
+ * never globs and a glob never matches across '/'. Unrooted entries are named, not passed.
+ */
+export function ownedDiffSpec(plan, item, plannerOut) {
+  const owned = [].concat(
+    plannerOut.mainFiles || [], plannerOut.docFiles || [], plannerOut.testFiles || [],
+    ((plannerOut.existingTestEdits || []).filter((e) => e && e.file).map((e) => e.file))
+  )
+  const roots = itemRootsOf(plan, item)
+  const specs = []
+  const seen = new Set()
+  // An owned entry that relativizes to '' ('.', './', the worktree or repo root itself) owns the
+  // whole tree, so the diff gets no pathspec at all rather than a narrowed one.
+  const unrooted = []
+  let wholeTree = false
+  for (const raw of owned) {
+    const rel = relativizePath(raw, roots)
+    if (isUnrooted(rel)) {
+      if (!rel) wholeTree = true
+      else if (!unrooted.includes(rel)) unrooted.push(rel)
+      continue
+    }
+    if (seen.has(rel)) continue
+    seen.add(rel)
+    specs.push(shellQuote(`${isGlob(rel) ? ':(glob)' : ':(literal)'}${rel}`))
+  }
+  return { pathspec: !wholeTree && specs.length > 0 ? ` -- ${specs.join(' ')}` : '', unrooted }
+}
+
+/**
+ * The diff command of an item's fix, <base>..HEAD restricted to its owned files (the reviewer prompt's pathspec);
+ * a bare diff when the planner output is unknown.
+ */
+export function ownedDiffCommand(core, doc, idOrShort, result, priorResult, base) {
+  const { plan } = resolvePlan(core, doc)
+  const item = findItem(plan, idOrShort)
+  const resItem = result ? (result.items || []).find((r) => r.id === item.id) : undefined
+  const plannerOut = resItem || priorResult ? plannerOutputFor(resItem || { stages: [], outputs: {} }, item, priorResult) : null
+  const pathspec = plannerOut ? ownedDiffSpec(plan, item, plannerOut).pathspec : ''
+  return `git -C ${item.worktree} diff ${base}..HEAD${pathspec}`
+}
+
+/**
  * reviewPrompt(core, doc, idOrShort, result?) -> text joined by '\n\n'.
  * On a bound run (args.serverRunId) it names the review lane seat's token file
  * (<scratchDir>/tokens/<short>.<lane seat>.token) and the END SEAT call; the token itself never appears.
@@ -1945,32 +1993,7 @@ export function reviewPrompt(core, doc, idOrShort, result, priorResult) {
     const resItem = result ? (result.items || []).find((r) => r.id === item.id) : undefined
     const plannerOut = resItem || priorResult ? plannerOutputFor(resItem || { stages: [], outputs: {} }, item, priorResult) : null
     if (plannerOut) {
-      // D5: every owned path (main + docs + tests + existing-test edits), relativized against the
-      // worktree and repo root, deduped in order, with explicit pathspec magic so a literal path
-      // never globs and a glob never matches across '/'. Unrooted entries are named, not passed.
-      const owned = [].concat(
-        plannerOut.mainFiles || [], plannerOut.docFiles || [], plannerOut.testFiles || [],
-        ((plannerOut.existingTestEdits || []).filter((e) => e && e.file).map((e) => e.file))
-      )
-      const roots = itemRootsOf(plan, item)
-      const specs = []
-      const seen = new Set()
-      // An owned entry that relativizes to '' ('.', './', the worktree or repo root itself) owns the
-      // whole tree, so the diff gets no pathspec at all rather than a narrowed one.
-      const unrooted = []
-      let wholeTree = false
-      for (const raw of owned) {
-        const rel = relativizePath(raw, roots)
-        if (isUnrooted(rel)) {
-          if (!rel) wholeTree = true
-          else if (!unrooted.includes(rel)) unrooted.push(rel)
-          continue
-        }
-        if (seen.has(rel)) continue
-        seen.add(rel)
-        specs.push(shellQuote(`${isGlob(rel) ? ':(glob)' : ':(literal)'}${rel}`))
-      }
-      const pathspec = !wholeTree && specs.length > 0 ? ` -- ${specs.join(' ')}` : ''
+      const { pathspec, unrooted } = ownedDiffSpec(plan, item, plannerOut)
       parts.push(`git -C ${item.worktree} diff ${plan.baseSha}..HEAD${pathspec}`)
       if (unrooted.length > 0) parts.push(`UNROOTED (not in pathspec): ${unrooted.join(' ')}`)
     } else {

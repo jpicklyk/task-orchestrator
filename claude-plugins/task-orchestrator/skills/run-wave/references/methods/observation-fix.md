@@ -1,10 +1,10 @@
 # observation-fix
 
-`step` asks for this judgement (a `decide` action with `decideKind` `observation-fix`) once an observation fix seat's answer is saved. `inputs` holds `short`, `cycle`, `findings` (the observation ids the fix seat was given), `base` (the sha the fix started from) and `worktree`.
+`step` asks for this judgement (a `decide` action with `decideKind` `observation-fix`) once an observation fix seat's answer is saved. `inputs` holds `short`, `cycle`, `findings` (the observation ids the fix seat was given), `base` (the HEAD the reviewer judged), `worktree` and `diff` (the `git diff <base>..HEAD` command, restricted to the item's owned files).
 
 ## Judging the fix diff
 
-Read `git -C <worktree> diff <base>..HEAD` against the cited observations in the review register. `beyondFinding` is true when the diff changes behaviour the observations do not name: a result, a gate, an error, an output or an interface outside their cited `file:line`. It is false when the diff stays within the cited behaviour, its wording or its tests. True sends the diff to a re-review against those ids; false goes on to the dispositions.
+Read `inputs.diff` (run it as given) against the cited observations in the review register. `beyondFinding` is true when the diff changes behaviour the observations do not name: a result, a gate, an error, an output or an interface outside their cited `file:line`. It is false when the diff stays within the cited behaviour, its wording or its tests. True sends the diff to a re-review against those ids; false goes on to the dispositions.
 
 ## Output
 
