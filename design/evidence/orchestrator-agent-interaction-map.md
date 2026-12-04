@@ -8,7 +8,7 @@ Working file for item `a2d8f6bd` (deliverable 1 of 3). It maps every point where
 - **Tier 2 (Method A).** The orchestrator runs run-wave Steps 0-5a and returns `planned` with `{runId, serverRunId, args}`. The director then calls `Workflow` itself and forwards the altitude-safe result to the orchestrator by `SendMessage`, and the orchestrator runs post-run (`coordinator-tiers.md:64-90`). It is a planner and post-runner that is resumed by message, not the driver of the seats.
 - **Tier 2b (Method B, Code Mode).** The orchestrator drives the whole run itself: it dispatches every seat and receives every seat result (`coordinator-tiers.md:95-117`).
 
-Tier 1 (a desktop session), tier 3 (`claude -p`) and tier 4 (inline in the director) are not subagents and are out of scope, except where a fact is shared.
+Tier 1 (a desktop session) and tier 3 (`claude -p`) are not subagents and are out of scope, except where a fact is shared. Tier 4 (a background orchestrator agent running Method B without Code Mode, since 2026-12-03) is the tier-2b subagent minus Code Mode.
 
 ## What the map shows
 
