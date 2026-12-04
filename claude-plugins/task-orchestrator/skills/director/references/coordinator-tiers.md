@@ -150,13 +150,13 @@ decision only from a manual refresh.
 
 ### Orchestrator brief
 
-The brief for tiers 3 and 4, as the `prompt` of the background `Agent` (explicit `model` and `effort`); tier 1 uses the copy in the director skill, which carries the same rules without the budget and provenance lines (tiers 2 and 2b use the one-line prompts above). At tier 3 the
+The brief for tier 3, as the `prompt` of the background `Agent` (explicit `model` and `effort`); tier 1 uses the copy in the director skill, which carries the same rules without the budget and provenance lines (tiers 2, 2b and 4 use the one-line prompts above and below). At tier 3 the
 brief goes to the background agent that starts the process, not to the process: the process prompt
 carries only the plan's args.
 
 ```
 Run /task-orchestrator:run-wave <scope> --altitude-safe.
-Report to <director address> (tier 1: the director's session name; tiers 3 and 4: "main") with SendMessage.
+Report to <director address> (tier 1: the director's session name; tier 3: "main") with SendMessage.
 Budget: <X>. Stop on a director close and report closed.
 Follow rule protocol.orchestrator from the start: the root's served copy (config op rules), else the plugin's bundled-rules/protocol.orchestrator.md.
 ```
@@ -181,7 +181,7 @@ re-plan.
 ## Limits
 
 - Several waves may run on one project root at once when their members, files and worktrees do not overlap: run-wave resumes the target's own open or paused run instead of starting a second, and defers what another run holds.
-- The tier-2 and tier-2b orchestrators, the agent that starts a tier-3 process, and tier 4 live inside the director
+- The tier-2, tier-2b and tier-4 orchestrators and the agent that starts a tier-3 process live inside the director
   session and end with it. A tier-1 session does not, so a run that must outlive the director session goes to tier 1.
 - Nothing wakes the director but an orchestrator report, a task notification or the user. No detached run and no
   scheduled refresh restarts a director. Server records are the state, so a new director session reads the open
@@ -189,7 +189,8 @@ re-plan.
 - A tier-2 Workflow resume is not the director's call: the guard denies `Workflow` with a `scriptPath` or
   `resumeFromRunId`, so it falls to the orchestrator, a background agent that may lack `Workflow`
   (run-wave post-run re-probes it for that reason). When no executor has `Workflow`, `step` stops and leaves the run
-  open, or closes it `abandoned`; the run is then re-planned, or resumed by a session that has `Workflow`.
+  open (it closes the run `abandoned` only when the run has no resume keys); the run is then re-planned, or resumed by
+  a session that has `Workflow`.
 - The director cannot plan: it reads no work files or note bodies, only skill and plugin files. New work is planned and
   materialized as items in an orchestration-mode session, before entering director mode (planning belongs to the
   orchestrator, decision 0001). The director then dispatches an orchestrator over that scope and acts on the `planned` report.

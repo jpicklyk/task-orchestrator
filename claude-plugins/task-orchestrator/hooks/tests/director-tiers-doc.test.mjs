@@ -27,7 +27,7 @@ test('S5: coordinator-tiers.md carries the launch-profile facts: crossSessionInb
   ]) {
     assert.ok(t.includes(needle), `coordinator-tiers.md mentions ${needle}`)
   }
-  assert.match(t, /altitude/i, 'the tier-4 warning')
+  assert.match(t, /## Tier 4: a background orchestrator agent/, 'the tier-4 section')
 })
 
 test('S5: the director SKILL.md links coordinator-tiers.md and keeps its own tier table', () => {
