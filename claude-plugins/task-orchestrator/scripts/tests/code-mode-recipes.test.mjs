@@ -671,7 +671,8 @@ test('D3 (AC3): code-mode.md and post-run.md say a Code Mode dispatch starts in 
   const answers = section('The step loop').split('**Answers.**')[1];
   assert.ok(answers && answers.includes(phrase) && answers.includes('user-session') && answers.includes('pending'), 'code-mode.md Answers paragraph');
   const post = readFileSync(join(PLUGIN_ROOT, 'skills', 'run-wave', 'references', 'post-run.md'), 'utf8');
-  assert.ok(post.includes(phrase), 'post-run.md');
+  const carrying = post.split('**Carrying out a batch.**')[1].split('\n\n')[0];
+  assert.ok(carrying.includes(phrase), 'post-run.md Carrying out a batch paragraph');
 });
 
 test('L6 (AC4): a dispatch answer through ANSWERS loses every redactTokenFiles value; a sendTo dispatch is one SendMessage and stays pending', async () => {
