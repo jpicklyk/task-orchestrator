@@ -24,8 +24,9 @@
 //    PreToolUse fires first. session-start.mjs clears the marker except on compact. The env var that enables Code
 //    Mode is never read.
 //
-// Fail closed under the marker: a throw while the marker exists yields a deny (hooks-config also
-// sets `onFailure: block` for a crash or timeout). Without the marker the hook is fail-open (`{}`).
+// Failure handling: a caught throw while the marker exists yields a deny, and without the marker the
+// hook emits `{}`. hooks-config also sets `onFailure: block`, which blocks in every session, marker or
+// not, when the script cannot start, crashes uncaught or times out.
 
 import { rmSync, existsSync, realpathSync, statSync, readFileSync } from 'node:fs';
 import { resolve, sep, dirname, join, isAbsolute } from 'node:path';
