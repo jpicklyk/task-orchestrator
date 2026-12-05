@@ -1155,6 +1155,53 @@ function plannerOutputFor(resultItem, argItem, priorResult) {
 }
 
 /**
+ * discoverPriorResult(io, runDir, doc) -> a run-wave/state-v1 document carrying the planner outputs of
+ * the plan items that have no planner-v1 stage, taken from the sibling run folders of runDir (the
+ * folders of earlier runs under the same parent), or undefined when none is found. A sibling's
+ * result.json and state.json each count as one earlier document (plannerOutputFor: exactly one done
+ * stage with mainFiles); an item that more than one sibling answers for is left out, so it still fails
+ * closed. Callers use it only when no --prior-result was given.
+ */
+export function discoverPriorResult(io, runDir, doc) {
+  const items = ((doc && doc.args && doc.args.items) || []).filter((it) => !it.stages.some((s) => s.output === 'planner-v1'))
+  if (!items.length || typeof io.listDir !== 'function') return undefined
+  const norm = String(runDir).replace(/\\/g, '/').replace(/\/+$/, '')
+  const cut = norm.lastIndexOf('/')
+  if (cut < 1) return undefined
+  const parent = norm.slice(0, cut)
+  const own = norm.slice(cut + 1)
+  const docs = []
+  for (const name of io.listDir(parent) || []) {
+    if (name === own) continue
+    for (const file of ['result.json', 'state.json']) {
+      let parsed
+      try {
+        parsed = JSON.parse(String(io.readText(`${parent}/${name}/${file}`) || '').replace(/^﻿/, ''))
+      } catch {
+        continue
+      }
+      if (parsed && typeof parsed === 'object') docs.push(parsed)
+    }
+  }
+  const stages = {}
+  const outs = {}
+  for (const item of items) {
+    // one run holds the same output in both its files, so identical outputs count once
+    const byText = new Map()
+    for (const d of docs) {
+      const out = plannerOutputFor({ stages: [], outputs: {} }, item, d)
+      if (out) byText.set(JSON.stringify(out), out)
+    }
+    const found = [...byText.values()]
+    if (found.length !== 1) continue
+    const key = `${item.short}:planner`
+    stages[key] = { status: 'done' }
+    outs[key] = found[0]
+  }
+  return Object.keys(outs).length ? { contract: STATE_CONTRACT, stages, outs } : undefined
+}
+
+/**
  * parseGitLog(text) -> [{sha, subject, body, files:[]}] oldest-first.
  * Parses `git log --reverse --topo-order --format=%H%x1f%s%x1f%b%x1e --name-only <range>`
  * output. --name-only prints each commit's changed-file list AFTER that commit's format

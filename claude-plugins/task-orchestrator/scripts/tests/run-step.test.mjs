@@ -1350,6 +1350,33 @@ test('AC1: a retried item with no planner stage keeps its ownership declarations
   assert.equal(readFileSync(other.statePath, 'utf8'), stored)
 })
 
+test('[899] an item with no planner stage takes its declared files from an earlier run folder with no --prior-result; two different earlier answers leave it failing closed', () => {
+  const noPlanner = (b) => b.args.items.forEach((it) => { it.stages = it.stages.filter((st) => st.seat !== 'planner') })
+  const priorFor = (files) => ({ contract: 'implement-wave/result-v1', items: [{ id: B, status: 'done', stages: [{ seat: 'planner', status: 'done' }], outputs: { planner: { proceed: true, mainFiles: files, docFiles: [], testFiles: [], existingTestEdits: [], redProofShape: 'none', sweep: [] } } }] })
+  const commitB = (repo) => {
+    writeFileSync(join(repo, 'b.js'), 'x')
+    gitIn(repo, ['add', 'b.js'])
+    return gitIn(repo, ['commit', '-q', '-m', 'feat: b [bbbbbbbb]', '-m', 'Seat: implementer'])
+  }
+  const earlier = (ex, name, doc) => {
+    mkdirSync(join(dirname(ex.runDir), name), { recursive: true })
+    writeFileSync(join(dirname(ex.runDir), name, 'result.json'), JSON.stringify(doc))
+  }
+  const build = () => new Executor({ headRepo: true, baseFromRepo: true, commitB, mutatePlan: noPlanner })
+
+  const one = build()
+  earlier(one, 'earlier-run', priorFor(['b.js']))
+  assert.equal(one.run().code, 0)
+  assert.ok(!/verify: /.test(JSON.stringify(one.readState().postRun.items.bbbbbbbb)), 'the earlier run folder declares b.js, so there is no ownership finding')
+  assert.ok(advanceIds(one).includes(B), 'and the item is advanced')
+
+  const two = build()
+  earlier(two, 'earlier-run-1', priorFor(['b.js']))
+  earlier(two, 'earlier-run-2', priorFor(['elsewhere.js']))
+  assert.equal(two.run().code, 0)
+  assert.match(JSON.stringify(two.readState().postRun.items.bbbbbbbb), /verify: /, 'two different earlier answers: the committed file stays unowned')
+})
+
 test('AC2: run_paused on the notified update and, separately, on the advance element copies the answer to paused.json and sends one paused report; no assign or dispatch follows', () => {
   const advancePaused = (a) => (isTool(a, 'advance') ? partialFailure('run_paused') : undefined)
   for (const [name, opts, saved] of [

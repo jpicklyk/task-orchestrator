@@ -4,7 +4,7 @@
 // Pure except through the injected io; it never reads a file under a run folder's tokens/ directory.
 
 import { fileURLToPath } from 'node:url'
-import { reportBlock, runPausedError, runOps } from '../run-exec-lib.mjs'
+import { reportBlock, runPausedError, runOps, discoverPriorResult } from '../run-exec-lib.mjs'
 
 export const PLUGIN_ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/').replace(/\/+$/, '')
 const TOKEN_KEYS = new Set(['seatToken', 'orchestratorToken', 'coordinatorToken'])
@@ -260,7 +260,11 @@ export function makeCtx({ io, runDir, doc, core, plan, state, executor, justAnsw
     }
   }
   ctx.prior = () => {
-    if (!pr.priorResult) return undefined
+    if (!pr.priorResult) {
+      // no --prior-result: the planner outputs of earlier runs' folders stand in for it (an item with no planner stage)
+      if (ctx.foundPrior === undefined) ctx.foundPrior = discoverPriorResult(io, runDir, doc) || null
+      return ctx.foundPrior || undefined
+    }
     if (ctx.priorDoc === undefined) {
       const v = readJsonFile(io, pr.priorResult, '--prior-result')
       if (v === undefined) throw invalid(`step: --prior-result ${pr.priorResult} could not be read`)
