@@ -10,9 +10,11 @@ import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.item.WorkItemRepository
 import io.github.jpicklyk.mcptask.current.item.internal.sqlite.findByFilters
-import io.github.jpicklyk.mcptask.current.knowledge.PlanDocumentService
-import io.github.jpicklyk.mcptask.current.knowledge.PlanDocumentStashResult
+import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
+import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
+import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.model.knowledge.DocumentKind
 import io.github.jpicklyk.mcptask.current.model.knowledge.PlanDocumentStatus
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
@@ -20,6 +22,7 @@ import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.test.createTreeOp
 import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.itemsWrite
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.request.get
 import io.ktor.client.request.put
@@ -47,13 +50,13 @@ import kotlin.test.assertTrue
 
 /**
  * Independently authored (blind test author) against the frozen `task-scope-addendum` note on
- * item `840e700a` (A3) -- S11 (par D "BUDGET": `PlanDocumentService.stash` rejects `rule/`-slug
- * bodies over `RuleService.MAX_RULE_BODY_BYTES` == 16384 UTF-8 bytes; multibyte counted as bytes;
- * non-rule slugs keep the existing 64 KiB cap) and S12 (par E "D1": the `docRef.slug` guard of
+ * item `840e700a` (A3) -- S11 (par D "BUDGET": `DocumentService.write` rejects RULE
+ * document bodies over `RuleService.MAX_RULE_BODY_BYTES` == 16384 UTF-8 bytes; multibyte counted as bytes;
+ * non-rule documents keep the 64 KiB cap) and S12 (par E "D1": the `docRef.slug` guard of
  * `items_write` `create_tree` (formerly `create_work_tree`) rejects any `rule/`-prefixed slug -- zero
  * items created, the referenced document stays PENDING and re-stashable).
  *
- * Harness (contract "Public-API rule" / "Harness rule"): the `PlanDocumentService` leg calls the
+ * Harness (contract "Public-API rule" / "Harness rule"): the `DocumentService` leg calls the
  * public service directly; S12 drives the REAL `items_write` dispatcher over the composition's
  * `ToolExecutionContext` to confirm the guard, zero items created and the document's PENDING status.
  */
@@ -108,15 +111,15 @@ class RuleBudgetStashTest {
     private fun params(vararg pairs: Pair<String, JsonElement>): JsonObject = buildJsonObject { pairs.forEach { (k, v) -> put(k, v) } }
 
     // =========================================================================================
-    // S11 -- 16384-byte budget for rule/ slugs, enforced at PlanDocumentService.stash
+    // S11 -- 16384-byte budget for rule/ slugs, enforced at DocumentService.write
     // =========================================================================================
 
     @Test
-    fun `S11 PlanDocumentService stash accepts exactly 16384 UTF-8 bytes for a rule slug and rejects 16385`(
+    fun `S11 DocumentService write accepts exactly 16384 UTF-8 bytes for a rule document and rejects 16385`(
         @TempDir tempDir: Path,
     ) {
         val composition = buildComposition(tempDir)
-        val service = PlanDocumentService(composition.toolContext.repositoryProvider, db.unitOfWork())
+        val service = composition.toolContext.documentService
         val root =
             runBlocking {
                 composition.toolContext.repositoryProvider
@@ -126,13 +129,13 @@ class RuleBudgetStashTest {
                     )
             }
 
-        val atLimit = runBlocking { service.stash(root.id, "rule/budget-at-limit", "x".repeat(16384)) }
-        assertTrue(atLimit is PlanDocumentStashResult.Success, "16384 bytes must be accepted: $atLimit")
+        val atLimit = runBlocking { service.write(root.id, DocumentKind.RULE, "budget-at-limit", "x".repeat(16384)) }
+        assertTrue(atLimit is Outcome.Ok, "16384 bytes must be accepted: $atLimit")
 
-        val overLimit = runBlocking { service.stash(root.id, "rule/budget-over-limit", "x".repeat(16385)) }
-        val tooLarge = assertIs<PlanDocumentStashResult.TooLarge>(overLimit, "16385 bytes must be rejected: $overLimit")
-        assertEquals(16385, tooLarge.sizeBytes)
-        assertEquals(16384, tooLarge.maxBytes)
+        val overLimit = runBlocking { service.write(root.id, DocumentKind.RULE, "budget-over-limit", "x".repeat(16385)) }
+        val tooLarge = assertIs<Outcome.Err>(overLimit, "16385 bytes must be rejected: $overLimit")
+        assertEquals(ErrorCode.PAYLOAD_TOO_LARGE, tooLarge.error.code)
+        assertEquals(ErrorDetail.PayloadTooLarge(max = 16384, actual = 16385), tooLarge.error.detail)
     }
 
     @Test
@@ -140,7 +143,7 @@ class RuleBudgetStashTest {
         @TempDir tempDir: Path,
     ) {
         val composition = buildComposition(tempDir)
-        val service = PlanDocumentService(composition.toolContext.repositoryProvider, db.unitOfWork())
+        val service = composition.toolContext.documentService
         val root =
             runBlocking {
                 composition.toolContext.repositoryProvider
@@ -153,18 +156,18 @@ class RuleBudgetStashTest {
         // U+00E9 (e-acute) is 2 bytes in UTF-8: 8192 chars == 16384 bytes, exactly at the boundary.
         val atLimitBody = "é".repeat(8192)
         assertEquals(16384, atLimitBody.toByteArray(Charsets.UTF_8).size, "sanity: fixture must be exactly 16384 bytes")
-        val atLimit = runBlocking { service.stash(root.id, "rule/multibyte-at-limit", atLimitBody) }
+        val atLimit = runBlocking { service.write(root.id, DocumentKind.RULE, "multibyte-at-limit", atLimitBody) }
         assertTrue(
-            atLimit is PlanDocumentStashResult.Success,
+            atLimit is Outcome.Ok,
             "a multibyte body at exactly 16384 bytes (8192 chars) must be accepted: $atLimit"
         )
 
         // One more character (8193 chars == 16386 bytes) pushes it over, despite the char count
         // (8193) being far below the byte limit (16384) -- proving bytes, not chars, are counted.
         val overLimitBody = "é".repeat(8193)
-        val overLimit = runBlocking { service.stash(root.id, "rule/multibyte-over-limit", overLimitBody) }
-        assertTrue(overLimit is PlanDocumentStashResult.TooLarge, "16386 bytes (8193 multibyte chars) must be rejected: $overLimit")
-        assertEquals(16386, overLimit.sizeBytes)
+        val overLimit = runBlocking { service.write(root.id, DocumentKind.RULE, "multibyte-over-limit", overLimitBody) }
+        val tooLarge = assertIs<Outcome.Err>(overLimit, "16386 bytes (8193 multibyte chars) must be rejected: $overLimit")
+        assertEquals(ErrorDetail.PayloadTooLarge(max = 16384, actual = 16386), tooLarge.error.detail)
     }
 
     @Test
@@ -172,7 +175,7 @@ class RuleBudgetStashTest {
         @TempDir tempDir: Path,
     ) {
         val composition = buildComposition(tempDir)
-        val service = PlanDocumentService(composition.toolContext.repositoryProvider, db.unitOfWork())
+        val service = composition.toolContext.documentService
         val root =
             runBlocking {
                 composition.toolContext.repositoryProvider
@@ -183,9 +186,9 @@ class RuleBudgetStashTest {
             }
 
         val body = "x".repeat(20000)
-        val result = runBlocking { service.stash(root.id, "plan-large-non-rule", body) }
+        val result = runBlocking { service.write(root.id, DocumentKind.PLAN, "plan-large-non-rule", body) }
         assertTrue(
-            result is PlanDocumentStashResult.Success,
+            result is Outcome.Ok,
             "20000 bytes must succeed for a non-rule/ slug (well over the 16384 rule budget, well under the 64 KiB plan cap): $result",
         )
     }
@@ -228,7 +231,7 @@ class RuleBudgetStashTest {
             val composition = buildComposition(tempDir)
             val repo = composition.toolContext.repositoryProvider
             val root = repo.workItemRepository().create(WorkItem(title = "S12 MCP Root", depth = 0))
-            repo.planDocumentRepository().stash(root.id, "rule/x", "A rule document, not a feature plan.")
+            repo.seedRawPlanDocument(root.id, "rule/x", "A rule document, not a feature plan.")
 
             val result =
                 composition.toolContext.itemsWrite(
@@ -259,8 +262,14 @@ class RuleBudgetStashTest {
             )
 
             // Re-stashable: pushing a new body to the same slug must still succeed.
-            val reStash = repo.planDocumentRepository().stash(root.id, "rule/x", "Updated rule body after the rejected docRef.")
-            assertNotNull(reStash, "the document must remain re-stashable: $reStash")
+            val reStash =
+                composition.toolContext.documentService.write(
+                    root.id,
+                    DocumentKind.RULE,
+                    "x",
+                    "Updated rule body after the rejected docRef."
+                )
+            assertIs<Outcome.Ok<*>>(reStash, "the document must remain re-stashable: $reStash")
         }
 
     // =========================================================================================
@@ -280,7 +289,7 @@ class RuleBudgetStashTest {
         val repo = composition.toolContext.repositoryProvider
         val root =
             runBlocking { repo.workItemRepository().create(WorkItem(title = "RuleService RepoError Root", depth = 0)) }
-        runBlocking { repo.planDocumentRepository().stash(root.id, "rule/x", "body") }
+        runBlocking { repo.seedRawPlanDocument(root.id, "rule/x", "body") }
         val unknownId = UUID.randomUUID()
 
         val failingWorkItemRepo = RuleBudgetFailingWorkItemRepository(repo.workItemRepository(), root.id)

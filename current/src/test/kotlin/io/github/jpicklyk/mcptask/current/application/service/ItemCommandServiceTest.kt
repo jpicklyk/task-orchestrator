@@ -37,6 +37,8 @@ import io.github.jpicklyk.mcptask.current.test.okId
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.rawCount
 import io.github.jpicklyk.mcptask.current.test.results
+import io.github.jpicklyk.mcptask.current.test.seedRawAdoption
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.strings
 import io.github.jpicklyk.mcptask.current.test.treeItemId
@@ -1484,7 +1486,7 @@ class ItemCommandServiceTest {
         runBlocking {
             val d = driver(dir)
             val project = d.make("Project")
-            d.raw.planDocumentRepository().stash(project.id, "my-plan", planBody)
+            d.raw.seedRawPlanDocument(project.id, "my-plan", planBody)
 
             val (result, rows) =
                 d.rig.written {
@@ -1528,7 +1530,7 @@ class ItemCommandServiceTest {
         runBlocking {
             val d = driver(dir)
             val project = d.make("Project")
-            d.raw.planDocumentRepository().stash(project.id, "my-plan", planBody)
+            d.raw.seedRawPlanDocument(project.id, "my-plan", planBody)
             val items = d.count("work_items")
             val notes = d.count("notes")
             val deps = d.count("dependencies")
@@ -1593,8 +1595,8 @@ class ItemCommandServiceTest {
             val d = driver(dir)
             val project = d.make("Project")
             val earlier = d.make("Earlier adopter")
-            d.raw.planDocumentRepository().stash(project.id, "my-plan", planBody)
-            assertNotNull(d.raw.planDocumentRepository().markAdopted(project.id, "my-plan", earlier.id), "fixture: the document is adopted")
+            d.raw.seedRawPlanDocument(project.id, "my-plan", planBody)
+            assertNotNull(d.raw.seedRawAdoption(project.id, "my-plan", earlier.id), "fixture: the document is adopted")
             val items = d.count("work_items")
             val notes = d.count("notes")
             val deps = d.count("dependencies")

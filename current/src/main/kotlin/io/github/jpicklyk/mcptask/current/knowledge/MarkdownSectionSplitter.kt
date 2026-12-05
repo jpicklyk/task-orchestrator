@@ -1,11 +1,10 @@
 package io.github.jpicklyk.mcptask.current.knowledge
 
 /**
- * Splits a stashed plan document (already CRLF-normalized to LF by
- * [io.github.jpicklyk.mcptask.current.knowledge.PlanDocumentService]) into addressable
+ * Splits a stored plan document (CRLF-normalized by [DocumentService]) into addressable
  * sections keyed by a deterministic heading slug ("anchor"). Backs the `items_write` `create_tree` op's
  * `docRef`/`noteAnchors` materialization path, which slices
- * a note body out of a larger stashed document by anchor rather than requiring the caller to inline
+ * a note body out of a larger stored document by anchor rather than requiring the caller to inline
  * every note's full text.
  *
  * A **section** runs from a heading line (any level, `#` through `######`) up to — but not

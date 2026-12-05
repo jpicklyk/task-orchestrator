@@ -23,6 +23,7 @@ import io.github.jpicklyk.mcptask.current.test.dispatchAsTestActor
 import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.okId
 import io.github.jpicklyk.mcptask.current.test.okResult
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.testToolDispatcher
 import kotlinx.coroutines.runBlocking
@@ -446,9 +447,7 @@ class ItemsWriteDerivedFromTest {
     fun `AC4 a rejected link leaves the tree's plan document PENDING`(): Unit =
         runBlocking {
             val f = fixture()
-            f.k.rig.raw
-                .planDocumentRepository()
-                .stash(r1, "tree-plan", "# Overview\nFeature overview text.")
+            f.k.rig.raw.seedRawPlanDocument(r1, "tree-plan", "# Overview\nFeature overview text.")
             val tree =
                 twTree(
                     twRoot("T", extra = listOf("noteAnchors" to JsonArray(listOf(twAnchor("requirements", "queue", "overview"))))),

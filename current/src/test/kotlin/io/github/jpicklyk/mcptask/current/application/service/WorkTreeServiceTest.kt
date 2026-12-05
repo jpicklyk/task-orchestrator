@@ -23,6 +23,7 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.knowledge.PlanDocumentStatus
 import io.github.jpicklyk.mcptask.current.test.rawCount
 import io.github.jpicklyk.mcptask.current.test.rawExec
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -199,7 +200,7 @@ class WorkTreeServiceTest {
         runBlocking {
             val rig = rig(dir)
             val project = rig.seed("Project")
-            rig.raw.planDocumentRepository().stash(project.id, "plan", "# Overview\nOverview text.\n# Impl\nImpl text.")
+            rig.raw.seedRawPlanDocument(project.id, "plan", "# Overview\nOverview text.\n# Impl\nImpl text.")
             val tree =
                 workTreeService(ToolServiceRegistry(rig.ctx).get(ItemWriteToolServices::class))
                     .create(

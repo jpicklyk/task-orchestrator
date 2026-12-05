@@ -25,6 +25,8 @@ import io.github.jpicklyk.mcptask.current.test.dispatchAsTestActor
 import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.results
+import io.github.jpicklyk.mcptask.current.test.seedRawAdoption
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.strings
 import io.github.jpicklyk.mcptask.current.test.tools.testToolDispatcher
@@ -559,9 +561,7 @@ class ItemsWriteTreeTest {
 
     private suspend fun planProject(k: IwKit): UUID {
         val project = k.make("Project")
-        k.rig.raw
-            .planDocumentRepository()
-            .stash(project.id, "my-plan", planBody)
+        k.rig.raw.seedRawPlanDocument(project.id, "my-plan", planBody)
         return project.id
     }
 
@@ -668,9 +668,7 @@ class ItemsWriteTreeTest {
             val k = kit()
             val project = planProject(k)
             val other = k.make("Other project")
-            k.rig.raw
-                .planDocumentRepository()
-                .stash(other.id, "my-plan", planBody)
+            k.rig.raw.seedRawPlanDocument(other.id, "my-plan", planBody)
             val before = k.snapshot()
             val counts = k.tableCounts()
             val foreign =
@@ -1228,9 +1226,7 @@ class ItemsWriteTreeTest {
 
             val earlier = k.make("Earlier adopter")
             assertNotNull(
-                k.rig.raw
-                    .planDocumentRepository()
-                    .markAdopted(project, "my-plan", earlier.id),
+                k.rig.raw.seedRawAdoption(project, "my-plan", earlier.id),
                 "fixture: the document is adopted"
             )
             val afterFixture = k.snapshot()
@@ -1649,9 +1645,7 @@ class ItemsWriteTreeTest {
     fun `S12 root scope - a foreign docRef rootId is rejected with no effect and the document stays unadopted`(): Unit =
         runBlocking {
             val k = seeded()
-            k.rig.raw
-                .planDocumentRepository()
-                .stash(r2, "my-plan", planBody)
+            k.rig.raw.seedRawPlanDocument(r2, "my-plan", planBody)
             val before = k.snapshot()
             val counts = k.tableCounts()
             val tree =
@@ -1683,9 +1677,7 @@ class ItemsWriteTreeTest {
     fun `S12 root scope - a foreign docRef rootId is invalid_request on docRef rootId (B4 step 3)`(): Unit =
         runBlocking {
             val k = seeded()
-            k.rig.raw
-                .planDocumentRepository()
-                .stash(r2, "my-plan", planBody)
+            k.rig.raw.seedRawPlanDocument(r2, "my-plan", planBody)
             val before = k.snapshot()
             val counts = k.tableCounts()
             val tree =
