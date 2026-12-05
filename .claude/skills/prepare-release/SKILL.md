@@ -290,9 +290,9 @@ Feature PRs do not edit `CHANGELOG.md`: each writes one fragment under `changelo
 
 Match each merged PR in `git log <LAST_TAG>..HEAD` to a bullet: a PR's fragment is named for its
 item tag, which its squash subject carries. Merged PRs with no bullet are the gaps to fill,
-except a PR whose body states `Changelog: none (<why>)`, which is intentionally bullet-less (the
-September 2026 release prep found three bug-wave PRs entirely absent). Do not modify any existing
-entries below the new section.
+except a PR whose body states `Changelog: none (<why>)`, which is intentionally bullet-less. That
+marker is in the PR body, not in `git log`: read each unmatched PR's body with `gh pr view <n>`.
+Do not modify any existing entries below the new section.
 
 If plugin content changed (Step 4d), add under the appropriate section:
 - Bumped plugin version to X.Y.Z (<reason>)

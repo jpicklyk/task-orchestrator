@@ -437,6 +437,56 @@ class DnsRebindingHostAllowlistTest {
             assertEquals(HttpStatusCode.Forbidden, response.status, "S9: loopback Host + foreign Origin must still 403 via CORS")
         }
 
+    @Test
+    fun `S9b loopback Host with a foreign Origin is rejected on POST mcp with a simple text-plain content type`(): Unit =
+        testApplication {
+            application { wire(appConfig = defaultCfg()) }
+            // text/plain is a CORS-safelisted content type: a cross-site form or fetch can send it with no preflight,
+            // so the CORS Origin check is the only barrier before the transport parses the body.
+            val response =
+                client.post("/mcp") {
+                    header(HttpHeaders.Accept, acceptBoth)
+                    header(HttpHeaders.Host, "localhost")
+                    header(HttpHeaders.Origin, "http://evil.example")
+                    contentType(ContentType.Text.Plain)
+                    setBody(initializeBody)
+                }
+            assertEquals(HttpStatusCode.Forbidden, response.status, "S9b: foreign Origin on POST /mcp must 403 via CORS")
+            assertNull(response.headers["mcp-session-id"], "S9b: a rejected request must not reach the transport or open a session")
+        }
+
+    @Test
+    fun `S9c loopback Host with a foreign Origin is rejected on GET mcp asking for an event stream`(): Unit =
+        testApplication {
+            application { wire(appConfig = defaultCfg()) }
+            val response =
+                client.get("/mcp") {
+                    header(HttpHeaders.Accept, "text/event-stream")
+                    header(HttpHeaders.Host, "localhost")
+                    header(HttpHeaders.Origin, "http://evil.example")
+                }
+            assertEquals(HttpStatusCode.Forbidden, response.status, "S9c: foreign Origin on GET /mcp SSE must 403 via CORS")
+            assertTrue(
+                response.headers[HttpHeaders.ContentType]?.startsWith("text/event-stream") != true,
+                "S9c: a rejected request must not open an event stream",
+            )
+        }
+
+    @Test
+    fun `S6b rejected Host on GET mcp asking only for an event stream is the 403 envelope`(): Unit =
+        testApplication {
+            application { wire(appConfig = defaultCfg()) }
+            val response =
+                client.get("/mcp") {
+                    header(HttpHeaders.Accept, "text/event-stream")
+                    header(HttpHeaders.Host, rebindHost)
+                    header(HttpHeaders.Origin, rebindOrigin)
+                }
+            val body = response.bodyAsText()
+            assertHostEnvelope(response, body)
+            assertNeverEchoesHost(body, "attacker.example")
+        }
+
     // S10 is split into three independent @Test methods (10a/10b/10c) rather than three sequential
     // assertions in one method: JUnit stops a test method at its first failed assertion, and each
     // sub-case is an independently-oracled claim from test-plan S10 -- splitting them means a red
