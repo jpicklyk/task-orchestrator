@@ -4,7 +4,8 @@
 // additionalContext. It emits only when the session carries the director marker
 // (`isDirectorSession`), is not a headless ralph iteration, and the input has no `agent_id`;
 // otherwise `{}`. In a project-scoped config it appends the `Active project:` line, so the board
-// keeps its root after the SessionStart Project Scope section is suppressed. The hook does not test `source`: the matcher selects `compact`.
+// keeps its root after the SessionStart Project Scope section is suppressed. The hook does not
+// test `source`: the matcher selects `compact`.
 // Fail-open: any throw yields `{}`.
 
 import { resolve } from 'node:path';

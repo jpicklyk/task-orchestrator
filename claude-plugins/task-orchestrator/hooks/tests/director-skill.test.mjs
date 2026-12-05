@@ -484,6 +484,6 @@ test('a8c712d5: the director Dashboard scopes its reads to the active project an
 
 test('a8c712d5: work-summary uses the Active project line before running unscoped', () => {
   const ws = SK('work-summary');
-  has(ws, 'Active project:');
+  has(ws, 'use the `Active project:` line of the context for the rootId; run unscoped only without one');
   assert.ok(!ws.includes('with no session rootId run unscoped'), 'work-summary: unscoped fallback not conditioned on the line');
 });

@@ -91,7 +91,7 @@ These bind nothing; each is either a hint for something enforced above, or condu
 | T11 | Never request any later transition | `bundled-rules/protocol.in-phase-seat.md`, `protocol.entry-seat.md`, `protocol.read-only-agent.md` | **narrow** (boundary decision 5): "send only the triggers your dispatch lists"; the dispatch lists the effective `transitions` |
 | T12 | The test author and the planner never call `advance` | `agents/test-author.md:32`, `agents/planner.md` | **cut**: G2 and the protocol rule own it |
 | T13 | Personal scope: do not pass `ancestorId` | `hooks/session-start.mjs` | keep (the mod must follow the same scope) |
-| T14 | Director rule re-injected after compaction; director watch "do not push these ids again" | `hooks/director-context.mjs`, `hooks/director-watch.mjs` | keep |
+| T14 | Director rule and, in a project-scoped config, the `Active project:` line re-injected after compaction; director watch "do not push these ids again" | `hooks/director-context.mjs`, `hooks/director-watch.mjs` | keep |
 | T15 | A `not_found` for the seat's protocol rule is fatal | `hooks/seat-skill-hint.mjs` | keep |
 
 ## The `headless-iteration` bypass

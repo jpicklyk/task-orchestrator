@@ -49,7 +49,8 @@ function plant(fx, sessionId) {
 
 function exec(fx, stdin, extraEnv = {}) {
   // Pin the home so a real user-level config never reaches the lookup.
-  extraEnv = { TASK_ORCHESTRATOR_HOME: fx.tmpDir, ...extraEnv };
+  // Pin AGENT_CONFIG_DIR too, so the result does not depend on the shell's agent config dir.
+  extraEnv = { TASK_ORCHESTRATOR_HOME: fx.tmpDir, AGENT_CONFIG_DIR: fx.tmpDir, ...extraEnv };
   const r = spawnSync(process.execPath, [HOOK], {
     env: { ...process.env, TASK_ORCHESTRATOR_MODE: '', TEMP: fx.tmpDir, TMP: fx.tmpDir, TMPDIR: fx.tmpDir, ...extraEnv },
     encoding: 'utf-8',
