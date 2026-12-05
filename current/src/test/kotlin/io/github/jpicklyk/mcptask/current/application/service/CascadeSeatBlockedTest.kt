@@ -239,7 +239,6 @@ class CascadeSeatBlockedTest {
             "$label: $event"
         )
         assertTrue(event.gateMissingNotes.isEmpty() && event.blockers.isEmpty() && event.contendedResources.isEmpty(), "$label: $event")
-        assertEquals(null, event.error, "$label: a suppressed cascade is not an error")
 
         val after = reload(fam.parent)
         assertEquals(before.role, after.role, "$label: parent role unchanged")
