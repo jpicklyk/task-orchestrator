@@ -19,7 +19,6 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SQLiteWorkItemRepositoryFilterTest {
@@ -356,97 +355,6 @@ class SQLiteWorkItemRepositoryFilterTest {
             assertTrue(result.isEmpty())
         }
 
-    // =====================================================================
-    // findRootItems tests
-    // =====================================================================
-
-    @Test
-    fun `findRootItems returns only root items`(): Unit =
-        runBlocking {
-            val root1 = WorkItem(title = "Root 1", depth = 0)
-            val root2 = WorkItem(title = "Root 2", depth = 0)
-            repository.create(root1)
-            repository.create(root2)
-            repository.create(WorkItem(title = "Child", parentId = root1.id, depth = 1))
-
-            val result = repository.findRootItems()
-            assertNotNull(result)
-            assertEquals(2, result.items.size)
-            val titles =
-                result.items
-                    .map { it.title }
-                    .toSet()
-            assertTrue("Root 1" in titles)
-            assertTrue("Root 2" in titles)
-        }
-
-    @Test
-    fun `findRootItems with limit`(): Unit =
-        runBlocking {
-            for (i in 1..5) {
-                repository.create(WorkItem(title = "Root $i", depth = 0))
-            }
-
-            val result = repository.findRootItems(limit = 2)
-            assertNotNull(result)
-            assertEquals(2, result.items.size)
-        }
-
-    @Test
-    fun `findRootItems orders roots newest-createdAt-first`(): Unit =
-        runBlocking {
-            val t1 = Instant.parse("2025-01-01T00:00:00Z")
-            val t2 = Instant.parse("2025-06-01T00:00:00Z")
-            val t3 = Instant.parse("2025-12-01T00:00:00Z")
-
-            repository.create(WorkItem(title = "Oldest", depth = 0, createdAt = t1, modifiedAt = t1, roleChangedAt = t1))
-            repository.create(WorkItem(title = "Newest", depth = 0, createdAt = t3, modifiedAt = t3, roleChangedAt = t3))
-            repository.create(WorkItem(title = "Middle", depth = 0, createdAt = t2, modifiedAt = t2, roleChangedAt = t2))
-
-            val result = repository.findRootItems()
-            assertNotNull(result)
-            val titles = result.items.map { it.title }
-            assertEquals(listOf("Newest", "Middle", "Oldest"), titles)
-        }
-
-    @Test
-    fun `findRootItems with excludeTerminal true omits terminal roots`(): Unit =
-        runBlocking {
-            repository.create(WorkItem(title = "Active Root", depth = 0, role = Role.QUEUE))
-            repository.create(WorkItem(title = "Done Root", depth = 0, role = Role.TERMINAL))
-
-            val result = repository.findRootItems(excludeTerminal = true)
-            assertNotNull(result)
-            assertEquals(listOf("Active Root"), result.items.map { it.title })
-        }
-
-    @Test
-    fun `findRootItems with excludeTerminal false preserves current behavior`(): Unit =
-        runBlocking {
-            repository.create(WorkItem(title = "Active Root", depth = 0, role = Role.QUEUE))
-            repository.create(WorkItem(title = "Done Root", depth = 0, role = Role.TERMINAL))
-
-            val result = repository.findRootItems()
-            assertNotNull(result)
-            assertEquals(2, result.items.size)
-        }
-
-    @Test
-    fun `countRootItems with excludeTerminal true counts only non-terminal roots`(): Unit =
-        runBlocking {
-            repository.create(WorkItem(title = "Active Root 1", depth = 0, role = Role.QUEUE))
-            repository.create(WorkItem(title = "Active Root 2", depth = 0, role = Role.WORK))
-            repository.create(WorkItem(title = "Done Root", depth = 0, role = Role.TERMINAL))
-
-            val filteredCount = repository.countRootItems(excludeTerminal = true)
-            assertNotNull(filteredCount)
-            assertEquals(2L, filteredCount)
-
-            val unfilteredCount = repository.countRootItems()
-            assertNotNull(unfilteredCount)
-            assertEquals(3L, unfilteredCount)
-        }
-
     /**
      * Directly blanks a row's title via Exposed, bypassing [WorkItem.validate]. Simulates a
      * corrupt/legacy row that [SQLiteWorkItemRepository]'s `toWorkItemOrNull` must drop rather
@@ -460,28 +368,6 @@ class SQLiteWorkItemRepositoryFilterTest {
             }
         }
     }
-
-    @Test
-    fun `findRootItems returns a row that fails domain validation with its diagnostics`(): Unit =
-        runBlocking {
-            val good1 = repository.create(WorkItem(title = "Good root 1", depth = 0))
-            repository.create(WorkItem(title = "Good root 2", depth = 0))
-            val corrupt = repository.create(WorkItem(title = "Will be corrupted", depth = 0))
-            forceBlankTitle(corrupt.id)
-
-            val result = repository.findRootItems()
-            assertNotNull(result)
-            assertEquals(3, result.items.size)
-            assertEquals(0, result.skipped, "skipped is always 0: the mapper never drops a row")
-            assertTrue(result.items.any { it.id == good1.id })
-            val invalid = result.items.single { it.id == corrupt.id }
-            assertTrue(invalid.diagnostics.orEmpty().isNotEmpty(), "the invalid row carries its violations")
-            assertNull(result.items.single { it.id == good1.id }.diagnostics, "a valid row carries none")
-
-            val countResult = repository.countRootItems()
-            assertNotNull(countResult)
-            assertEquals(3L, countResult)
-        }
 
     @Test
     fun `findByFilters returns a row that fails domain validation with its diagnostics`(): Unit =

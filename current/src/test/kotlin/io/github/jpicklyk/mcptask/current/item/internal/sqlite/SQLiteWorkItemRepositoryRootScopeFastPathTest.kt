@@ -28,11 +28,10 @@ import kotlin.test.assertTrue
  * Root-scope fast-path tests for item `09205394` (root_id (V9) written but never used in any
  * WHERE clause).
  *
- * Item `09205394` test-plan, scenarios S1-S8. None of the seven consumer signatures changed
- * ([WorkItemRepository.findByRole], [WorkItemRepository.findEligible],
- * [WorkItemRepository.findEligible], [WorkItemRepository.claimSummary],
- * [WorkItemRepository.findInScope], [WorkItemRepository.countInScope],
- * [WorkItemRepository.countInScopeByRole]) -- the fix is a private guard inside
+ * Item `09205394` test-plan, scenarios S1-S8. None of the consumer signatures changed
+ * ([WorkItemRepository.findByRoles], [WorkItemRepository.findEligible],
+ * [WorkItemRepository.claimSummary],
+ * [WorkItemRepository.findInScope], [WorkItemRepository.countInScope]) -- the fix is a private guard inside
  * [SQLiteWorkItemRepository]: when every requested scope id is a genuine stamped depth-0 root
  * (`parent_id IS NULL AND root_id == id`), the query filters `root_id = ?` directly (O(1) binds
  * per root, not O(subtree)); otherwise it falls back to the existing recursive CTE, unchanged.
@@ -182,11 +181,11 @@ class SQLiteWorkItemRepositoryRootScopeFastPathTest {
         }
 
     // ────────────────────────────────────────────────────────────────────────
-    // S2 (happy / failure, amended) -- a stamped root scopes its tree on all seven methods; an unstamped tree admits nothing
+    // S2 (happy / failure, amended) -- a stamped root scopes its tree on every scope-aware method; an unstamped tree admits nothing
     // ────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `a stamped root scopes its tree on all seven scope-aware methods`(): Unit =
+    fun `a stamped root scopes its tree on every scope-aware method`(): Unit =
         runBlocking {
             val r = createRoot("S2 stamped root")
             val c1 = createChild("S2 c1", r)
@@ -202,10 +201,6 @@ class SQLiteWorkItemRepositoryRootScopeFastPathTest {
                 }
             assertEquals(6, stampedIds.size, "fixture sanity: root + 3 children + 2 grandchildren")
 
-            val byRole = repository.findByRole(role = Role.QUEUE, rootIds = scope)
-            assertNotNull(byRole)
-            assertEquals(stampedIds, byRole.map { it.id }.toSet(), "findByRole")
-
             val next = repository.findEligible(EligibilityQuery(role = Role.QUEUE, rootIds = scope), limit = 1000).items
             assertNotNull(next)
             assertEquals(stampedIds, next.map { it.id }.toSet(), "findEligible")
@@ -216,7 +211,6 @@ class SQLiteWorkItemRepositoryRootScopeFastPathTest {
                 "claimSummary"
             )
             assertEquals(6, repository.countInScope(rootIds = scope), "countInScope")
-            assertEquals(mapOf(Role.QUEUE to 6), repository.countInScopeByRole(rootIds = scope), "countInScopeByRole")
         }
 
     /** A depth-0 row and a 5-item tree below it, `root_id` NULL throughout (a legacy, never-stamped tree). */
@@ -233,7 +227,7 @@ class SQLiteWorkItemRepositoryRootScopeFastPathTest {
 
     // One test per method on an unstamped tree, so each method's outcome is visible on its own. findInScope and countInScope serve
     // the PRINCIPAL scope: roots only, no row carries a root_id, so a scope naming the depth-0 row admits nothing (task-scope item 2,
-    // test-plan S5). findByRole, findEligible (claim selection), claimSummary and countInScopeByRole take a caller-supplied
+    // test-plan S5). findEligible (claim selection) and claimSummary take a caller-supplied
     // request-filter rootIds, which keeps the subtree traversal (task-scope D3, supplementary declarations section B): on the
     // unstamped tree they still return the whole subtree. The per-method grouping is declared (section B), not inferred.
 
@@ -254,16 +248,6 @@ class SQLiteWorkItemRepositoryRootScopeFastPathTest {
         }
 
     @Test
-    fun `an unstamped legacy tree still returns its subtree on findByRole, a request-filter caller`(): Unit =
-        runBlocking {
-            val ru = legacyTree()
-            val rows = repository.findByRole(role = Role.QUEUE, rootIds = setOf(ru))
-            assertNotNull(rows)
-            assertEquals(6, rows.size, "root + 3 children + 2 grandchildren")
-            assertTrue(ru in rows.map { it.id })
-        }
-
-    @Test
     fun `an unstamped legacy tree still returns its subtree on findEligible, a request-filter caller`(): Unit =
         runBlocking {
             val ru = legacyTree()
@@ -277,13 +261,6 @@ class SQLiteWorkItemRepositoryRootScopeFastPathTest {
         runBlocking {
             val ru = legacyTree()
             assertEquals(ClaimStatusCounts(active = 0, expired = 0, unclaimed = 6), repository.claimSummary(rootIds = setOf(ru)))
-        }
-
-    @Test
-    fun `an unstamped legacy tree still counts its subtree on countInScopeByRole, a request-filter caller`(): Unit =
-        runBlocking {
-            val ru = legacyTree()
-            assertEquals(mapOf(Role.QUEUE to 6), repository.countInScopeByRole(rootIds = setOf(ru)))
         }
     // ────────────────────────────────────────────────────────────────────────
     // S3 (edge, below-root, amended) -- scoping at a non-root stamped descendant admits nothing
@@ -375,19 +352,19 @@ class SQLiteWorkItemRepositoryRootScopeFastPathTest {
     // ────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `countInScopeByRole isolates one stamped root's tree from an identically shaped sibling root`(): Unit =
+    fun `findByRoles isolates one stamped root's tree from an identically shaped sibling root`(): Unit =
         runBlocking {
             val r1 = createRoot("S7 R1")
-            createChild("S7 R1 child", r1)
-            createChild("S7 R1 child 2", r1)
+            val r1c1 = createChild("S7 R1 child", r1)
+            val r1c2 = createChild("S7 R1 child 2", r1)
 
             val r2 = createRoot("S7 R2")
             createChild("S7 R2 child", r2)
             createChild("S7 R2 child 2", r2)
 
-            val result = repository.countInScopeByRole(rootIds = setOf(r1.id))
-            assertNotNull(result)
-            assertEquals(mapOf(Role.QUEUE to 3), result, "R1 + its 2 children only; R2's identical tree excluded")
+            val result = repository.findByRoles(setOf(Role.QUEUE), rootIds = setOf(r1.id), limit = 1000, offset = 0)
+            assertEquals(3, result.total, "R1 + its 2 children only; R2's identical tree excluded")
+            assertEquals(setOf(r1.id, r1c1.id, r1c2.id), result.items.map { it.id }.toSet())
         }
 
     // ────────────────────────────────────────────────────────────────────────
@@ -433,13 +410,9 @@ class SQLiteWorkItemRepositoryRootScopeFastPathTest {
             val expected = setOf(b.id, bChild.id)
             val filter = setOf(b.id)
 
-            val byRole = repository.findByRole(role = Role.QUEUE, rootIds = filter)
-            assertNotNull(byRole)
-            assertEquals(expected, byRole.map { it.id }.toSet(), "findByRole keeps the traversal")
             val eligible = repository.findEligible(EligibilityQuery(role = Role.QUEUE, rootIds = filter), limit = 1000).items
             assertEquals(expected, eligible.map { it.id }.toSet(), "findEligible keeps the traversal")
             assertEquals(ClaimStatusCounts(active = 0, expired = 0, unclaimed = 2), repository.claimSummary(rootIds = filter))
-            assertEquals(mapOf(Role.QUEUE to 2), repository.countInScopeByRole(rootIds = filter))
         }
 
     @Test

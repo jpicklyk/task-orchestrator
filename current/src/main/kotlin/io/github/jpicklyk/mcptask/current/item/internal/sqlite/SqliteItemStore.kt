@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.item.internal.sqlite
 
-import io.github.jpicklyk.mcptask.current.item.ItemFetchResult
 import io.github.jpicklyk.mcptask.current.item.ItemStore
 import io.github.jpicklyk.mcptask.current.model.error.VersionConflictException
 import io.github.jpicklyk.mcptask.current.model.item.BlockedReason
@@ -18,8 +17,6 @@ import io.github.jpicklyk.mcptask.current.platform.port.unitNow
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.IdPrefixRange
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.ItemQueries
-import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.ItemQuerySpec
-import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.LikeLiteral
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.ResolvedScope
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.SQL_IN_CHUNK_SIZE
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.ScopeResolver
@@ -46,8 +43,6 @@ import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
-import org.jetbrains.exposed.v1.core.like
-import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -224,76 +219,6 @@ class SqliteItemStore(
             WorkItemsTable.deleteWhere { WorkItemsTable.id eq id } > 0
         }
 
-    override suspend fun findByParent(
-        parentId: UUID,
-        limit: Int
-    ): List<WorkItem> =
-        databaseManager.readTx {
-            WorkItemsTable
-                .selectAll()
-                .where { WorkItemsTable.parentId eq parentId }
-                .limit(limit)
-                .map { WorkItemRows.toWorkItem(it) }
-                .let { WorkItemRows.withTraits(it) }
-        }
-
-    override suspend fun findByRole(
-        role: Role,
-        limit: Int,
-        rootIds: Set<UUID>?
-    ): List<WorkItem> =
-        databaseManager.readTx {
-            val conditions =
-                ItemQueries.conditions(ItemQuerySpec(role = role), rootIds?.let { ScopeResolver.subtree(it) }, null)
-                    ?: return@readTx emptyList()
-            WorkItemsTable
-                .selectAll()
-                .where { conditions.reduce { acc, op -> acc and op } }
-                .limit(limit)
-                .map { WorkItemRows.toWorkItem(it) }
-                .let { WorkItemRows.withTraits(it) }
-        }
-
-    override suspend fun findByDepth(
-        depth: Int,
-        limit: Int
-    ): List<WorkItem> =
-        databaseManager.readTx {
-            WorkItemsTable
-                .selectAll()
-                .where { WorkItemsTable.depth eq depth }
-                .limit(limit)
-                .map { WorkItemRows.toWorkItem(it) }
-                .let { WorkItemRows.withTraits(it) }
-        }
-
-    override suspend fun findProjectRoots(): List<WorkItem> =
-        databaseManager.readTx {
-            WorkItemsTable
-                .selectAll()
-                .where {
-                    WorkItemsTable.parentId.isNull() and
-                        (WorkItemsTable.depth eq 0) and
-                        (WorkItemsTable.type eq "project")
-                }.map { WorkItemRows.toWorkItem(it) }
-                .let { WorkItemRows.withTraits(it) }
-        }
-
-    override suspend fun search(
-        query: String,
-        limit: Int
-    ): List<WorkItem> =
-        databaseManager.readTx {
-            // The query is a literal substring: LIKE metacharacters in it are escaped, not wildcards.
-            val pattern = LikeLiteral.pattern("%${LikeLiteral.escape(query)}%")
-            WorkItemsTable
-                .selectAll()
-                .where { (WorkItemsTable.title like pattern) or (WorkItemsTable.summary like pattern) }
-                .limit(limit)
-                .map { WorkItemRows.toWorkItem(it) }
-                .let { WorkItemRows.withTraits(it) }
-        }
-
     override suspend fun count(): Long =
         databaseManager.readTx {
             WorkItemsTable.selectAll().count()
@@ -312,43 +237,6 @@ class SqliteItemStore(
         databaseManager.readTx {
             countByRole(WorkItemsTable.parentId eq parentId)
         }
-
-    override suspend fun findRootItems(
-        limit: Int,
-        offset: Int,
-        excludeTerminal: Boolean,
-    ): ItemFetchResult =
-        databaseManager.readTx {
-            // Newest-first for deterministic, dashboard-relevant pagination; `id` is the secondary key so rows
-            // sharing a createdAt millisecond still get a total order (offset paging returns disjoint pages).
-            val items =
-                WorkItemsTable
-                    .selectAll()
-                    .where { rootItemsCondition(excludeTerminal) }
-                    .orderBy(WorkItemsTable.createdAt, SortOrder.DESC)
-                    .orderBy(WorkItemsTable.id, SortOrder.ASC)
-                    .limit(limit)
-                    .offset(offset.coerceAtLeast(0).toLong())
-                    .map { WorkItemRows.toWorkItem(it) }
-                    .let { WorkItemRows.withTraits(it) }
-            ItemFetchResult(items, skipped = 0)
-        }
-
-    override suspend fun countRootItems(excludeTerminal: Boolean): Long =
-        databaseManager.readTx {
-            WorkItemsTable.selectAll().where { rootItemsCondition(excludeTerminal) }.count()
-        }
-
-    /**
-     * Shared WHERE condition for root-item queries: `parentId IS NULL`, optionally excluding terminal-role rows (a
-     * lifecycle-free row is kept).
-     */
-    private fun rootItemsCondition(excludeTerminal: Boolean): Op<Boolean> {
-        val isRoot = WorkItemsTable.parentId.isNull()
-        // A lifecycle-free (NULL role) root is never terminal: it stays listed (plain `<>` would drop the NULL row).
-        val notTerminal = WorkItemsTable.role.isNull() or (WorkItemsTable.role neq Role.TERMINAL.name.lowercase())
-        return if (excludeTerminal) isRoot and notTerminal else isRoot
-    }
 
     override suspend fun findByIds(ids: Set<UUID>): List<WorkItem> {
         if (ids.isEmpty()) return emptyList()
@@ -399,15 +287,6 @@ class SqliteItemStore(
         }
     }
 
-    override suspend fun countInScopeByRole(rootIds: Set<UUID>): Map<Role, Int> {
-        if (rootIds.isEmpty()) return emptyMap()
-        return databaseManager.readTx {
-            val scope = ScopeResolver.subtree(rootIds)
-            if (scope == ResolvedScope.Empty) return@readTx emptyMap()
-            countByRole(scope.toCondition())
-        }
-    }
-
     override suspend fun rolesOf(ids: Set<UUID>): Map<UUID, Role?> {
         if (ids.isEmpty()) return emptyMap()
         return databaseManager.readTx {
@@ -423,11 +302,6 @@ class SqliteItemStore(
             }
             roles
         }
-    }
-
-    override suspend fun traitsOf(ids: Set<UUID>): Map<UUID, List<String>> {
-        if (ids.isEmpty()) return emptyMap()
-        return databaseManager.readTx { WorkItemRows.traitsByIds(ids) }
     }
 
     override suspend fun findByIdSet(ids: Set<UUID>): List<WorkItem> {

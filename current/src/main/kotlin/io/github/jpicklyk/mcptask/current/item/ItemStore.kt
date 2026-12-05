@@ -38,42 +38,6 @@ interface ItemStore : ItemScopeReads {
     @StoreWrite
     suspend fun delete(id: UUID): Boolean
 
-    suspend fun findByParent(
-        parentId: UUID,
-        limit: Int = 50
-    ): List<WorkItem>
-
-    /**
-     * @param rootIds Optional subtree scope. When null (default), unscoped — behavior is
-     *   identical to omitting the parameter. When non-null, results are additionally restricted
-     *   to items within the subtree(s) rooted at [rootIds] (roots included), resolved the same
-     *   way as [find]'s [AccessScope.rootIds]. An empty (non-null) set yields an empty result.
-     */
-    suspend fun findByRole(
-        role: Role,
-        limit: Int = 50,
-        rootIds: Set<UUID>? = null
-    ): List<WorkItem>
-
-    suspend fun findByDepth(
-        depth: Int,
-        limit: Int = 50
-    ): List<WorkItem>
-
-    /**
-     * Find all project anchor items: depth-0 roots with `type = "project"`.
-     *
-     * Project anchors partition a shared database into per-project subtrees (see the
-     * project-root scoping convention). Returns an empty list when the workspace has no
-     * project anchors — e.g. a legacy single-project database that has not been adopted.
-     */
-    suspend fun findProjectRoots(): List<WorkItem>
-
-    suspend fun search(
-        query: String,
-        limit: Int = 20
-    ): List<WorkItem>
-
     suspend fun count(): Long
 
     suspend fun findChildren(parentId: UUID): List<WorkItem>
@@ -107,39 +71,6 @@ interface ItemStore : ItemScopeReads {
     suspend fun countChildrenByRole(parentId: UUID): Map<Role, Int>
 
     /**
-     * Find all root items (items with no parent), ordered newest-createdAt-first.
-     * Unlike findProjectRoots() which returns only `type = "project"` anchors, this
-     * returns all parentless items regardless of type.
-     *
-     * Returns an [ItemFetchResult]; invalid rows are returned with [WorkItem.diagnostics] set
-     * ([ItemFetchResult.skipped] is always 0). Use [countRootItems] (unaffected by
-     * [limit]/[offset], with the same [excludeTerminal] value) for the true root count.
-     *
-     * @param offset Zero-based row offset applied at the SQL level, for paging through roots
-     *   beyond the first [limit] rows.
-     * @param excludeTerminal When true, roots whose `role` is `terminal` are filtered out at the
-     *   SQL level (applied before `limit`/`offset`), so a terminal root is never fetched and
-     *   never counts against the page.
-     */
-    suspend fun findRootItems(
-        limit: Int = 50,
-        offset: Int = 0,
-        excludeTerminal: Boolean = false,
-    ): ItemFetchResult
-
-    /**
-     * True count of root items (items with `parentId IS NULL`), unaffected by any `limit` and
-     * computed at the raw-SQL level (not subject to the domain-validation drops that
-     * [findRootItems] applies). Pair with [findRootItems] (same [excludeTerminal] value) to
-     * detect truncation: `truncated = offset + returned < total` where
-     * `returned = findRootItems(limit, offset).items.size`.
-     *
-     * @param excludeTerminal When true, counts only roots whose `role` is not `terminal` —
-     *   i.e. the count matches the filtered set [findRootItems] returns with the same flag.
-     */
-    suspend fun countRootItems(excludeTerminal: Boolean = false): Long
-
-    /**
      * Delete multiple items by ID in one query. Returns the number of rows deleted.
      */
     @StoreWrite
@@ -160,15 +91,6 @@ interface ItemStore : ItemScopeReads {
      */
     suspend fun findPinnedToConfigOf(ownerIds: Set<UUID>): List<WorkItem>
 
-    /**
-     * Count work items within the subtree rooted at any of [rootIds] (roots included), grouped by
-     * role. Mirrors [countChildrenByRole]'s per-role breakdown, but scoped to the full subtree
-     * (any depth) instead of direct children only. Roles with zero matches are omitted.
-     *
-     * When [rootIds] is empty, returns an empty map immediately.
-     */
-    suspend fun countInScopeByRole(rootIds: Set<UUID>): Map<Role, Int>
-
     // ---------------------------------------------------------------------------------------------
     // Batched read primitives (the read model's building blocks, used by WorkViewQueries). Each is
     // ONE statement for an id set of any size (the ids are bound as one JSON-array parameter),
@@ -183,13 +105,6 @@ interface ItemStore : ItemScopeReads {
      * or null role alike, as unsatisfied (fail-closed).
      */
     suspend fun rolesOf(ids: Set<UUID>): Map<UUID, Role?>
-
-    /**
-     * The trait names of each id in [ids], in their stored position order, as ONE statement for any number of ids.
-     * An id with no row or no traits is absent from the result. An empty set returns an empty map without
-     * touching the database.
-     */
-    suspend fun traitsOf(ids: Set<UUID>): Map<UUID, List<String>>
 
     /**
      * The items with the ids in [ids], in no particular order, as ONE statement for any number of
@@ -315,15 +230,3 @@ interface ItemStore : ItemScopeReads {
         scope: AccessScope = AccessScope.unrestricted(),
     ): ItemSlice
 }
-
-/**
- * Result of a bulk row-fetch.
- *
- * @property items   Every fetched work item, including rows whose [WorkItem.diagnostics] lists violations.
- * @property skipped Always 0: the row mapper is total and never drops a row. The field remains only
- *   so the REST/MCP response shape stays stable; it is removed with the response-contract rework.
- */
-data class ItemFetchResult(
-    val items: List<WorkItem>,
-    val skipped: Int
-)

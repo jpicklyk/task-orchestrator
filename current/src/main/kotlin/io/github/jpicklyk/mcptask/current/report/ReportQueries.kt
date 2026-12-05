@@ -216,18 +216,6 @@ data class ContentionPage(
     val totalGroups: Int
 )
 
-/** The cost of one run: the sums over every `call_log` row stamped with its id. */
-data class RunCost(
-    val calls: Long,
-    val errors: Long,
-    val responseBytes: Long,
-    val responseTokensEst: Long
-) {
-    companion object {
-        val ZERO = RunCost(0, 0, 0, 0)
-    }
-}
-
 /** The first and last `occurred_at` among the events of a subtree (see [AnchorRollupQuery] for which events). */
 data class SubtreeEventSpan(
     val first: Instant,
@@ -401,13 +389,6 @@ interface ReportQueries {
 
     /** The oldest `call_log.at` still held, over the whole table (retention prunes by age, not per root); null when empty. */
     suspend fun retainedSince(): Instant?
-
-    /**
-     * The cost of run [runId]: the rows stamped with that run id, [RunCost.ZERO] when there are none. An internal port for
-     * the rollup: it applies no access scope, so its caller decides who may see the figure.
-     */
-    suspend fun runCost(runId: UUID): RunCost
-
     /**
      * The first and last event of the subtree of [anchorId] (the events [AnchorRollupQuery] counts, unwindowed), or null
      * when it has none: the default rollup window. Applies no access scope.
