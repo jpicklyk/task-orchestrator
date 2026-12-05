@@ -48,7 +48,8 @@
 //   State gains postRun.routeApply {<T>: {n, keys, failed?, stopped?}} and postRun.items[T].amendBase (the review
 //   cycles' amendment numbers are offset by it).
 // - Item c6d76e29: an observation fix is seated by outcome.fixSeat (default implementer); once its answer is saved a
-//   decide of kind observation-fix {beyondFinding, reason?} says whether the fix diff changes behaviour beyond the
+//   decide of kind observation-fix {beyondFinding, reason?} (inputs carry diff, the git diff <base>..HEAD command
+//   restricted to the item's owned files) says whether the fix diff changes behaviour beyond the
 //   fixed observations; true re-reviews it (reviewer-a<n>, RE-REVIEW against fixed observations), false goes to
 //   dispositions. The dispositions' fixed ids accumulate across cycles.
 // - Item c48dcbbb: a target stopped while step applies its amendment route (a planner-a<n> or implementer-a<n>
@@ -58,7 +59,7 @@
 import { resolve as resolvePath } from 'node:path'
 import {
   STATE_CONTRACT, resolvePlan, findItem, resultFromState, verify, notesAudit, provenance, collectDispatchMeta,
-  dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt,
+  dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt, ownedDiffCommand,
   reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem, redProofHasWork,
 } from '../run-exec-lib.mjs'
 import { selectPostRunSteps, resolveDispatch, deriveStages } from '../run-planner-lib.mjs'
@@ -1167,7 +1168,7 @@ function reviewItem(ctx, item, reviewWave) {
         if (!done) return it.status === 'stopped'
         addIds(fixed, outcome.fixObservations)
         const base = (it.reviewedShas && it.reviewedShas[k]) || ctx.plan.baseSha
-        const beyond = ctx.decide(`${s}/observation-fix-${k}`, 'observation-fix', { short: s, cycle: off + k + 1, findings: outcome.fixObservations, base, worktree: item.worktree })
+        const beyond = ctx.decide(`${s}/observation-fix-${k}`, 'observation-fix', { short: s, cycle: off + k + 1, findings: outcome.fixObservations, base, worktree: item.worktree, diff: ownedDiffCommand(ctx.core, ctx.doc, s, ctx.result, ctx.prior(), base) })
         if (beyond === PENDING) return false
         if (beyond === BAD) {
           ctx.stop(s, 'observation-fix judgement invalid twice')

@@ -25,8 +25,14 @@ provenance.
 **Observation triage.** `fixed` is the exception, not the default. An observation is fixed before
 merge only when it names a concrete failure in behaviour this item added or changed: a race, a lost
 write, a wrong result on a stated input, a gate that lets the wrong thing through. A hardening,
-wording, test-depth or style observation is `follow-up` or `accepted`. `class` is for blocking findings only. `fixSeat` also names the seat of an observation fix, one of `inputs.fixSeats`: the seat that owns the fixed observations' files (the independent test author's for observations about its tests), else the first; one seat fixes a cycle's `fixObservations`, so an observation that needs another seat is `follow-up`. Why: a wave whose two items both passed with observations spent about 80% of its own
-seat tokens on full A1 cycles (trend `b1b8e194`).
+wording, test-depth or style observation is `follow-up` or `accepted`. Why: a wave whose two items
+both passed with observations spent about 80% of its own seat tokens on full A1 cycles (trend
+`b1b8e194`).
+`class` is for blocking findings only.
+`fixSeat` also names the seat of an observation fix, one of `inputs.fixSeats`: the seat that
+owns the fixed observations' files (the independent test author's for observations about its
+tests), else the first; one seat fixes a cycle's `fixObservations`, so an observation that
+needs another seat is `follow-up`.
 
 ## Output
 

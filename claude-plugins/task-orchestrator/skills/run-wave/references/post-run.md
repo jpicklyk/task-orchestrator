@@ -509,8 +509,8 @@ commit trailer, with no ENTRY block, the base seat's token file and END SEAT on 
 declarations stage needs declarations from the result or `--declarations <file>` (plain text;
 `none` or empty counts as absent), else the command exits 3 with `missingDeclaration:`. The output
 JSON carries a `result` copy with the seat appended to `items[].reseats`
-(`{seat, baseSeat, cycle, step, model, tokens, effort, cause, findings?, pre, assignment?}`; `pre` defaults to the item worktree's
-`HEAD`, is recorded once and never moves, and so are `step`, `effort`, `cause` and `findings`; a replay whose `--findings` list differs from the recorded one exits 2; `assignment` is the `assignmentId` the base seat's
+(`{seat, baseSeat, cycle, step, model, tokens, effort, cause, findings?, carryIns?, pre, assignment?}`; `pre` defaults to the item worktree's
+`HEAD`, is recorded once and never moves, and so are `step`, `effort`, `cause`, `findings` and `carryIns`; a replay whose `--findings` list differs from the recorded one exits 2; `assignment` is the `assignmentId` the base seat's
 re-`assign` answered): write it back to `result.json`. Verify then judges the
 test-author-before-implementer order only over item commits at or before the earliest recorded
 `pre`, so an implementer-after-author fix cycle is accepted; a `pre` outside the run's history is a
@@ -620,7 +620,7 @@ stop or `--reason abandoned` for a Resume re-plan of an unrecoverable run (any o
 2). Send it under the run token. Close through the `runs_write` tool, not REST: the retrospective trigger watches the tool call. `invalid_run_state` on a `completed` close means a seat is
 still active: run Step 0b's sweep, then close again. The answer's `snapshot` carries `openDecisions`,
 the number of decisions still open (a close withdraws none): save the close answer as `close.json`, then send the `closed` report
-(`report --event closed --result <result.json> --close <close.json>`). The `closed` report `step` builds carries a `friction:` line (between `close:` and `needs:`, absent when none) with `runFriction` (methods/closure-lines.md); the `report` command prints neither `friction:` nor `routes:`. `step` appends it to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
+(`report --event closed --result <result.json> --close <close.json>`). The `closed` report `step` builds carries a `friction:` line (between `close:` and `needs:`, absent when none) with the judged `runFriction` (methods/closure-lines.md), joined with the planning friction when planning left any; the `report` command prints neither `friction:` nor `routes:`. `step` appends that friction text, the same joined text, to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
 
 Report, in one place, every item that was **deferred** (cross-run edge, resource contention,
 run-size cap — with reasons), every item that was **stopped** (invalid envelope, verify/notes-audit
@@ -631,7 +631,7 @@ config) — each with its specific reason, not a bare count. With the hook bound
 With boundary `run`, suggest `/session-retrospective --run <serverRunId> --session-dir "<folder>"` for this run. Then return to `SKILL.md` Step 9: re-run Step 2
 (a fresh snapshot), letting the items surfaced in Step 4's `unblocked` join the new frontier.
 
-Cleanup: `step` deletes the recovery snapshots of every item not stopped, `refs/wip/<short>` and `refs/wip/<short>-<seat>`, listed by `git for-each-ref` and each deleted by a `git update-ref -d` action; a stopped item keeps its snapshot. Once the run is closed, `step` removes `<scratchpad>/run-wave/<runId>/tokens/`; an abandoned close keeps it.
+Cleanup: `step` deletes the recovery snapshots of every item not stopped, `refs/wip/<short>` and `refs/wip/<short>-<seat>`, listed by `git for-each-ref` and each deleted by a `git update-ref -d` action; a stopped item keeps its snapshot. Once the run is closed, `step` removes `<scratchpad>/run-wave/<runId>/tokens/`; an abandoned close keeps both the snapshots and `tokens/`.
 
 A closed run stays readable (`runs_read` `get`) and its pointer line (in `run-pointers`, or the `session-tracking` fallback) stays in place — Step 0 F7
 reads only open and paused runs, so a finished run is never mistaken for an open one.
