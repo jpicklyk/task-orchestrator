@@ -53,7 +53,6 @@ class AppConfigTest {
         assertEquals(30, c.apiSseAuthCheckIntervalSeconds)
         assertEquals(1000, c.apiSseBufferSize)
 
-
         // Redaction defaults to true (redact).
         assertTrue(c.apiRedactNoteAttribution)
 

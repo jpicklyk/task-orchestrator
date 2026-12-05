@@ -389,6 +389,7 @@ interface ReportQueries {
 
     /** The oldest `call_log.at` still held, over the whole table (retention prunes by age, not per root); null when empty. */
     suspend fun retainedSince(): Instant?
+
     /**
      * The first and last event of the subtree of [anchorId] (the events [AnchorRollupQuery] counts, unwindowed), or null
      * when it has none: the default rollup window. Applies no access scope.

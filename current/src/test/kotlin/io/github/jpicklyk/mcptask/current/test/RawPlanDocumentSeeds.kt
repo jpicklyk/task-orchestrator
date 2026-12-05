@@ -13,7 +13,7 @@ import io.github.jpicklyk.mcptask.current.model.knowledge.RefKind
 import java.time.Instant
 import java.util.UUID
 
-/**
+/*
  * Fixture-only raw writes of a 3.x plan document: straight to the document and link stores, with no event, no link
  * sync, no CRLF normalization and no root check, so a fixture that promises "no event rows" (the parity seeder, the
  * P7 timestamp scenario) stays undecorated. A fixture that wants the production pipeline writes through

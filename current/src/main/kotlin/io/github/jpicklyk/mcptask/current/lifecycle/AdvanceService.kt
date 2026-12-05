@@ -78,22 +78,32 @@ sealed class AdvanceFailure {
     abstract val error: DomainError
 
     /** The caller does not hold the active claim on an actively-claimed item. */
-    data class OwnershipRejected(override val error: DomainError) : AdvanceFailure()
+    data class OwnershipRejected(
+        override val error: DomainError
+    ) : AdvanceFailure()
 
     /**
      * The caller's seat may not send this trigger to an item in an open run whose pinned schema is seat-aware (R23,
      * `seat_forbidden`). A permission refusal like [OwnershipRejected]: no rejection row is recorded.
      */
-    data class SeatForbidden(override val error: DomainError) : AdvanceFailure()
+    data class SeatForbidden(
+        override val error: DomainError
+    ) : AdvanceFailure()
 
     /** The trigger could not be resolved to a target role from the item's current role. */
-    data class ResolutionFailed(override val error: DomainError) : AdvanceFailure()
+    data class ResolutionFailed(
+        override val error: DomainError
+    ) : AdvanceFailure()
 
     /** A blocking dependency prevents the forward transition (or a `credentialRefs` rule failed, with no blockers). */
-    data class ValidationFailed(override val error: DomainError) : AdvanceFailure()
+    data class ValidationFailed(
+        override val error: DomainError
+    ) : AdvanceFailure()
 
     /** A required-note gate blocked the transition (start or complete), or a blocking independence finding did. */
-    data class GateBlocked(override val error: DomainError) : AdvanceFailure()
+    data class GateBlocked(
+        override val error: DomainError
+    ) : AdvanceFailure()
 
     /**
      * A required EXCLUSIVE resource lease is held by another work item, for a transition entering
@@ -108,10 +118,14 @@ sealed class AdvanceFailure {
      * resource is an operator-only capability exposed through `GET /api/v1/resources/leases`
      * (ADMIN-gated) - never through an advance rejection, which any agent can trigger by probing.
      */
-    data class ResourceLeaseUnavailable(override val error: DomainError) : AdvanceFailure()
+    data class ResourceLeaseUnavailable(
+        override val error: DomainError
+    ) : AdvanceFailure()
 
     /** The persistence step failed (a store fault anywhere in the advance unit; nothing was applied). */
-    data class ApplyFailed(override val error: DomainError) : AdvanceFailure()
+    data class ApplyFailed(
+        override val error: DomainError
+    ) : AdvanceFailure()
 }
 
 /**

@@ -343,7 +343,14 @@ work_item_schemas:
             val rejectTransition = advance(rejectContext, rejectItem.id, "start")
             assertFalse(rejectTransition["ok"]!!.jsonPrimitive.boolean, "REJECT must block: $rejectTransition")
             assertEquals("gate_blocked", rejectTransition.errorCode())
-            assertTrue(rejectTransition.errorDetail()!!["missing"]?.jsonArray.orEmpty().isEmpty(), "a violations-only block: $rejectTransition")
+            assertTrue(
+                rejectTransition
+                    .errorDetail()!!["missing"]
+                    ?.jsonArray
+                    .orEmpty()
+                    .isEmpty(),
+                "a violations-only block: $rejectTransition"
+            )
             assertEquals(
                 warnViolations.filterNot { isWaived(it) }.map { wireReason(it) },
                 rejectReasons(rejectTransition),
@@ -487,7 +494,11 @@ work_item_schemas:
                 upsertNote(toolContext, advanceItem.id, "test-manifest", "work", "tm", actorId = "shared-actor")
                 val advanced = advance(toolContext, advanceItem.id, "start")
                 if (mode == "warn") {
-                    assertEquals(contextViolations, advanced["violations"]!!.jsonArray, "mode=$mode: get_context and advance_item(start) must agree")
+                    assertEquals(
+                        contextViolations,
+                        advanced["violations"]!!.jsonArray,
+                        "mode=$mode: get_context and advance_item(start) must agree"
+                    )
                 } else {
                     assertEquals(
                         contextViolations.filterNot { isWaived(it) }.map { wireReason(it) },

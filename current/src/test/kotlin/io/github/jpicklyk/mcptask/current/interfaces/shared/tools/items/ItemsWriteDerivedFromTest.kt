@@ -447,7 +447,8 @@ class ItemsWriteDerivedFromTest {
     fun `AC4 a rejected link leaves the tree's plan document PENDING`(): Unit =
         runBlocking {
             val f = fixture()
-            f.k.rig.raw.seedRawPlanDocument(r1, "tree-plan", "# Overview\nFeature overview text.")
+            f.k.rig.raw
+                .seedRawPlanDocument(r1, "tree-plan", "# Overview\nFeature overview text.")
             val tree =
                 twTree(
                     twRoot("T", extra = listOf("noteAnchors" to JsonArray(listOf(twAnchor("requirements", "queue", "overview"))))),
