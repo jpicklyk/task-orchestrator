@@ -70,6 +70,7 @@ import {
 } from './run-step-ctx.mjs'
 import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
 import { REVIEW_FAIL_CLASSES, REVIEW_FAIL_RE, STRUCTURED_RE, formatReviewFail } from '../provenance-lib.mjs'
+import { DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE, REVIEW_VERDICTS } from '../../hooks/lib/parsed-formats.mjs'
 
 export { findTokenKey, waitWord, REQUEST_CONTRACT, validateRequest }
 
@@ -188,7 +189,7 @@ export const DECIDE_SCHEMAS = {
   },
   'review-outcome': {
     type: 'object', required: ['verdict', 'blocking', 'observations', 'fixObservations'],
-    properties: { verdict: { type: 'string', enum: ['pass', 'pass-with-observations', 'fail'] }, blocking: STRS, observations: STRS,
+    properties: { verdict: { type: 'string', enum: [...REVIEW_VERDICTS] }, blocking: STRS, observations: STRS,
       class: { type: 'string', enum: REVIEW_FAIL_CLASSES }, reason: STR, fixSeat: STR, fixObservations: STRS },
   },
   dispositions: {
@@ -214,10 +215,6 @@ export const DECIDE_SCHEMAS = {
     type: 'object', required: ['beyondFinding'], properties: { beyondFinding: { type: 'boolean' }, reason: STR },
   },
 }
-
-const LATE_LINE_RE = /^(\S+): (in scope \(AC \d+\)|deferred to \S+|rejected because \S.*)$/
-
-const DISPOSITION_RE = /^(\S+): (fixed \S+|follow-up \S+|accepted: \S.*)$/
 
 /** checkDecide(kind, inputs, output) -> string[] of problems (empty when the output is good). */
 export function checkDecide(kind, inputs, output) {
@@ -926,7 +923,7 @@ function mergeConfirmation(current, lines) {
   const other = []
   const findingLines = []
   for (const l of String(current || '').split('\n')) {
-    if (!l.trim() || /^\d+ of \d+ disposed$/.test(l.trim())) continue
+    if (!l.trim() || DISPOSED_COUNT_RE.test(l.trim())) continue
     if (/^A\d+:/.test(l)) {
       rulings.push(l)
       continue

@@ -17,6 +17,7 @@ import { readSection, scalar, inlineScalar } from './yaml-lite.mjs';
 import { sessionMarkerPath, readMarker, writeMarker } from './lib/markers.mjs';
 import { callOp, apiBaseUrl } from './lib/api-client.mjs';
 import { parseEnvelopeText } from './lib/envelope.mjs';
+import { sessionTrackingClean } from './lib/parsed-formats.mjs';
 import { forClass } from '../scripts/lib/dispatch-policy.mjs';
 import { projectForClass } from '../scripts/lib/dispatch-overlay.mjs';
 
@@ -342,24 +343,6 @@ export function observationNamesGroup(observation, groupIds = [], groupLabels = 
 function byOpened(a, b) {
   const d = (instantMs(a.openedAt) || 0) - (instantMs(b.openedAt) || 0);
   return d !== 0 ? d : a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : 0;
-}
-
-/**
- * The clean-closure test of a session-tracking note: `Outcome:` starts with success or implemented, and
- * `Friction:` and `Deviations:` are `none` (trimmed, any case, one trailing period, CRLF allowed). A
- * missing line is not clean.
- */
-export function sessionTrackingClean(body) {
-  if (typeof body !== 'string') return false;
-  const text = body.replace(/\r/g, '');
-  const line = (label) => {
-    const m = new RegExp('^[ \\t]*(?:[-*][ \\t]+)?' + label + ':[ \\t]*(.*)$', 'im').exec(text);
-    return m ? m[1].trim() : null;
-  };
-  const outcome = line('Outcome');
-  if (outcome === null || !/^(success|implemented)/i.test(outcome)) return false;
-  const isNone = (v) => v !== null && v.toLowerCase().replace(/\.$/, '').trim() === 'none';
-  return isNone(line('Friction')) && isNone(line('Deviations'));
 }
 
 class Skip extends Error {}

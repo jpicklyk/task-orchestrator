@@ -25,6 +25,7 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 import { escalate, ceilingReached, loadPolicy } from './lib/dispatch-policy.mjs'
 import { selectPostRunSteps, laneSeatOf, resolveDispatch, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
+import { hasSeatLine } from '../hooks/lib/parsed-formats.mjs'
 
 export const STATE_CONTRACT = 'run-wave/state-v1'
 
@@ -1245,20 +1246,8 @@ export function parseGitLog(text) {
   return commits
 }
 
-/**
- * hasSeatLine(body, seat) -> boolean. True when one line of body (split on \n) is exactly
- * `Seat: <seat>`, optionally followed by `-a<n>` (n >= 1, no leading zero), then only spaces,
- * tabs or a carriage return. The seat name is escaped before it enters the pattern, so a dot in
- * a review-lane seat is literal. Leading whitespace, another casing, a missing or doubled space
- * after the colon, a longer seat name (`implementer-extra`, `-a01`, `-a0`) and a Seat line
- * quoted mid-line do not match. A null or undefined body is false.
- */
-export function hasSeatLine(body, seat) {
-  if (typeof body !== 'string' || typeof seat !== 'string' || seat === '') return false
-  const escaped = seat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const re = new RegExp(`^Seat: ${escaped}(-a[1-9][0-9]*)?[ \\t\\r]*$`)
-  return body.split('\n').some((line) => re.test(line))
-}
+// hasSeatLine is defined in hooks/lib/parsed-formats.mjs; re-exported here for its importers.
+export { hasSeatLine }
 
 /**
  * attributeCommits(itemCommits, writingStages) -> Map<seat, {commits, indices}>.
