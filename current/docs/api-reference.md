@@ -1584,7 +1584,7 @@ per-root document; any other key is rejected, so a push is never silently partia
 | `traits` | Yes | `EffectiveConfigResolver.resolveSchema()` |
 | `project` | Yes | `ConfigService` (embedded `project.rootId` guard only) |
 | `note_limits` | Yes | `EffectiveConfigResolver.resolveNoteLimitsMode()` |
-| `status_labels` | Yes | `EffectiveConfigResolver.resolveStatusLabels()` |
+| `status_labels` | Yes | `EffectiveConfigResolver.labelFor()` |
 | `resources` | No: the resource registry is server-only (rejected) | n/a |
 | `schema_resolution` | No: removed in 4.0 (rejected) | n/a |
 | `extensions` | Stored, never read: an opaque mapping of namespaces for plugin and hook settings | n/a |
