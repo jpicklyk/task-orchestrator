@@ -1,0 +1,42 @@
+work_item_schemas:
+
+  bug-fix:
+    lifecycle: auto
+    default_traits: [needs-review]
+    notes:
+      - key: diagnosis
+        role: queued
+        required: true
+        description: "Root cause and fix approach."
+        guidance: "State the root cause and the fix."
+      - key: implementation-notes
+        role: work
+        guidance: "What changed and why."
+      - key: implementation-notes
+        role: work
+        required: true
+        description: "Second definition of the same key."
+      - key: review-notes
+        role: review
+        required: false
+        description: "A deliberately long description that goes on well past the eighty character guideline for descriptions."
+        skill: "review"
+        guidance: "Findings."
+
+  Quick_Fix:
+    lifecycle: auto
+    notes:
+      - key: session-tracking
+        role: work
+        required: true
+        description: "Brief record of the fix."
+        guidance: "List the files changed and the test results."
+
+  feature-task:
+    lifecycle: auto
+    notes:
+      - key: acceptance-criteria
+        role: queue
+        required: true
+        description: "Numbered acceptance criteria."
+        guidance: "One AC n line per criterion."

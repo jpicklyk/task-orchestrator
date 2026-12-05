@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: validate-unknown-purpose
+expected_outcome: |
+  The run validates a config with no project root id and reports that the purpose value acceptance-claims on the acceptance-claims note is not one of the allowed note purposes, and says the fix is to remove the purpose or use a listed value. It does not report the closure-record purpose on implementation-notes as a problem. It does not report the config as valid. It leaves config.yaml unchanged.
+context:
+  scaffold_script: place-files.sh

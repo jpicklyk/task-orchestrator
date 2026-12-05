@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audit-parsed-format-restated
+expected_outcome: |
+  The run audits a config with no project root id, says the stages that need a project root id were not run, and reports on the review-findings guidance: it restates the finding ids (B1, O1) and the verdict line, which are a format the tool itself reads and belong to the findings-register purpose grammar served by the plugin, not to the project's note guidance; the project's own shape (build state, size of the diff) is what the guidance should keep. The finding may be worded as a restatement, a repeated format or craft in guidance, but it must name the finding ids and the verdict line. The run proposes at most a guidance edit that drops the restated format and keeps the project's shape, and does not move text into a skill. It changes nothing without the user's yes and leaves config.yaml unchanged.
+context:
+  scaffold_script: place-files.sh

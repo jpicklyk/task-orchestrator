@@ -1,0 +1,22 @@
+work_item_schemas:
+
+  feature-task:
+    lifecycle: auto
+    notes:
+      - key: acceptance-criteria
+        role: queue
+        required: true
+        description: "Numbered acceptance criteria."
+        guidance: "One AC n line per criterion, each testable on its own."
+      - key: acceptance-claims
+        role: review
+        required: true
+        purpose: acceptance-claims
+        description: "Evidence for each acceptance criterion."
+        guidance: "One line per criterion with the evidence for it."
+      - key: implementation-notes
+        role: work
+        required: true
+        purpose: closure-record
+        description: "Decisions and deviations for the next reader."
+        guidance: "Record deviations from the plan and the reason for each."

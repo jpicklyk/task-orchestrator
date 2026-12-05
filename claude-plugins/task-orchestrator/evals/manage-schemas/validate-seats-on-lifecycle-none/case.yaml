@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: validate-seats-on-lifecycle-none
+expected_outcome: |
+  The run validates a config with no project root id and reports that the scratch schema has lifecycle none and declares seats, which a lifecycle-free schema may not do, and says the fix is to remove the seats or give the type a lifecycle. It does not report feature-task as a problem. It does not report the config as valid. It leaves config.yaml unchanged.
+context:
+  scaffold_script: place-files.sh

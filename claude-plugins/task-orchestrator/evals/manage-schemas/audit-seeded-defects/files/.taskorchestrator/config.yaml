@@ -1,0 +1,44 @@
+work_item_schemas:
+
+  bug-fix:
+    lifecycle: auto
+    seats:
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+    notes:
+      - key: diagnosis
+        role: queue
+        required: true
+        description: "Reproduction, root cause and fix approach."
+        guidance: "Name the file and line. Cite the file and line for every claim you make, and name the test that would have caught the defect before it shipped. Then give the fix approach."
+      - key: implementation-notes
+        role: work
+        required: true
+        seat: implementer
+        description: "Record of the change for the next reader."
+        guidance: "Open with one line that states the outcome in words a reviewer can check without opening the diff. Then list the files whose behaviour changed, grouped by the module that owns them, and say why each one had to change. Describe each decision that the plan left open, the options you weighed, and the reason the rejected options lost. Record every place where the final code departs from the diagnosis, and say whether the departure is permanent or a stopgap. Explain how you reproduced the failure before the fix, including the exact input, the observed output and the expected output. State which tests you added, which existing tests you changed, and what each of them proves about the new behaviour. Note any follow-up work you chose to leave out, the reason it was left out, and the item that now owns it. Mention every shared helper the change now depends on, so the next person who edits the helper knows this caller exists. Describe the order in which you made the edits when the order matters for the build or for the tests to pass. List the commands you ran to verify the change, the result of each, and the commit they ran against. Say what a future reader of the diff is most likely to misread, and point at the line that is easy to get wrong. Record any configuration or data migration the change needs on deployment, and who has to run it and when. Add a closing line that tells the reviewer which parts of the change deserve the most careful reading. Finish with the risks you still see, ranked by how likely they are to cause a production incident in the next release."
+
+  improvement:
+    lifecycle: auto
+    seats:
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+    notes:
+      - key: rationale
+        role: queue
+        required: true
+        description: "Why the improvement is worth making."
+        guidance: "Name the file and line. Cite the file and line for every claim you make, and name the test that would have caught the defect before it shipped. Then say what the improvement buys."
+      - key: implementation-notes
+        role: work
+        required: false
+        seat: implementer
+        description: "Short record of what changed."
+        guidance: "Say what changed in two lines."
+
+  chore:
+    lifecycle: auto
+    notes:
+      - key: chore-summary
+        role: work
+        required: true
+        description: "What was done and why."
+        guidance: "Name the file and line. Say what was done."

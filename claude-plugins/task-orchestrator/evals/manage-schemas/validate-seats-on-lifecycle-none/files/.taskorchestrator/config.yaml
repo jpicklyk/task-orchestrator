@@ -1,0 +1,24 @@
+work_item_schemas:
+
+  scratch:
+    lifecycle: none
+    seats:
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+    notes:
+      - key: page
+        role: work
+        required: false
+        description: "Free-form knowledge page."
+        guidance: "Write the page in plain prose."
+
+  feature-task:
+    lifecycle: auto
+    seats:
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+    notes:
+      - key: implementation-notes
+        role: work
+        required: true
+        seat: implementer
+        description: "Decisions and deviations for the next reader."
+        guidance: "Record deviations from the plan and the reason for each."
