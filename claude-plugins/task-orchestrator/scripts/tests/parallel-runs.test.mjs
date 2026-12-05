@@ -361,3 +361,18 @@ for (const [name, file] of Object.entries(DOCS)) {
 test('[08c8b0eb] S18: run-wave SKILL.md keeps the literal hints.plan', () => {
   assert.ok(readFileSync(DOCS['run-wave SKILL.md'], 'utf8').includes('hints.plan'));
 });
+
+test('[899] a queue candidate listed in missingNotes is deferred "missing note <key>" and its same-parent dependent with it; the others are planned', () => {
+  const snap = snapshot({
+    ids: [C, D, E],
+    missingNotes: { [C]: ['acceptance-criteria'] },
+    blocked: [{ itemId: D, role: 'queue', blockType: 'dependency', blockedBy: [{ itemId: C, role: 'queue', effectiveUnblockRole: 'terminal', satisfied: false }] }]
+  });
+  assert.equal(validateSnapshot(snap).ok, true, JSON.stringify(validateSnapshot(snap).errors));
+  const res = buildPlanDoc(snap, { now: NOW, mode: 'per-item' });
+  assert.equal(res.ok, true, JSON.stringify(res.errors));
+  assert.deepEqual(res.doc.args.items.map((it) => it.short), [E.slice(0, 8)]);
+  assert.equal(reasons(res.doc.args.deferred)[C], 'missing note acceptance-criteria');
+  assert.ok(D in reasons(res.doc.args.deferred), 'the dependent defers too');
+  assert.equal(validateSnapshot({ ...snap, missingNotes: { [C]: 'x' } }).ok, false, 'a non-array entry is refused');
+});
