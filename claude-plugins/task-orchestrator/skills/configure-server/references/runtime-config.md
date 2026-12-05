@@ -86,9 +86,8 @@ credential guards `/mcp`, `/mcp/knowledge` and `/mcp/director`, so the client se
   who "hardened" the wrong knob — don't repeat it.
 - Never publish with `-p 3001:3001` (all interfaces) when REST is unauthenticated.
 
-This mirrors the existing `/mcp` guidance already documented in `current/docs/quick-start.md` (Step 9,
-HTTP transport security) and `current/docs/fleet-deployment.md` — both already establish that host
-exposure is controlled by the `-p` mapping, not `MCP_HTTP_HOST`, for Docker deployments.
+This mirrors the `/mcp` guidance in `current/docs/fleet-deployment.md` ("`/mcp` Authentication - Read First"):
+host exposure is controlled by the `-p` mapping, not `MCP_HTTP_HOST`, for Docker deployments.
 
 ---
 

@@ -1,86 +1,22 @@
 # MCP Task Orchestrator
 
-Stop losing context. Start building faster.
+MCP Task Orchestrator is an open-source MCP server that gives AI agents persistent, structured task tracking across sessions: a graph of work items with notes and dependency edges, a role-based workflow, and note schemas that gate each phase.
 
-MCP Task Orchestrator is an open-source MCP server that gives AI agents persistent, structured task tracking across sessions. Built around a unified WorkItem graph with Note attachments and Dependency edges, it keeps context lean while making complex project work visible. Version 4.0 is built around a compact, self-describing tool surface, role-based workflow, and note schema gating.
-
----
-
-## Quick Install
-
-If you work across multiple projects, the recommended setup is a persistent local server with the
-REST API enabled (unauthenticated, loopback-only) — every project's `.taskorchestrator/config.yaml`
-then syncs into it automatically via `config-sync`, with no per-project container or manual config
-mounting:
-
-```bash
-docker pull ghcr.io/jpicklyk/task-orchestrator:latest
-
-docker run -d --name mcp-task-orchestrator-http --restart unless-stopped \
-  -v mcp-task-data:/app/data \
-  -e MCP_TRANSPORT=http -e API_ENABLED=true -e API_AUTH_MODE=none -e API_ALLOW_UNAUTHENTICATED=true \
-  -p 127.0.0.1:3001:3001 \
-  ghcr.io/jpicklyk/task-orchestrator:latest
-```
-
-Register it in `.mcp.json` (HTTP shape — not an args array):
-
-```json
-{
-  "mcpServers": {
-    "mcp-task-orchestrator": {
-      "type": "http",
-      "url": "http://localhost:3001/mcp"
-    }
-  }
-}
-```
-
-And export the client-side env so `config-sync` can find the server (optional: config-sync also reads the origin of a loopback http `mcp-task-orchestrator` registration in `.mcp.json`, and `/task-orchestrator:init` or `/task-orchestrator:init --user` may have written the URL to a project-level or user-level `client.json`; with none of these it silently no-ops):
-
-```bash
-export TASK_ORCHESTRATOR_API_URL=http://localhost:3001
-```
-
-> **SECURITY:** unauthenticated REST means anyone who can reach the port has full read/write/delete
-> access. This is only safe because the port is published **loopback-only** (`-p 127.0.0.1:3001:3001`).
-> Never publish it on `0.0.0.0` or a wider interface.
-
-Once the plugin is installed, run `/task-orchestrator:configure-server` to walk through this (and
-bearer-token or STDIO alternatives) interactively.
-
-**Simpler alternative — STDIO, no config-sync.** If you don't want a persistent daemon, run this once
-in your terminal to register a per-session container instead:
-
-```bash
-claude mcp add-json mcp-task-orchestrator '{
-  "command": "docker",
-  "args": [
-    "run", "--rm", "-i",
-    "-v", "mcp-task-data:/app/data",
-    "ghcr.io/jpicklyk/task-orchestrator:latest"
-  ]
-}'
-```
-
-After running, restart Claude Code and run `/mcp` to verify the connection. You should see `mcp-task-orchestrator` listed as connected with its tools available.
-
----
+Start with the [Field Guide](https://jpicklyk.github.io/task-orchestrator/field-guide/), an illustrated walkthrough of the core ideas, then the [Quick Start](quick-start.md) to install it.
 
 ## Documentation
 
-| Guide | Description |
-|-------|-------------|
-| [Field Guide](https://jpicklyk.github.io/task-orchestrator/field-guide/) | Illustrated, partly interactive walkthrough of the core ideas. The best first read. |
-| [Quick Start](quick-start.md) | Docker setup, first work item |
-| [API Reference](api-reference.md) | Every MCP tool — parameters, response shapes, and examples |
-| [Workflow Guide](workflow-guide.md) | Role lifecycle, dependency patterns, cascade behavior, runs, seats and decisions |
-| [Fleet Deployment](fleet-deployment.md) | Multi-agent fleet operators: identity policy, SQLite tuning, capacity planning, claim disclosure, observability |
-| [Upgrading from 3.x](fleet-deployment.md#upgrading-from-3x) | The procedure for moving a 3.x deployment and its data volume to 4.x |
-| [Reporting](reporting.md) | The `report` tool: which select answers which question, how to read its bases, and what retention changes in an answer |
-| [Integration Guides](integration-guides/index.md) | Progressive tiers from bare MCP tools to self-improving orchestration |
-
----
+| Guide | Read it to |
+|-------|------------|
+| [Quick Start](quick-start.md) | Install the server and the plugin, and create a first item |
+| [Bare MCP](integration-guides/bare-mcp.md) | Use the tools from any MCP client, without the plugin |
+| [Workflow Guide](workflow-guide.md) | Learn how the calls fit together: roles, notes, dependencies, runs and decisions |
+| [Note Schemas](integration-guides/note-schemas.md) | Gate each phase on the notes an agent must write |
+| [Reporting](reporting.md) | Pick the `report` select that answers your question |
+| [Plugin: Skills and Hooks](integration-guides/plugin-skills-hooks.md) | Install the Claude Code plugin and find its commands |
+| [API Reference](api-reference.md) | Look up a tool, select or op, its fields and its errors |
+| [Config Reference](config-reference.md) | Look up what a config key means and who owns it |
+| [Fleet Deployment](fleet-deployment.md) | Run the server for several agents or hosts: auth, environment variables, upgrades |
 
 ## Links
 
