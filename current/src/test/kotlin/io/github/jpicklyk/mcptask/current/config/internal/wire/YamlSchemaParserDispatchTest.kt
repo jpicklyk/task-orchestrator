@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 /**
  * Unit tests for [YamlSchemaParser]'s `dispatch:` parsing — the per-trait, per-phase dispatch
  * profile map (B1, dispatch trait dimension). Mirrors [YamlSchemaParserResourcesTest]'s fixture
- * conventions: real YAML text parsed via [SafeConstructor], exactly as [YamlWorkItemSchemaService]
+ * conventions: real YAML text parsed via [SafeConstructor], exactly as [GlobalConfigFile]
  * and `PerRootConfigService` parse the same document.
  *
  * Independent test authorship per the `needs-test-author` trait: oracles come from the pinned

@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -14,7 +15,7 @@ import kotlin.test.assertTrue
 /**
  * Independent test-author suite for item b1addc2b -- "Fail closed on unparseable global config".
  * Covers test-plan scenarios S2, S5, S10, S11 plus the fingerprint probe, exercising the global-config
- * YAML loader ([YamlWorkItemSchemaService]) directly. Composition-level coverage (build() over a broken global
+ * YAML loader ([GlobalConfigFile]) directly. Composition-level coverage (build() over a broken global
  * config) is in `io.github.jpicklyk.mcptask.current.interfaces.mcp.GlobalConfigStartupFailClosedTest`.
  *
  * Oracle source: the item's frozen `diagnosis` note (decisions D1, D4) and `test-plan` note
@@ -64,7 +65,7 @@ class GlobalConfigFailClosedTest {
                         required: true
                 """.trimIndent()
             )
-        val service = YamlWorkItemSchemaService(file)
+        val service = GlobalConfigFile(file)
 
         val fingerprintBefore = service.getConfigFingerprint()
         assertEquals(sha256HexIndependent(Files.readAllBytes(file)), fingerprintBefore)
@@ -95,7 +96,7 @@ class GlobalConfigFailClosedTest {
         assertNull(service.getAllSchemas()["type-b"], "a live instance must not see the rewrite")
 
         // A NEW instance over the same path reflects the rewritten bytes.
-        val serviceAfterRewrite = YamlWorkItemSchemaService(file)
+        val serviceAfterRewrite = GlobalConfigFile(file)
         val fingerprintAfter = serviceAfterRewrite.getConfigFingerprint()
         assertEquals(sha256HexIndependent(Files.readAllBytes(file)), fingerprintAfter)
         assertNotEquals(fingerprintBefore, fingerprintAfter)
@@ -113,7 +114,7 @@ class GlobalConfigFailClosedTest {
     fun `S5 pure garbage YAML throws IAE naming the config path`() {
         val file = writeConfig("s5-garbage", "{{{{invalid yaml!!!")
 
-        val exSchema = assertFailsWith<IllegalArgumentException> { YamlWorkItemSchemaService(file).getLoadWarnings() }
+        val exSchema = assertFailsWith<IllegalArgumentException> { GlobalConfigFile(file).getLoadWarnings() }
         assertTrue(exSchema.message?.contains(file.toString()) == true, "Expected the config path in: ${exSchema.message}")
     }
 
@@ -131,7 +132,7 @@ class GlobalConfigFailClosedTest {
                 """.trimIndent()
             )
 
-        val exSchema = assertFailsWith<IllegalArgumentException> { YamlWorkItemSchemaService(file).getLoadWarnings() }
+        val exSchema = assertFailsWith<IllegalArgumentException> { GlobalConfigFile(file).getLoadWarnings() }
         assertTrue(exSchema.message?.contains(file.toString()) == true, "Expected the config path in: ${exSchema.message}")
     }
 
@@ -143,7 +144,7 @@ class GlobalConfigFailClosedTest {
     fun `S10 empty config file yields defaults with no throw, and a fingerprint over its (empty) bytes`() {
         val file = writeConfig("s10-empty", "")
 
-        val schemaService = YamlWorkItemSchemaService(file)
+        val schemaService = GlobalConfigFile(file)
         assertTrue(schemaService.getLoadWarnings().isEmpty())
         assertEquals(sha256HexIndependent(Files.readAllBytes(file)), schemaService.getConfigFingerprint())
     }
@@ -153,7 +154,7 @@ class GlobalConfigFailClosedTest {
         val content = "# nothing but a comment\n# another comment line\n"
         val file = writeConfig("s10-comment", content)
 
-        val schemaService = YamlWorkItemSchemaService(file)
+        val schemaService = GlobalConfigFile(file)
         assertTrue(schemaService.getLoadWarnings().isEmpty())
         assertEquals(sha256HexIndependent(Files.readAllBytes(file)), schemaService.getConfigFingerprint())
     }
@@ -166,7 +167,7 @@ class GlobalConfigFailClosedTest {
     fun `S11 a list-rooted YAML document throws IAE naming the path`() {
         val file = writeConfig("s11-list", "- a\n- b")
 
-        val exSchema = assertFailsWith<IllegalArgumentException> { YamlWorkItemSchemaService(file).getLoadWarnings() }
+        val exSchema = assertFailsWith<IllegalArgumentException> { GlobalConfigFile(file).getLoadWarnings() }
         assertTrue(exSchema.message?.contains(file.toString()) == true)
     }
 
@@ -174,7 +175,7 @@ class GlobalConfigFailClosedTest {
     fun `S11 a scalar-rooted YAML document throws IAE naming the path`() {
         val file = writeConfig("s11-scalar", "hello")
 
-        val exSchema = assertFailsWith<IllegalArgumentException> { YamlWorkItemSchemaService(file).getLoadWarnings() }
+        val exSchema = assertFailsWith<IllegalArgumentException> { GlobalConfigFile(file).getLoadWarnings() }
         assertTrue(exSchema.message?.contains(file.toString()) == true)
     }
 
@@ -190,7 +191,7 @@ class GlobalConfigFailClosedTest {
         val expected = sha256HexIndependent(lfEquivalent.toByteArray(Charsets.UTF_8))
         val rawHash = sha256HexIndependent(Files.readAllBytes(file))
 
-        val service = YamlWorkItemSchemaService(file)
+        val service = GlobalConfigFile(file)
         val first = service.getConfigFingerprint()
         val second = service.getConfigFingerprint()
 
@@ -198,4 +199,10 @@ class GlobalConfigFailClosedTest {
         assertNotEquals(rawHash, first, "fingerprint must NOT be a raw hash of the CRLF bytes")
         assertEquals(first, second, "fingerprint must be idempotent across repeated calls on the same instance")
     }
+
+    private fun GlobalConfigFile.getAllSchemas() = (layer()?.document ?: ConfigDocument.EMPTY).workItemSchemas
+
+    private fun GlobalConfigFile.getLoadWarnings() = (layer()?.document ?: ConfigDocument.EMPTY).warnings
+
+    private fun GlobalConfigFile.getConfigFingerprint() = layer()?.fingerprint
 }

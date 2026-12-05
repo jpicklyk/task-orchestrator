@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
  * structural checks (thrown as [ConfigStructureException]), and the W1/W2/W3/W4/W6 load warnings
  * that touch the seat dimension. Mirrors [YamlSchemaParserDispatchTest]'s and
  * [YamlSchemaParserRoleWarningTest]'s fixture conventions: real YAML text parsed via
- * [SafeConstructor], the same shape [YamlWorkItemSchemaService]/`PerRootConfigService` parse.
+ * [SafeConstructor], the same shape [GlobalConfigFile]/`PerRootConfigService` parse.
  *
  * Scope: the PARSE side only, per the dispatch contract's `SeatConfigParseTest` row (S2-S4). The
  * global-file-startup and per-root-push-rejection halves of S3/S4 are owned by A1c's
