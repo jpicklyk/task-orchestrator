@@ -48,6 +48,9 @@ function plant(fx, sessionId) {
 }
 
 function exec(fx, stdin, extraEnv = {}) {
+  // Pin the home so a real user-level config never reaches the lookup.
+  // Pin AGENT_CONFIG_DIR too, so the result does not depend on the shell's agent config dir.
+  extraEnv = { TASK_ORCHESTRATOR_HOME: fx.tmpDir, AGENT_CONFIG_DIR: fx.tmpDir, ...extraEnv };
   const r = spawnSync(process.execPath, [HOOK], {
     env: { ...process.env, TASK_ORCHESTRATOR_MODE: '', TEMP: fx.tmpDir, TMP: fx.tmpDir, TMPDIR: fx.tmpDir, ...extraEnv },
     encoding: 'utf-8',
@@ -124,4 +127,35 @@ test('S11: hooks-config registers a compact SessionStart group running director-
   assert.equal(groups[0].matcher, 'compact');
   assert.equal(groups[0].hooks.length, 1);
   assert.equal((JSON.stringify(cfg).match(/director-context\.mjs/g) || []).length, 1);
+});
+
+function writeCfg(fx, text) {
+  mkdirSync(join(fx.dir, '.taskorchestrator'), { recursive: true });
+  writeFileSync(join(fx.dir, '.taskorchestrator', 'config.yaml'), text);
+}
+
+test('a8c712d5: marker + project config -> rule text, blank line, Active project line (named and nameless)', () => {
+  const fx = fixture();
+  plant(fx, 's');
+  writeCfg(fx, 'project:\n  rootId: proj-root-1\n  name: "Proj One"\n');
+  assert.equal(exec(fx, { session_id: 's', source: 'compact' }).hookSpecificOutput.additionalContext,
+    DIRECTOR_RULE_TEXT + '\n\nActive project: Proj One (`proj-root-1`)');
+  writeCfg(fx, 'project:\n  rootId: proj-root-1\n');
+  assert.equal(exec(fx, { session_id: 's', source: 'compact' }).hookSpecificOutput.additionalContext,
+    DIRECTOR_RULE_TEXT + '\n\nActive project: `proj-root-1`');
+});
+
+test('a8c712d5: marker + config without project rootId -> rule text only', () => {
+  const fx = fixture();
+  plant(fx, 's');
+  writeCfg(fx, 'project:\n  name: "No Root"\n');
+  assert.equal(exec(fx, { session_id: 's', source: 'compact' }).hookSpecificOutput.additionalContext, DIRECTOR_RULE_TEXT);
+});
+
+test('a8c712d5: marker + personal (user-level) config -> rule text only', () => {
+  const fx = fixture();
+  plant(fx, 's');
+  mkdirSync(join(fx.tmpDir, '.taskorchestrator'), { recursive: true });
+  writeFileSync(join(fx.tmpDir, '.taskorchestrator', 'config.yaml'), 'project:\n  rootId: personal-1\n');
+  assert.equal(exec(fx, { session_id: 's', source: 'compact' }).hookSpecificOutput.additionalContext, DIRECTOR_RULE_TEXT);
 });

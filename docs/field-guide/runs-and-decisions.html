@@ -305,7 +305,7 @@ Orchestrator placement: 2 (Workflow)</pre>
     <thead><tr><th>Piece</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td><code>director-guard</code></td><td>Writes a per-session marker when the skill is invoked and enforces the altitude rule under it. Subagents and headless iterations are exempt. It fails closed.</td></tr>
-      <tr><td><code>director-context</code></td><td>Re-states the rule after a compaction, so a long session keeps it.</td></tr>
+      <tr><td><code>director-context</code></td><td>Re-states the rule after a compaction, with the <code>Active project:</code> line when the config is project-scoped, so a long session keeps both.</td></tr>
       <tr><td><code>director-watch</code></td><td>After a <code>runs_read</code>, tells the director to push one notification naming all the new open decision ids, each pushed once, and to start the retrospective once for a closed run that is not yet marked (silent under REST).</td></tr>
       <tr><td><code>agents/director.md</code></td><td>A hardened entry for <code>claude --agent director</code>. Its tool list holds the five director tools plus <code>Agent</code>, <code>Skill</code>, <code>SendMessage</code>, <code>ListAgents</code> and <code>PushNotification</code>, and no file or shell tool, so the rule is enforced by what is missing. It has neither <code>Workflow</code> nor <code>start_session</code>, so it reaches only tiers 3 and 4 below.</td></tr>
     </tbody>

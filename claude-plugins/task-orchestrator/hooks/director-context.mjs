@@ -3,13 +3,16 @@
 // a director session loses the skill text, so this hook re-asserts the altitude rule as
 // additionalContext. It emits only when the session carries the director marker
 // (`isDirectorSession`), is not a headless ralph iteration, and the input has no `agent_id`;
-// otherwise `{}`. The hook does not test `source`: the matcher selects `compact`.
+// otherwise `{}`. In a project-scoped config it appends the `Active project:` line, so the board
+// keeps its root after the SessionStart Project Scope section is suppressed. The hook does not
+// test `source`: the matcher selects `compact`.
 // Fail-open: any throw yields `{}`.
 
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readHookInput } from './lib/stdin.mjs';
 import { emit, contextOutput } from './lib/emit.mjs';
+import { locateConfig, activeProjectLine } from './config-locator.mjs';
 import { isDirectorSession, isHeadlessIteration, isSubagentInvocation } from './execution-mode.mjs';
 
 /** The rule re-injected after compaction in a director session. Two sentences. */
@@ -22,7 +25,13 @@ export function run(input, env = process.env) {
   if (isHeadlessIteration(env)) return {};
   if (isSubagentInvocation(input)) return {};
   if (!isDirectorSession(input)) return {};
-  return contextOutput('SessionStart', DIRECTOR_RULE_TEXT);
+  let line = null;
+  try {
+    line = activeProjectLine(locateConfig({ cwd: process.cwd(), env }));
+  } catch {
+    line = null;
+  }
+  return contextOutput('SessionStart', line ? [DIRECTOR_RULE_TEXT, '', line].join('\n') : DIRECTOR_RULE_TEXT);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -259,3 +259,18 @@ export function projectClientCandidates({ cwd = process.cwd(), env = process.env
     return [];
   }
 }
+
+/**
+ * The `Active project: <label>` line of the session-start Project Scope section: the named form
+ * `<name> (`<rootId>`)` or the bare `<rootId>` in backticks. Null unless the located scope is
+ * 'project' and it carries a rootId. Never throws.
+ */
+export function activeProjectLine(loc) {
+  try {
+    if (!loc || loc.scope !== 'project' || !loc.path || !loc.rootId) return null;
+    const label = loc.name ? `${loc.name} (\`${loc.rootId}\`)` : `\`${loc.rootId}\``;
+    return `Active project: ${label}`;
+  } catch {
+    return null;
+  }
+}
