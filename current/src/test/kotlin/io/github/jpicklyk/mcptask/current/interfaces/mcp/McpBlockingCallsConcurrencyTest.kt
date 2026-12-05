@@ -130,7 +130,9 @@ class McpBlockingCallsConcurrencyTest {
         holdMs: Long
     ): Round {
         val latencies = LongArray(calls)
-        val failures = java.util.concurrent.atomic.AtomicInteger()
+        val failures =
+            java.util.concurrent.atomic
+                .AtomicInteger()
         val elapsedNs =
             measureNanoTime {
                 coroutineScope {
