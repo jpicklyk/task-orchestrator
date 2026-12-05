@@ -19,11 +19,22 @@ spec.json (UTF-8, BOM tolerated) is a JSON list of edits:
   fails closed (count 0).
 - Validate-all-then-write: every anchor in every file is checked before any write. Writes go to
   temp siblings first, then each is os.replace()d into place, which narrows (but cannot fully
-  close) the window in which a failure leaves some files written.
+  close) the window in which a failure leaves some files written; a failed replace prints a FAIL
+  line naming the files already written, removes leftover temps and exits 1. Each file keeps its
+  permission mode. Overlapping matches count (old "aa" in "aaa" is 2 occurrences).
 """
 import json
 import os
+import shutil
 import sys
+
+
+def count_overlapping(data, needle):
+    count, at = 0, data.find(needle)
+    while at != -1:
+        count += 1
+        at = data.find(needle, at + 1)
+    return count
 
 
 def to_file_eol(text, crlf):
@@ -66,7 +77,7 @@ def main(argv):
         data = contents[key]
         crlf = b"\r\n" in data
         old_b, new_b = to_file_eol(e["old"], crlf), to_file_eol(e["new"], crlf)
-        count = data.count(old_b)
+        count = count_overlapping(data, old_b)
         if count != 1:
             failures.append(f"edit {i}: {path}: anchor found {count} times (need exactly 1)")
             continue
@@ -94,9 +105,21 @@ def main(argv):
                 os.remove(t)
         print(f"FAIL temp write ({exc}); no file written", file=sys.stderr)
         return 1
-    for k in changed:
-        os.replace(temps[k], paths[k][1])
-        print(f"wrote {paths[k][0]}")
+    written = []
+    try:
+        for k in changed:
+            shutil.copymode(paths[k][1], temps[k])
+            os.replace(temps[k], paths[k][1])
+            written.append(paths[k][0])
+            print(f"wrote {paths[k][0]}")
+    except OSError as exc:
+        for t in temps.values():
+            if os.path.exists(t):
+                os.remove(t)
+        done = ", ".join(written) if written else "none"
+        print(f"FAIL write ({exc}); already written: {done}; not written: "
+              + ", ".join(paths[k][0] for k in changed if paths[k][0] not in written), file=sys.stderr)
+        return 1
     return 0
 
 
