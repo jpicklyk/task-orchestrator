@@ -217,7 +217,7 @@ class ItemCommandService(
 
     /**
      * Deletes [itemId] in one write unit, made by [caller]. Non-recursive with direct children fails with
-     * `invalid_request` ([ItemCommandErrors.childCount]) and writes nothing. Recursive deletes the whole subtree deepest
+     * `invalid_request` ([ItemCommandErrors.hasChildren]) and writes nothing. Recursive deletes the whole subtree deepest
      * level first; a fault anywhere rolls every row back.
      *
      * Fenced ([FenceGuard]): the item, and when [recursive] every descendant; the first fenced descendant in `id` order

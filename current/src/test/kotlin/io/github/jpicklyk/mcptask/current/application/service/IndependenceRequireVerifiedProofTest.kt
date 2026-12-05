@@ -133,7 +133,6 @@ class IndependenceRequireVerifiedProofTest {
 
     @Test
     fun `S16 verified proofs never block in REJECT mode`() {
-        val policy = IndependencePolicy(IndependenceMode.REJECT, requireVerified = true)
         val found = violations(declaring = verified, conflicting = staleVerified, mode = IndependenceMode.REJECT)
         assertEquals(emptyList(), found)
     }
@@ -199,7 +198,6 @@ class IndependenceRequireVerifiedProofTest {
 
     @Test
     fun `S18 mode OFF computes nothing whatever the proofs are`() {
-        val policy = IndependencePolicy(IndependenceMode.OFF, requireVerified = true)
         for ((label, proof) in none + listOf("REJECTED" to rejected, "ISSUED" to issued)) {
             assertNull(violations(declaring = proof, conflicting = proof, mode = IndependenceMode.OFF), label)
         }

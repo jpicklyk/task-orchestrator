@@ -500,6 +500,7 @@ work_item_schemas:
                         "mode=$mode: get_context and advance_item(start) must agree"
                     )
                 } else {
+                    assertEquals("gate_blocked", advanced.errorCode(), "mode=$mode: REJECT must block")
                     assertEquals(
                         contextViolations.filterNot { isWaived(it) }.map { wireReason(it) },
                         rejectReasons(advanced),
