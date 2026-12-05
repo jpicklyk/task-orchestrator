@@ -4,7 +4,7 @@
 
 ## Decision
 
-Words that belong to one delivery method (epic, story, charter, increment, and open question as a trait name) are never Task Orchestrator concepts. A project's schema may name its item types and notes that way, and the tool reads them only as types and notes. The tool's own concepts stay method-neutral: an item, a node of the tree, its notes, a decision, a ruling, refined, acceptance.
+Words that belong to one delivery method (epic, story, charter, increment, and open question as a trait name) are never Task Orchestrator concepts. A project's schema may name its item types and notes that way, and the tool reads them only as types and notes. The tool's own concepts stay method-neutral: an item, a node of the tree, its notes, a decision, a ruling, acceptance.
 
 ## Context
 

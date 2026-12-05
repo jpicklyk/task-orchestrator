@@ -146,7 +146,7 @@ sequenceDiagram
   U->>A: What's next?
   A->>S: items_read next
   S-->>A: A leaf that builds, unblocked and unclaimed
-  U->>E: What does refined mean?
+  U->>E: What does notes filled mean?
   E-->>U: Answer from the template record and the glossary
   U->>E: The plugin changed
   E->>S: Compare the recorded template, push the update, keep the user's edits
@@ -173,7 +173,7 @@ sequenceDiagram
 | 15 | Agent | mechanics skill | post-plan materializes, then routes to run-wave or hand-dispatch (`PLUG/skills/post-plan-workflow/SKILL.md:11-85`) | approval materializes at the plan's own scope (stage 7.3) |
 | 16-17 | Agent, User | judgement, server | No grant: `permission_mode` appears in the plugin only in orchestrator placement (`PLUG/scripts/coordinator-tiers.mjs:84,109`) | the grant offered as a plain choice and recorded in the user's own words as an answered decision, on every host (0008, 0012, amended) |
 | 18-20 | Agent, Seat agent, Server | server | the advance gates; a light type with no review notes goes straight to terminal | unchanged |
-| 21-23 | Server, Agent | server, mechanics skill | `next` returns a queued leaf that builds, unclaimed, with no unsatisfied blocker (`KT/lifecycle/internal/wire/ItemsReadNext.kt:106-109`), ordered by priority, rank, complexity, `createdAt` and `id` (`KT/claim/internal/sqlite/SqliteClaimStore.kt:387-401`) | `refined` filter (0004 phase 2) |
+| 21-23 | Server, Agent | server, mechanics skill | `next` returns a queued leaf that builds, unclaimed, with no unsatisfied blocker (`KT/lifecycle/internal/wire/ItemsReadNext.kt:106-109`), ordered by priority, rank, complexity, `createdAt` and `id` (`KT/claim/internal/sqlite/SqliteClaimStore.kt:387-401`) | notes-filled filter (0004 phase 2, parked) |
 | 24-25 | Entry skill | mechanics skill | No learn skill | learn (architecture P7) |
 | 26-27 | Entry skill | mechanics skill | Nothing records the template (R22, R46) | start compares the recorded template (architecture P6) |
 
@@ -266,7 +266,7 @@ sequenceDiagram
   participant S as Server
   participant T as Seat agent
   participant D as Director
-  Note over A,S: The story node is open and its queue notes are being refined
+  Note over A,S: The story node is open and its queue notes are being filled in
   A->>E: shape classifies an open choice as settled by building
   E->>U: Propose a small node, its question and its bounds
   U->>E: Yes
@@ -315,7 +315,7 @@ sequenceDiagram
 | 1-3 | Entry skill | mechanics skill, engineering skill | decomposing-work names a spike as a PR boundary reason (`PLUG/skills/decomposing-work/SKILL.md:25`); no shape skill | shape classifies each choice (`design/entry-skills.html:444`) |
 | 4 | Server | server | `create_tree` deps may name existing items (`KT/itemwrite/internal/wire/CreateTreeOp.kt:49-50`, #787) | nothing |
 | 5 | Entry skill | schema | a type with a required work note and no review notes is expressible (R6); no incremental-delivery profile ships (`PLUG/skills/manage-schemas/references/profiles/`) | the profile, with "no production code in a spike" as a project rule (`design/user-journey-map.html:447`) |
-| 6-7 | Server | server | leaf rule and `builds` (`KT/lifecycle/internal/wire/ItemsReadNext.kt:106-109`; `KT/model/schema/WorkItemSchema.kt:33`) | `refined` filter (0004 phase 2) |
+| 6-7 | Server | server | leaf rule and `builds` (`KT/lifecycle/internal/wire/ItemsReadNext.kt:106-109`; `KT/model/schema/WorkItemSchema.kt:33`) | notes-filled filter (0004 phase 2, parked) |
 | 8 | Hook | hook | `PLUG/hooks/dispatch-model-guard.mjs:5-12` | unchanged |
 | 9-11 | Seat agent | schema, server | hand-dispatch or run-wave (`PLUG/skills/post-plan-workflow/SKILL.md:87-99`) | unchanged |
 | 12 | Agent | none named | nothing | nothing |

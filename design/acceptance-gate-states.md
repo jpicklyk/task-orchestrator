@@ -183,5 +183,5 @@ The gate is per type and does not look at depth. Each depth reaches it different
 4. **Open acceptance decisions on a cancelled or reopened item.** Nothing withdraws them, so they stay in the decision inbox. Should the orchestrator withdraw them, or the server?
 5. **What "no decision open" covers on a parent.** The item alone, or its subtree?
 6. **Explicit `complete` on a parent with open children.** No gate refuses it (the warrant gate covers cascades only, `TransitionPolicy.kt:167-176`). So a parent could be accepted before its children finish. Is that allowed?
-7. **A grant on an item that is not refined.** Plan approval approves the queue notes. Should the server refuse a conditional grant while the item's required queue notes are unfilled?
+7. **A grant on an item whose notes are not filled.** Plan approval approves the queue notes. Should the server refuse a conditional grant while the item's required queue notes are unfilled?
 8. **On stdio the director and the user's session look the same.** Both run as `local`, so there `director-or-human` means anyone holding the director connection. Is that the accepted limit, or does the accept card have to say so?

@@ -192,7 +192,7 @@ td.tool{font-family:var(--mono);font-size:12.5px}
     <div class="card"><h3>Principles</h3><ul>
       <li>Organise interfaces by domain object (work, decision, board), not by skill.</li>
       <li>Authority comes from the decision class and the credential. A profile only limits how much body text a caller can read.</li>
-      <li>The server computes the states skills keep asking about: refined, delegated, escalated, deferred.</li>
+      <li>The server computes the states skills keep asking about: notes filled, delegated, escalated, deferred.</li>
       <li>Everything a skill produces links back to its source: a finding, a node's goal note or a ruling.</li>
     </ul></div>
   </div>
@@ -208,7 +208,7 @@ td.tool{font-family:var(--mono);font-size:12.5px}
   <div class="tbl"><div class="scroll"><table><thead><tr><th>#</th><th>Question</th><th>Recommendation</th><th>Size</th></tr></thead><tbody>
     <tr><td class="tool">1</td><td><b>The decisions surface</b></td><td>Two new tools, <code>decisions_read</code> (both profiles) and <code>decisions_write</code> (raise on orchestration; delegate and withdraw on both; answer, ack and escalate on director). The <code>runs_*</code> decision ops stay as deprecated aliases until 5.0. Authority comes from the decision class plus a credential that grants <code>decide</code>. Delegation and escalation are stored next to the status, not as new status values. Item <code>resume</code> is refused while its blocking decision is pending.</td><td>L</td></tr>
     <tr><td class="tool">2</td><td><b>The director loop and hand-off</b></td><td><code>delegate</code> and <code>escalate</code> set who the decision waits on. Standing instructions are <code>autonomy: answer | ask</code> on the decision class. A background evidence agent writes a page document and returns a fixed block, so the director never reads evidence bodies. The answer records <code>decidedBy</code>, its basis and evidence links. An orchestrator resumes the item afterwards.</td><td>M + M</td></tr>
-    <tr><td class="tool">3</td><td><b>The work-item model for shape</b></td><td>Node shapes come from the schema. In the incremental-delivery pattern (a manage-schemas library example, not tool behaviour) the goal note is a required queue note. Refined, meaning all required queue-phase notes are filled, is computed by the server and filterable, and <code>next</code> filters on it. A schema or trait property <code>builds: false</code> keeps questions and containers away from build seats. Rank is a sparse integer. <code>create_tree</code> deps accept existing ids. Provenance uses <code>derived_from</code> links. There is no deferred reason: deferring moves the node to a later container, a pattern choice.</td><td>L</td></tr>
+    <tr><td class="tool">3</td><td><b>The work-item model for shape</b></td><td>Node shapes come from the schema. In the incremental-delivery pattern (a manage-schemas library example, not tool behaviour) the goal note is a required queue note. Notes filled, meaning all required queue-phase notes are filled, is computed by the server and filterable, and <code>next</code> filters on it. A schema or trait property <code>builds: false</code> keeps questions and containers away from build seats. Rank is a sparse integer. <code>create_tree</code> deps accept existing ids. Provenance uses <code>derived_from</code> links. There is no deferred reason: deferring moves the node to a later container, a pattern choice.</td><td>L</td></tr>
     <tr><td class="tool">4</td><td><b>The board read and run control</b></td><td>A new <code>report board</code> select, with all <code>report</code> selects served on both profiles. It returns facts plus a closed list of attention kinds, with no score. One board skill holds the one layout. <code>runs_write reissue</code> rotates a lost run token for the root's orchestrator.</td><td>M-L</td></tr>
     <tr><td class="tool">5</td><td><b>Accept and the ship seam</b></td><td>A mechanics skill builds one card and takes your verbal yes or send-back. The ship step is a run-profile <code>postRun</code> entry with <code>when: accept</code>, which runs a project rule that reports shipped, pending or failed. Send-back reuses the post-run fix cycle. An optional <code>acceptance</code> note lets a pending ship survive compaction.</td><td>M</td></tr>
     <tr><td class="tool">6</td><td><b>Skills and helper scripts</b></td><td>One plugin CLI, <code>scripts/entry.mjs</code>, on pure libraries. It provides scope, board, node-state, order, audit-preview, dispatch, route-decision, close-preview and config-change. It is read-only and renders ops for the model to send. Entry skills shrink to about 100 lines, and duplicated prose comes out of today's skills.</td><td>M</td></tr>
@@ -216,7 +216,7 @@ td.tool{font-family:var(--mono);font-size:12.5px}
 
   <h3 style="margin-top:8px">Reconciliations</h3>
   <div class="tbl"><div class="scroll"><table><thead><tr><th>Where they disagreed</th><th>Resolution</th><th>Why</th></tr></thead><tbody>
-    <tr><td><b>Scripts over REST (6) or server reads (4)</b> to close the profile gaps</td><td>Server reads where the data is shared: <code>decisions_read</code> and the <code>report</code> selects, served on both profiles; <code>report board</code> is not built. Scripts for computations: order, node-state until refined lands, audit-preview, dispatch, decision-route. Under option C the director can run these read-only scripts too.</td><td>Option C lets the guard allow read-only scripts in director mode. With stdio deprecated, REST is always there for scripts.</td></tr>
+    <tr><td><b>Scripts over REST (6) or server reads (4)</b> to close the profile gaps</td><td>Server reads where the data is shared: <code>decisions_read</code> and the <code>report</code> selects, served on both profiles; <code>report board</code> is not built. Scripts for computations: order, node-state until a notes-filled read lands, audit-preview, dispatch, decision-route. Under option C the director can run these read-only scripts too.</td><td>Option C lets the guard allow read-only scripts in director mode. With stdio deprecated, REST is always there for scripts.</td></tr>
     <tr><td><b>How a hand-off is shown:</b> a <code>route</code> column shown as six wire states (1), or a separate <code>waitingOn</code> field (2)</td><td>Store it as one routing field. On the wire, show <code>waitingOn: director | user</code> plus <code>waitingReason</code>, and leave <code>status</code> unchanged.</td><td>Every status consumer keeps working, and the name says who the decision waits on.</td></tr>
     <tr><td><b>Autonomy default:</b> <code>answer</code> (1) or <code>ask</code> (2)</td><td><code>ask</code> everywhere to start. Report on it, then widen per class.</td><td>Today the director skill asks you unless you told it otherwise, so <code>ask</code> matches what users see now.</td></tr>
     <tr><td><b>Whether to add <code>get</code> and <code>classes</code></b> to <code>decisions_read</code> (1)</td><td>Keep <code>list</code> only, with <code>decisionIds</code>. Return the class policies for every root in scope, including on an empty page.</td><td>You already settled on <code>list</code> only. Returning policies on an empty page covers what <code>classes</code> was for.</td></tr>
@@ -292,10 +292,10 @@ flowchart TD
   Q --> D[Raise a decision when ready]
   D --> R[Ruling note, question completes, edges release]
   R --> X[Re-shape nodes the ruling changed]
-  S --> F[Node refined]
+  S --> F[Node notes filled]
   A --> F
   X --> F
-  F --> N[next refined, builds true, by rank]
+  F --> N[next notes filled, builds true, by rank]
   N --> W[Seats build the node]
 </pre></div>
     <div class="card"><h3>Board data and run control</h3><span class="count">investigation 4</span>
@@ -350,7 +350,7 @@ flowchart TD
   S4 --> J5[Judgement: fill missing queue notes]
   J5 --> S4
   S4 --> S5[Script: dispatch at the model and effort each seat declares]
-  S5 --> H2[Refined nodes build, decisions go to the board]
+  S5 --> H2[Nodes with notes filled build, decisions go to the board]
 </pre></div>
   </div>
 
@@ -387,7 +387,7 @@ flowchart TD
     <tr><td class="tool">4</td><td>Should the server refuse a director answer on an <code>ask</code> class that wasn't delegated?</td><td><b>Decided:</b> no refusal. The answer records <code>withinAutonomy: false</code>, and reports show it. <code>human-only</code> is the lock. A refusal is added only if reports show the director overriding <code>ask</code>.</td><td>1, 2</td></tr>
     <tr><td class="tool">5</td><td>How does a director with no live run wake for decisions raised outside any run?</td><td><b>Decided:</b> no built-in polling. A SessionStart and UserPromptSubmit hint names pending run-less decisions waiting on the director. Delegate and evidence reports wake it, and the board groups run-less decisions. A user who wants polling can have the director write a one-off script.</td><td>2</td></tr>
     <tr><td class="tool">6</td><td><s>Can a background agent started from the hardened director entry reach the orchestration MCP connection?</s></td><td><b>Resolved by option C.</b> The director works on the orchestration connection, so its delegates do too; it still holds the director profile for answer, ack and escalate (<a href="decisions/0002-director-on-orchestrator-tools.md">0002</a>).</td><td>2</td></tr>
-    <tr><td class="tool">7</td><td>Should <code>next</code> and <code>claim</code> exclude non-building items by default?</td><td><b>Decided, as a wider fix:</b> <code>next</code> means "an item a build seat can start now". By default every result is a leaf, a building item and refined, as well as queued, unblocked and unclaimed. The opt-outs are <code>includeParents</code>, <code>builds: false</code> and <code>refined: false | any</code>. <code>claim</code> by selector shares the same eligibility; claim by itemId is unchanged. Shipped in 4.x: the leaf rule and <code>builds</code>; refined is not built. This also fixes ralph, the run-wave frontier and post-plan route 3.</td><td>3</td></tr>
+    <tr><td class="tool">7</td><td>Should <code>next</code> and <code>claim</code> exclude non-building items by default?</td><td><b>Decided, as a wider fix:</b> <code>next</code> means "an item a build seat can start now". By default every result is a leaf, a building item, as well as queued, unblocked and unclaimed. The opt-outs are <code>includeParents</code> and <code>builds: false</code>. <code>claim</code> by selector shares the same eligibility; claim by itemId is unchanged. Shipped in 4.x: the leaf rule and <code>builds</code>; the notes-filled condition is parked. This also fixes ralph, the run-wave frontier and post-plan route 3.</td><td>3</td></tr>
     <tr><td class="tool">8</td><td>Is it acceptable that a node's goal note keeps no version history?</td><td><b>Decided:</b> nodes show current state. In the incremental-delivery pattern the goal note (called charter there) is a required queue note with dated revision lines (for example "Revised 2026-11-30: dropped offline mode (ruling on d4e1)"). That is the pattern's choice, an example for the manage-schemas library, not tool behaviour. A versioned page can be added later if full history is wanted.</td><td>3</td></tr>
     <tr><td class="tool">9</td><td>Should <code>reissue</code> always be allowed, even while the current orchestrator is live?</td><td><b>Decided:</b> always allowed, and audited. Each reissue writes a <code>run.orchestrator_reissued</code> event and returns <code>supersededSeenAt</code>. Seat-token callers and subagents are refused through the decision-guard deny list. The old token then fails with <code>unauthenticated</code>.</td><td>4</td></tr>
     <tr><td class="tool">10</td><td>Should "shared" planned questions be marked by a tag or a second trait?</td><td><b>Decided:</b> a tag (for example <code>shared</code>) on the question item. shape-plan sets or clears it from the blocks edges (two or more nodes). Check first that tags and traits combine with AND in list.</td><td>4</td></tr>
@@ -444,7 +444,7 @@ const K=[
   resp:['Read the schema to learn which notes each node needs; with no schema, make plain items','Write the top node\u2019s goal notes','Break the work into a tree of nodes and planned questions','Classify each choice: shared, node-local, reversible assumption, or later','Set the order and the dependency edges','Re-shape existing work: reorder, defer, drop, or re-plan after a ruling','Plan a single known change too, then store the agreed plan as a plan document before materialising it, on every host; plan mode stays the fast path in Claude','Settle certainty by judgement in conversation, through questions and answers, and record the outcome as a ruling, an assumption on the node or an acceptance grant','On a root whose types are all lifecycle-free, capture knowledge as entries, never as bugs or features, and never route its plans to materialisation'],
   desc:'Turns an intention of any size into work that can start: a tree whose node shapes come from the schema, its goal notes filled, then child nodes and planned questions in order. Also reorders, defers or drops existing work and re-plans what a ruling changed. Use when the user wants to build, add, fix or improve something in the product, or says break this down, plan this feature, what should we build next, or reprioritise.',
   yes:['break this feature down','improve the checkout flow','what should we build next?','fix these three bugs'],no:['where does the code cost us? (audit, typed)','improve our process (tune)','is this done? (accept)'],
-  hands:['plan mode (one known change)','the agent builds refined nodes','board (decisions as they surface)'],absorbs:['create-item','dependency-manager','batch-complete (defer, cancel)','work-summary "next"'],refs:['breakdown.md','reshape.md']},
+  hands:['plan mode (one known change)','the agent builds nodes with notes filled','board (decisions as they surface)'],absorbs:['create-item','dependency-manager','batch-complete (defer, cancel)','work-summary "next"'],refs:['breakdown.md','reshape.md']},
  {id:'audit',m:'I',mn:'Intend input',inv:'user',goal:'Find where the code and docs cost the most, at a price you agreed.',
   resp:['Set the scope (code, docs or both) and the preset, showing agents and rough tokens','Run the deep audit workflow','Present the findings table: Act now, Plan it, Watch','Pass the findings you fund to shape','Analysis only: it never fixes anything'],
   desc:'Runs a costly multi-agent analysis of the codebase or documents and reports where they cost the most to change, ending in a findings table. Analysis and reporting only; funded findings go to shape. Invoke deliberately.',
@@ -518,7 +518,7 @@ const IF={
   ["Cancel","advance cancel; items_write complete_tree (cancel)","O","fits",""],
   ["Defer","advance block (reason manual)","O","shape-gap","no deferred reason, so deferrals count as blocked"],
   ["Change run membership after a ruling","runs_write update","O","fits","the run token is read separately; reissue rotates a lost one"],
-  ["Find what is refined and ready","items_read next","O","shape-gap","no refined filter"],
+  ["Find what has notes filled and is ready","items_read next","O","shape-gap","no notes-filled filter"],
   ["Send one known change to plan mode","none","","client",""],
   ["Capture knowledge as an entry","items_write create; notes_write upsert","O, K","fits",""]],
  audit:[["Check findings against existing items","items_read search","O, K","fits",""],
@@ -557,7 +557,7 @@ document.getElementById('ifaces').innerHTML=Object.entries(IF).map(([sk,rows])=>
  const m=(K.find(k=>k.id===sk)||{}).m;
  return rows.map((r,i)=>`<tr>${i===0?`<td rowspan="${rows.length}"><span class="chip m-${m}">${sk}</span></td><td rowspan="${rows.length}">${bar}<div class="count" style="margin-top:4px">${c.fits||0} of ${rows.length} fit</div></td>`:''}<td>${r[0]}</td><td class="tool">${r[1]}</td><td>${r[2]}</td><td><span class="st ${r[3]}">${ST[r[3]]}</span>${r[4]?` <span style="color:var(--muted)">${r[4]}</span>`:''}</td></tr>`).join('')}).join('');
 const SH=[["Goal note","Whatever the schema asks of a node (in the incremental-delivery pattern: goal, bounds, non-goals); revisable","A queue note on a declared node type. An adopted plan is frozen, so not that. The director can read neither.","shape-gap"],
- ["Node","A piece of the tree that can be accepted on its own","An item of a declared type. Refined (all required queue-phase notes filled) has no queryable field.","shape-gap"],
+ ["Node","A piece of the tree that can be accepted on its own","An item of a declared type. Notes filled (all required queue-phase notes filled) has no queryable field.","shape-gap"],
  ["Planned question and its classification","The question, what it blocks, and whether it is shared, irreversible or other","An item with blocks edges. The classification has no field; tags or properties hold it only by convention.","shape-gap"],
  ["Ruling","The option taken and the reason, on the governed item","A note, plus the decision's answer with evidence links.","fits"],
  ["Answer with who decided","Option, rationale, and whether the user or the director chose","The answer records decidedBy, basis and relayed, and withinAutonomy. Enforceable over HTTP with a human credential; stdio is deprecated and its limit is accepted.","fits"],
@@ -568,18 +568,18 @@ const SH=[["Goal note","Whatever the schema asks of a node (in the incremental-d
  ["Config change","Schema, rules, traits, decision classes","config validate then push with expectedVersion; affectedInFlight and repin. Server-floor classes and the plugin JSON files are outside it.","fits"]];
 document.getElementById('shapes').innerHTML=SH.map(s=>`<tr><td><b>${s[0]}</b></td><td>${s[1]}</td><td>${s[2]}</td><td><span class="st ${s[3]}">${ST[s[3]]}</span></td></tr>`).join('');
 const XG=[["Answer, ack and escalate are director-profile only, so an orchestration session cannot record an answer","board, shape, accept","DecisionsAnswerOp.kt:25"],
- ["next cannot filter refined items","shape","api-reference.md:835-854"],
+ ["next cannot filter items by notes filled","shape","api-reference.md:835-854"],
  ["No deferred block reason; deferrals count as blocked","shape, board","api-reference.md:1261"],
  ["Server-level config is read-only to the tools (boot import only)","tune","api-reference.md:1568"],
- ["No bulk read of refined or accepted items","shape, accept","api-reference.md:581, 638"],
+ ["No bulk read of notes-filled or accepted items","shape, accept","api-reference.md:581, 638"],
  ["In director mode only the director profile is available, so other skills must run in a background agent","all but board and director","the director agent's tool list"],
  ["No acceptance gate; acceptance is conversational only","accept","settled since v18 (decision 2); gate shape open"],
  ["init cannot run on a knowledge connection and registers orchestration and director only","start","init/SKILL.md:33-57 (KL1, KL2)"],
  ["Setup may not write steering, and nothing reads a template record","start, learn","init/SKILL.md:190-194 (KL4); R46"]];
 document.getElementById('xgaps').innerHTML=XG.map((g,i)=>`<tr><td style="font-family:var(--mono);color:var(--muted)">${i+1}</td><td><b>${g[0]}</b></td><td>${g[1].split(', ').map(x=>`<span class="sk">${x}</span>`).join('')}</td><td class="tool">${g[2]}</td></tr>`).join('');
 const TC=[["One board read","report board: closed attention kinds, ids and counts only (the other report selects are served on both profiles)","board, director, learn"],
- ["next means startable by a build seat","default: leaf, builds true, refined, queued, unblocked, unclaimed; opt-outs includeParents, builds: false, refined: false | any; claim by selector shares it; claim by itemId unchanged. Leaf and builds are built; refined is not","shape, board, run-wave, ralph"],
- ["Refined, computed","a notes.filled flag plus pinned required queue keys; also a refined filter on list; fields: refined","shape"]];
+ ["next means startable by a build seat","default: leaf, builds true, queued, unblocked, unclaimed; opt-outs includeParents, builds: false; claim by selector shares it; claim by itemId unchanged. Leaf and builds are built; the notes-filled condition is parked","shape, board, run-wave, ralph"],
+ ["Notes filled, computed (parked)","a notes.filled flag plus pinned required queue keys; also a filter on list","shape"]];
 document.getElementById('tchanges').innerHTML=TC.map((t,i)=>'<tr><td style="font-family:var(--mono);color:var(--muted)">'+(i+1)+'</td><td><b>'+t[0]+'</b></td><td class="tool">'+t[1]+'</td><td>'+t[2].split(', ').map(x=>'<span class="sk">'+x+'</span>').join('')+'</td></tr>').join('');
 document.getElementById('routes').innerHTML=R.map(r=>`<tr><td>"${r[0]}"</td><td><span class="sk">${r[1]}</span></td><td>${r[2]}</td></tr>`).join('');
 </script>
