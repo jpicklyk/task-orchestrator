@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
  * IndependenceGateMcpTest's job).
  *
  * NEW-SURFACE: every declaration this file touches (GatePredicate.violationsForStart,
- * GatePredicate.violationsForComplete, GatePredicate.blocksAdvance, IndependencePolicy,
+ * GatePredicate.violationsForComplete, IndependencePolicy,
  * IndependenceMode, IndependenceConstraint, IndependenceViolation) is introduced by this item,
  * so no plain revert can yield behavioral red -- per the dispatch contract's Test author protocol
  * rule 7, red-proof for every scenario here is orchestrator-run against the addendum's M1-M6/M11/M13
@@ -123,7 +123,6 @@ class IndependencePredicateTest {
         val policy = IndependencePolicy(mode = IndependenceMode.OFF)
         assertNull(GatePredicate.violationsForComplete(schema, notes, policy))
         assertNull(GatePredicate.violationsForStart(schema, Role.WORK, notes, policy))
-        assertFalse(GatePredicate.blocksAdvance(null, policy))
     }
 
     // ──────────────────────────────────────────────
@@ -147,12 +146,10 @@ class IndependencePredicateTest {
             ),
             warnViolations
         )
-        assertFalse(GatePredicate.blocksAdvance(warnViolations, warnPolicy), "WARN never blocks")
 
         val rejectPolicy = IndependencePolicy(IndependenceMode.REJECT)
         val rejectViolations = GatePredicate.violationsForComplete(schema, notes, rejectPolicy)
         assertEquals(warnViolations, rejectViolations, "the computed violations themselves do not depend on mode")
-        assertTrue(GatePredicate.blocksAdvance(rejectViolations, rejectPolicy))
     }
 
     // ──────────────────────────────────────────────
@@ -210,7 +207,6 @@ class IndependencePredicateTest {
         val rejectPolicy = IndependencePolicy(IndependenceMode.REJECT)
         val violations = GatePredicate.violationsForComplete(schema, notes, rejectPolicy)
         assertEquals(emptyList(), violations)
-        assertFalse(GatePredicate.blocksAdvance(violations, rejectPolicy))
     }
 
     // ──────────────────────────────────────────────
@@ -381,7 +377,6 @@ class IndependencePredicateTest {
         assertEquals(1, violations.size, "violations: $violations")
         assertEquals(IndependenceConstraint.SAME_ACTOR, violations[0].constraint)
         assertEquals(true, violations[0].waived)
-        assertFalse(GatePredicate.blocksAdvance(violations, rejectPolicy), "a fully-waived violation list must never block REJECT")
     }
 
     @Test
@@ -394,7 +389,6 @@ class IndependencePredicateTest {
         val violations = GatePredicate.violationsForComplete(schema, listOf(sNote, nNote), rejectPolicy)!!
         assertEquals(1, violations.size, "violations: $violations")
         assertEquals(false, violations[0].waived)
-        assertTrue(GatePredicate.blocksAdvance(violations, rejectPolicy))
     }
 
     @Test
@@ -406,7 +400,6 @@ class IndependencePredicateTest {
         val violations = GatePredicate.violationsForComplete(schema, listOf(sNote, nNote), rejectPolicy)!!
         assertEquals(IndependenceConstraint.MISSING_ACTOR, violations[0].constraint, "violations: $violations")
         assertFalse(violations[0].waived, "missing_actor must never be marked waived")
-        assertTrue(GatePredicate.blocksAdvance(violations, rejectPolicy))
     }
 
     // Orchestrator red-proof finding: M11b survived -- the waiver must ALSO never waive N's OWN
@@ -426,7 +419,6 @@ class IndependencePredicateTest {
         assertEquals(IndependenceConstraint.MISSING_ACTOR, violations[0].constraint)
         assertNull(violations[0].conflictingSeat, "N's own missing-actor check carries no conflictingSeat")
         assertFalse(violations[0].waived, "the waiver must never waive N's own missing_actor entry")
-        assertTrue(GatePredicate.blocksAdvance(violations, rejectPolicy), "REJECT must still block on an unwaived missing_actor entry")
     }
 
     @Test
@@ -635,6 +627,5 @@ class IndependencePredicateTest {
         val violations = GatePredicate.violationsForComplete(schema, listOf(sNote, nNote), rejectPolicy)!!
         assertEquals(1, violations.size, "violations: $violations")
         assertFalse(violations[0].waived, "equal createdAt must not satisfy the strictly-after ordering requirement")
-        assertTrue(GatePredicate.blocksAdvance(violations, rejectPolicy))
     }
 }

@@ -4,7 +4,6 @@ import io.github.jpicklyk.mcptask.current.claim.ok
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.orFail
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.patchOf
-import io.github.jpicklyk.mcptask.current.itemwrite.ItemCommandErrors
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemCommandService
 import io.github.jpicklyk.mcptask.current.itemwrite.ParentChange
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
@@ -274,8 +273,6 @@ class ItemTypeRuleTest {
                 assertNull(violation.type, label)
                 assertEquals("type is required", violation.reason, label)
                 assertEquals(declared, violation.availableTypes, label)
-                assertTrue(ItemCommandErrors.isTypeViolation(err), label)
-                assertEquals(declared, ItemCommandErrors.availableTypes(err), label)
                 assertEquals(items, r.itemCount(), "$label: no row written")
                 assertEquals(seq, r.maxSeq(), "$label: no event recorded")
             }
@@ -293,8 +290,6 @@ class ItemTypeRuleTest {
             assertEquals(ErrorCode.SCHEMA_VIOLATION, err.code)
             assertEquals("type is required", err.message, "no suffix when nothing is declared")
             assertNull(err.violation().availableTypes)
-            assertNull(ItemCommandErrors.availableTypes(err))
-            assertTrue(ItemCommandErrors.isTypeViolation(err))
             assertEquals(0, r.itemCount())
         }
 
@@ -324,8 +319,6 @@ class ItemTypeRuleTest {
                 assertEquals("type '$type' is not declared", violation.reason, "type='$type'")
                 assertEquals(declared, violation.availableTypes, "type='$type'")
                 assertTrue(err.message.contains("type '$type' is not declared"), "type='$type': ${err.message}")
-                assertTrue(ItemCommandErrors.isTypeViolation(err), "type='$type'")
-                assertEquals(declared, ItemCommandErrors.availableTypes(err), "type='$type'")
                 assertEquals(items, r.itemCount(), "type='$type': no row written")
                 assertEquals(seq, r.maxSeq(), "type='$type': no event recorded")
             }

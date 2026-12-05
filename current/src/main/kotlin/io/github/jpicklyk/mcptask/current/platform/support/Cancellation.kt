@@ -11,22 +11,6 @@ fun Throwable.rethrowIfCancellation() {
     if (this is CancellationException) throw this
 }
 
-/**
- * Runs [block]; a [CancellationException] propagates, any other [Exception] is handed to [onError].
- * Inline, so [block] and [onError] may call suspend functions.
- */
-inline fun <T> catchNonCancellation(
-    block: () -> T,
-    onError: (Exception) -> T
-): T =
-    try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        onError(e)
-    }
-
 /** Like [runCatching], but a [CancellationException] propagates instead of being captured. */
 inline fun <T> runCatchingNonCancellation(block: () -> T): kotlin.Result<T> =
     try {

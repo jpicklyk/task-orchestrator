@@ -974,11 +974,10 @@ class ItemCommandService(
 }
 
 /**
- * Builds and classifies the [DomainError]s [ItemCommandService] returns, so each adapter can map them to its 3.x
- * wire text without parsing messages. Codes: `not_found` (item or parent: compare [ErrorDetail.NotFound.id]),
+ * Builds the [DomainError]s [ItemCommandService] returns. Codes: `not_found` (item or parent: compare [ErrorDetail.NotFound.id]),
  * `version_conflict`, `cycle_detected`, `invalid_transition` (closed parent; its detail's `itemId` is the parent),
  * `invalid_request` (self-parent, has-children, a domain validation failure), `schema_violation` (a missing, cleared or
- * undeclared `type`: [ItemCommandErrors.isTypeViolation]), `internal` (a store fault).
+ * undeclared `type`), `internal` (a store fault).
  */
 object ItemCommandErrors {
     private const val FIELD_PARENT = "parentId"
@@ -1102,41 +1101,8 @@ object ItemCommandErrors {
             detail = ErrorDetail.InvalidRequest(listOf(FieldViolation("properties", "traits is a typed field; pass traits")))
         )
 
-    /** The declared traits a trait rejection lists, or null. */
-    fun availableTraits(error: DomainError): List<String>? = (error.detail as? ErrorDetail.SchemaViolation)?.availableTraits
-
-    /** True when [error] is a type rule rejection (missing, cleared or undeclared `type`). */
-    fun isTypeViolation(error: DomainError): Boolean =
-        error.code == ErrorCode.SCHEMA_VIOLATION && error.detail is ErrorDetail.SchemaViolation
-
-    /** The declared types a type rejection lists, or null when it carries none (schema-free) or [error] is another error. */
-    fun availableTypes(error: DomainError): List<String>? = (error.detail as? ErrorDetail.SchemaViolation)?.availableTypes
-
     fun hierarchyLookupFailed(
         parentId: UUID,
         message: String
     ): DomainError = DomainError(ErrorCode.INTERNAL, "$HIERARCHY_LOOKUP_PREFIX'$parentId': $message")
-
-    /** The direct-child count of a non-recursive delete refused for children, or null for any other error. */
-    fun childCount(error: DomainError): Int? = fieldOf(error, FIELD_RECURSIVE)?.received?.toIntOrNull()
-
-    fun isSelfParent(error: DomainError): Boolean = fieldOf(error, FIELD_PARENT) != null
-
-    fun isHierarchyLookupFailure(error: DomainError): Boolean =
-        error.code == ErrorCode.INTERNAL && error.message.startsWith(HIERARCHY_LOOKUP_PREFIX)
-
-    /** True when [error] is the closed-parent rejection (a create or reparent under a TERMINAL, AUTO parent). */
-    fun isClosedParent(error: DomainError): Boolean = error.code == ErrorCode.INVALID_TRANSITION
-
-    /** The id a `not_found` error names, or null. */
-    fun notFoundId(error: DomainError): String? = (error.detail as? ErrorDetail.NotFound)?.takeIf { error.code == ErrorCode.NOT_FOUND }?.id
-
-    private fun fieldOf(
-        error: DomainError,
-        field: String
-    ): FieldViolation? =
-        (error.detail as? ErrorDetail.InvalidRequest)
-            ?.takeIf { error.code == ErrorCode.INVALID_REQUEST }
-            ?.fields
-            ?.firstOrNull { it.field == field }
 }
