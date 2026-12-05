@@ -454,7 +454,7 @@ extensions:
       # NEEDS R18: "one per accepted node" is met only because a goal node completes through its acceptance note; the trigger is the completed scope, not acceptance
     orchestration:
       mode: workflow
-      # NEEDS R14: approval builds the refined (queue gate met), unblocked items and leaves the rest; post-plan has no such setting (6.5)
+      # NEEDS R14: approval builds the unblocked items whose notes are filled (queue gate met) and leaves the rest; post-plan has no such setting (6.5)
 ```
 
 `.taskorchestrator/rules/assume-or-block.md` (project rule):
@@ -467,7 +467,7 @@ Block when the choice is shared, cannot be undone, or would break a line of the 
 Runs out at:
 - R3 (6.2, 6.5): builds-nothing is read by run-wave only.
 - R24 (6.1, 6.4, 6.8): goal and finding are known by key only.
-- R14 (6.5): approval building only the refined, unblocked items is not a setting.
+- R14 (6.5): approval building only the unblocked items whose notes are filled is not a setting.
 - R8 (6.8): acceptance gate, as J1.
 - R18 (6.9): per-accepted-node retrospectives ride on the completed scope.
 

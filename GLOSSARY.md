@@ -293,14 +293,6 @@ An item whose work a build seat does, which is the default for a type with a lif
 Distinct from: a lifecycle-free item, which is off this axis because it never transitions. An item that builds nothing still moves through its phases.
 In code: `builds`, set on a schema or trait (`WorkItemSchema.builds`) and pinned on the item (`SchemaPin.builds`, column `work_items.builds`).
 
-### Refined
-
-An item whose required queue-phase notes are all filled, so the queue gate lets it start. A refined item can still be blocked. The server computes it from the item's schema, whatever the schema calls the item or its notes.
-
-Distinct from: ready, which in run-wave and `next` means unblocked and claimable.
-Don't call it: ready.
-In code: none yet (proposed `refined`, which `next` filters on).
-
 ### Goal note
 
 The note a node is judged against when it is accepted: its schema entry carries `purpose: goal`, and `shape` fills it when it shapes the node. It holds the goal, its bounds and non-goals, and what done looks like.

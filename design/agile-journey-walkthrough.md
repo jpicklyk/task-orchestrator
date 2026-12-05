@@ -11,7 +11,7 @@ Each step is drawn in three lanes, and each lane speaks one vocabulary:
 | Lane | Speaks | Why |
 |---|---|---|
 | User | agile: epic, story, task, charter | the words the user works in |
-| Agent and seats | Task Orchestrator: item, child item, goal note, question item, refined | what the tool knows |
+| Agent and seats | Task Orchestrator: item, child item, goal note, question item | what the tool knows |
 | Your process | the template's schema | the only place where `story` is declared as a type with a `purpose: goal` note |
 
 In the process lane a skill is set apart from config: a skill (a note's `skill:`, a seat's `skills:`, a trait, the orchestrator binding, a `postRun` skill) is method the project supplies; config (types, decision classes, run profile) is data the project declares.
@@ -26,7 +26,7 @@ In the process lane a skill is set apart from config: a skill (a note's `skill:`
 - **Entry.** Plan mode is for one known change; an epic is where scope is not known yet, so the entry is `shape`.
 - **The charter holds** the goal, the bounds and non-goals, what done looks like, and one dated line per ruling or assumption. It is the epic's specification: the note body, or a short summary linking a page in `design/`.
 - **Sorting open choices.** A goal change, an irreversible choice or a shared interface is settled now. The rest stays open as a stated assumption or a `builds: false` question item that holds back only what it gates ([0007](decisions/0007-certainty-is-judgement.md)).
-- **Approve, not accept.** The user approves the charter here; acceptance comes at the end, judged against it. The approved epic is refined, not accepted.
+- **Approve, not accept.** The user approves the charter here; acceptance comes at the end, judged against it. The approved epic has its notes filled, not accepted.
 - **Wording.** `shape` speaks the template's words to the user ("write the charter"), never "set the goal", so a host's own goal command or skill is never triggered by Task Orchestrator's text.
 
 ## 2. Break the epic into stories
@@ -37,15 +37,15 @@ In the process lane a skill is set apart from config: a skill (a note's `skill:`
 | Decide: settles the calls shared by two or more stories | a shared call still open becomes a question item tagged shared | |
 
 - **Order comes in two kinds.** A real dependency is a `blocks` edge; a preferred order is `rank`, which never holds anything back ([0013](decisions/0013-sibling-rank.md)). Stories with no edge between them run in parallel.
-- **Materializing** writes the approved breakdown under the epic; the epic stays the parent. What approval sets going is the project's config (S22), and only refined, unblocked items start.
-- **A story is refined only once its `work-breakdown` is filled.** Cutting a story into tasks is the same loop one level down, now or later, but before it builds: the orchestrator plans it with the user, the breakdown records each task's opt-in traits with the reason for each, and each task's acceptance criteria go in its own `acceptance-criteria` note ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)).
+- **Materializing** writes the approved breakdown under the epic; the epic stays the parent. What approval sets going is the project's config (S22), and only unblocked items with their notes filled start.
+- **A story has its notes filled only once its `work-breakdown` is filled.** Cutting a story into tasks is the same loop one level down, now or later, but before it builds: the orchestrator plans it with the user, the breakdown records each task's opt-in traits with the reason for each, and each task's acceptance criteria go in its own `acceptance-criteria` note ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)).
 - **The conditional grant** is offered here, with the stories, in the user's own words ([0008](decisions/0008-acceptance-is-a-server-gate.md)).
 
 ## 3. Build a story
 
 | User | Agent | Process |
 |---|---|---|
-| Intend: approves the story's tasks. Look: `board`. Decide: answers on a card, or the director answers within the class | `next` picks refined, unblocked items by rank; a run opens; each task's implementer builds it, tests it and self-reviews it against its acceptance criteria; a seat that meets a call it may not make raises a decision; the orchestrator resumes the item with the ruling | the `task` type, its implementer seat and its `acceptance-criteria`; `verify`; decision classes |
+| Intend: approves the story's tasks. Look: `board`. Decide: answers on a card, or the director answers within the class | `next` picks unblocked items by rank, and the plan skips any whose notes are not filled; a run opens; each task's implementer builds it, tests it and self-reviews it against its acceptance criteria; a seat that meets a call it may not make raises a decision; the orchestrator resumes the item with the ruling | the `task` type, its implementer seat and its `acceptance-criteria`; `verify`; decision classes |
 | Decide: fix the code, or revise the ruling? | the story's reviewer seat checks the merged result against the story's goal note, every task's acceptance criteria and the rulings, and records findings; a finding the orchestrator should not dispose alone is raised as a decision | the story's reviewer seat and its skills; the required review notes, the project's definition of done |
 
 - **Opt-in process per task.** A task gets a planner, its own reviewer or a blind test author only through a trait chosen at breakdown ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md); test ownership in [0023](decisions/0023-test-ownership-follows-the-trait.md)).

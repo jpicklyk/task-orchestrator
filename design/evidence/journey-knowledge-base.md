@@ -77,7 +77,7 @@ Hooks key on the MCP server key containing `task-orchestrator`, never on the pro
 
 ### Glossary
 
-- **KL29 The glossary has no words for this journey and frames the tool as building.** The opening line is "Work items move through gated phases" (`GLOSSARY.md:3`). Building item makes building "the default" and its opposite is "a question to be ruled, or a container" (`:171-176`); a knowledge entry is neither, it is off the build axis. Refined is defined by queue notes (`:178-184`), Acceptance ends in "shipped or sent back" (`:186-191`), Board is "work across runs" (`:70-76`). Lifecycle-free items appear only under Building item's "Distinct from" (`:175`), and there is no entry for a link (`[[...]]` reference) as distinct from a dependency edge. Candidate entries for the defining-project-terms test (not coined here): *Lifecycle-free item* (in code `lifecycle: none`) and *Link* (a parsed reference, distinct from a `relates_to` edge).
+- **KL29 The glossary has no words for this journey and frames the tool as building.** The opening line is "Work items move through gated phases" (`GLOSSARY.md:3`). Building item makes building "the default" and its opposite is "a question to be ruled, or a container" (`:171-176`); a knowledge entry is neither, it is off the build axis. Notes filled is defined by queue notes (`:178-184`), Acceptance ends in "shipped or sent back" (`:186-191`), Board is "work across runs" (`:70-76`). Lifecycle-free items appear only under Building item's "Distinct from" (`:175`), and there is no entry for a link (`[[...]]` reference) as distinct from a dependency edge. Candidate entries for the defining-project-terms test (not coined here): *Lifecycle-free item* (in code `lifecycle: none`) and *Link* (a parsed reference, distinct from a `relates_to` edge).
 
 ### Is `lifecycle: none` the right base?
 
@@ -222,5 +222,5 @@ What setup does around the file (not config): register only the knowledge entry 
 10. The knowledge journey runs end to end on the knowledge profile alone, with config delivered over REST; no stage needs the orchestration endpoint.
 11. Nothing deletes an entry or a page without the user's explicit yes; prune prefers archive or a tag.
 12. No new phase, gate, seat, decision class or detector is added to serve this journey (no enforcement machinery without data).
-13. Knowledge terms in the glossary stay method-neutral and borrow no build words (build, ship, refined, backlog).
+13. Knowledge terms in the glossary stay method-neutral and borrow no build words (build, ship, backlog).
 14. The knowledge profile keeps serving no `advance` and no runs; the fix for KL20 is a read of declared types, not the `config` tool.
