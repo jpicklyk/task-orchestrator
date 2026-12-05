@@ -75,7 +75,9 @@ stage, so verify finds no declared files and reports every write as unowned. Pas
 `run-wave/state-v1` file; any other contract exits 2) on `verify`, `review-prompt` and `review-args`:
 for an item whose plan has no planner stage, the helper reads the planner output of the one done stage in
 that file that declares `mainFiles`, and uses it as a live planner output. No flag, an item absent from
-the file, or no single match leaves the output unchanged (the item still fails closed).
+the file, or no single match leaves the output unchanged (the item still fails closed). Without the flag
+`step` looks in the other run folders beside this one (each `result.json` and `state.json`) and takes
+the planner output only when every earlier answer for the item is the same.
 
 On an item with planner output, verify also checks the planner's sweep and the test author's scenario
 coverage. Two findings fail the item: `planner sweep <kind> "<grep>" disposed <d> of <h>` (a `sweep`
