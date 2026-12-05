@@ -2438,7 +2438,6 @@ test('a81f3b63 S3 (AC2): the observation-fix decide carries inputs.diff, the git
   const suffix = line.slice(line.indexOf(' -- ')).trimEnd()
   assert.ok(suffix.includes('(literal)src/aaaaaaaa.js'), suffix)
   assert.ok(diff.endsWith(suffix), diff + ' vs ' + suffix)
-  assert.ok(!diff.includes('bbbbbbbb'), diff)
   assert.equal(short, 'aaaaaaaa')
   assert.equal(cycle, 1)
   assert.deepEqual(findings, ['O1'])
@@ -2453,6 +2452,82 @@ test('a81f3b63 S3 probe: a whole-tree owned entry (mainFiles ".") gives a diff w
   const { diff, base } = obsFixAsk(ex).inputs
   assert.equal(norm(diff), norm(`git -C ${ex.repo} diff ${base}..HEAD`))
   assert.ok(!diff.includes(' -- '), diff)
+})
+
+// Fix cycle A1 (O4): the sibling-commit probe of the plan. The two items share one worktree. The fix seat
+// of aaaaaaaa commits its own file, and a sibling commit of bbbbbbbb lands in the same range. The test runs
+// the decide's diff (the pathspec taken from inputs.diff, tokenised here, no shell) with --name-only.
+class SiblingExecutor extends Executor {
+  perform(a) {
+    if (a.kind === 'dispatch' && /^(implementer|test-author|planner)-a\d+:aaaaaaaa/.test(String((a.agent || {}).description))) {
+      mkdirSync(join(this.repo, 'src'), { recursive: true })
+      writeFileSync(join(this.repo, 'src', 'aaaaaaaa.js'), 'export const a = 1\n')
+      gitIn(this.repo, ['add', 'src/aaaaaaaa.js'])
+      gitIn(this.repo, ['commit', '-q', '-m', 'fix seat commit of aaaaaaaa'])
+      writeFileSync(join(this.repo, 'src', 'bbbbbbbb.js'), 'export const b = 1\n')
+      gitIn(this.repo, ['add', 'src/bbbbbbbb.js'])
+      gitIn(this.repo, ['commit', '-q', '-m', 'sibling commit of bbbbbbbb'])
+    }
+    return super.perform(a)
+  }
+}
+
+// A pathspec tail as quoted by the host shell: tokens split on blanks, one layer of single or double quotes removed.
+function pathspecTokens(tail) {
+  const out = []
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g
+  let m
+  while ((m = re.exec(tail))) out.push(m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3])
+  return out
+}
+
+const gitOut = (dir, args) => {
+  const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
+  assert.equal(r.status, 0, 'git ' + args.join(' ') + ': ' + r.stderr)
+  return r.stdout.split(/\r?\n/).filter(Boolean)
+}
+
+test('a81f3b63 S3 probe (AC2): with a sibling commit in the shared worktree, the decide diff lists the item own file and not the sibling file', () => {
+  const ex = new SiblingExecutor(obsOpts({ reviewOutcomes: [OBS('implementer')], observationFixes: [{ beyondFinding: false }] }))
+  const rr = ex.run()
+  assert.equal(rr.code, 0, rr.stderr + rr.stdout)
+  const { diff, base } = obsFixAsk(ex).inputs
+  assert.equal(typeof diff, 'string', 'the decide carries a diff')
+  // fixture invariant: the sibling commit is in the range the diff covers, so an unrestricted diff names it
+  assert.deepEqual(gitOut(ex.repo, ['diff', '--name-only', base + '..HEAD']).sort(), ['src/aaaaaaaa.js', 'src/bbbbbbbb.js'])
+  const at = diff.indexOf(' -- ')
+  assert.ok(at >= 0, 'the diff carries a pathspec: ' + diff)
+  const tokens = pathspecTokens(diff.slice(at + 4))
+  assert.ok(tokens.length >= 1, 'a pathspec follows the dashes: ' + diff)
+  assert.deepEqual(gitOut(ex.repo, ['diff', '--name-only', base + '..HEAD', '--', ...tokens]), ['src/aaaaaaaa.js'])
+})
+
+test('a81f3b63 S3b (AC2, unrooted entries): the decide diff names every unrooted owned entry the reviewer prompt names', () => {
+  const UNROOTED = ['/elsewhere/x.js', '/other/y.md']
+  // an unrooted entry claims the whole tree (it overlaps the sibling item), so the run keeps item aaaaaaaa only
+  const ex = runToDone(obsOpts({ mainFiles: { aaaaaaaa: [...UNROOTED, 'src/aaaaaaaa.js'] }, mutatePlan: (b) => { b.args.items = b.args.items.filter((i) => i.short === 'aaaaaaaa') }, reviewOutcomes: [OBS('implementer')], observationFixes: [{ beyondFinding: false }] }))
+  const reviewer = dispatches(ex, 'reviewer:aaaaaaaa')[0]
+  assert.ok(reviewer, 'a reviewer:aaaaaaaa dispatch; ' + stoppedText(ex))
+  const lines = reviewer.agent.prompt.split(String.fromCharCode(10))
+  const named = lines.find((l) => l.includes('UNROOTED (not in pathspec): '))
+  assert.ok(named, 'the reviewer prompt names the unrooted entries:\n' + reviewer.agent.prompt)
+  // fixture invariant: the reviewer prompt treats both entries as unrooted and the rooted entry as the pathspec
+  for (const entry of UNROOTED) assert.ok(named.includes(entry), entry + ' in ' + named)
+  const specLine = lines.find((l) => l.includes(' diff ') && l.includes('src/aaaaaaaa.js'))
+  assert.ok(specLine && specLine.includes('(literal)src/aaaaaaaa.js'), String(specLine))
+  assert.ok(!specLine.includes('/elsewhere/x.js') && !specLine.includes('/other/y.md'), 'unrooted entries are not in the reviewer pathspec: ' + specLine)
+  const { diff } = obsFixAsk(ex).inputs
+  assert.equal(typeof diff, 'string')
+  // the pathspec of the decide diff is the reviewer's, and the unrooted names come after it (observation-fix.md:
+  // a trailing comment names the entries the restriction cannot carry), never inside it
+  const spec = specLine.slice(specLine.indexOf(' -- ')).trimEnd()
+  const specAt = diff.indexOf(spec)
+  assert.ok(specAt >= 0, 'the reviewer pathspec ' + spec + ' is in the decide diff: ' + diff)
+  for (const entry of UNROOTED) {
+    const at = diff.indexOf(entry)
+    assert.ok(at >= 0, entry + ' missing from the decide diff: ' + diff)
+    assert.ok(at >= specAt + spec.length, entry + ' sits inside the pathspec: ' + diff)
+  }
 })
 
 // ---- S6 (AC4, regression pin, D1): an observation fix by a test-author seat on an item with a declarations stage ----

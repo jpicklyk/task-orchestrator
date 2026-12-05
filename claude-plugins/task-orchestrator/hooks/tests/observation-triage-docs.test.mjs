@@ -89,3 +89,38 @@ test('a81f3b63 S8 (AC6): the Observation triage paragraph puts the Why: sentence
   assert.ok(para.indexOf('Why:') >= 0);
   assert.ok(para.indexOf('Why:') < para.indexOf('`class` is for blocking findings only'));
 });
+
+// Fix cycle A1 of a81f3b63 (AC6, reviewer finding B1). Oracle: AC6 says the paragraph is hard-wrapped,
+// and the lines just before it in the file are wrapped at 99 columns or fewer. The fixSeat sentence is
+// the longest one, so its pinned needle (above) cannot show the wrap: every line is bounded here.
+test('a81f3b63 S8b (AC6): every line of the Observation triage paragraph, through the end of the fixSeat sentence, is at most 99 columns', () => {
+  const lines = readFileSync(join(REFS, 'methods', 'review-outcome.md'), 'utf8').split(/\r?\n/);
+  const start = lines.findIndex((l) => l.startsWith('**Observation triage.**'));
+  assert.ok(start >= 0, 'the paragraph starts at a line that opens with **Observation triage.**');
+  const fix = lines.findIndex((l, i) => i > start && l.includes('`fixSeat` also names'));
+  assert.ok(fix > start, 'the fixSeat sentence is in the paragraph');
+  let end = fix;
+  while (end < lines.length && !lines[end].trimEnd().endsWith('.')) end += 1;
+  assert.ok(end < lines.length, 'the fixSeat sentence ends at a line that ends with a full stop');
+  const wide = [];
+  for (let i = start; i <= end; i += 1) if (lines[i].length > 99) wide.push((i + 1) + ':' + lines[i].length);
+  assert.deepEqual(wide, [], 'lines over 99 columns (line:length)');
+});
+
+// Fix cycle A1 of a81f3b63 (O6). The plan's S4 oracle forbids a pathspec-less diff command. A bare
+// "diff <base>..HEAD`" needle matches the new inputs line, where the command is named and then
+// restricted, so the oracle is stated per occurrence: each mention of the command says it is restricted.
+test('a81f3b63 S4b (AC2): every mention of the diff <base>..HEAD command in observation-fix.md says it is restricted to the owned files', () => {
+  const text = readFileSync(join(REFS, 'methods', 'observation-fix.md'), 'utf8');
+  const needle = 'diff <base>..HEAD';
+  const bare = [];
+  let at = text.indexOf(needle);
+  let count = 0;
+  while (at !== -1) {
+    count += 1;
+    if (!text.slice(at, at + 80).includes('restricted to the item')) bare.push(text.slice(Math.max(0, at - 20), at + 60));
+    at = text.indexOf(needle, at + 1);
+  }
+  assert.ok(count >= 1, 'the document still names the command');
+  assert.deepEqual(bare, [], 'a mention of the command without its restriction');
+});
