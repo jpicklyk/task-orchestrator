@@ -590,7 +590,7 @@ class DistributionManifestConsistencyTest {
 
     // ---- P6 S5/S6/S7: the Environment Variable Reference table --------------------------------------
 
-    private val envTableHeader = "| Variable | Default | Documented in |"
+    private val envTableHeader = "| Variable | Documented in |"
     private val envTableNamePattern = Regex("^`([A-Z][A-Z0-9_]*)`$")
 
     /** First-cell text of every data row of the section's single table (blank line ends the table). */
@@ -621,7 +621,7 @@ class DistributionManifestConsistencyTest {
             val trimmed = row.trim()
             if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) fail("table row is not pipe-delimited: '$row'")
             val cells = trimmed.removePrefix("|").removeSuffix("|").split("|")
-            if (cells.size != 3) fail("table row must have exactly 3 cells (Variable | Default | Documented in): '$row'")
+            if (cells.size != 2) fail("table row must have exactly 2 cells (Variable | Documented in): '$row'")
             cells.first().trim()
         }
     }
@@ -768,40 +768,40 @@ class DistributionManifestConsistencyTest {
                 "Intro text.",
                 "",
                 envTableHeader,
-                "|---|---|---|",
-                "| `FOO` | `1` | here |",
-                "| `BAR` | *(none)* | there |",
+                "|---|---|",
+                "| `FOO` | here |",
+                "| `BAR` | there |",
                 "",
-                "| `NOT_IN_THE_TABLE` | `x` | after the blank line |",
+                "| `NOT_IN_THE_TABLE` | after the blank line |",
                 "## Next Section",
-                "| `ALSO_NOT` | `x` | y |",
+                "| `ALSO_NOT` | y |",
             )
         assertEquals(listOf("`FOO`", "`BAR`"), envReferenceFirstCells(good), "rows end at the first blank line")
 
-        val noHeading = doc("## Something Else", envTableHeader, "|---|---|---|", "| `FOO` | 1 | x |")
+        val noHeading = doc("## Something Else", envTableHeader, "|---|---|", "| `FOO` | x |")
         val twoTables =
             doc(
                 "## Environment Variable Reference",
                 envTableHeader,
-                "|---|---|---|",
-                "| `FOO` | 1 | x |",
+                "|---|---|",
+                "| `FOO` | x |",
                 "",
                 envTableHeader,
-                "|---|---|---|",
-                "| `BAR` | 1 | x |",
+                "|---|---|",
+                "| `BAR` | x |",
             )
         val wrongHeader =
-            doc("## Environment Variable Reference", "| Name | Default | Documented in |", "|---|---|---|", "| `FOO` | 1 | x |")
-        val noRows = doc("## Environment Variable Reference", envTableHeader, "|---|---|---|", "")
-        val badArity = doc("## Environment Variable Reference", envTableHeader, "|---|---|---|", "| `FOO` | 1 |")
-        val notPiped = doc("## Environment Variable Reference", envTableHeader, "|---|---|---|", "FOO 1 x")
+            doc("## Environment Variable Reference", "| Name | Documented in |", "|---|---|", "| `FOO` | x |")
+        val noRows = doc("## Environment Variable Reference", envTableHeader, "|---|---|", "")
+        val badArity = doc("## Environment Variable Reference", envTableHeader, "|---|---|", "| `FOO` | 1 | 2 |")
+        val notPiped = doc("## Environment Variable Reference", envTableHeader, "|---|---|", "FOO x")
         val duplicateHeading =
             doc(
                 "## Environment Variable Reference",
                 "## Environment Variable Reference",
                 envTableHeader,
-                "|---|---|---|",
-                "| `FOO` | 1 | x |"
+                "|---|---|",
+                "| `FOO` | x |"
             )
 
         mapOf(

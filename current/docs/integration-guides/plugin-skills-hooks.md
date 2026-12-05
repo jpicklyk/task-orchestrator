@@ -1,7 +1,7 @@
 # Plugin: Skills and Hooks
 
 The Claude Code plugin drives the server for you through hooks and `/task-orchestrator:*` commands. The plugin's
-[`hooks/README.md`](../../../claude-plugins/task-orchestrator/hooks/README.md) describes the hooks, and each skill's
+[`hooks/README.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/hooks/README.md) describes the hooks, and each skill's
 `SKILL.md` describes the skill.
 
 ## Installation
@@ -44,7 +44,7 @@ entry. The profiles are listed in the [API reference](../api-reference.md#tool-p
 ### Steering
 
 The plugin reads its settings from `extensions.claude-code` in `.taskorchestrator/config.yaml`; the keys and defaults
-are in [config-format.md](../../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#plugin-settings-extensionsclaude-code).
+are in [config-format.md](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#plugin-settings-extensionsclaude-code).
 The one most people change is `steering`:
 
 | Value | Behaviour |
@@ -79,4 +79,4 @@ The one most people change is `steering`:
 
 A director never runs a wave itself: it hands the run to an orchestrator, by default a background
 `task-orchestrator:orchestrator` agent. Where that orchestrator can live is described in
-[`skills/director/references/coordinator-tiers.md`](../../../claude-plugins/task-orchestrator/skills/director/references/coordinator-tiers.md).
+[`skills/director/references/coordinator-tiers.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/director/references/coordinator-tiers.md).

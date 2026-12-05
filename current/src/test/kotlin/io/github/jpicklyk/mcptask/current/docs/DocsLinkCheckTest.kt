@@ -15,7 +15,7 @@ import kotlin.test.fail
  * `.github/workflows/sync-wiki.yml`, which tests only its own link transform, so a dangling link
  * or a renamed heading otherwise ships unseen.
  *
- * Links inside fenced code blocks and external (`scheme:`) links are not checked.
+ * A relative link may not leave `current/docs`: the wiki mirror has no files above it. Links inside fenced code blocks and external (`scheme:`) links are not checked.
  */
 @Tag("repo-read")
 class DocsLinkCheckTest {
@@ -90,6 +90,10 @@ class DocsLinkCheckTest {
                     val pathPart = target.substringBefore('#')
                     val anchor = target.substringAfter('#', "")
                     val resolved = if (pathPart.isEmpty()) file else file.parent.resolve(pathPart).normalize()
+                    if (!resolved.startsWith(docs)) {
+                        broken += "$rel:$lineNo -> $target (leaves current/docs; the wiki cannot resolve it, use an absolute URL)"
+                        continue
+                    }
                     if (!Files.exists(resolved)) {
                         broken += "$rel:$lineNo -> $target (no such file)"
                         continue

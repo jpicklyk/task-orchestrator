@@ -165,7 +165,7 @@ scope (the new id cannot be a listed root) and under a tag scope, and so is movi
 is a root is a no-op. Under a tag scope the tags a write produces are checked too: a `create` needs a listed tag in `tags`,
 and an `update` that sends `tags` may add or remove only listed tags and must keep one (`forbidden`, scope `tag`). Under a restricted scope an id that
 resolves to nothing the caller may see is `forbidden` (scope is no existence oracle), and an ambiguous prefix lists only
-the candidates the scope admits (the shared `items_read` "Ids" rule, Q32).
+the candidates the scope admits (the shared `items_read` "Ids" rule).
 
 **Actor and events.** The caller's principal (`api:<id>` for a credential, `local` for the local principal) is recorded as the
 principal of the `item.created`, `item.updated`, `item.reparented`, `item.deleted` and `item.pinned` events the call
@@ -454,7 +454,7 @@ needs the `READ` capability and honors the root and tag scope of the caller.
 **Ids.** Every id field takes a full UUID or 8 to 32 hex characters of one. A prefix that matches more than
 one item is `ambiguous_id`; no match is `not_found`. Under a restricted scope an id that matches nothing
 the caller may see is `forbidden`, never `not_found`, so scope is no existence oracle, and an ambiguous
-prefix lists only the candidates the scope admits. Since Q32 every tool resolves ids by this one rule (`deps_*`,
+prefix lists only the candidates the scope admits. Every tool resolves ids by this one rule (`deps_*`,
 `items_write`, `advance`, `notes_*`, `docs_*`), so no tool is an existence oracle under a restricted scope. A target id (`get`, `schema`, `related`, the overview
 `itemId` and `anchorId`, `rootId`) outside the scope is `forbidden`. A filter id (`list` `parentId` / `ancestorId`,
 `search` `itemId` / `ancestorId`) is not scope-checked: an out-of-scope subtree simply selects nothing.
@@ -505,9 +505,9 @@ its pinned config versions and base schema, so `configFingerprint` is the pinned
 `{type, configFingerprint, configSource, schemaVersion?, stale?, notes: [{key, role, required, description,
 guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
 `schemaVersion` and `stale` are the item's pin view as in the full item view (item path only). `owningSeat` is the
-entry's [owning seat](../../GLOSSARY.md#owning-seat), a string or JSON `null` (unowned), on every entry. Seats,
+entry's [owning seat](https://github.com/jpicklyk/task-orchestrator/blob/main/GLOSSARY.md#owning-seat), a string or JSON `null` (unowned), on every entry. Seats,
 dispatch and the type-path vs item-path difference are described in
-[`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension).
+[`config-format.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension).
 A seat carries its own `agent`, `model` and `effort` when it declares them. A schema that declares no seats (and has a
 lifecycle) serves `defaultSeats` instead of `seats`: the server's default seats (`planner` in queue, `implementer` entering
 work, and `reviewer` in review when the schema has a review-role note) in the seat shape, each with `declared: false`, and
@@ -636,7 +636,7 @@ omitted from `blockers` while its item stays listed.
   the item, omitted when none). A terminal item allows `reopen`.
 - `gateStatus.missingBySeat` (seat-aware schema, non-terminal item), `seats` and `dispatchBySeat` (current phase
   only, flat `{<seat>: {agent?, model?, effort?}}`) follow the seat rules of
-  [`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension);
+  [`config-format.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension);
   `dispatch` is the `{agent?, model?, effort?}` profile of the current role of the item. All are omitted for a
   seat-less or terminal item, never `[]`/`{}`. A seat serves `rules` and `skills` only when it declares them.
 - `callerSeat` is the name of the seat the call's seat token holds, present only when the token's item is this item
@@ -644,7 +644,7 @@ omitted from `blockers` while its item stays listed.
 - `gateStatus.violations` (`[{key, seat?, constraint, conflictingSeat?, waived?}]`, actor-free) reports the
   independence-attestation findings of the current phase: present (possibly `[]`) when independence `mode` is not
   `off` and the schema declares `independent_of`, omitted otherwise
-  ([`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#independence-a2)).
+  ([`config-format.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#independence-a2)).
 - `claimDetail` (`claimedBy`, `claimedAt`, `claimExpiresAt`, `originalClaimedAt`, `isExpired`) is present only for a
   claimed item and is the only place a claim identity is disclosed; `isExpired` is true when the claim is not active
   (an expiry at or before now, or a claim without usable timestamps). Timestamps are UTC ISO-8601.
@@ -998,7 +998,7 @@ with `ok`, and `207 partial_failure` over REST when some elements failed). Both 
   `maxLength` check in characters: under `note_limits.mode: warn` (default) the note is stored and the
   result carries `warning: {key, max, actual}`, under `reject` the element fails with `note_too_long`.
   `note_limits` is layered per root (see
-  [`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md)).
+  [`config-format.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md)).
   A per-root config that cannot be read answers `unavailable` (`retryAfterMs`). A config head that exists but cannot be loaded answers `config_invalid` (permanent).
 - **Attribution.** The note records the call's principal (`api:<id>` for a credential, `local` for the local
   principal) with its verification, on every transport; a body `actor` is `unknown_parameter`. A write under a
@@ -1058,8 +1058,8 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 `blocks` edges around it. Also served over REST `POST /api/v1/ops/deps_read`.
 
 **Selects.** `list`, `graph`. Both need the `READ` capability and honor the caller's root and tag
-scope: a subject `item` outside the scope is `forbidden`. Ids resolve by the shared scope-aware rule (Q32,
-the `items_read` "Ids" rule): under a restricted scope an unknown full UUID, a prefix that matches nothing and a
+scope: a subject `item` outside the scope is `forbidden`. Ids resolve by the shared scope-aware rule (the
+`items_read` "Ids" rule): under a restricted scope an unknown full UUID, a prefix that matches nothing and a
 prefix that matches only out-of-scope items are all the same `forbidden`, never `not_found`, and an ambiguous
 prefix lists only the candidates the scope admits.
 
