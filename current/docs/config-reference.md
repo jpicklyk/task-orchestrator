@@ -69,6 +69,28 @@ A trait's dispatch overrides it for the items that carry the trait. The server s
 `config` `validate` warns about a seat whose dispatch resolves without a `model` or `effort`, which the run planner
 refuses.
 
+### Note entry `purpose`
+
+`purpose` names the job a note does for the tool's code, so a plugin finds the note by its job and never by its key
+([0015](../../design/decisions/0015-note-purpose.md)). The server parses, validates and serves it and never acts on it.
+The values:
+
+- `closure-record`: the note that records what the work leaves for the retrospective.
+- `dispatch-provenance`: the note that records which model, isolation and rationale a dispatch used.
+- `findings-register`: the review's register of findings.
+- `finding-dispositions`: the orchestrator's one line per finding.
+- `fix-cycle-rulings`: the rulings that steer a fix cycle.
+- `test-plan`: the plan whose scenario ids a count is checked against.
+- `carry-in-dispositions`: the record of carried-in items; once per owning seat.
+- `run-pointer`: the note that points an item at its run.
+- `goal`, `finding`, `ruling`: the note an entry skill reads as the goal, a finding or a ruling.
+
+An unknown or non-string value is an error when a config is pushed or imported and a warning when it is migrated; the
+entry is kept without a purpose. When traits merge, a key's purpose comes from its first declaration. Two notes with the
+same purpose and the same owning seat in one resolved schema draw a `config` `validate` warning and a WARN each time the
+schema resolves, and both are kept. `items_read` `schema` and `config` `effective` serve `purpose` on a note that
+declares one, and the `notePurpose` feature advertises it.
+
 ### Default seats
 
 A schema with no seats, and a schema-free item, get the server's default seats: `planner` (queue), `implementer`

@@ -100,7 +100,9 @@ class ConfigValidator(
                 .forEach(::add)
             semantic(document, root, scope, serverLayer).forEach(::add)
             semanticWarnings =
-                traitOrderWarnings(document, root, scope, serverLayer) + unownedRequiredNoteWarnings(document, scope, serverLayer)
+                traitOrderWarnings(document, root, scope, serverLayer) +
+                unownedRequiredNoteWarnings(document, scope, serverLayer) +
+                purposeDuplicateWarnings(document, scope, serverLayer)
         }
 
         val order = compareBy<ConfigViolation>({ it.path }, { it.reason })
@@ -610,6 +612,28 @@ class ConfigValidator(
             }
         }
         return out
+    }
+
+    /**
+     * A warning for every group of merged notes (a schema's own and its default traits', through [TraitResolver]) that
+     * share a purpose and an owning seat, found by `WorkItemSchema.purposeDuplicates`. Reported at
+     * `/work_item_schemas/<name>`; never an error. Item traits are unknown here, so the resolver's own WARN covers them.
+     */
+    private fun purposeDuplicateWarnings(
+        document: ConfigDocument,
+        scope: ConfigScope,
+        serverLayer: ConfigLayer?,
+    ): List<ConfigViolation> {
+        val resolver = TraitResolver(traitLayers(document, scope, serverLayer))
+        return document.workItemSchemas.flatMap { (name, schema) ->
+            resolver.mergeSchema(schema, emptyList(), name).purposeDuplicates().map { duplicate ->
+                ConfigViolation(
+                    pointer("work_item_schemas", name),
+                    "Schema '$name': notes ${duplicate.keys.joinToString(", ") { "'$it'" }} share the purpose " +
+                        "'${duplicate.purpose.wire}' and the owning seat '${duplicate.owningSeat ?: "unowned"}'"
+                )
+            }
+        }
     }
 
     /** `notes (added: ..; removed: ..; changed: ..)` between a per-root and a server note list, or null when equal. */

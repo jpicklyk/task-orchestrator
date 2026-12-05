@@ -79,6 +79,13 @@ Distinct from: seat. A seat is a position a dispatched agent fills; the binding 
 Don't call it: orchestrator seat.
 In code: `OrchestratorBinding`, `ConfigDocument.orchestrator`, `ConfigDocument.traitOrchestrator`.
 
+### Note purpose
+
+The job a note does for the tool's code, declared as `purpose` on a note entry from a closed list ([0015](design/decisions/0015-note-purpose.md)), so code finds a note by its job and never by its key. The server parses, validates and serves it and never acts on it.
+
+Distinct from: role, a note's phase; note key, the name a project gives the note; purpose grammar, the format of a note with a purpose.
+In code: `NotePurpose`, `NoteSchemaEntry.purpose`.
+
 ### Purpose grammar
 
 The format of a note whose `purpose` Task Orchestrator's code reads, such as the finding ids and verdict line of a findings register. It reaches whichever seat or orchestrator owns a note of that purpose as a served rule, and no project, default or note guidance replaces it; a type with no note of that purpose has none.

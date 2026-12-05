@@ -45,6 +45,17 @@ data class WorkItemSchema(
     /** The seat owning the note keyed [key] in this schema (see [OwningSeat]), or null (unowned, or no such note). */
     fun owningSeatOf(key: String): String? = OwningSeat.of(notes.firstOrNull { it.key == key }, seats)
 
+    /**
+     * Groups of two or more notes that declare the same purpose and have the same owning seat, in schema order. A null
+     * owner is a value: two unowned notes with one purpose are a duplicate. The one home of the duplicate-purpose rule.
+     */
+    fun purposeDuplicates(): List<PurposeDuplicate> =
+        notes
+            .filter { it.purpose != null }
+            .groupBy { it.purpose to OwningSeat.of(it, seats) }
+            .filterValues { it.size > 1 }
+            .map { (group, entries) -> PurposeDuplicate(group.first!!, group.second, entries.map { it.key }) }
+
     /** Keys of the notes owned by [seat] in this schema (see [OwningSeat.keysOf]). */
     fun noteKeysOwnedBy(seat: String): Set<String> = OwningSeat.keysOf(seat, notes, seats)
 
