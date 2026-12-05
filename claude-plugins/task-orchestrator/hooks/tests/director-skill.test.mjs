@@ -462,3 +462,28 @@ test('72c42285 O5: the answer example links an item id that is not the decision 
   assert.ok(itemId, 'link ref is item:<id>#<key>: ' + ref);
   assert.notEqual(itemId, ans.value.args.decisionId.slice(0, 8), 'item id differs from the decision id');
 });
+
+test('a8c712d5: the director Dashboard scopes its reads to the active project and names the source', () => {
+  const blocks = parseToCallBlocks(SKILL).filter((b) => b.value);
+  const pick = (tool, select, extra = () => true) => blocks.filter((b) => b.value.tool === tool && b.value.select === select && extra(b.value));
+  const lists = pick('runs_read', 'list');
+  assert.ok(lists.length >= 2, 'runs_read list blocks: ' + lists.length);
+  for (const b of lists) assert.equal(b.value.args.rootId, '<rootId>', 'runs_read list at line ' + b.line + ' carries rootId');
+  const dec = pick('decisions_read', 'list', (v) => !v.args.runId && !v.args.decisionIds);
+  assert.ok(dec.length >= 1, 'decisions_read list (board)');
+  for (const b of dec) assert.equal(b.value.args.rootId, '<rootId>', 'decisions_read list at line ' + b.line);
+  const blocked = pick('items_read', 'blocked');
+  assert.ok(blocked.length >= 1 && blocked.every((b) => b.value.args.ancestorId === '<rootId>'), 'items_read blocked ancestorId');
+  const overview = pick('items_read', 'overview');
+  assert.ok(overview.length >= 1 && overview.every((b) => b.value.args.anchorId === '<rootId>'), 'items_read overview anchorId');
+  assert.ok(!SKILL.includes('0a1b2c3d'), 'no literal sample root id');
+  for (const b of [...lists, ...dec, ...blocked, ...overview]) assert.deepEqual(checkToCall(b.value, CATALOG), [], 'catalog check at line ' + b.line);
+  has(SKILL, 'Active project:');
+  has(SKILL, 'whole database');
+});
+
+test('a8c712d5: work-summary uses the Active project line before running unscoped', () => {
+  const ws = SK('work-summary');
+  has(ws, 'Active project:');
+  assert.ok(!ws.includes('with no session rootId run unscoped'), 'work-summary: unscoped fallback not conditioned on the line');
+});

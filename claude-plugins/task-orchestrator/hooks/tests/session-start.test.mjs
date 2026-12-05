@@ -509,6 +509,8 @@ test('project state -> Project Scope with rootId, name, ancestorId and Config pa
     assert.ok(ctx.includes('## Project Scope'));
     assert.ok(ctx.includes('proj-root-1') && ctx.includes('Proj One'));
     assert.ok(ctx.includes('ancestorId'));
+    assert.ok(ctx.includes('rootId: "proj-root-1"') && ctx.includes('runs_read'));
+    assert.ok(ctx.includes('Active project: Proj One (`proj-root-1`)'));
     assert.ok(ctx.includes(`Config: ${p}`));
     assert.deepEqual(out.hookSpecificOutput.watchPaths, [p]);
   } finally {

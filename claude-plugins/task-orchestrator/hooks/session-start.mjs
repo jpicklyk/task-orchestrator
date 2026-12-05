@@ -12,7 +12,7 @@ import { resolve, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { createHash } from 'crypto';
 import { isOrchestratorServerKey, SERVER_SEGMENT_TOKEN } from './registration.mjs';
-import { locateConfig, userConfigPath } from './config-locator.mjs';
+import { locateConfig, userConfigPath, activeProjectLine } from './config-locator.mjs';
 import { readSection } from './yaml-lite.mjs';
 import { readHookInput } from './lib/stdin.mjs';
 import { suppressionReason, codeModeMarkerPath } from './execution-mode.mjs';
@@ -64,6 +64,11 @@ function orchestratorBullet(line) {
   return line ? `\n- ${line}` : '';
 }
 
+// Orchestration project scope: the run board and report reads take the root too.
+function scopeBullet(loc) {
+  return `\n- Pass \`rootId: "${loc.rootId}"\` on \`runs_read\` \`list\`, \`decisions_read\` \`list\` and the \`report\` selects that take it, and \`anchorId: "${loc.rootId}"\` on \`items_read\` \`overview\`.`;
+}
+
 function buildContext(loc, state, knowledge = false, orchestratorLine = null) {
   const BASE_GUIDANCE = knowledge ? KNOWLEDGE_GUIDANCE : BASE_GUIDANCE_ORCHESTRATION;
   const label = loc.name ? `${loc.name} (\`${loc.rootId}\`)` : `\`${loc.rootId}\``;
@@ -104,11 +109,11 @@ Config: ${loc.path}
 
 ## Project Scope
 
-Active project: ${label}
+${activeProjectLine(loc)}
 Config: ${loc.path}
 
 - Pass \`ancestorId: "${loc.rootId}"\` on \`items_read\` selects ${knowledge ? '\`list\` and \`search\`' : '\`list\`, \`search\`, \`context\`, \`next\` and \`blocked\`'} to scope results to this project.
-- Anchor new root-level items under this project by setting \`parentId: "${loc.rootId}"\`.${orchestratorBullet(orchestratorLine)}`;
+- Anchor new root-level items under this project by setting \`parentId: "${loc.rootId}"\`.${knowledge ? '' : scopeBullet(loc)}${orchestratorBullet(orchestratorLine)}`;
 }
 
 // Single-line, user-visible init hint. Emitted at most once per cwd per local day: the marker file

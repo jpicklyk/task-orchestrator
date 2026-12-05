@@ -46,7 +46,7 @@ dashboard. Calling the skill again refreshes the dashboard.
 A denial starts with `Director altitude rule:`. Do not retry it in another form. Delegate it: a
 background `Agent` (`model` and `effort` set), or `SendMessage` to the orchestrator that owns the run.
 
-After a compaction the `director-context` hook re-injects a short reminder of this rule.
+After a compaction the `director-context` hook re-injects a short reminder of this rule, and the `Active project:` line when the config is project-scoped.
 Re-invoke `/task-orchestrator:director` for the dashboard.
 
 ## Tool budget
@@ -95,16 +95,18 @@ lists each tool's profiles). Decisions cannot be answered until init runs.
 
 ## Dashboard
 
+Scope: `<rootId>` below is the id in the `Active project:` line of your context (SessionStart, or the `director-context` hook after a compaction). With a `Personal Scope` section or no such line, omit `rootId`, `ancestorId` and `anchorId` from every call below and head the board `whole database`.
+
 Run these in order and render one compact board. Every call below uses the director profile.
 
 1. Open runs, then paused runs (the list takes one `status` per call):
 
 ```to-call
-{"tool": "runs_read", "select": "list", "args": {"status": "open", "limit": 20}, "profile": "director"}
+{"tool": "runs_read", "select": "list", "args": {"rootId": "<rootId>", "status": "open", "limit": 20}, "profile": "director"}
 ```
 
 ```to-call
-{"tool": "runs_read", "select": "list", "args": {"status": "paused", "limit": 20}, "profile": "director"}
+{"tool": "runs_read", "select": "list", "args": {"rootId": "<rootId>", "status": "paused", "limit": 20}, "profile": "director"}
 ```
 
 Show `pauseReason` on each paused run: an attempt pause waits for its decision. No open
@@ -122,7 +124,7 @@ with `stalled`):
 (follow `page.next`). Group them by `runId`, with a "no run" group. `overdue: true` narrows to the late ones.
 
 ```to-call
-{"tool": "decisions_read", "select": "list", "args": {"rootId": "0a1b2c3d", "status": ["open", "acknowledged"], "limit": 50}, "profile": "director"}
+{"tool": "decisions_read", "select": "list", "args": {"rootId": "<rootId>", "status": ["open", "acknowledged"], "limit": 50}, "profile": "director"}
 ```
 
 4. The rollup per open or paused run (counts, stalls). This is one of the two bodies you may read:
@@ -136,14 +138,14 @@ with `stalled`):
 only needs a resume (the rollup's `blocked.resumable` counts them):
 
 ```to-call
-{"tool": "items_read", "select": "blocked", "args": {"ancestorId": "0a1b2c3d"}, "profile": "director"}
+{"tool": "items_read", "select": "blocked", "args": {"ancestorId": "<rootId>"}, "profile": "director"}
 ```
 
 For per-subtree counts only, `items_read` `overview` gives `blockedByReason`: a count of BLOCKED
 descendants per reason (for example `{dependency: 1}`), never a per-item reason or blocker id:
 
 ```to-call
-{"tool": "items_read", "select": "overview", "args": {"anchorId": "0a1b2c3d", "excludeTerminal": true}, "profile": "director"}
+{"tool": "items_read", "select": "overview", "args": {"anchorId": "<rootId>", "excludeTerminal": true}, "profile": "director"}
 ```
 
 Render, most urgent first:
