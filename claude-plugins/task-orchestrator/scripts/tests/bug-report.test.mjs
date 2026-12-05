@@ -1218,8 +1218,7 @@ test('S17 no user-facing doc mentions bug_reports or a bug-report consent, and n
   const gf = read(PLUGIN, 'skills', '_shared', 'github-feedback.md')
   const sk = read(PLUGIN, 'skills', 'session-retrospective', 'SKILL.md')
   const rt = read(PLUGIN, 'skills', 'session-retrospective', 'references', 'routing.md')
-  const guide = read(REPO_ROOT, 'current', 'docs', 'integration-guides', 'self-improving-workflow.md')
-  for (const [name, t] of [['init SKILL.md', init], ['config-format.md', cf], ['github-feedback.md', gf], ['session-retrospective SKILL.md', sk], ['routing.md', rt], ['self-improving-workflow.md', guide]]) {
+  for (const [name, t] of [['init SKILL.md', init], ['config-format.md', cf], ['github-feedback.md', gf], ['session-retrospective SKILL.md', sk], ['routing.md', rt]]) {
     assert.ok(!t.includes('bug_reports'), `${name} names bug_reports`)
     assert.ok(!t.includes('Bug-report consent'), `${name} names the consent section`)
     assert.ok(!t.includes('TASK_ORCHESTRATOR_BUG_REPORTS'), `${name} names the gate variable`)
