@@ -191,7 +191,7 @@ The session or process that hosts the orchestrator of a run, numbered as tiers 1
 
 Distinct from: sizing tier. Sizing decides that work goes to a run; placement decides what hosts that run's orchestrator.
 Don't call it: coordinator tier.
-In code: `TIERS` (`scripts/coordinator-tiers.mjs`, `skills/director/references/coordinator-tiers.md`).
+In code: `TIERS` (`scripts/coordinator-tiers.mjs`, `skills/_shared/coordinator-tiers.md`).
 
 ### Steering
 

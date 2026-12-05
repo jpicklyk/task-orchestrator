@@ -122,7 +122,7 @@ See `references/config-format.md` → "Dispatch (Trait Dimension)".
 
 Read current config, display the target schema, ask what to change (add note, remove note, toggle required, change description/guidance/skill, change lifecycle mode, add/remove default_traits, rename key), apply changes, write back.
 
-When the requested change is conduct, a verify command, a model choice or plugin behaviour rather than the workflow's structure, find its layer first with [references/layer-test.md](references/layer-test.md); a change whose layer is not the config file goes to that layer's owner instead.
+When the requested change is conduct, a verify command, a model choice or plugin behaviour rather than the workflow's structure, find its layer first with [layer-test.md](../_shared/layer-test.md); a change whose layer is not the config file goes to that layer's owner instead.
 
 When adding or editing a note, offer the `skill` field: "Should this note have a skill framework? If so, provide the skill name (e.g., `security-review`, or a skill that exists in this workspace). The skill will be invoked before the agent fills the note."
 

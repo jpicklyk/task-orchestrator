@@ -368,7 +368,7 @@ test('Code Mode: a non-reprobe result has no reprobe key', () => {
 
 // ---- Tier 2b: Code Mode coordinator subagent running Method B (item 0a68c15f) ----
 
-const BRIEF_DOC = join(HERE, '..', '..', 'skills', 'director', 'references', 'coordinator-tiers.md')
+const BRIEF_DOC = join(HERE, '..', '..', 'skills', '_shared', 'coordinator-tiers.md')
 const DIRECTOR_SKILL = join(HERE, '..', '..', 'skills', 'director', 'SKILL.md')
 const NL = String.fromCharCode(10)
 const T2B_PROMPT_S1_T1 = 'Orchestrate S1 --method B at tier 2b as coordinator:T1.'

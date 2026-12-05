@@ -396,7 +396,7 @@ test('PROBE: render-ralph-prompts --check finds the generated tables up to date 
 const SWEEP_FILES = [
   ['run-wave SKILL.md', ['skills', 'run-wave', 'SKILL.md']],
   ['run-wave snapshot.md', ['skills', 'run-wave', 'references', 'snapshot.md']],
-  ['director coordinator-tiers.md', ['skills', 'director', 'references', 'coordinator-tiers.md']],
+  ['director coordinator-tiers.md', ['skills', '_shared', 'coordinator-tiers.md']],
   ['director SKILL.md', ['skills', 'director', 'SKILL.md']],
   ['init SKILL.md', ['skills', 'init', 'SKILL.md']],
   ['manage-schemas SKILL.md', ['skills', 'manage-schemas', 'SKILL.md']],

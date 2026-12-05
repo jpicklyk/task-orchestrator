@@ -589,7 +589,7 @@ process requires:
   For each item stopped `awaiting_decision`, read `items_read(select:"get")`. With no `decisionId`
   (a token-less seat could not raise), the orchestrator raises under the run token with
   `block: true`, building the question and options from the seat's `## Deviations requested`
-  (see status-progression/references/decisions.md). When it is `resumable` before the run closes,
+  (see _shared/decisions.md). When it is `resumable` before the run closes,
   resume it under the run token and carry the ruling; Step 9's re-snapshot re-dispatches it.
 - Opening a PR and merging it are the checkpoints that carry an item from review to terminal in
   most projects — this skill does not open PRs itself; that's the project workflow's job.

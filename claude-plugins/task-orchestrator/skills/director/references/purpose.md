@@ -35,4 +35,4 @@ orchestrators run as a background agent in the director session (tier 2), as a C
 subagent in the director session (tier 2b), as a separate desktop session
 (tier 1), as a separate headless `claude -p` process that a background agent starts (tier 3) or, with
 none of those available, as a background orchestrator agent running Method B (tier 4). The full list is in
-[coordinator-tiers.md](coordinator-tiers.md), section "Limits".
+[coordinator-tiers.md](../../_shared/coordinator-tiers.md), section "Limits".

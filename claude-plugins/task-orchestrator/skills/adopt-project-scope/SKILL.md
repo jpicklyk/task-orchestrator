@@ -130,7 +130,7 @@ Render the full plan before any mutation. Require explicit confirmation to proce
 | Payments | `e5f6a7b8` | MOVE | re-parent under new anchor |
 | Session Retrospectives | `c9d0e1f2` | KEEP-GLOBAL | stays at depth 0 |
 | Improvement Proposals | `13243546` | KEEP-GLOBAL | stays at depth 0 |
-| zzprobe-smoke-tree | `5768798a` | CLEANUP-CANDIDATE | flag for /batch-complete (not moved) |
+| zzprobe-smoke-tree | `5768798a` | CLEANUP-CANDIDATE | flag for batch-complete (not moved) |
 
 Summary: 2 move · 2 stay global · 1 cleanup candidate
 Execution will create a "<name>" project anchor and re-parent 2 tree(s) under it.
@@ -241,7 +241,7 @@ Render a before/after table:
 
 ↳ Config: project.rootId written to .taskorchestrator/config.yaml
 ↳ Server push: applied | skipped (tool absent or forbidden)
-↳ Cleanup candidates flagged for /batch-complete: <titles>
+↳ Cleanup candidates flagged for batch-complete: <titles>
 ```
 
 **On mismatch** (e.g., anchored child count ≠ MOVE count):

@@ -227,7 +227,7 @@ MCP items can have **required notes** that act as documentation gates:
 | Create items from conversation context | `/create-item` | Infers type, priority, and container placement |
 | Build custom workflow schemas | `/manage-schemas` | Create, view, edit, delete, validate, and audit note schemas |
 | See project health dashboard | `/work-summary` | Active work, blockers, next actions at a glance |
-| Advance an item through gates | `/status-progression` | Shows current role, gate status, correct trigger |
+| Advance an item through gates | Ask in words: "advance this item" (runs `status-progression`) | Shows current role, gate status, correct trigger |
 | Change how the server runs (HTTP, REST API, config-sync) | `/configure-server` | Transport, REST API mode, port publishing, config mount |
 
 **Offer cleanup.** Ask via `AskUserQuestion` whether to keep the tutorial items or delete them. To delete, use the container id from `create_tree`:
@@ -278,7 +278,7 @@ Symbols: `◉` in progress, `⊘` blocked, `○` pending, `✓` completed.
 - **Stalled items** have required notes not yet filled: read `items_read` `context` with the `itemId`, then fill the missing keys with `notes_write` `upsert`.
 - **Containers at depth 0** organize work hierarchically; items nest to any depth.
 
-If blocked items exist: *"Run `/status-progression` on a blocked item to see exactly what is needed to unblock it."*
+If blocked items exist: *"Ask why a blocked item can't advance to see exactly what is needed to unblock it."*
 
 **Plan mode connection:** these items are the **execution tracking side** of your work. In plan mode Claude writes a plan file; when it is approved the plugin hooks tell Claude to create MCP items like these. The plan captures *what and how*, the MCP tracks *progress and status*.
 
