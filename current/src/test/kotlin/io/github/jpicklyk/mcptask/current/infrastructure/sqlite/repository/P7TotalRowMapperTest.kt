@@ -86,9 +86,7 @@ class P7TotalRowMapperTest {
             assertTrue(diagnostics.any { it.contains("500") }, "diagnostics must mention the 500-character rule, got $diagnostics")
 
             assertEquals(listOf(childId), items.findChildren(root.id).map { it.id })
-            assertEquals(listOf(childId), items.findByParent(root.id).map { it.id })
             assertEquals(listOf(childId), items.findByIds(setOf(childId)).map { it.id })
-            assertEquals(listOf(childId), items.findByDepth(1).map { it.id })
 
             val filtered = items.findByFilters(parentId = root.id)
             assertEquals(listOf(childId), filtered.items.map { it.id })
@@ -156,11 +154,10 @@ class P7TotalRowMapperTest {
             val badRootId = UUID.randomUUID()
             insertRawItem(badRootId, parentId = null, rootId = badRootId, title = "Bad root", depth = 3)
 
-            val roots = items.findRootItems()
+            val roots = items.findChildrenPage(parentId = null, excludeTerminal = false, limit = 50, offset = 0)
 
             val bad = assertNotNull(roots.items.singleOrNull { it.id == badRootId }, "an invalid root must be listed, not skipped")
             assertTrue(assertNotNull(bad.diagnostics).isNotEmpty())
-            assertEquals(0, roots.skipped)
         }
 
     @Test

@@ -68,7 +68,6 @@ dependencies {
     // Database
     implementation(libs.sqlite)
     implementation(libs.exposed.core)
-    implementation(libs.exposed.dao)
     implementation(libs.exposed.jdbc)
     implementation(libs.exposed.java.time)
     implementation(libs.hikaricp)

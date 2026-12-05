@@ -5,6 +5,7 @@ import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigSt
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -62,7 +63,7 @@ class ConfigServiceLintTest {
         root: UUID,
         key: String,
     ) {
-        provider.planDocumentRepository().stash(root, "rule/$key", "Rule body for $key\n")
+        provider.seedRawPlanDocument(root, "rule/$key", "Rule body for $key\n")
     }
 
     private fun yaml(vararg lines: String): String = lines.joinToString("\n") + "\n"
@@ -136,7 +137,7 @@ class ConfigServiceLintTest {
         runBlocking {
             val root = newRoot()
             stashRule(root, "alpha")
-            provider.planDocumentRepository().stash(root, "plan-doc", "A plan, not a rule.\n")
+            provider.seedRawPlanDocument(root, "plan-doc", "A plan, not a rule.\n")
 
             val checked = assertIs<ConfigValidateResult.Checked>(service.validate(root, rulesDoc))
 

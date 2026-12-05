@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.ItemSchemaView
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -47,13 +48,13 @@ class SeatTransitionsConfigTest {
     @JvmField
     val db = SqliteTestDatabase.perMethod()
 
-    private fun parse(yaml: String): YamlSchemaParser.ParsedConfig {
+    private fun parse(yaml: String): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = false)
     }
 
-    private fun seatsOf(parsed: YamlSchemaParser.ParsedConfig): List<SeatDefinition> = parsed.workItemSchemas.getValue("bug-fix").seats
+    private fun seatsOf(parsed: ConfigDocument): List<SeatDefinition> = parsed.workItemSchemas.getValue("bug-fix").seats
 
     // ---------------------------------------------------------------------------------------------
     // S1 -- parsing
@@ -170,7 +171,7 @@ class SeatTransitionsConfigTest {
     }
 
     // Ruling 4 (orchestrator-decisions): a dropped-element warning follows the EXISTING config-warning format of the sibling seat
-    // fields. Evidence (public, test-side): `ParsedConfig.warnings` is a List<String>, and every sibling seat warning in
+    // fields. Evidence (public, test-side): `ConfigDocument.warnings` is a List<String>, and every sibling seat warning in
     // SeatConfigParseTest names the seat and the offending value with no JSON-pointer path, so the transitions warning names the
     // seat and the value too. The test above is that oracle: the seat name, each dropped value, and one warning per drop. The
     // `transitions/<i>` path the implementation passes internally is not part of the warning string, so no test asserts it.

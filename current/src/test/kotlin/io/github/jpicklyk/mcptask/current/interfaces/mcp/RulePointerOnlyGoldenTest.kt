@@ -5,9 +5,10 @@ package io.github.jpicklyk.mcptask.current.interfaces.mcp
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.bootstrap.ServerComposition
-import io.github.jpicklyk.mcptask.current.knowledge.PlanDocumentStashResult
+import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.model.knowledge.DocumentKind
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.test.get
@@ -143,10 +144,10 @@ class RulePointerOnlyGoldenTest {
 
         // This item's addition: stash the two rule/ documents these skill pointers name.
         runBlocking {
-            val r1 = composition.toolContext.planDocumentService.stash(ROOT_ID, "rule/spec-quality", RULE_MARKER_SPEC_QUALITY)
-            val r2 = composition.toolContext.planDocumentService.stash(ROOT_ID, "rule/test-author", RULE_MARKER_TEST_AUTHOR)
-            check(r1 is PlanDocumentStashResult.Success) { "fixture: rule/spec-quality stash failed: $r1" }
-            check(r2 is PlanDocumentStashResult.Success) { "fixture: rule/test-author stash failed: $r2" }
+            val r1 = composition.toolContext.documentService.write(ROOT_ID, DocumentKind.RULE, "spec-quality", RULE_MARKER_SPEC_QUALITY)
+            val r2 = composition.toolContext.documentService.write(ROOT_ID, DocumentKind.RULE, "test-author", RULE_MARKER_TEST_AUTHOR)
+            check(r1 is Outcome.Ok) { "fixture: rule/spec-quality stash failed: $r1" }
+            check(r2 is Outcome.Ok) { "fixture: rule/test-author stash failed: $r2" }
         }
 
         return Fixture(

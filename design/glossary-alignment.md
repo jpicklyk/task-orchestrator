@@ -69,12 +69,12 @@ Method words (epic, story, charter, increment, open question) are schema vocabul
 
 | # | Where | What disagrees | Fix shape | Kind |
 |---|-------|----------------|-----------|------|
-| E1 | run-wave and `next` | "ready" means unblocked and claimable, which is not the same as having its queue notes filled. | Use "refined" for the queue-notes state, and keep "ready" where it is. Add a refined filter and `excludeTypes` to `next`. | server + prose |
+| E1 | run-wave and `next` | "ready" means unblocked and claimable, which is not the same as having its queue notes filled. | Say "notes filled" for the queue-notes state (no glossary entry, 2026-12-05), and keep "ready" where it is. `excludeTypes` landed with the leaf rule; the server filter is parked ([0004](decisions/0004-next-means-startable.md)). | prose |
 | E2 | `deep-codebase-audit`, the slice-first layout | "slice" is taken. | No tool word is needed: a schema may call its items stories. Keep "slice" for the audit and the layout. | prose |
 | E3 | The manage-schemas example `feature-implementation` | It uses an `auto` lifecycle with a full breakdown up front, which works against a tree that keeps changing. | An opt-in `incremental-delivery` pattern in the manage-schemas library, where epic, story and charter are its own types and notes. | schema example |
 | E4 | `planning-standards/SKILL.md:46-51` | "Resolve every open choice before work starts" makes decide-first universal. | Classify each open choice instead: it blocks this item, it belongs to a later item, or it is a reversible assumption. | engineering skill |
 | E5 | `agents/implementer.md:27-29` | Every raise blocks, and the text says "do not implement the alternative". | A bundled conduct rule a seat's `rules:` list names: proceed on a stated reversible assumption with a non-blocking raise, and block only when the choice is irreversible or changes the acceptance criteria. | bundled rule |
-| E6 | `post-plan-workflow/SKILL.md:68,77` | Routing is all or nothing: a single unrefined leaf hand-dispatches the whole plan. | Route the refined subset and leave the rest in the backlog. | plugin |
+| E6 | `post-plan-workflow/SKILL.md:68,77` | Routing is all or nothing: a single leaf with unfilled notes hand-dispatches the whole plan. | Route the leaves whose notes are filled and leave the rest in the backlog. | plugin |
 | E7 | `TransitionTable.kt:96-103` | Review has no send-back trigger, and `reopen` works only from terminal. | A send-back path for acceptance. | server |
 
 ## K. Knowledge base (journey 8, 2026-11-24)

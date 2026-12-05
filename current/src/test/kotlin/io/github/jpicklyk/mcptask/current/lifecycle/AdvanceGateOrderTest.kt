@@ -122,7 +122,7 @@ class AdvanceGateOrderTest {
 
             // 2. dependency next.
             val dependency = assertIs<AdvanceFailure.ValidationFailed>(d.advanceService(item, "start", actor = "agent-a").failure())
-            assertEquals(blocker.id, dependency.blockers[0].fromItemId, "$dependency")
+            assertEquals(blocker.id, (dependency.error.detail as ErrorDetail.DependencyUnmet).blockers[0].id, "$dependency")
             val afterDependency = d.rig.rowsAfter(mark).rejections()
             assertEquals(1, afterDependency.size, "exactly one row for the dependency rejection: $afterDependency")
             assertEquals("transition.rejected", afterDependency.single().type)
@@ -139,7 +139,7 @@ class AdvanceGateOrderTest {
             // 3. notes next.
             d.setRole(blocker, Role.TERMINAL)
             val notes = assertIs<AdvanceFailure.GateBlocked>(d.advanceService(item, "start", actor = "agent-a").failure())
-            assertEquals(listOf("spec"), notes.missingNotes.map { it.key }, "$notes")
+            assertEquals(listOf("spec"), (notes.error.detail as ErrorDetail.GateBlocked).missing.map { it.key }, "$notes")
             val afterNotes = d.rig.rowsAfter(mark).rejections()
             assertEquals(2, afterNotes.size, "one more row, not a repeat of the first: $afterNotes")
             assertEquals("gate_blocked", afterNotes.last().str("code"))
@@ -155,8 +155,9 @@ class AdvanceGateOrderTest {
             // 4. lease last.
             d.note(item, "spec", "queue")
             val lease = assertIs<AdvanceFailure.ResourceLeaseUnavailable>(d.advanceService(item, "start", actor = "agent-a").failure())
-            assertEquals(listOf(P11_LEASE_KEY), lease.contendedResources, "$lease")
-            assertTrue((lease.retryAfterMs ?: 0) >= 1, "retryAfterMs is at least 1: $lease")
+            val leaseDetail = lease.error.detail as ErrorDetail.ResourceUnavailable
+            assertEquals(listOf(P11_LEASE_KEY), leaseDetail.resources.map { it.name }, "$lease")
+            assertTrue((leaseDetail.retryAfterMs ?: 0) >= 1, "retryAfterMs is at least 1: $lease")
             val afterLease = d.rig.rowsAfter(mark).rejections()
             assertEquals(3, afterLease.size, "$afterLease")
             assertEquals("lease.rejected", afterLease.last().type)
@@ -259,7 +260,7 @@ class AdvanceGateOrderTest {
                 val r = d.advanceService(target, "resume").failure()
 
                 assertIs<AdvanceFailure.ValidationFailed>(r, "$previous: $r")
-                assertTrue(r.blockers.isNotEmpty(), "$previous: a dependency rejection: $r")
+                assertEquals(ErrorCode.DEPENDENCY_UNMET, r.error.code, "$previous: a dependency rejection: $r")
                 assertEquals(Role.BLOCKED, d.role(target), "$previous: stays blocked")
 
                 val free = d.item("free-$previous", Role.BLOCKED, previousRole = previous)
@@ -360,7 +361,6 @@ class AdvanceGateOrderTest {
                 assertEquals(false, cascade.applied, "$trigger: $cascade")
                 assertEquals(true, cascade.dependencyBlocked, "$trigger: $cascade")
                 assertEquals(unmet.id, cascade.blockers[0].fromItemId, "$trigger: $cascade")
-                assertNull(cascade.error, "$trigger: $cascade")
                 assertEquals(Role.WORK, d.role(parent), "$trigger: the parent did not finish")
                 assertEquals(0, d.transitions(parent).size, "$trigger: no transition row for the parent")
             }
@@ -395,43 +395,50 @@ class AdvanceGateOrderTest {
                     "an unreadable blocker is unsatisfied (fail closed)"
                 )
 
-            assertEquals(null, r.blockers[0].currentRole, "an unreadable blocker has no current role (the wire's `unknown`): $r")
+            assertEquals(
+                BlockerInfo.UNKNOWN_ROLE,
+                (r.error.detail as ErrorDetail.DependencyUnmet).blockers[0].role,
+                "an unreadable blocker has no current role (the wire's `unknown`): $r",
+            )
         }
 
     // ---------------------------------------------------------------------------------------------
-    // S10 -- legacy messages verbatim
+    // S10 -- rejection detail
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun `S10 invalid transitions keep their legacy messages`(
+    fun `S10 a table rejection answers invalid_transition naming the role and trigger`(
         @TempDir dir: Path,
     ): Unit =
         runBlocking {
             val d = driver(dir)
             val cases =
                 listOf(
-                    Triple(Role.BLOCKED to Role.WORK, "start", "Cannot start: item is blocked. Use 'resume' trigger first"),
-                    Triple(Role.TERMINAL to null, "start", "Cannot start: item is already terminal"),
-                    Triple(Role.TERMINAL to null, "complete", "Cannot complete: item is already terminal"),
-                    Triple(Role.BLOCKED to Role.WORK, "complete", "Cannot complete: item is blocked. Use 'resume' trigger first"),
-                    Triple(Role.BLOCKED to Role.WORK, "block", "Cannot block: item is already blocked"),
-                    Triple(Role.TERMINAL to null, "block", "Cannot block: item is already terminal"),
-                    Triple(Role.QUEUE to null, "resume", "Cannot resume: item is not blocked (current role:"),
-                    Triple(Role.BLOCKED to null, "resume", "Cannot resume: item is blocked but has no previousRole to restore"),
-                    Triple(Role.TERMINAL to null, "cancel", "Cannot cancel: item is already terminal"),
-                    Triple(Role.QUEUE to null, "reopen", "Cannot reopen: item is not terminal (current role:"),
+                    Role.BLOCKED to Role.WORK to "start",
+                    Role.TERMINAL to null to "start",
+                    Role.TERMINAL to null to "complete",
+                    Role.BLOCKED to Role.WORK to "complete",
+                    Role.BLOCKED to Role.WORK to "block",
+                    Role.TERMINAL to null to "block",
+                    Role.QUEUE to null to "resume",
+                    Role.BLOCKED to null to "resume",
+                    Role.TERMINAL to null to "cancel",
+                    Role.QUEUE to null to "reopen",
                 )
-            for ((state, trigger, message) in cases) {
+            for ((state, trigger) in cases) {
                 val item = d.item("$trigger-${state.first}-${state.second}", state.first, previousRole = state.second)
 
                 val r = assertIs<AdvanceFailure.ResolutionFailed>(d.advanceService(item, trigger).failure(), "$trigger from ${state.first}")
 
-                assertTrue(r.message.contains(message), "$trigger from ${state.first}: expected '$message' in $r")
+                assertEquals(ErrorCode.INVALID_TRANSITION, r.error.code, "$trigger from ${state.first}: $r")
+                val detail = r.error.detail as ErrorDetail.InvalidTransition
+                assertEquals(state.first.name.lowercase(), detail.fromRole, "$trigger from ${state.first}: $r")
+                assertEquals(trigger, detail.trigger, "$trigger from ${state.first}: $r")
             }
         }
 
     @Test
-    fun `S10 the dependency, gate and lease messages keep their legacy wording`(
+    fun `S10 the dependency, gate and lease rejections carry their detail`(
         @TempDir dir: Path,
     ): Unit =
         runBlocking {
@@ -440,23 +447,23 @@ class AdvanceGateOrderTest {
             d.blocks(d.item("b1", Role.QUEUE), two)
             d.blocks(d.item("b2", Role.QUEUE), two)
             val twoResult = assertIs<AdvanceFailure.ValidationFailed>(d.advanceService(two, "start").failure())
-            assertTrue(twoResult.message.contains("2 blocking dependency(ies) not yet satisfied"), "$twoResult")
+            assertEquals(ErrorCode.DEPENDENCY_UNMET, twoResult.error.code, "$twoResult")
+            assertEquals(2, (twoResult.error.detail as ErrorDetail.DependencyUnmet).blockers.size, "$twoResult")
 
             val gated = d.item("gated", Role.QUEUE, type = "p11-gated")
             val gate = assertIs<AdvanceFailure.GateBlocked>(d.advanceService(gated, "start").failure())
-            assertTrue(gate.message.contains("Gate check failed: required notes not filled for queue phase: spec"), "$gate")
+            assertEquals(ErrorCode.GATE_BLOCKED, gate.error.code, "$gate")
+            assertEquals(listOf("spec"), (gate.error.detail as ErrorDetail.GateBlocked).missing.map { it.key }, "$gate")
 
             val leased = d.item("leased", Role.QUEUE, type = "p11-leased")
             d.holdLease(d.item("holder", Role.QUEUE))
             val lease = assertIs<AdvanceFailure.ResourceLeaseUnavailable>(d.advanceService(leased, "start").failure())
-            assertTrue(
-                lease.message.contains("Cannot enter work phase: resource(s) currently held by another work item: $P11_LEASE_KEY"),
-                "$lease",
-            )
+            assertEquals(ErrorCode.RESOURCE_UNAVAILABLE, lease.error.code, "$lease")
+            assertEquals(listOf(P11_LEASE_KEY), (lease.error.detail as ErrorDetail.ResourceUnavailable).resources.map { it.name }, "$lease")
         }
 
     @Test
-    fun `S10 an unknown trigger string on the service lists the valid triggers`(): Unit =
+    fun `S10 an unknown trigger string on the service answers invalid_request naming the trigger`(): Unit =
         runBlocking {
             val provider = db.repositoryProvider()
             val item =
@@ -478,10 +485,10 @@ class AdvanceGateOrderTest {
 
             val failure = assertIs<AdvanceOutcome.Failure>(outcome).failure
             val resolution = assertIs<AdvanceFailure.ResolutionFailed>(failure)
-            assertEquals(
-                "Unknown trigger: 'bogus'. Valid triggers: start, complete, block, hold, resume, cancel, reopen",
-                resolution.message
-            )
+            assertEquals(ErrorCode.INVALID_REQUEST, resolution.error.code)
+            val field = (resolution.error.detail as ErrorDetail.InvalidRequest).fields.single()
+            assertEquals("trigger", field.field)
+            assertEquals("bogus", field.received)
         }
 
     // ---------------------------------------------------------------------------------------------

@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.config
 import io.github.jpicklyk.mcptask.current.config.internal.app.GlobalConfigLookup
 import io.github.jpicklyk.mcptask.current.config.internal.wire.GlobalConfigFile
 import io.github.jpicklyk.mcptask.current.model.item.Role
+import io.github.jpicklyk.mcptask.current.model.item.Trigger
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceDefinition
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
@@ -275,16 +276,21 @@ class EffectiveConfigResolverTest {
         }
 
     @Test
-    fun `S6 - resolveStatusLabels honors an explicit per-root null and falls through for a missing trigger (Q11)`(): Unit =
+    fun `S6 - labelFor honors an explicit per-root null and falls through for a missing trigger (Q11)`(): Unit =
         runBlocking {
             val rootId = UUID.randomUUID()
             val resolver = resolverWithRoot(rootId)
 
-            val labels = resolver.resolveStatusLabels(listOf("start", "complete", "cascade"), rootId)
-
-            assertEquals("root-started", labels["start"])
-            assertNull(labels["complete"], "an explicit per-root null must win over the global label, not fall through")
-            assertEquals("global-cascaded", labels["cascade"], "a trigger absent from the per-root map must fall through to global")
+            assertEquals("root-started", resolver.labelFor(rootId, Trigger.User.START, Role.WORK))
+            assertNull(
+                resolver.labelFor(rootId, Trigger.User.COMPLETE, Role.TERMINAL),
+                "an explicit per-root null must win over the global label, not fall through"
+            )
+            assertEquals(
+                "global-cascaded",
+                resolver.labelFor(rootId, Trigger.Cascade.Complete(), Role.TERMINAL),
+                "a trigger absent from the per-root map must fall through to global"
+            )
         }
 
     @Test

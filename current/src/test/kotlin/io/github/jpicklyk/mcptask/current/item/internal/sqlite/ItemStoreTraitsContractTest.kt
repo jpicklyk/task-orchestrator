@@ -24,18 +24,16 @@ import kotlin.test.assertTrue
 
 /**
  * Independent tests for the typed-traits store contract (item 22088359, Q15): `item_traits` persistence on create, update
- * and delete, `ItemStore.traitsOf`, hydration of `WorkItem.traits` on every store read, and `ItemFilter.traitsAny` on
- * `find` / `count`. Scenarios S1, S6 (find/count half), S7, S14, S16 and S17 of the frozen test-plan, against the real
+ * and delete, hydration of `WorkItem.traits` on every store read, and `ItemFilter.traitsAny` on
+ * `find` / `count`. Scenarios S1, S6 (find/count half), S14, S16 and S17 of the frozen test-plan, against the real
  * SQLite store.
  *
- * Oracles (frozen task-scope B1, B3, B8, AC3, AC5, AC6 and the V26 DDL in migration-assessment section 1, none read from
+ * Oracles (frozen task-scope B1, B3, B8, AC3, AC5 and the V26 DDL in migration-assessment section 1, none read from
  * the implementation):
  *  - B1/B3: a create writes one `item_traits` row per name at positions 0..n-1 in the given order; an update replaces the
  *    list wholesale (no stale position, reordering is legal although (item, name) is unique); deleting an item removes its
  *    rows (the application connection runs `foreign_keys=ON`, `ON DELETE CASCADE`). The rows are read back with raw SQL
  *    against the DDL, never through the store under test.
- *  - AC6: `traitsOf` answers any non-empty id set with ONE statement, names in position order, an id with no traits (or no
- *    row at all) is absent, an empty set yields an empty map without touching the database.
  *  - AC3: every read that returns a `WorkItem` returns it WITH its traits, with a statement count that does not grow with
  *    the number of rows returned (compared at one and at forty rows over the same shape of data; the counter is an Exposed
  *    interceptor registered on an outer read unit, as `ViewQueryCountTest` does).
@@ -182,53 +180,6 @@ class ItemStoreTraitsContractTest {
 
     private fun hex(id: UUID): String = P7Raw.bytes(id).joinToString("") { "%02x".format(it) }
 
-    // ============================================================================ S7: traitsOf
-
-    @Test
-    fun `S7 traitsOf returns names in position order and omits ids with no traits or no row`(): Unit =
-        runBlocking {
-            val a = mk("a", listOf("zeta", "alpha", "mid"))
-            val b = mk("b", listOf("only"))
-            val c = mk("c")
-            val unknown = UUID.randomUUID()
-
-            val result = items.traitsOf(setOf(a.id, b.id, c.id, unknown))
-
-            assertEquals(mapOf(a.id to listOf("zeta", "alpha", "mid"), b.id to listOf("only")), result)
-        }
-
-    @Test
-    fun `S7 traitsOf of an empty set is an empty map and issues no statement`(): Unit =
-        runBlocking {
-            mk("present", listOf("t"))
-
-            var result: Map<UUID, List<String>>? = null
-            val statements = countStatements { result = items.traitsOf(emptySet()) }
-
-            assertEquals(emptyMap(), result)
-            assertEquals(0, statements, "an empty input must not touch the database")
-        }
-
-    @Test
-    fun `S7 traitsOf answers any non-empty id set with exactly one statement`(): Unit =
-        runBlocking {
-            val many = (0 until 40).map { mk("m$it", listOf("t$it", "common")) }
-            val one = many.first()
-            val absent = UUID.randomUUID()
-
-            val countedOne = countStatements { items.traitsOf(setOf(one.id)) }
-            val countedMany = countStatements { items.traitsOf(many.map { it.id }.toSet() + absent) }
-            var result: Map<UUID, List<String>>? = null
-            countStatements { result = items.traitsOf(many.map { it.id }.toSet()) }
-
-            assertEquals(1, countedOne, "one id: one statement")
-            assertEquals(1, countedMany, "forty-one ids: still one statement")
-            assertEquals(40, result!!.size)
-            for ((index, item) in many.withIndex()) {
-                assertEquals(listOf("t$index", "common"), result[item.id], "traits of m$index")
-            }
-        }
-
     // ============================================================================ S14: every read path carries traits
 
     private class Tree(
@@ -286,16 +237,12 @@ class ItemStoreTraitsContractTest {
             assertTraits("findByIds", items.findByIds(ids), expected)
             assertTraits("find", items.find(ItemFilter.ALL, page = ItemPage(limit = 100)), expected)
             assertTraits("findChildren", items.findChildren(tree.root.id), expected)
-            assertTraits("findByParent", items.findByParent(tree.root.id), expected)
-            assertTraits("findByDepth", items.findByDepth(1), expected)
             assertTraits(
                 "findChildrenPage",
                 items.findChildrenPage(parentId = tree.root.id, excludeTerminal = false, limit = 100, offset = 0).items,
                 expected
             )
             assertTraits("findDescendants", hierarchy.findDescendants(tree.root.id), expected)
-            assertTraits("findRootItems", repo.findRootItems().items, expected)
-            assertTraits("findByRole", repo.findByRole(Role.QUEUE, limit = 50), expected)
             assertTraits("findEligible", repo.findEligible(EligibilityQuery(role = Role.QUEUE), limit = 1000).items, expected)
             val chains = hierarchy.findAncestorChains(setOf(tree.leaf.id))
             assertTraits("findAncestorChains", chains.getValue(tree.leaf.id), expected)
@@ -354,7 +301,6 @@ class ItemStoreTraitsContractTest {
             reads["findChildrenPage"] =
                 { items.findChildrenPage(parentId = tree1.root.id, excludeTerminal = false, limit = 200, offset = 0) }
             reads["findDescendants"] = { hierarchy.findDescendants(tree1.root.id) }
-            reads["findByRole"] = { repo.findByRole(Role.QUEUE, limit = 200) }
             reads["findEligible"] = { repo.findEligible(EligibilityQuery(role = Role.QUEUE), limit = 1000).items }
 
             suspend fun measure(): Map<String, Int> =

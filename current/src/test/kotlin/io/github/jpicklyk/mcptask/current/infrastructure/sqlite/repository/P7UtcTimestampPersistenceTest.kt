@@ -9,6 +9,8 @@ import io.github.jpicklyk.mcptask.current.model.knowledge.DocumentKind
 import io.github.jpicklyk.mcptask.current.model.note.Note
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.test.get
+import io.github.jpicklyk.mcptask.current.test.seedRawAdoption
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.upsert
 import kotlinx.coroutines.runBlocking
@@ -154,8 +156,8 @@ class P7UtcTimestampPersistenceTest {
                     )
                 )
             )
-            provider.planDocumentRepository().stash(root.id, "plan-a", "# Plan\n")
-            provider.planDocumentRepository().markAdopted(root.id, "plan-a", other.id)
+            provider.seedRawPlanDocument(root.id, "plan-a", "# Plan\n")
+            provider.seedRawAdoption(root.id, "plan-a", other.id)
             val planDoc = assertNotNull(provider.documentStore().get(root.id, DocumentKind.PLAN, "plan-a"))
             provider.documentStore().setArchived(planDoc.id, Instant.now())
             provider.configStore().upsert(root.id, "work_item_schemas:\n  default: {}\n")

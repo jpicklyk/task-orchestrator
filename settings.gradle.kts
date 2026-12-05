@@ -3,5 +3,5 @@ plugins {
 }
 rootProject.name = "task-orchestrator"
 
-// Active module — v3 MCP Task Orchestrator
+// Active module: the MCP Task Orchestrator server
 include(":current")

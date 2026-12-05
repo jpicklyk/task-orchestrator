@@ -17,9 +17,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Tests for the subtree-scoped (`rootIds`) variants of [SQLiteWorkItemRepository.findEligible],
- * [SQLiteWorkItemRepository.findEligible], [SQLiteWorkItemRepository.findByRole], and
- * [SQLiteWorkItemRepository.claimSummary].
+ * Tests for the subtree-scoped (`rootIds`) variants of [SQLiteWorkItemRepository.findEligible]
+ * and [SQLiteWorkItemRepository.claimSummary].
  *
  * Follows the coverage pattern of `SQLiteWorkItemRepositoryFindInScopeTest`: sibling-root
  * isolation, unscoped (null) parity with pre-scoping behavior, empty-set scope yielding no
@@ -78,71 +77,6 @@ class SQLiteWorkItemRepositoryScopedVariantsTest {
             val result = repository.create(item)
             assertNotNull(result, "Expected item '${item.title}' to be created")
             result
-        }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // findByRole
-    // ────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `findByRole unscoped (null) is unchanged - returns matching items across all trees`(): Unit =
-        runBlocking {
-            val r1 = create(newItem("root-1"))
-            val c1 = create(newItem("child-1", parentId = r1.id, depth = 1, role = Role.WORK))
-            val r2 = create(newItem("root-2"))
-            val c2 = create(newItem("child-2", parentId = r2.id, depth = 1, role = Role.WORK))
-
-            val result = repository.findByRole(role = Role.WORK, limit = 50)
-            assertNotNull(result)
-            val ids = result.map { it.id }.toSet()
-            assertTrue(c1.id in ids)
-            assertTrue(c2.id in ids)
-            assertEquals(2, result.size)
-        }
-
-    @Test
-    fun `findByRole scoped to R1 excludes R2's subtree (sibling isolation)`(): Unit =
-        runBlocking {
-            val r1 = create(newItem("root-1"))
-            val c1 = create(newItem("child-1", parentId = r1.id, depth = 1, role = Role.WORK))
-            val r2 = create(newItem("root-2"))
-            val c2 = create(newItem("child-2", parentId = r2.id, depth = 1, role = Role.WORK))
-
-            val result = repository.findByRole(role = Role.WORK, limit = 50, rootIds = setOf(r1.id))
-            assertNotNull(result)
-            val ids = result.map { it.id }.toSet()
-            assertTrue(c1.id in ids, "R1's WORK child must be included")
-            assertTrue(c2.id !in ids, "R2's WORK child must be excluded when scoped to R1")
-            assertEquals(1, result.size)
-        }
-
-    @Test
-    fun `findByRole with empty rootIds returns nothing`(): Unit =
-        runBlocking {
-            val r1 = create(newItem("root-1"))
-            create(newItem("child-1", parentId = r1.id, depth = 1, role = Role.WORK))
-
-            val result = repository.findByRole(role = Role.WORK, limit = 50, rootIds = emptySet())
-            assertNotNull(result)
-            assertTrue(result.isEmpty(), "Empty rootIds must yield no rows")
-        }
-
-    @Test
-    fun `findByRole scoped includes deep-tree descendants (3+ levels)`(): Unit =
-        runBlocking {
-            val root = create(newItem("root"))
-            val l1 = create(newItem("level-1", parentId = root.id, depth = 1))
-            val l2 = create(newItem("level-2", parentId = l1.id, depth = 2))
-            val l3 = create(newItem("level-3", parentId = l2.id, depth = 3, role = Role.WORK))
-
-            val unrelatedRoot = create(newItem("unrelated"))
-            create(newItem("unrelated-child", parentId = unrelatedRoot.id, depth = 1, role = Role.WORK))
-
-            val result = repository.findByRole(role = Role.WORK, limit = 50, rootIds = setOf(root.id))
-            assertNotNull(result)
-            val ids = result.map { it.id }.toSet()
-            assertTrue(l3.id in ids, "Depth-3 descendant must be included via deep-tree scoping")
-            assertEquals(1, result.size)
         }
 
     // ────────────────────────────────────────────────────────────────────────

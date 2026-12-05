@@ -22,8 +22,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * "nothing here" value): a `null` [noteLimitsMode] means "this document does not opine on
  * note_limits", not "warn" — a caller layering this document over another reads the `null` to
  * decide whether to fall through, and applies its own default (e.g. `"warn"`) only once it knows
- * no layer opined at all. This replaces the split `noteLimitsMode` / `noteLimitsModeExplicit`
- * pair on `YamlSchemaParser.ParsedConfig`.
+ * no layer opined at all.
  *
  * This type is pure data: no infrastructure, no interfaces, no `kotlinx.serialization` imports —
  * only domain model types and Kotlin stdlib collections, so `application` -> `infrastructure`/

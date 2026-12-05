@@ -121,7 +121,7 @@ class SQLiteDependencyRepositoryTest {
             assertTrue(result.isEmpty())
         }
 
-    // --- findByFromItemId / findByToItemId ---
+    // --- findByFromItemId ---
 
     @Test
     fun `findByFromItemId returns outgoing deps`(): Unit =
@@ -133,17 +133,6 @@ class SQLiteDependencyRepositoryTest {
             val result = depRepository.findByFromItemId(itemA)
             assertEquals(2, result.size)
             assertTrue(result.all { it.fromItemId == itemA })
-        }
-
-    @Test
-    fun `findByToItemId returns incoming deps`(): Unit =
-        runBlocking {
-            depRepository.create(Dependency(fromItemId = itemA, toItemId = itemC))
-            depRepository.create(Dependency(fromItemId = itemB, toItemId = itemC))
-
-            val result = depRepository.findByToItemId(itemC)
-            assertEquals(2, result.size)
-            assertTrue(result.all { it.toItemId == itemC })
         }
 
     // --- delete ---

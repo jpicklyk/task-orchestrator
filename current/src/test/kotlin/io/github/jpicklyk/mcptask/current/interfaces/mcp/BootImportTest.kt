@@ -8,14 +8,11 @@ import io.github.jpicklyk.mcptask.current.bootstrap.ServerComposition
 import io.github.jpicklyk.mcptask.current.bootstrap.StartupOutcome
 import io.github.jpicklyk.mcptask.current.config.ConfigAppend
 import io.github.jpicklyk.mcptask.current.config.ConfigDocumentParser
-import io.github.jpicklyk.mcptask.current.config.ConfigLayer
 import io.github.jpicklyk.mcptask.current.config.ConfigPushResult
 import io.github.jpicklyk.mcptask.current.config.ConfigService
 import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
-import io.github.jpicklyk.mcptask.current.config.ParseMode
 import io.github.jpicklyk.mcptask.current.config.internal.app.CanonicalConfigJson
-import io.github.jpicklyk.mcptask.current.config.internal.app.DocumentSchemaCatalog
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
@@ -885,55 +882,6 @@ class BootImportTest {
         assertEquals(withBom, v.yaml, "the BOM stays in the stored text")
         assertEquals(configFingerprint(withBom), v.fingerprint)
         assertEquals(baseCanonical, v.canonical)
-    }
-
-    // ------------------------------------------------------------------------------------------------ DocumentSchemaCatalog
-
-    private fun layerOf(
-        yaml: String,
-        fingerprint: String?
-    ): ConfigLayer {
-        val parsed = YamlConfigDocumentParser.parse(yaml, warnOnMissingSchemas = false, mode = ParseMode.MIGRATION)
-        return ConfigLayer(assertIs<ConfigDocumentParser.Outcome.Parsed>(parsed).document, fingerprint, ConfigSource.GLOBAL)
-    }
-
-    @Test
-    fun `catalog - no layer is an empty view with no fingerprint`() {
-        val catalog = DocumentSchemaCatalog(null)
-
-        assertEquals(emptyMap(), catalog.getAllSchemas())
-        assertEquals(emptyMap(), catalog.getAllTraits())
-        assertNull(catalog.getConfigFingerprint())
-        assertEquals(emptyList(), catalog.getLoadWarnings())
-        assertEquals(emptyList(), catalog.getTraitResources("anything"))
-        assertEquals(emptyMap(), catalog.getTraitDispatch("anything"))
-    }
-
-    @Test
-    fun `catalog - a layer is viewed through its document and its fingerprint`() {
-        val yaml =
-            base + "traits:\n  needs-db:\n    resources: [db-cred]\n  delegated:\n    dispatch:\n" +
-                "      work: { agent: some-agent, effort: high }\n"
-        val layer = layerOf(yaml, "fp-for-catalog")
-
-        val catalog = DocumentSchemaCatalog(layer)
-
-        assertEquals(setOf("feature-task"), catalog.getAllSchemas().keys)
-        assertEquals(layer.document.workItemSchemas, catalog.getAllSchemas())
-        assertEquals(setOf("needs-db", "delegated"), catalog.getAllTraits().keys)
-        assertEquals("fp-for-catalog", catalog.getConfigFingerprint())
-        assertEquals(layer.document.warnings, catalog.getLoadWarnings())
-        assertEquals(layer.document.traitResources["needs-db"], catalog.getTraitResources("needs-db"))
-        assertTrue(catalog.getTraitResources("needs-db").isNotEmpty(), "fixture: the trait declares a resource")
-        assertEquals(emptyList(), catalog.getTraitResources("delegated"), "a trait without resources has none")
-        assertEquals(setOf(Role.WORK), catalog.getTraitDispatch("delegated").keys)
-        assertEquals(emptyMap(), catalog.getTraitDispatch("needs-db"))
-        assertEquals(emptyList(), catalog.getTraitResources("undeclared-trait"))
-    }
-
-    @Test
-    fun `catalog - a layer without a fingerprint reports none`() {
-        assertNull(DocumentSchemaCatalog(layerOf(base, null)).getConfigFingerprint())
     }
 
     private fun strictConfigService(composition: CompositionResult) =

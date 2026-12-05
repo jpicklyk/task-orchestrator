@@ -47,7 +47,7 @@
 6.2 [I] Shape: the agent classifies each choice; you confirm only the shared ones (today: create-item, dependency-manager, planning-standards; partial)
 6.3 [D] Decide shared calls: card in orchestration mode; the director's loop in director mode (today: director; partial)
 6.4 [D] Build to learn: a small node runs Intend, Decide and Evaluate; its finding settles the question and can reshape, reparent or cancel the nodes below. The agent judges which of its code is kept (today: decomposing-work; partial)
-6.5 [G] Start: approval builds the refined, unblocked items (today: post-plan (all-or-nothing), run-wave; partial)
+6.5 [G] Start: approval builds the unblocked items whose notes are filled (today: post-plan (all-or-nothing), run-wave; partial)
 6.6 [D] Decide as they surface: a blocking raise stops only that item (today: run-wave, decisions.md, director; partial)
 6.7 [I] Adjust scope: plain talk: reshape, reparent or cancel the nodes a ruling touched (today: items_write, runs_write; partial)
 6.8 [A] Accept the node: accept: verdict against its own notes and rulings (today: nothing; missing)

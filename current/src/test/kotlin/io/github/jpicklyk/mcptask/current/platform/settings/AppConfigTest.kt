@@ -41,7 +41,6 @@ class AppConfigTest {
             AppConfig::class.java.declaredFields.none { it.name == "useFlyway" },
             "AppConfig must not expose a useFlyway setting",
         )
-        assertEquals("INFO", c.logLevel)
         assertNull(c.agentConfigDir)
         assertEquals(10, c.databaseMaxConnections)
         assertFalse(c.databaseShowSql)
@@ -53,8 +52,6 @@ class AppConfigTest {
         assertFalse(c.apiAllowQueryTokenForSse)
         assertEquals(30, c.apiSseAuthCheckIntervalSeconds)
         assertEquals(1000, c.apiSseBufferSize)
-
-        assertEquals("/run/secrets/api-tokens.yaml", c.apiTokensPath)
 
         // Redaction defaults to true (redact).
         assertTrue(c.apiRedactNoteAttribution)
@@ -80,7 +77,6 @@ class AppConfigTest {
                     "MCP_HTTP_HOST" to "127.0.0.1",
                     "MCP_HTTP_PORT" to "8080",
                     "DATABASE_PATH" to "/tmp/x.db",
-                    "LOG_LEVEL" to "DEBUG",
                     "DATABASE_MAX_CONNECTIONS" to "25",
                     "DATABASE_SHOW_SQL" to "true",
                     "DATABASE_BUSY_TIMEOUT_MS" to "12000",
@@ -88,7 +84,6 @@ class AppConfigTest {
                     "API_ALLOW_QUERY_TOKEN_FOR_SSE" to "true",
                     "API_SSE_AUTH_CHECK_INTERVAL_SECONDS" to "45",
                     "API_SSE_BUFFER_SIZE" to "2048",
-                    "API_TOKENS_PATH" to "/secrets/custom.yaml",
                     "CORS_MAX_AGE_SECONDS" to "7200",
                 ),
             )
@@ -99,7 +94,6 @@ class AppConfigTest {
         assertEquals("127.0.0.1", c.mcpHttpHost)
         assertEquals(8080, c.mcpHttpPort)
         assertEquals("/tmp/x.db", c.databasePath)
-        assertEquals("DEBUG", c.logLevel)
         assertEquals(25, c.databaseMaxConnections)
         assertTrue(c.databaseShowSql)
         assertEquals(12000L, c.databaseBusyTimeoutMs)
@@ -108,7 +102,6 @@ class AppConfigTest {
         assertTrue(c.apiAllowQueryTokenForSse)
         assertEquals(45, c.apiSseAuthCheckIntervalSeconds)
         assertEquals(2048, c.apiSseBufferSize)
-        assertEquals("/secrets/custom.yaml", c.apiTokensPath)
         assertEquals(7200L, c.corsMaxAgeSeconds)
     }
 
@@ -211,18 +204,6 @@ class AppConfigTest {
         assertEquals(
             listOf("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"),
             AppConfig.fromEnv { null }.corsAllowedMethods,
-        )
-    }
-
-    // ------------------------------------------------------------------
-    // API tokens path: blank/whitespace falls back to the default
-    // ------------------------------------------------------------------
-
-    @Test
-    fun `blank api tokens path falls back to default`() {
-        assertEquals(
-            "/run/secrets/api-tokens.yaml",
-            AppConfig.fromEnv(env("API_TOKENS_PATH" to "   ")).apiTokensPath,
         )
     }
 

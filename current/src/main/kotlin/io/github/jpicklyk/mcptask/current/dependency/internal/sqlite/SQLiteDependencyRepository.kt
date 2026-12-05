@@ -31,7 +31,7 @@ import java.util.UUID
 /**
  * SQLite implementation of DependencyStore.
  *
- * All methods except [findByFromItemId] and [findByToItemId] are `suspend` and run in a
+ * All methods except [findByFromItemId] are `suspend` and run in a
  * [suspendTransaction], which joins an enclosing suspend transaction when one is open.
  */
 class SQLiteDependencyRepository(
@@ -94,14 +94,6 @@ class SQLiteDependencyRepository(
             DependenciesTable
                 .selectAll()
                 .where { DependenciesTable.fromItemId eq fromItemId }
-                .map { mapRowToDependency(it) }
-        }
-
-    override fun findByToItemId(toItemId: UUID): List<Dependency> =
-        databaseManager.readTxBlocking {
-            DependenciesTable
-                .selectAll()
-                .where { DependenciesTable.toItemId eq toItemId }
                 .map { mapRowToDependency(it) }
         }
 

@@ -17,7 +17,7 @@ fun normalizeConfigForFingerprint(configYaml: String): String = configYaml.remov
  * fingerprints are compared for equality between the client (`config-sync.mjs`'s
  * `configFingerprint`) and the server
  * (`SqliteConfigStore.computeFingerprint`
- * and `YamlWorkItemSchemaService`'s global-config
+ * and `GlobalConfigFile`'s global-config
  * fingerprint) — every server-side config-fingerprint call site MUST route through this function so
  * the two sides can never silently diverge on BOM/CRLF handling (e.g. a Windows checkout with CRLF
  * line endings must fingerprint identically to an LF checkout of the same content). The STORED

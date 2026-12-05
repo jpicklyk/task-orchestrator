@@ -67,7 +67,7 @@
 // independence mode is not OFF and the resolved schema declares `independent_of` somewhere;
 // absent otherwise, in which case this hook behaves exactly as before A2). This hook honours a
 // REJECT-mode block the same way it honours missing required notes: it never re-derives
-// `blocksAdvance` itself, it trusts the context view's own `gateStatus.canAdvance` (already false when a
+// the block decision itself, it trusts the context view's own `gateStatus.canAdvance` (already false when a
 // non-waived violation blocks) and only ever names the stopping agent's OWN seat's non-waived
 // violations, mirroring the seat-only note-missing filter above. A `warn`-mode item never trips
 // this (its `canAdvance` stays true), and a waived violation never blocks in any mode.

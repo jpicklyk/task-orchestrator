@@ -26,14 +26,8 @@ interface RunSeatStore : RunSeatPort {
 
     suspend fun getById(id: UUID): RunSeat?
 
-    /** The assignment whose token hashes to [tokenHash] (active or ended), or null. */
-    suspend fun findByTokenHash(tokenHash: String): RunSeat?
-
-    /**
-     * [findByTokenHash] plus the [SeatTokenMatch.runLimited] hint, in one statement where the store can. The default
-     * answers the conservative hint (limited) from [findByTokenHash].
-     */
-    suspend fun findTokenMatch(tokenHash: String): SeatTokenMatch? = findByTokenHash(tokenHash)?.let { SeatTokenMatch(it) }
+    /** The assignment whose token hashes to [tokenHash] (active or ended), with the [SeatTokenMatch.runLimited] hint, or null. */
+    suspend fun findTokenMatch(tokenHash: String): SeatTokenMatch?
 
     /** The active assignment of [seat] on [itemId] in [runId], or null. */
     suspend fun findActive(

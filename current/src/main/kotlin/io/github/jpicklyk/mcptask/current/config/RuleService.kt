@@ -13,8 +13,8 @@ import java.util.UUID
 
 /**
  * Transport-agnostic read pipeline for git-tracked rule text, stored as `rule/<key>` plan
- * documents (see [PlanDocumentStore]) -- the same table `docs_write`/`PlanDocumentService`
- * already write to, so the `config` tool's `rules` op is a pure READ surface over that
+ * documents (see [PlanDocumentStore]) -- the same table `docs_write` writes to through
+ * [DocumentService], so the `config` tool's `rules` op is a pure READ surface over that
  * store with no new table and no migration.
  *
  * Depends only on domain repositories ([PlanDocumentStore], [WorkItemRepository]) -- no
@@ -94,9 +94,8 @@ class RuleService(
         const val RULE_SLUG_PREFIX = PlanSlugs.RULE_PREFIX
 
         /**
-         * Hard cap on a rule document body's UTF-8 byte size, enforced by
-         * `PlanDocumentService.stash` for any slug starting with [RULE_SLUG_PREFIX] (tighter than
-         * that service's general 64 KiB cap for non-rule plan documents).
+         * Hard cap on a rule document body's UTF-8 byte size, enforced by [DocumentService] on every
+         * write of a RULE-kind document (tighter than its 64 KiB cap for plan and page documents).
          */
         const val MAX_RULE_BODY_BYTES = DocumentService.MAX_RULE_BODY_BYTES
 

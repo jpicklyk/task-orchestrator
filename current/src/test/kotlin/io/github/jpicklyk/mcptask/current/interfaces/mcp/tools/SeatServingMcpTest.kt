@@ -2,18 +2,15 @@ package io.github.jpicklyk.mcptask.current.interfaces.mcp.tools
 
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.bootstrap.ServerComposition
-import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceFailure
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.ItemSchemaView
-import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildMissingBySeatJson
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
-import io.github.jpicklyk.mcptask.current.test.advanceDirect
 import io.github.jpicklyk.mcptask.current.test.advanceTool
 import io.github.jpicklyk.mcptask.current.test.errorCode
-import io.github.jpicklyk.mcptask.current.test.failure
+import io.github.jpicklyk.mcptask.current.test.errorDetail
 import io.github.jpicklyk.mcptask.current.test.onlyResult
 import io.github.jpicklyk.mcptask.current.test.putNote
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
@@ -37,7 +34,6 @@ import java.nio.file.Path
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -402,25 +398,15 @@ traits:
                 contextMissingBySeat.mapValues { (_, v) -> v.jsonArray.map { it.jsonPrimitive.content } },
             )
 
-            // Q32: the 4.0 `advance` element reports the gate as `gate_blocked` (its detail lists each missing note with its
-            // seat); the bucketed missingBySeat map is the AdvanceService failure's, asserted here on the shared service.
+            // Q32: the 4.0 `advance` element reports the gate as `gate_blocked`; its detail lists each missing note with its
+            // seat, so the per-seat key sets are read from the element.
             val element = toolContext.advanceTool(transitionOp(SEAT_AWARE_QUEUE_ID, "start")).onlyResult()
             assertEquals("gate_blocked", element.errorCode(), "queue gate must block the start trigger: $element")
-            val blocked =
-                assertIs<AdvanceFailure.GateBlocked>(
-                    toolContext
-                        .advanceDirect(
-                            checkNotNull(toolContext.workItemRepository().getById(SEAT_AWARE_QUEUE_ID)),
-                            "start"
-                        ).failure()
-                )
-            val advanceMissingBySeat =
-                checkNotNull(buildMissingBySeatJson(blocked.missingBySeat)) { "a seat-aware gate buckets by seat: $blocked" }
 
             assertEquals(
-                contextMissingBySeat,
-                advanceMissingBySeat,
-                "get_context and the advance must report the identical missingBySeat for the same gate state",
+                contextMissingBySeat.mapValues { (_, v) -> v.jsonArray.map { it.jsonPrimitive.content }.toSet() },
+                element.missingKeysBySeat(),
+                "get_context and the advance must report the same missing notes per seat for the same gate state",
             )
         }
 
@@ -656,7 +642,7 @@ traits:
         }
 
     @Test
-    fun `SF6 - an advance complete with queue and work notes missing draws missingBySeat buckets from both phases`(
+    fun `SF6 - an advance complete with queue and work notes missing reports missing notes from both phases with their seats`(
         @TempDir tempDir: Path,
     ): Unit =
         runBlocking {
@@ -664,30 +650,34 @@ traits:
 
             val element = toolContext.advanceTool(transitionOp(SEAT_AWARE_WORK_ID, "complete")).onlyResult()
             assertEquals("gate_blocked", element.errorCode(), "the schema's queue+work notes are all missing: $element")
-            val blocked =
-                assertIs<AdvanceFailure.GateBlocked>(
-                    toolContext
-                        .advanceDirect(
-                            checkNotNull(toolContext.workItemRepository().getById(SEAT_AWARE_WORK_ID)),
-                            "complete"
-                        ).failure()
-                )
-            val missingBySeat = checkNotNull(buildMissingBySeatJson(blocked.missingBySeat)) { "$blocked" }
 
             // planner (queue: diagnosis, test-plan) and implementer/orchestrator/test-author (work)
-            // must ALL appear in one map -- buckets drawn from both phases, not just the current one.
+            // must ALL appear -- notes drawn from both phases, not just the current one.
             assertEquals(
-                listOf("planner", "implementer", "test-author", "orchestrator"),
-                missingBySeat.keys.toList(),
-                "bucket order = merged-seat order across BOTH phases, the orchestrator notes after the declared seats: $missingBySeat",
+                mapOf(
+                    "planner" to setOf("diagnosis", "test-plan"),
+                    "implementer" to setOf("implementation-notes"),
+                    "test-author" to setOf("test-manifest"),
+                    "orchestrator" to setOf("session-tracking"),
+                ),
+                element.missingKeysBySeat(),
+                "$element",
             )
-            assertEquals(
-                listOf("diagnosis", "test-plan"),
-                missingBySeat["planner"]!!.jsonArray.map { it.jsonPrimitive.content },
-                "planner's queue-phase notes must be present even though the item is already in WORK",
-            )
-            assertEquals(listOf("implementation-notes"), missingBySeat["implementer"]!!.jsonArray.map { it.jsonPrimitive.content })
-            assertEquals(listOf("session-tracking"), missingBySeat["orchestrator"]!!.jsonArray.map { it.jsonPrimitive.content })
-            assertEquals(listOf("test-manifest"), missingBySeat["test-author"]!!.jsonArray.map { it.jsonPrimitive.content })
+            val roleByKey =
+                element
+                    .errorDetail()!!["missing"]!!
+                    .jsonArray
+                    .map { it.jsonObject }
+                    .associate { it["key"]!!.jsonPrimitive.content to it["role"]!!.jsonPrimitive.content }
+            assertEquals("queue", roleByKey["diagnosis"], "planner's queue-phase notes are present even though the item is in WORK")
+            assertEquals("queue", roleByKey["test-plan"], "$element")
         }
+
+    /** The element's `error.detail.missing` keys grouped by their owning seat. */
+    private fun JsonObject.missingKeysBySeat(): Map<String, Set<String>> =
+        errorDetail()!!["missing"]!!
+            .jsonArray
+            .map { it.jsonObject }
+            .groupBy({ it["seat"]!!.jsonPrimitive.content }, { it["key"]!!.jsonPrimitive.content })
+            .mapValues { it.value.toSet() }
 }

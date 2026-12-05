@@ -4,6 +4,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigValidateResult
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
 import io.github.jpicklyk.mcptask.current.test.okResult
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -60,7 +61,7 @@ class ConfigValidateLintTest {
         root: UUID,
         key: String,
     ) {
-        rig.raw.planDocumentRepository().stash(root, "rule/$key", "Rule body for $key\n")
+        rig.raw.seedRawPlanDocument(root, "rule/$key", "Rule body for $key\n")
     }
 
     /** A valid document whose only finding, with `alpha` served, is the seat rule `nope` (rules/1). */
