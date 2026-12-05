@@ -25,9 +25,9 @@ import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.IndependenceMode
 import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
 import io.github.jpicklyk.mcptask.current.model.schema.LaneOutput
+import io.github.jpicklyk.mcptask.current.model.schema.NotePurpose
 import io.github.jpicklyk.mcptask.current.model.schema.ReviewLane
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
-import io.github.jpicklyk.mcptask.current.model.schema.NotePurpose
 import io.github.jpicklyk.mcptask.current.model.schema.SkillMode
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 
@@ -1872,7 +1872,6 @@ internal object YamlSchemaParser {
         }
     }
 
-    /** Reads `skill_mode`: `invoke` or `method-on-diff`; anything else, or a mode with no skill, is invoke. */
     /**
      * Reads a note entry's `purpose`. Absent or null is none. An unknown or non-string value is one soft finding (an
      * error under strict parsing, a warning in migration mode) and the entry is kept without a purpose.
@@ -1894,6 +1893,7 @@ internal object YamlSchemaParser {
         return purpose
     }
 
+    /** Reads `skill_mode`: `invoke` or `method-on-diff`; anything else, or a mode with no skill, is invoke. */
     private fun parseSkillMode(
         raw: Any?,
         hasSkill: Boolean,

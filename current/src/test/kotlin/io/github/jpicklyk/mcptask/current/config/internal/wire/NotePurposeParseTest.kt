@@ -83,7 +83,15 @@ class NotePurposeParseTest {
 
                 assertEquals(emptyList(), doc.errors.map { it.path }, "${p.name} $value")
                 assertEquals(NotePurpose.fromConfigString(value), p.entries(doc).single().purpose, "${p.name} $value")
-                assertEquals(value, p.entries(doc).single().purpose?.wire, "${p.name} $value")
+                assertEquals(
+                    value,
+                    p
+                        .entries(doc)
+                        .single()
+                        .purpose
+                        ?.wire,
+                    "${p.name} $value"
+                )
             }
         }
     }
@@ -93,7 +101,13 @@ class NotePurposeParseTest {
         for (p in places) {
             val strict = document(p.yaml(entry("acceptance-claims"), entry("goal")), ParseMode.STRICT)
             assertEquals(listOf("${p.pointer}/purpose"), strict.errors.map { it.path }, p.name)
-            assertTrue(!strict.errors.single().reason.endsWith("ignoring"), strict.errors.single().reason)
+            assertTrue(
+                !strict.errors
+                    .single()
+                    .reason
+                    .endsWith("ignoring"),
+                strict.errors.single().reason
+            )
             assertNull(p.entries(strict)[0].purpose, p.name)
             assertEquals(NotePurpose.GOAL, p.entries(strict)[1].purpose, p.name)
 

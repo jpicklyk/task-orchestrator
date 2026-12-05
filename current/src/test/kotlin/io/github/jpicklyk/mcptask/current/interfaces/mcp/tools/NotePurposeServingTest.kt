@@ -4,7 +4,6 @@ import io.github.jpicklyk.mcptask.current.config.ServerFeatures
 import io.github.jpicklyk.mcptask.current.config.internal.wire.CfgKit
 import io.github.jpicklyk.mcptask.current.config.internal.wire.effectiveOp
 import io.github.jpicklyk.mcptask.current.config.internal.wire.list
-import io.github.jpicklyk.mcptask.current.config.internal.wire.obj
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
@@ -120,7 +119,7 @@ class NotePurposeServingTest {
     }
 
     @Test
-    fun `S7 items_read schema serves purpose where declared and omits it elsewhere, by type and by item, with and without guidance`(): Unit =
+    fun `S7 items_read schema serves purpose where declared and omits it elsewhere, by type and by item`(): Unit =
         runBlocking {
             val f = fixture()
             val item = f.item("typed", Role.QUEUE)

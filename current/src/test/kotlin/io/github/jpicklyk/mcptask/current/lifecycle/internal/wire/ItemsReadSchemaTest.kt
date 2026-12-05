@@ -260,7 +260,7 @@ class ItemsReadSchemaTest {
         }
 
     @Test
-    fun `DT7 the declared-types answer advertises declaredTypes once, then orchestratorBinding, seatDispatch and notePurpose last and once`(): Unit =
+    fun `DT7 declared-types advertises declaredTypes once, then orchestratorBinding, seatDispatch and notePurpose last`(): Unit =
         irApp(db.db, dir, yaml = yaml) { _ ->
             val features =
                 select(schema(""))
