@@ -30,7 +30,7 @@ Owner: [config-format.md](../manage-schemas/references/config-format.md) "Seat-e
 ## 5. Seat binding
 
 Question: is it a recommended skill or rule (one the plugin ships for a seat to take up) that this project keeps, drops or extends for one seat?
-Goes in: that seat's `skills` or `rules`, a plain list that is the seat's whole binding: a seat that declares none is bound to nothing ([0024](../../../../design/decisions/0024-seats-are-explicit.md)). Never an edit of the plugin's tables.
+Goes in: that seat's `skills` or `rules`, a plain list that is the seat's whole binding: a seat that declares none is bound to nothing. Never an edit of the plugin's tables.
 Owner: [config-format.md](../manage-schemas/references/config-format.md) "Seat-entry fields (`seats[]`, schema-level or trait-level)" (the `rules` and `skills` rows); [example-schemas.md](../manage-schemas/references/example-schemas.md) "Seats: the recommended lists"; [audit-workflow.md](../manage-schemas/references/audit-workflow.md) "Stage 2 - Pointer (skill names)" shows where each binding comes from.
 
 ## 6. Protocol rule
@@ -45,4 +45,3 @@ Question: is it how Task Orchestrator itself works: tools, phases, gates, runs, 
 Not configurable from a project; a change here is a plugin change. Engineering skills are not here: they are layers 4 and 5.
 Owner: [README.md](../../hooks/README.md) "Plugin hooks".
 
-The why of the order is decision 0018, which resolves in a source checkout: [0018-content-placement.md](../../../../design/decisions/0018-content-placement.md).

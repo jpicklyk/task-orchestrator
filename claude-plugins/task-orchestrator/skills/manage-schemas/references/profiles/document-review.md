@@ -29,7 +29,6 @@ work_item_schemas:
 server with `API_AUTH_MODE=jwks` (a server setting, not config): the principal on the note is then
 the credential's holder. To make the approval a decision only a person can give, route it through a
 decision class with `answerers: human-only` (answered with a `kind: human` credential, which a stdio
-server does not have; see
-[Decision classes](../../../../../../current/docs/config-reference.md#decision-classes-decision_classes)).
+server does not have).
 Be candid about the boundary: requiring that a *specific actor class* fills a specific
 note key is convention, not schema-enforced.

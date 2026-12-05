@@ -1,6 +1,6 @@
 # Config Format Reference
 
-The schema-authoring guide for `.taskorchestrator/config.yaml`: how to write note entries, traits, dispatch, seats, resources, independence and the plugin's own settings. What the server accepts, which key has which owner, how a push is validated and what a schema pin is are in [config-reference.md](../../../../../current/docs/config-reference.md) - this guide links there instead of repeating them.
+The schema-authoring guide for `.taskorchestrator/config.yaml`: how to write note entries, traits, dispatch, seats, resources, independence and the plugin's own settings.
 
 ---
 
@@ -126,11 +126,11 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
 `skill` field - no new schema field, no config syntax change. A note whose `skill` names a served rule key (for example `skill: closure-notes`) reaches the run-wave seat that owns the note as a rule, on every phase: a review lane lists it with its seat's `rules`, and the note's other skills stay skills, invoked in order. A note `skill` that names another seat role's protocol rule (`protocol.*`) is dropped and reported, as for a seat's `rules` below.
 
 - **Storage.** Rule text is stored per project root as a `rule` document (`kind: rule`, `slug` = the
-  key) with the [`docs_write`](../../../../../current/docs/api-reference.md#docs_write) `upsert` op,
+  key) with the `docs_write` `upsert` op,
   which needs the `write-docs` capability (`write-config` does not grant it). The document's
   `contentHash` (SHA-256 of the LF-normalized body) doubles as the rule's `rulesVersion`. The 3.x
   routes that wrote and read rules are gone.
-- **Serving.** The [`config`](../../../../../current/docs/api-reference.md#config) tool's `rules` op
+- **Serving.** The `config` tool's `rules` op
   reads that store back, verbatim, never re-parsing or re-rendering the body: `rootId` alone lists
   `{key, rulesVersion, updatedAt}`, `rootId` with `key` returns one rule's body, and `itemId` with
   `noteKey` follows the item's effective schema to the rule under the item's root. It needs `read`
@@ -192,13 +192,13 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
 
 ## Lifecycle Modes
 
-`lifecycle` (lowercase) sets what happens when children reach terminal: `auto` (the default) cascades the parent, into `review` when its schema has a review phase and to terminal otherwise, `manual` and `permanent` suppress the cascade, and `none` makes the item lifecycle-free (see [Lifecycle-free items](../../../../../current/docs/config-reference.md#lifecycle-free-items)). The removed `auto-reopen` value is an error in a push.
+`lifecycle` (lowercase) sets what happens when children reach terminal: `auto` (the default) cascades the parent, into `review` when its schema has a review phase and to terminal otherwise, `manual` and `permanent` suppress the cascade, and `none` makes the item lifecycle-free. The removed `auto-reopen` value is an error in a push.
 
 ---
 
 ## Matching Rules
 
-Schema resolution is by exact `type` over the root's own config, then the server config; an item no schema matches is schema-free. The schema is pinned when the item is created: see [Schema pins](../../../../../current/docs/config-reference.md#schema-pins). Tags are never consulted.
+Schema resolution is by exact `type` over the root's own config, then the server config; an item no schema matches is schema-free. An item is pinned to the config versions current when it was created, changed type or traits, moved roots or was reopened (or by `items_write` `repin`), so a later push never changes work under way; `items_read` `get` shows `schemaVersion` and `stale: true` when a newer config exists. Tags are never consulted.
 
 ---
 
@@ -251,8 +251,7 @@ name a declared/registered key, or the transition is rejected, naming the unreco
 known-key list. Declared keys (both `exclusive`, once acquired, and `advisory`) are
 **auto-recorded** into `consumedCredentials` on work entry - you do not need to repeat them in
 `credentialRefs`. Items that declare no resources are unaffected: `credentialRefs` there stays an
-open, format-only-validated field. See [`api-reference.md`](../../../../../current/docs/api-reference.md)
-for the full `credentialRefs` contract.
+open, format-only-validated field.
 
 ---
 
@@ -300,8 +299,7 @@ a statement about **phase-level** profiles only.
 
 Per-seat overrides follow their own rule: for a `(phase, seat)` pair a model-selecting override from a
 seat-only trait outranks the other overrides whatever the order, and otherwise the first override in
-trait order wins (see "Seats" and
-[Seat dispatch precedence](../../../../../current/docs/config-reference.md#seat-dispatch-precedence)).
+trait order wins (see "Seats").
 
 ### How effort reaches a dispatch
 
@@ -339,7 +337,7 @@ this plugin.
 - **`classes`**: class name to `{model, effort}`, at least one of the two. A field replaces the plugin class's field; `use` stays the plugin's. The model must be one of the policy's `models` and the effort one of its `escalation.levels`. An unknown class, an unknown field, an empty entry or a bad value is an error naming the file and `classes.<key>[.<field>]`.
 - **`tiers`**: the shape of the plugin's `tiers` (`thresholds`, `rows`, `forceUp`, `forceDown`); thresholds and rows merge per field, a force list replaces the plugin's list.
 - **Alias key**: `coordinator` is accepted for one release as the old name of the `orchestrator` class; a file with both keys is an error.
-- **Scope**: classes serve work that is not a seat: orchestrators, research, retrospectives, audits, the run-inserted declarations extractor and hand dispatch outside a run. A seat's model and effort come from its declared dispatch, never from a class ([0024](../../../../../design/decisions/0024-seats-are-explicit.md)).
+- **Scope**: classes serve work that is not a seat: orchestrators, research, retrospectives, audits, the run-inserted declarations extractor and hand dispatch outside a run. A seat's model and effort come from its declared dispatch, never from a class.
 - **Readers**: run-wave plans (the inserted extractor), ralph, the retrospective dispatch, the director's launch profiles (`projectForClass` in `scripts/lib/dispatch-overlay.mjs`), run-audit's `dispatchClasses` and the Code Mode reviewer (both through `run-planner.mjs dispatch-classes`) and `scripts/tier-policy.mjs` (`tiers`). A malformed overlay fails them at start, except the retrospective dispatch, which falls back to the plugin class.
 - **`tier-policy.json`**: the earlier file for `tiers` alone is read as a deprecated alias, with a warning, only when the overlay has no `tiers`; when it has them, `tier-policy.json` is ignored.
 
@@ -351,8 +349,7 @@ dispatch profile (agent/model/effort) applies to it - without the orchestrator k
 outside the config file. Seats are served to clients as an orchestration signal (`items_read`
 `context`, `items_read` `schema`). On an item that is a member of a run that is not closed and whose
 pinned schema declares seats, the server also **enforces** them: a seat token may send only the
-transitions its seat allows and write only its own seat's note keys (see "Seat transitions" below and
-[Seat transitions](../../../../../current/docs/config-reference.md#seat-transitions)). A config with no
+transitions its seat allows and write only its own seat's note keys (see "Seat transitions" below). A config with no
 `seats:` anywhere is unaffected: no seat-related field appears in any response. A seat-less or
 schema-free run member may still be assigned `implementer` or `planner`, plus `reviewer` when its schema has a
 review-role note; those tokens carry no lane enforcement (the first writer's seat owns a note).
@@ -401,7 +398,7 @@ traits:
 | `transitions` | no | list | The triggers other than `start` that a token for this seat may send: `complete`, `block`, `hold`, `resume`, `cancel`, `reopen`. Absent: `block` and `hold`. A non-list or an unknown value rejects a push. See "Seat transitions". |
 | `after` | no | list of strings | Seat names this seat's work logically follows - an ordering **hint**, not enforced by the server. A name outside the declaring scope, or naming a seat in a different phase, is served exactly as declared. |
 | `reads_exclude` | no | list of strings | Note keys this seat should **not** read - a hint powering test-author-style blindness. Parsed and served only; blindness is a process discipline, not a server-side check. Separate from a note entry's own `independent_of`. |
-| `skills` | no | list of strings | Skill names the seat should invoke (its method skills), served as written. The list is the seat's whole binding: absent or `[]` binds no skill, and the plugin keeps no defaults by seat name ([0024](../../../../../design/decisions/0024-seats-are-explicit.md)); setup templates and [example-schemas.md](example-schemas.md) write recommended lists. The plugin reads the list only when the server lists the `seatSkills` feature. Duplicates collapse. A non-list value, or a non-string or blank element, is a parser finding: an error on push (`STRICT`) and a warning only under `MIGRATION`, where such a value leaves the field absent and a bad element is dropped. Existence is not checked and nothing in the server enforces the list; the plugin's skill gate holds the seat's first file edit, shell write or phase note write until the listed skills its agent file does not preload are invoked |
+| `skills` | no | list of strings | Skill names the seat should invoke (its method skills), served as written. The list is the seat's whole binding: absent or `[]` binds no skill, and the plugin keeps no defaults by seat name; setup templates and [example-schemas.md](example-schemas.md) write recommended lists. The plugin reads the list only when the server lists the `seatSkills` feature. Duplicates collapse. A non-list value, or a non-string or blank element, is a parser finding: an error on push (`STRICT`) and a warning only under `MIGRATION`, where such a value leaves the field absent and a bad element is dropped. Existence is not checked and nothing in the server enforces the list; the plugin's skill gate holds the seat's first file edit, shell write or phase note write until the listed skills its agent file does not preload are invoked |
 | `rules` | no | list of strings | Rule keys this seat is given, on a run dispatch and in the seat hint of a hand dispatch alike. The list is the seat's whole binding: absent or `[]` binds no project rule. The seat's protocol rule, plus the commit protocol (`protocol.commit`) for a seat that writes, is always given first, chosen by the plugin from the seat's `enters` and `writes`. A project may replace a protocol rule's text by serving its own copy under the same key; that copy then stops receiving plugin updates, and the manage-schemas audit reports it as project-authored. To add conduct for a seat, put a rule on the seat's `rules` list. Duplicates collapse; a key that does not match the rule key grammar, or a non-string element, is dropped, and is an error on push (`STRICT`) and a warning only under `MIGRATION`. Existence is not checked, and served only when declared. Never enforced by the server: a declared key the root does not serve is a degradation the run planner reports |
 | `agent` / `model` / `effort` | no | strings | The seat's own dispatch profile, read like a trait's phase dispatch profile and served on the seat when the server lists the `seatDispatch` feature. See "Seat dispatch" below |
 
@@ -417,7 +414,7 @@ A type whose items run agents in a run declares its seats; the run planner exclu
 
 ### Seat transitions
 
-A seat token sends `start` only into the phase of a seat that sets `enters: true`, and every other trigger it sends must be in its `transitions:` list (default `block`, `hold`). The full rules are in [config-reference.md, Seat transitions](../../../../../current/docs/config-reference.md#seat-transitions).
+A seat token sends `start` only into the phase of a seat that sets `enters: true`, and every other trigger it sends must be in its `transitions:` list (default `block`, `hold`). An entering seat may not list `complete` or `cancel`, so the seat that opens a phase cannot close the item. A refusal is `seat_forbidden`; `unowned` and `director` are not allowed as seat names.
 
 ### Per-seat dispatch overrides (`dispatch.<phase>.seats.<seat>`)
 
@@ -479,7 +476,7 @@ order (item `traits` first, then `default_traits`):
    `delegated` gives `agent: null` (such as `test-author`) drops that `agent: null`. The validator warns
    when a `default_traits` list names a model-selecting trait after an earlier trait whose override for
    that seat is not itself model-selecting (the earliest overrider decides); the warning
-   is a migration aid and never rejects a push. See [Seat dispatch precedence](../../../../../current/docs/config-reference.md#seat-dispatch-precedence).
+   is a migration aid and never rejects a push.
 
 ### Structural errors (F1-F5) - reject the push and fail the boot import
 
@@ -489,7 +486,7 @@ A structural error in a `seats:` list (F1-F5, for example two entering seats in 
 
 A required note that has no seat owning it - no `seat` declared, an unknown seat name, or a `seat`
 declared for a different phase than the note's own `role` (the exception is `seat: orchestrator`, owned in any phase with no seat declared) - is served under the reserved
-`"unowned"` key in `missingBySeat` (see `api-reference.md` for the response shape).
+`"unowned"` key in `missingBySeat`.
 This is deliberate, not an error: it lets an orchestrator see at a glance which missing notes have no
 seat routing at all, so a schema can be seat-aware for *some* notes while others stay unowned.
 `unowned` buckets are always sorted last among non-empty buckets; the reserved name itself can never be
@@ -499,13 +496,13 @@ used for a real seat (F3).
 
 ## Orchestrator Binding (`orchestrator:`)
 
-An `orchestrator:` block with `rules` (rule keys) and `skills` (skill names) at the config root and under a trait binds the orchestrator; it is not a seat and never makes a type seat-aware. What the server accepts and serves is in [config-reference.md](../../../../../current/docs/config-reference.md#orchestrator-binding); this section is how the plugin reads it.
+An `orchestrator:` block with `rules` (rule keys) and `skills` (skill names) at the config root and under a trait binds the orchestrator; it is not a seat and never makes a type seat-aware. A per-root document silent on a list inherits the server's; the server serves the binding and enforces nothing.
 
-The plugin resolves one line from three inputs: the protocol key `protocol.orchestrator` (the `orchestrator` row of its seat rule table, `hooks/lib/seat-rules.json`), the served binding and the root's served rule list. RULES is the protocol key, then the root `rules`, then each trait's `rules`; SKILLS is the root `skills`, then each trait's `skills`; duplicates collapse. Every list is a plain list and the root list is the orchestrator's whole binding: a root that declares no list binds no project rule or skill, and the plugin keeps no orchestrator defaults ([0024](../../../../../design/decisions/0024-seats-are-explicit.md)). Another role's protocol key is dropped, and a key the root does not serve is dropped, a declared one with a note. The protocol key is named only when the root serves it.
+The plugin resolves one line from three inputs: the protocol key `protocol.orchestrator` (the `orchestrator` row of its seat rule table, `hooks/lib/seat-rules.json`), the served binding and the root's served rule list. RULES is the protocol key, then the root `rules`, then each trait's `rules`; SKILLS is the root `skills`, then each trait's `skills`; duplicates collapse. Every list is a plain list and the root list is the orchestrator's whole binding: a root that declares no list binds no project rule or skill, and the plugin keeps no orchestrator defaults. Another role's protocol key is dropped, and a key the root does not serve is dropped, a declared one with a note. The protocol key is named only when the root serves it.
 
 `session-start` delivers the line in the Project Scope or Personal Scope section for an orchestration session with a project or personal root (not a knowledge session, not a suppressed one). It reads the root binding only, from the declared-types form of `items_read` `schema`; a server that does not list the `orchestratorBinding` feature, an unreachable server or a missing REST API leaves only the protocol key, and the line says the project binding was not read. A trait's binding is not read at session start, since no item is in view.
 
-The run plan carries the same line as `args.orchestratorLine`, and `explain` prints it after the `Seat skills:` line. The run plan reads the first planned member's pinned binding while session-start reads the root at the config heads, so after a push the two lines differ until the members are re-pinned (see the "Pins" paragraph in [`api-reference.md`](../../../../../current/docs/api-reference.md)). Its root lists come from the first planned member's served binding, then every planned member's trait additions follow in member order, filtered by the snapshot's `rulesServed` (absent: kept, with the not_found sentence). A server without `orchestratorBinding` gives the protocol key alone and the not-read sentence. SubagentStart delivers the same line to the `task-orchestrator:orchestrator` agent, with the run helper's path.
+The run plan carries the same line as `args.orchestratorLine`, and `explain` prints it after the `Seat skills:` line. The run plan reads the first planned member's pinned binding while session-start reads the root at the config heads, so after a push the two lines differ until the members are re-pinned. Its root lists come from the first planned member's served binding, then every planned member's trait additions follow in member order, filtered by the snapshot's `rulesServed` (absent: kept, with the not_found sentence). A server without `orchestratorBinding` gives the protocol key alone and the not-read sentence. SubagentStart delivers the same line to the `task-orchestrator:orchestrator` agent, with the run helper's path.
 
 ---
 
@@ -564,7 +561,7 @@ Default: absent - a workspace with no `project:` block is unscoped.
 
 ### Behavior
 
-- **Honored per-root.** When the full config text is pushed per-root (`config` `push`), the embedded `project.rootId` is checked as a mismatch guard against the target `rootId`: a different value is rejected unless `force`. The server file's `project:` is not config; the one exception is that a server file whose `project.rootId` names a depth-0 root is imported as that root's config, held to the per-root rules, and a malformed or unknown `rootId` fails startup (see [Parse modes](../../../../../current/docs/config-reference.md#parse-modes)). Locally, the block is read by Claude Code: the SessionStart hook and plugin skills use it to scope their output to `rootId`.
+- **Honored per-root.** When the full config text is pushed per-root (`config` `push`), the embedded `project.rootId` is checked as a mismatch guard against the target `rootId`: a different value is rejected unless `force`. The server file's `project:` is not config; the one exception is that a server file whose `project.rootId` names a depth-0 root is imported as that root's config, held to the per-root rules, and a malformed or unknown `rootId` fails startup. Locally, the block is read by Claude Code: the SessionStart hook and plugin skills use it to scope their output to `rootId`.
 - **Created by** `/task-orchestrator:init` or `/adopt-project-scope` when the user opts into anchoring session context to a single project root item.
 - **Personal root.** `/task-orchestrator:init --user` writes a `project:` block into the user-level file whose root is a `type: project` item tagged `personal-root`. It is anchor-only: new items are parented under it, but reads stay unscoped (no `ancestorId`/`anchorId`), so the dashboard may show other projects' items.
 - **Opt-in convention.** Scoping is not enforced - its absence just means skills operate without a default root anchor, falling back to unscoped behavior.
@@ -596,8 +593,7 @@ work_item_schemas:
 The Claude Code plugin keeps its own settings under `extensions.claude-code`. The server stores
 `extensions` without reading it (it must be a mapping), so these keys can change without a server
 release, and an edit takes effect on the next hook fire, with no reconnect. A top-level copy of any of
-them (`orchestration:`, `retrospective:`) is rejected by a push and only warned about at server boot
-(see [config-reference.md, `extensions`](../../../../../current/docs/config-reference.md#extensions)). `extensions` and `claude-code` must be block mappings; the hooks ignore a flow-form (`{...}`) block there, while the leaf section may be inline.
+them (`orchestration:`, `retrospective:`) is rejected by a push and only warned about at server boot. `extensions` and `claude-code` must be block mappings; the hooks ignore a flow-form (`{...}`) block there, while the leaf section may be inline.
 
 ```yaml
 extensions:
@@ -728,8 +724,7 @@ Config resolves in **two layers**, chosen per work item by its `rootId`:
 
 A push is **strict**: it validates the whole document (`config` `validate` runs the same pipeline without
 writing) and any error rejects it with `config_invalid` and a `{path, reason}` list; nothing is stored. Through the `config` tool a push is one element of a non-atomic call: the call-level error is `partial_failure`, and `config_invalid` with `detail.errors` is at `data.results[0].error`.
-The server file is held to the same rules at boot, with a narrow allowance for the 3.x plugin sections and `schema_resolution`
-(see [Parse modes](../../../../../current/docs/config-reference.md#parse-modes)); any other error fails
+The server file is held to the same rules at boot, with a narrow allowance for the 3.x plugin sections and `schema_resolution`; any other error fails
 startup.
 
 ### How the layers combine
@@ -836,7 +831,7 @@ Treat a bare `warn`/`reject` config as a discipline aid, not a security control;
 
 ## Run Budgets (`runs:`)
 
-The top-level `runs:` block (server file or per-root document, resolved per field: the root's value, else the server's, else the default) sets `stall_after` and optional `budgets` ceilings a run may declare up to. The keys, their types and defaults are in [config-reference.md, Runs](../../../../../current/docs/config-reference.md#runs-runs); how the server enforces a run's budget, and the decisions a limit raises, are in [Fleet Deployment](../../../../../current/docs/fleet-deployment.md#run-budgets-and-caps) and the [workflow guide](../../../../../current/docs/workflow-guide.md#runs-seats-and-decisions). Who may answer a limit decision is a `decision_classes:` setting: see [Decision classes](../../../../../current/docs/config-reference.md#decision-classes-decision_classes).
+The top-level `runs:` block (server file or per-root document, resolved per field: the root's value, else the server's, else the default) sets `stall_after` and optional `budgets` ceilings a run may declare up to. An `assign` over the attempt cap pauses the run and raises a high-severity `attempt-cap` decision (`allow_one`, `skip_item` or `stop`); one past `max_active_seats` is `run_at_capacity`. Who may answer a limit decision is a `decision_classes:` setting.
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -863,8 +858,7 @@ decision_classes:
 - The limit classes (`run-budget`, `attempt-cap`) may be raised to `human-only` but are never `any-actor`; a push that lowers them is rejected at `/decision_classes/<name>/answerers`.
 - A `human-only` class cannot be answered on a stdio server: every caller there is the `local` agent principal.
 - Raising a class that is not declared fails `invalid_request /class`.
-
-The full tables are in [config-reference.md](../../../../../current/docs/config-reference.md#decision-classes-decision_classes).
+- Built-in defaults: `attempt-cap` and `run-budget` are `director-or-human`, `high`, never expire; `deviation` is `director-or-human`, `normal`, 14400; `question` is `any-actor`, `low`, never, `freeform: true`.
 
 ## Key Stability Warning
 

@@ -156,7 +156,7 @@ Each `awaiting_decision` entry carries a server-computed `resumable` (true when 
 ### Enrichment
 
 - **Containers are shelves, not work.** Items with tag or `type` = `container` never count as active; exclude them from the In Flight list.
-- **Active** = health `active.items` minus containers. **Blocked / stalled** = the health lists as they are. Items of a `lifecycle: none` schema have no role, so role-filtered lists and counts leave them out: the dashboard covers role-bearing work (config-reference.md, Lifecycle-free items).
+- **Active** = health `active.items` minus containers. **Blocked / stalled** = the health lists as they are. Items of a `lifecycle: none` schema have no role, so role-filtered lists and counts leave them out: the dashboard covers role-bearing work.
 - **Workstreams** = non-terminal roots with children. Progress = `terminal / total` from `childCounts`, rendered `N/M terminal` (not `done`: the terminal bucket includes cancelled items). "Next up" = the highest-priority queue row from step 5 whose `parentId` is that root.
 - **Standalone queue roots** group by kind: the `type` if set; else the first tag not in {`agent-observation`, `feature`, `container`}; else "Uncategorized".
 - **Rollup threshold:** a group of more than 5 renders as a count line by kind, listing items only when priority is medium or higher or tagged `action-item`.

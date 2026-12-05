@@ -34,8 +34,7 @@ Models are Claude Code aliases (`opus`, `sonnet`, `haiku`, `fable`); each resolv
 
 For an item's seat: the seat entry's own `agent`, `model` and `effort`, then the trait's phase
 `dispatch`, then its per-seat override, field by field. No class is chosen by a seat's name or phase:
-a run seat whose model or effort resolves to nothing is refused by the run planner
-([0024](../../../../design/decisions/0024-seats-are-explicit.md)). Trait `dispatch` answers "this item
+a run seat whose model or effort resolves to nothing is refused by the run planner. Trait `dispatch` answers "this item
 needs more than its seat declares". Work with no item seat (orchestrators, retrospectives, research,
 audits, bulk writes, the run-inserted declarations extractor, a hand dispatch on a seat-less item): the
 class alone decides, the project overlay's value when the overlay sets one, else the plugin's.

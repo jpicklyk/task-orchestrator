@@ -45,7 +45,7 @@ Parse the file. If YAML is invalid, report the parse error with line number (if 
 **For `work_item_schemas` entries:**
 - Schema key should be kebab-case (warn if not)
 - Value must be a mapping containing optional `lifecycle`, optional `default_traits`, optional `seats`, and an optional `notes` list
-- `lifecycle` (if present) must be one of: `auto`, `manual`, `permanent`, `none` (lowercase only; the removed `auto-reopen` is an error). `none` makes the items lifecycle-free: no notes may be `required: true` and no `seats` may be declared (see [Lifecycle-free items](../../../../../current/docs/config-reference.md#lifecycle-free-items))
+- `lifecycle` (if present) must be one of: `auto`, `manual`, `permanent`, `none` (lowercase only; the removed `auto-reopen` is an error). `none` makes the items lifecycle-free: no notes may be `required: true` and no `seats` may be declared
 - `default_traits` (if present) must be a list of strings
 - `notes` must be a list of note definitions
 

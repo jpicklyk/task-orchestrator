@@ -114,7 +114,7 @@ Keys vary per schema; take them from `schema[]`, never from assumption.
 
 **Invariant:** only an entry seat moves its item, and only into its own phase; the orchestrator owns every other transition.
 
-**Item in an open run.** On a member of an open or paused run whose schema declares seats, the orchestrator's `advance`, `notes_write` and `items_write` carry the run's token as top-level `seatToken`. With it only `orchestrator`-seat note keys are writable; other seat-owned keys answer `note_owned_by_other`. See `current/docs/config-reference.md` ("Seat transitions"). Find the membership by listing the root's runs, then reading each run's frontier (a non-terminal member is in `ready`, `inFlight` or `waiting`):
+**Item in an open run.** On a member of an open or paused run whose schema declares seats, the orchestrator's `advance`, `notes_write` and `items_write` carry the run's token as top-level `seatToken`. With it only `orchestrator`-seat note keys are writable; other seat-owned keys answer `note_owned_by_other`. Find the membership by listing the root's runs, then reading each run's frontier (a non-terminal member is in `ready`, `inFlight` or `waiting`):
 
 ```to-call
 {"tool": "runs_read", "select": "list", "args": {"rootId": "ce064d2c", "status": "open"}}
