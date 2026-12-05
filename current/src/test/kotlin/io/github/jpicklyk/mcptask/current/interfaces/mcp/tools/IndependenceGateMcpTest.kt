@@ -3,7 +3,6 @@ package io.github.jpicklyk.mcptask.current.interfaces.mcp.tools
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.bootstrap.ServerComposition
 import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceCascadeEvent
-import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceFailure
 import io.github.jpicklyk.mcptask.current.lifecycle.NoteSchemaJson
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
@@ -17,7 +16,7 @@ import io.github.jpicklyk.mcptask.current.test.advanceDirect
 import io.github.jpicklyk.mcptask.current.test.advanceTool
 import io.github.jpicklyk.mcptask.current.test.completeTreeOp
 import io.github.jpicklyk.mcptask.current.test.errorCode
-import io.github.jpicklyk.mcptask.current.test.failure
+import io.github.jpicklyk.mcptask.current.test.errorDetail
 import io.github.jpicklyk.mcptask.current.test.itemsWrite
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.onlyResult
@@ -45,7 +44,6 @@ import java.nio.file.Path
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -90,8 +88,8 @@ import kotlin.test.assertTrue
  * of its own.
  *
  * Q32 port: the primary transition runs through the production `advance` tool (its element carries `ok` and the
- * non-empty `violations` array in the same shape as before; a REJECT block is the element's `gate_blocked`). What the
- * 4.0 element no longer carries -- the REJECT failure's own violation list and the cascade events' violations -- is
+ * non-empty `violations` array in the same shape as before; a REJECT block is the element's `gate_blocked`). REJECT
+ * findings are asserted on the wire element (its `error.detail.violations` reasons); the cascade events' violations are
  * asserted on the shared AdvanceService outcome (rendered with the production [NoteSchemaJson] builder where the
  * oracle compares JSON).
  */
@@ -240,22 +238,32 @@ work_item_schemas:
         trigger: String
     ): JsonObject = toolContext.advanceTool(transitionOp(itemId, trigger)).onlyResult()
 
-    /** The same transition straight through the shared AdvanceService (for the REJECT violations and the cascades). */
+    /** The same transition straight through the shared AdvanceService (for the cascades). */
     private suspend fun advanceOutcome(
         toolContext: ToolExecutionContext,
         itemId: UUID,
         trigger: String
     ) = toolContext.advanceDirect(checkNotNull(toolContext.workItemRepository().getById(itemId)), trigger)
 
-    /** The REJECT block's violations, rendered by the production builder (the 3.x element's `violations` shape). */
-    private suspend fun rejectViolations(
-        toolContext: ToolExecutionContext,
-        itemId: UUID,
-        trigger: String
-    ): JsonArray {
-        val blocked = assertIs<AdvanceFailure.GateBlocked>(advanceOutcome(toolContext, itemId, trigger).failure())
-        return checkNotNull(NoteSchemaJson.buildViolationsArray(blocked.violations)) { "a REJECT block carries violations: $blocked" }
+    /** The independence reasons of a REJECT element's `error.detail.violations`, in wire order. */
+    private fun rejectReasons(element: JsonObject): List<String> =
+        element
+            .errorDetail()
+            ?.get("violations")
+            ?.jsonArray
+            .orEmpty()
+            .map { it.jsonObject }
+            .filter { it["gate"]!!.jsonPrimitive.content == "independence" }
+            .map { it["reason"]!!.jsonPrimitive.content }
+
+    /** The wire reason of a violation entry (the `violations` array shape), as the policy words it. */
+    private fun wireReason(violation: JsonElement): String {
+        val entry = violation.jsonObject
+        val seat = entry["conflictingSeat"]?.jsonPrimitive?.content?.let { " conflicts with seat $it" } ?: ""
+        return "${entry["key"]!!.jsonPrimitive.content}: ${entry["constraint"]!!.jsonPrimitive.content}$seat"
     }
+
+    private fun isWaived(violation: JsonElement): Boolean = violation.jsonObject["waived"]?.jsonPrimitive?.boolean ?: false
 
     /** The first cascade event (the parent's) of a successful service advance; later ones are further ancestors. */
     private suspend fun cascadeOf(
@@ -335,10 +343,19 @@ work_item_schemas:
             val rejectTransition = advance(rejectContext, rejectItem.id, "start")
             assertFalse(rejectTransition["ok"]!!.jsonPrimitive.boolean, "REJECT must block: $rejectTransition")
             assertEquals("gate_blocked", rejectTransition.errorCode())
-            val blocked = assertIs<AdvanceFailure.GateBlocked>(advanceOutcome(rejectContext, rejectItem.id, "start").failure())
-            assertEquals(0, blocked.missingNotes.size, "a violations-only block carries no missing notes")
-            val rejectViolations = rejectViolations(rejectContext, rejectItem.id, "start")
-            assertEquals(warnViolations, rejectViolations, "the computed violations must be identical in WARN and REJECT")
+            assertTrue(
+                rejectTransition
+                    .errorDetail()!!["missing"]
+                    ?.jsonArray
+                    .orEmpty()
+                    .isEmpty(),
+                "a violations-only block: $rejectTransition"
+            )
+            assertEquals(
+                warnViolations.filterNot { isWaived(it) }.map { wireReason(it) },
+                rejectReasons(rejectTransition),
+                "the computed violations must be identical in WARN and REJECT",
+            )
         }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -405,12 +422,9 @@ work_item_schemas:
                 transition["ok"]!!.jsonPrimitive.boolean,
                 "REJECT must still block on an unwaived missing_actor entry: $transition"
             )
-            val violations = rejectViolations(toolContext, item.id, "start")
-            assertEquals(1, violations.size, "violations: $violations")
-            val entry = violations[0].jsonObject
-            assertEquals("test-manifest", entry["key"]!!.jsonPrimitive.content)
-            assertEquals("missing_actor", entry["constraint"]!!.jsonPrimitive.content)
-            assertFalse(entry["waived"]?.jsonPrimitive?.boolean ?: false, "must never be marked waived: $entry")
+            val reasons = rejectReasons(transition)
+            assertEquals(1, reasons.size, "reasons: $reasons")
+            assertTrue(reasons[0].startsWith("test-manifest: missing_actor"), "an unwaived entry reaches the wire: $reasons")
         }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -478,14 +492,21 @@ work_item_schemas:
                 val advanceItem = createItem(toolContext, root, "indep-gate")
                 upsertNote(toolContext, advanceItem.id, "implementation-notes", "work", "impl", actorId = "shared-actor")
                 upsertNote(toolContext, advanceItem.id, "test-manifest", "work", "tm", actorId = "shared-actor")
-                val advanceViolations =
-                    if (mode == "warn") {
-                        advance(toolContext, advanceItem.id, "start")["violations"]!!.jsonArray
-                    } else {
-                        rejectViolations(toolContext, advanceItem.id, "start")
-                    }
-
-                assertEquals(contextViolations, advanceViolations, "mode=$mode: get_context and advance_item(start) must agree")
+                val advanced = advance(toolContext, advanceItem.id, "start")
+                if (mode == "warn") {
+                    assertEquals(
+                        contextViolations,
+                        advanced["violations"]!!.jsonArray,
+                        "mode=$mode: get_context and advance_item(start) must agree"
+                    )
+                } else {
+                    assertEquals("gate_blocked", advanced.errorCode(), "mode=$mode: REJECT must block")
+                    assertEquals(
+                        contextViolations.filterNot { isWaived(it) }.map { wireReason(it) },
+                        rejectReasons(advanced),
+                        "mode=$mode: get_context and advance_item(start) must agree",
+                    )
+                }
             }
         }
 
@@ -723,16 +744,17 @@ work_item_schemas:
                 upsertNote(toolContext, item.id, "spec-b", "queue", "b", actorId = "same-agent")
 
                 val transition = advance(toolContext, item.id, "complete")
-                val violations =
-                    if (mode == "reject") {
-                        assertFalse(transition["ok"]!!.jsonPrimitive.boolean, "REJECT must block on complete: $transition")
-                        rejectViolations(toolContext, item.id, "complete")
-                    } else {
-                        assertTrue(transition["ok"]!!.jsonPrimitive.boolean, "WARN must apply on complete: $transition")
-                        transition["violations"]!!.jsonArray
-                    }
-                assertEquals(1, violations.size, "mode=$mode violations: $violations")
-                assertEquals("same_actor", violations[0].jsonObject["constraint"]!!.jsonPrimitive.content)
+                if (mode == "reject") {
+                    assertFalse(transition["ok"]!!.jsonPrimitive.boolean, "REJECT must block on complete: $transition")
+                    val reasons = rejectReasons(transition)
+                    assertEquals(1, reasons.size, "mode=$mode reasons: $reasons")
+                    assertTrue(": same_actor" in reasons[0], "mode=$mode reasons: $reasons")
+                } else {
+                    assertTrue(transition["ok"]!!.jsonPrimitive.boolean, "WARN must apply on complete: $transition")
+                    val violations = transition["violations"]!!.jsonArray
+                    assertEquals(1, violations.size, "mode=$mode violations: $violations")
+                    assertEquals("same_actor", violations[0].jsonObject["constraint"]!!.jsonPrimitive.content)
+                }
             }
         }
 

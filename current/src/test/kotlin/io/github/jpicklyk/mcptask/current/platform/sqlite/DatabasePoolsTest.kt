@@ -125,10 +125,8 @@ class DatabasePoolsTest {
         }
 
     @Test
-    fun `S11 the writer and the reader are different databases with the writer preserved by getDatabase`() {
+    fun `S11 the writer and the reader are different databases`() {
         assertFalse(dm.writer() === dm.reader())
-        @Suppress("DEPRECATION")
-        assertSame(dm.writer(), dm.getDatabase())
     }
 
     @Test

@@ -19,7 +19,7 @@ import java.sql.SQLException
  * - Only `version_conflict` is distinct: its [message] is the 3.x store text, and REST PATCH maps it to 409.
  *
  * A write fault arrives as the [DomainError] the unit boundary translated; a read fault (outside a unit)
- * arrives as the thrown exception, mapped by [legacyRead]. Either way the message carries the innermost
+ * arrives as the thrown exception, mapped by [legacyReadFault]. Either way the message carries the innermost
  * SQL text.
  */
 object LegacyFaults {
@@ -71,36 +71,14 @@ object LegacyFaults {
     /** True when [error] is an optimistic-locking conflict (REST PATCH maps it to 409 `version_conflict`). */
     fun isVersionConflict(error: DomainError): Boolean = error.code == ErrorCode.VERSION_CONFLICT
 
-    /** The MCP `DATABASE_ERROR` message of a site: `"<prefix>: <message>"`. */
-    fun mcpMessage(
-        prefix: String,
-        error: DomainError
-    ): String = "$prefix: ${message(error)}"
-
     private const val MAX_CHAIN = 32
 }
 
 /**
- * The legacy READ mapper (F4/F10): runs [block], a store read, and hands a thrown store fault to [onFault]
- * with its legacy message ([LegacyFaults.message]); [onFault] returns the site's existing error response
- * (typically a non-local `return`). Cancellation is rethrown. A missing row is not a fault: stores return
- * null for it.
- */
-inline fun <T> legacyRead(
-    onFault: (message: String) -> Nothing,
-    block: () -> T
-): T =
-    try {
-        block()
-    } catch (e: Exception) {
-        e.rethrowIfCancellation()
-        onFault(LegacyFaults.message(e))
-    }
-
-/**
- * [legacyRead] for callers that keep the fault as a catalog error: a thrown store fault reaches [onFault] as the
- * [DomainError] [LegacyFaults.fault] classifies it as (its `message` is the innermost SQL text, so
- * [LegacyFaults.message] of it equals what [legacyRead] hands over). Cancellation is rethrown.
+ * The legacy READ mapper (F4/F10): runs [block], a store read, and hands a thrown store fault to [onFault] as the
+ * [DomainError] [LegacyFaults.fault] classifies it as (its `message` is the innermost SQL text); [onFault] returns
+ * the site's existing error response (typically a non-local `return`). Cancellation is rethrown. A missing row is
+ * not a fault: stores return null for it.
  */
 inline fun <T> legacyReadFault(
     onFault: (error: DomainError) -> Nothing,

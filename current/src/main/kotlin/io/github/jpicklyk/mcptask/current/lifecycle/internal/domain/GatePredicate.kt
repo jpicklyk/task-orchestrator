@@ -18,6 +18,9 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * `requiredEntries()`. No JSON is produced here.
  *
  * A note is "filled" when it exists with a non-blank body -- see [filledNoteKeys].
+ *
+ * Whether a violation list blocks a transition is the NOTE gate's decision (`evaluateNotes` in
+ * lifecycle/TransitionPolicy.kt), not this object's.
  */
 object GatePredicate {
     /**
@@ -75,20 +78,6 @@ object GatePredicate {
         notes: List<Note>,
         policy: IndependencePolicy
     ): List<IndependenceViolation>? = computeViolations(schema, notes, policy, roleFilter = null)
-
-    /**
-     * Whether [violations] blocks the transition under [policy]: only in [IndependenceMode.REJECT],
-     * and only when at least one entry is not [IndependenceViolation.waived]. A null or empty
-     * [violations] never blocks.
-     */
-    fun blocksAdvance(
-        violations: List<IndependenceViolation>?,
-        policy: IndependencePolicy
-    ): Boolean {
-        if (violations.isNullOrEmpty()) return false
-        if (policy.mode != IndependenceMode.REJECT) return false
-        return violations.any { !it.waived }
-    }
 
     /**
      * Shared computation for [violationsForStart] ([roleFilter] = the current role), [violationsThroughWork] (the current

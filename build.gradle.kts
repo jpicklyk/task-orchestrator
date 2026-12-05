@@ -1,5 +1,5 @@
 // Root project — build aggregator only.
-// Active module: :current (v3 MCP Task Orchestrator)
+// Active module: :current (the MCP Task Orchestrator server)
 
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false

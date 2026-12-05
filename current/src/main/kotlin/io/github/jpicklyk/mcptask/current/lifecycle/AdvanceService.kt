@@ -19,7 +19,6 @@ import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.OwnershipInput
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.SeatInput
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.TransitionSnapshotLoader
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable
-import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.computeMissingBySeat
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimHolder
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
@@ -66,21 +65,20 @@ import java.util.UUID
 /**
  * Reason an advance attempt failed before (or instead of) applying the transition.
  *
- * Each variant carries the structured data a caller needs to build its own error envelope
- * (MCP JSON or REST DTO) — no JSON is produced by [AdvanceService].
+ * The variant names the gate or cause that answered; the catalog [error] is its only payload. No JSON is produced by
+ * [AdvanceService]: callers build their own envelope from [error].
  */
 sealed class AdvanceFailure {
     /**
      * The catalog error behind this failure: the policy rejection's own ([Decision.Reject.error]) or one
      * built here for failures raised outside the policy (unknown trigger, credential
      * refs, a missing row, an apply-time lease contention, a store fault). Always present: the MCP and REST
-     * mappers read the failure's `kind` from it. The 3.x wire code and message stay each variant's own.
+     * mappers read the failure's `kind` from it.
      */
     abstract val error: DomainError
 
     /** The caller does not hold the active claim on an actively-claimed item. */
     data class OwnershipRejected(
-        val message: String,
         override val error: DomainError
     ) : AdvanceFailure()
 
@@ -89,46 +87,21 @@ sealed class AdvanceFailure {
      * `seat_forbidden`). A permission refusal like [OwnershipRejected]: no rejection row is recorded.
      */
     data class SeatForbidden(
-        val message: String,
         override val error: DomainError
     ) : AdvanceFailure()
 
     /** The trigger could not be resolved to a target role from the item's current role. */
     data class ResolutionFailed(
-        val message: String,
         override val error: DomainError
     ) : AdvanceFailure()
 
     /** A blocking dependency prevents the forward transition (or a `credentialRefs` rule failed, with no blockers). */
     data class ValidationFailed(
-        val message: String,
-        val blockers: List<BlockerInfo>,
         override val error: DomainError
     ) : AdvanceFailure()
 
-    /**
-     * A required-note gate blocked the transition (start or complete).
-     *
-     * @property message human-readable summary including the missing keys
-     * @property previousRole the item's role at the time the transition was attempted (the phase
-     *   whose gate rejected it)
-     * @property targetRole the role the transition would have moved to (for context)
-     * @property missingNotes the structured required notes that are still unfilled
-     * @property missingBySeat [missingNotes]' keys bucketed by owning seat (A1;
-     *   [io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.computeMissingBySeat]) — null for a
-     *   seat-less schema, so a seat-less config's gate-failure payload stays byte-identical (A1
-     *   task-scope AC1).
-     * @property violations A2 independence-attestation findings — null iff independence mode is
-     *   OFF or the schema declares no `independent_of` in any phase; otherwise a (possibly empty)
-     *   list, populated even when the block was purely a missing-notes block (warn mode too).
-     */
+    /** A required-note gate blocked the transition (start or complete), or a blocking independence finding did. */
     data class GateBlocked(
-        val message: String,
-        val previousRole: Role,
-        val targetRole: Role,
-        val missingNotes: List<NoteSchemaEntry>,
-        val missingBySeat: Map<String, List<String>>? = null,
-        val violations: List<IndependenceViolation>? = null,
         override val error: DomainError
     ) : AdvanceFailure()
 
@@ -143,25 +116,14 @@ sealed class AdvanceFailure {
      *
      * **No holder identity is carried here.** Learning which item or actor holds a contended
      * resource is an operator-only capability exposed through `GET /api/v1/resources/leases`
-     * (ADMIN-gated) — never through an advance rejection, which any agent can trigger by probing.
-     *
-     * @property message human-readable summary naming the contended resource keys.
-     * @property targetRole the role the transition would have moved to (always [Role.WORK]).
-     * @property contendedResources every contended resource key, not just the first.
-     * @property retryAfterMs backoff hint in milliseconds (soonest lease expiry), or null when it
-     *   could not be computed.
+     * (ADMIN-gated) - never through an advance rejection, which any agent can trigger by probing.
      */
     data class ResourceLeaseUnavailable(
-        val message: String,
-        val targetRole: Role,
-        val contendedResources: List<String>,
-        val retryAfterMs: Long?,
         override val error: DomainError
     ) : AdvanceFailure()
 
     /** The persistence step failed (a store fault anywhere in the advance unit; nothing was applied). */
     data class ApplyFailed(
-        val message: String,
         override val error: DomainError
     ) : AdvanceFailure()
 }
@@ -220,8 +182,6 @@ const val REVIEW_PENDING_REASON: String = "review-pending"
  *   blocking dependency (the same check a direct advance on the parent runs); [applied] is false
  *   and [blockers] is populated.
  * @property blockers the unmet blocking dependencies on the parent (only when [dependencyBlocked]).
- * @property error reserved; never populated. A cascade apply fault now fails (and rolls back) the
- *   whole advance instead of being reported per cascade. Kept for DTO compatibility.
  * @property violations A2 independence-attestation findings for the cascaded parent — null iff the
  *   cascade's note gate did not run (cancel-origin or reopen cascade, schema-free parent), independence
  *   mode is OFF, or the parent's schema declares no `independent_of`; otherwise a (possibly empty) list.
@@ -248,7 +208,6 @@ data class AdvanceCascadeEvent(
     val roleBlocked: Boolean = false,
     val dependencyBlocked: Boolean = false,
     val blockers: List<BlockerInfo> = emptyList(),
-    val error: String? = null,
     val violations: List<IndependenceViolation>? = null,
     val ownershipBlocked: Boolean = false,
     val seatBlocked: Boolean = false
@@ -432,7 +391,6 @@ class AdvanceService(
             Trigger.User.parse(trigger)
                 ?: return AdvanceOutcome.Failure(
                     AdvanceFailure.ResolutionFailed(
-                        "Unknown trigger: '$trigger'. Valid triggers: ${Trigger.User.entries.joinToString { it.wire }}",
                         AdvanceErrors.invalidField("trigger", "unknown trigger", trigger, "Unknown trigger: '$trigger'")
                     )
                 )
@@ -516,7 +474,7 @@ class AdvanceService(
     private fun <T> Outcome<T>.orAbort(): T =
         when (this) {
             is Outcome.Ok -> value
-            is Outcome.Err -> throw ApplyAbort(applyFaultMessage(error), error)
+            is Outcome.Err -> throw ApplyAbort(error)
         }
 
     /**
@@ -541,9 +499,8 @@ class AdvanceService(
 
     /** An apply step aborted by a missing row: rolls the unit back and becomes [AdvanceFailure.ApplyFailed]. */
     private class ApplyAbort(
-        message: String,
         val error: DomainError
-    ) : RuntimeException(message)
+    ) : RuntimeException(error.message)
 
     /**
      * Runs [block] as the advance's single write unit. A [AdvanceOutcome.Failure] rolls the unit back
@@ -581,18 +538,18 @@ class AdvanceService(
             } catch (e: PerRootConfigUnavailableException) {
                 throw e
             } catch (e: ApplyAbort) {
-                return AdvanceOutcome.Failure(AdvanceFailure.ApplyFailed(e.message ?: "Failed to apply transition", e.error))
+                return AdvanceOutcome.Failure(AdvanceFailure.ApplyFailed(e.error))
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 val fault = LegacyFaults.fault(e)
-                return AdvanceOutcome.Failure(AdvanceFailure.ApplyFailed(applyFaultMessage(fault), fault))
+                return AdvanceOutcome.Failure(AdvanceFailure.ApplyFailed(fault))
             }
         configFault?.let { throw it }
         return when (outcome) {
             is Outcome.Ok -> outcome.value
             is Outcome.Err ->
                 rejected
-                    ?: AdvanceOutcome.Failure(AdvanceFailure.ApplyFailed(applyFaultMessage(outcome.error), outcome.error))
+                    ?: AdvanceOutcome.Failure(AdvanceFailure.ApplyFailed(outcome.error))
         }
     }
 
@@ -668,14 +625,11 @@ class AdvanceService(
         val item =
             workItemRepository.getById(request.itemId)
                 ?: return AdvanceOutcome.Failure(
-                    AdvanceFailure.ApplyFailed(
-                        "Failed to update item: WorkItem not found with id: ${request.itemId}",
-                        AdvanceErrors.itemNotFound(request.itemId)
-                    )
+                    AdvanceFailure.ApplyFailed(AdvanceErrors.itemNotFound(request.itemId))
                 )
 
         blockRequestError(item, trigger, request.block)?.let {
-            return AdvanceOutcome.Failure(AdvanceFailure.ResolutionFailed(it.message, it))
+            return AdvanceOutcome.Failure(AdvanceFailure.ResolutionFailed(it))
         }
 
         // An advance that evaluates a lapsed claim reports it (deduped); a rejected advance rolls the row back and
@@ -701,10 +655,6 @@ class AdvanceService(
             if (unknownRef != null) {
                 return AdvanceOutcome.Failure(
                     AdvanceFailure.ValidationFailed(
-                        "credentialRefs entry '$unknownRef' is not a resource declared by this item or " +
-                            "registered in the server's resources: registry. Known keys: " +
-                            knownKeys.sorted().joinToString(),
-                        emptyList(),
                         AdvanceErrors.invalidField(
                             "credentialRefs",
                             "not a declared or registered resource",
@@ -722,21 +672,18 @@ class AdvanceService(
         val allow =
             when (decision) {
                 is Decision.Allow -> decision
-                is Decision.Reject -> return AdvanceOutcome.Failure(rejectPrimary(item, trigger, decision, loaded, target, request))
+                is Decision.Reject -> return AdvanceOutcome.Failure(rejectPrimary(item, trigger, decision, request))
                 // Not produced for a user trigger; treated as an invalid transition defensively.
                 is Decision.NotApplicable ->
                     return AdvanceOutcome.Failure(
-                        AdvanceFailure.ResolutionFailed(
-                            legacyTableMessage(item, trigger, null),
-                            AdvanceErrors.notApplicable(item, trigger)
-                        )
+                        AdvanceFailure.ResolutionFailed(AdvanceErrors.notApplicable(item, trigger))
                     )
             }
 
         val newRole = allow.lifecycleTarget()
         // Leaving TERMINAL re-pins to the heads; that re-pin may never change the item's lifecycle class (only a type
         // change or `repin` may). Checked before the first write of the transition.
-        reopenCrossing(item, allow, now)?.let { return AdvanceOutcome.Failure(AdvanceFailure.ResolutionFailed(it.message, it)) }
+        reopenCrossing(item, allow, now)?.let { return AdvanceOutcome.Failure(AdvanceFailure.ResolutionFailed(it)) }
         val label = labelFor(trigger, newRole)
         val applied =
             when (
@@ -760,18 +707,13 @@ class AdvanceService(
                 is ApplyResult.Contended ->
                     return AdvanceOutcome.Failure(
                         AdvanceFailure.ResourceLeaseUnavailable(
-                            message = leaseMessage(result.keys),
-                            targetRole = Role.WORK,
-                            contendedResources = result.keys,
-                            retryAfterMs = result.retryAfterMs,
-                            error =
-                                AdvanceErrors.contended(
-                                    item.id,
-                                    result.keys.mapNotNull { key ->
-                                        loaded.requirements.firstOrNull { it.key == key }?.let { ResourceRef(key, it.mode.wire) }
-                                    },
-                                    result.retryAfterMs
-                                )
+                            AdvanceErrors.contended(
+                                item.id,
+                                result.keys.mapNotNull { key ->
+                                    loaded.requirements.firstOrNull { it.key == key }?.let { ResourceRef(key, it.mode.wire) }
+                                },
+                                result.retryAfterMs
+                            )
                         )
                     )
             }
@@ -815,36 +757,20 @@ class AdvanceService(
         )?.role
 
     /**
-     * Maps a primary [Decision.Reject] to its [AdvanceFailure] (legacy 3.x messages) and records the
+     * Maps a primary [Decision.Reject] to its [AdvanceFailure] and records the
      * rejection row for a note, dependency or lease rejection, inside the unit (it survives the rollback).
      */
     private suspend fun WriteScope<LifecycleStoreProvider>.rejectPrimary(
         item: WorkItem,
         trigger: Trigger.User,
         decision: Decision.Reject,
-        loaded: LoadedSnapshot,
-        target: Role?,
         request: PrimaryRequest
     ): AdvanceFailure =
         when (decision.gate) {
-            GateId.OWNERSHIP -> {
-                val message =
-                    if (request.ownership.callerId == null) {
-                        "Item is claimed by another agent and cannot be transitioned without providing " +
-                            "actor credentials. Claim expires at ${item.claimExpiresAt}."
-                    } else {
-                        "Ownership check failed: this item is claimed by a different agent. " +
-                            "Claim expires at ${item.claimExpiresAt}. " +
-                            "Release the claim or wait for it to expire before transitioning."
-                    }
-                AdvanceFailure.OwnershipRejected(message, decision.error)
-            }
+            GateId.OWNERSHIP -> AdvanceFailure.OwnershipRejected(decision.error)
             // A permission refusal, like OWNERSHIP: no rejection row (the call log carries it).
-            GateId.SEAT -> AdvanceFailure.SeatForbidden("Seat check failed: ${decision.error.message}", decision.error)
-            GateId.TABLE, GateId.HOLD, GateId.REVIEW_PENDING ->
-                AdvanceFailure.ResolutionFailed(legacyTableMessage(item, trigger, decision), decision.error)
-            // No rejection row, as REVIEW_PENDING: the table's resume message would be wrong here.
-            GateId.DECISION_PENDING -> AdvanceFailure.ResolutionFailed(decision.error.message, decision.error)
+            GateId.SEAT -> AdvanceFailure.SeatForbidden(decision.error)
+            GateId.TABLE, GateId.HOLD, GateId.REVIEW_PENDING, GateId.DECISION_PENDING -> AdvanceFailure.ResolutionFailed(decision.error)
             GateId.DEPENDENCY -> {
                 val blockers = blockerInfos(item.id, (decision.context as? RejectContext.Dependency)?.unsatisfied.orEmpty())
                 events.recordRejection(
@@ -858,13 +784,10 @@ class AdvanceService(
                         verification = request.verification
                     )
                 )
-                AdvanceFailure.ValidationFailed("${blockers.size} blocking dependency(ies) not yet satisfied", blockers, decision.error)
+                AdvanceFailure.ValidationFailed(decision.error)
             }
             GateId.NOTE -> {
-                val context = decision.context as? RejectContext.Notes
-                val missingKeys = context?.missing.orEmpty().map { it.key }
-                val missingEntries = schemaEntries(loaded.schema, missingKeys)
-                val violations = context?.violations
+                val missingKeys = (decision.context as? RejectContext.Notes)?.missing.orEmpty().map { it.key }
                 events.recordRejection(
                     DomainEvent.TransitionRejected(
                         entityId = item.id,
@@ -876,87 +799,15 @@ class AdvanceService(
                         verification = request.verification
                     )
                 )
-                val message =
-                    if (missingEntries.isNotEmpty()) {
-                        val keys = missingEntries.joinToString { it.key }
-                        if (trigger == Trigger.User.START) {
-                            "Gate check failed: required notes not filled for ${item.lifecycleRole().name.lowercase()} phase: $keys"
-                        } else {
-                            "Gate check failed: required notes not filled: $keys"
-                        }
-                    } else {
-                        "Gate check failed: independence violations: " +
-                            violations.orEmpty().joinToString { "${it.key} (${it.constraint.toJsonString()})" }
-                    }
-                AdvanceFailure.GateBlocked(
-                    message = message,
-                    previousRole = item.lifecycleRole(),
-                    targetRole = target ?: item.lifecycleRole(),
-                    missingNotes = missingEntries,
-                    missingBySeat = computeMissingBySeat(loaded.schema, missingKeys),
-                    violations = violations,
-                    error = decision.error
-                )
+                AdvanceFailure.GateBlocked(decision.error)
             }
             GateId.LEASE -> {
                 val context = decision.context as? RejectContext.Lease
                 val keys = context?.contended.orEmpty()
                 events.recordRejection(DomainEvent.LeaseRejected(item.id, eventRoot(item), keys, context?.retryAfterMs))
-                AdvanceFailure.ResourceLeaseUnavailable(
-                    message = leaseMessage(keys),
-                    targetRole = target ?: Role.WORK,
-                    contendedResources = keys,
-                    retryAfterMs = context?.retryAfterMs,
-                    error = decision.error
-                )
+                AdvanceFailure.ResourceLeaseUnavailable(decision.error)
             }
         }
-
-    private fun leaseMessage(keys: List<String>): String =
-        "Cannot enter work phase: resource(s) currently held by another work item: " + keys.joinToString()
-
-    /** The 3.x resolution message for a table rejection of [trigger] on [item]. */
-    private fun legacyTableMessage(
-        item: WorkItem,
-        trigger: Trigger.User,
-        decision: Decision.Reject?
-    ): String {
-        // A lifecycle-free item has no legacy message: report the table's own (fromRole "none").
-        val role = item.role ?: return decision?.error?.message ?: "Failed to resolve transition"
-        val roleWire = role.name.lowercase()
-        val legacy =
-            when (trigger) {
-                Trigger.User.START ->
-                    when (role) {
-                        Role.TERMINAL -> "Cannot start: item is already terminal"
-                        Role.BLOCKED -> "Cannot start: item is blocked. Use 'resume' trigger first"
-                        else -> null
-                    }
-                Trigger.User.COMPLETE ->
-                    when (role) {
-                        Role.TERMINAL -> "Cannot complete: item is already terminal"
-                        Role.BLOCKED -> "Cannot complete: item is blocked. Use 'resume' trigger first"
-                        else -> null
-                    }
-                Trigger.User.BLOCK, Trigger.User.HOLD ->
-                    when (role) {
-                        Role.BLOCKED -> "Cannot block: item is already blocked"
-                        Role.TERMINAL -> "Cannot block: item is already terminal"
-                        else -> null
-                    }
-                Trigger.User.RESUME ->
-                    when {
-                        role != Role.BLOCKED -> "Cannot resume: item is not blocked (current role: $roleWire)"
-                        item.previousRole == null -> "Cannot resume: item is blocked but has no previousRole to restore"
-                        else ->
-                            "Cannot resume: item is blocked but its previousRole " +
-                                "(${item.previousRole.name.lowercase()}) cannot be restored"
-                    }
-                Trigger.User.CANCEL -> if (role == Role.TERMINAL) "Cannot cancel: item is already terminal" else null
-                Trigger.User.REOPEN -> if (role != Role.TERMINAL) "Cannot reopen: item is not terminal (current role: $roleWire)" else null
-            }
-        return legacy ?: decision?.error?.message ?: "Failed to resolve transition"
-    }
 
     /** Required schema entries for [keys], in [keys] order (first entry per key). */
     private fun schemaEntries(
@@ -1098,10 +949,7 @@ class AdvanceService(
 
         val updated =
             workItemRepository.update(toStore)
-                ?: throw ApplyAbort(
-                    "Failed to update item: WorkItem not found with id: ${item.id}",
-                    AdvanceErrors.itemNotFound(item.id)
-                )
+                ?: throw ApplyAbort(AdvanceErrors.itemNotFound(item.id))
         // update() never writes the claim columns: release the claim explicitly, in this unit.
         if (clearsClaim) claims.clearClaim(item.id).orAbort()
 
@@ -1410,8 +1258,7 @@ sealed class AdvanceOutcome {
 
 /**
  * Catalog errors for the [AdvanceFailure]s raised outside the transition policy, so every failure carries a
- * [DomainError] (the mappers read `kind` from it). Messages are descriptive only: each variant keeps its own
- * 3.x wire message.
+ * [DomainError] (the mappers read `kind` from it).
  */
 internal object AdvanceErrors {
     fun invalidField(
@@ -1467,13 +1314,6 @@ internal object AdvanceErrors {
             )
         }
 }
-
-/**
- * The role of an item a lifecycle transition is being applied or reported for. Only a lifecycle-free
- * item has none, and the table gate rejects every user trigger and skips every cascade for one
- * before any caller of this reads it.
- */
-private fun WorkItem.lifecycleRole(): Role = checkNotNull(role) { "Item $id is lifecycle-free; no lifecycle transition applies" }
 
 /** [Decision.Allow.from] of a user or cascade transition, which the table never allows for a lifecycle-free item. */
 private fun Decision.Allow.lifecycleFrom(): Role = checkNotNull(from) { "A lifecycle transition was allowed without a source role" }

@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import org.yaml.snakeyaml.LoaderOptions
@@ -13,7 +14,7 @@ import kotlin.test.assertTrue
 /**
  * Unit tests for [YamlSchemaParser]'s `dispatch:` parsing — the per-trait, per-phase dispatch
  * profile map (B1, dispatch trait dimension). Mirrors [YamlSchemaParserResourcesTest]'s fixture
- * conventions: real YAML text parsed via [SafeConstructor], exactly as [YamlWorkItemSchemaService]
+ * conventions: real YAML text parsed via [SafeConstructor], exactly as [GlobalConfigFile]
  * and `PerRootConfigService` parse the same document.
  *
  * Independent test authorship per the `needs-test-author` trait: oracles come from the pinned
@@ -23,7 +24,7 @@ import kotlin.test.assertTrue
  * never on full warning text.
  */
 class YamlSchemaParserDispatchTest {
-    private fun parse(yaml: String): YamlSchemaParser.ParsedConfig {
+    private fun parse(yaml: String): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = false)

@@ -39,12 +39,12 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Behavioral tests for [DocumentService] and the [PlanSlugs] / [PlanDocumentService] facade over a real SQLite database
+ * Behavioral tests for [DocumentService] and [PlanSlugs] over a real SQLite database
  * (production PRAGMAs: foreign keys ON, one unit per operation).
  *
  * Oracles are the frozen `task-scope` section D (service contract), `test-plan` S1-S21 and the pre-existing 3.x contracts
- * the plan keeps: `PlanDocumentService.MAX_BODY_BYTES` (65536), `RuleService.MAX_RULE_BODY_BYTES` (16384), SHA-256 of the
- * LF-normalized UTF-8 bytes (NIST vector for "abc"), and the 3.x `AdoptedConflict` / `AlreadyAdopted` / `NotFound` outcomes.
+ * the plan keeps: the 65536-byte plan cap, `RuleService.MAX_RULE_BODY_BYTES` (16384), SHA-256 of the
+ * LF-normalized UTF-8 bytes (NIST vector for "abc").
  * Event rows are read straight from the `events` table; only the payload keys that existing event tests already assert
  * (`slug`, `adoptedByItemId`) are inspected.
  */
@@ -357,7 +357,6 @@ class DocumentServiceTest {
     @Test
     fun `S13 plan cap is 65536 bytes - at the cap succeeds and one byte over is payload_too_large`(): Unit =
         runBlocking {
-            assertEquals(PlanDocumentService.MAX_BODY_BYTES, DocumentService.maxBodyBytes(DocumentKind.PLAN))
             assertEquals(65536, DocumentService.maxBodyBytes(DocumentKind.PLAN))
 
             created("at-cap", "x".repeat(65536))
@@ -813,7 +812,7 @@ class DocumentServiceTest {
             }
         }
 
-    // ---------------------------------------------------------------- PlanSlugs and the PlanDocumentService facade
+    // ---------------------------------------------------------------- PlanSlugs and the plan-document port view
 
     @Test
     fun `PlanSlugs maps rule slashes to the rule kind by exact case-sensitive prefix`() {
@@ -839,52 +838,41 @@ class DocumentServiceTest {
     }
 
     @Test
-    fun `S2 the facade stores a rule slash slug as a rule document and a RULE slash slug as a plan`(): Unit =
+    fun `S2 the plan-document view reads a rule slash slug as a rule document and a RULE slash slug as a plan`(): Unit =
         runBlocking {
-            val facade = PlanDocumentService(provider, db.unitOfWork())
+            val ruleWritten = write("my-rule", "rule body\n", kind = DocumentKind.RULE).value()
+            val upperWritten = write("RULE/my-rule", "plan body\n").value()
+            val port = provider.planDocumentRepository()
 
-            val rule = assertIs<PlanDocumentStashResult.Success>(facade.stash(rootId, "rule/my-rule", "rule body\n"))
-            val upper = assertIs<PlanDocumentStashResult.Success>(facade.stash(rootId, "RULE/my-rule", "plan body\n"))
+            val rule = assertNotNull(port.get(rootId, "rule/my-rule"))
+            val upper = assertNotNull(port.get(rootId, "RULE/my-rule"))
 
-            assertEquals("rule/my-rule", rule.document.slug, "the facade keeps the 3.x slug")
-            assertEquals(rule.document.id, assertNotNull(service.get(rootId, DocumentKind.RULE, "my-rule")).id)
+            assertEquals("rule/my-rule", rule.slug, "the view keeps the 3.x slug")
+            assertEquals(ruleWritten.id, rule.id)
+            assertEquals(ruleWritten.id, assertNotNull(service.get(rootId, DocumentKind.RULE, "my-rule")).id)
             assertNull(service.get(rootId, DocumentKind.PLAN, "rule/my-rule"))
-            assertEquals(upper.document.id, assertNotNull(service.get(rootId, DocumentKind.PLAN, "RULE/my-rule")).id)
+            assertEquals(upperWritten.id, upper.id)
+            assertEquals(upper.id, assertNotNull(service.get(rootId, DocumentKind.PLAN, "RULE/my-rule")).id)
             assertNull(service.get(rootId, DocumentKind.RULE, "RULE/my-rule"))
-            assertEquals(sha256("rule body\n"), rule.document.contentHash)
-            assertEquals("rule body\n", assertNotNull(facade.get(rootId, "rule/my-rule")).body)
+            assertEquals(sha256("rule body\n"), rule.contentHash)
+            assertEquals("rule body\n", rule.body)
         }
 
     @Test
-    fun `S10 re-stashing through the facade advances the document version and records created then updated`(): Unit =
+    fun `S10 adoption through the facade and a write to an adopted document follow the document model`(): Unit =
         runBlocking {
             val facade = PlanDocumentService(provider, db.unitOfWork())
-            facade.stash(rootId, "plan-a", "v1\n")
-            facade.stash(rootId, "plan-a", "v2\n")
-
-            val doc = assertNotNull(service.get(rootId, DocumentKind.PLAN, "plan-a"))
-            assertEquals(2, doc.version)
-            assertEquals("v2\n", doc.body)
-            assertEquals(listOf("v1\n", "v2\n"), versionRows(doc.id).map { it.body })
-            assertEquals(listOf("document.created", "document.updated"), eventTypes())
-            assertEquals(1, facade.list(rootId).size)
-        }
-
-    @Test
-    fun `S10 facade adoption and stash conflict follow the document model`(): Unit =
-        runBlocking {
-            val facade = PlanDocumentService(provider, db.unitOfWork())
-            facade.stash(rootId, "plan-a", "v1\n")
-            facade.stash(rootId, "plan-b", "b\n")
+            write("plan-a", "v1\n").value()
+            write("plan-b", "b\n").value()
             val adopter = newItem("Adopter")
+            val port = provider.planDocumentRepository()
 
             adoptViaFacade(facade, "plan-a", adopter).value()
 
-            val conflict = assertIs<PlanDocumentStashResult.AdoptedConflict>(facade.stash(rootId, "plan-a", "v2\n"))
-            assertEquals(adopter, conflict.existing.adoptedByItemId)
-            assertEquals("v1\n", assertNotNull(facade.get(rootId, "plan-a")).body)
-            assertEquals(listOf("plan-a"), facade.list(rootId, PlanDocumentStatus.ADOPTED).map { it.slug })
-            assertEquals(listOf("plan-b"), facade.list(rootId, PlanDocumentStatus.PENDING).map { it.slug })
+            assertEquals(ErrorCode.DUPLICATE, write("plan-a", "v2\n").error().code)
+            assertEquals("v1\n", assertNotNull(port.get(rootId, "plan-a")).body)
+            assertEquals(listOf("plan-a"), port.list(rootId, PlanDocumentStatus.ADOPTED).map { it.slug })
+            assertEquals(listOf("plan-b"), port.list(rootId, PlanDocumentStatus.PENDING).map { it.slug })
             assertEquals(ErrorCode.DUPLICATE, adoptViaFacade(facade, "plan-a", newItem("Late")).error().code)
             assertEquals(listOf("document.created", "document.created", "document.adopted"), eventTypes())
         }

@@ -168,7 +168,6 @@ class CascadeOwnershipBlockedTest {
             assertTrue(event.ownershipBlocked)
             assertFalse(event.gateBlocked || event.resourceBlocked || event.roleBlocked || event.dependencyBlocked, "$event")
             assertTrue(event.gateMissingNotes.isEmpty() && event.blockers.isEmpty() && event.contendedResources.isEmpty(), "$event")
-            assertNull(event.error)
         }
 
     @Test

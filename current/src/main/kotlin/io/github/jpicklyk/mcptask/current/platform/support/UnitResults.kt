@@ -68,18 +68,3 @@ suspend fun <S, T> UnitOfWork<S>.writeOutcome(
     op: String,
     block: suspend WriteScope<S>.() -> T
 ): Outcome<T> = writeUnit(op, onFault = { Outcome.Err(it) }) { UnitResult.Commit(Outcome.Ok(block())) }
-
-/**
- * The legacy WRITE mapper: runs [block] as one write unit labelled [op] ([writeOutcome]) and returns its
- * value; a store fault hands its [DomainError] to [onFault] (the legacy message is [LegacyFaults.message]),
- * which returns the site's existing error response (typically a non-local `return`).
- */
-suspend inline fun <S, T> UnitOfWork<S>.legacyWrite(
-    op: String,
-    onFault: (error: DomainError) -> Nothing,
-    noinline block: suspend WriteScope<S>.() -> T
-): T =
-    when (val outcome = writeOutcome(op, block)) {
-        is Outcome.Ok -> outcome.value
-        is Outcome.Err -> onFault(outcome.error)
-    }

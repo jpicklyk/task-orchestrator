@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.config.internal.wire
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.LayerBackedGlobalLookup
+import io.github.jpicklyk.mcptask.current.config.NoOpStatusLabelService
 import io.github.jpicklyk.mcptask.current.platform.security.configFingerprint
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -16,11 +17,10 @@ import kotlin.test.assertTrue
 
 /**
  * Independently authored against the frozen `test-plan` note on item `df7d579a` (scenarios
- * S1-S3, S9). [GlobalConfigFile] is C1's single lazy, cached read of the global
- * `.taskorchestrator/config.yaml`; these tests check its own `layer()` contract (S1, S9) and
- * that every service built on top of it (`YamlWorkItemSchemaService`, [YamlStatusLabelService]) behaves identically whether constructed from a
- * [GlobalConfigFile] or from the legacy `configPath` constructor (S2-S4, S10) — the parity the
- * "single global parse" restructuring must preserve exactly, per #331's fail-closed semantics.
+ * S1-S3, S9). [GlobalConfigFile] is the single lazy, cached read of the global
+ * `.taskorchestrator/config.yaml`; these tests check its own `layer()` contract (S1, S9), the
+ * `note_limits` mode read from it (S2) and the status labels [LayerBackedGlobalLookup] serves
+ * from it (S3), per #331's fail-closed semantics.
  */
 class GlobalConfigFileTest {
     @TempDir
@@ -112,63 +112,6 @@ class GlobalConfigFileTest {
     }
 
     @Test
-    fun `S9 every service built on the same GlobalConfigFile also throws IAE naming the config path`() {
-        val configPath = writeConfig("{{{{invalid yaml!!!")
-        val gcf = GlobalConfigFile(configPath)
-
-        val schemaEx = assertFailsWith<IllegalArgumentException> { YamlWorkItemSchemaService(gcf).getAllSchemas() }
-        assertTrue(schemaEx.message?.contains(configPath.toString()) == true)
-
-        val statusEx = assertFailsWith<IllegalArgumentException> { YamlStatusLabelService(gcf).resolveLabel("start") }
-        assertTrue(statusEx.message?.contains(configPath.toString()) == true)
-    }
-
-    // ──────────────────────────────────────────────
-    // S2 — YamlWorkItemSchemaService parity: GlobalConfigFile ctor vs legacy path ctor
-    // ──────────────────────────────────────────────
-
-    @Test
-    fun `S2 YamlWorkItemSchemaService via GlobalConfigFile matches the legacy path constructor on every getter`() {
-        val content =
-            """
-            work_item_schemas:
-              feature-task:
-                lifecycle: manual
-                default_traits:
-                  - needs-security-review
-                notes:
-                  - key: specification
-                    role: queue
-                    required: true
-                    description: "Spec"
-                    guidance: "Do it well"
-                    skill: "spec-quality"
-                    maxLength: 500
-            traits:
-              needs-security-review:
-                notes:
-                  - key: security-assessment
-                    role: review
-                    required: true
-                    description: "Security"
-            note_limits:
-              mode: reject
-            """.trimIndent()
-        val configPath = writeConfig(content)
-
-        val viaGcf = YamlWorkItemSchemaService(GlobalConfigFile(configPath))
-        val viaPath = YamlWorkItemSchemaService(configPath)
-
-        assertEquals(viaPath.getAllSchemas(), viaGcf.getAllSchemas())
-        assertEquals(viaPath.getAllTraits(), viaGcf.getAllTraits())
-        assertEquals(viaPath.getLoadWarnings(), viaGcf.getLoadWarnings())
-        assertEquals(viaPath.getTraitResources("needs-security-review"), viaGcf.getTraitResources("needs-security-review"))
-        assertEquals(viaPath.getTraitDispatch("needs-security-review"), viaGcf.getTraitDispatch("needs-security-review"))
-        assertEquals("reject", LayerBackedGlobalLookup(GlobalConfigFile(configPath).layer()).noteLimitsMode())
-        assertEquals(viaPath.getConfigFingerprint(), viaGcf.getConfigFingerprint())
-    }
-
-    @Test
     fun `S2 note_limits mode is warn via GlobalConfigFile when note_limits is absent`() {
         val configPath = writeConfig("work_item_schemas:\n  default:\n    notes: []\n")
 
@@ -176,88 +119,95 @@ class GlobalConfigFileTest {
     }
 
     // ──────────────────────────────────────────────
-    // S3 — YamlStatusLabelService parity: GlobalConfigFile ctor vs legacy path ctor
+    // S3 — status labels served from the global file's layer
     // ──────────────────────────────────────────────
 
-    private val triggers = listOf("start", "complete", "block", "cancel", "cascade", "resume", "reopen", "zzz")
+    private fun statusLabels(configPath: Path) = LayerBackedGlobalLookup(GlobalConfigFile(configPath).layer())
 
-    private fun assertStatusLabelParity(
-        configPath: Path,
-        message: String,
-    ) {
-        val viaGcf = YamlStatusLabelService(GlobalConfigFile(configPath))
-        val viaPath = YamlStatusLabelService(configPath)
-        for (trigger in triggers) {
-            assertEquals(viaPath.resolveLabel(trigger), viaGcf.resolveLabel(trigger), "$message (trigger=$trigger)")
-        }
+    @Test
+    fun `S3 default labels resolve start, complete, block, cancel and cascade, and null for resume, reopen and unknown triggers`() {
+        val labels = NoOpStatusLabelService
+        assertEquals("in-progress", labels.resolveLabel("start"))
+        assertEquals("done", labels.resolveLabel("complete"))
+        assertEquals("blocked", labels.resolveLabel("block"))
+        assertEquals("cancelled", labels.resolveLabel("cancel"))
+        assertEquals("done", labels.resolveLabel("cascade"))
+        assertNull(labels.resolveLabel("resume"))
+        assertNull(labels.resolveLabel("reopen"))
+        assertNull(labels.resolveLabel("unknown"))
     }
 
     @Test
-    fun `S3 status labels parity — absent config file falls back to NoOp defaults on both constructors`() {
-        val configPath = absentConfigPath()
-        assertStatusLabelParity(configPath, "absent config file")
+    fun `S3 status labels - absent config file falls back to the defaults`() {
+        val labels = statusLabels(absentConfigPath())
 
-        assertEquals("in-progress", YamlStatusLabelService(GlobalConfigFile(configPath)).resolveLabel("start"))
-        assertNull(YamlStatusLabelService(GlobalConfigFile(configPath)).resolveLabel("zzz"))
+        assertEquals("in-progress", labels.statusLabel("start"))
+        assertNull(labels.statusLabel("zzz"))
     }
 
     @Test
-    fun `S3 status labels parity — empty file falls back to NoOp defaults on both constructors`() {
-        val configPath = writeConfig("")
-        assertStatusLabelParity(configPath, "empty file")
-
-        assertEquals("in-progress", YamlStatusLabelService(GlobalConfigFile(configPath)).resolveLabel("start"))
+    fun `S3 status labels - empty file falls back to the defaults`() {
+        assertEquals("in-progress", statusLabels(writeConfig("")).statusLabel("start"))
     }
 
     @Test
-    fun `S3 status labels parity — no status_labels section falls back to NoOp defaults on both constructors`() {
-        val configPath = writeConfig("work_item_schemas:\n  default:\n    notes: []\n")
-        assertStatusLabelParity(configPath, "no status_labels section")
+    fun `S3 status labels - no status_labels section falls back to the defaults`() {
+        val labels = statusLabels(writeConfig("work_item_schemas:\n  default:\n    notes: []\n"))
 
-        assertEquals("in-progress", YamlStatusLabelService(GlobalConfigFile(configPath)).resolveLabel("start"))
+        assertEquals("in-progress", labels.statusLabel("start"))
     }
 
     @Test
-    fun `S3 status labels parity — status_labels as an empty map returns null for every trigger on both constructors`() {
-        val configPath = writeConfig("status_labels: {}\n")
-        assertStatusLabelParity(configPath, "status_labels: {}")
-
-        assertNull(YamlStatusLabelService(GlobalConfigFile(configPath)).resolveLabel("start"))
+    fun `S3 status labels - status_labels as an empty map returns null for every trigger`() {
+        assertNull(statusLabels(writeConfig("status_labels: {}\n")).statusLabel("start"))
     }
 
     @Test
-    fun `S3 status labels parity — an explicit null trigger value is a present key mapped to null on both constructors`() {
-        val configPath = writeConfig("status_labels:\n  start: null\n")
-        assertStatusLabelParity(configPath, "status_labels.start: null")
+    fun `S3 status labels - an explicit null trigger value is a present key mapped to null`() {
+        val labels = statusLabels(writeConfig("status_labels:\n  start: null\n"))
 
-        val viaGcf = YamlStatusLabelService(GlobalConfigFile(configPath))
-        assertNull(viaGcf.resolveLabel("start"))
-        assertNull(viaGcf.resolveLabel("complete"), "a trigger absent from the map must also resolve to null")
+        assertNull(labels.statusLabel("start"))
+        assertNull(labels.statusLabel("complete"), "a trigger absent from the map must also resolve to null")
     }
 
     @Test
-    fun `S3 status labels parity — a partial override leaves unmapped triggers null on both constructors`() {
-        val configPath = writeConfig("status_labels:\n  start: \"root-started\"\n")
-        assertStatusLabelParity(configPath, "partial override")
+    fun `S3 status labels - a partial override leaves unmapped triggers null`() {
+        val labels = statusLabels(writeConfig("status_labels:\n  start: \"root-started\"\n"))
 
-        val viaGcf = YamlStatusLabelService(GlobalConfigFile(configPath))
-        assertEquals("root-started", viaGcf.resolveLabel("start"))
-        assertNull(viaGcf.resolveLabel("complete"))
+        assertEquals("root-started", labels.statusLabel("start"))
+        assertNull(labels.statusLabel("complete"))
     }
 
     @Test
-    fun `S3 status labels parity — status_labels as a scalar falls back to NoOp defaults on both constructors`() {
-        val configPath = writeConfig("status_labels: \"oops\"\n")
-        assertStatusLabelParity(configPath, "status_labels as scalar")
+    fun `S3 status labels - custom status_labels override the defaults`() {
+        val labels =
+            statusLabels(
+                writeConfig(
+                    """
+                    status_labels:
+                      start: "working"
+                      complete: "finished"
+                      block: "on-hold"
+                      cancel: "abandoned"
+                      cascade: "auto-done"
+                    """.trimIndent()
+                )
+            )
 
-        assertEquals("in-progress", YamlStatusLabelService(GlobalConfigFile(configPath)).resolveLabel("start"))
+        assertEquals("working", labels.statusLabel("start"))
+        assertEquals("finished", labels.statusLabel("complete"))
+        assertEquals("on-hold", labels.statusLabel("block"))
+        assertEquals("abandoned", labels.statusLabel("cancel"))
+        assertEquals("auto-done", labels.statusLabel("cascade"))
     }
 
     @Test
-    fun `S3 status labels parity — an explicit null for the whole key falls back to NoOp defaults on both constructors`() {
-        val configPath = writeConfig("status_labels: ~\n")
-        assertStatusLabelParity(configPath, "status_labels: ~")
+    fun `S3 status labels - status_labels as a scalar falls back to the defaults`() {
+        assertEquals("in-progress", statusLabels(writeConfig("status_labels: \"oops\"\n")).statusLabel("start"))
+    }
 
-        assertEquals("in-progress", YamlStatusLabelService(GlobalConfigFile(configPath)).resolveLabel("start"))
+    @Test
+    fun `S3 status labels - an explicit null for the whole key falls back to the defaults`() {
+        assertEquals("in-progress", statusLabels(writeConfig("status_labels: ~\n")).statusLabel("start"))
     }
 }

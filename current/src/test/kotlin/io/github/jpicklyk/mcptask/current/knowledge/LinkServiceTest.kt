@@ -18,6 +18,7 @@ import io.github.jpicklyk.mcptask.current.test.createTreeOp
 import io.github.jpicklyk.mcptask.current.test.itemsWrite
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.results
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.treeItemId
 import kotlinx.coroutines.runBlocking
@@ -611,7 +612,7 @@ class LinkServiceTest {
     private val planBody = "# Overview\nFeature overview text.\n# Task 1\nTask 1 detail text."
 
     private suspend fun stashPlan(project: UUID): Document {
-        provider.planDocumentRepository().stash(project, "my-plan", planBody)
+        provider.seedRawPlanDocument(project, "my-plan", planBody)
         return assertNotNull(provider.documentStore().get(project, DocumentKind.PLAN, "my-plan"), "fixture: the stashed plan is a document")
     }
 

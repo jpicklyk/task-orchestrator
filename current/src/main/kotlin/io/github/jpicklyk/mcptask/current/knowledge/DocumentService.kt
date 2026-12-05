@@ -318,7 +318,7 @@ class DocumentService(
 
         /**
          * Hard cap on a plan (or page) document body's UTF-8 byte size (CWE-770: uncontrolled resource consumption),
-         * 64 KiB. `PlanDocumentService.MAX_BODY_BYTES` re-exports it.
+         * 64 KiB.
          */
         const val MAX_PLAN_BODY_BYTES = 64 * 1024
 

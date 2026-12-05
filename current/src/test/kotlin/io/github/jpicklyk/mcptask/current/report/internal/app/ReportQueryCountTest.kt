@@ -166,7 +166,6 @@ class ReportQueryCountTest {
                 cases["groupBy ${groupBy.wire}"] = { fx.service().usage(admin, ReportUsageRequest(groupBy = groupBy, limit = 5)) }
             }
             cases["retainedSince"] = { d.unitOfWork().read { d.repositoryProvider().reportQueries().retainedSince() } }
-            cases["runCost"] = { d.unitOfWork().read { d.repositoryProvider().reportQueries().runCost(run) } }
             // A window over 31 days is on the daily basis even before any fold exists (raw tail only).
             cases["daily basis 60 days, no fold yet"] = { fx.service().usage(admin, daily60(limit = 5)) }
 

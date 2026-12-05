@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
 import io.github.jpicklyk.mcptask.current.config.GlobalConfigSource
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
  * structural checks (thrown as [ConfigStructureException]), and the W1/W2/W3/W4/W6 load warnings
  * that touch the seat dimension. Mirrors [YamlSchemaParserDispatchTest]'s and
  * [YamlSchemaParserRoleWarningTest]'s fixture conventions: real YAML text parsed via
- * [SafeConstructor], the same shape [YamlWorkItemSchemaService]/`PerRootConfigService` parse.
+ * [SafeConstructor], the same shape [GlobalConfigFile]/`PerRootConfigService` parse.
  *
  * Scope: the PARSE side only, per the dispatch contract's `SeatConfigParseTest` row (S2-S4). The
  * global-file-startup and per-root-push-rejection halves of S3/S4 are owned by A1c's
@@ -35,7 +36,7 @@ import kotlin.test.assertTrue
  * source. Warnings are asserted by substring (the offending key/value), never full warning text.
  */
 class SeatConfigParseTest {
-    private fun parse(yaml: String): YamlSchemaParser.ParsedConfig {
+    private fun parse(yaml: String): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = false)

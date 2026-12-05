@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Regression coverage for D1 (`plans/fix-config-sync-busy.md`), rewritten for P5a (item 9343ad8d): concurrent
  * read-then-write transactions must queue instead of failing with SQLITE_BUSY. The original drove 8 raw threads
- * through `getDatabase()`; against the size-1 writer pool that times out, so the rewrite goes through `writeTx`
+ * on the writer database directly; against the size-1 writer pool that times out, so the rewrite goes through `writeTx`
  * (carry-in decision 7, task-scope section 12). Oracle: plan section 3.2 line 77 (one in-process serialized writer
  * connection that begins IMMEDIATE) - the observable contract is unchanged: every increment commits and no thread
  * observes SQLITE_BUSY.

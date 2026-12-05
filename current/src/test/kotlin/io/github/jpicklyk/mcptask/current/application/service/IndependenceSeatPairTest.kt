@@ -20,10 +20,8 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /**
  * Independent tests (test-author seat, item 95a22e6e, R22) for the seat half of the independence gate: two notes are the same
@@ -135,18 +133,15 @@ class IndependenceSeatPairTest {
 
         val warnViolations = violations(s, n, warn)
         assertEquals(sameActorOnN, warnViolations)
-        assertFalse(GatePredicate.blocksAdvance(warnViolations, warn), "WARN never blocks")
 
         val rejectViolations = violations(s, n, reject)
         assertEquals(sameActorOnN, rejectViolations)
-        assertTrue(GatePredicate.blocksAdvance(rejectViolations, reject), "REJECT blocks the same pair")
     }
 
     @Test
     fun `S7 REJECT does not block one actor under two seats`() {
         val rejectViolations = violations(note(S_KEY, "local", "implementer"), note(N_KEY, "local", "test-author"), reject)
         assertEquals(emptyList(), rejectViolations)
-        assertFalse(GatePredicate.blocksAdvance(rejectViolations, reject))
     }
 
     @Test

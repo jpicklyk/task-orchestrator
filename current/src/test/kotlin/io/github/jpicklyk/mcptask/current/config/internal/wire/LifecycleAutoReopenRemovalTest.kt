@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
@@ -11,8 +12,8 @@ import kotlin.test.assertTrue
 
 /**
  * Independent test authorship for item 2cef6ca4 (needs-test-author) — the `auto-reopen` removal
- * decision at the [YamlSchemaParser] surface (S1-S3). The `YamlWorkItemSchemaService`-level
- * integration check (declared edit to `YamlWorkItemSchemaServiceTest.kt`) and the delete/lease
+ * decision at the [YamlSchemaParser] surface (S1-S3). The `GlobalConfigFile`-level
+ * integration check (declared edit to `GlobalConfigFileSchemaParseTest.kt`) and the delete/lease
  * scenarios (S4-S11, MCP + REST) live elsewhere; this file is the parser-level unit surface plus
  * the enum-level surface, all EXISTING-SURFACE per test-plan (a plain revert compiles and yields
  * behavioural red — `LifecycleMode.AUTO_REOPEN` and the `YamlSchemaParser` special-case both
@@ -33,7 +34,7 @@ import kotlin.test.assertTrue
  * `Map<String, Any>` literals.
  */
 class LifecycleAutoReopenRemovalTest {
-    private fun parse(yaml: String): YamlSchemaParser.ParsedConfig {
+    private fun parse(yaml: String): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = false)

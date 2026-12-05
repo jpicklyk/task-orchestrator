@@ -13,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.model.knowledge.Document
 import io.github.jpicklyk.mcptask.current.model.knowledge.DocumentKind
 import io.github.jpicklyk.mcptask.current.model.knowledge.Link
 import io.github.jpicklyk.mcptask.current.model.knowledge.LinkRelation
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
@@ -53,7 +54,7 @@ class LinkTreeRollbackTest {
             real = db.repositoryProvider()
             val id = UUID.randomUUID()
             project = checkNotNull(real.workItemRepository().create(WorkItem(id = id, rootId = id, title = "Project", depth = 0))).id
-            real.planDocumentRepository().stash(project, "my-plan", planBody)
+            real.seedRawPlanDocument(project, "my-plan", planBody)
             checkNotNull(real.documentStore().get(project, DocumentKind.PLAN, "my-plan")) { "fixture: the stashed plan is a document" }
         }
 

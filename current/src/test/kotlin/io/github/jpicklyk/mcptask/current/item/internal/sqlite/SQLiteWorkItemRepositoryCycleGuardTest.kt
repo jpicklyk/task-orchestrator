@@ -217,7 +217,7 @@ class SQLiteWorkItemRepositoryCycleGuardTest {
     /**
      * R15 ruling (roots-only principal scope): `findInScope`/`countInScope` do no traversal, so a cyclic
      * `parent_id` graph cannot loop or error there; a scope id admits exactly the rows stamped with that `root_id`.
-     * The cycle bound is kept on the request-filter subtree path (`findByRole(rootIds = ...)`), asserted below.
+     * The cycle bound is kept on the request-filter subtree path (`findByRoles(rootIds = ...)`), asserted below.
      */
     @Test
     @Timeout(value = 10, unit = TimeUnit.SECONDS)
@@ -250,7 +250,7 @@ class SQLiteWorkItemRepositoryCycleGuardTest {
 
     @Test
     @Timeout(value = 10, unit = TimeUnit.SECONDS)
-    fun `findByRole request-filter rootIds on a cyclic subtree reports the traversal bound instead of hanging`(): Unit =
+    fun `findByRoles request-filter rootIds on a cyclic subtree reports the traversal bound instead of hanging`(): Unit =
         runBlocking {
             val root = createItem("S11a-filter root")
             val a = createItem("S11a-filter A", parentId = root.id, depth = 1)
@@ -261,7 +261,7 @@ class SQLiteWorkItemRepositoryCycleGuardTest {
                 assertFailsWith<IllegalStateException>(
                     message = "expected the cyclic request-filter subtree to be reported, not hang or silently succeed"
                 ) {
-                    repository.findByRole(role = Role.QUEUE, rootIds = setOf(a.id))
+                    repository.findByRoles(roles = setOf(Role.QUEUE), rootIds = setOf(a.id), limit = 50, offset = 0)
                 }
             assertTrue(
                 error.message.orEmpty().contains(MAX_TRAVERSAL_DEPTH.toString()),

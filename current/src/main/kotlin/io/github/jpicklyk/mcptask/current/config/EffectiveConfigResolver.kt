@@ -198,9 +198,6 @@ class EffectiveConfigResolver private constructor(
         return layered.typeKeys().mapNotNull { key -> layered.resolveTypeSchema(key)?.let { key to it.schema.lifecycleMode } }.toMap()
     }
 
-    /** True when [item]'s resolved schema has a REVIEW phase; false when no schema matches. */
-    suspend fun resolveHasReviewPhase(item: WorkItem): Boolean = resolveSchema(item)?.hasReviewPhase() ?: false
-
     /**
      * Resource requirements for [item]'s traits in [TraitResolver.order] (item traits, then the base
      * schema's defaultTraits); a null base schema is tolerated (item traits are still honored).
@@ -326,15 +323,6 @@ class EffectiveConfigResolver private constructor(
 
     /** The declared `decision_classes:` entries for [rootId], merged per key (see [LayeredConfig.decisionClasses]). */
     suspend fun resolveDecisionClasses(rootId: UUID?): Map<String, DecisionClassConfig> = layered(rootId).decisionClasses()
-
-    /** Status labels for every trigger in [triggers] from ONE per-root read (see [LayeredConfig.statusLabel]). */
-    suspend fun resolveStatusLabels(
-        triggers: Collection<String>,
-        rootId: UUID?
-    ): Map<String, String?> {
-        val layered = layered(rootId)
-        return triggers.associateWith { trigger -> layered.statusLabel(trigger) }
-    }
 
     /**
      * The ONE label policy for an applied transition: the status label for [trigger] entering [target]

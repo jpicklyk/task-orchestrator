@@ -6,7 +6,6 @@ import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.orFail
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.patchOf
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
-import io.github.jpicklyk.mcptask.current.itemwrite.ItemCommandErrors
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemCommandService
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemCreateCommand
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemPatchCommand
@@ -15,6 +14,7 @@ import io.github.jpicklyk.mcptask.current.model.dependency.Dependency
 import io.github.jpicklyk.mcptask.current.model.dependency.DependencyType
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
+import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.MAX_TRAVERSAL_DEPTH
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -37,6 +37,8 @@ import io.github.jpicklyk.mcptask.current.test.okId
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.rawCount
 import io.github.jpicklyk.mcptask.current.test.results
+import io.github.jpicklyk.mcptask.current.test.seedRawAdoption
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.strings
 import io.github.jpicklyk.mcptask.current.test.treeItemId
@@ -570,7 +572,11 @@ class ItemCommandServiceTest {
 
             val self = d.svc.patch(patchOf(f.x, parent = ParentChange.MoveUnder(f.x.id)), caller = null).errorOrFail()
             assertEquals(ErrorCode.INVALID_REQUEST, self.code)
-            assertTrue(ItemCommandErrors.isSelfParent(self), "the error is classified as a self parent: $self")
+            assertEquals(
+                "parentId",
+                assertIs<ErrorDetail.InvalidRequest>(self.detail).fields.single().field,
+                "the error names the parent field: $self",
+            )
 
             val cycle = d.svc.patch(patchOf(f.x, parent = ParentChange.MoveUnder(f.c2.id)), caller = null).errorOrFail()
             assertEquals(ErrorCode.CYCLE_DETECTED, cycle.code)
@@ -716,7 +722,11 @@ class ItemCommandServiceTest {
             val refused = d.svc.delete(p.id, recursive = false, caller = null).errorOrFail()
 
             assertEquals(ErrorCode.INVALID_REQUEST, refused.code)
-            assertEquals(2, ItemCommandErrors.childCount(refused), "the count is of direct children only: $refused")
+            assertEquals(
+                "2",
+                assertIs<ErrorDetail.InvalidRequest>(refused.detail).fields.single().received,
+                "the count is of direct children only: $refused",
+            )
             assertEquals(4, d.count("work_items"), "nothing was deleted")
             assertEquals(emptyList(), d.rig.rowsAfter(marker).filter { it.type.startsWith("item.") }, "no item row")
             val interval =
@@ -1151,7 +1161,6 @@ class ItemCommandServiceTest {
             val rejected = d.svc.create(ItemCreateCommand(type = TEST_ITEM_TYPE, parentId = closed.id, title = "late child")).errorOrFail()
 
             assertEquals(ErrorCode.INVALID_TRANSITION, rejected.code)
-            assertTrue(ItemCommandErrors.isClosedParent(rejected), "classified as a closed parent: $rejected")
             assertEquals(before, d.count("work_items"), "nothing was created")
             assertEquals(emptyList(), d.rig.rowsAfter(marker).filter { it.type.startsWith("item.") }, "no item row")
             assertEquals(Role.TERMINAL, d.role(closed), "the closed parent is not reopened")
@@ -1200,7 +1209,6 @@ class ItemCommandServiceTest {
             val rejected = d.svc.patch(patchOf(f.x, parent = ParentChange.MoveUnder(closed.id)), caller = null).errorOrFail()
 
             assertEquals(ErrorCode.INVALID_TRANSITION, rejected.code)
-            assertTrue(ItemCommandErrors.isClosedParent(rejected))
             assertEquals(before, d.snapshot(f.all), "no row changed, including the descendants")
             assertEquals(emptyList(), d.rig.rowsAfter(marker).filter { it.type.startsWith("item.") })
         }
@@ -1478,7 +1486,7 @@ class ItemCommandServiceTest {
         runBlocking {
             val d = driver(dir)
             val project = d.make("Project")
-            d.raw.planDocumentRepository().stash(project.id, "my-plan", planBody)
+            d.raw.seedRawPlanDocument(project.id, "my-plan", planBody)
 
             val (result, rows) =
                 d.rig.written {
@@ -1522,7 +1530,7 @@ class ItemCommandServiceTest {
         runBlocking {
             val d = driver(dir)
             val project = d.make("Project")
-            d.raw.planDocumentRepository().stash(project.id, "my-plan", planBody)
+            d.raw.seedRawPlanDocument(project.id, "my-plan", planBody)
             val items = d.count("work_items")
             val notes = d.count("notes")
             val deps = d.count("dependencies")
@@ -1587,8 +1595,8 @@ class ItemCommandServiceTest {
             val d = driver(dir)
             val project = d.make("Project")
             val earlier = d.make("Earlier adopter")
-            d.raw.planDocumentRepository().stash(project.id, "my-plan", planBody)
-            assertNotNull(d.raw.planDocumentRepository().markAdopted(project.id, "my-plan", earlier.id), "fixture: the document is adopted")
+            d.raw.seedRawPlanDocument(project.id, "my-plan", planBody)
+            assertNotNull(d.raw.seedRawAdoption(project.id, "my-plan", earlier.id), "fixture: the document is adopted")
             val items = d.count("work_items")
             val notes = d.count("notes")
             val deps = d.count("dependencies")

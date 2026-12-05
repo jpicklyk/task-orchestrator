@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.LayerBackedGlobalLookup
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -13,7 +14,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class YamlWorkItemSchemaServiceTest {
+class GlobalConfigFileSchemaParseTest {
     private fun createTempConfigDir(): File {
         val tempDir = Files.createTempDirectory("yaml-schema-test").toFile()
         tempDir.deleteOnExit()
@@ -36,7 +37,7 @@ class YamlWorkItemSchemaServiceTest {
         val tempDir = createTempConfigDir()
         // No config file written — directory exists but .taskorchestrator/config.yaml does not
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertNull(service.getSchemaForTags(listOf("any-tag")))
         assertNull(service.getSchemaForTags(emptyList()))
@@ -58,7 +59,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -85,7 +86,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertNull(service.getSchemaForTags(listOf("unknown-tag")))
     }
@@ -110,7 +111,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertTrue(service.hasReviewPhase(listOf("my-schema")))
     }
@@ -135,7 +136,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertFalse(service.hasReviewPhase(listOf("my-schema")))
     }
@@ -161,7 +162,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -185,7 +186,7 @@ other_config:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertNull(service.getSchemaForTags(listOf("any-tag")))
     }
@@ -195,7 +196,7 @@ other_config:
         val tempDir = createTempConfigDir()
         // No config file
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertFalse(service.hasReviewPhase(listOf("any-tag")))
     }
@@ -220,7 +221,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -245,7 +246,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -275,7 +276,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -299,7 +300,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertFalse(service.hasReviewPhase(listOf("unknown-tag")))
     }
@@ -320,7 +321,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -345,7 +346,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         service.getSchemaForTags(listOf("my-schema"))
         assertEquals(0, service.getLoadWarnings().size)
@@ -370,7 +371,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         service.getSchemaForTags(listOf("my-schema"))
         val warnings = service.getLoadWarnings()
@@ -394,7 +395,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         service.getSchemaForTags(listOf("my-schema"))
         val warnings = service.getLoadWarnings()
@@ -419,7 +420,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         val warnings = service.getLoadWarnings()
@@ -439,7 +440,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         // Fail-closed per diagnosis D1: a YAML syntax error is fatal, not a silent fallback to
         // empty schemas.
@@ -462,7 +463,7 @@ note_limits:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         service.getSchemaForTags(listOf("any-tag"))
         val warnings = service.getLoadWarnings()
@@ -474,7 +475,7 @@ note_limits:
     fun `getLoadWarnings returns empty list on absent config file`() {
         val tempDir = createTempConfigDir()
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         service.getSchemaForTags(listOf("any-tag"))
         assertEquals(0, service.getLoadWarnings().size)
@@ -502,7 +503,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema, "Schema should be populated even though one entry had a bad role")
@@ -527,7 +528,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val first = service.getSchemaForTags(listOf("stable-schema"))
         val second = service.getSchemaForTags(listOf("stable-schema"))
@@ -557,7 +558,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val result = service.getSchemaForTags(listOf("something"))
         assertNull(result, "When note_schemas is a list the cast fails and null is returned")
@@ -576,7 +577,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val result = service.getSchemaForTags(emptyList())
         assertNull(result, "Empty tags with list-type note_schemas should return null")
@@ -607,7 +608,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("feature-task"))
         assertNotNull(schema)
@@ -638,7 +639,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForType("bug-fix")
         assertNotNull(schema)
@@ -666,7 +667,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertNull(service.getSchemaForType("unknown-type"))
     }
@@ -696,7 +697,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertNull(service.getSchemaForType("unknown-type"))
     }
@@ -719,7 +720,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertNull(service.getSchemaForType(null))
     }
@@ -742,7 +743,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForType("feature-task")
         assertNotNull(schema)
@@ -770,7 +771,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("feature-task"))
         assertNotNull(schema)
@@ -809,7 +810,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("feature-task"))
         assertNotNull(schema)
@@ -846,7 +847,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         // First tag wins
         val schema = service.getSchemaForTags(listOf("schema-a", "schema-b"))
@@ -873,7 +874,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForType("epic")
         assertNotNull(schema)
@@ -922,7 +923,7 @@ traits:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val securityNotes = service.getTraitNotes("needs-security-review")
         assertNotNull(securityNotes)
@@ -965,7 +966,7 @@ traits:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertNull(service.getTraitNotes("unknown-trait"))
         assertNotNull(service.getTraitNotes("known-trait"))
@@ -987,7 +988,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertNull(service.getTraitNotes("any-trait"))
     }
@@ -1027,7 +1028,7 @@ traits:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val defaults = service.getDefaultTraits("feature-task")
         assertEquals(listOf("needs-security-review", "needs-perf-review"), defaults)
@@ -1055,7 +1056,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertEquals(emptyList(), service.getDefaultTraits("simple-task"))
         assertEquals(emptyList(), service.getDefaultTraits("nonexistent-type"))
@@ -1090,7 +1091,7 @@ traits:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val notes = service.getTraitNotes("bad-trait")
         assertNotNull(notes)
@@ -1130,7 +1131,7 @@ traits:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val notes = service.getTraitNotes("comprehensive-review")
         assertNotNull(notes)
@@ -1163,7 +1164,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("feature-task"))
         assertNotNull(schema)
@@ -1196,7 +1197,7 @@ traits:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val traitNotes = service.getTraitNotes("needs-security-review")
         assertNotNull(traitNotes)
@@ -1222,7 +1223,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("feature-task"))
         assertNotNull(schema)
@@ -1251,7 +1252,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -1274,7 +1275,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -1298,7 +1299,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForTags(listOf("my-schema"))
         assertNotNull(schema)
@@ -1325,7 +1326,7 @@ work_item_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val schema = service.getSchemaForType("feature-task")
         assertNotNull(schema)
@@ -1351,7 +1352,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertEquals("warn", noteLimitsMode(configPath))
     }
@@ -1360,7 +1361,7 @@ note_schemas:
     fun `note_limits mode defaults to warn when config file absent`() {
         val tempDir = createTempConfigDir()
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertEquals("warn", noteLimitsMode(configPath))
     }
@@ -1383,7 +1384,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertEquals("reject", noteLimitsMode(configPath))
     }
@@ -1406,7 +1407,7 @@ note_schemas:
         )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         assertEquals("warn", noteLimitsMode(configPath))
         assertTrue(service.getLoadWarnings().any { it.contains("note_limits.mode") })
@@ -1433,7 +1434,7 @@ note_schemas:
             )
 
         val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = YamlWorkItemSchemaService(configPath)
+        val service = GlobalConfigFile(configPath)
 
         val fingerprintBefore = service.getConfigFingerprint()
 
@@ -1463,7 +1464,7 @@ note_schemas:
             "a live instance's fingerprint must stay pinned to the bytes it first parsed"
         )
 
-        val newInstanceFingerprint = YamlWorkItemSchemaService(configPath).getConfigFingerprint()
+        val newInstanceFingerprint = GlobalConfigFile(configPath).getConfigFingerprint()
         assertNotNull(newInstanceFingerprint)
         assertTrue(
             fingerprintBefore != newInstanceFingerprint,
@@ -1477,18 +1478,25 @@ note_schemas:
     // parsing assertions above keep their meaning.
     // ──────────────────────────────────────────────
 
-    private fun YamlWorkItemSchemaService.getSchemaForTags(tags: List<String>) = tags.firstNotNullOfOrNull { getAllSchemas()[it]?.notes }
+    private fun GlobalConfigFile.getAllSchemas() = (layer()?.document ?: ConfigDocument.EMPTY).workItemSchemas
 
-    private fun YamlWorkItemSchemaService.hasReviewPhase(tags: List<String>) =
-        getSchemaForTags(tags)?.any { it.role == Role.REVIEW } ?: false
+    private fun GlobalConfigFile.getAllTraits() = (layer()?.document ?: ConfigDocument.EMPTY).traits
 
-    private fun YamlWorkItemSchemaService.getSchemaForType(type: String?) = type?.let { getAllSchemas()[it] }
+    private fun GlobalConfigFile.getLoadWarnings() = (layer()?.document ?: ConfigDocument.EMPTY).warnings
 
-    private fun YamlWorkItemSchemaService.getTraitNotes(name: String) = getAllTraits()[name]
+    private fun GlobalConfigFile.getConfigFingerprint() = layer()?.fingerprint
 
-    private fun YamlWorkItemSchemaService.getAvailableTraits() = getAllTraits().keys.toList()
+    private fun GlobalConfigFile.getSchemaForTags(tags: List<String>) = tags.firstNotNullOfOrNull { getAllSchemas()[it]?.notes }
 
-    private fun YamlWorkItemSchemaService.getDefaultTraits(type: String?) = getSchemaForType(type)?.defaultTraits ?: emptyList()
+    private fun GlobalConfigFile.hasReviewPhase(tags: List<String>) = getSchemaForTags(tags)?.any { it.role == Role.REVIEW } ?: false
+
+    private fun GlobalConfigFile.getSchemaForType(type: String?) = type?.let { getAllSchemas()[it] }
+
+    private fun GlobalConfigFile.getTraitNotes(name: String) = getAllTraits()[name]
+
+    private fun GlobalConfigFile.getAvailableTraits() = getAllTraits().keys.toList()
+
+    private fun GlobalConfigFile.getDefaultTraits(type: String?) = getSchemaForType(type)?.defaultTraits ?: emptyList()
 
     private fun noteLimitsMode(configPath: java.nio.file.Path) =
         LayerBackedGlobalLookup(GlobalConfigFile(configPath).layer()).noteLimitsMode()
