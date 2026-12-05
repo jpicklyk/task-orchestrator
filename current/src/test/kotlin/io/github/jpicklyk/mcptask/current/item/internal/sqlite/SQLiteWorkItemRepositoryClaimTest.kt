@@ -768,7 +768,7 @@ class SQLiteWorkItemRepositoryClaimTest {
             val itemId = UUID.randomUUID()
 
             // DatabaseManager with no customDatabase and no initialize() call.
-            // getDatabase() will throw IllegalStateException("Database has not been initialized").
+            // writer() will throw IllegalStateException("Database has not been initialized").
             // IMPLICIT: under the production FAIL policy the outside-unit write would be refused before the
             // uninitialized database is ever reached, so the test would not exercise what it names.
             val uninitializedManager =

@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
@@ -33,7 +34,7 @@ import kotlin.test.assertTrue
  * `Map<String, Any>` literals.
  */
 class LifecycleAutoReopenRemovalTest {
-    private fun parse(yaml: String): YamlSchemaParser.ParsedConfig {
+    private fun parse(yaml: String): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = false)

@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
 import io.github.jpicklyk.mcptask.current.config.GlobalConfigSource
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
@@ -35,7 +36,7 @@ import kotlin.test.assertTrue
  * source. Warnings are asserted by substring (the offending key/value), never full warning text.
  */
 class SeatConfigParseTest {
-    private fun parse(yaml: String): YamlSchemaParser.ParsedConfig {
+    private fun parse(yaml: String): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = false)

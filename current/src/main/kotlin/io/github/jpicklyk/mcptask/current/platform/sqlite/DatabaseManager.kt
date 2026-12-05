@@ -419,10 +419,6 @@ class DatabaseManager(
      */
     fun reader(): Database = readerDb ?: throw IllegalStateException("Database has not been initialized")
 
-    /** Transitional alias for [writer]; callers should pick [writer] or [reader] (or, better, `readTx`/`writeTx`). */
-    @Deprecated("Use writer() or reader(); open transactions through readTx/writeTx or a unit of work", ReplaceWith("writer()"))
-    fun getDatabase(): Database = writer()
-
     /**
      * Shuts down the database connections and closes both pools.
      */

@@ -55,7 +55,8 @@ enum class FtsIntegrityMode {
  * existing loader class (`ApiAuthConfigLoader`);
  * it already accepts an injectable `envResolver`. The
  * composition root passes [envResolver] into it so it reads from the same source as this
- * snapshot, preserving its fail-fast behavior unchanged.
+ * snapshot, preserving its fail-fast behavior unchanged. `LOG_LEVEL` is read by `logback.xml`, not
+ * through this snapshot.
  *
  * @property envResolver the raw resolver used to build this snapshot, retained so loaders that do
  *   their own validated parsing can be constructed against the same environment source.
@@ -76,7 +77,6 @@ data class AppConfig(
     val mcpAllowUnauthenticated: Boolean = false,
     // ---- Database (DatabaseManager) ----
     val databasePath: String,
-    val logLevel: String,
     val agentConfigDir: String?,
     val databaseMaxConnections: Int,
     val databaseShowSql: Boolean,
@@ -111,8 +111,6 @@ data class AppConfig(
     val apiAllowQueryTokenForSse: Boolean,
     val apiSseAuthCheckIntervalSeconds: Int,
     val apiSseBufferSize: Int,
-    // ---- REST API: bearer tokens ----
-    val apiTokensPath: String,
     // ---- REST API: note attribution redaction ----
     val apiRedactNoteAttribution: Boolean,
     // ---- CORS (CorsConfig) ----
@@ -146,9 +144,6 @@ data class AppConfig(
             return parsed.minutes
         }
 
-        // Bearer token store default — mirrors CurrentMcpServer.resolveApiWiring.
-        internal const val DEFAULT_API_TOKENS_PATH = "/run/secrets/api-tokens.yaml"
-
         // Readiness marker default — mirrors the Dockerfile's READINESS_FILE default.
         internal const val DEFAULT_READINESS_FILE = "/tmp/mcp-task-orchestrator.ready"
 
@@ -176,7 +171,6 @@ data class AppConfig(
                     EnvBoolean.require("MCP_ALLOW_UNAUTHENTICATED", env("MCP_ALLOW_UNAUTHENTICATED"), false),
                 // Database.
                 databasePath = env("DATABASE_PATH") ?: "data/current-tasks.db",
-                logLevel = env("LOG_LEVEL") ?: "INFO",
                 agentConfigDir = env("AGENT_CONFIG_DIR"),
                 databaseMaxConnections = env("DATABASE_MAX_CONNECTIONS")?.toIntOrNull() ?: 10,
                 databaseShowSql = EnvBoolean.parse("DATABASE_SHOW_SQL", env("DATABASE_SHOW_SQL"), false),
@@ -199,9 +193,6 @@ data class AppConfig(
                     EnvBoolean.parse("API_ALLOW_QUERY_TOKEN_FOR_SSE", env("API_ALLOW_QUERY_TOKEN_FOR_SSE"), false),
                 apiSseAuthCheckIntervalSeconds = env("API_SSE_AUTH_CHECK_INTERVAL_SECONDS")?.toIntOrNull() ?: 30,
                 apiSseBufferSize = env("API_SSE_BUFFER_SIZE")?.toIntOrNull() ?: 1000,
-                // REST API bearer tokens.
-                apiTokensPath =
-                    env("API_TOKENS_PATH")?.trim()?.takeIf { it.isNotBlank() } ?: DEFAULT_API_TOKENS_PATH,
                 // REST API redaction — default true (redact); unified EnvBoolean vocabulary
                 // (true/1/yes vs false/0/no) now disables via "0"/"no" too, not only "false".
                 apiRedactNoteAttribution =

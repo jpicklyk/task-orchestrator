@@ -120,6 +120,21 @@ class ApiAuthConfigLoaderTest {
         assertTrue(ex.message!!.contains("not found") || ex.message!!.contains("missing"), "Error: ${ex.message}")
     }
 
+    @Test
+    fun `bearer mode with a blank tokens path falls back to the default path`() {
+        val loader =
+            ApiAuthConfigLoader(
+                envResolver =
+                    env(
+                        "API_ENABLED" to "true",
+                        "API_AUTH_MODE" to "bearer",
+                        "API_TOKENS_PATH" to "   ",
+                    ),
+            )
+        val ex = assertThrows<IllegalArgumentException> { loader.load() }
+        assertTrue(ex.message!!.contains("'/run/secrets/api-tokens.yaml'"), "Error: ${ex.message}")
+    }
+
     // -------------------------------------------------------------------------
     // JWKS mode — valid
     // -------------------------------------------------------------------------
