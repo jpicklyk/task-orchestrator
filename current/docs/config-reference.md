@@ -2,9 +2,9 @@
 
 What a Task Orchestrator config document means: who owns each key, what the server does with it, and how it reports a
 rejection. The structure itself (every key, type and allowed value) is the JSON Schema
-[`config.schema.json`](../src/main/resources/config/config.schema.json), also served by `GET /api/v1/config/schema`.
+[`config.schema.json`](https://github.com/jpicklyk/task-orchestrator/blob/main/current/src/main/resources/config/config.schema.json), also served by `GET /api/v1/config/schema`.
 How to write schemas, key by key, is the plugin's
-[config-format.md](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md).
+[config-format.md](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md).
 
 A config document is YAML and reaches the server two ways: the server-wide file `.taskorchestrator/config.yaml`,
 imported at every boot from `AGENT_CONFIG_DIR`, and a per-root document pushed with the `config` tool's `push` op,
@@ -64,7 +64,7 @@ puts such a trait after another override for the same seat.
 
 ### Seat dispatch
 
-A seat may declare `agent`, `model` and `effort`, its own dispatch profile ([0024](../../design/decisions/0024-seats-are-explicit.md)).
+A seat may declare `agent`, `model` and `effort`, its own dispatch profile ([0024](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0024-seats-are-explicit.md)).
 A trait's dispatch overrides it for the items that carry the trait. The server serves these and enforces nothing;
 `config` `validate` warns about a seat whose dispatch resolves without a `model` or `effort`, which the run planner
 refuses.
@@ -92,18 +92,18 @@ Prose that says what a trait is for and when it applies. The server serves both 
 ### Schema and trait `builds`
 
 `builds: false` on a schema or trait marks items that are not building work, such as a plan or a design
-([0004](../../design/decisions/0004-next-means-startable.md)). `next` and a selector `claim` skip them in `queue`; a claim by `itemId`
+([0004](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0004-next-means-startable.md)). `next` and a selector `claim` skip them in `queue`; a claim by `itemId`
 still works. Any `false` in the schema or the item's traits wins. The value is part of the item's
 [pin](#schema-pins).
 
 ### Seat writes
 
 `writes` on a seat says whether the seat changes and commits files in the item's worktree. The default is in
-[config-format.md](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seat-entry-fields-seats-schema-level-or-trait-level).
+[config-format.md](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seat-entry-fields-seats-schema-level-or-trait-level).
 
 ### Seat rules
 
-A seat's `rules` is its whole rule binding: no list means no rules ([0024](../../design/decisions/0024-seats-are-explicit.md)),
+A seat's `rules` is its whole rule binding: no list means no rules ([0024](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0024-seats-are-explicit.md)),
 and `[]` declares none. The server only serves the list; it does not check that the rules exist.
 
 The plugin gives each seat two classes of rule key, from one table

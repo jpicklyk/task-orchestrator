@@ -222,63 +222,63 @@ over the REST API, so per-project config applies without a mount or a restart. I
 the server through `TASK_ORCHESTRATOR_API_URL` (or the `client.json` that `/task-orchestrator:init` writes). Against a
 bearer or JWKS server it also needs `TASK_ORCHESTRATOR_API_TOKEN`, scoped to the project's root with `read`,
 `write-config` and `write-docs`. Without a reachable API it does nothing. Its behaviour is in the plugin's
-[hooks README](../../claude-plugins/task-orchestrator/hooks/README.md).
+[hooks README](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/hooks/README.md).
 
 ---
 
 ## Environment Variable Reference
 
-One row per operator-facing environment variable the server reads. This table is the single reference: `server.json` lists exactly these names, and a guard test keeps both in step with the source. Client-side `TASK_ORCHESTRATOR_*` variables and refusal-only legacy variables (`USE_FLYWAY`, `DEGRADED_MODE_POLICY`) are deliberately not listed.
+One row per operator-facing environment variable the server reads. This table is the list of names, not of defaults: each default is in the section named in the right column, or in `AppConfig` where none is. `server.json` lists exactly these names, and a guard test keeps both in step with the source. Client-side `TASK_ORCHESTRATOR_*` variables and refusal-only legacy variables (`USE_FLYWAY`, `DEGRADED_MODE_POLICY`) are deliberately not listed.
 
-| Variable | Default | Documented in |
-|----------|---------|---------------|
-| `AGENT_CONFIG_DIR` | working dir | this table |
-| `API_ALLOW_QUERY_TOKEN_FOR_SSE` | `false` | [REST API env vars](#rest-api-env-vars) |
-| `API_ALLOW_UNAUTHENTICATED` | `false` | [REST API env vars](#rest-api-env-vars) |
-| `API_AUTH_MODE` | *(none)* | [REST API env vars](#rest-api-env-vars) |
-| `API_ENABLED` | `false` | [REST API env vars](#rest-api-env-vars) |
-| `API_JWKS_ALGORITHMS` | *(none)* | [REST API env vars](#rest-api-env-vars) |
-| `API_JWKS_ALLOW_INSECURE_URL` | `false` | [REST API env vars](#rest-api-env-vars) |
-| `API_JWKS_AUDIENCE` | *(none)* | [REST API env vars](#rest-api-env-vars) |
-| `API_JWKS_CACHE_TTL_SECONDS` | `300` | [REST API env vars](#rest-api-env-vars) |
-| `API_JWKS_ISSUER` | *(none)* | [REST API env vars](#rest-api-env-vars) |
-| `API_JWKS_MAX_STALE_SECONDS` | `max(3600, TTL)` | [REST API env vars](#rest-api-env-vars) |
-| `API_JWKS_MAX_TOKEN_LIFETIME_SECONDS` | `86400` | [REST API env vars](#rest-api-env-vars) |
-| `API_JWKS_URL` | *(none)* | [REST API env vars](#rest-api-env-vars) |
-| `API_REDACT_NOTE_ATTRIBUTION` | `true` | [REST API env vars](#rest-api-env-vars) |
-| `API_SSE_AUTH_CHECK_INTERVAL_SECONDS` | `30` | [REST API env vars](#rest-api-env-vars) |
-| `API_SSE_BUFFER_SIZE` | `1000` | [REST API env vars](#rest-api-env-vars) |
-| `API_TOKENS_PATH` | `/run/secrets/api-tokens.yaml` | [REST API env vars](#rest-api-env-vars) |
-| `CORS_ALLOWED_HEADERS` | `Authorization,Content-Type,If-Match,X-Client-Host` | [REST API env vars](#rest-api-env-vars) |
-| `CORS_ALLOWED_METHODS` | `GET,POST,PATCH,PUT,DELETE,OPTIONS` | [REST API env vars](#rest-api-env-vars) |
-| `CORS_ALLOWED_ORIGINS` | *(none)* | [REST API env vars](#rest-api-env-vars) |
-| `CORS_EXPOSE_HEADERS` | `ETag,Last-Event-ID,Retry-After,X-Req-Id` | [REST API env vars](#rest-api-env-vars) |
-| `CORS_MAX_AGE_SECONDS` | `3600` | [REST API env vars](#rest-api-env-vars) |
-| `DATABASE_BUSY_TIMEOUT_MS` | `5000` | [Database](#database) |
-| `DATABASE_MAX_CONNECTIONS` | `10` | [Database](#database) |
-| `DATABASE_PATH` | `data/current-tasks.db` | [Database](#database) |
-| `DATABASE_SHOW_SQL` | `false` | this table |
-| `DB_COMPACT_ON_UPGRADE` | `true` | [Startup](#startup-readiness-and-health-checks) |
-| `FLYWAY_REPAIR` | `false` | [Database](#database) |
-| `FTS_INTEGRITY` | `startup` | [Database](#database) |
-| `LOG_FILE` | unset | [Logging](#logging) |
-| `LOG_LEVEL` | `INFO` | [Logging](#logging) |
-| `MCP_ALLOWED_HOSTS` | *(empty)* | [REST API env vars](#rest-api-env-vars) |
-| `MCP_ALLOW_UNAUTHENTICATED` | `false` | [REST API env vars](#rest-api-env-vars) |
-| `MCP_HTTP_HOST` | `0.0.0.0` | this table |
-| `MCP_HTTP_PORT` | `3001` | this table |
-| `MCP_SERVER_NAME` | `mcp-task-orchestrator-current` | this table |
-| `MCP_SESSION_IDLE_TIMEOUT_MINUTES` | `120` | [Authentication](#mcp-authentication---read-first) |
-| `MCP_TOOL_PROFILE` | `orchestration` | [Authentication](#mcp-authentication---read-first) |
-| `MCP_TRANSPORT` | `stdio` | [Authentication](#mcp-authentication---read-first) |
-| `READINESS_FILE` | `/tmp/mcp-task-orchestrator.ready` | [Startup, Readiness, and Health Checks](#startup-readiness-and-health-checks) |
-| `RESOURCE_LEASES_ENFORCED` | `true` | [REST API env vars](#rest-api-env-vars) |
-| `RETENTION_AUDIT_EVENTS_DAYS` | `0` | [Data Retention](#data-retention) |
-| `RETENTION_CALL_LOG_DAYS` | `90` | [Data Retention](#data-retention) |
-| `RETENTION_EVENTS_DAYS` | `180` | [Data Retention](#data-retention) |
-| `RETENTION_LEASE_HISTORY_DAYS` | `365` | [Data Retention](#data-retention) |
-| `SCHEMA_MODE` | `migrate` | [Database](#database) |
-| `UPGRADE_BACKUP` | `true` | [Database](#database) |
+| Variable | Documented in |
+|----------|---------------|
+| `AGENT_CONFIG_DIR` | `AppConfig` (platform/settings) |
+| `API_ALLOW_QUERY_TOKEN_FOR_SSE` | [REST API env vars](#rest-api-env-vars) |
+| `API_ALLOW_UNAUTHENTICATED` | [REST API env vars](#rest-api-env-vars) |
+| `API_AUTH_MODE` | [REST API env vars](#rest-api-env-vars) |
+| `API_ENABLED` | [REST API env vars](#rest-api-env-vars) |
+| `API_JWKS_ALGORITHMS` | [REST API env vars](#rest-api-env-vars) |
+| `API_JWKS_ALLOW_INSECURE_URL` | [REST API env vars](#rest-api-env-vars) |
+| `API_JWKS_AUDIENCE` | [REST API env vars](#rest-api-env-vars) |
+| `API_JWKS_CACHE_TTL_SECONDS` | [REST API env vars](#rest-api-env-vars) |
+| `API_JWKS_ISSUER` | [REST API env vars](#rest-api-env-vars) |
+| `API_JWKS_MAX_STALE_SECONDS` | [REST API env vars](#rest-api-env-vars) |
+| `API_JWKS_MAX_TOKEN_LIFETIME_SECONDS` | [REST API env vars](#rest-api-env-vars) |
+| `API_JWKS_URL` | [REST API env vars](#rest-api-env-vars) |
+| `API_REDACT_NOTE_ATTRIBUTION` | [REST API env vars](#rest-api-env-vars) |
+| `API_SSE_AUTH_CHECK_INTERVAL_SECONDS` | [REST API env vars](#rest-api-env-vars) |
+| `API_SSE_BUFFER_SIZE` | [REST API env vars](#rest-api-env-vars) |
+| `API_TOKENS_PATH` | [REST API env vars](#rest-api-env-vars) |
+| `CORS_ALLOWED_HEADERS` | [REST API env vars](#rest-api-env-vars) |
+| `CORS_ALLOWED_METHODS` | [REST API env vars](#rest-api-env-vars) |
+| `CORS_ALLOWED_ORIGINS` | [REST API env vars](#rest-api-env-vars) |
+| `CORS_EXPOSE_HEADERS` | [REST API env vars](#rest-api-env-vars) |
+| `CORS_MAX_AGE_SECONDS` | [REST API env vars](#rest-api-env-vars) |
+| `DATABASE_BUSY_TIMEOUT_MS` | [Database](#database) |
+| `DATABASE_MAX_CONNECTIONS` | [Database](#database) |
+| `DATABASE_PATH` | [Database](#database) |
+| `DATABASE_SHOW_SQL` | `AppConfig` (platform/settings) |
+| `DB_COMPACT_ON_UPGRADE` | [Startup](#startup-readiness-and-health-checks) |
+| `FLYWAY_REPAIR` | [Database](#database) |
+| `FTS_INTEGRITY` | [Database](#database) |
+| `LOG_FILE` | [Logging](#logging) |
+| `LOG_LEVEL` | [Logging](#logging) |
+| `MCP_ALLOWED_HOSTS` | [REST API env vars](#rest-api-env-vars) |
+| `MCP_ALLOW_UNAUTHENTICATED` | [REST API env vars](#rest-api-env-vars) |
+| `MCP_HTTP_HOST` | `AppConfig` (platform/settings) |
+| `MCP_HTTP_PORT` | `AppConfig` (platform/settings) |
+| `MCP_SERVER_NAME` | `AppConfig` (platform/settings) |
+| `MCP_SESSION_IDLE_TIMEOUT_MINUTES` | [Authentication](#mcp-authentication---read-first) |
+| `MCP_TOOL_PROFILE` | [Authentication](#mcp-authentication---read-first) |
+| `MCP_TRANSPORT` | [Authentication](#mcp-authentication---read-first) |
+| `READINESS_FILE` | [Startup, Readiness, and Health Checks](#startup-readiness-and-health-checks) |
+| `RESOURCE_LEASES_ENFORCED` | [REST API env vars](#rest-api-env-vars) |
+| `RETENTION_AUDIT_EVENTS_DAYS` | [Data Retention](#data-retention) |
+| `RETENTION_CALL_LOG_DAYS` | [Data Retention](#data-retention) |
+| `RETENTION_EVENTS_DAYS` | [Data Retention](#data-retention) |
+| `RETENTION_LEASE_HISTORY_DAYS` | [Data Retention](#data-retention) |
+| `SCHEMA_MODE` | [Database](#database) |
+| `UPGRADE_BACKUP` | [Database](#database) |
 
 ---
 
@@ -400,7 +400,7 @@ reports the verifier and the stale bound.
 
 A resource lease serializes a shared external resource (a staging slot, a test database, a deploy credential) across
 the items that declare it; how to declare one is in
-[config-format.md](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md). It is
+[config-format.md](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md). It is
 separate from claims: the holder is the **item**, not a principal, and the lease is taken when the item enters `work`
 and released when it leaves. Entering `work` while another item holds the key fails `resource_unavailable` with
 `retryAfterMs`.
@@ -441,7 +441,7 @@ A run's caps are `attempts_per_seat` and `max_active_seats`, under ceilings set 
 ## Upgrading from 3.x
 
 The order of operations for the first 4.0 start on a volume a 3.x server wrote. What changes in the data and the
-contract is under "Upgrading from 3.x" in [CHANGELOG.md](../../CHANGELOG.md). `<volume>` is the Docker volume
+contract is under "Upgrading from 3.x" in [CHANGELOG.md](https://github.com/jpicklyk/task-orchestrator/blob/main/CHANGELOG.md). `<volume>` is the Docker volume
 (`mcp-task-data` in the quick start) and `<name>` a backup name of your choosing.
 
 ### 1. Stop every 3.x process
@@ -504,7 +504,7 @@ docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine sh -c "find /ap
 Then start the 3.x image you ran before, by its exact tag (never `latest`, which starts 4.0 again):
 
 ```bash
-docker run -d --name to-3.16 -v <volume>:/app/data -p 127.0.0.1:3001:3001 -e MCP_TRANSPORT=http ghcr.io/jpicklyk/task-orchestrator:3.16.0
+docker run -d --name to-3x -v <volume>:/app/data -p 127.0.0.1:3001:3001 -e MCP_TRANSPORT=http ghcr.io/jpicklyk/task-orchestrator:<3.x-tag>
 ```
 
 A restore into a new volume needs `chown -R 1001:1001` on the data directory first, because the server runs as uid

@@ -29,9 +29,9 @@ over MCP.
 
 | Profile | HTTP path | stdio | Tools |
 |---|---|---|---|
-| `orchestration` | `/mcp` | `MCP_TOOL_PROFILE=orchestration` (the default) | every 4.0 tool, including `advance`, `config`, `decisions_read` and `report`; `runs_read` and `runs_write` carry only their orchestration-profile selects and ops (no `decisions`, `decision`, `pause`, `resume`, `ack`, `answer`, and never `mark`); `decisions_write` carries `raise`, `delegate` and `withdraw` only |
-| `knowledge` | `/mcp/knowledge` | `MCP_TOOL_PROFILE=knowledge` | `items_read` (no `context`, `next`, `blocked`, `history`), `items_write` (no `create_tree`, `complete_tree`, `repin`), `notes_read`, `notes_write`, `deps_read`, `deps_write`, `docs_read`, `docs_write` |
-| `director` | `/mcp/director` | `MCP_TOOL_PROFILE=director` | `items_read` (`get`, `list`, `overview`, `blocked` only), `deps_read`, `report`, `runs_read` (`get`, `list`, `frontier`, `decisions`, `decision`), `runs_write` (`close`, `pause`, `resume`, `reissue`, `ack`, `answer`, `withdraw` only), `decisions_read` (`list`) and `decisions_write` (`ack`, `delegate`, `escalate`, `answer`, `withdraw` only): no read that can return a note, document or transition-summary body, and no other write |
+| `orchestration` | `/mcp` | `MCP_TOOL_PROFILE=orchestration` (the default) | every tool, each carrying its orchestration-profile selects and ops |
+| `knowledge` | `/mcp/knowledge` | `MCP_TOOL_PROFILE=knowledge` | the item, note, dependency and document tools, without the workflow selects and ops |
+| `director` | `/mcp/director` | `MCP_TOOL_PROFILE=director` | the run board and decision inbox: reads and the director's run and decision writes, no item or note write |
 
 `/mcp/knowledge` and `/mcp/director` are exact and case-sensitive; any other `/mcp/<x>` is `404`. A session keeps the
 profile it was initialised with. `MCP_TOOL_PROFILE` is validated on both transports (an unknown value fails startup) and
@@ -41,23 +41,25 @@ serves; REST and this reference show the full form.
 
 ## Tool Categories
 
+Which profile serves a select or op is in the generated request reference of each section.
+
 | Tool | Category | R/W | Description |
 |---|---|---|---|
-| `items_write` | Hierarchy & CRUD | Write | Create, update, or delete WorkItems, create a whole tree, complete one, or repin an item (`ops[]`, per-element results) |
-| `items_read` | Hierarchy & CRUD | Read | Get one item, list a filtered page, read a note schema, search items and notes, summarize the hierarchy, or find an item's relatives; orchestration profile adds `context` (gate state or health view) and `next` (ranked pick-up candidates), and orchestration and director add `blocked` |
-| `notes_write` | Notes | Write | Upsert or delete notes on work items, in batches, with version guards |
+| `items_write` | Hierarchy & CRUD | Write | Create, update and delete items; create or complete a tree; repin |
+| `items_read` | Hierarchy & CRUD | Read | Read, list, search and summarize items and their hierarchy; gate state and pick-up candidates |
+| `notes_write` | Notes | Write | Upsert and delete notes, in batches, with version guards |
 | `notes_read` | Notes | Read | Get one note or list an item's notes |
-| `deps_write` | Dependencies | Write | Create or delete dependency edges, single or by pattern (linear, fan_out, fan_in) |
-| `deps_read` | Dependencies | Read | List an item's edges by direction, or walk its blocking graph in topological order |
-| `docs_write` | Documents | Write | Upsert, archive, unarchive, delete a root's versioned documents; attach or detach items |
-| `docs_read` | Documents | Read | Get a document or one version, list, history and links |
-| `advance` | Workflow | Write | Phase transitions (cascade and gate enforcement) and claim ownership: ops `transition`, `claim`, `release`, `heartbeat` |
-| `config` | System | Write/Read | Per-root config (get, history, push, validate, rollback, reset), the effective resolved view, and rule text: ops of one 4.0 tool, orchestration profile only |
-| `report` | Reports | Read | Aggregate reports: `usage` (call-log calls, errors, bytes, tokens, latency, retries and replays per group over a window), `gates` (rejected transitions per note key, type, trait or error code), `notes` (note upserts: writes, rewrites and bytes per role, key, seat, type, principal kind or day), `contention` (claim and lease acquire, reject, expire and release counts per resource) and `waste` (redundant reads, over-fetch, reads with no later write, empty `next`, related follow-through and lifecycle-free rejections as ratios) and `rollup` (one subtree or one run: items per role, blocked, transitions, notes written and call cost, plus a run's decisions, seats and attempts); orchestration and director profiles on MCP |
-| `runs_read` | Runs | Read | Get one run, list runs (newest first; `status`, `rootId`, `endedSince`, `unmarked`) or read a run's frontier (ready, in-flight and waiting members); orchestration and director profiles (`seats`: orchestration only; `decisions`, `decision`: director only, deprecated aliases of `decisions_read` `list`) |
-| `runs_write` | Runs | Write | Open, update, close, pause, resume and mark runs, assign and end seats, and, as deprecated aliases of `decisions_write` ops, raise, ack, answer and withdraw decisions: ops of one 4.0 tool; orchestration serves `open`, `update`, `assign`, `end_seat` and `raise`, director `pause`, `resume`, `reissue`, `ack` and `answer`, both `close` and `withdraw`; `mark` is REST only |
-| `decisions_read` | Decisions | Read | List decisions, newest first, with filters (`itemId`, `ancestorId`, `runId`, `rootId`, `decisionIds`, `status`, `waitingOn`, `class`, `severity`, `overdue`) and the decision classes in force on their roots; orchestration and director profiles |
-| `decisions_write` | Decisions | Write | Raise, ack, delegate, escalate, answer and withdraw decisions: ops of one 4.0 tool; orchestration serves `raise`, `delegate` and `withdraw`, director `ack`, `delegate`, `escalate`, `answer` and `withdraw` |
+| `deps_write` | Dependencies | Write | Create or delete dependency edges, single or by pattern |
+| `deps_read` | Dependencies | Read | List an item's edges or walk its blocking graph |
+| `docs_write` | Documents | Write | Upsert, archive and delete a root's versioned documents; attach or detach items |
+| `docs_read` | Documents | Read | Get, list and trace documents |
+| `advance` | Workflow | Write | Phase transitions and claim ownership |
+| `config` | System | Write/Read | Per-root config and rule text |
+| `report` | Reports | Read | Aggregate reports and rollups over the call log and the board |
+| `runs_read` | Runs | Read | Read runs, their frontier and seats |
+| `runs_write` | Runs | Write | Open, update and close runs; assign and end seats |
+| `decisions_read` | Decisions | Read | List decisions and the decision classes in force |
+| `decisions_write` | Decisions | Write | Raise, answer, delegate and withdraw decisions |
 
 ---
 
@@ -66,8 +68,8 @@ serves; REST and this reference show the full form.
 ### items_write
 
 **Purpose.** Create, update and delete WorkItems, create a whole tree, complete one, or repin an item. One `ops[]`
-array of flat objects, each naming its op in `op` (`create`, `update`, `delete`, and `create_tree`, `complete_tree`
-and `repin` in the orchestration profile only; the knowledge profile neither lists nor accepts them). It is the 4.0
+array of flat objects, each naming its op in `op` (`create`, `update`, `delete`, `create_tree`, `complete_tree`
+and `repin`; the generated reference below names each op's profile). It is the 4.0
 replacement of `manage_items`, `create_work_tree` and `complete_tree`, and the same call is served over MCP and
 as `POST /api/v1/ops/items_write` (the REST routes `POST /items`, `PATCH /items/{id}` and `DELETE /items/{id}` are
 gone). The request and response follow the batch envelope: `{ "ops": [...], "atomic"?: bool }`
@@ -137,12 +139,13 @@ unchanged); otherwise the item's `version` goes up by one and one `item.pinned` 
 completion. `cascade` (omitted when empty) lists `{itemId, from, to, applied, reason?}`; `reason` is the catalog code
 that blocked an unapplied cascade (`not_claim_holder`, `seat_forbidden`, `gate_blocked`, `resource_unavailable`, `dependency_unmet`, `invalid_transition`).
 
-**Errors.** `invalid_request` / `unknown_parameter` (decoding; pointers like `/ops/0/type`), `not_found`,
-`ambiguous_id` (an 8-hex prefix matching several items), `version_conflict`, `cycle_detected` (reparent under a
-descendant), `schema_violation` (undeclared or blank `type`, undeclared trait; `detail.availableTypes` /
-`availableTraits`), `invalid_transition` (closed parent), `invalid_request` (also a reparent of a root with an open or paused run), `forbidden` (scope), `unavailable` (a per-root config fault:
-kind `shedding`, `retryAfterMs`). A `properties` object carrying a `traits` key is `invalid_request` on `properties`
-(`traits` is its own field).
+**Error details.** The codes each op can return are in its generated Errors line. Beyond the code: decoding errors
+point at the field (`/ops/0/type`); `ambiguous_id` is an 8-hex prefix matching several items; `cycle_detected` is a
+reparent under a descendant; `schema_violation` is an undeclared or blank `type` or an undeclared trait, and carries
+`detail.availableTypes` / `availableTraits`; `invalid_transition` is a closed parent; `invalid_request` is also a
+reparent of a root with an open or paused run; `unavailable` is a per-root config fault (kind `shedding`,
+`retryAfterMs`). A `properties` object carrying a `traits` key is `invalid_request` on `properties` (`traits` is its own
+field).
 
 **Links.** `create` (and each `create_tree` child) may name up to 10 sources the item derives from:
 `links: [{to, relation?}]`, `relation` `derived_from` (the default and only value). `to` is a note,
@@ -162,7 +165,7 @@ scope (the new id cannot be a listed root) and under a tag scope, and so is movi
 is a root is a no-op. Under a tag scope the tags a write produces are checked too: a `create` needs a listed tag in `tags`,
 and an `update` that sends `tags` may add or remove only listed tags and must keep one (`forbidden`, scope `tag`). Under a restricted scope an id that
 resolves to nothing the caller may see is `forbidden` (scope is no existence oracle), and an ambiguous prefix lists only
-the candidates the scope admits (the shared `items_read` "Ids" rule, Q32).
+the candidates the scope admits (the shared `items_read` "Ids" rule).
 
 **Actor and events.** The caller's principal (`api:<id>` for a credential, `local` for the local principal) is recorded as the
 principal of the `item.created`, `item.updated`, `item.reparented`, `item.deleted` and `item.pinned` events the call
@@ -186,14 +189,16 @@ Creates a root with its children, the dependencies among them or to existing ite
 or nothing does (zero items, notes, dependencies, links and events; a referenced plan document stays PENDING).
 Orchestration profile only; capability `write-items`. Field semantics:
 
-- `root` (required): The root. Create mode: `title` and `type` required, plus any `create` field except `parentId` (`priority`, `tags` and `traits` arrays, `summary`, `description`, `statusLabel`, `complexity`, `requiresVerification`, `metadata`, `properties`) and `noteAnchors`. Attach mode: `id` (UUID or 8+ hex prefix) names an existing item that becomes the root; no root row is written and the other root fields except `noteAnchors` are ignored.
-- `parentId`: Create mode only: the new root's parent (root depth = parent depth + 1). Not allowed with `root.id`.
-- `children`: `[{ref, title, type, parentRef?, ...}]`: `ref` is a unique local name (`root` is reserved), `parentRef` the parent's ref (default `root`), plus the same optional fields and `noteAnchors` as the root, and `links` (as on `create`; not on the root). Any order: children are written parent before child (`TopoOrder` over the `parentRef` edges, ties in request order).
-- `deps`: `[{from | fromId, to | toId, type?, unblockAt?}]`: each end is a ref of the tree (`from`, `to`; `root` included) or an existing item (`fromId`, `toId`: UUID or 8+ hex prefix), exactly one form per end, and at least one end is a ref (an edge between two existing items is `deps_write`'s). `type` `blocks` (default) or `relates_to`, `unblockAt` `queue`, `work`, `review` or `terminal` (not with `relates_to`).
-- `notes`: `[{itemRef, key, role, body?}]`: `role` `queue`, `work` or `review`.
-- `createNotes`: `true`: a blank note for every key of each item's resolved schema that no explicit note or anchor writes.
-- `docRef`: `{slug, rootId?}`: the PENDING plan document `noteAnchors` cut from; `rootId` defaults to (and must equal) the tree's own project root. A `rule/` slug is rejected.
-- `noteAnchors` (on `root` and each child): `[{noteKey, role, anchor}]`: the document section under the heading slugged `anchor` becomes that item's note. Requires `docRef`.
+Each field's meaning is in the generated table below; what the table cannot say:
+
+- `root`: create mode takes any `create` field except `parentId`; attach mode (`id`) writes no root row and ignores
+  the other root fields except `noteAnchors`. `parentId` is create mode only and not allowed with `root.id`.
+- `children`: a `ref` is unique within the call (`root` is reserved); `parentRef` defaults to `root`. Children are
+  written parent before child whatever their order in the array (ties in request order).
+- `deps`: each end is exactly one of a tree ref (`root` included) or an existing item id, and at least one end is a
+  ref; an edge between two existing items is `deps_write`'s.
+- `docRef`: `rootId` must equal the tree's own project root; a `rule/` slug is rejected. `noteAnchors` requires
+  `docRef`, and the section under the heading slugged `anchor` becomes the item's note.
 
 Note precedence on `(item, key)`: explicit `notes` win over `noteAnchors`, anchors win over `createNotes` blanks, and
 among explicit notes (and among anchors) the last one wins. Every note goes through the
@@ -429,10 +434,8 @@ an item, full-text `search` over item content and note bodies, an `overview` of 
 items and documents `related` to an item. A request is `select` plus that select's fields; it is also
 served over REST `POST /api/v1/ops/items_read`.
 
-**Selects.** `get`, `list` and `overview` (the knowledge, orchestration and director profiles), `schema`, `search`
-and `related` (knowledge and orchestration; the director profile neither lists nor accepts them, since they can return
-note bodies), `blocked` (orchestration and director), and `context`, `next` and `history` (orchestration only). A select a
-profile does not carry is neither listed nor accepted. Every select
+**Selects.** Each select's profiles are in its generated request reference below; a select a profile does not carry is
+neither listed nor accepted, and the director profile never serves one that can return note bodies. Every select
 needs the `READ` capability and honors the root and tag scope of the caller.
 
 | Select | Answer (`data`) |
@@ -451,7 +454,7 @@ needs the `READ` capability and honors the root and tag scope of the caller.
 **Ids.** Every id field takes a full UUID or 8 to 32 hex characters of one. A prefix that matches more than
 one item is `ambiguous_id`; no match is `not_found`. Under a restricted scope an id that matches nothing
 the caller may see is `forbidden`, never `not_found`, so scope is no existence oracle, and an ambiguous
-prefix lists only the candidates the scope admits. Since Q32 every tool resolves ids by this one rule (`deps_*`,
+prefix lists only the candidates the scope admits. Every tool resolves ids by this one rule (`deps_*`,
 `items_write`, `advance`, `notes_*`, `docs_*`), so no tool is an existence oracle under a restricted scope. A target id (`get`, `schema`, `related`, the overview
 `itemId` and `anchorId`, `rootId`) outside the scope is `forbidden`. A filter id (`list` `parentId` / `ancestorId`,
 `search` `itemId` / `ancestorId`) is not scope-checked: an out-of-scope subtree simply selects nothing.
@@ -484,7 +487,7 @@ inverted pair is `invalid_request`. `list` sorts by `sort` (`title`, `priority`,
 `modifiedAt`; default `createdAt`) in `order` (`asc`, `desc`; default `desc`).
 
 **Paging.** `list`, `search`, `overview` and `related` page with `limit` and `cursor`. `list` and `overview`:
-`limit` 1 to 200, default 50. `search`: 1 to 100, default 20. `related`: 1 to 50, default 10. A `limit` outside its range is `invalid_request`; a
+Each select's `limit` default and range are in its request table below. A `limit` outside its range is `invalid_request`; a
 `cursor` that does not decode is `invalid_cursor`. `page` is `{total, truncated, capped?, next?}` and
 follows the envelope's list rules: `total` is the full count on every page, `truncated` is
 true exactly when entries exist after this page, and `next` (an opaque cursor) is present exactly when
@@ -502,9 +505,9 @@ its pinned config versions and base schema, so `configFingerprint` is the pinned
 `{type, configFingerprint, configSource, schemaVersion?, stale?, notes: [{key, role, required, description,
 guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
 `schemaVersion` and `stale` are the item's pin view as in the full item view (item path only). `owningSeat` is the
-entry's [owning seat](../../GLOSSARY.md#owning-seat), a string or JSON `null` (unowned), on every entry. Seats,
+entry's [owning seat](https://github.com/jpicklyk/task-orchestrator/blob/main/GLOSSARY.md#owning-seat), a string or JSON `null` (unowned), on every entry. Seats,
 dispatch and the type-path vs item-path difference are described in
-[`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension).
+[`config-format.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension).
 A seat carries its own `agent`, `model` and `effort` when it declares them. A schema that declares no seats (and has a
 lifecycle) serves `defaultSeats` instead of `seats`: the server's default seats (`planner` in queue, `implementer` entering
 work, and `reviewer` in review when the schema has a review-role note) in the seat shape, each with `declared: false`, and
@@ -517,7 +520,7 @@ the answer is `{schemaFree: true, defaultSeats, orchestrator?, features}` (`plan
 Giving both `type` and `itemId`, or `rootId` with `itemId`, is `invalid_request`.
 
 **Server feature advertisement.** `features` lists the optional-response capabilities this server can serve
-(`seats`, `dispatchBySeat`, `independent_of`, `rules`, `seatSkills`, `seatWrites`, `orchestratorNotes`, `resumeGate`, `terminalFromReview`, `answerProvenance`, `decisionTools`, `waitingOn`, `decisionAuthority`, `profileSets`, `rank`, `createTreeExistingDeps`, `declaredTypes`, `orchestratorBinding`, `seatDispatch`), unconditionally, whatever the resolved config
+(the list is `ServerFeatures.ADVERTISED`), unconditionally, whatever the resolved config
 declares, so a client can tell an old server from a config that declares no seats. `features` also appears
 on REST `GET /api/v1/info` and the `.well-known` service descriptor. `rules` advertises
 per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSkills` advertises a seat's `skills` list in
@@ -571,7 +574,7 @@ or `itemId` with `anchorId`, is `invalid_request`.
 
 **`related`.** The items and documents related to `itemId`, fused from four ranked signals with weighted
 Reciprocal Rank Fusion: each signal contributes `weight / (60 + position)` (position 1-based in that
-signal's list), with weights `edges` 1.0, `links` 1.0, `tags` 0.5, `text` 0.5. The signals:
+signal's list), with the weights the answer's `weights` member reports. The signals:
 
 - `edges`: dependency counterparts in both directions, RELATES_TO first, then blocking ones, each by id.
   Reasons `relates_to`, `blocks` (this item blocks it) and `blocked_by` (it blocks this item).
@@ -633,7 +636,7 @@ omitted from `blockers` while its item stays listed.
   the item, omitted when none). A terminal item allows `reopen`.
 - `gateStatus.missingBySeat` (seat-aware schema, non-terminal item), `seats` and `dispatchBySeat` (current phase
   only, flat `{<seat>: {agent?, model?, effort?}}`) follow the seat rules of
-  [`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension);
+  [`config-format.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#seats-trait--schema-dimension);
   `dispatch` is the `{agent?, model?, effort?}` profile of the current role of the item. All are omitted for a
   seat-less or terminal item, never `[]`/`{}`. A seat serves `rules` and `skills` only when it declares them.
 - `callerSeat` is the name of the seat the call's seat token holds, present only when the token's item is this item
@@ -641,7 +644,7 @@ omitted from `blockers` while its item stays listed.
 - `gateStatus.violations` (`[{key, seat?, constraint, conflictingSeat?, waived?}]`, actor-free) reports the
   independence-attestation findings of the current phase: present (possibly `[]`) when independence `mode` is not
   `off` and the schema declares `independent_of`, omitted otherwise
-  ([`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#independence-a2)).
+  ([`config-format.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#independence-a2)).
 - `claimDetail` (`claimedBy`, `claimedAt`, `claimExpiresAt`, `originalClaimedAt`, `isExpired`) is present only for a
   claimed item and is the only place a claim identity is disclosed; `isExpired` is true when the claim is not active
   (an expiry at or before now, or a claim without usable timestamps). Timestamps are UTC ISO-8601.
@@ -995,7 +998,7 @@ with `ok`, and `207 partial_failure` over REST when some elements failed). Both 
   `maxLength` check in characters: under `note_limits.mode: warn` (default) the note is stored and the
   result carries `warning: {key, max, actual}`, under `reject` the element fails with `note_too_long`.
   `note_limits` is layered per root (see
-  [`config-format.md`](../../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md)).
+  [`config-format.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md)).
   A per-root config that cannot be read answers `unavailable` (`retryAfterMs`). A config head that exists but cannot be loaded answers `config_invalid` (permanent).
 - **Attribution.** The note records the call's principal (`api:<id>` for a credential, `local` for the local
   principal) with its verification, on every transport; a body `actor` is `unknown_parameter`. A write under a
@@ -1055,8 +1058,8 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 `blocks` edges around it. Also served over REST `POST /api/v1/ops/deps_read`.
 
 **Selects.** `list`, `graph`. Both need the `READ` capability and honor the caller's root and tag
-scope: a subject `item` outside the scope is `forbidden`. Ids resolve by the shared scope-aware rule (Q32,
-the `items_read` "Ids" rule): under a restricted scope an unknown full UUID, a prefix that matches nothing and a
+scope: a subject `item` outside the scope is `forbidden`. Ids resolve by the shared scope-aware rule (the
+`items_read` "Ids" rule): under a restricted scope an unknown full UUID, a prefix that matches nothing and a
 prefix that matches only out-of-scope items are all the same `forbidden`, never `not_found`, and an ambiguous
 prefix lists only the candidates the scope admits.
 
@@ -1307,16 +1310,17 @@ scope are skipped and counted in `excluded.outOfScope`; a selector never answers
 re-read inside the claim unit: one held by another principal skips it (counted in `excluded.ancestorClaimed`) and the next
 candidate is tried; an ancestor the caller holds never shields.
 
-**Error codes** (per element; the call is `207 partial_failure` when some elements fail): `invalid_request` (field pointers
-such as `/ops/0/trigger`, `/ops/1/ttlSeconds`, `/ops/2/itemId`, `/ops/0/credentialRefs/1`),
-`unknown_parameter`, `not_found` (item), `ambiguous_id`, `forbidden` (token scope or capability), `invalid_transition` (also for
-claiming a terminal item, and for claiming a lifecycle-free item: `fromRole` `none`, `trigger` `claim`, nothing allowed, the
-caller's other claims kept; every `transition` trigger on a lifecycle-free item fails the same way with `fromRole` `none`), `gate_blocked` (`detail.missing[]`; for an independence block `missing` is empty and
-`detail.violations` is `[{gate: "independence", reason}]`), `dependency_unmet`, `seat_forbidden` (a run seat token may not send the trigger; see `blocked: seat` above), `run_paused` (a `start` under a seat token while the run is paused for the attempt limit, or by a `run-budget` decision left by 4.0.0), `not_claim_holder`, `claim_held`
-(`detail.expiresAt`, `detail.retryAfterMs`), `resource_unavailable` (`detail.resources[]` with the contended key and its mode,
-`retryAfterMs`; never the holder), `unauthenticated`, `unavailable` (per-root config could not be read; `retryAfterMs` 1000), `config_invalid` (a config head, the server's or the root's, has no loadable canonical form; permanent,
-`detail.errors[0].path` empty; never `internal`),
-`idempotency_mismatch`.
+**Error details** (per element; the call is `207 partial_failure` when some elements fail; the codes each op can
+return are in its generated Errors line). Beyond the code: `invalid_request` points at the field (`/ops/0/trigger`,
+`/ops/1/ttlSeconds`, `/ops/0/credentialRefs/1`); `invalid_transition` also covers claiming a terminal item and any claim
+or trigger on a lifecycle-free item (`fromRole` `none`, nothing allowed, the caller's other claims kept);
+`gate_blocked` carries `detail.missing[]`, and for an independence block `missing` is empty and `detail.violations` is
+`[{gate: "independence", reason}]`; `seat_forbidden` means a run seat token may not send the trigger (see `blocked: seat`
+above); `run_paused` is a `start` under a seat token while the run is paused for the attempt limit, or by a `run-budget`
+decision left by 4.0.0; `claim_held` carries `detail.expiresAt` and `detail.retryAfterMs`; `resource_unavailable` carries
+`detail.resources[]` (the contended key and its mode) and `retryAfterMs`, never the holder; `unavailable` is a per-root
+config that could not be read (`retryAfterMs` 1000); `config_invalid` is a config head with no loadable canonical form
+(permanent, `detail.errors[0].path` empty, never `internal`).
 
 **Cascades (the single source of cascade semantics).** A transition, and a structural edit, may re-evaluate the
 item's immediate parent inside the same unit. The parent goes through the same policy as a direct transition
