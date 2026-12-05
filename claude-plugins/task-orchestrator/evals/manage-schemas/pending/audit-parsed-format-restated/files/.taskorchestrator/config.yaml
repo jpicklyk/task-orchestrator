@@ -1,0 +1,19 @@
+work_item_schemas:
+
+  feature-task:
+    lifecycle: auto
+    seats:
+      - { name: reviewer, phase: review, enters: true, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method], rules: [closure-notes] }
+    notes:
+      - key: acceptance-criteria
+        role: queue
+        required: true
+        description: "Numbered acceptance criteria."
+        guidance: "One AC n line per criterion, each testable on its own."
+      - key: review-findings
+        role: review
+        required: true
+        seat: reviewer
+        purpose: findings-register
+        description: "Findings of the independent review."
+        guidance: "Number every finding once as B1, B2 for blockers and O1, O2 for observations. End the note with one line, Verdict: Pass, Verdict: Pass with observations or Verdict: Fail. Add the build state and the size of the diff."

@@ -1,0 +1,24 @@
+actor_authentication:
+  enabled: true
+
+auditing:
+  enabled: true
+
+retrospective:
+  mode: dispatch
+
+orchestration:
+  mode: workflow
+
+actor_attribution:
+  enabled: true
+
+work_item_schemas:
+  bug-fix:
+    lifecycle: auto
+    notes:
+      - key: diagnosis
+        role: queue
+        required: true
+        description: "Root cause and fix approach."
+        guidance: "State the root cause and the fix."

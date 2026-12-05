@@ -1,0 +1,44 @@
+work_item_schemas:
+
+  feature-task:
+    lifecycle: auto
+    seats:
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+    notes:
+      - key: acceptance-criteria
+        role: queue
+        required: true
+        description: "Numbered acceptance criteria."
+        guidance: "One AC n line per criterion, each testable on its own. Keep it short and cite the file and line."
+      - key: session-tracking
+        role: work
+        required: true
+        seat: orchestrator
+        description: "Closure record of the item."
+        guidance: "Record the outcome in one short paragraph and name the commit that carries it."
+
+  bug-fix:
+    lifecycle: auto
+    seats:
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+    notes:
+      - key: diagnosis
+        role: queue
+        required: true
+        description: "Reproduction and root cause."
+        guidance: "State the reproduction steps and the root cause. Keep it short and cite the file and line."
+      - key: session-tracking
+        role: work
+        required: true
+        seat: orchestrator
+        description: "Closure record of the item."
+        guidance: "Record the outcome in one short paragraph and name the commit that carries it."
+
+  scratch:
+    lifecycle: none
+    notes:
+      - key: scratch-notes
+        role: work
+        required: false
+        description: "Free notes on a lifecycle-free item."
+        guidance: "Anything worth remembering."

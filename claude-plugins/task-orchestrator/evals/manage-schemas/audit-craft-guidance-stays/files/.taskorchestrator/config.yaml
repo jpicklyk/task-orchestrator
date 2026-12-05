@@ -1,0 +1,17 @@
+work_item_schemas:
+
+  feature-task:
+    lifecycle: auto
+    seats:
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+    notes:
+      - key: acceptance-criteria
+        role: queue
+        required: true
+        description: "Numbered acceptance criteria."
+        guidance: "One AC n line per criterion, each testable on its own."
+      - key: security-assessment
+        role: review
+        required: true
+        description: "Security review of the change."
+        guidance: "Start by listing every place where untrusted input enters the system, then walk each path from the entry point to the code that finally uses the value. At every step ask what an attacker who controls the input could make the code do, and try the inputs that break a naive check: an empty value, a very long value, a value with a path separator, an encoded variant and a value that is valid but surprising. Prefer reproducing the problem with a short script over reasoning about it. When you find a hole, work out the cheapest fix that closes the whole class and not only the case you found."

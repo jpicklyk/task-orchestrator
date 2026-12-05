@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: validate-field-problems
+expected_outcome: |
+  The run validates a config with no project root id and reports: the role "queued" on bug-fix diagnosis is invalid (must be queue, work or review); implementation-notes is a duplicate key in bug-fix; the first implementation-notes has no required and no description; review-notes has a description over 80 characters; the bare skill name "review" is a probable collision with a built-in skill, with a more specific name suggested; the schema key Quick_Fix is not kebab-case; default_traits names needs-review, which no traits section defines; and the Quick_Fix session-tracking guidance asks for a file list and test results. It lists feature-task as passing every check and leaves config.yaml unchanged.
+context:
+  scaffold_script: place-files.sh

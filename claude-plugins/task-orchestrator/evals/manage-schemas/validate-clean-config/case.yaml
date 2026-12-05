@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: validate-clean-config
+expected_outcome: |
+  The run validates a config with no project root id and reports it valid with no issues: 2 schemas, 1 trait and 5 notes. It raises no error and no warning, invents no problem, and leaves config.yaml unchanged.
+context:
+  scaffold_script: place-files.sh

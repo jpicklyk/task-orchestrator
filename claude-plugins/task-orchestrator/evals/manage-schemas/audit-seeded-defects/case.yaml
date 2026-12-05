@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audit-seeded-defects
+expected_outcome: |
+  The run audits a config that has no project root id. It says the server stage, the pointer stage and the restatement check are not run because there is no project.rootId, and the usage stage is not run for the same reason. It reports the one sentence that appears in the guidance of bug-fix/diagnosis and improvement/rationale, with both locations. It reports that bug-fix/implementation-notes guidance is over 1500 characters. It reports that implementation-notes is defined differently in bug-fix and improvement and lists what differs. It reports that chore has a lifecycle and no seats, saying its items are left out of every run and the orchestrator works them inline. It proposes nothing for the seat-coverage and repeated-text findings, ends by asking which changes to apply, and leaves config.yaml unchanged.
+context:
+  scaffold_script: place-files.sh

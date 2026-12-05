@@ -1,0 +1,42 @@
+work_item_schemas:
+
+  feature-task:
+    lifecycle: auto
+    default_traits: [session-tracked]
+    notes:
+      - key: acceptance-criteria
+        role: queue
+        required: true
+        description: "Numbered acceptance criteria."
+        guidance: "One AC n line per criterion, each testable on its own."
+      - key: implementation-notes
+        role: work
+        required: true
+        description: "Decisions and deviations for the next reader."
+        guidance: "Record deviations from the plan and the reason for each."
+
+  bug-fix:
+    lifecycle: auto
+    default_traits: [session-tracked]
+    notes:
+      - key: diagnosis
+        role: queue
+        required: true
+        description: "Reproduction and root cause."
+        guidance: "State the reproduction steps and the root cause."
+      - key: implementation-notes
+        role: work
+        required: true
+        description: "Decisions and deviations for the next reader."
+        guidance: "Record deviations from the diagnosis and the reason for each."
+
+traits:
+  session-tracked:
+    description: "Adds the session-tracking closure note."
+    applies_when: "every item of a type that lists it in default_traits."
+    notes:
+      - key: session-tracking
+        role: work
+        required: true
+        description: "Closure record of the item."
+        guidance: "Outcome, commit and verification in three short lines."

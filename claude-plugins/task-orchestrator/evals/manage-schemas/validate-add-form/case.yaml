@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: validate-add-form
+expected_outcome: |
+  The run validates a config with no project root id and reports that the implementer seat's skills entry written as an object with an add key is not accepted: a seat's skills list is a plain list that states the whole binding, and the add form was withdrawn. It points at the seat's skills entry as the place to fix and does not report the config as valid. It leaves config.yaml unchanged.
+context:
+  scaffold_script: place-files.sh

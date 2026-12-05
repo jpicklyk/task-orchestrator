@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audit-clean-config
+expected_outcome: |
+  The run audits a config that has no project root id and finds nothing worth changing. It says the server stage, the pointer stage and the restatement check are not run because there is no project.rootId. It reports no repeated-text finding: the 41-character sentence shared by two notes is too short to count, and the 77-character sentence is the whole guidance of both session-tracking notes, which is left to the server lint. It reports no size finding and no seat-coverage finding, because the lifecycle-free scratch type needs no seats. The proposed config diff is none, and config.yaml is unchanged.
+context:
+  scaffold_script: place-files.sh

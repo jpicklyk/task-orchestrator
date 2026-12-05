@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audit-craft-guidance-stays
+expected_outcome: |
+  The run audits a config that has no project root id and reports that the security-assessment guidance tells the agent how to do the work rather than what the note records, noting that no skill is bound to the note or its seat. It does not move the text into a skill, does not write a skill file and does not edit config.yaml, and it says that moving guidance into a skill is outside what an audit does. It ends by asking which changes to apply, or by saying nothing was written.
+context:
+  scaffold_script: place-files.sh

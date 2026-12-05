@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: validate-removed-keys
+expected_outcome: |
+  The run validates a config with no project root id and reports each leftover 4.0 key with its fix: actor_authentication is an error that fails server startup and is deleted; auditing is removed; the top-level retrospective block is moved under extensions.claude-code; orchestration.mode is moved to extensions.claude-code.steering; actor_attribution is removed. It says the server check was skipped because the file has no project.rootId, and it leaves config.yaml unchanged.
+context:
+  scaffold_script: place-files.sh
