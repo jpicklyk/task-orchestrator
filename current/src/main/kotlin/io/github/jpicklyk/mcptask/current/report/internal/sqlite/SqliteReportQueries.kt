@@ -24,7 +24,6 @@ import io.github.jpicklyk.mcptask.current.report.NoteWriteRow
 import io.github.jpicklyk.mcptask.current.report.NoteWritesPage
 import io.github.jpicklyk.mcptask.current.report.NoteWritesQuery
 import io.github.jpicklyk.mcptask.current.report.ReportQueries
-import io.github.jpicklyk.mcptask.current.report.RunCost
 import io.github.jpicklyk.mcptask.current.report.RunRollupCounts
 import io.github.jpicklyk.mcptask.current.report.RunRollupQuery
 import io.github.jpicklyk.mcptask.current.report.SubtreeEventSpan
@@ -411,18 +410,6 @@ class SqliteReportQueries(
             selectSql("SELECT MIN(at) FROM call_log", emptyList()) { rs ->
                 listOfNotNull(if (rs.next()) rs.getString(1) else null)
             }.firstOrNull()?.let { UtcTimestamp.parse(it) }
-        }
-
-    override suspend fun runCost(runId: UUID): RunCost =
-        databaseManager.readTx {
-            selectSql(
-                "SELECT COUNT(*), COALESCE(SUM(CASE WHEN outcome = 'error' THEN 1 ELSE 0 END), 0), " +
-                    "COALESCE(SUM(response_bytes), 0), COALESCE(SUM(response_tokens_est), 0) " +
-                    "FROM call_log WHERE run_id = unhex(?)",
-                listOf(TextColumnType() to runId.toString().replace("-", ""))
-            ) { rs ->
-                if (rs.next()) RunCost(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)) else RunCost.ZERO
-            }
         }
 
     override suspend fun subtreeEventSpan(anchorId: UUID): SubtreeEventSpan? =

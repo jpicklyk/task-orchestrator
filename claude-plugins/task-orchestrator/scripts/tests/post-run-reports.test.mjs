@@ -210,7 +210,7 @@ test('PROBE: openDecisions -1, 2.5 and the string "2" are not counts: open decis
 const read = (...parts) => readFileSync(join(PLUGIN_ROOT, ...parts), 'utf8')
 const RUN_WAVE = read('skills', 'run-wave', 'SKILL.md')
 const POST_RUN = read('skills', 'run-wave', 'references', 'post-run.md')
-const TIERS = read('skills', 'director', 'references', 'coordinator-tiers.md')
+const TIERS = read('skills', '_shared', 'coordinator-tiers.md')
 const slice = (text, from, to) => {
   const a = text.indexOf(from)
   assert.ok(a !== -1, `document has "${from}"`)

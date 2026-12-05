@@ -6,10 +6,10 @@ import java.util.UUID
 /**
  * Lifecycle state of a [PlanDocument].
  *
- * A document starts [PENDING] on its first stash. Once adopted into a work item it becomes
+ * A document starts [PENDING] on its first write. Once adopted into a work item it becomes
  * [ADOPTED] permanently — the transition is one-way and enforced by the service layer
- * ([io.github.jpicklyk.mcptask.current.knowledge.PlanDocumentService]), not a DB
- * constraint: a further stash to an adopted slug is rejected rather than silently overwriting it.
+ * ([io.github.jpicklyk.mcptask.current.knowledge.DocumentService], where a write to an adopted document is
+ * `duplicate`), not a DB constraint.
  *
  * Since 4.0 the status is DERIVED, not stored: a document is [ADOPTED] iff an `adopted_by` link
  * ([LinkRelation.ADOPTED_BY]) runs from it to an item, and [PENDING] otherwise.
@@ -34,7 +34,7 @@ enum class PlanDocumentStatus {
 }
 
 /**
- * A stashed planning document scoped to a project root (a depth-0 WorkItem), identified within
+ * A stored planning document scoped to a project root (a depth-0 WorkItem), identified within
  * that root by a caller-chosen [slug].
  *
  * The 3.x view of a [Document]: a `rule/<key>` slug is the document of kind [DocumentKind.RULE] and
@@ -46,15 +46,15 @@ enum class PlanDocumentStatus {
  * @property slug Caller-chosen identifier, unique within [rootItemId].
  * @property body The raw document text (markdown or plain text), capped at 64KB by the service layer.
  * @property contentHash SHA-256 hex digest of [body]'s UTF-8 bytes — lets both ingestion paths
- *   (REST PUT and MCP stash) verify they landed identical bytes.
+ *   (REST PUT and MCP write) verify they landed identical bytes.
  * @property status [PlanDocumentStatus.PENDING] until adopted into a work item, then
  *   [PlanDocumentStatus.ADOPTED] permanently.
  * @property adoptedByItemId The WorkItem that adopted this document (the `adopted_by` link's
  *   target), once [status] is [PlanDocumentStatus.ADOPTED]; null while pending. Since 4.0 the link
  *   is provenance and outlives its target, so this id may name a since-deleted WorkItem (3.x set it
  *   null through an FK).
- * @property createdAt When this document was first stashed.
- * @property modifiedAt When this document was last written (stash or adoption).
+ * @property createdAt When this document was first written.
+ * @property modifiedAt When this document was last written (write or adoption).
  */
 data class PlanDocument(
     val id: UUID,

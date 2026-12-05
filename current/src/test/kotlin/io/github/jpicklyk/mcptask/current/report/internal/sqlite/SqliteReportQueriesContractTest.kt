@@ -23,7 +23,6 @@ import io.github.jpicklyk.mcptask.current.report.NoteWriteRow
 import io.github.jpicklyk.mcptask.current.report.NoteWritesPage
 import io.github.jpicklyk.mcptask.current.report.NoteWritesQuery
 import io.github.jpicklyk.mcptask.current.report.ReportQueries
-import io.github.jpicklyk.mcptask.current.report.RunCost
 import io.github.jpicklyk.mcptask.current.report.UsageDimension
 import io.github.jpicklyk.mcptask.current.report.UsagePage
 import io.github.jpicklyk.mcptask.current.report.UsageQuery
@@ -66,7 +65,7 @@ import kotlin.test.assertTrue
 
 /**
  * Independent contract tests (test-author seat, item eadaaa4e, R9) for the [ReportQueries] port over the real SQLite database:
- * the store-level half of scenarios S1, S3, S5, S7, S13 and S14 of the frozen test-plan (NEW-SURFACE). The port is reached the
+ * the store-level half of scenarios S1, S3, S5, S13 and S14 of the frozen test-plan (NEW-SURFACE). The port is reached the
  * way production reaches it, as `repositoryProvider().reportQueries()` inside a read unit.
  *
  * Oracles (never read from a run): task-scope AC1 (errors = rows with outcome `error`; bytes and tokens SUM with NULL as 0; the
@@ -74,8 +73,7 @@ import kotlin.test.assertTrue
  * window), AC3 (the dimension keys; a NULL key is NULL and lists first among equal calls; day is the UTC date), AC4 (S22 in SQL
  * before grouping: a null `scopeRootIds` is unrestricted, an empty set sees nothing, a set sees rows whose root_id is in it and
  * never a NULL-root row; `totalGroups` counts only visible groups), AC5 (the rootId filter on top of the scope), AC6
- * (retainedSince = MIN(call_log.at) over the whole table, null when empty), AC7 (runCost sums calls, errors, bytes and tokens of
- * the rows with that run_id, zeros when none, no window and no scope) and the order calls descending then key ascending. The
+ * (retainedSince = MIN(call_log.at) over the whole table, null when empty) and the order calls descending then key ascending. The
  * expected numbers are hand sums of the seeded rows, written next to the rows.
  *
  * Negative-assertion conditions: every exclusion (a row on the window's end, an R2 row, a NULL-root row, a row of another run)
@@ -310,28 +308,6 @@ class SqliteReportQueriesContractTest {
             val beyond = usage(query(limit = 2, offset = 10))
             assertTrue(beyond.rows.isEmpty())
             assertEquals(5, beyond.totalGroups, "the count does not depend on the slice")
-        }
-
-    // ------------------------------------------------------------------ S7 runCost
-
-    @Test
-    fun `S7 runCost sums only the rows of that run, over any time and any root, and answers zeros for an unknown run`(): Unit =
-        runBlocking {
-            val f = fx
-            seedRoots(f)
-            val runA = UUID.fromString("0f8fad5b-d9cb-469f-a165-70867728950e")
-            val runB = UUID.fromString("1f8fad5b-d9cb-469f-a165-70867728950f")
-            f.seed(
-                ReportKit.rec(1, ago(Duration.ofDays(40)), "a1", responseBytes = 100, runId = runA, rootId = r1),
-                ReportKit.rec(2, ago(Duration.ofHours(1)), "a2", error = "x", runId = runA),
-                ReportKit.rec(3, ago(Duration.ofHours(2)), "a3", responseBytes = 48, runId = runA, rootId = r2),
-                ReportKit.rec(4, ago(Duration.ofHours(1)), "b1", responseBytes = 8, runId = runB),
-                ReportKit.rec(5, ago(Duration.ofHours(1)), "n1", responseBytes = 1000)
-            )
-
-            assertEquals(RunCost(calls = 3, errors = 1, responseBytes = 148, responseTokensEst = 37), inRead { it.runCost(runA) })
-            assertEquals(RunCost(calls = 1, errors = 0, responseBytes = 8, responseTokensEst = 2), inRead { it.runCost(runB) })
-            assertEquals(RunCost.ZERO, inRead { it.runCost(UUID.fromString("2f8fad5b-d9cb-469f-a165-70867728950a")) })
         }
 
     // ------------------------------------------------------------------ S13 / S14 scope and root filter in SQL

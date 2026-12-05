@@ -23,7 +23,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Unit tests for `configResolver.resolveSchema` and `configResolver.resolveHasReviewPhase` over a real
+ * Unit tests for `configResolver.resolveSchema` over a real
  * server config document ([MutableServerConfig]) and, where relevant, a per-root layer.
  *
  * Verifies the one precedence rule: per-root exact type -> server exact type -> per-root `"default"` -> server
@@ -149,27 +149,27 @@ class ToolExecutionContextResolveSchemaTest {
         }
 
     // ──────────────────────────────────────────────
-    // resolveHasReviewPhase
+    // resolved schema hasReviewPhase
     // ──────────────────────────────────────────────
 
     @Test
-    fun `resolveHasReviewPhase returns true when schema has review phase`(): Unit =
+    fun `resolved schema hasReviewPhase is true when schema has review phase`(): Unit =
         runBlocking {
             server.schemas["feature-task"] = schemaWithReview("feature-task")
-            assertTrue(context.configResolver.resolveHasReviewPhase(makeItem(type = "feature-task")))
+            assertTrue((context.configResolver.resolveSchema(makeItem(type = "feature-task"))?.hasReviewPhase() ?: false))
         }
 
     @Test
-    fun `resolveHasReviewPhase returns false when schema has no review phase`(): Unit =
+    fun `resolved schema hasReviewPhase is false when schema has no review phase`(): Unit =
         runBlocking {
             server.schemas["simple-task"] = schemaWithoutReview("simple-task")
-            assertFalse(context.configResolver.resolveHasReviewPhase(makeItem(type = "simple-task")))
+            assertFalse((context.configResolver.resolveSchema(makeItem(type = "simple-task"))?.hasReviewPhase() ?: false))
         }
 
     @Test
-    fun `resolveHasReviewPhase returns false when no schema matches`(): Unit =
+    fun `resolved schema hasReviewPhase is false when no schema matches`(): Unit =
         runBlocking {
-            assertFalse(context.configResolver.resolveHasReviewPhase(makeItem(type = null, tags = null)))
+            assertFalse((context.configResolver.resolveSchema(makeItem(type = null, tags = null))?.hasReviewPhase() ?: false))
         }
 
     // ──────────────────────────────────────────────
@@ -276,13 +276,13 @@ class ToolExecutionContextResolveSchemaTest {
         }
 
     @Test
-    fun `resolveHasReviewPhase returns true when trait adds review note`(): Unit =
+    fun `resolved schema hasReviewPhase is true when trait adds review note`(): Unit =
         runBlocking {
             server.schemas["feature-task"] =
                 WorkItemSchema(type = "feature-task", notes = listOf(workEntry()), defaultTraits = listOf("needs-review-trait"))
             server.traits["needs-review-trait"] = listOf(traitEntry("review-from-trait", Role.REVIEW))
 
-            assertTrue(context.configResolver.resolveHasReviewPhase(makeItem(type = "feature-task")))
+            assertTrue((context.configResolver.resolveSchema(makeItem(type = "feature-task"))?.hasReviewPhase() ?: false))
         }
 
     @Test
@@ -454,7 +454,7 @@ class ToolExecutionContextResolveSchemaTest {
         }
 
     // ──────────────────────────────────────────────
-    // resolveNoteLimitsMode / resolveStatusLabels (per-root layering)
+    // resolveNoteLimitsMode / labelFor (per-root layering)
     // ──────────────────────────────────────────────
 
     @Test
@@ -486,54 +486,40 @@ class ToolExecutionContextResolveSchemaTest {
         }
 
     @Test
-    fun `resolveStatusLabels for one trigger falls through to the server when rootId is null`(): Unit =
+    fun `labelFor falls through to the server when rootId is null`(): Unit =
         runBlocking {
             val perRoot = mockk<PerRootConfigService>()
             server.statusLabels = mapOf("start" to "in-progress")
 
-            assertEquals("in-progress", contextWith(perRoot).configResolver.resolveStatusLabels(listOf("start"), null)["start"])
+            assertEquals("in-progress", contextWith(perRoot).configResolver.labelFor(null, Trigger.User.START, Role.WORK))
             coVerify(exactly = 0) { perRoot.layer(any()) }
         }
 
     @Test
-    fun `resolveStatusLabels for one trigger falls through to the server per-trigger when the per-root map is partial`(): Unit =
+    fun `labelFor falls through to the server per-trigger when the per-root map is partial`(): Unit =
         runBlocking {
             val rootId = UUID.randomUUID()
             server.statusLabels = mapOf("complete" to "done")
             val ctx = contextWith(perRootWith(rootId, schemasDoc().copy(statusLabels = mapOf("start" to "root-started"))))
 
-            assertEquals("root-started", ctx.configResolver.resolveStatusLabels(listOf("start"), rootId)["start"])
+            assertEquals("root-started", ctx.configResolver.labelFor(rootId, Trigger.User.START, Role.WORK))
             assertEquals(
                 "done",
-                ctx.configResolver.resolveStatusLabels(listOf("complete"), rootId)["complete"],
+                ctx.configResolver.labelFor(rootId, Trigger.User.COMPLETE, Role.TERMINAL),
                 "A trigger absent from the partial per-root map must fall through"
             )
         }
 
     @Test
-    fun `resolveStatusLabels for one trigger honors an explicit null per-root label without falling through`(): Unit =
+    fun `labelFor honors an explicit null per-root label without falling through`(): Unit =
         runBlocking {
             val rootId = UUID.randomUUID()
             server.statusLabels = mapOf("complete" to "done")
             val ctx = contextWith(perRootWith(rootId, schemasDoc().copy(statusLabels = mapOf("complete" to null))))
 
             assertNull(
-                ctx.configResolver.resolveStatusLabels(listOf("complete"), rootId)["complete"],
+                ctx.configResolver.labelFor(rootId, Trigger.User.COMPLETE, Role.TERMINAL),
                 "An explicit null value for a present trigger key must win over the server label, not fall through"
             )
-        }
-
-    @Test
-    fun `resolveStatusLabels resolves the whole trigger set from a single snapshot fetch`(): Unit =
-        runBlocking {
-            val rootId = UUID.randomUUID()
-            server.statusLabels = mapOf("cascade" to "done")
-            val perRoot = perRootWith(rootId, schemasDoc().copy(statusLabels = mapOf("start" to "root-started")))
-
-            val resolved = contextWith(perRoot).configResolver.resolveStatusLabels(setOf("start", "cascade"), rootId)
-
-            assertEquals("root-started", resolved["start"])
-            assertEquals("done", resolved["cascade"])
-            coVerify(exactly = 1) { perRoot.layer(rootId) }
         }
 }

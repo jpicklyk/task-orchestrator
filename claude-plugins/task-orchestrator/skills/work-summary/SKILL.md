@@ -205,7 +205,7 @@ Render in this order; omit any section with no data.
 
 ### ✓ Terminal - N terminal items
 
-↳ Hygiene: <N> test artifacts, <N> empty containers - candidates for /batch-complete
+↳ Hygiene: <N> test artifacts, <N> empty containers - candidates for bulk cleanup (batch-complete)
 ```
 
 **Naming a dependency blocker.** `items_read` `blocked` (`ancestorId`, `fields: ["ancestors"]`) returns EVERY blocking dependency of each item as `blockers[{id, title?, role?, threshold, satisfied}]`; call it only when the health entries are not enough to name the blocker. **For an explicit block** the Issue text is `Blocked (<reason>)` with the reason read above.

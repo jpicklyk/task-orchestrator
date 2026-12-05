@@ -182,7 +182,7 @@ For preserved worktrees from gate-blocked or errored iterations:
 # inspect
 git -C <repo-path> worktree list | grep ralph-
 
-# resume manually with /status-progression on the item ID
+# resume manually: ask Claude to resume the item by its ID
 # or clean up after inspection
 git -C <repo-path> worktree remove ralph-<id>
 ```
@@ -248,12 +248,12 @@ The script's own exit code:
 |---|---|
 | Run Ralph on a schedule | `/loop 30m node .../ralph-loop.mjs --filter ...` |
 | Inspect what's ready before running | `/work-summary` to see queue contents |
-| Resume a single gate-blocked item from Ralph | `/status-progression <item-id>` |
+| Resume a single gate-blocked item from Ralph | Ask Claude to resume `<item-id>` (runs `status-progression`) |
 | Clean up a preserved worktree | `git worktree remove <path>` |
 | Check the iteration prompt template | Read `skills/ralph/iteration-prompt.md` in this plugin |
 | Regenerate the outcome table after editing `OUTCOME_TABLE` | `node claude-plugins/task-orchestrator/scripts/render-ralph-prompts.mjs` (`--check` verifies) |
 
-**Under a director.** Ralph is a tier-3 orchestrator (see `skills/director/references/coordinator-tiers.md`).
+**Under a director.** Ralph is a tier-3 orchestrator (see `skills/_shared/coordinator-tiers.md`).
 It cannot `SendMessage`, so it prints the orchestrator report instead: a `TO report:` block with event
 `paused` when it starts waiting on a paused run (reason and decision id) and event `closed` after the
 final summary (counts, stopped items, close reason). A background agent that started ralph with Bash
@@ -402,7 +402,7 @@ Solution: have that seat or a human fill the note, or drain only items whose sch
 
 Cause: the item's schema declares seats, and its transitions past work belong to a seat other than the one ralph assigned (for example a reviewer seat). The iteration cannot make that move under its assigned seat.
 
-Solution: drain items whose schema lets one seat carry them to terminal, or finish those items with `/status-progression` or a run-wave.
+Solution: drain items whose schema lets one seat carry them to terminal, or finish those items by asking Claude to advance them (`status-progression`) or with a run-wave.
 
 ---
 

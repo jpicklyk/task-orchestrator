@@ -63,9 +63,6 @@ The one most people change is `steering`:
 | `/task-orchestrator:work-summary` | See active work, blockers, open runs and what to do next |
 | `/task-orchestrator:create-item` | Track a bug, idea or task from the conversation |
 | `/task-orchestrator:manage-schemas` | Write, validate and audit note schemas |
-| `/task-orchestrator:status-progression` | Find out why an item cannot advance, and the right trigger |
-| `/task-orchestrator:dependency-manager` | View and fix dependency edges |
-| `/task-orchestrator:batch-complete` | Complete or cancel a set of items |
 | `/task-orchestrator:run-wave` | Run several ready items as one server run, with a seat agent per phase |
 | `/task-orchestrator:ralph` | Drain a queue headlessly, one `claude -p` per item |
 | `/task-orchestrator:director` | Watch runs and answer decisions from a lean session; `off` leaves |
@@ -77,6 +74,8 @@ The one most people change is `steering`:
 | `/task-orchestrator:auditing-documentation` | Audit a project's documents |
 | `/task-orchestrator:adopt-project-scope` | Move an unscoped database onto project roots |
 
+Claude also runs `status-progression`, `dependency-manager` and `batch-complete` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?" or "close out this feature". They are not slash commands.
+
 A director never runs a wave itself: it hands the run to an orchestrator, by default a background
 `task-orchestrator:orchestrator` agent. Where that orchestrator can live is described in
-[`skills/director/references/coordinator-tiers.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/director/references/coordinator-tiers.md).
+[`skills/_shared/coordinator-tiers.md`](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md).

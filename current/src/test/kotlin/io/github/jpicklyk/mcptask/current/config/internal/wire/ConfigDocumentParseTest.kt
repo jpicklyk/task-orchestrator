@@ -24,7 +24,7 @@ class ConfigDocumentParseTest {
     private fun parse(
         yaml: String,
         warnOnMissingSchemas: Boolean = false,
-    ): YamlSchemaParser.ParsedConfig {
+    ): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = warnOnMissingSchemas)

@@ -45,7 +45,7 @@ class YamlSchemaParserTest {
     @JvmField
     val sqlite = SqliteTestDatabase.perMethod()
 
-    private fun parseRoot(yaml: String): YamlSchemaParser.ParsedConfig {
+    private fun parseRoot(yaml: String): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = false)

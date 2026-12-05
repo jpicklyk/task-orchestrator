@@ -173,15 +173,14 @@ private fun ptr(vararg segments: Any): String = ConfigValidator.pointer(*segment
  * `traits:` / `note_limits:`) into the schema/trait structures the rest of the application
  * consumes.
  *
- * Extracted from [YamlWorkItemSchemaService] so both the global config loader (file-backed,
+ * Shared so both the global config loader (file-backed,
  * `.taskorchestrator/config.yaml`) and `PerRootConfigService` (DB-backed, one YAML document per
  * project root) share exactly one parsing implementation — there is no behavioral difference
  * between "global schema YAML" and "per-root schema YAML" beyond *where the bytes come from* and
  * whether a missing schemas section is worth warning about (see [warnOnMissingSchemas]).
  *
- * [YamlWorkItemSchemaService.loadSchemas] retains its own responsibilities that this object does
- * NOT take on: resolving the config file path, checking file existence, reading bytes, and
- * catching/logging file-level exceptions (YAML syntax errors, IO errors). Only the "given a
+ * File-level work (resolving the config file path, checking file existence, reading bytes, and
+ * catching/logging YAML syntax and IO errors) lives in [GlobalConfigFile]. Only the "given a
  * parsed `Map<String, Any>` root, produce schemas/traits/warnings" step lives here.
  */
 internal object YamlSchemaParser {
@@ -292,21 +291,6 @@ internal object YamlSchemaParser {
      * per-trait), they are parsed-and-warned but never stored — see [warnReservedBudgetKeys].
      */
     private val RESERVED_BUDGET_KEYS = setOf("budgetLimit", "budgetWindowSeconds")
-
-    /**
-     * Backward-compatibility alias: everything that used to name `YamlSchemaParser.ParsedConfig`
-     * (the parse result of a config root map: schemas keyed by type/tag, traits, warnings, and
-     * every other document-level facet) now names [ConfigDocument] — the same shape, moved to
-     * `application.config` so both the global file loader and the per-root loader share one
-     * layer-agnostic type. Per-tag note lists are read via `workItemSchemas[tag]?.notes` — there
-     * is no separate tag→entries map, since it would be a redundant view of the same
-     * [NoteSchemaEntry] lists already held inside each [WorkItemSchema].
-     *
-     * Kept for this PR only (see the C1 task-scope note's "Blast radius" for the conditional
-     * fallback if the compiler rejects a nested typealias); a later item may delete it once every
-     * caller has migrated to naming [ConfigDocument] directly.
-     */
-    typealias ParsedConfig = ConfigDocument
 
     /**
      * Parses [root] into a [ConfigDocument].
@@ -2096,12 +2080,10 @@ internal object YamlSchemaParser {
     }
 
     /**
-     * Parses the top-level `status_labels` key into a trigger→label map, mirroring
-     * [io.github.jpicklyk.mcptask.current.config.internal.wire.YamlStatusLabelService]'s reading of
-     * the same key from the global file: each value is coerced to a string via `toString()` (YAML
+     * Parses the top-level `status_labels` key into a trigger→label map: each value is coerced to a string via `toString()` (YAML
      * `null` survives as a Kotlin `null`, meaning "explicitly no label for this trigger").
      *
-     * Returns null when the document has no `status_labels` key at all (see [ParsedConfig.statusLabels]
+     * Returns null when the document has no `status_labels` key at all (see [ConfigDocument.statusLabels]
      * for what callers do with that distinction), or when the key is present but not a map (a
      * malformed section is treated the same as "absent", with a warning).
      */

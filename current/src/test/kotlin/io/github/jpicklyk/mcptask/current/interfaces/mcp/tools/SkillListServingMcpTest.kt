@@ -19,6 +19,7 @@ import io.github.jpicklyk.mcptask.current.test.callTool
 import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.onlyResult
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.transitionOp
 import kotlinx.coroutines.runBlocking
@@ -144,7 +145,7 @@ class SkillListServingMcpTest {
     }
 
     private suspend fun Fixture.stash(key: String) {
-        rig.raw.planDocumentRepository().stash(root.id, "rule/$key", "body of $key")
+        rig.raw.seedRawPlanDocument(root.id, "rule/$key", "body of $key")
     }
 
     private fun JsonObject.strings(name: String): List<String> = getValue(name).jsonArray.map { it.jsonPrimitive.content }

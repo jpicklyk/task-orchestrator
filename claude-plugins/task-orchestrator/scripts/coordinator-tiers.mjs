@@ -5,7 +5,7 @@
 //   node coordinator-tiers.mjs profile --tier N|2b [--budget-usd X] [--scope S] [--target T] [--model M] [--effort E] [--prompt-file F]
 //
 // prints launchProfile(N, ...) as JSON. The director probes its own tool list with the same rule
-// selectTier uses (see skills/director/references/coordinator-tiers.md).
+// selectTier uses (see skills/_shared/coordinator-tiers.md).
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

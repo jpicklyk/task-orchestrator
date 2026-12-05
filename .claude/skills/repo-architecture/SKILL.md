@@ -55,7 +55,7 @@ A change to director, orchestrator or run-wave behaviour is judged against decis
 [0014](../../../design/decisions/0014-director-reads-skills-runs-plugin-scripts.md); terms are in
 `GLOSSARY.md`. Key files (plugin paths under `claude-plugins/task-orchestrator/`):
 `skills/director/SKILL.md` and `hooks/director-guard.mjs` (director mode);
-`skills/director/references/coordinator-tiers.md` and `scripts/coordinator-tiers.mjs` (orchestrator
+`skills/_shared/coordinator-tiers.md` and `scripts/coordinator-tiers.mjs` (orchestrator
 placement); `skills/run-wave/SKILL.md`; `hooks/decision-guard.mjs` (a subagent never answers,
 acknowledges, pauses, resumes or reissues); `scripts/lib/meters.mjs` and
 `skills/session-retrospective/SKILL.md` (cost); server side

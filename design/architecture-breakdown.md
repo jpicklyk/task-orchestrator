@@ -10,7 +10,7 @@ Inputs: the [decision records](decisions/README.md), the server change table and
 
 - **Interfaces follow domain objects** (work, decision, board), not skills.
 - **Authority comes from the decision class and the credential.** A profile only limits how much body text a caller can read ([0003](decisions/0003-role-neutral-decisions-surface.md)).
-- **The server computes the states skills keep asking about**: refined, who a decision waits on, accepted.
+- **The server computes the states skills keep asking about**: who a decision waits on, accepted. (Whether an item's notes are filled was planned here too and is parked, see P1.)
 - **Everything a skill produces links back to its source**: a finding, a node's goal note, a ruling.
 - **Method-neutral.** No package adds a method word to the tool ([0006](decisions/0006-method-words-are-schema-vocabulary.md)).
 - **4.x stays additive.** Renames keep deprecated aliases until 5.0 ([0005](decisions/0005-renames-with-deprecated-aliases.md)).
@@ -31,9 +31,9 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Layer:** server (`NextItemRecommender`, `EligibilityQuery`, the eligibility SQL), then plugin callers.
 - **Contents:**
   - Phase 1 (done, #784): leaves only by default (`includeParents` opts out), and a `builds: false` property on a schema or trait, pinned on the item, that keeps questions and containers away from build seats. `claim` by selector shares the eligibility.
-  - Phase 2: `refined` computed by the server (every required queue-phase note filled), a `refined` filter on `next` and `list`.
-  - Plugin: ralph, the run-wave frontier and post-plan route 3 drop their own filtering.
-- **Depends on:** nothing for phase 1. Phase 2 needs the refined storage (a filled flag on notes plus the pinned required keys).
+  - Phase 2, server half (parked 2026-12-05, [0004](decisions/0004-next-means-startable.md)): "notes filled" computed by the server, with a filter on `next` and `list`. Reopen on an observed seat dispatched on an unready item.
+  - Phase 2, plugin: one shared "notes filled" definition (every required queue-phase note has a non-empty body; a schema-free item counts) in one plugin file that ralph, the run-wave frontier and post-plan route 3 link to, instead of each keeping its own text.
+- **Depends on:** nothing.
 - **Size:** M. **Risk:** low; it is the fix every caller already works around. Traversal across parents stays held; the sibling rank landed in P8 (#818, [0013](decisions/0013-sibling-rank.md)).
 
 ### P2 Decisions surface (server half landed, #813; answer, ack and escalate still director-only)

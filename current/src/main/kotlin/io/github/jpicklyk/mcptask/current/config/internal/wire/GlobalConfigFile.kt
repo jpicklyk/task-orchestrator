@@ -16,12 +16,6 @@ import java.nio.file.Path
  * the result (or the absence of a file) for the life of the process — restart to reload, same as
  * every other global-config value.
  *
- * Moved verbatim from `YamlWorkItemSchemaService.loadSchemas()` (this item's C1 restructuring):
- * same [IllegalArgumentException] messages, same fingerprint computed over the same bytes, same
- * WARN/INFO logging. [YamlWorkItemSchemaService] and [YamlStatusLabelService] both read the same document from one instance of this
- * class instead of each independently re-reading and re-parsing the file — see their
- * `GlobalConfigFile`-taking constructors.
- *
  * **Fails closed**: a file that exists but cannot be read, is not valid YAML, or whose parsed root
  * is not a mapping throws [IllegalArgumentException] naming [configPath] rather than silently
  * falling back to an empty (schema-free) [ConfigDocument] — see `ServerComposition.build`, which

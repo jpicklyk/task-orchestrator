@@ -25,8 +25,9 @@ import kotlin.test.fail
  * include them) — a manifest-only edit must invalidate this test's cached result, not report
  * UP-TO-DATE.
  *
- * Known-key oracle: every environment-variable NAME the application source actually reads, scraped
- * from `current/src/main/kotlin` via two patterns:
+ * Known-key oracle: every environment-variable NAME the application actually reads, scraped from
+ * `current/src/main/kotlin` via two patterns, plus the `${NAME}` and `${NAME:-default}` substitutions
+ * in `current/src/main/resources/logback.xml` (logback reads `LOG_LEVEL` itself, not through code):
  *   - `(env|envResolver|getenv)("SOME_KEY")` — covers `AppConfig`'s `env(...)` helper, direct
  *     `System.getenv(...)` call sites, and the `envResolver(...)` parameter name.
  *   - `const val SOMETHING_ENV = "SOME_KEY"` — covers named env-key constants declared separately
@@ -71,6 +72,15 @@ class DistributionManifestConsistencyTest {
     private val envCallPattern = Regex("""(?:\benv|\benvResolver|\bgetenv)\("([A-Z0-9_]+)"\)""")
     private val envConstPattern = Regex("""const val\s+\w+_(?:ENV|VAR)\s*=\s*"([A-Z0-9_]+)"""")
 
+    private val logbackSubstitutionPattern = Regex("""\$\{([A-Z0-9_]+)(?::-[^}]*)?}""")
+
+    /** Env key names substituted by logback configuration [xml]; XML comments name no real read. */
+    private fun scrapeLogbackKeys(xml: String): Set<String> =
+        logbackSubstitutionPattern
+            .findAll(xml.replace(Regex("(?s)<!--.*?-->"), ""))
+            .map { it.groupValues[1] }
+            .toSet()
+
     /** Env key names read by code in [text]; lines that are only comment or KDoc text name no real read. */
     private fun scrapeEnvKeys(text: String): Set<String> {
         val code =
@@ -97,6 +107,9 @@ class DistributionManifestConsistencyTest {
                     keys += scrapeEnvKeys(Files.readString(file))
                 }
         }
+        val logback = repoRoot().resolve("current/src/main/resources/logback.xml")
+        if (!Files.isRegularFile(logback)) fail("logback.xml not found at $logback")
+        keys += scrapeLogbackKeys(Files.readString(logback))
         assertTrue(keys.isNotEmpty(), "known-env-key scrape found zero keys under $mainSrc -- scrape regex is broken")
         return keys
     }
@@ -156,6 +169,10 @@ class DistributionManifestConsistencyTest {
         assertEquals(setOf("REAL_KEY"), scrapeEnvKeys("val a = env(\"REAL_KEY\")"))
         assertEquals(emptySet(), scrapeEnvKeys("// env(\"COMMENT_ONLY\")"))
         assertEquals(emptySet(), scrapeEnvKeys(" * env(\"KDOC_ONLY\")"))
+        assertEquals(
+            setOf("ATTR_KEY", "PLAIN_KEY"),
+            scrapeLogbackKeys("<root level=\"\${ATTR_KEY:-INFO}\"/><x v=\"\${PLAIN_KEY}\"/><!-- \${COMMENT_KEY:-X} -->"),
+        )
     }
 
     // ---- S3: Dockerfile never shadows an ENV key across stages ----------------------------------

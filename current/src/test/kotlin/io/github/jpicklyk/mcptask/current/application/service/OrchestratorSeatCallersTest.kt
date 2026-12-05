@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 /**
  * Independent tests (test-author seat, item 34d41fe6) for scenarios S6 to S10 of the frozen test-plan (EXISTING-SURFACE): the
@@ -169,7 +168,6 @@ class OrchestratorSeatCallersTest {
             listOf(IndependenceViolation("review-checklist", "reviewer", IndependenceConstraint.SAME_ACTOR, "orchestrator")),
             violations
         )
-        assertTrue(GatePredicate.blocksAdvance(violations, reject))
     }
 
     @Test
@@ -177,6 +175,5 @@ class OrchestratorSeatCallersTest {
         val notes = listOf(filled(rc, "local"), filled(oc, "other"))
         val violations = GatePredicate.violationsForComplete(schemaWithIndependence(), notes, reject)
         assertEquals(emptyList(), violations)
-        assertTrue(!GatePredicate.blocksAdvance(violations, reject))
     }
 }

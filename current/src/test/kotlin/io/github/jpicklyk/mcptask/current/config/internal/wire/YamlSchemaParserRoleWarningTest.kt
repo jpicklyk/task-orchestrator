@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
+import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
@@ -14,13 +15,13 @@ import kotlin.test.assertTrue
  *
  * Independent test authorship per the `needs-test-author` trait: written against the item's
  * `test-plan` note oracles (config-format.md's documented `key`/`role` requirements) and the
- * public [YamlSchemaParser.ParsedConfig] shape, without reading the implementer's own tests or
+ * public [ConfigDocument] shape, without reading the implementer's own tests or
  * notes. Parses real YAML text via [SafeConstructor] (mirroring [YamlSchemaParserResourcesTest]
  * and how the production loaders parse the same document) rather than hand-building
  * `Map<String, Any>` literals.
  */
 class YamlSchemaParserRoleWarningTest {
-    private fun parse(yaml: String): YamlSchemaParser.ParsedConfig {
+    private fun parse(yaml: String): ConfigDocument {
         @Suppress("UNCHECKED_CAST")
         val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(yaml) ?: emptyMap()
         return YamlSchemaParser.parseRoot(root, warnOnMissingSchemas = false)

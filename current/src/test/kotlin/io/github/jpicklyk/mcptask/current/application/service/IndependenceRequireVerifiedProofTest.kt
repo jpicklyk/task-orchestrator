@@ -16,7 +16,6 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -134,10 +133,8 @@ class IndependenceRequireVerifiedProofTest {
 
     @Test
     fun `S16 verified proofs never block in REJECT mode`() {
-        val policy = IndependencePolicy(IndependenceMode.REJECT, requireVerified = true)
         val found = violations(declaring = verified, conflicting = staleVerified, mode = IndependenceMode.REJECT)
         assertEquals(emptyList(), found)
-        assertFalse(GatePredicate.blocksAdvance(found, policy))
     }
 
     // ------------------------------------------------------------------ S17 ISSUED is not enough
@@ -164,10 +161,9 @@ class IndependenceRequireVerifiedProofTest {
     @Test
     fun `S17 an ISSUED proof blocks the advance in REJECT mode and never in WARN mode`() {
         val reject = violations(declaring = issued, conflicting = verified, mode = IndependenceMode.REJECT)
-        assertTrue(GatePredicate.blocksAdvance(reject, IndependencePolicy(IndependenceMode.REJECT, requireVerified = true)), "$reject")
+        assertTrue(reject.unverified().isNotEmpty(), "$reject")
         val warn = violations(declaring = issued, conflicting = verified, mode = IndependenceMode.WARN)
         assertTrue(warn.unverified().isNotEmpty(), "WARN still computes the violation: $warn")
-        assertFalse(GatePredicate.blocksAdvance(warn, IndependencePolicy(IndependenceMode.WARN, requireVerified = true)))
     }
 
     // ------------------------------------------------------------------ S18 rejected, none, off
@@ -202,11 +198,9 @@ class IndependenceRequireVerifiedProofTest {
 
     @Test
     fun `S18 mode OFF computes nothing whatever the proofs are`() {
-        val policy = IndependencePolicy(IndependenceMode.OFF, requireVerified = true)
         for ((label, proof) in none + listOf("REJECTED" to rejected, "ISSUED" to issued)) {
             assertNull(violations(declaring = proof, conflicting = proof, mode = IndependenceMode.OFF), label)
         }
-        assertFalse(GatePredicate.blocksAdvance(null, policy))
     }
 
     @Test

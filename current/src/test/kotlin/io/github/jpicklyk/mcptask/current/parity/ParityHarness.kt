@@ -47,6 +47,7 @@ import io.github.jpicklyk.mcptask.current.test.EnvelopeConformance
 import io.github.jpicklyk.mcptask.current.test.inUnit
 import io.github.jpicklyk.mcptask.current.test.liftTestActor
 import io.github.jpicklyk.mcptask.current.test.pushConfig
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.FixtureToolServices
 import io.github.jpicklyk.mcptask.current.test.tools.testToolDispatcher
@@ -124,15 +125,14 @@ class ParitySeeder(
         )
     }
 
-    /** Stashes the rule document `rule/[key]` under [rootId] through the undecorated repository (no event rows). */
+    /** Seeds the rule document `rule/[key]` under [rootId] through the undecorated repository (no event rows). */
     suspend fun rule(
         rootId: UUID,
         key: String,
         body: String
     ) {
         checkNotNull(provider) { "this seeder was built without a repository provider" }
-            .planDocumentRepository()
-            .stash(rootId, "rule/$key", body)
+            .seedRawPlanDocument(rootId, "rule/$key", body)
     }
 
     /**

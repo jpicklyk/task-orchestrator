@@ -15,7 +15,6 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -124,14 +123,12 @@ class IndependenceCrossPhaseSeatTest {
     fun `S1 a cross-phase label on x-review does not make it the implementer's note - no violation and no block`() {
         val vs = complete(schemaF(), manifest(), xReview())
         assertEquals(emptyList(), vs)
-        assertFalse(GatePredicate.blocksAdvance(vs, reject), "REJECT must not block")
     }
 
     @Test
     fun `S2 control - the same fixture with x-review in phase WORK is same_actor and blocks`() {
         val vs = complete(schemaF(xReviewRole = Role.WORK), manifest(), xReview(role = "work"))
         assertEquals(sameActorOnManifest, vs)
-        assertTrue(GatePredicate.blocksAdvance(vs, reject), "REJECT blocks a real same-actor pair")
     }
 
     @Test
@@ -167,7 +164,6 @@ class IndependenceCrossPhaseSeatTest {
         assertEquals(1, against.size, vs.toString())
         assertEquals(MANIFEST, against.single().key)
         assertEquals(IndependenceConstraint.SAME_ACTOR, against.single().constraint)
-        assertTrue(GatePredicate.blocksAdvance(vs, reject))
     }
 
     @Test
@@ -247,7 +243,6 @@ class IndependenceCrossPhaseSeatTest {
         val schema = schemaF(independentOf = listOf("ghost"), xReviewSeat = "ghost")
         val vs = complete(schema, manifest(), xReview())
         assertEquals(emptyList(), againstSeat(vs, "ghost"))
-        assertFalse(GatePredicate.blocksAdvance(vs, reject), "REJECT must not block on an undeclared seat's label")
     }
 
     @Test
@@ -258,6 +253,5 @@ class IndependenceCrossPhaseSeatTest {
         assertEquals(1, against.size, vs.toString())
         assertEquals(MANIFEST, against.single().key)
         assertEquals(IndependenceConstraint.SAME_ACTOR, against.single().constraint)
-        assertTrue(GatePredicate.blocksAdvance(vs, reject))
     }
 }

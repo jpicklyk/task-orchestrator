@@ -342,7 +342,7 @@ const ONE_WAVE = /one wave( runs)? per (project )?root/i;
 const DOCS = {
   'run-wave SKILL.md': join(PLUGIN_ROOT, 'skills', 'run-wave', 'SKILL.md'),
   'post-run.md': join(PLUGIN_ROOT, 'skills', 'run-wave', 'references', 'post-run.md'),
-  'coordinator-tiers.md': join(PLUGIN_ROOT, 'skills', 'director', 'references', 'coordinator-tiers.md'),
+  'coordinator-tiers.md': join(PLUGIN_ROOT, 'skills', '_shared', 'coordinator-tiers.md'),
   'purpose.md': join(PLUGIN_ROOT, 'skills', 'director', 'references', 'purpose.md')
 };
 

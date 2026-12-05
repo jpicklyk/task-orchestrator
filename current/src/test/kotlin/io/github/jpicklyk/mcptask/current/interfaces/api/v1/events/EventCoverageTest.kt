@@ -14,6 +14,7 @@ import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.model.knowledge.DocumentKind
 import io.github.jpicklyk.mcptask.current.model.note.Note
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.platform.port.EventStore
@@ -672,7 +673,7 @@ class EventCoverageTest {
 
             val (_, plans) =
                 rig.written {
-                    rig.ctx.planDocumentService.stash(root.id, "p8-plan", "A plan body.")
+                    rig.ctx.documentService.write(root.id, DocumentKind.PLAN, "p8-plan", "A plan body.")
                 }
             val stashed = plans.single()
             assertEquals("document.created", stashed.type)
@@ -891,7 +892,7 @@ class EventCoverageTest {
             val project = rig.seed("adoption project root")
             val (_, stashRows) =
                 rig.written {
-                    rig.ctx.planDocumentService.stash(project.id, "r2-plan", "# Overview - a plan body.")
+                    rig.ctx.documentService.write(project.id, DocumentKind.PLAN, "r2-plan", "# Overview - a plan body.")
                 }
             val stashed = stashRows.single { it.type == "document.created" }
 

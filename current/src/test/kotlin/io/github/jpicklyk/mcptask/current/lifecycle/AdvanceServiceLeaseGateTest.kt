@@ -1,6 +1,7 @@
 package io.github.jpicklyk.mcptask.current.lifecycle
 
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
+import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.test.P11Driver
@@ -121,7 +122,9 @@ class AdvanceServiceLeaseGateTest {
                     .failure()
 
             val rejected = assertIs<AdvanceFailure.ValidationFailed>(failure, "$failure")
-            assertTrue("nobody-knows-this" in rejected.message, rejected.message)
+            val field = (rejected.error.detail as ErrorDetail.InvalidRequest).fields.single()
+            assertEquals("credentialRefs", field.field, "$rejected")
+            assertEquals("nobody-knows-this", field.received, "$rejected")
             assertEquals(Role.QUEUE, d.role(item))
             assertTrue(d.leases(item).isEmpty(), "no lease row after the rejection")
         }
@@ -203,7 +206,6 @@ class AdvanceServiceLeaseGateTest {
             assertEquals(false, cascade.applied, "$cascade")
             assertEquals(true, cascade.resourceBlocked, "$cascade")
             assertEquals(listOf(P11_LEASE_KEY), cascade.contendedResources)
-            assertEquals(null, cascade.error)
             assertEquals(Role.QUEUE, d.role(parent))
             assertTrue(d.leases(parent).isEmpty())
         }

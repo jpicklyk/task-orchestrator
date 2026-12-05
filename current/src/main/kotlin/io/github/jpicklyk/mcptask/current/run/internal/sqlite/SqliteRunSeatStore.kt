@@ -69,15 +69,6 @@ class SqliteRunSeatStore(
 
     override suspend fun getById(id: UUID): RunSeat? = databaseManager.readTx { readById(id) }
 
-    override suspend fun findByTokenHash(tokenHash: String): RunSeat? =
-        databaseManager.readTx {
-            RunSeatsTable
-                .selectAll()
-                .where { RunSeatsTable.tokenHash eq tokenHash }
-                .singleOrNull()
-                ?.let(::toSeat)
-        }
-
     override suspend fun findTokenMatch(tokenHash: String): SeatTokenMatch? =
         databaseManager.readTx {
             RunSeatsTable

@@ -9,6 +9,7 @@ import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.pushConfig
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -73,7 +74,7 @@ class ConfigScopeTest {
         for (root in listOf(r1, r2)) {
             pushConfig(rig.raw, db.db.unitOfWork(), root, CfgYaml.rev(1))
             pushConfig(rig.raw, db.db.unitOfWork(), root, CfgYaml.rev(2))
-            rig.raw.planDocumentRepository().stash(root, "rule/the-rule", "rule of $root")
+            rig.raw.seedRawPlanDocument(root, "rule/the-rule", "rule of $root")
         }
         return k
     }

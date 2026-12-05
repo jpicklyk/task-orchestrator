@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
  * store-returning call, a delegation or a callable reference could bypass.
  *
  * The mechanism is the compiler's own type resolution: the confined port methods carry a `@RequiresOptIn(level = ERROR)`
- * marker (`StoreWrite` for the item, note, dependency, config, plan-document, document and link stores; `ClaimWrite` for the
+ * marker (`StoreWrite` for the item, note, dependency, config, document and link stores; `ClaimWrite` for the
  * claim and lease stores), so a call, override or callable reference through ANY receiver form fails to compile unless the
  * caller opts in. This guard confines where the marker may be named, opted into or suppressed, so the compiler guarantee
  * cannot be quietly widened:
@@ -118,7 +118,6 @@ internal class WriteConfinementTest {
                 Confined("NoteStore", STORE_WRITE, setOf("upsert", "delete", "deleteByItemId")),
                 Confined("DependencyStore", STORE_WRITE, setOf("create", "createBatch", "delete", "deleteByItemId")),
                 Confined("ConfigStore", STORE_WRITE, setOf("append", "fillCanonical")),
-                Confined("PlanDocumentStore", STORE_WRITE, setOf("stash", "markAdopted")),
                 Confined("DocumentStore", STORE_WRITE, setOf("insert", "updateCurrent", "appendVersion", "setArchived", "delete")),
                 Confined(
                     "LinkStore",

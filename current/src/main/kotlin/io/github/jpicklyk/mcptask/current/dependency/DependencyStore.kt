@@ -17,8 +17,7 @@ import java.util.UUID
  * item's root ancestry from the database, only from an in-memory cache, and a cold-cache miss
  * withholds `dependency.added` / `dependency.removed` from every root-scoped SSE subscriber.
  *
- * [findByFromItemId] and [findByToItemId] are deliberately still non-suspend; migrating them is
- * tracked as a follow-up.
+ * [findByFromItemId] is deliberately still non-suspend; migrating it is tracked as a follow-up.
  */
 interface DependencyStore {
     /**
@@ -33,8 +32,6 @@ interface DependencyStore {
     suspend fun findByItemId(itemId: UUID): List<Dependency>
 
     fun findByFromItemId(fromItemId: UUID): List<Dependency>
-
-    fun findByToItemId(toItemId: UUID): List<Dependency>
 
     @StoreWrite
     suspend fun delete(id: UUID): Boolean

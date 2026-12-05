@@ -26,7 +26,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigVersionSource as StoredVe
 
 /**
  * Serves the per-root config document of each project root from the versioned [ConfigStore], exposing the same
- * schema/trait surface as `YamlWorkItemSchemaService` but scoped to a single project root (a depth-0 WorkItem UUID)
+ * schema/trait surface as `GlobalConfigFile` but scoped to a single project root (a depth-0 WorkItem UUID)
  * instead of the single global `.taskorchestrator/config.yaml`.
  *
  * This is the storage + service layer ONLY. Nothing here decides *when* a per-root config should override the

@@ -11,6 +11,7 @@ import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.rawExec
 import io.github.jpicklyk.mcptask.current.test.results
+import io.github.jpicklyk.mcptask.current.test.seedRawPlanDocument
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -388,7 +389,7 @@ class ConfigEffectiveRulesTest {
         key: String,
         body: String
     ) {
-        rig.raw.planDocumentRepository().stash(root, "rule/$key", body)
+        rig.raw.seedRawPlanDocument(root, "rule/$key", body)
     }
 
     private val hex64 = Regex("[0-9a-f]{64}")
@@ -401,9 +402,7 @@ class ConfigEffectiveRulesTest {
             k.stash(r1, "alpha-rule", "alpha body")
             k.stash(r1, "mid.rule", "mid body")
             k.stash(r1, "beta_rule", "beta body")
-            k.rig.raw
-                .planDocumentRepository()
-                .stash(r1, "plan-x", "a plan, not a rule")
+            k.rig.raw.seedRawPlanDocument(r1, "plan-x", "a plan, not a rule")
             k.stash(r2, "other-rule", "belongs to R2")
 
             val list = k.call(rulesOp("rootId" to ref(r1))).okResult()

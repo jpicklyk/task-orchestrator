@@ -55,7 +55,7 @@ class DefaultRepositoryProvider(
     private val configStore by lazy { SqliteConfigStore(databaseManager) }
     private val documentStoreInstance by lazy { SqliteDocumentStore(databaseManager) }
     private val linkStoreInstance by lazy { SqliteLinkStore(databaseManager) }
-    private val planDocumentRepo by lazy { DocumentBackedPlanDocumentStore(databaseManager, documentStoreInstance, linkStoreInstance) }
+    private val planDocumentRepo by lazy { DocumentBackedPlanDocumentStore(documentStoreInstance, linkStoreInstance) }
     private val resourceLeaseRepo by lazy { SQLiteResourceLeaseRepository(databaseManager, clock) }
     private val idempotencyStoreInstance by lazy { SqliteIdempotencyStore(databaseManager) }
     private val eventStoreInstance by lazy { SqliteEventStore(databaseManager) }

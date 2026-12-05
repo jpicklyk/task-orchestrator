@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.item.internal.sqlite
 
-import io.github.jpicklyk.mcptask.current.item.ItemFetchResult
 import io.github.jpicklyk.mcptask.current.item.ItemStore
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimStatus
 import io.github.jpicklyk.mcptask.current.model.item.ItemFilter
@@ -14,6 +13,12 @@ import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import java.time.Instant
 import java.util.UUID
+
+/** Return type of the shim's [findByFilters]; [skipped] is always 0. */
+data class ItemFetchResult(
+    val items: List<WorkItem>,
+    val skipped: Int
+)
 
 // ---------------------------------------------------------------------------------------------
 // TEST-ONLY shim: the four pre-Q5 query members of ItemStore (findByFilters, countByFilters,

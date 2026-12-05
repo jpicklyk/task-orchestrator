@@ -8,7 +8,6 @@ import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.patchOf
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
 import io.github.jpicklyk.mcptask.current.item.ItemView
-import io.github.jpicklyk.mcptask.current.itemwrite.ItemCommandErrors
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemCommandService
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -350,7 +349,6 @@ class TraitsTypedTest {
                 val violation = err.violation()
                 assertNull(violation.type, "$traits: a trait violation names no type")
                 assertEquals(declared, violation.availableTraits, "$traits")
-                assertEquals(declared, ItemCommandErrors.availableTraits(err), "$traits")
                 assertEquals(items, r.itemCount(), "$traits: no row written, the valid first element included")
                 assertEquals(seq, r.maxSeq(), "$traits: no event recorded")
             }
