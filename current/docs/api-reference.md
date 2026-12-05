@@ -10,22 +10,15 @@ additional note requirements. Notes are first-class keyed documents attached to 
 link items with typed blocking or relational edges. Every tool answers the same
 [response envelope](#response-envelope) and is served over MCP and over REST `POST /api/v1/ops/{tool}`.
 
-**How this reference is built.** Behavior, semantics and examples are hand-written prose. Request fields (type,
-required flag, description) and the error codes of each select or op are generated from the tool registry: each
-tool section ends with a block between `<!-- generated:tool NAME -->` markers, and the
-[error catalog](#error-catalog) is a generated block too. Never edit a generated block. Change the request
-class `@Doc` (or the op's profile, capability or errors) and run `./gradlew :current:regenerateApiReference`;
-`ApiReferenceFreshnessTest` fails when a block is stale and names that task. The same data is served at runtime
-by a `describe: true` call on any tool. A write element also takes `op` and an optional `idempotencyKey`, and a select call takes
-`select` and `describe`, and any call may carry a top-level `seatToken` (a seat's token or the run's own token, see [Runs](#category-runs)); the dispatcher reads those first, so the generated tables do not list them. The orchestration profile's tool schemas declare `seatToken` as an optional top-level string, so a client that validates arguments against the schema (Code Mode) accepts it; the knowledge and director schemas do not. No call takes
-an `actor`: the caller is the principal its transport established (the bearer credential over REST and HTTP `/mcp`,
-the `local` principal over stdio and in the unauthenticated modes), and a body `actor` is `unknown_parameter`. A call
-with no principal is `unauthenticated` before anything in it is read.
+**How this reference is built.** Behavior and examples are hand-written prose. Each tool section ends with a request
+reference generated from the tool registry: every select or op, its fields, its profiles and capability, and its error
+codes. The same data is served at runtime by a `describe: true` call on any tool. Not listed in those tables: a write
+element also takes `op` and an optional `idempotencyKey`, a read takes `select` and `describe`, and any call may carry a
+top-level `seatToken` (a seat's token or the run's own token, see [Runs](#category-runs)). No call takes an `actor`:
+the caller is the principal its transport established, and a call with no principal is `unauthenticated`.
 
-**Server capabilities:** the `initialize` result advertises `tools` (`listChanged`) and `logging`
-only; there are no `prompts` or `resources` capabilities, since the server registers neither. `logging` is still
-declared, but no tool path sends `notifications/message` any more: failures are reported in the response
-envelope and the server log.
+The server registers no MCP `prompts` or `resources`; failures are reported in the response envelope, not as log
+notifications.
 
 ## Tool profiles
 
@@ -43,20 +36,21 @@ over MCP.
 `/mcp/knowledge` and `/mcp/director` are exact and case-sensitive; any other `/mcp/<x>` is `404`. A session keeps the
 profile it was initialised with. `MCP_TOOL_PROFILE` is validated on both transports (an unknown value fails startup) and
 applied to stdio only. `POST /api/v1/ops/{tool}` serves every registered select and op whatever its profile set,
-REST-only members included. A tool description names only the selects and ops the connected profile serves: `items_read`, `items_write`, `runs_read`, `runs_write` and `decisions_write` carry a per-profile description, and `describe: true` on an MCP profile returns that profile's text; REST and this reference show the full form. The `initialize` `instructions` name the profile and `describe`, say what the tools are for and name every tool the profile serves (and no other), for a client that sees only tool names until it loads a schema; the orchestration text also documents `seatToken`, says decisions are answered and runs paused or resumed on the director profile, and asks an on-demand client to load the tools a task needs together. Every 4.0 MCP call's `call_log.request_shape` carries `"profile": "<wire>"`.
+REST-only members included. Tool descriptions and `describe: true` on an MCP profile name only what that profile
+serves; REST and this reference show the full form.
 
 ## Tool Categories
 
 | Tool | Category | R/W | Description |
 |---|---|---|---|
 | `items_write` | Hierarchy & CRUD | Write | Create, update, or delete WorkItems, create a whole tree, complete one, or repin an item (`ops[]`, per-element results) |
-| `items_read` | Hierarchy & CRUD | Read | Get one item, list a filtered page, read a note schema, search items and notes, summarize the hierarchy, or find an item's relatives; orchestration profile adds `context` (gate state or health view) and `next` (ranked pick-up candidates), and orchestration and director add `blocked` (4.0 envelope) |
-| `notes_write` | Notes | Write | Upsert or delete notes on work items, in batches, with version guards (4.0 envelope) |
-| `notes_read` | Notes | Read | Get one note or list an item's notes (4.0 envelope) |
-| `deps_write` | Dependencies | Write | Create or delete dependency edges, single or by pattern (linear, fan_out, fan_in) (4.0 envelope) |
-| `deps_read` | Dependencies | Read | List an item's edges by direction, or walk its blocking graph in topological order (4.0 envelope) |
-| `docs_write` | Documents | Write | Upsert, archive, unarchive, delete a root's versioned documents; attach or detach items (4.0 envelope) |
-| `docs_read` | Documents | Read | Get a document or one version, list, history and links (4.0 envelope) |
+| `items_read` | Hierarchy & CRUD | Read | Get one item, list a filtered page, read a note schema, search items and notes, summarize the hierarchy, or find an item's relatives; orchestration profile adds `context` (gate state or health view) and `next` (ranked pick-up candidates), and orchestration and director add `blocked` |
+| `notes_write` | Notes | Write | Upsert or delete notes on work items, in batches, with version guards |
+| `notes_read` | Notes | Read | Get one note or list an item's notes |
+| `deps_write` | Dependencies | Write | Create or delete dependency edges, single or by pattern (linear, fan_out, fan_in) |
+| `deps_read` | Dependencies | Read | List an item's edges by direction, or walk its blocking graph in topological order |
+| `docs_write` | Documents | Write | Upsert, archive, unarchive, delete a root's versioned documents; attach or detach items |
+| `docs_read` | Documents | Read | Get a document or one version, list, history and links |
 | `advance` | Workflow | Write | Phase transitions (cascade and gate enforcement) and claim ownership: ops `transition`, `claim`, `release`, `heartbeat` |
 | `config` | System | Write/Read | Per-root config (get, history, push, validate, rollback, reset), the effective resolved view, and rule text: ops of one 4.0 tool, orchestration profile only |
 | `report` | Reports | Read | Aggregate reports: `usage` (call-log calls, errors, bytes, tokens, latency, retries and replays per group over a window), `gates` (rejected transitions per note key, type, trait or error code), `notes` (note upserts: writes, rewrites and bytes per role, key, seat, type, principal kind or day), `contention` (claim and lease acquire, reject, expire and release counts per resource) and `waste` (redundant reads, over-fetch, reads with no later write, empty `next`, related follow-through and lifecycle-free rejections as ratios) and `rollup` (one subtree or one run: items per role, blocked, transitions, notes written and call cost, plus a run's decisions, seats and attempts); orchestration and director profiles on MCP |
@@ -189,8 +183,8 @@ field and does not say whether that pin built) is recorded in the events table o
 #### `create_tree`
 
 Creates a root with its children, the dependencies among them or to existing items, and their notes as ONE write unit: everything commits
-or nothing does (zero items, notes, dependencies, links and events; a referenced plan document stays PENDING). It
-replaces the 3.x `create_work_tree` tool. Orchestration profile only; capability `write-items`. Field semantics:
+or nothing does (zero items, notes, dependencies, links and events; a referenced plan document stays PENDING).
+Orchestration profile only; capability `write-items`. Field semantics:
 
 - `root` (required): The root. Create mode: `title` and `type` required, plus any `create` field except `parentId` (`priority`, `tags` and `traits` arrays, `summary`, `description`, `statusLabel`, `complexity`, `requiresVerification`, `metadata`, `properties`) and `noteAnchors`. Attach mode: `id` (UUID or 8+ hex prefix) names an existing item that becomes the root; no root row is written and the other root fields except `noteAnchors` are ignored.
 - `parentId`: Create mode only: the new root's parent (root depth = parent depth + 1). Not allowed with `root.id`.
@@ -239,8 +233,8 @@ the stored items the scope does not admit, as `deps_write` does.
 #### `complete_tree`
 
 Applies `complete` or `cancel` to a tree or an explicit list, item by item, through the same pipeline as `advance`
-`transition` (claim ownership, dependencies, note gate, leases, cascades, unblocks). Replaces the 3.x `complete_tree`
-tool. Orchestration profile only; capability `advance`. Field semantics:
+`transition` (claim ownership, dependencies, note gate, leases, cascades, unblocks).
+Orchestration profile only; capability `advance`. Field semantics:
 
 - `rootId`: The descendants of this item (lifecycle-free ones left out), then the item itself last (`includeRoot`, default `true`).
 - `itemIds`: Exactly these items. Exactly one of `rootId` and `itemIds`; an empty list is `invalid_request`.
@@ -432,13 +426,8 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 
 **Purpose.** Read work items: `get` one item, `list` a filtered page, read the note `schema` of a type or
 an item, full-text `search` over item content and note bodies, an `overview` of the hierarchy, or the
-items and documents `related` to an item. A 4.0
-envelope tool: a request is `select` plus that select's fields, and every answer is the response envelope
-(`ok`, `data` or `error`, `meta.reqId`). The same tool is served over MCP and over REST
-`POST /api/v1/ops/items_read`; `GET /items/{id}` and `GET /items/{id}/children` are thin translations to
-it. `items_read` replaces `query_items` (`get`, `search`, `overview`,
-`schema`) and the note search of `query_notes`. Each field is documented once in the tool's own schema
-(`describe: true`).
+items and documents `related` to an item. A request is `select` plus that select's fields; it is also
+served over REST `POST /api/v1/ops/items_read`.
 
 **Selects.** `get`, `list` and `overview` (the knowledge, orchestration and director profiles), `schema`, `search`
 and `related` (knowledge and orchestration; the director profile neither lists nor accepts them, since they can return
@@ -492,12 +481,12 @@ caller sees only ancestors carrying an allowed tag.
 **Filters.** `tags` matches items with at least one of the listed tags (case-insensitive); `traits` matches
 items with at least one of the listed traits (exact). Date bounds are inclusive ISO 8601 instants; an
 inverted pair is `invalid_request`. `list` sorts by `sort` (`title`, `priority`, `complexity`, `createdAt`,
-`modifiedAt`; default `createdAt`) in `order` (`asc`, `desc`; default `desc`); the 3.x aliases are gone.
+`modifiedAt`; default `createdAt`) in `order` (`asc`, `desc`; default `desc`).
 
 **Paging.** `list`, `search`, `overview` and `related` page with `limit` and `cursor`. `list` and `overview`:
 `limit` 1 to 200, default 50. `search`: 1 to 100, default 20. `related`: 1 to 50, default 10. A `limit` outside its range is `invalid_request`; a
 `cursor` that does not decode is `invalid_cursor`. `page` is `{total, truncated, capped?, next?}` and
-follows the envelope's list rules (amendment U22): `total` is the full count on every page, `truncated` is
+follows the envelope's list rules: `total` is the full count on every page, `truncated` is
 true exactly when entries exist after this page, and `next` (an opaque cursor) is present exactly when
 `truncated`, so following `next` until it is absent always terminates. A `list` page and its `total` are
 read in one read unit, with the scope applied before paging.
@@ -507,7 +496,7 @@ holding a version skip the body: when it equals the stored version the answer is
 `{unchanged: true, version}`.
 
 **`schema`.** The `type` path resolves the base schema of that type, layered over `rootId`'s per-root config
-when given (one fixed order: per-root type, global type, per-root `default`, global `default`, see `LayeredConfig.kt:205-210`; global-only when the root has no pushed
+when given (one fixed order: per-root type, global type, per-root `default`, global `default`; global-only when the root has no pushed
 config). The `itemId` path resolves the item's fully trait-merged schema over its own `rootId` (a pinned item over
 its pinned config versions and base schema, so `configFingerprint` is the pinned layer's). The view is
 `{type, configFingerprint, configSource, schemaVersion?, stale?, notes: [{key, role, required, description,
@@ -562,9 +551,7 @@ score, matchedIn, explain?}`: `rootId` is the root's 8-hex short id, `docKind` i
 both match), and it has no `itemId` or `noteKey`; `rootId`, `docKind` and `slug` address the document for
 `docs_read`. `snippet` (default on) carries `<mark>` highlights, `score` is the fused RRF value (higher is
 more relevant), and `explain` (default off) adds `{trigramRank?, textRank?, rrfK}`. `page.total` is the size of the capped hit list (at most 100); `page.capped` is true when more matches
-existed than the cap: refine the query or narrow the filters. The call log's `request_shape` for a search
-carries `hitsByKind`, the count of hits per searched kind in the capped list (zeros kept, the same on every
-page), and each document hit on the returned page records its id and version as a target version.
+existed than the cap: refine the query or narrow the filters.
 
 **`overview`.** Three modes:
 
@@ -604,20 +591,12 @@ absent and not counted. An item hit is `{kind: "item", itemId, title, score, rea
 hit is `{kind: "document", rootId, docKind, slug, title?, score, reasons, explain?}`, addressed like a search
 document hit. `reasons` lists every signal that found the hit, in the order edges, links, tags, text.
 `explain` (default off) adds `{ranks: {edges?, links?, tags?, text?}, weights, rrfK}`. `page.total` is the
-size of the capped list (at most 50); `page.capped` is true when more relatives existed. The call log's
-`request_shape` carries `relatedSignals`, per signal the number of hits on the returned page it found
-(zeros kept), and each returned hit records its id and version as a target version. The row's `hit_signals`
-column lists the returned page hit by hit, in page order, as `[{id, kind, signals}]` (`kind` is `item` or
-`document`, `signals` the signals that found it in the order edges, links, tags, text; never a title or any
-text), so a later MCP call in the same session that targets one of those ids can be attributed to the signals that
-found it. Exclude later `related` and `search` calls from that join (`c.operation NOT IN ('related','search')`),
-since they record their own hits as target versions. Follow-through is effectively MCP-only: REST call_log rows
-carry no `session_id`. It is NULL for an empty page and for every other call.
+size of the capped list (at most 50); `page.capped` is true when more relatives existed.
 
 **Orchestration selects.** `context`, `next`, `blocked` and `history` replace `get_context`, `get_next_status`,
 `get_next_item` and `get_blocked_items`. They share the compact view, the id rules, the `fields` rule and the page
 rules above; every list is a `page` with an exact `total`, and under a restricted scope every list, count and total
-covers only items the caller may see (the scope is applied in SQL before paging). Whether an item is blocked and
+covers only items the caller may see. Whether an item is blocked and
 whether a blocker is satisfied are always decided on the true rows; a blocker outside the scope of the caller is
 omitted from `blockers` while its item stays listed.
 
@@ -670,7 +649,7 @@ omitted from `blockers` while its item stays listed.
   declares or holds a resource lease: one entry per key it declares or holds; `held` is true only for the own active
   lease of the item; the holder members appear when some lease on the key is active and its holder item is visible to the
   caller (a holder outside a restricted scope is omitted, like an out-of-scope blocker)
-  (see [Workflow Guide](workflow-guide.md#11-resource-leasing), section 11).
+  (see [Resource Leasing](fleet-deployment.md#resource-leasing)).
 - `ancestorId`, `limit` and `cursor` with `itemId` are `invalid_request`. A per-root config read fault answers the
   transient `unavailable` error, never a fallback.
 
@@ -683,7 +662,7 @@ resolved schema has unfilled required notes for their role: `{id, title, role, m
 skillPointer?, skillPointers?, skillMode?}`. `fields: ["ancestors"]` adds ancestors to `active` and `blocked` entries. The 3.x session-resume
 mode (`since`, `recentTransitions`) has no form here: `history` serves the transition trail.
 
-**`next`.** The items an agent could pick up now, ranked, with eligibility decided in SQL over the whole matching set
+**`next`.** The items an agent could pick up now, ranked, with eligibility decided over the whole matching set
 (an eligible item is found however many ineligible ones rank ahead of it): the item has the `role` (default
 `queue`; `terminal` is `invalid_request` on `/role`), matches the filters, has no active claim, has no ancestor
 holding an active claim, and has no unsatisfied blocking dependency. In `queue` only startable work matches
@@ -729,7 +708,7 @@ root-scoped caller only). `since` and `until` bound `occurredAt` inclusively (IS
 Each entry: `{seq, id, itemId, occurredAt, trigger, fromRole, toRole, fromStatusLabel?, toStatusLabel?, origin?,
 summary?, consumedCredentials?, backfilled?, actor?, verification?}`; `id` is the event id and `itemId` a full
 UUID; absent values are omitted; `consumedCredentials` is omitted when empty; `origin` is `user` or `cascade` on
-a live row; `backfilled: true` marks a row copied from the retired 3.x `role_transitions` table (V29), which has
+a live row; `backfilled: true` marks a row copied from a 3.x server, which has
 no `origin`. `actor` `{id, kind, parent?}` and `verification` `{proofStatus, verifier?, reason?}` appear only when the
 caller may see attribution (the `notes_read` rule); the proof hash and the verified claims are never returned.
 Cascades: a live cascade row renders the caller's `actor` with `origin: cascade`; a backfilled 3.x cascade row
@@ -755,16 +734,6 @@ never leaks another root's rows.
 { "select": "overview", "anchorId": "550e8400", "excludeTerminal": true }
 { "select": "related", "itemId": "550e8400", "explain": true, "limit": 5 }
 ```
-
-`get_context`, `get_next_status`, `get_next_item` and `get_blocked_items` are removed: their `mode`,
-`includeAncestors` / `includeDetails` flags, comma-separated `tags`, `limit` ceilings (20, 500 per role, 200 per
-role) and `blockerCount` / `recommendations` / `blockedItems` shapes have no direct form; use `select`, `fields`,
-a `tags` array, `limit` / `cursor` with exact `page.total`, and the shapes above.
-
-`query_items` and `query_notes` are removed. Their `offset` paging, `includeAncestors` and
-`includeTimestamps` flags, comma-separated `tags` filter, `sortBy` / `sortOrder` names and the
-`RESOURCE_NOT_FOUND` for a schema-free item have no direct form: use `cursor`, `fields`, a `tags` array,
-`sort` / `order` and `schemaFree`.
 
 **Request reference.** Generated from the registry (see [Overview](#overview)); every select or op below lists its complete input, its profile and capability, and the error codes it can return.
 
@@ -933,11 +902,7 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_cursor`, `invalid_requ
 ### notes_read
 
 **Purpose.** Read the notes on a work item: `get` one note with its body, or `list` an item's notes
-without bodies. The first 4.0 registry tools: a request is the 4.0 envelope request (`select` plus the
-select's fields) and every answer is the response envelope (`ok`, `data` or `error`, `meta.reqId`). The
-same tool is served over MCP and over REST `POST /api/v1/ops/notes_read`; the REST note resource GETs
-are thin translations to it. `notes_read` replaces `query_notes` `get` and
-`list`. Each field is documented once in the tool's own schema (`describe: true`).
+without bodies. Also served over REST `POST /api/v1/ops/notes_read`.
 
 **Selects.** `get`, `list`. Both need the `READ` capability and honor the caller's root and tag scope
 (`forbidden`, fail closed for a missing item under a restricted scope).
@@ -951,7 +916,7 @@ are thin translations to it. `notes_read` replaces `query_notes` `get` and
   than one item). A missing note is `not_found` with id `<itemUuid>/<key>`.
 - `list` entries carry an 8-hex-character short `id` and never a body; read a body with `get`. An empty
   `keys` list matches nothing.
-- Paging follows the envelope's list rules (amendment U22): `page.total` is the full count on every
+- Paging follows the envelope's list rules: `page.total` is the full count on every
   page, `truncated` is true exactly when notes exist after this page, and `next` (an opaque cursor) is
   present exactly when `truncated`, so following `next` until it is absent always terminates.
 - `actor` (`{id, kind, parent?}`) and `verification` (`{proofStatus, verifier?, reason?}`) appear only when
@@ -994,7 +959,7 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_cursor`, `invalid_requ
 
 ### notes_write
 
-**Purpose.** Create, replace or delete notes on work items, in batches. Replaces `manage_notes`. A
+**Purpose.** Create, replace or delete notes on work items, in batches. A
 request is `{ops: [...], atomic?}`; each `ops[i]` names its `op` and may carry an `idempotencyKey`.
 Every element commits on its own unless `atomic` is true; the answer is a batch result (`results[i]`
 with `ok`, and `207 partial_failure` over REST when some elements failed). Both ops need the
@@ -1018,7 +983,7 @@ with `ok`, and `207 partial_failure` over REST when some elements failed). Both 
   both or neither of `body` and `bodyFromFile` is `invalid_request`. `bodyFromFile` is MCP-only: on
   `POST /api/v1/ops/notes_write` an element that sets it fails `invalid_request` (`/bodyFromFile`) and no
   file is read; REST callers send the text inline in `body`.
-- **Note write policy.** One service (`NoteCommandService`) applies the same policy to `notes_write`
+- **Note write policy.** The same policy applies to `notes_write`
   and `items_write` `create_tree` notes, in this order: (1) `role` is lowercased and must be `queue`, `work` or
   `review`; (2) the body is capped at 65536 UTF-8 bytes in every `note_limits` mode
   (`payload_too_large`); (3) CRLF becomes LF (a lone CR is kept); (4) when the item's resolved schema
@@ -1049,10 +1014,6 @@ with `ok`, and `207 partial_failure` over REST when some elements failed). Both 
   ]
 }
 ```
-
-`manage_notes` is removed (its delete by note ids and delete of every note of an item have no
-replacement, and its `itemContext` guidance block is gone: read the next required note with
-`items_read(select="context")`).
 
 **Request reference.** Generated from the registry (see [Overview](#overview)); every select or op below lists its complete input, its profile and capability, and the error codes it can return.
 
@@ -1091,11 +1052,7 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 ### deps_read
 
 **Purpose.** Read dependency edges: `list` the edges touching one item, or walk the `graph` of
-`blocks` edges around it. A 4.0 registry tool: the request is the envelope request (`select` plus the
-select's fields) and every answer is the response envelope. The same tool is served over MCP and over
-REST `POST /api/v1/ops/deps_read`. Replaces `query_dependencies` (its backlinks lookup is
-`list` with `direction: incoming`). Each field is documented once in the tool's own schema
-(`describe: true`).
+`blocks` edges around it. Also served over REST `POST /api/v1/ops/deps_read`.
 
 **Selects.** `list`, `graph`. Both need the `READ` capability and honor the caller's root and tag
 scope: a subject `item` outside the scope is `forbidden`. Ids resolve by the shared scope-aware rule (Q32,
@@ -1117,7 +1074,7 @@ prefix lists only the candidates the scope admits.
   longest blocker path from a node with no blocker in the graph (sources are 0); nodes on a cycle
   follow with `cyclic: true`. The walk stops at 1000 nodes: then `page.capped` is true and `total` is a
   lower bound.
-- Paging follows the envelope's list rules (amendment U22): `page.total` is the full count on every
+- Paging follows the envelope's list rules: `page.total` is the full count on every
   page, `truncated` is true exactly when items exist after this page, and `next` is present exactly
   when `truncated`.
 
@@ -1156,7 +1113,7 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_cursor`, `invalid_requ
 
 ### deps_write
 
-**Purpose.** Create or delete dependency edges. Replaces `manage_dependencies`. A request is
+**Purpose.** Create or delete dependency edges. A request is
 `{ops: [...], atomic?}`; each `ops[i]` names its `op` and may carry an `idempotencyKey`. Every element
 commits on its own unless `atomic` is true; the answer is a batch result (`results[i]` with `ok`, and
 `207 partial_failure` over REST when some elements failed). Every op needs the `MANAGE_DEPENDENCIES`
@@ -1200,10 +1157,6 @@ end (`/deps/<i>/from`, `fromId`, `to` or `toId`).
   "atomic": true
 }
 ```
-
-`manage_dependencies` and `query_dependencies` are removed. Their `counts`, `includeItemInfo` and
-`limit`/`offset` have no replacement: use `page.total`, the `direction` and `type` filters, and
-`items_read` for titles.
 
 **Request reference.** Generated from the registry (see [Overview](#overview)); every select or op below lists its complete input, its profile and capability, and the error codes it can return.
 
@@ -1272,11 +1225,10 @@ Errors: `ambiguous_id`, `cycle_detected`, `duplicate`, `forbidden`, `idempotency
 
 ### advance
 
-**Purpose.** Phase transitions and claim ownership in one write tool. It replaces the 3.x `advance_item` and `claim_item`
-tools and the REST `POST /items/{id}/advance` route. It is served over MCP and `POST /api/v1/ops/advance`; both answer the same response envelope.
+**Purpose.** Phase transitions and claim ownership in one write tool. Also served over REST `POST /api/v1/ops/advance`.
 
-Every `transition` is ONE transaction through the shared advance pipeline (`AdvanceService`): the item is re-read, the transition
-policy evaluates its gates in the order of `TransitionPolicy.DEFAULT_GATES` (the first failure wins), and the role change, its audit row, its event, the lease acquire or
+Every `transition` is ONE transaction: the item is re-read, the transition
+policy evaluates its gates in a fixed order (the first failure wins), and the role change, its audit row, its event, the lease acquire or
 release, and every cascade it triggers commit together or not at all. Unblocked downstream items are then reported.
 
 **Call shape.** `ops` is an array of flat objects, each naming its `op`. Optional top-level `atomic` (default false: each
@@ -1478,18 +1430,11 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 
 ### config
 
-**Purpose.** Per-root config and rule text in one `ops[]` call (4.0 envelope; orchestration profile only, nothing
-of it appears in the knowledge profile). It replaces the 3.x `manage_project_config` and `query_rules` tools and the
-REST routes `GET|PUT|DELETE /roots/{rootId}/config`, `GET /roots/{rootId}/config/history`,
-`POST /roots/{rootId}/config/rollback`, `GET /roots/{rootId}/config/effective`, `GET /roots/{rootId}/rules[/{key}]`
-and the server-set reads `GET /config`, `/config/schemas[/{type}]`, `/config/traits`, `/config/types` and
-`/config/status-graph`. The same call is served over MCP and as `POST /api/v1/ops/config`. Only
-`GET /api/v1/config/schema` (the published JSON Schema) stays a route.
+**Purpose.** A root's versioned config document, the resolved view, and rule text, in one `ops[]` call (orchestration
+profile only; also `POST /api/v1/ops/config`). What the document's keys mean is in the
+[config reference](config-reference.md); the published JSON Schema stays a route, `GET /api/v1/config/schema`.
 
-The request is `{ "ops": [...], "atomic"?: bool }`; each element is a flat object naming its op in
-`op`, with an optional `idempotencyKey`. One failed element of a non-atomic call is `207 partial_failure` on REST;
-`atomic: true` fails the whole call with the code's own status. Every `rootId` is a UUID or a hex prefix of 8 to 32
-characters and must name a depth-0 item. The scope check runs first, before existence and depth: a root outside the
+Every `rootId` is a UUID or a hex prefix of 8 to 32 characters and must name a depth-0 item. A root outside the
 caller's scope is `forbidden`, never `not_found`.
 
 | Op | Result |
@@ -1503,113 +1448,44 @@ caller's scope is `forbidden`, never `not_found`.
 | `effective` | `{rootId?, schemas, traits, types, statusGraph, defaultSchema?, globalFingerprint?, perRootFingerprint?, orchestrator?}` |
 | `rules` | a list `{rootId, rules: [{key, rulesVersion, updatedAt}]}` or one rule `{rootId, key, slug, rulesVersion, body, resolvedFrom?}` |
 
-`validate` writes nothing, so it needs only `read`. The retired `cfg-<fingerprint>` and `cfg-v<version>` ETags and
-the `If-Match` / `If-None-Match` compare-and-set are gone: use `expectedVersion` on `push` and `rollback`.
+**Versions.** The store is append-only. `push` appends a version and moves the head; a byte-identical re-push appends
+nothing (`appended: false`). `rollback` appends a copy of an earlier version, `reset` appends an empty version so the
+root falls back to the server config, and `history` keeps every version. `get` reads the head, or an exact `version`;
+with `fingerprint` it adds `relation` (`current`, `superseded` or `unknown`).
 
-**Versioned store.** The stored config is the head of a versioned, append-only store: a `push` appends the next
-version of the root's config and moves the head, and a byte-identical re-push appends nothing (`appended: false`).
-`rollback` appends a copy of an earlier version (source `rollback`; to the head's own content it appends nothing; to a reset version it appends a reset, or nothing when the head is already a reset),
-`reset` appends an empty `reset` version so the root falls back to the server config, and history keeps every version.
-`get` without `version` reads the head (a reset head is `not_found`); with `version` it reads that exact version, a
-reset one as an empty document. `get` with `fingerprint` adds `relation`: `current`, `superseded` (an earlier version
-or the pre-versioning history held that content) or `unknown`.
+**`push`.** `configYaml` is at most 128 KiB (`payload_too_large`). It is parsed and validated strictly; failures are
+`config_invalid` with `detail.errors` as `{path, reason}` JSON Pointers. Pass `expectedVersion` to guard against a
+concurrent push (`version_conflict`). Pushing content an earlier version held is `version_conflict` unless `force:
+true`; `force` also skips the embedded `project.rootId` guard, never validation. Later ops of the same call see the
+new head.
 
-**`push` pipeline.** In order: `configYaml` at most **128 KiB** (131,072 bytes, UTF-8), rejected before any parse
-(`payload_too_large`); strict parse with a safe constructor (see **Parse safety**); the embedded `project.rootId`
-guard; strict validation (see **Strict validation**); then one write. Failures are `config_invalid` with
-`detail.errors` as `{path, reason}` RFC 6901 pointers (a parse failure without a pointer is one entry at path `""`;
-a `project.rootId` naming another root is one entry at `/project/rootId`). `force: true` skips the `rootId` mismatch
-guard and the older-content guard only: it never skips validation or `expectedVersion`. Content an earlier version
-held, without `force`, is `version_conflict` with `expected` the newest stored version that held it (0 when only the
-pre-versioning history knew it) and `actual` the head. An `expectedVersion` that differs from the head is
-`version_conflict` with `expected` your value and `actual` the head; it is ignored when the root has no config yet.
-A root whose `type` is not `project` still succeeds, with a first `warnings` entry; the advisory schema findings
-(a resource key declared by three or more traits, a required note no declared seat owns) follow it, and `warnings`
-is omitted when there are none. A successful push that appended also makes later ops of the same call see the new
-head (`effective` after `push` reads the new layer).
+**`validate`** runs the same checks without writing and returns problems in the result. `lint` holds warning-only
+quality findings. For a valid document, `diff` is the change against the head (`{types, traits, settings}`, each with
+`added`, `removed`, `changed`), and `affectedInFlight: {count, sample}` names the open items whose schema would change
+once repinned. Validate before you push.
 
-**`validate`** runs the same size, parse, `rootId` and validation steps as `push` without writing, without
-`expectedVersion` and without the older-content guard. Problems come back in the result (`valid: false`, `errors`),
-including a parse failure and a `project.rootId` mismatch; an oversized document stays `payload_too_large`. `lint` is
-always present: warning-only `{path, reason}` schema quality findings, `[]` unless the document is valid, never part of
-`errors` or `warnings`, and never stored by `push`. When the
-document has no errors, `diff` is the change against the head, `{types, traits, settings}` each with `added`,
-`removed` and `changed` name lists (no head, or a reset head, counts as empty). A valid document also gets
-`affectedInFlight: {count, sample}`: the non-terminal items (queue, work, review, blocked, and lifecycle-free) in the root's subtree, visible
-to the caller, whose resolved schema would differ if the document were pushed and the items repinned. The comparison is
-each item's schema now (at its pin, or at the heads when unpinned) against the schema under the candidate over the
-current server head. A note counts as changed only when its key is added or removed or its `role` or `required` flag
-changes. `count` is exact; `sample` lists the first 20 as `{itemId, changedNotes, schema?, lifecycle?}`, where `schema`
-(`{from, to}` of `{key, layer}` or null) and `lifecycle` (`{from, to}`) appear only when the base schema or lifecycle
-mode differs. An unreadable config is `unavailable`, an undecodable pinned version `config_invalid`; there is no
-partial result.
+**`effective`** is the layered view: with `rootId`, that root's config over the server's; without it, the server
+config alone. `statusGraph` shows which triggers are valid per role, not whether an item's gates would pass.
 
-**`effective`** is one layered read. With `rootId` it is that root's config over the server's; without it, the
-server config alone (no scope check, `read` only). `schemas` lists every registered type resolved (`configSource`
-is `per-root` or `global`), `traits` carries `dispatch` and `resources` when declared, `orchestrator` (top level, and per trait that declares one) is `{rules?, skills?}` (plain arrays, each list resolved whole), `statusGraph` is the
-structural transition graph for those types, and the two fingerprints are omitted when that layer has none. The
-status graph is structural: it shows which triggers are valid per role, not whether an item's gates would pass.
+**`rules`** reads rule text (documents of kind `rule`, written with [`docs_write`](#docs_write)). `rootId` alone lists
+keys; `rootId` with `key` returns one body and its `rulesVersion`; `itemId` with `noteKey` follows that note's first
+skill as the rule key and echoes `resolvedFrom`. An absent rule is `not_found`.
 
-**`rules`** reads git-tracked rule text (`rule` documents, `kind` `rule` and slug `<key>`, written by [`docs_write`](#docs_write)). The mode
-follows the fields: `rootId` alone lists keys (never bodies); `rootId` with `key` returns one rule's body and its
-`rulesVersion` (the document's content hash), byte for byte; `itemId` with `noteKey` resolves the item's effective
-schema, looks up the note entry and follows its first skill as the rule key under the item's root (a depth-0 item
-is its own root), echoing `resolvedFrom: {itemId, noteKey, skill, skills?}` (`skills` only when the note names two or more). Any other combination is `invalid_request`
-naming the offending field. `key` is `^[a-z0-9][a-z0-9._-]{0,99}$`; a `noteKey` with no entry, no `skill`, or a
-skill that is not a valid key is `invalid_request` at `/noteKey`. An absent rule is `not_found` kind `document` with
-id `rule/<key>`. Documents whose key fails the grammar are never listed or served; `pending` and `adopted` rules are
-both served.
+**Which keys a per-root document may carry.** Any other key is rejected, so a push is never silently partial:
 
-**Errors.** An absent root under an unrestricted scope is `not_found` kind `root`; a root with no config, or an
-absent version, `not_found` kind `config` (id the root). A `rootId` that is not depth 0 is `invalid_request` at
-`/rootId`. An unloadable config head is `config_invalid`, an unreadable one `unavailable`.
-
-**Read-error fallback (last-known-good).** A read of the head failing with a transient repository error is NOT the
-same as "no per-root config": `PerRootConfigService` never falls back to the server config on a read error. Outside a
-unit of work it serves that root's last cached parse (last-known-good) and logs a WARN; the cache is shared by MCP and
-REST (one `EffectiveConfigResolver`, built once in `ServerComposition`) and has no TTL. A read made inside a unit of
-work (a write's or a preview's read unit, and every `config` op runs in one) never serves last-known-good and fails
-closed with a transient `unavailable`; with a cold cache the same holds everywhere. This is distinct from an explicit
-absence (no config version, or a reset head), which evicts any cached entry and falls through to the server config. A
-head whose stored canonical form is missing or undecodable fails closed (`config_invalid`) and never falls through.
-`advance`, `items_write` `create_tree` and `complete_tree`, and the `items_read` `context` preview read the item's config inside their unit the same way.
-
-**Which sections a per-root document may carry.** Only a subset of top-level `configYaml` keys belong in a
-per-root document; any other key is rejected, so a push is never silently partial:
-
-| Top-level key | Honored per-root? | Layered by |
+| Top-level key | Per-root? | Layering |
 |---|---|---|
-| `work_item_schemas` | Yes | `EffectiveConfigResolver.resolveSchema()` |
-| `note_schemas` (legacy) | Yes | `EffectiveConfigResolver.resolveSchema()` |
-| `traits` | Yes | `EffectiveConfigResolver.resolveSchema()` |
-| `project` | Yes | `ConfigService` (embedded `project.rootId` guard only) |
-| `note_limits` | Yes | `EffectiveConfigResolver.resolveNoteLimitsMode()` |
-| `status_labels` | Yes | `EffectiveConfigResolver.resolveStatusLabels()` |
-| `resources` | No: the resource registry is server-only (rejected) | n/a |
-| `schema_resolution` | No: removed in 4.0 (rejected) | n/a |
-| `extensions` | Stored, never read: an opaque mapping of namespaces for plugin and hook settings | n/a |
-| `independence` | Yes | `EffectiveConfigResolver.resolveIndependencePolicy()`: a per-root block replaces the server one wholesale |
-| `runs` | Yes | `EffectiveConfigResolver.resolveRunsConfig()`: per field; the per-root value, else the server's, else the default |
-| `decision_classes` | Yes | `EffectiveConfigResolver.resolveDecisionClasses()`: per class name; a per-root class replaces the server class of that name (the built-in classes are not merged at this step) |
-| `actor_authentication` | No: removed in 4.0 (rejected as an unknown key) | n/a |
-| any other key | No (rejected) | n/a |
+| `work_item_schemas`, `note_schemas` (legacy), `traits` | Yes | |
+| `project` | Yes | Its `rootId` must name this root |
+| `note_limits`, `status_labels` | Yes | |
+| `independence` | Yes | Replaces the server block whole |
+| `runs` | Yes | Per field, then the server's, then the default |
+| `decision_classes` | Yes | Per class name |
+| `extensions` | Stored, never read | |
+| `resources` | No | Server file only |
+| any other key | No (rejected) | |
 
-**Strict validation.** A push is validated before anything is stored: the document is checked against the
-published JSON Schema (`GET /api/v1/config/schema`), everything the 3.x parser used to skip with a warning is
-an error (an unknown key, a note with no or an invalid `role`, an invalid `lifecycle`, a seat with no `name`,
-an invalid dispatch `effort`, ...), and semantic rules apply: `resources` is
-server-only, `work_item_schemas` and `note_schemas` cannot be combined, every `default_traits` entry must name
-a trait defined in the document or the server config, and every trait `resources[].key` must be declared in
-the server resource registry. Plugin and hook settings (the 3.x top-level `orchestration`, `retrospective`
-and `actor_attribution`) go under `extensions.claude-code`. See the [config reference](config-reference.md).
-
-**Parse safety.** `configYaml` is parsed with SnakeYAML's `SafeConstructor` rather than its default
-`Constructor`. The default constructor will instantiate an arbitrary Java type named by a YAML
-`!!`-tag, a well-known deserialization-RCE class of vulnerability (CWE-502), which matters here
-because `configYaml` is attacker-reachable input pushed over the MCP protocol, not a trusted local file.
-`SafeConstructor` only builds plain maps, lists and scalars, which is everything a config document needs; any
-`!!`-tagged custom type is rejected as a parse failure. The same applies everywhere per-root config bytes are
-parsed (`PerRootConfigService`, on every schema-resolving read) and to the server-set boot import.
+A per-root config that cannot be read answers `unavailable`, never a silent fallback to the server config.
 
 **Examples.**
 
@@ -1625,15 +1501,9 @@ parsed (`PerRootConfigService`, on every schema-resolving read) and to the serve
 { "ops": [ { "op": "rules", "itemId": "840e700a-...", "noteKey": "test-manifest" } ] }
 ```
 
-**Out of scope.** The server set (`project.rootId` absent) has no `get`, `history`, `push`, `rollback` or `reset`
-op: it is written only by the boot import of the mounted file, and `effective` without a `rootId` is its read.
-
-**Trust-model caveat.** `push`, `rollback` and `reset` can silently rewrite a project's gate configuration
-(required notes, review phases, trait routing) for every item under a root. Under `MCP_TRANSPORT=http`, `/mcp`
-authenticates exactly like `/api/v1` when the REST API runs a credential mode (`API_AUTH_MODE=bearer` or `jwks`), so
-these ops need a credential with `write-config`. In the two local modes (`API_AUTH_MODE=none`, or the API disabled under
-`MCP_ALLOW_UNAUTHENTICATED=true`) every caller is the `local` principal (ADMIN) and can call these ops for any root:
-fence the port at the network layer, or bind it to `127.0.0.1`, before exposing it beyond a single trusted process.
+**Trust.** `push`, `rollback` and `reset` rewrite the gates of every item under a root. With a credential mode they
+need `write-config`; in the local modes every caller is ADMIN, so fence the port before exposing it beyond one trusted
+process.
 
 **Request reference.** Generated from the registry (see [Overview](#overview)); every select or op below lists its complete input, its profile and capability, and the error codes it can return.
 
@@ -1720,10 +1590,8 @@ Errors: `ambiguous_id`, `config_invalid`, `forbidden`, `idempotency_mismatch`, `
 
 ### docs_read
 
-**Purpose.** Read the versioned documents of a project root: plans, git-tracked rules and pages. A 4.0 registry tool: the request is
-the envelope request (`select` plus the select's fields) and every answer is the response envelope. The same tool is served over MCP and
-over REST `POST /api/v1/ops/docs_read`. It replaces the read half of `manage_plan_documents` and `GET /api/v1/roots/{rootId}/plans[/{slug}]`.
-Each field is documented once in the tool's own schema (`describe: true`).
+**Purpose.** Read the versioned documents of a project root: plans, git-tracked rules and pages. Also served over REST
+`POST /api/v1/ops/docs_read`.
 
 **Selects.** `get`, `list`, `history`, `links`. All need the `READ` capability and honor the caller's root and tag scope: a `rootId` outside
 the scope is `forbidden`, and nothing is read. A document is addressed by `(rootId, kind, slug)`; `kind` (`plan`, `rule`, `page`) is required
@@ -1741,7 +1609,7 @@ on every select that names one document and an optional filter on `list`. A `roo
 - `list` leaves archived documents out unless `includeArchived` is true. `adoptedBy` is the item that adopted a plan (`items_write` `create_tree` with a `docRef`); it is omitted when the caller's scope does not admit that item. The adoption outlives the item, so an unrestricted caller still sees a deleted adopter, while a scoped caller (which cannot place a missing item) does not.
 - `links` takes `direction` (`outgoing`, `incoming` or `all`, default `all`): `outgoing` returns the links the document makes (`references` parsed from `[[slug]]` in its body, `attached`, `adopted_by`), `incoming` the links that point at it (a `derived_from` note or item, another document's reference), `all` both. A link end is `{kind, id}` with `kind` `item`, `note` or `document`; `to` is absent while a reference names no document yet, and `toRef` is the reference text (set on every `references` link, resolved or not, and on `derived_from` as `<kind>:<slug>` (`plan:<slug>` for an anchored note); absent on `attached` and `adopted_by`). A link whose item or note end is outside the caller's scope, or no longer exists, is left out before paging and is not counted in `page.total`. The adopter of an `adopted_by` link follows the `adoptedBy` rule instead: it is shown whenever the caller's scope admits it, even after the item is deleted (an unrestricted caller always sees it; a scoped caller fails closed on a deleted adopter).
 - `actor` on a version is shown only to a caller allowed to see attribution (the same rule as `notes_read`).
-- Paging follows the envelope's list rules (amendment U22).
+- Paging follows the envelope's list rules.
 
 ```json
 { "select": "get", "rootId": "3f9c2b10", "kind": "plan", "slug": "auth-redesign" }
@@ -1808,10 +1676,9 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_cursor`, `invalid_requ
 
 **Purpose.** Write the versioned documents of a project root. A request is `{ops: [...], atomic?}`; each `ops[i]` names its `op` and may carry
 an `idempotencyKey`. Every element commits on its own unless `atomic` is true; the answer is a batch result (`results[i]` with `ok`, and
-`207 partial_failure` over REST when some elements failed). It is served over MCP and `POST /api/v1/ops/docs_write`, and replaces the write half
-of `manage_plan_documents` and `PUT /api/v1/roots/{rootId}/plans/{slug}`.
+`207 partial_failure` over REST when some elements failed). Also served over REST `POST /api/v1/ops/docs_write`.
 
-Every op needs the `WRITE_DOCS` capability (`write-docs`; before 4.0 it was `write-config`, which no longer grants any `docs_write` op): a `write-notes` token cannot
+Every op needs the `WRITE_DOCS` capability (`write-docs`): a `write-notes` token cannot
 rewrite documents, because rule documents are served to agents as instructions by the `config` tool's `rules` op. Every op also checks the caller's root and tag
 scope on `rootId`; a forbidden element is never executed and records no event.
 
@@ -1854,8 +1721,7 @@ scope on `rootId`; a forbidden element is never executed and records no event.
 }
 ```
 
-`manage_plan_documents` and the REST `/roots/{rootId}/plans` routes are removed. A plan's 3.x `status` (`pending` / `adopted`) is now `adoptedBy` on a
-document, and a write over an adopted plan answers `duplicate` instead of the 3.x conflict. `items_write` `create_tree` with a `docRef` still adopts a stashed plan.
+A write over an adopted plan answers `duplicate`. `items_write` `create_tree` with a `docRef` adopts a stashed plan.
 
 **Request reference.** Generated from the registry (see [Overview](#overview)); every select or op below lists its complete input, its profile and capability, and the error codes it can return.
 
@@ -2607,7 +2473,7 @@ carry an `idempotencyKey`, recorded per `(principal, tool, key)` for 24 hours. A
 the same element replays the stored result with `replayed: true`; the same key with a different element is
 `idempotency_mismatch`. Only an element that committed is recorded, so a failed element re-runs on retry with the same
 key. `items_write` `create_tree` and `complete_tree` follow this rule like every other op: one element is one unit and
-one record (the 3.x `requestId` of `create_work_tree` and `complete_tree` left with those tools). See
+one record. See
 [items_write](#items_write), [notes_write](#notes_write), [deps_write](#deps_write) and [advance](#advance).
 
 ---
@@ -2655,23 +2521,18 @@ written.
 `retryAfterMs`); a config head that exists but cannot be loaded answers `config_invalid` (permanent). Both are
 reported per element in a batch, so the other elements of a non-atomic batch commit normally. A response-only
 decoration that fails to resolve on an already-committed write is omitted with a WARN in the server log, never
-reported as a failure of the write. A busy database past the unit's retry deadline is `unavailable`
-(`Database is busy: <sql text>`, `retryAfterMs` 1000), a connection-pool timeout is `unavailable`
-(`retryAfterMs` 2000), a unique-constraint fault is `duplicate`, a foreign-key fault is `not_found`, and any other
-store fault is `internal` with the fixed text above.
+reported as a failure of the write. A busy database answers `unavailable` with a `retryAfterMs`.
 
 ## Request correlation (`reqId`)
 
-Every response, success or error, carries `meta.reqId`: the call's 8-character correlation id (lowercase Crockford
-base32, for example `k7f3q9ab`). Over MCP it is also `_meta.reqId` on the tool result, and over REST the `X-Req-Id`
-response header. It is the `req_id` of every event row the call wrote, the MDC `reqId` log key, and the primary key of
-the call's row in the `call_log` table, whose `operation` column holds the select name, the single distinct op, `mixed`
-or `describe`, and whose `principal_id` column holds the audited id of the call's principal (`api:<id>` or `local`), with
-`proof_status` saying how it was verified. `tools/list` and `initialize` have none. See `fleet-deployment.md` -> "Call log and `reqId`".
+Every response, success or error, carries `meta.reqId`: the call's 8-character correlation id (for example
+`k7f3q9ab`). Over MCP it is also `_meta.reqId` on the tool result, and over REST the `X-Req-Id` response header. Quote
+it when reporting a problem: it is the `reqId` key of the call's server log lines. `tools/list` and `initialize` have
+none. See [Logging](fleet-deployment.md#logging).
 
 ## List data
 
-Every list answer is `data: {items: [...], page: {total, truncated, capped?, next?}}` (amendment U22). The rules hold
+Every list answer is `data: {items: [...], page: {total, truncated, capped?, next?}}`. The rules hold
 for every paged select (`items_read` `list`, `search`, `overview`, `related`, `context`, `next`, `blocked`, `history`;
 `notes_read` `list`; `deps_read` `list` and `graph`; `docs_read` `list`, `history` and `links`):
 
@@ -2751,101 +2612,22 @@ and element replays the stored result.
 
 ## Actor Attribution
 
-### Overview
+The actor of every call is the principal its transport established, never a request body: `api:<id>` for a bearer or
+JWT credential and `local` for the local principal (stdio, `/mcp` in local mode, REST `API_AUTH_MODE=none`). A body
+`actor`, top-level or in an `ops[]` element, is `unknown_parameter` on every tool. Caller identity is configured in
+[Identity Configuration](fleet-deployment.md#identity-configuration).
 
-Actor attribution tracks *who* made changes to work items. The actor of every call is the principal its transport
-established, never a request body: `api:<id>` for a bearer or JWT credential (REST, and `/mcp` over HTTP when the
-API runs a credential mode) and `local` for the local principal (stdio, `/mcp` in local mode, REST
-`API_AUTH_MODE=none`). Its kind is always `external`. A body `actor`, top-level or in an `ops[]` element, is
-`unknown_parameter` on every tool. See [fleet-deployment.md](./fleet-deployment.md#identity-configuration) -> Identity Configuration.
+`notes_read` entries and `items_read` `history` entries carry `actor` `{id, kind, parent?}` and `verification`
+`{proofStatus, verifier?, reason?}`, but only for a caller allowed to see attribution: a principal with `ADMIN`, or any
+principal when `API_REDACT_NOTE_ATTRIBUTION=false`.
 
-### Actor Shape
-
-| Field | Type | Description |
-|-------|------|-------------|
-| id | string | The audited id: `api:<credential id>` or `local` |
-| kind | string | `external` for every transport principal |
-| parent | string | Always absent for a transport principal |
-### Verification Record
-
-Every persisted actor claim includes a verification record.
-
-**Where it appears.** A verification record is returned as `verification` `{proofStatus, verifier?, reason?}` on `notes_read`
-entries and on `items_read` `history` entries, and only to a caller allowed to see attribution (on every transport, a
-principal with `ADMIN`, or any principal when `API_REDACT_NOTE_ATTRIBUTION=false`). The record is always persisted; the metadata
-below is stored with it and is not part of the MCP wire shape.
-
-| Field | Type | Description |
-|-------|------|-------------|
-| proofStatus | string | One of the five proof-status values below |
-| verifier | string | Which verifier produced the result: `api-jwks`, `api-bearer` or `local` (see Verifier names below; rows written by earlier versions may carry other names) |
-| reason | string | Failure detail or exception message; null when absent or verified |
-| metadata | object | Optional key/value bag - omitted when empty (see below) |
-
-**Proof evidence (V17+, never on the MCP surface).** Since migration `V17__Store_Actor_Proof_Evidence.sql`,
-the database additionally stores `proofSha256` (a SHA-256 hex digest of the raw proof, set
-whenever a non-blank proof was supplied) and `proofClaims` (the verified JWT claims — `iss`,
-`sub`, `aud`, `jti`, `iat`, `exp`, `kid`, `alg` — set only when `status` is `verified`). Neither
-field is returned by any tool or REST route since the 4.0 note reads (`notes_read` and the REST note GETs return
-`verification` as `{proofStatus, verifier?, reason?}` only, `ADMIN` included; 3.x showed `verification.proof` to `ADMIN`), and the
-transition trail (`items_read` `history`) never returns them either. They are stored for forensics only.
-
-**Proof status values.** The wire spells a verification as a proof status, never as the stored verification status:
-
-| Value | Meaning |
+| `proofStatus` | Meaning |
 |-------|---------|
-| `verified` | The credential was a JWT verified against a fresh key set |
-| `verified_stale` | The JWT was verified against a key set served from the stale cache after a failed refresh (within `API_JWKS_MAX_STALE_SECONDS`); a per-request fact of the principal, call log and provenance. A stored note records `verified` for it |
-| `issued` | A server-issued token from the token file; not cryptographic proof, so it never satisfies `independence.require_verified` |
-| `none` | No credential at all (the local principal) |
-| `rejected` | History only: a proof that was presented and failed. The pipeline never produces it and a rejected credential yields no principal (`401`) |
+| `verified` | A JWT verified against a fresh key set (verifier `api-jwks`) |
+| `verified_stale` | A JWT verified against a stale cached key set after a failed refresh; a stored note records `verified` |
+| `issued` | A server-issued token from the token file (verifier `api-bearer`); not cryptographic proof, so it never satisfies `independence.require_verified` |
+| `none` | No credential: the local principal (verifier `local`) |
+| `rejected` | History only: older rows that recorded a failed proof |
 
-Stored rows keep the older spellings and are read through one mapping: `unchecked` with verifier `api-bearer` is `issued`,
-any other `unchecked` and the legacy `absent`, `unverified` and `unavailable` are `none`, and the legacy `failed` is
-`rejected`; an unknown value is skipped. Nothing on a wire says `unchecked`, `absent` or `unavailable`. A note row stores only the older vocabulary (a stale-verified principal is stored as `verified`, an issued token as `unchecked`); no writer stores `verified_stale`, `issued` or `none` in a note, and a note row holding one would be skipped with a warning.
-
-**Metadata fields (history only).** Rows written by earlier versions may carry these keys; a 4.0 server writes none of them.
-
-| Key | Present when | Description |
-|-----|-------------|-------------|
-| `failureKind` | `rejected` or `unavailable` | Category of failure: `crypto` (signature/key), `claims` (exp/iss/aud/sub), `policy` (algorithm allowlist), `network` (JWKS fetch error), `internal` (unexpected exception) |
-| `verifiedFromCache` | `verified` + stale JWKS cache | `"true"` when the verification used a key set served from stale cache |
-| `cacheAgeSeconds` | `verified` + stale JWKS cache | Age of the cached key set in seconds at verification time |
-
-### Verifier names
-
-A transport principal's verification record names its source: `api-jwks` (proof `verified`) for a verified JWT, fresh or
-stale; `api-bearer` (proof `issued`) for a token-file credential; `local` (proof `none`) for the local principal. The
-server accepts no body `actor`.
-
----
-## Actor Authentication & Verification
-
-### `actor_authentication` is removed
-
-No request body carries an actor claim or proof, so the `actor_authentication:` block in `.taskorchestrator/config.yaml` authenticated and attributed no call. It is removed: a leftover block in the global file fails startup, and `GET /api/v1/info` no longer returns `actorAuthenticationEnabled`. Caller identity is configured with `API_AUTH_MODE` and the `API_JWKS_*` variables. See [fleet-deployment.md](fleet-deployment.md#actor_authentication-removed-in-40) for the upgrade steps.
-
-### No degraded-mode policy
-
-Verification fails closed. The `DEGRADED_MODE_POLICY` environment variable (and the former
-`actor_authentication.degraded_mode_policy` key) was removed in 4.0: a set variable (any value), or a leftover
-`actor_authentication:` block, is an
-`IllegalArgumentException` at startup naming it, before the readiness marker is written, so the server does not start
-believing a security setting is in force. Ownership-sensitive calls (`advance` `claim`, `release`, `heartbeat` and the
-ownership check of `transition`) run as the transport principal and are always enforced. A JWT whose key set is
-unavailable is answered `503 unavailable` at the transport (REST, `/mcp`, SSE `?token=`), never served under a guessed
-identity.
-
-### JWKS network access
-
-The JWKS endpoint of `API_AUTH_MODE=jwks` (`API_JWKS_URL`) is fetched by the server. Every fetch passes an egress guard that resolves the host and refuses it when any resolved address is non-public, so the container must reach the endpoint at a public address:
-
-| Scenario | Works? | Notes |
-|----------|--------|-------|
-| Public HTTPS endpoint | Yes | Standard outbound from the container |
-| `localhost` / loopback | Only with `API_JWKS_ALLOW_INSECURE_URL=true` | The guard refuses loopback otherwise; inside a container `localhost` is the container itself, not the host |
-| `host.docker.internal` | No | Refused by the egress guard (it resolves to a private or host-gateway address) |
-| Docker network service name | No | Refused by the egress guard (private address) |
-| Other private, link-local, CGNAT or unique-local address | No | Refused by the egress guard |
-
-Serve the key set from a public HTTPS host, or run the issuer behind a public name; see [fleet-deployment.md](fleet-deployment.md#jwks-source-and-egress).
+Verification fails closed: a JWT whose key set is unavailable is answered `503 unavailable`, never served under a
+guessed identity. Where the key set may be served from is in [JWKS Source and Egress](fleet-deployment.md#jwks-source-and-egress).

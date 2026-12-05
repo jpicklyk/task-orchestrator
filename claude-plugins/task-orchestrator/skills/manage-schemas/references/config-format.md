@@ -836,7 +836,7 @@ Treat a bare `warn`/`reject` config as a discipline aid, not a security control;
 
 ## Run Budgets (`runs:`)
 
-The top-level `runs:` block (server file or per-root document, resolved per field: the root's value, else the server's, else the default) sets `stall_after` and optional `budgets` ceilings a run may declare up to. The keys, their types and defaults are in [config-reference.md, Runs](../../../../../current/docs/config-reference.md#runs-runs); how the server enforces a run's budget, and the decisions a limit raises, are in [Fleet Deployment](../../../../../current/docs/fleet-deployment.md#run-budgets-and-caps) and the [workflow guide](../../../../../current/docs/workflow-guide.md#12-runs-seats-and-decisions). Who may answer a limit decision is a `decision_classes:` setting: see [Decision classes](../../../../../current/docs/config-reference.md#decision-classes-decision_classes).
+The top-level `runs:` block (server file or per-root document, resolved per field: the root's value, else the server's, else the default) sets `stall_after` and optional `budgets` ceilings a run may declare up to. The keys, their types and defaults are in [config-reference.md, Runs](../../../../../current/docs/config-reference.md#runs-runs); how the server enforces a run's budget, and the decisions a limit raises, are in [Fleet Deployment](../../../../../current/docs/fleet-deployment.md#run-budgets-and-caps) and the [workflow guide](../../../../../current/docs/workflow-guide.md#runs-seats-and-decisions). Who may answer a limit decision is a `decision_classes:` setting: see [Decision classes](../../../../../current/docs/config-reference.md#decision-classes-decision_classes).
 
 | Key | Type | Meaning |
 |---|---|---|
