@@ -373,6 +373,16 @@ export function validateSnapshot(snap) {
       }
     }
   }
+  if (snap.missingNotes !== undefined) {
+    const mn = snap.missingNotes;
+    if (mn === null || typeof mn !== 'object' || Array.isArray(mn)) {
+      errors.push('missingNotes must be an object');
+    } else {
+      for (const [id, keys] of Object.entries(mn)) {
+        if (!Array.isArray(keys) || keys.some((k) => typeof k !== 'string')) errors.push(`missingNotes ${id}: keys must be an array of strings`);
+      }
+    }
+  }
   if (snap.carryIns !== undefined) {
     const ci = snap.carryIns;
     if (ci === null || typeof ci !== 'object' || Array.isArray(ci)) {
@@ -1466,6 +1476,33 @@ export function crossRunDeferrals(snap, loadCore = loadWaveCore) {
   };
 }
 
+/**
+ * missingNoteDeferrals(snap) -> {snap, deferred:[{id, reason:'missing note <keys>'}]}
+ * A queue candidate whose required queue note is owned by the orchestrator and not yet written
+ * (snap.missingNotes) would be refused at queue->work, so it is deferred before any seat runs. The returned snap
+ * leaves out each deferred candidate and its own blocked[] entries, as crossRunDeferrals does.
+ */
+export function missingNoteDeferrals(snap) {
+  const missing = (snap && snap.missingNotes) || {};
+  const removed = new Set();
+  const deferred = [];
+  for (const c of snap.candidates || []) {
+    const keys = missing[c.id];
+    if (c.role !== 'queue' || !Array.isArray(keys) || keys.length === 0) continue;
+    removed.add(c.id);
+    deferred.push({ id: c.id, reason: `missing note ${keys.join(', ')}` });
+  }
+  if (removed.size === 0) return { snap, deferred };
+  return {
+    snap: {
+      ...snap,
+      candidates: snap.candidates.filter((c) => !removed.has(c.id)),
+      blocked: (snap.blocked || []).filter((b) => !removed.has(b.itemId))
+    },
+    deferred
+  };
+}
+
 const worktreeKey = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 
 /**
@@ -1798,6 +1835,9 @@ export function buildPlanDoc(snap, opts = {}) {
   // Cross-run: a candidate another open run holds, or whose files a member of one claims, leaves the pipeline.
   const crossRun = crossRunDeferrals(snap);
   snap = crossRun.snap;
+  // Missing orchestrator note: a queue candidate lacking a required note only the orchestrator writes waits for it.
+  const missingNote = missingNoteDeferrals(snap);
+  snap = missingNote.snap;
   const probe = snap.probe || {};
   const profile = snap.profile || {};
   const candidatesById = new Map((snap.candidates || []).map((c) => [c.id, c]));
@@ -1905,6 +1945,7 @@ export function buildPlanDoc(snap, opts = {}) {
 
   const allDeferred = [
     ...crossRun.deferred,
+    ...missingNote.deferred,
     ...fr.deferred,
     ...resourceResult.deferred,
     ...capResult.dropped,
