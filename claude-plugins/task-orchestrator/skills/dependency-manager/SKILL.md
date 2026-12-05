@@ -1,7 +1,7 @@
 ---
 name: dependency-manager
 description: "Visualizes, creates, deletes and diagnoses dependencies between MCP work items; use when a user says: what blocks this, add a dependency, show dependency graph, why can't this start, link these items, unblock this, remove dependency, or show blockers."
-argument-hint: "[optional: item id, title, or action like 'show blockers for X']"
+user-invocable: false
 ---
 
 # dependency-manager - Dependency Visualization, Creation and Diagnosis
@@ -148,7 +148,7 @@ For an explicit block, act on the `reason`:
 | `reason` | Needed |
 |---|---|
 | `awaiting_decision`, `resumable: false` | the decision must be answered (the board's decision inbox); do not resume |
-| `awaiting_decision`, `resumable: true` | answered or withdrawn: resume per [decisions.md](../status-progression/references/decisions.md) |
+| `awaiting_decision`, `resumable: true` | answered or withdrawn: resume per [decisions.md](../_shared/decisions.md) |
 | `resource` | lease contention: read `context` `resourceLeases`, retry later |
 | `manual` | `resume` via `/status-progression` |
 

@@ -130,9 +130,8 @@ Skills are invoked as slash commands in any Claude Code session:
 | `/task-orchestrator:init` | Set up a project root and config for this directory, or `--user` for a personal root |
 | `/task-orchestrator:configure-server` | Configure server transport, REST API mode, port publishing, config mount, and config-sync |
 | `/task-orchestrator:manage-schemas` | Create, view, edit, delete, validate, and audit note schemas in config |
-| `/task-orchestrator:status-progression` | Navigate role transitions; shows current gate status and the correct trigger |
-| `/task-orchestrator:dependency-manager` | Visualize, create, and diagnose dependencies between work items |
-| `/task-orchestrator:batch-complete` | Complete or cancel multiple items at once — close out features or workstreams |
+
+Claude also runs `status-progression`, `dependency-manager` and `batch-complete` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?" or "close out this feature". They are not slash commands.
 
 ### Hooks
 

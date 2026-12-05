@@ -567,7 +567,7 @@ describe('S17 run-planner dispatch-classes CLI', () => {
 
 describe('S15 documentation pins', () => {
   test('layer-test.md links the overlay section and names both trait forms', () => {
-    const t = norm(readFileSync(join(REFS, 'layer-test.md'), 'utf8'));
+    const t = norm(readFileSync(join(PLUGIN, 'skills', '_shared', 'layer-test.md'), 'utf8'));
     assert.ok(t.includes('config-format.md#dispatch-overlay'));
     assert.ok(t.includes('dispatch.<phase>.seats.<seat>'));
     assert.ok(t.includes('dispatch.<phase>`'));

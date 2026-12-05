@@ -395,7 +395,7 @@ test('72c42285 E5: an escalate block and a run-scoped pending-decisions read exi
 });
 
 const flat = (t) => t.replace(/\s+/g, ' ');
-const TIERS = rd('../../skills/director/references/coordinator-tiers.md');
+const TIERS = rd('../../skills/_shared/coordinator-tiers.md');
 
 // The launch-gate split (decision D4): exactly `approve launch` is approved by the director, `allow rules missing`
 // and any other `needs:` text go to the user. Each check reads one clause of the flattened text; a mutated copy

@@ -42,7 +42,7 @@ function raiseBlocks() {
 
 test('E1: the plugin shows at least the two known raise examples', () => {
   const files = raiseBlocks().map((b) => b.file.replace(/\\/g, '/'));
-  for (const f of ['agents/implementer.md', 'skills/status-progression/references/decisions.md']) {
+  for (const f of ['agents/implementer.md', 'skills/_shared/decisions.md']) {
     assert.ok(files.includes(f), `a raise to-call block in ${f}`);
   }
 });

@@ -1,7 +1,7 @@
 ---
 name: batch-complete
 description: "Completes or cancels many items at once, closing out a feature subtree or cleaning up old work; use when a user says: close out this feature, complete everything under X, cancel this workstream, clean up old items, bulk complete, finish this feature, or archive completed work."
-argument-hint: "[optional: root item id or title to complete]"
+user-invocable: false
 ---
 
 # batch-complete - Bulk Complete or Cancel Items

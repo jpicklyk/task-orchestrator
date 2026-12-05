@@ -104,7 +104,7 @@ A stale plugin cache answers the `Agent` call with an unknown agent type, at tie
 
 **Launch gate.** What the orchestrator holds on and when it launches is rule
 `protocol.orchestrator` (the root's served copy from `config` `rules`, else
-[bundled-rules/protocol.orchestrator.md](../../../bundled-rules/protocol.orchestrator.md)). When the `planned` report's `needs:` line is exactly `approve launch`, the director `SendMessage`s the
+[bundled-rules/protocol.orchestrator.md](../../bundled-rules/protocol.orchestrator.md)). When the `planned` report's `needs:` line is exactly `approve launch`, the director `SendMessage`s the
 orchestrator `approved` itself. When it names `allow rules missing`, or any other text that is not `nothing`, the director gets the user's answer (the same three answers as
 tier 2 step 2: the user adds the rules, accept the permission prompts, or stop), then `SendMessage`s the
 orchestrator `approved` or `stop`.

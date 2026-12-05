@@ -11,10 +11,10 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN = join(HERE, '..', '..')
 const read = (...p) => readFileSync(join(PLUGIN, ...p), 'utf8')
 
-const TIERS_DOC = ['skills', 'director', 'references', 'coordinator-tiers.md']
+const TIERS_DOC = ['skills', '_shared', 'coordinator-tiers.md']
 
 test('S5: coordinator-tiers.md exists and has one table row per tier 1-4', () => {
-  assert.ok(existsSync(join(PLUGIN, ...TIERS_DOC)), 'skills/director/references/coordinator-tiers.md')
+  assert.ok(existsSync(join(PLUGIN, ...TIERS_DOC)), 'skills/_shared/coordinator-tiers.md')
   const t = read(...TIERS_DOC)
   for (const n of [1, 2, 3, 4]) assert.match(t, new RegExp(`^\\| ${n} \\|`, 'm'), `table row for tier ${n}`)
 })

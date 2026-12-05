@@ -279,7 +279,7 @@ Poll pair.
 At tier 4, state the profile's `warning` once; it is a placement note, not an altitude loss, because the director never
 runs the wave itself.
 
-How to launch an orchestrator at each tier is in [references/coordinator-tiers.md](references/coordinator-tiers.md).
+How to launch an orchestrator at each tier is in [coordinator-tiers.md](../_shared/coordinator-tiers.md).
 Tier 1 `start_session` brief: `Run /task-orchestrator:run-wave <scope> --altitude-safe. Report to
 <address> with SendMessage, never
 "main". Follow rule protocol.orchestrator from the start: the root's served copy (config op rules), else the plugin's bundled-rules/protocol.orchestrator.md. Stop on a director close and report closed.` `<address>`: this session's name, the first `ListAgents`

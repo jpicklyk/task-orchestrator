@@ -109,7 +109,7 @@ The plan id (`r-…`) names the scratch directory and the run's label; the serve
 
 Tiers 1, 2 and 2b need a director entered through the `/task-orchestrator:director` skill in a normal session. The hardened `claude --agent director` entry (`agents/director.md`) has neither `Workflow` nor `start_session`, so it probes tier 3 or 4.
 
-An altitude-safe `implement-wave` result carries counts, statuses, commit SHAs, file lists and note keys, with reasons cut to 120 characters. Details: `skills/director/references/coordinator-tiers.md`.
+An altitude-safe `implement-wave` result carries counts, statuses, commit SHAs, file lists and note keys, with reasons cut to 120 characters. Details: `skills/_shared/coordinator-tiers.md`.
 
 ### ralph on runs
 
@@ -134,9 +134,6 @@ Skills are invoked as slash commands in any Claude Code session:
 | `/task-orchestrator:quick-start` | Interactive onboarding — teaches by doing, adapts to empty or populated workspaces |
 | `/task-orchestrator:init` | Set up a project root, config and the two MCP entries for this directory, or `--user` for a personal root that serves every unconfigured directory |
 | `/task-orchestrator:manage-schemas` | Create, view, edit, delete, validate, and audit note schemas in config.yaml |
-| `/task-orchestrator:status-progression` | Navigate role transitions; shows current gate status and the correct trigger |
-| `/task-orchestrator:dependency-manager` | Visualize, create, and diagnose dependency graphs between work items |
-| `/task-orchestrator:batch-complete` | Complete or cancel multiple items at once — close out features or workstreams |
 | `/task-orchestrator:run-wave` | Plan and run a multi-item wave on a server run (Method A via the `implement-wave` Workflow, or Method B direct-Agent fallback) |
 | `/task-orchestrator:ralph` | Emit the `ralph-loop.mjs` invocation for a headless queue drain — one run per loop, one `claude -p --worktree` per iteration |
 | `/task-orchestrator:session-retrospective` | Analyze an implementation run (`--run <runId>`), record cross-session trends, and graduate recurring patterns into improvement proposals |
@@ -148,6 +145,8 @@ Skills are invoked as slash commands in any Claude Code session:
 | `/task-orchestrator:run-audit` | Front door for the `deep-codebase-audit` workflow: builds its args (scope, preset, `dispatchClasses`, backlog), measures first (`audit-metrics.mjs --digest-out`), shows the projected agent count and dispatch classes for confirmation, passes the digest as `measured`, launches it, saves the result JSON beside the report after `audit-confirm.mjs` has checked its measured claims against the metrics file, renders the HTML report (with a Since last audit comparison when an earlier confirmed result of the same scope sits there, `--previous`) and offers the findings as items through `create-item` (main session only) |
 | `/task-orchestrator:auditing-documentation` | One broad pass over existing document files (READMEs, guides, user docs, agent instruction files): judges each against its audience, finds what restates the code, drifts from it or is missing, and ranks candidates Act now, Plan it or Watch; records are exempt from drift findings. Edits no file and files no items |
 | `/task-orchestrator:configure-server` | Configure how the server runs and is reached — transport, REST API, port publishing, config mounts, config-sync |
+
+Claude also runs `status-progression`, `dependency-manager` and `batch-complete` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?" or "close out this feature". They are not slash commands.
 
 ---
 
