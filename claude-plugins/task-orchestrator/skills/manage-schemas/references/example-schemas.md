@@ -1,10 +1,10 @@
 # Example Schemas
 
-Examples adapted from a real project config - use them as a reference when designing new schemas. The schemas below show notes only; a type whose items run agents in a run also declares its seats, each with its whole binding and dispatch, since the plugin binds nothing by seat name ([0024](../../../../../design/decisions/0024-seats-are-explicit.md)). "Seats: the recommended lists" shows them, and "Bring your own skill" how a project binds its own. Keep a note's `skill:` only for a skill your workspace has.
+Examples adapted from a real project config - use them as a reference when designing new schemas. The schemas below show notes only; a type whose items run agents in a run also declares its seats, each with its whole binding and dispatch, since the plugin binds nothing by seat name. "Seats: the recommended lists" shows them, and "Bring your own skill" how a project binds its own. Keep a note's `skill:` only for a skill your workspace has.
 
 ## `feature-implementation` (queue + work + review)
 
-A feature: planned once, by the orchestrator with the user, before any of its stories starts, and reviewed once as a whole before its pull request by the reviewer seat its type declares ([0025](../../../../../design/decisions/0025-feature-review-and-self-reviewed-stories.md)). When its last story completes, the server moves it into `review`, never straight to terminal. `session-tracking` and `delegation-metadata` are not listed as base notes below — they arrive via `default_traits: [delegated, session-tracked]` (see Traits Example below); trait notes append after the base notes shown here.
+A feature: planned once, by the orchestrator with the user, before any of its stories starts, and reviewed once as a whole before its pull request by the reviewer seat its type declares. When its last story completes, the server moves it into `review`, never straight to terminal. `session-tracking` and `delegation-metadata` are not listed as base notes below — they arrive via `default_traits: [delegated, session-tracked]` (see Traits Example below); trait notes append after the base notes shown here.
 
 ```yaml
 work_item_schemas:

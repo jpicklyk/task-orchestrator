@@ -41,7 +41,7 @@ is fixture-tested, not reasoned about fresh each run.
 
 ## The server run
 
-A run-wave run is a server run (`current/docs/api-reference.md` → "Category: Runs"). Two ids name it:
+A run-wave run is a server run. Two ids name it:
 
 - the **plan id** `runId` (`r-…`), from the plan: the scratchpad directory, the plan document's
   `args.runId`, the provenance `run=` field and the run's `label`;

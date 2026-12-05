@@ -242,7 +242,7 @@ Needs a `project.rootId` (rollback is a server operation on the root's stored ve
 ## Troubleshooting
 
 **`expectedNotes` unchanged after a push**
-- Cause: the item is pinned. An item resolves the schema versions it was created under, so a later push never changes it ([config-reference.md](../../../../current/docs/config-reference.md#schema-pins), "Schema pins"). `items_read` `get` shows `schemaVersion` and `stale: true` when the pin is behind.
+- Cause: the item is pinned. An item resolves the schema versions it was created under, so a later push never changes it. `items_read` `get` shows `schemaVersion` and `stale: true` when the pin is behind.
 - Solution: `items_write` `repin` for that item (Step 4, item 4), or create the item again.
 
 **Schema not applied — item has no schema**

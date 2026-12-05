@@ -1,13 +1,7 @@
 # Runtime Config Catalog
 
 This is the **rendering catalog** for `/configure-server` (and the fragment source a project deploy
-command cites): the exact tuples and caveats to render. It is not a
-tutorial and not a security explainer — for env *semantics* (what each flag does, auth model details,
-capability model) this doc defers to:
-
-- [`current/docs/fleet-deployment.md`](../../../../../current/docs/fleet-deployment.md) — authoritative for fleet/security posture
-
-If this catalog and those docs ever disagree, those docs win — fix this file to match.
+command cites): the exact tuples and caveats to render.
 
 > **Anti-drift note:** this file is cited by `configure-server/SKILL.md`,
 > a project deploy command, and a comment in `docker-compose.yml`'s `http-rest`
@@ -35,10 +29,6 @@ TASK_ORCHESTRATOR_API_URL=http://localhost:3001
 
 ---
 
-## Other env choices
-
-Every other env name, its meaning and its default is in [`fleet-deployment.md`](../../../../../current/docs/fleet-deployment.md#environment-variable-reference).
-
 ## REST-mode env tuples (full, copy-paste)
 
 **Off** (MCP only, no REST):
@@ -48,8 +38,7 @@ Every other env name, its meaning and its default is in [`fleet-deployment.md`](
 With the API off, `/mcp` has no credential check, so `MCP_ALLOW_UNAUTHENTICATED=true` is required to start
 an HTTP server at all (startup fails as `MCP_AUTH` without it); every caller is then the `local`
 principal. Stdio needs no opt-in. Render the loopback SECURITY caveat below and publish only
-`-p 127.0.0.1:3001:3001`. Source: [`fleet-deployment.md`](../../../../../current/docs/fleet-deployment.md),
-"`/mcp` Authentication - Read First".
+`-p 127.0.0.1:3001:3001`.
 
 **Unauthenticated (recommended for single-developer local use):**
 ```
@@ -58,7 +47,7 @@ principal. Stdio needs no opt-in. Render the loopback SECURITY caveat below and 
 Both keys are required together — `API_AUTH_MODE=none` alone
 still fails startup; `API_ALLOW_UNAUTHENTICATED=true` alone (with `bearer`/`jwks`) is silently ignored.
 
-**Bearer (token file)** (file format: [`fleet-deployment.md`, Bearer token secret file](../../../../../current/docs/fleet-deployment.md#bearer-token-secret-file)):
+**Bearer (token file)** (file format: "Token file" below):
 ```
 -e API_ENABLED=true -e API_AUTH_MODE=bearer -e API_TOKENS_PATH=/run/secrets/api-tokens.yaml \
 -v <host-path-to-api-tokens.yaml>:/run/secrets/api-tokens.yaml:ro
@@ -66,6 +55,35 @@ still fails startup; `API_ALLOW_UNAUTHENTICATED=true` alone (with `bearer`/`jwks
 In bearer (and jwks) mode the same
 credential guards `/mcp`, `/mcp/knowledge` and `/mcp/director`, so the client sends it as an
 `Authorization` header (see ".mcp.json shapes").
+
+### Token file
+
+```yaml
+version: 1
+tokens:
+  - id: <name>
+    token_sha256: "<64 lowercase hex chars>"
+    kind: agent                  # human | agent | service (default service)
+    profile: director            # optional: confines the token to the director paths
+    capabilities: [read]
+    scope:
+      root_ids: ["<depth-0 root uuid>"]   # optional; omit for unrestricted, never []
+    expires_at: "2027-01-01T00:00:00Z"   # optional
+```
+
+Capabilities: `read`, `write-notes`, `write-items`, `advance`, `manage-dependencies`, `write-config`, `write-docs`,
+`runs`, `decide`, `admin`. Only `kind: human` answers a `human-only` decision class. Rotating tokens needs a restart.
+
+`token_sha256` is the SHA-256 of the token's exact bytes with no trailing newline (`echo` and `<<<` add one, and
+every call then fails `401`):
+
+```bash
+printf '%s' "$TOKEN" | openssl dgst -sha256 | awk '{print $NF}'
+```
+```powershell
+([System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash(
+  [System.Text.Encoding]::UTF8.GetBytes($token))) -replace '-','').ToLower()
+```
 
 ---
 
@@ -86,9 +104,6 @@ credential guards `/mcp`, `/mcp/knowledge` and `/mcp/director`, so the client se
   who "hardened" the wrong knob — don't repeat it.
 - Never publish with `-p 3001:3001` (all interfaces) when REST is unauthenticated.
 
-This mirrors the `/mcp` guidance in `current/docs/fleet-deployment.md` ("`/mcp` Authentication - Read First"):
-host exposure is controlled by the `-p` mapping, not `MCP_HTTP_HOST`, for Docker deployments.
-
 ---
 
 ## Host allowlist (MCP_ALLOWED_HOSTS)
@@ -101,10 +116,9 @@ match, on any port, with no config needed.
 
 **Format:** CSV, extending (never replacing) the always-on loopback defaults. A bare `host` entry
 matches any port; `host:port` matches only that port; bracket IPv6 entries. Matching ignores case and
-one trailing dot, otherwise it is exact — no subdomains, no CIDR ranges. See
-[`fleet-deployment.md`](../../../../../current/docs/fleet-deployment.md) for the full parsing rules
-(entries with a scheme/path/`@`/non-digit port are dropped with a startup WARN and never widen the
-allowlist; `*` disables the guard with a WARN — never render `*`).
+one trailing dot, otherwise it is exact — no subdomains, no CIDR ranges. An entry with a scheme, path, `@` or
+non-digit port is dropped with a startup WARN and never widens the allowlist; `*` disables the guard with a WARN —
+never render `*`.
 
 **Examples:**
 
@@ -244,6 +258,40 @@ The first 4.0 boot of a 3.x volume (schema version 17 or lower) first copies the
 `<db name>.pre-4.0.<UTC stamp>.bak` beside it and verifies the copy (`UPGRADE_BACKUP`, default true), then
 migrates. Start exactly ONE container for that first boot: the copy runs under the migration lock, so a second
 concurrent boot does not race it, but it waits up to the lock timeout and can fail the schema update on a large
-database. Details, the step-by-step order and the failure modes are in
-[`fleet-deployment.md`](../../../../../current/docs/fleet-deployment.md#upgrading-from-3x), "Upgrading from 3.x", and
-the "Step 0 - Upgrading from 3.x" flow of `configure-server/SKILL.md`.
+database. The order is the "Step 0 - Upgrading from 3.x" flow of `configure-server/SKILL.md`; the commands follow.
+`<volume>` is the Docker volume, `<name>` a backup name.
+
+Back up off-volume (on PowerShell write `${PWD}` for `"$(pwd)"`):
+
+```bash
+docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine tar czf /backup/<name>.tgz -C /app/data .
+```
+
+Check after the first boot: the log names the `.bak` (`Pre-upgrade backup written: ...`); a global config with 3.x
+plugin sections boots with `configWarnings` in `GET /api/v1/info` (move them under `extensions.claude-code`). If the
+copy cannot be written (usually free space: database plus its `-wal`), startup fails as `UPGRADE_BACKUP` before
+anything changes. Delete the `.bak` once the 4.0 volume is accepted: it holds the pre-upgrade data in full.
+
+Roll back (discards everything 4.0 wrote), then start the exact 3.x tag that ran before, never `latest`:
+
+```bash
+docker stop <container> && docker rm <container>
+# from the server's copy:
+docker run --rm -v <volume>:/app/data alpine sh -c "cd /app/data && rm -f current-tasks.db-wal current-tasks.db-shm && cp <db>.pre-4.0.<stamp>.bak current-tasks.db && chown 1001:1001 current-tasks.db"
+# or from the archive:
+docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine sh -c "find /app/data -mindepth 1 -delete && tar xzf /backup/<name>.tgz -C /app/data"
+```
+
+---
+
+## Health wait
+
+Wait until the container is healthy instead of reading the last seconds of the log; a first boot over an old
+database is slow (raise `--start-period` for a large one):
+
+```bash
+until [ "$(docker inspect --format '{{.State.Health.Status}}' <container>)" = healthy ]; do
+  [ "$(docker inspect --format '{{.State.Running}}' <container>)" = true ] || { docker logs <container>; break; }
+  sleep 5
+done
+```

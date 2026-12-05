@@ -10,7 +10,7 @@ Decides **how the MCP Task Orchestrator container is launched and reached**: tra
 port publishing, config mount, and config-sync. This is a runtime/deployment concern, distinct from
 `quick-start` (first-time onboarding narrative) and `manage-schemas` (workflow gates/traits/
 `resources:` content inside `.taskorchestrator/config.yaml`). Who a caller is comes from `API_AUTH_MODE`
-and its credentials; this skill renders `none` and `bearer`, and links `jwks` ([fleet deployment](../../../../current/docs/fleet-deployment.md)) without rendering it; no config key sets it. If the user wants
+and its credentials; this skill renders `none` and `bearer`, not `jwks`; no config key sets it. If the user wants
 schema or gate changes — including resource-lease declarations — redirect to `/manage-schemas` instead
 of proceeding here.
 
@@ -36,11 +36,11 @@ In order:
 1. **Stop every 3.x process** that uses the volume, stdio sessions included.
 2. **Back up the whole volume off-volume.** The automatic `.pre-4.0.*.bak` copy sits on the same volume, so it is not a backup.
 3. **Clear the settings that fail startup:** remove a leftover `actor_authentication:` or `auditing:` key and any repeated key from the mounted global config, delete `scope: null`, `scope: {}`, `root_ids: null`, `root_ids: []`, `tags_include: null` and `tags_include: []` from the API token file, and unset `DEGRADED_MODE_POLICY`. The legacy `schema_resolution`, `orchestration`, `retrospective` and `actor_attribution` keys only warn; `USE_FLYWAY` is ignored.
-4. **Start ONE detached 4.0 container and wait until it is healthy** (the `docker inspect` health loop of the fleet guide; raise `--start-period` for a large database). The once-only data steps, including the irreversible `type-backfill`, run at this first boot.
+4. **Start ONE detached 4.0 container and wait until it is healthy** (`references/runtime-config.md` → "Health wait"). The once-only data steps, including the irreversible `type-backfill`, run at this first boot.
 5. **When REST is on, read `/api/v1/info`** and check `configWarnings`.
 6. **Then register the clients** (Steps 1-6).
 
-Commands and rollback are in [fleet deployment, Upgrading from 3.x](../../../../current/docs/fleet-deployment.md#upgrading-from-3x); do not copy them here.
+Commands and rollback: `references/runtime-config.md` → "Upgrading a 3.x volume".
 
 ---
 
@@ -111,8 +111,7 @@ AskUserQuestion(questions: [{
   `~/.taskorchestrator-secrets/api-tokens.yaml`.
 - **Unauthenticated and Off both:** every caller is the local agent principal (proof none), so a human-only decision class can never be answered; director-or-human classes (attempt cap, deviation; the run budget is legacy-only) can, through the director entry. A user who wants human sign-off needs Bearer with a `kind: human` token (see "Director credential").
 - **Off** → REST fragment is `-e API_ENABLED=false -e MCP_ALLOW_UNAUTHENTICATED=true`; config-sync will
-  no-op (tell the user). Without the opt-in, an HTTP server with the API off refuses to start (`MCP_AUTH`,
-  [fleet deployment](../../../../current/docs/fleet-deployment.md)); with it, `/mcp` serves every caller as
+  no-op (tell the user). Without the opt-in, an HTTP server with the API off refuses to start (`MCP_AUTH`); with it, `/mcp` serves every caller as
   the `local` principal, so render the loopback SECURITY caveat here too and keep `-p 127.0.0.1:3001:3001`.
   The recommended default keeps the API on and needs no opt-in.
 
@@ -212,8 +211,7 @@ No REST, no port, no config-sync — say so. When asked, or when this skill runs
    "headers": {"Authorization": "Bearer ${TASK_ORCHESTRATOR_API_TOKEN}"}
    ```
 
-   The same bearer authenticates `/mcp`, `/mcp/knowledge` and `/mcp/director`
-   ([fleet deployment](../../../../current/docs/fleet-deployment.md)).
+   The same bearer authenticates `/mcp`, `/mcp/knowledge` and `/mcp/director`.
 
 3. **Client-side config-sync env** — export in the user's own shell/profile, not the container:
 
@@ -237,8 +235,7 @@ No REST, no port, no config-sync — say so. When asked, or when this skill runs
    "headers": {"Authorization": "Bearer ${TASK_ORCHESTRATOR_DIRECTOR_TOKEN}"}
    ```
 
-   It serves only reads, run control and decisions
-   ([API reference, tool profiles](../../../../current/docs/api-reference.md#tool-profiles)). The token
+   It serves only reads, run control and decisions. The token
    behind the placeholder is described in "Director credential" below.
 
 If REST mode is **unauthenticated**, always print the SECURITY caveat (verbatim from
@@ -259,10 +256,8 @@ play.
 For any HTTP render, walk through:
 
 1. **Run** the docker command from Step 5.
-2. **Wait until the container is healthy** with the `docker inspect` health loop of
-   [fleet deployment, Upgrading from 3.x](../../../../current/docs/fleet-deployment.md#upgrading-from-3x)
-   (not a fixed look at the last seconds of the log; a first boot over an old database can take a while),
-   then look at the state and the log:
+2. **Wait until the container is healthy** (`references/runtime-config.md` → "Health wait"), then look at the
+   state and the log:
    ```bash
    docker ps --filter name=mcp-task-orchestrator-http --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
    docker logs mcp-task-orchestrator-http
@@ -303,9 +298,9 @@ also uses the guard.
 
 ### Director credential
 
-In bearer mode the director entry gets its own token-file entry, so its calls carry their own identity and audit trail. Two token properties matter for decisions on a run: `kind: human`, with a real proof and no seat token, is what answers a `human-only` decision class (a non-human credential cannot), and `profile: director` confines a token to the director path (`POST /api/v1/ops/director/{tool}`, `/mcp/director`). Both are set in the token file ([fleet deployment](../../../../current/docs/fleet-deployment.md)). A token-file token has proof `issued`, so bearer with `kind: human` is enough; jwks is not required.
+In bearer mode the director entry gets its own token-file entry, so its calls carry their own identity and audit trail. Two token properties matter for decisions on a run: `kind: human`, with a real proof and no seat token, is what answers a `human-only` decision class (a non-human credential cannot), and `profile: director` confines a token to the director path (`POST /api/v1/ops/director/{tool}`, `/mcp/director`). Both are set in the token file. A token-file token has proof `issued`, so bearer with `kind: human` is enough; jwks is not required.
 
-Render a two-entry token file (placeholders only; the user generates the digests; never write a token or a real digest; format and digest command: [fleet deployment, Bearer token secret file](../../../../current/docs/fleet-deployment.md#bearer-token-secret-file)):
+Render a two-entry token file (placeholders only; the user generates the digests; never write a token or a real digest; format and digest command: `references/runtime-config.md` → "Token file"):
 
 ```yaml
 version: 1
