@@ -1488,8 +1488,7 @@ note_schemas:
 
     private fun GlobalConfigFile.getSchemaForTags(tags: List<String>) = tags.firstNotNullOfOrNull { getAllSchemas()[it]?.notes }
 
-    private fun GlobalConfigFile.hasReviewPhase(tags: List<String>) =
-        getSchemaForTags(tags)?.any { it.role == Role.REVIEW } ?: false
+    private fun GlobalConfigFile.hasReviewPhase(tags: List<String>) = getSchemaForTags(tags)?.any { it.role == Role.REVIEW } ?: false
 
     private fun GlobalConfigFile.getSchemaForType(type: String?) = type?.let { getAllSchemas()[it] }
 
