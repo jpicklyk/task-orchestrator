@@ -25,6 +25,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.slf4j.MDCContext
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -111,9 +112,11 @@ class McpOperationAdapter(
                 put("reqId", reqId)
                 callAccess.principal?.let { put("actorId", MdcValues.bounded(it.claim.id, max = ACTOR_ID_MDC_MAX_LENGTH)) }
             }
-        // A cancellation propagates out of withContext and writes no record and no log line.
+        // A cancellation propagates out of withContext and writes no record and no log line. Dispatchers.IO: the SDK runs
+        // handlers on Dispatchers.Default (one thread per core), and a tool's SQLite work blocks its thread, so calls
+        // above the core count would queue behind the pool; IO grows its threads for blocking work.
         return withContext(
-            MDCContext((MDC.getCopyOfContextMap() ?: emptyMap()) + correlationFields) + telemetry
+            MDCContext((MDC.getCopyOfContextMap() ?: emptyMap()) + correlationFields) + telemetry + Dispatchers.IO
         ) {
             val dispatched =
                 try {
