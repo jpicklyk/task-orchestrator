@@ -197,7 +197,7 @@ class ToolExecutionContext(
         )
     }
 
-    /** The plan-document write owner (stash, and the adoption `items_write` `create_tree` runs in its unit). */
+    /** The plan-document adoption adapter that `items_write` `create_tree` runs in its own unit. Lazy for the same reason as [advanceServiceFactoryLazy]. */
     val planDocumentService: PlanDocumentService by lazy { PlanDocumentService(repositoryProvider, unitOfWork) }
 
     /** The document write owner, shared by `docs_write`. Lazy for the same reason as [advanceServiceFactoryLazy]. */

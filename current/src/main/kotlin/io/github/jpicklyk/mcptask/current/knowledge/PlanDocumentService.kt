@@ -17,7 +17,7 @@ import java.util.UUID
  */
 class PlanDocumentService(
     private val repositoryProvider: KnowledgeStoreProvider,
-    /** The transaction boundary: the root check and the stash run in ONE write unit. */
+    /** The transaction boundary: the adoption joins the caller's write unit. */
     private val unitOfWork: UnitOfWork<KnowledgeStoreProvider>,
 ) {
     private val documents = DocumentService(repositoryProvider, unitOfWork)
