@@ -25,7 +25,7 @@ Gate loop, before every `advance`: read the gate (`items_read` `context`), fill 
 ## Step 0 - Mode Check
 
 - `--dry-run` sets **DRY_RUN**: do steps 1-4 and 9, skip 5-8, and announce `**Dry run** - no items created, no memory updated.`
-- `--run <runId>` scopes the analysis to a run and repeats (`--run A --run B`): the union of the runs' members, one retrospective. It wins over a root UUID.
+- `--run <runId>` scopes the analysis to a run and repeats: the union of the runs' members, one retrospective. It wins over a root UUID.
 - `--session-dir <dir>` is a Claude Code session folder (main transcript `<dir>.jsonl`); without it the session sweep is unmeasured.
 
 ## Step 1 - Gather Scope and Numbers
@@ -34,22 +34,22 @@ Gate loop, before every `advance`: read the gate (`items_read` `context`), fill 
 
 **Run marks.** `Run marks: <run8> <keys>` goes in `session-metrics`; `retro-retry` or `retro-failed` is a friction finding, `retro-skipped` reads "triaged low-signal". A run is **stale** only when the dispatch directive says its scope never completed or, for a manual run, when its `scopeId` item is not terminal, `runs_read` `list` (`rootId`) shows no open or paused run with that `scopeId` and its newest run closed over 7 days ago; a scope merely not terminal yet is not stale. A stale run's title is `[stale] Retrospective - ...`, its header `Stale: scope <8hex> never completed - not a delivery review`; 3d reads its unfinished items as abandoned.
 
-**Notes.** Per item (20 at most) `get` `session-tracking` only (delegation figures: `delegations[]`). Defect inputs:
-
-- **Observations:** `list` `type: agent-observation`, `createdAfter` the earliest run `openedAt` (no `--run`: earliest in-scope `createdAt`, else now minus 24h), `fields: ["summary"]`, `limit: 200`; keep only rows whose title or summary names an in-scope id (8 hex compared; run labels of 8 or more characters count); skip `retro-reported`; `get` `observation-detail` (20 at most).
-- **Review record:** only items with a fix cycle (`after A<n>`) or Deviations or Friction not `none` (at most 10): `get` `orchestrator-confirmation`; for its `follow-up` and `accepted:` lines read the findings register once (`review-checklist`, else the first review note).
-
-**Numbers.** Run the metrics command once (helper resolved as in the run-wave SKILL.md, Step 0) and read every figure from its JSON:
+**Numbers.** Run once, before the notes (helper: run-wave SKILL.md, Step 0); every figure comes from this JSON:
 
 ```
 node "<helper>" retro-metrics --root <rootId> --run <runId> [--run <runId>]... [--session-dir "<dir>"]
 ```
 
-A `measured: false` document or section is a gap: say so and carry on. No items in scope, or no `session-tracking` note: exit with `No implementation run data found. Nothing to retrospect.`
+**Notes.** Per item (20 at most) `get` only its closure-record note (`notePurposes` key; unmarked: `session-tracking`). Defect inputs:
+
+- **Observations:** `list` `type: agent-observation`, `createdAfter` the earliest run `openedAt` (no `--run`: earliest in-scope `createdAt`, else now minus 24h), `fields: ["summary"]`, `limit: 200`; keep only rows whose title or summary names an in-scope id (8 hex compared; run labels of 8 or more characters count); skip `retro-reported`; `get` `observation-detail` (20 at most).
+- **Review record:** only items with a fix cycle (`after A<n>`) or Deviations or Friction not `none` (at most 10): `get` the finding-dispositions note (unmarked: `orchestrator-confirmation`); for its `follow-up` and `accepted:` lines read the findings-register note once (unmarked: `review-checklist`, else the first review note).
+
+A `measured: false` document or section is a gap: say so. No items in scope, or no closure-record note: exit with `No implementation run data found. Nothing to retrospect.`
 
 ## Step 2 - Aggregate
 
-Outcome distribution and the first-review fail rate (a `Review: pending - verdict in <key>` or `Review: <verdict> after A<n> ...` note counts by the named note's final verdict), friction, observations, and from the JSON `fixCycle`, `reviewFails`, `noteVolume` against `baselines` and `defects` by `fingerprint`.
+Outcome distribution and the first-review fail rate (a `Review: pending - verdict in <key>` or `Review: <verdict> after A<n> ...` note counts by the named note's final verdict), friction (each `purposeFallbacks` line once), observations, and from the JSON `fixCycle`, `reviewFails`, `noteVolume` against `baselines` and `defects` by `fingerprint`.
 
 ## Step 3 - Evaluate
 
@@ -89,7 +89,7 @@ Scope is its trend's: a `project-*` tag is project scope (`project-specific`); a
 ```
 
 ### 7c. GitHub issues (product-scope proposals only)
-Files only a proposal whose `Scope:` is `product`. Best-effort: a failure is a one-line reason, the retrospective continues. Gate, guard, dedup, template, record-back: [`../_shared/github-feedback.md`](../_shared/github-feedback.md).
+Best-effort: a failure is a one-line reason, the retrospective continues. Gate, guard, dedup, template, record-back: [`../_shared/github-feedback.md`](../_shared/github-feedback.md).
 
 ## Step 8 - Meta-Evaluation
 
