@@ -392,3 +392,23 @@ test('A3: the checklist carries its own 5e bug-report line and Step 5e and 8b ma
   assert.match(GH, /answers `gate: disabled` in its JSON/)
   assert.match(ROUTING, /always run; the command decides/)
 })
+
+// -- Note purposes (item 1afb07ed, T11) -------------------------------------------------------------
+
+test('T11: the retrospective text and the dispatch directive name note purposes, not one project key set', async () => {
+  const s1 = section(SKILL, /^## Step 1\b[^\n]*$/m)
+  for (const needle of ['closure-record', 'finding-dispositions', 'findings-register', 'notePurposes']) {
+    assert.ok(s1.includes(needle), 'Step 1 names ' + needle)
+  }
+  const exit = SKILL.split('\n').find((l) => l.includes('No implementation run data found'))
+  assert.ok(exit, 'the exit line exists')
+  assert.equal(exit.includes('session-tracking'), false, exit)
+  assert.ok(section(SKILL, /^## Step 2\b[^\n]*$/m).includes('purposeFallbacks'), 'Step 2 records the fallback lines')
+  const metrics = lf(readFileSync(join(SKILL_DIR, 'references', 'metrics.md'), 'utf8'))
+  for (const needle of ['notePurposes', 'purposeFallbacks']) assert.ok(metrics.includes(needle), 'metrics.md names ' + needle)
+  assert.equal(EVALUATION.includes('amendments note'), false)
+  const { buildDispatch } = await import(pathToFileURL(join(PLUGIN, 'hooks', 'retro-lib.mjs')).href)
+  const directive = buildDispatch(['r-aaa'], 'root-1')
+  for (const needle of ['closure-record', 'dispatch-provenance']) assert.ok(directive.includes(needle), needle)
+  for (const needle of ['session-tracking', 'delegation-metadata']) assert.equal(directive.includes(needle), false, needle)
+})
