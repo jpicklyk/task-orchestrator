@@ -8,7 +8,7 @@ These documents record design intent and the evidence behind it, and [decisions/
 
 | Document | What it holds | Published view |
 |---|---|---|
-| [user-journey-map.html](user-journey-map.html) | The user journeys: the moments (the IDEA loop: Intend, Decide, Evaluate, Adapt; plus Look, Learn and Setup), the dials, seven software-development journeys and the knowledge-base journey, with gaps by moment | [Strategic Journey Map](https://claude.ai/artifact/XZH4m8WqMH2TyvB3oMMW5V) |
+| [user-journey-map.html](user-journey-map.html) | The user journeys: the moments (the IDEAS loop: Intend, Decide, Evaluate, Adapt, with Ship added by [0026](decisions/0026-ship-is-a-composable-stage.md); plus Look, Learn and Setup), the dials, seven software-development journeys and the knowledge-base journey, with gaps by moment | [Strategic Journey Map](https://claude.ai/artifact/XZH4m8WqMH2TyvB3oMMW5V) |
 | [entry-skills.html](entry-skills.html) | The user-facing entry skills, the interfaces each needs, decided calls, diagrams and the shared gaps | [Entry Skills Design](https://claude.ai/artifact/FCjDsifoWdKQNcYWy1f8xS) |
 | [journey-config-fit.html](journey-config-fit.html) | What a project's config can express for each journey, the real gaps, setup's template library and the knowledge-base guard rails | [Journey Config Fit](https://claude.ai/artifact/1wPBpYW8hCtXKd1hdYwbRD) |
 | [glossary-alignment.md](glossary-alignment.md) | Places where code, skills, hooks or docs disagree with the glossary, as candidate items | - |
