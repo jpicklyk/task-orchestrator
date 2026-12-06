@@ -111,7 +111,8 @@ The plugin gives each seat two classes of rule key, from one table
 `protocol.in-phase-seat` or `protocol.read-only-agent`, chosen from its `enters` and `writes`), plus `protocol.commit`
 for a seat that writes; and the seat's declared `rules`. There are no defaults by seat name. A declared list never
 removes the protocol rule. A project may serve its own copy of a protocol rule under the same key, but that copy stops
-receiving plugin updates.
+receiving plugin updates. The owner of a note whose `purpose` has a parsed format is also given `grammar.<purpose>`,
+after the protocol keys; grammar text is not replaceable, and config sync overwrites a customised copy.
 
 ### Seat skills
 

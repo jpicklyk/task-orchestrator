@@ -17,5 +17,11 @@
   },
   "inserted": {
     "declarations-extractor": { "rules": ["declarations-extractor", "seat-conduct"] }
+  },
+  "grammar": {
+    "closure-record": "grammar.closure-record",
+    "findings-register": "grammar.findings-register",
+    "finding-dispositions": "grammar.finding-dispositions",
+    "test-plan": "grammar.test-plan"
   }
 }
