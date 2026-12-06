@@ -16,6 +16,7 @@ import {
 } from '../run-exec-lib.mjs'
 import { buildPlanDoc, explainPlan, bindRun, validatePlanDoc, validateSnapshot } from '../run-planner-lib.mjs'
 import { readSection, scalar } from '../../hooks/yaml-lite.mjs'
+import { fallbackLine, purposeKey, resolveNotePurposes } from '../../hooks/lib/note-purpose.mjs'
 import {
   invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, readJsonFile, PENDING, BAD, makeCtx, TokenLost, PLUGIN_ROOT, checkResults,
@@ -153,7 +154,16 @@ function stageF7(ctx) {
       }
       if (!mine && (t.ancestorId || items.length === 1)) {
         const target = t.ancestorId || items[0]
-        const notes = ['run-pointers', 'session-tracking'].map((key) => ctx.call(`plan/f7-pointer-${key}`, { tool: 'notes_read', args: { select: 'get', itemId: target, key } }))
+        const sch = ctx.call('plan/f7-pointer-schema', { tool: 'items_read', args: { select: 'schema', itemId: target } })
+        if (sch === PENDING) {
+          waiting = true
+          continue
+        }
+        const resolved = resolveNotePurposes(callError(sch) ? [] : dataOf(sch).notes)
+        const fb = fallbackLine(String(dataOf(sch).type || 'target'), resolved.fallbacks)
+        if (fb) friction(ctx, fb)
+        const pointerKeys = [purposeKey(resolved.keys, 'run-pointer'), purposeKey(resolved.keys, 'closure-record')]
+        const notes = pointerKeys.filter((key, i) => pointerKeys.indexOf(key) === i).map((key) => ctx.call(`plan/f7-pointer-${key}`, { tool: 'notes_read', args: { select: 'get', itemId: target, key } }))
         if (notes.includes(PENDING)) {
           waiting = true
           continue
@@ -429,11 +439,13 @@ function stageLateCarryIns(ctx) {
   }
   let waiting = false
   for (const [itemId, lines] of byItem) {
-    const decl = (((snap.schemas || {})[itemId] || {}).notes || []).find((n) => n && n.key === 'orchestrator-carry-in-dispositions')
-    const op = { op: 'upsert', itemId, key: 'orchestrator-carry-in-dispositions', role: (decl && decl.role) || 'queue', body: lines.join('\n') }
+    const planItem = (ctx.doc.args.items || []).find((it) => sameId(it.id, itemId))
+    const recKey = (planItem && planItem.lateCarryInRecord) || resolveNotePurposes([]).lateCarryInRecord
+    const decl = (((snap.schemas || {})[itemId] || {}).notes || []).find((n) => n && n.key === recKey)
+    const op = { op: 'upsert', itemId, key: recKey, role: (decl && decl.role) || 'queue', body: lines.join('\n') }
     const w = ctx.call(`plan/late-${idKey(itemId).slice(0, 8)}`, { tool: 'notes_write', ops: [op] })
     if (w === PENDING) waiting = true
-    else if (firstError(w)) friction(ctx, `orchestrator-carry-in-dispositions of ${idKey(itemId).slice(0, 8)} not written (${firstError(w).code})`)
+    else if (firstError(w)) friction(ctx, `${recKey} of ${idKey(itemId).slice(0, 8)} not written (${firstError(w).code})`)
   }
   if (waiting) return false
   P.lateDone = true
@@ -453,6 +465,7 @@ function stageCheckpoint(ctx) {
   const P = ctx.pr
   if (P.checkpointDone) return true
   const explain = explainPlan(ctx.doc)
+  for (const line of (ctx.doc.meta && ctx.doc.meta.purposeFallbacks) || []) friction(ctx, line)
   const missing = missingSeatSkills(explain, ctx.executor.skills)
   const user = ctx.executor.kind === 'user-session'
   const resumed = (P.resumed || []).length > 0 ? `\nResumed decisions: ${P.resumed.join(', ')}` : ''
@@ -580,10 +593,13 @@ function stagePointer(ctx) {
   }
   const schema = ctx.call(`plan/pointer-${t8}-schema`, { tool: 'items_read', args: { select: 'schema', itemId: t.id } })
   if (schema === PENDING) return false
-  const declared = (dataOf(schema).notes || []).some((n) => n && n.key === 'run-pointers')
-  const key = declared ? 'run-pointers' : 'session-tracking'
   const item = t.member ? ctx.plan.items.find((it) => sameId(it.id, t.id)) : null
-  if (!declared && item && item.stages.some((s) => (s.notes || []).includes('session-tracking'))) {
+  const purposes = item ? item.notePurposes : ctx.doc.meta && ctx.doc.meta.scopeNotePurposes
+  const pointerKey = purposeKey(purposes, 'run-pointer')
+  const closureKey = purposeKey(purposes, 'closure-record')
+  const declared = (dataOf(schema).notes || []).some((n) => n && n.key === pointerKey)
+  const key = declared ? pointerKey : closureKey
+  if (!declared && item && item.stages.some((s) => (s.notes || []).includes(closureKey))) {
     P.pointerDone = true
     return true
   }

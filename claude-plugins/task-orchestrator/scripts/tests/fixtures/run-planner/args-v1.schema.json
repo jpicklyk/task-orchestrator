@@ -104,6 +104,8 @@
           "reviewSeats": { "type": "array", "items": { "type": "string" } },
           "orchestratorNotes": { "type": "array", "items": { "type": "string" } },
           "unownedRequired": { "type": "array", "items": { "type": "string" } },
+          "notePurposes": { "type": "object" },
+          "lateCarryInRecord": { "type": "string" },
           "carryIns": { "type": "array", "items": { "type": "string" } },
           "lateCarryIns": { "type": "array", "items": { "type": "string" } },
           "waitsFor": {
