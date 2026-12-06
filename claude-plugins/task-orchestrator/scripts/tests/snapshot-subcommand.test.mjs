@@ -869,3 +869,16 @@ test('[08c8b0eb] S12 (CLI): a runs_read list failure on the server gives exit 3 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('[899] a queue candidate lacking a required orchestrator-owned queue note is listed in missingNotes; a written note, a seat-owned note and a work candidate are not', async () => {
+  const w = parentWorld();
+  w.schemas[A] = defaultSchema();
+  w.schemas[A].data.notes.push({ key: 'acceptance-criteria', role: 'queue', required: true, seat: 'orchestrator' }, { key: 'optional-ctx', role: 'queue', required: false, seat: 'orchestrator' });
+  w.schemas[B] = defaultSchema();
+  w.schemas[B].data.notes.push({ key: 'acceptance-criteria', role: 'queue', required: true, seat: 'orchestrator' });
+  w.notes[A] = [{ key: 'specification' }];
+  w.notes[B] = [{ key: 'specification' }, { key: 'acceptance-criteria' }];
+  const r = await run(w, { ancestor: P });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.snapshot.missingNotes, { [A]: ['acceptance-criteria'] });
+});

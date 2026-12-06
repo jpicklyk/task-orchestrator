@@ -389,6 +389,7 @@ async function build(input, io) {
   const answers = {};
   const noteOwners = {};
   const carryIns = {};
+  const missingNotes = {};
   let features = null;
   const seen = new Set();
   for (const seed of seeds) {
@@ -455,6 +456,13 @@ async function build(input, io) {
       }
     }
     const rows = await pages(io, 'notes_read', { select: 'list', itemId: c.id });
+    if (c.role === 'queue') {
+      // a required queue note the orchestrator owns gates queue->work and no seat writes it
+      const have = new Set(rows.map((n) => n.key));
+      const orchestratorOwned = (n) => (typeof n.owningSeat === 'string' ? n.owningSeat : n.seat) === 'orchestrator';
+      const missing = schemaNotes.filter((n) => n.role === 'queue' && n.required && orchestratorOwned(n) && !have.has(n.key)).map((n) => n.key);
+      if (missing.length > 0) missingNotes[c.id] = missing;
+    }
     const keys = carryInKeys(rows.map((n) => n.key));
     if (keys.length === 0) continue;
     let dispositions = null;
@@ -518,6 +526,7 @@ async function build(input, io) {
   if (ancestorSchema && ancestorSchema.status === 'ok') snapshot.ancestorSchema = ancestorSchema;
   if (scopes !== undefined) snapshot.scopes = scopes;
   if (Object.keys(carryIns).length > 0) snapshot.carryIns = carryIns;
+  if (Object.keys(missingNotes).length > 0) snapshot.missingNotes = missingNotes;
   if (otherRuns.length > 0) snapshot.otherRuns = otherRuns;
   Object.assign(snapshot, {
     noteOwners,
