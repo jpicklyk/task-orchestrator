@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  hasSeatLine, sessionTrackingClean, parseDefects, REVIEW_VERDICTS, DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE,
+  hasSeatLine, sessionTrackingClean, parseDefects, parseFindingsRegister, parseTestPlan, REVIEW_VERDICTS, DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE,
 } from '../lib/parsed-formats.mjs';
 import { hasSeatLine as execHasSeatLine } from '../../scripts/run-exec-lib.mjs';
 import { parseDefects as metricsParseDefects } from '../../scripts/lib/retro-metrics.mjs';
@@ -87,4 +87,42 @@ test('T8 importing parsed-formats.mjs is silent and exits 0', () => {
   assert.equal(r.status, 0);
   assert.equal(r.stdout, '');
   assert.equal(r.stderr, '');
+});
+
+// ---- e43caf6a: parseFindingsRegister, parseTestPlan --------------------------------------------------
+
+test('T9 parseFindingsRegister reads strict finding and verdict lines only', () => {
+  const r = parseFindingsRegister(['B1: a', 'O2: b', 'docs.O1: c', 'reviewer.docs.B3: d', 'B1: dup', 'Verdict: Pass with observations  '].join('\n'));
+  assert.deepEqual(r.findings, [
+    { id: 'B1', lane: null, severity: 'blocking' },
+    { id: 'O2', lane: null, severity: 'observation' },
+    { id: 'docs.O1', lane: 'docs', severity: 'observation' },
+    { id: 'reviewer.docs.B3', lane: 'reviewer.docs', severity: 'blocking' },
+    { id: 'B1', lane: null, severity: 'blocking' },
+  ]);
+  assert.deepEqual(r.verdicts, ['pass-with-observations']);
+  for (const bad of ['O01: x', 'B0: x', 'X1: x', 'o1: x', '- B1: x', 'B1 x', 'B1:x', 'Spec: Pass', 'Verdict: pass', 'Verdict: Pass.']) {
+    assert.deepEqual(parseFindingsRegister(bad), { findings: [], verdicts: [] }, bad);
+  }
+  assert.deepEqual(parseFindingsRegister('Verdict: Pass\r\nVerdict: Fail\r\nB1: x\r\n').verdicts, ['pass', 'fail']);
+  assert.equal(parseFindingsRegister('B1: x\r\n').findings.length, 1);
+  for (const v of [null, undefined, 7]) assert.deepEqual(parseFindingsRegister(v), { findings: [], verdicts: [] });
+});
+
+test('T10 parseTestPlan reads strict scenario, coverage and breach lines only', () => {
+  const r = parseTestPlan(['S1: a', 'S2: dropped - gone', 'S2: again', 'S1 -> t.mjs::name', 'S2 -> not covered: no fixture',
+    'S3 -> unmapped', 'Breach: read the source', 'Breach: second'].join('\n'));
+  assert.deepEqual(r.scenarios, ['S1', 'S2', 'S2']);
+  assert.deepEqual(r.dropped, ['S2']);
+  assert.deepEqual(r.coverage, [
+    { id: 'S1', test: 't.mjs::name', reason: null },
+    { id: 'S2', test: null, reason: 'no fixture' },
+  ]);
+  assert.equal(r.breach, 'read the source');
+  for (const bad of ['S0: x', 'S01: x', 's1: x', '- S1: x', 'S1 : x', 'S1:x', ' S1: x', '- Breach: x']) {
+    assert.deepEqual(parseTestPlan(bad), { scenarios: [], dropped: [], coverage: [], breach: null }, bad);
+  }
+  assert.deepEqual(parseTestPlan('S1: a\r\nS1 -> t::n\r\nBreach: none\r\n').scenarios, ['S1']);
+  assert.equal(parseTestPlan('Breach: none\r\n').breach, 'none');
+  for (const v of [null, undefined, 7]) assert.deepEqual(parseTestPlan(v), { scenarios: [], dropped: [], coverage: [], breach: null });
 });

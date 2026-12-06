@@ -81,5 +81,17 @@
   ],
   "seat-conduct": [
     "7c0c5d2581d8e7f26239728dca8a94ff906e75dd391da5bd26ed36ca2d39d09f"
+  ],
+  "grammar.closure-record": [
+    "014cc87051ed44528d36df609e7846f39a0900b773e04469370c6cf025d420c3"
+  ],
+  "grammar.findings-register": [
+    "6a2b0b434692323a62b348a8a408f0b7b08fd685cc454c47e493377712438c5c"
+  ],
+  "grammar.finding-dispositions": [
+    "8690df589ecb05f39899fdaa2b2dcbc895985c1be397f3dd58a132fbcb9e336a"
+  ],
+  "grammar.test-plan": [
+    "aaf1c7e4bb958879de5b01f8017d83f3cc931b439637a233ade82d3d876cdca7"
   ]
 }
