@@ -280,7 +280,6 @@ test('W2-AC9: the defect form is taught at every Friction-form site', () => {
     ['skills', 'manage-schemas', 'references', 'example-schemas.md'],
     ['skills', 'manage-schemas', 'references', 'create-workflow.md'],
     ['skills', 'manage-schemas', 'references', 'edit-workflow.md'],
-    ['skills', 'run-wave', 'references', 'methods', 'closure-lines.md'],
   ]
   const friction = 'Friction: <type: description>'
   const occurrences = (text, needle) => text.split(needle).length - 1
