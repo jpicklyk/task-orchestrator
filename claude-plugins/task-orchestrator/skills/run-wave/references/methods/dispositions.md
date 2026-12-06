@@ -5,15 +5,15 @@
 ## Dispositions at child close
 
 **Dispositions at child close.** When a child's review returns Pass or Pass with observations,
-its `orchestrator-confirmation` holds one line per non-blocking finding id (`O#` from a
-review-checklist, `N#` from a docs-accuracy or similar review) as `fixed <sha>`,
-`follow-up <item-id>` (the item created first) or `accepted: <reason>`, ending `N of N disposed`. Nothing is left for the feature review to carry.
+its finding-dispositions note (legacy default key `orchestrator-confirmation`) settles every
+non-blocking finding id, with the line and count forms of rule `grammar.finding-dispositions`
+(fetch it with `config` `rules` when the dispatch did not give it). Nothing is left for the feature
+review to carry.
 
 ## Dispose every finding
 
-**Dispose every finding.** In the parent's `orchestrator-confirmation`, one line per finding:
-`<id>: fixed <sha|PR> | follow-up <item-id> | accepted: <reason>`, ending with
-`<N> of <N> disposed`. A follow-up item must exist before its line is written
+**Dispose every finding.** In the parent's finding-dispositions note, settle every finding in the
+forms of `grammar.finding-dispositions`. A follow-up item must exist before its line is written
 (`/task-orchestrator:create-item`).
 
 ## Output

@@ -131,7 +131,7 @@ work_item_schemas:
         role: review
         required: true
         description: "The feature review - the goal, every child's acceptance criteria, coherence across children."
-        guidance: "Number each finding once (B1.. blocking, O1.. observation), tagged spec or standards. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child. Close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
+        guidance: "Record each finding once, tagged spec or standards. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
 ```
 
 ### Bug Fix Template
@@ -161,7 +161,7 @@ Show this schema to the user:
         role: review
         required: true
         description: "Quality gate — fix alignment, regression coverage, simplification, verdict."
-        guidance: "Verify: (1) fix addresses diagnosed root cause, (2) regression test exists, (3) edge cases covered. Tag each finding spec or standards, then close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
+        guidance: "Verify: (1) fix addresses diagnosed root cause, (2) regression test exists, (3) edge cases covered. Tag each finding spec or standards. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
 ```
 
 These templates carry no `skill:` lines: add a `skill:` to a note only for a skill the workspace actually has (exact-name rule, see `config-format.md`). They declare no `seats:` either, so their items are worked inline and never planned into a run; to run them in a run, add seats with the recommended lists, `model` and `effort` from `example-schemas.md` ("Seats: the recommended lists"). A `default_traits` entry must name a trait defined in the same document or the server config (an unknown name rejects a push); see the trait library in `workflow-patterns.md`. The feature template's children are stories, the `feature-task` type in `example-schemas.md`: each carries the `acceptance-criteria` note the feature review cites.

@@ -4,7 +4,7 @@
 
 ## Reading the review
 
-Read the verdict and the finding ids from the findings register: the item's `review-checklist`, or the first review-role note its reviewer filled when the schema declares none. Blocking findings and observations are listed by id.
+Read the verdict and the finding ids from the findings register: the note of purpose findings-register (legacy default key `review-checklist`), or the first review-role note its reviewer filled when the schema declares none. Blocking findings and observations are listed by id. The register's form is rule `grammar.findings-register`'s (fetch it with `config` `rules` when the dispatch did not give it): it ends in one `Verdict:` line. A register with no `Verdict:` line but `Spec:` and `Standards:` lines reads as the worse of the two; that older pair is accepted for one release.
 
 ## Fix cycle after a Fail
 

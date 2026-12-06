@@ -199,9 +199,10 @@ Then:
 - **`newRole` is `review`:** dispatch a **separate** review agent. The agent that implemented the
   code must not review its own work.
 
-**Before dispatching the reviewer**, record the Step 4c build run as the `Verified:` line
-(command, result, SHA) in the item's `session-tracking`. The reviewer runs no gradle and reads the
-build state from there (rule `closure-notes` point 2).
+**Before dispatching the reviewer**, record the Step 4c build run as the `Verified:` line of the
+item's `session-tracking`, in the form rule `grammar.closure-record` gives
+(fetch it with `config` `rules` when the dispatch did not give it). The reviewer runs no gradle and
+reads the build state from there.
 
 **Review agent template (copy verbatim, fill placeholders):**
 
@@ -211,8 +212,8 @@ You are reviewing MCP item <full UUID> (<short>) on its working branch.
 - Checkout: <absolute path of the main checkout or the item's worktree>
 - Branch: <branch-name>
 - Your review scope: git -C <checkout> diff origin/main...HEAD
-- Build state: the `Verified:` line of the item's session-tracking note (command, result,
-  SHA). Run no gradle.
+- Build state: the `Verified:` line of the item's session-tracking note (form: rule
+  `grammar.closure-record`). Run no gradle.
 
 Run ALL commands from that checkout.
 

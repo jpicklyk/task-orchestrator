@@ -36,7 +36,7 @@ work_item_schemas:
         required: true
         seat: reviewer
         description: "The feature review - the goal, every child's acceptance criteria, coherence across children."
-        guidance: "Number each finding once (B1.. blocking, O1.. observation), tagged spec or standards, including findings on children that had no review of their own. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child. Close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
+        guidance: "Record each finding once, tagged spec or standards, including findings on children that had no review of their own. Then `Goal: met (<citation>)` against feature-summary, and one `<child> AC n: met (<test>)` line per acceptance criterion of every child. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
 ```
 
 ## `feature-task` (a story: queue + work, one seat)
@@ -88,7 +88,7 @@ Root cause analysis before code, verification after.
         required: true
         seat: reviewer
         description: "Quality gate — fix alignment, regression coverage."
-        guidance: "Verify: (1) fix addresses root cause, (2) regression test exists, (3) edge cases covered. Tag each finding spec or standards, then close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
+        guidance: "Verify: (1) fix addresses root cause, (2) regression test exists, (3) edge cases covered. Tag each finding spec or standards. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
 ```
 
 `session-tracking` comes from the `session-tracked` default trait, not an inline base note (same pattern as `feature-implementation` and `feature-task` above).
@@ -270,7 +270,7 @@ traits:
         required: true
         seat: reviewer
         description: "The story's own review - its acceptance criteria and test coverage."
-        guidance: "Number each finding once (B1.. blocking, O1.. observation), tagged spec or standards. One `AC n: met (<test>)` line per line of acceptance-criteria - flag missed criteria and tests that cannot fail. Close with one verdict line per axis: `Spec: Pass | Pass with observations | Fail` and `Standards: Pass | Pass with observations | Fail`."
+        guidance: "Record each finding once, tagged spec or standards. One `AC n: met (<test>)` line per line of acceptance-criteria - flag missed criteria and tests that cannot fail. Finding ids and the closing `Verdict:` line follow the findings-register grammar."
 
   planned:
     applies_when: "the story's acceptance criteria cannot be written well without reading the code."
