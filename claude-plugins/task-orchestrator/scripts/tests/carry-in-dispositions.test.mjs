@@ -61,6 +61,8 @@ function makeItem(short, stageList, overrides = {}) {
     traits: ['delegated', 'session-tracked'],
     stages: stageList,
     id: ITEM_UUID,
+    notePurposes: { 'carry-in-dispositions': 'carry-in-dispositions' },
+    lateCarryInRecord: 'orchestrator-carry-in-dispositions',
     ...overrides,
   })
 }

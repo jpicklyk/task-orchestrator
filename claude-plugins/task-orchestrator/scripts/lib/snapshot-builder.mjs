@@ -19,12 +19,12 @@
 //      or {ok:false, exit:2|3, error, detail}   (nothing is written by this module either way)
 
 import { carryInKeys, validateSnapshot } from '../run-planner-lib.mjs';
+import { carryInRecordKeys, noteOwner, purposeKey, resolveNotePurposes } from '../../hooks/lib/note-purpose.mjs';
 
 const CONTRACT = 'run-wave/snapshot-v1';
 const PAGE_LIMIT = 200;
 const MAX_PAGES = 500;
 const SECTION_HEADING = /^##\s+Carry-in dispositions\s*$/i;
-const RECORD_KEY = 'carry-in-dispositions';
 
 function isPlain(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -69,6 +69,8 @@ function projectNote(n) {
   if (n.seat !== undefined && n.seat !== null) out.seat = n.seat;
   // the served note owner (a string or null); copied when the answer carries the member, null kept
   if (n.owningSeat !== undefined) out.owningSeat = n.owningSeat;
+  // the served note purpose (0015); consumers resolve keys from it, a note without one reads as legacy
+  if (typeof n.purpose === 'string' && n.purpose !== '') out.purpose = n.purpose;
   if (n.skill !== undefined) out.skill = n.skill;
   if (n.skills !== undefined) out.skills = n.skills;
   if (n.skillMode !== undefined) out.skillMode = n.skillMode;
@@ -459,14 +461,14 @@ async function build(input, io) {
     if (c.role === 'queue') {
       // a required queue note the orchestrator owns gates queue->work and no seat writes it
       const have = new Set(rows.map((n) => n.key));
-      const orchestratorOwned = (n) => (typeof n.owningSeat === 'string' ? n.owningSeat : n.seat) === 'orchestrator';
+      const orchestratorOwned = (n) => noteOwner(n) === 'orchestrator';
       const missing = schemaNotes.filter((n) => n.role === 'queue' && n.required && orchestratorOwned(n) && !have.has(n.key)).map((n) => n.key);
       if (missing.length > 0) missingNotes[c.id] = missing;
     }
-    const keys = carryInKeys(rows.map((n) => n.key));
+    const keys = carryInKeys(rows.map((n) => n.key), carryInRecordKeys(schemaNotes));
     if (keys.length === 0) continue;
     let dispositions = null;
-    const rec = await io.call('notes_read', { select: 'get', itemId: c.id, key: RECORD_KEY });
+    const rec = await io.call('notes_read', { select: 'get', itemId: c.id, key: purposeKey(resolveNotePurposes(schemaNotes).keys, 'carry-in-dispositions') });
     if (rec && rec.ok === true) {
       if (!isPlain(rec.data) || typeof rec.data.body !== 'string') throw stop(3, 'refused', { read: 'notes_read get', code: 'bad_answer' });
       dispositions = rec.data.body;

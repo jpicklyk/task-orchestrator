@@ -529,6 +529,15 @@ function normalizeArgs(raw) {
       return { ok: false, reason: 'invalid args: bad short' }
     }
     if (!Array.isArray(rawItem.traits)) return { ok: false, reason: 'invalid args: bad traits' }
+    if ('notePurposes' in rawItem && rawItem.notePurposes !== undefined) {
+      const np = rawItem.notePurposes
+      if (!np || typeof np !== 'object' || Array.isArray(np) || Object.values(np).some((v) => typeof v !== 'string')) {
+        return { ok: false, reason: 'invalid args: bad notePurposes' }
+      }
+    }
+    if ('lateCarryInRecord' in rawItem && rawItem.lateCarryInRecord !== undefined && typeof rawItem.lateCarryInRecord !== 'string') {
+      return { ok: false, reason: 'invalid args: bad notePurposes' }
+    }
     if ('itemTraits' in rawItem && rawItem.itemTraits !== undefined && !Array.isArray(rawItem.itemTraits)) {
       return { ok: false, reason: 'invalid args: bad itemTraits' }
     }
@@ -1289,8 +1298,9 @@ function promptCarryIns(stage, item) {
   const late = (item && item.lateCarryIns) || []
   const quoted = (list) => list.map((k) => `"${k}"`).join(', ')
   if (stage.output === 'planner-v1' && keys.length) {
-    const target = (stage.notes || []).includes('carry-in-dispositions')
-      ? 'the carry-in-dispositions note'
+    const recordKey = item && item.notePurposes && typeof item.notePurposes['carry-in-dispositions'] === 'string' ? item.notePurposes['carry-in-dispositions'] : ''
+    const target = recordKey && (stage.notes || []).includes(recordKey)
+      ? `the ${recordKey} note`
       : 'a "## Carry-in dispositions" section of your own queue note'
     const rows = keys.map((k) => `  ${k}: in scope (AC n) | deferred to <item-id> | rejected because <reason>`).join('\n')
     return (
@@ -1307,7 +1317,7 @@ function promptCarryIns(stage, item) {
       'LATE CARRY-INS: these carry-in notes were written after planning and have no planner disposition: ' +
       `[${late.join(', ')}]. Before writing code, read each body with ` +
       `notes_read(select:"get", itemId:"${item.id}", key:"<key>"), one get per key in keys:[${quoted(late)}] (a list returns no bodies). ` +
-      'The orchestrator records the disposition for each in its orchestrator-carry-in-dispositions note; a key ' +
+      `The orchestrator records the disposition for each in ${item.lateCarryInRecord ? `its ${item.lateCarryInRecord} note` : 'its carry-in record note'}; a key ` +
       'marked "in scope" binds you the same way task-scope does, and a conflict with it goes under Deviations requested.'
     )
   }

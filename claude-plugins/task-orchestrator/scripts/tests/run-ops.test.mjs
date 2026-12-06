@@ -22,7 +22,7 @@ import { formatCoordinatorReport } from '../lib/coordinator-report.mjs'
 import {
   CLOSE_REASONS, closeReason, advanceFollowUps, initState, next, stageResult, resultFromState, provenance,
 } from '../run-exec-lib.mjs'
-import { SNAPSHOT_CONTRACT, ORCHESTRATOR_OWNED_NOTES } from '../run-planner-lib.mjs'
+import { SNAPSHOT_CONTRACT } from '../run-planner-lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ROOT = join(HERE, '..', '..')
@@ -748,10 +748,6 @@ test('run-pointers: SKILL.md names both pointer notes in the stale-pointer sente
   const post = skillText('references/post-run.md')
   assert.ok(has(skill, 'in `run-pointers` (or `session-tracking`)'), 'the stale-pointer sentence names both notes')
   assert.ok(has(post, 'run-pointers'), 'post-run.md names run-pointers')
-})
-
-test('run-pointers: ORCHESTRATOR_OWNED_NOTES includes run-pointers', () => {
-  assert.ok(ORCHESTRATOR_OWNED_NOTES.includes('run-pointers'))
 })
 
 test('run-pointers: an optional run-pointers work note the server owns to the orchestrator plans into orchestratorNotes and out of every stage', () => {

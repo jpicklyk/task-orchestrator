@@ -10,7 +10,7 @@ Make the snapshot calls the helper would make, then write `run-wave/snapshot-v1`
 - `items_read` `blocked`, `items_read` `overview`, and `items_read` `schema` per candidate (copy each note's integer `maxLength`: without it the plan has no `noteLimits`).
 - `config` `rules` for the root (its keys are `rulesServed`), `items_read` `context` per distinct parent, and `notes_read` `list` with `keys` for work-role candidates.
 - For each pair of candidates under one parent that an unsatisfied `blocked` dependency edge joins: each item's planner queue note and summary, projected into `scopes` by the rule in `scopes.md`.
-- Per candidate, `notes_read` `list` with no `keys` filter, following `page.next` until it is absent, to find `carry-in-*` keys. When any exist, `dispositions` is the `carry-in-dispositions` note body, else the `## Carry-in dispositions` section of the planner queue note, else null; projected into `carryIns`.
+- Per candidate, `notes_read` `list` with no `keys` filter, following `page.next` until it is absent, to find `carry-in-*` keys. When any exist, `dispositions` is the body of the item's carry-in record note (the note marked `purpose: carry-in-dispositions`, else `carry-in-dispositions`), else the `## Carry-in dispositions` section of the planner queue note, else null; projected into `carryIns`.
 - `git rev-parse --show-toplevel`, `git fetch origin`, `git rev-parse origin/main` and `git worktree list --porcelain`.
 - `runs_read` `list` with `status` `open` and `paused`, plus `runs_read` `frontier` per run, projected into `otherRuns`.
 

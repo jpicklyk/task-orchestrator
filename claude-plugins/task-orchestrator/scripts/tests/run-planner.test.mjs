@@ -35,7 +35,6 @@ import {
     validatePlanDoc,
     explainPlan,
     sharedFileEdgeWarnings,
-    ORCHESTRATOR_PROVENANCE_NOTE,
 } from "../run-planner-lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -1759,7 +1758,6 @@ test("1f00ae1e (0024): a seat-less schema is excluded with no declared seats, wh
     const result = deriveStages(optionalNotesCandidate(), schemaEntry, optionalNotesCtx());
     assert.equal(result.exclude, "no declared seats");
     assert.deepEqual(result.stages, []);
-    assert.equal(ORCHESTRATOR_PROVENANCE_NOTE, "delegation-metadata");
 });
 
 test("1f00ae1e: seat-aware schema - an optional seat-owned note sets optionalNotes on that stage, ownership unchanged", () => {
