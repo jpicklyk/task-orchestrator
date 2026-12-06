@@ -19,8 +19,9 @@ The server parses these at push or boot, refuses a malformed one, and serves the
 | S02 | Note entry core fields | `key`, `role`, `required`, `description`, `guidance`, `maxLength`, `lane`, `shared` | Project; server config traits | Server gates; seats | none | Server gate, `maxLength` | **leaky**: guidance is restated in rules and skills; mechanics read keys instead of S05 |
 | S03 | Note `skill:`, `skill_mode`, `skillPointer` | A skill name or a rule key. In the target the knowledge template's optional synthesis note, declared beside a page, binds the page's synthesis method this way (pass 10 decision G6; P6) | Project | Seats, skill-enforcement hook | none | Hooks | exists |
 | S04 | Note `seat`, `independent_of` | The note's owning seat; independence pairs | Project | Server; the run planner, which finds an independent author from `independent_of` ([0024](decisions/0024-seats-are-explicit.md)) | unowned | Server (`NoteSeatRule`, the independence gate) | exists: the plugin reads the served owner (S64), and a seat-less item is excluded from runs instead of given derived owners (#870, #872) |
-| S05 | Note `purpose` | One value naming the note's job for the tool's machinery or an entry skill: the eight mechanism values `closure-record`, `dispatch-provenance`, `findings-register`, `finding-dispositions`, `fix-cycle-rulings`, `test-plan`, `carry-in-dispositions`, `run-pointer`, plus `goal`, `finding`, `ruling` | Project; server config traits | Plugin code, prompts, entry skills | Server-config mechanism traits | Server push refuses an unknown value; the plugin reports a missing purpose and never reads its absence as a signal | **new** ([0015](decisions/0015-note-purpose.md)) |
+| S05 | Note `purpose` | One value naming the note's job for the tool's machinery or an entry skill: the mechanism values `closure-record`, `dispatch-provenance`, `findings-register`, `finding-dispositions`, `fix-cycle-rulings`, `test-plan`, `carry-in-dispositions`, `run-pointer`, `ship-record` ([0026](decisions/0026-ship-is-a-composable-stage.md)), plus `goal`, `finding`, `ruling` | Project; server config traits | Plugin code, prompts, entry skills | Server-config mechanism traits | Server push refuses an unknown value; the plugin reports a missing purpose and never reads its absence as a signal | **new** ([0015](decisions/0015-note-purpose.md)) |
 | S06 | Acceptance note `satisfied_by` | A decision class and the option keys that satisfy it | Project | Server gate | none (opt-in per type) | Server, on the transition into terminal | **new** ([0012](decisions/0012-acceptance-gate-note-form.md)) |
+| S80 | Ship record | A required orchestrator note of purpose `ship-record` (S05) in a type's last phase, holding a short reference to what shipped | Project declares it; the orchestrator fills it | Server note gate; the Ship stage, which reads its absence on an accepted or merge-ready item as work to do | none (opt-in per type) | Server, on the transition into terminal | **new** ([0026](decisions/0026-ship-is-a-composable-stage.md)) |
 | S07 | Seat facts `name`, `phase`, `enters`, `transitions` | Server fields with structural checks | Project | Server; plugin | `transitions`: `block`, `hold` | Server, in open runs (`lifecycle/TransitionPolicy.kt`) | **leaky**: the plugin's protocol text ignores `transitions` (closed by S44) |
 | S08 | Seat `after`, `reads_exclude` | Ordering hint (a cycle is refused); blindness hint | Project | Planner, verify | none | Planner order; verify (plan order, #812) | **leaky**: test-first is not expressible: an entering seat gets the implementer contract, and the extractor is inserted before any blind independent author whatever precedes it ([seat-model.md](seat-model.md)) |
 | S09 | Seat `writes` | Optional boolean: the seat changes files in the worktree and commits them; default true in the work phase, false elsewhere | Project | Protocol resolver, commit form, tool list, owned paths | Phase | Plugin; the server parses and serves, never enforces | exists ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md), #812) |
@@ -70,9 +71,9 @@ Contracts the plugin defines and reads. Several are written by the project insid
 | S22 | Approval routing | What plan approval sets in motion: materialize only, materialize and build inline, or materialize and dispatch; an `extensions.claude-code` key set by each template | Project; template | Post-plan skill and hook | Today's behaviour (materialize and dispatch) | None | **new**; today plugin text decides it (`skills/post-plan-workflow/SKILL.md:9`) |
 | S27 | Run profile: toolchain fields | `shell`, `verify[]` (`name`, `command`, `appliesTo`, `ownedTestsPattern`, placeholders), `searchScope`, `worktreeRoot`, `appendOnlyFiles`, `knownRed` | Project | run-wave helper, hand paths | `{}` | Run planner validation | **leaky**: the contract exists only in code |
 | S28 | Run profile: process fields | `branchPrefix`, `maxItems`, `verify[].seats`, `redProofShapesWithoutOrchestrator`, `review.{mode, skill, onFail}` | Project | run-wave; target also the hand paths | `{}` | Run planner validation | **leaky**: `review.step` names a prose heading; `onFail` is unread on hand paths |
-| S29 | `postRun[]` | `step`, `when`, `rule`, `command` | Project | Post-run | none | Run planner (`rule` required, `scripts/run-planner-lib.mjs:367`) | **leaky**: a step's procedure is forced into a rule |
-| S30 | `postRun[].skill` | The skill holding a step's procedure; `rule` keeps the must-dos; at least one of the two | Project | Post-run | none | Run planner | **new** |
-| S31 | `postRun[].when: accept` | The ship step after acceptance | Project | accept skill | none | Run planner | **new** |
+| S29 | `postRun[]` | `step`, `when`, `rule`, `command` | Project | Post-run; the Ship stage for the steps S31 names | none | Run planner (`rule` required, `scripts/run-planner-lib.mjs:367`) | **leaky**: a step's procedure is forced into a rule |
+| S30 | `postRun[].skill` | The skill holding a step's procedure; `rule` keeps the must-dos; at least one of the two | Project | Post-run; the Ship stage for the steps S31 names | none | Run planner | **new** |
+| S31 | Ship steps | `postRun[]` entries with `when: accept` (before the merge, and may change files in the pull request) and `when: post-merge` (after it). They start from the answered acceptance decision on a gated type, and where the project's merge step arms the merge on an ungated one. A step that fails after the merge is retried once, then raises a decision | Project | The Ship stage of the run helper's `step` | none | Run planner | **new** ([0026](decisions/0026-ship-is-a-composable-stage.md)); `post-merge` steps run today as post-run Step 7a |
 | S40 | Agent label grammar | `<seat>:<short>`, `<seat>.<lane>:<short>`, `retrospective:`, `research:` and the run's orchestrator labels | Plugin | Meters; target also the dispatch-model guard | n/a | Script; hook (target) | exists |
 | S41 | Stage `ruleOutputs` | `{ <rule key>: value }`, required only when a stage rule declares an output; includes `hold`, the item ids a rule holds back from the post-run advance | Plugin contract; rules declare their outputs | Verify, post-run | none | Verify | **new** |
 | S42 | Hold input to the post-run advance | - | - | - | - | - | **folded** into S41 as `ruleOutputs.hold`; today `step` parses a `Live-owed` line from a note itself (`liveOwedOpen`, `scripts/lib/run-step.mjs`) |
@@ -123,32 +124,33 @@ The host defines these channels; the content belongs to the project's toolchain 
 
 ## Exposure to projects (proposed)
 
-Not every seam above is a place a project should extend Task Orchestrator. Under [0021](decisions/0021-parsed-formats.md)) a seam is one of three kinds. **Skill**: a project's skill plugs in. **Config**: the project declares data and no skill plugs in. **Task Orchestrator only**: mechanics or a contract, which users meet as how the tool works and never as an extension point. This view covers the seams the agile journey touches ([agile-journey-walkthrough.md](agile-journey-walkthrough.md)); it does not change any seam's status above.
+Not every seam above is a place a project should extend Task Orchestrator. Under [0021](decisions/0021-parsed-formats.md)) a seam is one of three kinds. **Skill**: a project's skill plugs in. **Config**: the project declares data and no skill plugs in. **Task Orchestrator only**: mechanics or a contract, which users meet as how the tool works and never as an extension point. **Stage** names the moment of the IDEAS loop the seam serves, Setup, or agent work for what runs between moments. This view covers the seams the agile journey touches ([agile-journey-walkthrough.md](agile-journey-walkthrough.md)) and Ship; it does not change any seam's status above.
 
 **Expose** says whether the seam is offered to projects now, or waits until a project shows a need: the list is kept short on purpose and grows only on evidence.
 
-| Id | Seam | Kind | Expose |
-|---|---|---|---|
-| S01 | Schema types | Config | Now |
-| S03 | Note `skill:` | Skill | Now: in use (`spec-quality`, `decomposing-work`) |
-| S05 | Note `purpose` | Config: the project picks the note; the grammar is the contract's | Now: the contract layer keys on it |
-| S18 | Decision classes | Config | Now |
-| S15 | Traits | Skill: a trait bundles notes and skills | Now |
-| S22 | Approval routing | Config, set by the template | Now: decided |
-| S07, S08, S09 | Seat facts | Config: `writes` and `enters` choose a seat's protocol rules | Now |
-| S12 | Seat `skills:` | Skill | Now |
-| S78 | Seat `agent`, `model`, `effort` | Config | Now |
-| S11 | Seat `rules:` | Skill: conduct only, never protocol | Now |
-| S71 | Additive binding lists | Skill | Withdrawn ([0024](decisions/0024-seats-are-explicit.md)): a project states the whole list |
-| S27, S28 | Run profile | Config; `review.skill` is a skill | Now |
-| S06, S58 | Acceptance gate | Config: which types, which class; the claims are the tool's | Now: decided |
-| S13 | Orchestrator binding | Skill: how the driver works, for example PR structure | Now: decided; PR rules sit in prose today |
-| S29, S30, S31 | `postRun` | Skill for the how; `when:` is the tool's | Now: a step's procedure is forced into a rule today |
-| S20 | `extensions.claude-code` | Config | Now |
-| S23 | Rule text | Skill: the project's own rules; never a copy of a bundled key | Now |
-| S72 | Several skills on one note | Skill | Wait: held |
-| S33 | Project dispatch overlay | Config | Now: exists (P12) |
-| S73 | Research method per decision class | Skill | Wait: held |
-| S74 | Acceptance method | Skill | Wait: held |
+| Id | Seam | Kind | Stage | Expose |
+|---|---|---|---|---|
+| S01 | Schema types | Config | Setup | Now |
+| S03 | Note `skill:` | Skill | Intend; agent work | Now: in use (`spec-quality`, `decomposing-work`) |
+| S05 | Note `purpose` | Config: the project picks the note; the grammar is the contract's | Every stage | Now: the contract layer keys on it |
+| S18 | Decision classes | Config | Decide | Now |
+| S15 | Traits | Skill: a trait bundles notes and skills | Setup | Now |
+| S22 | Approval routing | Config, set by the template | Intend | Now: decided |
+| S07, S08, S09 | Seat facts | Config: `writes` and `enters` choose a seat's protocol rules | Agent work | Now |
+| S12 | Seat `skills:` | Skill | Agent work | Now |
+| S78 | Seat `agent`, `model`, `effort` | Config | Agent work | Now |
+| S11 | Seat `rules:` | Skill: conduct only, never protocol | Agent work | Now |
+| S71 | Additive binding lists | Skill | - | Withdrawn ([0024](decisions/0024-seats-are-explicit.md)): a project states the whole list |
+| S27, S28 | Run profile | Config; `review.skill` is a skill | Agent work | Now |
+| S06, S58 | Acceptance gate | Config: which types, which class; the claims are the tool's | Evaluate | Now: decided |
+| S80 | Ship record | Config: which types require it; the reference is the orchestrator's | Ship | Now: decided ([0026](decisions/0026-ship-is-a-composable-stage.md)) |
+| S13 | Orchestrator binding | Skill: how the driver works, for example PR structure | Agent work | Now: decided; PR rules sit in prose today |
+| S29, S30, S31 | `postRun` | Skill for the how; `when:` is the tool's | Agent work; Ship | Now: a step's procedure is forced into a rule today |
+| S20 | `extensions.claude-code` | Config | Adapt | Now |
+| S23 | Rule text | Skill: the project's own rules; never a copy of a bundled key | Agent work | Now |
+| S72 | Several skills on one note | Skill | Intend | Wait: held |
+| S33 | Project dispatch overlay | Config | Agent work | Now: exists (P12) |
+| S73 | Research method per decision class | Skill | Decide | Wait: held |
+| S74 | Acceptance method | Skill | Evaluate | Wait: held |
 
 **Task Orchestrator only**, so not offered as extension points: S21 template record (written by setup), S70 `rank` (data the tool writes from the user's words), S60 agreed-plan store, S62 ruling provenance, S37 and S38 the decisions surface, S75 purpose grammars, S79 served default seats, and the rule that a step's skill never carries its own trigger ([0021](decisions/0021-parsed-formats.md)), which is a placement rule rather than a seam.
