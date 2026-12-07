@@ -175,7 +175,7 @@ Items move queue, work, review, terminal through `advance` `transition` triggers
 {"tool": "advance", "op": "transition", "args": {"itemId": "<design-id>", "trigger": "start"}}
 ```
 
-Check `ok` and `data.results[0].newRole`; on a failure `data.results[0].error.code` (`gate_blocked`: `error.detail.missing` names the unfilled notes). Point out `cascades`: a parent whose schema lifecycle is `auto` (or that has no schema) moves `queue` to `work` when its first child starts and is listed there; a `manual` container does not cascade and stays in `queue` (`cascades` empty) until advanced itself. In a real workflow **each subagent calls this** when it begins its item.
+Check `ok` and `data.results[0].newRole`; on a failure `data.results[0].error.code` (`gate_blocked`: `error.detail.missing` names the unfilled notes). Point out `cascades`: a parent whose schema lifecycle is `auto` (or that has no schema) moves `queue` to `work` when its first child starts and is listed there; a `manual` or `permanent` container does not cascade and stays in `queue` (`cascades` empty) until advanced itself. In a real workflow **each subagent calls this** when it begins its item.
 
 **5b. Complete the design task:**
 
@@ -183,7 +183,7 @@ Check `ok` and `data.results[0].newRole`; on a failure `data.results[0].error.co
 {"tool": "advance", "op": "transition", "args": {"itemId": "<design-id>", "trigger": "complete"}}
 ```
 
-If `<task-type>` has a review phase, `complete` from work fails `invalid_transition`: such an item reaches terminal only from review, so send `start` twice instead (into review, then to terminal). Point out `unblocked`: implement is now unblocked. An `auto` container stays in `work` while siblings are active and completes with the last child; a `manual` one moves only when you advance it.
+If `<task-type>` has a review phase, `complete` from work fails `invalid_transition`: such an item reaches terminal only from review, so send `start` twice instead (into review, then to terminal). Point out `unblocked`: implement is now unblocked. An `auto` container stays in `work` while siblings are active and completes with the last child; a `manual` or `permanent` one moves only when you advance it.
 
 **5c. Confirm what is next:**
 
