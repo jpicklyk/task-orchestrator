@@ -12,7 +12,7 @@ package io.github.jpicklyk.mcptask.current.architecture
  * A reference is an import, or a fully qualified name on a code line, read from the lexed text (comments gone, literal
  * contents blanked); the `package` line is never one.
  *
- * - M1: the model references only the model, `java.*` and `kotlin.*`.
+ * - M1: the model references only the model, `kotlin.*` and the `java.time` and `java.util` packages (no subpackage).
  * - M2: the model declares no `*Service`, `*Store`, `*Repository` or `*Handler` type and no `suspend fun`.
  * - S1: nothing outside a slice references its `internal` packages, or wildcard-imports any package of it.
  * - S2: the graph of slices and platform folders has no cycle.
@@ -127,7 +127,10 @@ internal class SliceRules(
 
     fun m1(): List<Violation> =
         check({ it.place.area == Area.MODEL }) { _, name ->
-            val allowed = placeOfName(name)?.area == Area.MODEL || name.startsWith("java.") || name.startsWith("kotlin.")
+            val allowed =
+                placeOfName(name)?.area == Area.MODEL ||
+                    name.substringBeforeLast('.') in MODEL_JAVA_PACKAGES ||
+                    name.startsWith("kotlin.")
             if (allowed) null else "M1: the model references $name"
         }
 
@@ -246,6 +249,7 @@ internal class SliceRules(
         private const val WIRE = "wire"
         private const val CONTRIBUTION_SUFFIX = "Tools"
         private val LAYERS = listOf(DOMAIN, APP, SQLITE, WIRE)
+        private val MODEL_JAVA_PACKAGES = setOf("java.time", "java.util")
         private val TRANSPORTS = listOf("io.ktor", "io.modelcontextprotocol")
         private val ADAPTER_PACKAGES = listOf("org.jetbrains.exposed", "org.sqlite") + TRANSPORTS
 
