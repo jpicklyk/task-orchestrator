@@ -276,7 +276,6 @@ class ItemCommandService(
                     title = cmd.title,
                     description = cmd.description,
                     summary = cmd.summary,
-                    role = Role.QUEUE,
                     statusLabel = cmd.statusLabel,
                     priority = cmd.priority,
                     complexity = cmd.complexity,

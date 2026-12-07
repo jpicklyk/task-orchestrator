@@ -1,7 +1,6 @@
 package io.github.jpicklyk.mcptask.current.architecture
 
 import org.junit.jupiter.api.Test
-import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -13,7 +12,7 @@ import kotlin.test.assertTrue
  * `application/service/ActorTrustPolicy.kt`, and `CurrentMcpServer` no longer defaults `appConfig`.
  *
  * Oracles: O-PLAN = plan v4-phase3-core.md 4.1 R1; O-SCOPE = the item's task-scope sections 1-3; O-AR58 = AR-58 edge 1
- * (no service file imports the layer above it, now `server`); O-AR95 = AR-95 items 1-3; O-CONV = [LayeringTest] convention
+ * (no service file imports the layer above it, now `server`); O-AR95 = AR-95 items 1-3; O-CONV = [SliceRules] convention
  * "an import and a FQN reference on a code line count; KDoc and comment lines do not".
  *
  * Every "none found" assertion is paired with an in-test positive control that runs the SAME matcher on a synthetic source
@@ -124,24 +123,6 @@ class IdentityPackageTest {
             val hits = nimbusdsOutsideIdentity(listOf(synthetic("infrastructure/config/X.kt", line)))
             assertEquals(emptyList(), hits, "must NOT be flagged: $line")
         }
-    }
-
-    // endregion
-
-    // region S4 layering baseline
-
-    @Test
-    fun `S4 the layering baseline parses to an empty set`() {
-        val baseline = LayeringRules.parseBaseline(File("src/test/resources/architecture/layering-baseline.txt").readLines())
-        assertEquals(emptySet(), baseline, "layering-baseline.txt must hold no entry lines (header comments only)")
-    }
-
-    @Test
-    fun `S4 the baseline parser distinguishes a header-only file from one with an entry`() {
-        val header = listOf("# Layering baseline", "#", "", "   ", "# infrastructure -> interfaces (R3)")
-        assertEquals(emptySet(), LayeringRules.parseBaseline(header))
-        val withEntry = header + "infrastructure/x/A.kt -> io.github.jpicklyk.mcptask.current.interfaces.B"
-        assertEquals(1, LayeringRules.parseBaseline(withEntry).size, "control: a real entry line must survive parsing")
     }
 
     // endregion

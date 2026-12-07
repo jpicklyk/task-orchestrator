@@ -8,21 +8,15 @@ import kotlin.test.assertTrue
 
 /**
  * Dialect-neutrality guard (item b094eb86, charter D20): SQLite and Exposed are confined to
- * `infrastructure/sqlite/`, `platform/sqlite/` (both, until the slice stores leave the first) and each slice's `<s>/internal/sqlite/`. Outside them, production code must not
+ * `platform/sqlite/` and each slice's `<s>/internal/sqlite/`. Outside them, production code must not
  * - R1: import or fully-qualify anything from `org.sqlite.` or `org.jetbrains.exposed.`, or
  * - R2: carry a SQLite-dialect token (or an `org.sqlite.` / `org.jetbrains.exposed.` reflection name) inside a string literal
  * Comments and KDoc are excluded. Violations are counted per file against the two-way ratcheted baseline
  * `dialect-neutrality-baseline.txt` (`<path> <count>`), which has been empty since P8 (P15 later deleted the file P8 repointed, `DeferredEventPublisher.kt`).
  */
 class DialectNeutralityTest {
-    /** Source text split into code (comments removed, literal contents blanked) and the contents of each string literal. */
-    data class Lexed(
-        val code: String,
-        val literals: List<String>
-    )
-
     companion object {
-        val SQLITE_ROOTS = listOf("infrastructure/sqlite/", "platform/sqlite/")
+        val SQLITE_ROOTS = listOf("platform/sqlite/")
 
         val R1 = Regex("""\borg\.(sqlite|jetbrains\.exposed)\.""")
 
@@ -53,99 +47,18 @@ class DialectNeutralityTest {
 
         fun isR2(literal: String): Boolean = R2_CI.containsMatchIn(literal) || R2_MATCH.containsMatchIn(literal)
 
-        /** True when [path] is `<s>/internal/sqlite/..` of a slice (a first folder that is not a legacy layer or shared area). */
+        /** True when [path] is `<s>/internal/sqlite/..` of a slice (a first folder that is not a shared area). */
         private fun isSliceSqlite(path: String): Boolean {
             val parts = path.split('/')
             return GuardSupport.sliceOf(path) != null && parts.size >= 4 && parts[1] == "internal" && parts[2] == "sqlite"
         }
 
-        /** True when [path] lies under a SQLite root (trailing slash, so `infrastructure/sqlitex/` is not exempt) or a slice's `internal/sqlite/`. */
+        /** True when [path] lies under a SQLite root (trailing slash, so `platform/sqlitex/` is not exempt) or a slice's `internal/sqlite/`. */
         fun isExempt(path: String): Boolean = SQLITE_ROOTS.any { path.startsWith(it) } || isSliceSqlite(path)
-
-        fun lex(text: String): Lexed {
-            val code = StringBuilder()
-            val literals = mutableListOf<String>()
-            val triple = "\"\"\""
-            var i = 0
-            val n = text.length
-            while (i < n) {
-                val c = text[i]
-                when {
-                    text.startsWith("//", i) -> {
-                        while (i < n && text[i] != '\n') i++
-                    }
-
-                    text.startsWith("/*", i) -> {
-                        var depth = 1
-                        i += 2
-                        while (i < n && depth > 0) {
-                            when {
-                                text.startsWith("/*", i) -> {
-                                    depth++
-                                    i += 2
-                                }
-
-                                text.startsWith("*/", i) -> {
-                                    depth--
-                                    i += 2
-                                }
-
-                                else -> {
-                                    if (text[i] == '\n') code.append('\n')
-                                    i++
-                                }
-                            }
-                        }
-                    }
-
-                    text.startsWith(triple, i) -> {
-                        val end = text.indexOf(triple, i + 3).let { if (it < 0) n else it }
-                        val body = text.substring(i + 3, end)
-                        literals += body
-                        code.append("\"\"").append("\n".repeat(body.count { it == '\n' }))
-                        i = minOf(n, end + 3)
-                    }
-
-                    c == '"' -> {
-                        val sb = StringBuilder()
-                        i++
-                        while (i < n && text[i] != '"' && text[i] != '\n') {
-                            if (text[i] == '\\' && i + 1 < n) {
-                                sb.append(text[i]).append(text[i + 1])
-                                i += 2
-                            } else {
-                                sb.append(text[i])
-                                i++
-                            }
-                        }
-                        literals += sb.toString()
-                        code.append("\"\"")
-                        if (i < n && text[i] == '"') i++
-                    }
-
-                    c == '\'' -> {
-                        val end =
-                            if (i + 1 < n && text[i + 1] == '\\') {
-                                text.indexOf('\'', i + 3).let { if (it < 0) i else it }
-                            } else {
-                                i + 2
-                            }
-                        code.append("''")
-                        i = minOf(n - 1, end) + 1
-                    }
-
-                    else -> {
-                        code.append(c)
-                        i++
-                    }
-                }
-            }
-            return Lexed(code.toString(), literals)
-        }
 
         /** R1 + R2 violations in one file's text: code lines naming org.sqlite/exposed, plus dialect-token string literals. */
         fun violations(text: String): Int {
-            val lexed = lex(text)
+            val lexed = GuardSupport.lex(text)
             val r1 = lexed.code.lineSequence().count { R1.containsMatchIn(it) }
             val r2 = lexed.literals.count { isR2(it) || R1.containsMatchIn(it) }
             return r1 + r2
@@ -153,9 +66,9 @@ class DialectNeutralityTest {
     }
 
     @Test
-    fun `production code outside infrastructure sqlite and platform sqlite matches the ratcheted dialect-neutrality baseline`() {
+    fun `production code outside the SQLite folders matches the ratcheted dialect-neutrality baseline`() {
         val all = GuardSupport.productionSources()
-        assertTrue(all.any { isExempt(it.path) }, "no infrastructure/sqlite or platform/sqlite sources in scope: misrooted Konsist scope")
+        assertTrue(all.any { isExempt(it.path) }, "no platform/sqlite or internal/sqlite sources in scope: misrooted Konsist scope")
         val actual = GuardSupport.countByFile(all.filterNot { isExempt(it.path) }) { violations(it.text) }
         val message =
             GuardSupport.ratchet(actual, GuardSupport.readBaseline("dialect-neutrality-baseline.txt"), "dialect-neutrality-baseline.txt")
@@ -224,9 +137,10 @@ class DialectNeutralityTest {
 
     @Test
     fun `the sqlite prefix is exempt only with its trailing slash`() {
-        assertTrue(isExempt("infrastructure/sqlite/repository/A.kt"))
         assertTrue(isExempt("platform/sqlite/schema/A.kt"))
-        assertTrue(!isExempt("infrastructure/sqlitex/A.kt"))
+        assertTrue(!isExempt("platform/other/sqlite/A.kt"), "only platform/sqlite/ itself")
+        assertTrue(!isExempt("model/sqlite/A.kt"))
+        assertTrue(!isExempt("server/internal/sqlite/A.kt"), "the host is not a slice")
         assertTrue(!isExempt("platform/sqlitex/A.kt"))
         assertTrue(isExempt("telemetry/internal/sqlite/A.kt"))
         assertTrue(isExempt("telemetry/internal/sqlite/repo/A.kt"))
@@ -234,13 +148,10 @@ class DialectNeutralityTest {
         assertTrue(!isExempt("telemetry/sqlite/A.kt"))
         assertTrue(!isExempt("telemetry/internal/app/A.kt"))
         assertTrue(!isExempt("platform/internal/sqlite/A.kt"), "platform is not a slice")
-        assertTrue(!isExempt("interfaces/api/v1/events/DeferredEventPublisher.kt"))
         val text = "import org.sqlite.JDBC"
         val sources =
             listOf(
-                GuardSupport.Source("infrastructure/sqlite/A.kt", text),
                 GuardSupport.Source("platform/sqlite/A.kt", text),
-                GuardSupport.Source("infrastructure/sqlitex/B.kt", text),
                 GuardSupport.Source("platform/sqlitex/B.kt", text),
                 GuardSupport.Source("telemetry/internal/sqlite/A.kt", text),
                 GuardSupport.Source("telemetry/internal/sqlitex/B.kt", text),
@@ -250,7 +161,6 @@ class DialectNeutralityTest {
         val counted = GuardSupport.countByFile(sources.filterNot { isExempt(it.path) }) { violations(it.text) }
         assertEquals(
             mapOf(
-                "infrastructure/sqlitex/B.kt" to 1,
                 "platform/sqlitex/B.kt" to 1,
                 "telemetry/internal/sqlitex/B.kt" to 1,
                 "telemetry/sqlite/B.kt" to 1,

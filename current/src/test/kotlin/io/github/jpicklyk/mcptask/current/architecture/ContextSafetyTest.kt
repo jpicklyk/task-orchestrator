@@ -7,19 +7,19 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Context-safety guard for the application layer (item 9343ad8d, S10; the layer is `application/` plus the `platform/`
- * folders that count as application in [LayeringRules], plus each slice's top package and its `internal/app/`, plus the
- * host files of [SCANNED_HOST_FILES]): code in it must not block a thread or escape structured
- * concurrency. A code line matching [PATTERN] is a violation. Oracle: task-scope
+ * Context-safety guard for application code (item 9343ad8d, S10; that is each slice's public surface and its
+ * `internal/app/`, the platform folders of [SCANNED_PLATFORM_FOLDERS] and the host files of [SCANNED_HOST_FILES]): it
+ * must not block a thread or escape structured concurrency. A code line matching [PATTERN] is a violation. Oracle: task-scope
  * section 7 (ContextSafetyTest) and carry-in 3: two-way ratcheted baseline
  * `context-safety-baseline.txt` (`<path> <count>`), seeded from the 7 `runBlocking` bridge files that P9 deletes.
  */
 class ContextSafetyTest {
     companion object {
-        /** The layers the guard scans: the application layer, and a slice's top package, which holds what other slices and the platform name. */
-        val SCANNED_LAYERS = setOf("application", LayeringRules.SLICE_TOP)
+        /** The platform folders that hold application code rather than an adapter or a process concern. */
+        val SCANNED_PLATFORM_FOLDERS =
+            setOf("port", "call", "calltelemetry", "eventrecording", "idempotency", "support", "request")
 
-        /** Application code that moved into the host: still scanned until step 9 re-points this guard. */
+        /** Application code that lives in the host. */
         val SCANNED_HOST_FILES =
             setOf(
                 "server/BuildInfo.kt",
@@ -28,7 +28,14 @@ class ContextSafetyTest {
                 "server/tool/BatchRunner.kt"
             )
 
-        fun isScanned(path: String): Boolean = LayeringRules.layerOf(path) in SCANNED_LAYERS || path in SCANNED_HOST_FILES
+        fun isScanned(path: String): Boolean {
+            val parts = path.split('/')
+            val surfaceOrApp =
+                GuardSupport.sliceOf(path) != null &&
+                    (parts.size == 2 || (parts.size >= 4 && parts[1] == "internal" && parts[2] == "app"))
+            val platform = parts.size > 2 && parts[0] == "platform" && parts[1] in SCANNED_PLATFORM_FOLDERS
+            return surfaceOrApp || platform || path in SCANNED_HOST_FILES
+        }
 
         val PATTERN =
             Regex(
@@ -47,6 +54,8 @@ class ContextSafetyTest {
         assertTrue(sources.isNotEmpty(), "no application sources in scope: misrooted Konsist scope")
         val missing = SCANNED_HOST_FILES - sources.map { it.path }.toSet()
         assertTrue(missing.isEmpty(), "listed host files are not production sources (renamed or deleted?): $missing")
+        val empty = SCANNED_PLATFORM_FOLDERS.filter { folder -> sources.none { it.path.startsWith("platform/$folder/") } }
+        assertTrue(empty.isEmpty(), "listed platform folders hold no production source (renamed or deleted?): $empty")
         val actual = GuardSupport.countByFile(sources) { violations(it.text) }
         val message = GuardSupport.ratchet(actual, GuardSupport.readBaseline("context-safety-baseline.txt"), "context-safety-baseline.txt")
         assertNull(message, "$message\n\nActual set (for re-seeding):\n${GuardSupport.asBaselineText(actual)}")
@@ -54,14 +63,19 @@ class ContextSafetyTest {
 
     @Test
     fun `a slice top package and its internal app folder are scanned but its wire and sqlite folders are not`() {
-        assertTrue(LayeringRules.layerOf("telemetry/A.kt") in SCANNED_LAYERS)
-        assertTrue(LayeringRules.layerOf("telemetry/internal/app/A.kt") in SCANNED_LAYERS)
-        assertTrue(LayeringRules.layerOf("telemetry/internal/wire/A.kt") !in SCANNED_LAYERS)
-        assertTrue(LayeringRules.layerOf("telemetry/internal/sqlite/A.kt") !in SCANNED_LAYERS)
-        assertTrue(
-            LayeringRules.layerOf("telemetry/internal/A.kt") !in SCANNED_LAYERS,
-            "a misshaped slice path is a layering violation, not a scanned file"
-        )
+        assertTrue(isScanned("telemetry/A.kt"))
+        assertTrue(isScanned("telemetry/internal/app/A.kt"))
+        assertTrue(!isScanned("telemetry/internal/wire/A.kt"))
+        assertTrue(!isScanned("telemetry/internal/sqlite/A.kt"))
+        assertTrue(!isScanned("telemetry/internal/domain/A.kt"))
+        assertTrue(!isScanned("telemetry/internal/A.kt"), "a misshaped slice path breaks rule S7, it is not a scanned file")
+    }
+
+    @Test
+    fun `the listed platform folders are scanned and the other platform folders and the model are not`() {
+        SCANNED_PLATFORM_FOLDERS.forEach { assertTrue(isScanned("platform/$it/A.kt"), it) }
+        listOf("platform/sqlite/A.kt", "platform/retention/A.kt", "platform/A.kt", "model/item/A.kt", "CurrentMain.kt")
+            .forEach { assertTrue(!isScanned(it), it) }
     }
 
     @Test

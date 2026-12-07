@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
  * prefix). Comments and string contents are ignored.
  *
  * Ratchet: violations are compared with the checked-in baseline `architecture/knowledge-boundary-baseline.txt`
- * (one `<path> -> <referenced FQN>` per line, intentionally EMPTY), both ways like LayeringTest: a violation not in the
+ * (one `<path> -> <referenced FQN>` per line, intentionally EMPTY), both ways like the other ratchets: a violation not in the
  * baseline fails, and so does a baseline line that no longer matches a real violation.
  *
  * Vacuity: the matcher is proven on shapes it must flag and shapes it must ignore, the scope function on included and
@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
  * would otherwise pass the scan vacuously).
  *
  * Known limit (accepted, not hidden): a same-package or wildcard-imported simple name with no fully-qualified token is not
- * seen; the rule is import and FQN based like LayeringTest.
+ * seen; the rule is import and FQN based like [SliceRules].
  *
  * Oracle: task-scope D14 and AC6.
  */
