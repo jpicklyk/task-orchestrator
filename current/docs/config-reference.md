@@ -130,8 +130,9 @@ note body never fills it. It is filled only when the latest answered decision of
   `Findings:`, each with text after the colon (on a type with no review phase, `Findings: no review phase`). The server
   checks that they are there, not what they say.
 
-When the item last left `terminal` is read from its transition events, so with `RETENTION_AUDIT_EVENTS_DAYS` above 0 a
-pruned reopen can let an answer given before it count again.
+When the item last left `terminal` is read from its transition events and from the `item.pinned` events of lifecycle
+flips (a flip recorded by an earlier server version carries no roles and is not seen), so with
+`RETENTION_AUDIT_EVENTS_DAYS` above 0 a pruned reopen or flip can let an answer given before it count again.
 
 When the same key is declared more than once (a schema and its traits), the merged entry takes `satisfied_by` from the
 first declaration that has one and is required, so a plain declaration never drops it.

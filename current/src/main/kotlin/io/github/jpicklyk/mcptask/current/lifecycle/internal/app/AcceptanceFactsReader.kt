@@ -52,7 +52,8 @@ internal object AcceptanceFactsReader {
     }
 
     /**
-     * When [itemId] last left terminal: the time of its newest transition out of terminal, or null when there is none.
+     * When [itemId] last left terminal: the time of its newest row whose `fromRole` is terminal, or null when there is
+     * none. Both a transition row and the pin row of a lifecycle flip (which writes no transition) are such rows.
      * The one staleness read of the acceptance gate (decision 0012: computed from the events, never stored).
      */
     suspend fun lastLeftTerminalAt(
@@ -64,7 +65,7 @@ internal object AcceptanceFactsReader {
             val page =
                 stores.eventStore().findByEntity(
                     itemId,
-                    setOf(DomainEvent.ITEM_TRANSITIONED),
+                    setOf(DomainEvent.ITEM_TRANSITIONED, DomainEvent.ITEM_PINNED),
                     PageRequest(PageRequest.MAX_LIMIT, offset)
                 )
             page.items.firstOrNull { fromRoleOf(it.data) == TERMINAL_WIRE }?.let { return it.occurredAt }

@@ -148,14 +148,19 @@ class SchemaPinService(
                 pin.schemaKey?.let { pin.builds ?: true }
             )
 
-        /** The `item.pinned` row for [itemId] (under [rootId]) moving from [from] to [to] for [reason]. */
+        /**
+         * The `item.pinned` row for [itemId] (under [rootId]) moving from [from] to [to] for [reason]. [fromRole] and
+         * [toRole] are given only when the same write changed the stored role.
+         */
         fun pinnedEvent(
             itemId: UUID,
             rootId: UUID,
             from: SchemaPin?,
             to: SchemaPin,
-            reason: PinReason
-        ): DomainEvent.ItemPinned = DomainEvent.ItemPinned(itemId, rootId, from?.let { refOf(it) }, refOf(to), reason)
+            reason: PinReason,
+            fromRole: String? = null,
+            toRole: String? = null
+        ): DomainEvent.ItemPinned = DomainEvent.ItemPinned(itemId, rootId, from?.let { refOf(it) }, refOf(to), reason, fromRole, toRole)
 
         private fun layerOf(source: ConfigSource): PinLayer =
             when (source) {

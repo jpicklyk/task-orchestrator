@@ -1,7 +1,12 @@
 package io.github.jpicklyk.mcptask.current.interfaces.mcp.tools
 
+import io.github.jpicklyk.mcptask.current.config.ConfigPushResult
 import io.github.jpicklyk.mcptask.current.config.internal.wire.CfgKit
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
+import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
+import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
+import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.IW_ACTOR
+import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.IwKit
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -14,14 +19,18 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestOption
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestStatus
 import io.github.jpicklyk.mcptask.current.model.run.RunSeatLink
+import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.test.advanceTool
 import io.github.jpicklyk.mcptask.current.test.callTool
 import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.transitionOp
+import io.github.jpicklyk.mcptask.current.test.updateOp
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -38,6 +47,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -71,6 +81,12 @@ class AcceptanceGateTest {
             notes:
               - { key: acceptance, role: queue, required: true, $satisfiedBy }
           leaf:
+            notes: []
+          page:
+            lifecycle: none
+            notes: []
+        traits:
+          t-one:
             notes: []
         decision_classes:
           acceptance:
@@ -155,6 +171,24 @@ class AcceptanceGateTest {
                 )
             }
         }
+
+        suspend fun write(op: JsonObject) {
+            IwKit(rig)
+                .call(op, actor = IW_ACTOR)
+                .envelope.body
+                .okResult()
+        }
+
+        suspend fun changeType(
+            item: WorkItem,
+            type: String
+        ) = write(updateOp(item.id, "type" to JsonPrimitive(type)))
+
+        /** The one `item.pinned` row [block] writes for [item]. */
+        suspend fun pinRow(
+            item: WorkItem,
+            block: suspend () -> Unit
+        ): EventRecord = rig.written(block).second.single { it.type == "item.pinned" && it.entityId == item.id }
 
         suspend fun context(item: WorkItem): JsonObject {
             val body =
@@ -394,5 +428,60 @@ class AcceptanceGateTest {
             assertEquals("gate_blocked", f.trigger(alone, "complete").errorAt(0).str("code"))
             f.decision(alone)
             assertEquals("terminal", f.trigger(alone, "complete").okResult().str("newRole"))
+        }
+
+    @Test
+    fun `T9 an answer given before a type change flipped the item out of terminal does not fill it`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open, so the flip back is allowed
+            val item = f.reviewItem()
+            f.decision(item)
+            f.assertAccepted(item, "first acceptance")
+            f.changeType(item, "page")
+            f.changeType(item, "reviewed")
+            assertEquals("work", f.trigger(item, "start").okResult().str("newRole"))
+            assertEquals("review", f.trigger(item, "start").okResult().str("newRole"))
+
+            f.assertRefused(item, "answered before the flip")
+            f.decision(item, answeredAt = Instant.now().plusSeconds(5))
+            f.assertAccepted(item, "answered after the flip back")
+        }
+
+    @Test
+    fun `T10 a repin flip records its roles and stales the answer and a trait change records none`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open, so the flip back is allowed
+            val item = f.reviewItem()
+            f.decision(item)
+            f.assertAccepted(item, "first acceptance")
+            val none = "work_item_schemas:\n  reviewed:\n    lifecycle: none\n    notes: []\n"
+            assertIs<ConfigPushResult.Success>(checkNotNull(f.rig.ctx.configService).push(f.root.id, none))
+
+            val repin =
+                buildJsonObject {
+                    put("op", "repin")
+                    put("id", item.id.toString())
+                }
+            val out = f.pinRow(item) { f.write(repin) }
+            assertEquals("repin", out.str("reason"), out.data)
+            assertEquals("terminal", out.str("fromRole"), out.data)
+            assertEquals("none", out.str("toRole"), out.data)
+
+            val back = f.pinRow(item) { f.changeType(item, "flow") }
+            assertEquals("none", back.str("fromRole"), back.data)
+            assertEquals("queue", back.str("toRole"), back.data)
+            assertEquals("work", f.trigger(item, "start").okResult().str("newRole"))
+            f.assertRefused(item, "answered before the repin flip")
+            f.decision(item, answeredAt = Instant.now().plusSeconds(5))
+            f.assertAccepted(item, "answered after the flip back")
+
+            val traited = f.item("flow", Role.WORK)
+            val traits = JsonArray(listOf(JsonPrimitive("t-one")))
+            val plain = f.pinRow(traited) { f.write(updateOp(traited.id, "traits" to traits)) }
+            assertEquals("trait_change", plain.str("reason"), plain.data)
+            assertFalse("fromRole" in plain.payload(), plain.data)
+            assertFalse("toRole" in plain.payload(), plain.data)
         }
 }

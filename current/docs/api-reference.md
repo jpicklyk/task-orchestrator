@@ -121,9 +121,10 @@ update or a move within the same root leaves the pin alone. See `config-referenc
 **Lifecycle flips.** Only a `type` change and `repin` may move an item between role-bearing and lifecycle-free.
 Into lifecycle-free: from `queue` or `terminal` only, and only with no `blocks` edge in either direction; the role,
 previous role, status label and claim are cleared. Out of lifecycle-free: the item enters `queue`, under the same
-closed-parent rule as `create`. A flip records `item.updated` (fields include `role`) and `item.pinned`, and writes
-no transition and runs no cascade. Any other crossing fails `invalid_transition` (`detail: {itemId, fromRole, trigger,
-allowed: []}`, `fromRole` the role or `none`, `trigger` `type_change` or `repin`) and writes nothing. A `reparent`
+closed-parent rule as `create`. A flip records `item.updated` (fields include `role`) and `item.pinned` (with
+`fromRole` and `toRole`), and writes no transition and runs no cascade. Any other crossing fails `invalid_transition`
+(`detail: {itemId, fromRole, trigger, allowed: []}`, `fromRole` the role or `none`, `trigger` `type_change` or `repin`)
+and writes nothing. A `reparent`
 (the item or any descendant moving with it), `trait_change` or `reopen` whose new pin would change an item's lifecycle
 class fails the same way with that `trigger`.
 
@@ -172,6 +173,7 @@ principal of the `item.created`, `item.updated`, `item.reparented`, `item.delete
 writes. `item.pinned` (`{from, to, reason}`, where `from` / `to` are `{server, root, key, layer, builds}` with the two config
 version ids; `builds` is whether the pinned schema builds, null for a schema-free pin, and a row without it predates the
 field and does not say whether that pin built) is recorded in the events table only; it is not projected onto the SSE stream.
+The row of a lifecycle flip also carries `fromRole` and `toRole` (the role, or `none`); no other `item.pinned` row has them.
 
 ```json
 {
