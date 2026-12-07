@@ -8,7 +8,8 @@ import kotlin.test.assertTrue
 
 /**
  * Context-safety guard for the application layer (item 9343ad8d, S10; the layer is `application/` plus the `platform/`
- * folders that count as application in [LayeringRules], plus each slice's top package and its `internal/app/`): code in it must not block a thread or escape structured
+ * folders that count as application in [LayeringRules], plus each slice's top package and its `internal/app/`, plus the
+ * host files of [SCANNED_HOST_FILES]): code in it must not block a thread or escape structured
  * concurrency. A code line matching [PATTERN] is a violation. Oracle: task-scope
  * section 7 (ContextSafetyTest) and carry-in 3: two-way ratcheted baseline
  * `context-safety-baseline.txt` (`<path> <count>`), seeded from the 7 `runBlocking` bridge files that P9 deletes.
@@ -17,6 +18,17 @@ class ContextSafetyTest {
     companion object {
         /** The layers the guard scans: the application layer, and a slice's top package, which holds what other slices and the platform name. */
         val SCANNED_LAYERS = setOf("application", LayeringRules.SLICE_TOP)
+
+        /** Application code that moved into the host: still scanned until step 9 re-points this guard. */
+        val SCANNED_HOST_FILES =
+            setOf(
+                "server/BuildInfo.kt",
+                "server/RepositoryProvider.kt",
+                "server/ToolExecutionContext.kt",
+                "server/tool/BatchRunner.kt"
+            )
+
+        fun isScanned(path: String): Boolean = LayeringRules.layerOf(path) in SCANNED_LAYERS || path in SCANNED_HOST_FILES
 
         val PATTERN =
             Regex(
@@ -31,8 +43,10 @@ class ContextSafetyTest {
 
     @Test
     fun `application code matches the ratcheted context-safety baseline`() {
-        val sources = GuardSupport.productionSources().filter { LayeringRules.layerOf(it.path) in SCANNED_LAYERS }
+        val sources = GuardSupport.productionSources().filter { isScanned(it.path) }
         assertTrue(sources.isNotEmpty(), "no application sources in scope: misrooted Konsist scope")
+        val missing = SCANNED_HOST_FILES - sources.map { it.path }.toSet()
+        assertTrue(missing.isEmpty(), "listed host files are not production sources (renamed or deleted?): $missing")
         val actual = GuardSupport.countByFile(sources) { violations(it.text) }
         val message = GuardSupport.ratchet(actual, GuardSupport.readBaseline("context-safety-baseline.txt"), "context-safety-baseline.txt")
         assertNull(message, "$message\n\nActual set (for re-seeding):\n${GuardSupport.asBaselineText(actual)}")
@@ -48,6 +62,13 @@ class ContextSafetyTest {
             LayeringRules.layerOf("telemetry/internal/A.kt") !in SCANNED_LAYERS,
             "a misshaped slice path is a layering violation, not a scanned file"
         )
+    }
+
+    @Test
+    fun `the listed host files are scanned and the rest of the host is not`() {
+        SCANNED_HOST_FILES.forEach { assertTrue(isScanned(it), it) }
+        assertTrue(!isScanned("server/CurrentMcpServer.kt"))
+        assertTrue(!isScanned("server/tool/ToolDispatcher.kt"))
     }
 
     @Test

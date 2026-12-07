@@ -87,7 +87,7 @@ class P5bWriteUnitGuardsTest {
                 "knowledge/internal/sqlite/search/SqliteSearchEngine.kt",
                 "platform/sqlite/repository/WorkItemRows.kt",
                 "claim/internal/sqlite/SQLiteResourceLeaseRepository.kt",
-                "interfaces/api/v1/routes/ItemRoutes.kt"
+                "server/rest/ItemRoutes.kt"
             )
         val present = sources.map { it.path }.toSet()
         burned.forEach { assertTrue(it in present, "burned file is not a production source (renamed or deleted?): $it") }
@@ -106,12 +106,13 @@ class P5bWriteUnitGuardsTest {
          * and with ShutdownCoordinator.kt re-keyed to its path under platform/shutdown (moved unchanged, count unchanged),
          * and with ConfigSession.kt re-keyed to its path under platform/support (moved, count unchanged),
          * and with the four config files re-keyed to their paths in the config slice (moved unchanged, counts unchanged),
-         * and with SQLiteWorkItemRepository.kt re-keyed to its path in the item slice (moved unchanged, count unchanged).
+         * and with SQLiteWorkItemRepository.kt re-keyed to its path in the item slice (moved unchanged, count unchanged),
+         * and with CurrentMcpServer.kt and ItemRoutes.kt re-keyed to their paths in the server host (counts unchanged).
          */
         val PRE_P5B_BASELINE: Map<String, Int> =
             """
             CurrentMain.kt 1
-            bootstrap/CurrentMcpServer.kt 9
+            server/CurrentMcpServer.kt 9
             platform/support/ConfigSession.kt 1
             config/ConfigService.kt 1
             application/service/RoleTransitionHandler.kt 1
@@ -136,7 +137,7 @@ class P5bWriteUnitGuardsTest {
             interfaces/api/v1/routes/DependencyRoutes.kt 2
             interfaces/api/v1/routes/DependencyWriteRoutes.kt 4
             interfaces/api/v1/routes/EffectiveConfigRoutes.kt 1
-            interfaces/api/v1/routes/ItemRoutes.kt 6
+            server/rest/ItemRoutes.kt 6
             interfaces/api/v1/routes/ItemWriteRoutes.kt 7
             interfaces/api/v1/routes/NoteRoutes.kt 2
             interfaces/api/v1/routes/NoteWriteRoutes.kt 3

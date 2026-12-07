@@ -71,8 +71,8 @@ data class VerificationResult(
 
 /**
  * The ONE mapping from a stored verification (`notes.verification_status`, `events.proof_status`,
- * `call_log.proof_status`) to the proof vocabulary, as wire spellings. `application.api.ProofStatus.fromStored` is this
- * mapping typed; the layers that cannot import `application.api` (services, telemetry) use [VerificationResult.proofWire].
+ * `call_log.proof_status`) to the proof vocabulary, as wire spellings. `platform.call.ProofStatus.fromStored` is this
+ * mapping typed; code that cannot import `platform.call` (IdentityPackageTest S7) uses [VerificationResult.proofWire].
  *
  * `verified`, `verified_stale`, `issued`, `none` and `rejected` map to themselves; `unchecked` is `issued` when
  * [verifier] is `api-bearer` (case-insensitive) and `none` for any other verifier; the legacy `absent`, `unverified`

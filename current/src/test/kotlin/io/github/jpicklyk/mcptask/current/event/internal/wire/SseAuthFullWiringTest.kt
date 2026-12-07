@@ -1,24 +1,24 @@
 package io.github.jpicklyk.mcptask.current.event.internal.wire
 
-import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
-import io.github.jpicklyk.mcptask.current.bootstrap.installMcpStreamableHttp
-import io.github.jpicklyk.mcptask.current.bootstrap.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
 import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.FROM_START
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.emit
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.sha256
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
+import io.github.jpicklyk.mcptask.current.server.DefaultRepositoryProvider
+import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
+import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
+import io.github.jpicklyk.mcptask.current.server.rest.sha256
 import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.plugins.sse.sse
@@ -52,7 +52,7 @@ import io.ktor.client.plugins.sse.SSE as ClientSSE
 /**
  * TEST-AUTHOR INDEPENDENT SUITE for item `3a6c0e5a` — SSE `?token=` gating and unauthenticated
  * mode, wired through the REAL production functions ([installMcpStreamableHttp] +
- * [installRestApiRoutes]), exactly as [io.github.jpicklyk.mcptask.current.interfaces.mcp.McpRestAuthBypassTest]
+ * [installRestApiRoutes]), exactly as [io.github.jpicklyk.mcptask.current.server.mcp.McpRestAuthBypassTest]
  * does. Unlike `EventRoutesTest` (which calls `eventRoutes(...)` directly), this suite proves the
  * FULL wiring: [ApiBearerAuth][io.github.jpicklyk.mcptask.current.identity.internal.wire.rest.ApiBearerAuth]
  * is an application-level plugin that intercepts every request, and the SSE route is only reachable
@@ -126,7 +126,7 @@ class SseAuthFullWiringTest {
 
     /** Mirrors CurrentMcpServer's production HTTP-mode wiring: MCP transport first, then the REST
      * API (which registers `/api/v1/events` only when [bus] is non-null). Same two production
-     * functions [McpRestAuthBypassTest][io.github.jpicklyk.mcptask.current.interfaces.mcp.McpRestAuthBypassTest]
+     * functions [McpRestAuthBypassTest][io.github.jpicklyk.mcptask.current.server.mcp.McpRestAuthBypassTest]
      * uses. */
     private fun Application.wireProd(
         apiConfig: ApiAuthConfig,

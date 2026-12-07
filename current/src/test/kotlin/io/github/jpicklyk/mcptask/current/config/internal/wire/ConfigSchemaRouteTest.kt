@@ -1,7 +1,7 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.TEST_TOKEN
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.configureTestApp
+import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
+import io.github.jpicklyk.mcptask.current.server.rest.configureTestApp
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText

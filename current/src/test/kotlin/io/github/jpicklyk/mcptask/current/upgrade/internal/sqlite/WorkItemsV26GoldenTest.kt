@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite
 
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.knowledge.Analyzer
 import io.github.jpicklyk.mcptask.current.knowledge.Corpus
 import io.github.jpicklyk.mcptask.current.knowledge.ScopeFilter
@@ -9,6 +8,7 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
+import io.github.jpicklyk.mcptask.current.server.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test

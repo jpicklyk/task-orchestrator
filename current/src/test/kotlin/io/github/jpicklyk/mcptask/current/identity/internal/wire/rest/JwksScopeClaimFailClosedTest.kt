@@ -11,9 +11,6 @@ import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
-import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
-import io.github.jpicklyk.mcptask.current.bootstrap.installMcpStreamableHttp
-import io.github.jpicklyk.mcptask.current.bootstrap.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
@@ -22,10 +19,13 @@ import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.CacheState
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksKeySetProvider
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksResult
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
+import io.github.jpicklyk.mcptask.current.server.DefaultRepositoryProvider
+import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
+import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.verifyWithExpiryOrNull

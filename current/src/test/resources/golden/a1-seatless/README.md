@@ -3,7 +3,7 @@
 Golden JSON snapshots pinning today's (pre-A1, base `f9d71a69`) MCP/REST response bytes for a
 SEAT-LESS configuration, captured by
 `SeatlessResponseGoldenTest`
-(`current/src/test/kotlin/io/github/jpicklyk/mcptask/current/interfaces/mcp/SeatlessResponseGoldenTest.kt`).
+(`current/src/test/kotlin/io/github/jpicklyk/mcptask/current/server/mcp/SeatlessResponseGoldenTest.kt`).
 Every later A1 stage (A1a model/parse/layering, A1b MCP serving, A1c REST) must keep these
 byte-identical, per `task-scope` §6.1 rule 1 / DEC-1 — this is the byte-identity gate for item
 `79cd4f0c-10aa-484e-b378-d4d5c0f10430` (acceptance criterion AC1).
@@ -81,7 +81,7 @@ PowerShell, from the worktree root:
 
 ```powershell
 $env:A1_GOLDEN_RECORD = "true"
-& .\gradlew.bat ":current:test" "--tests" "io.github.jpicklyk.mcptask.current.interfaces.mcp.SeatlessResponseGoldenTest"
+& .\gradlew.bat ":current:test" "--tests" "io.github.jpicklyk.mcptask.current.server.mcp.SeatlessResponseGoldenTest"
 Remove-Item Env:\A1_GOLDEN_RECORD
 ```
 

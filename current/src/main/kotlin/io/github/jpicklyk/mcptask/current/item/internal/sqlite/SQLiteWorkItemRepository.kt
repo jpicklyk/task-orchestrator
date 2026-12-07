@@ -14,7 +14,7 @@ import io.github.jpicklyk.mcptask.current.platform.time.SystemClock
  * delegated to its store ([SqliteItemStore], [SqliteHierarchyStore], `SqliteClaimStore`). Full-text search is the
  * knowledge slice's `SqliteSearchEngine`.
  * The stores share one [Clock]; callers that need a single store take it from
- * [io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider].
+ * [io.github.jpicklyk.mcptask.current.server.RepositoryProvider].
  */
 class SQLiteWorkItemRepository private constructor(
     private val items: SqliteItemStore,

@@ -5,7 +5,6 @@ import io.github.jpicklyk.mcptask.current.config.internal.wire.CfgKit
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.ToolServiceRegistry
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.IW_ACTOR
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.IwKit
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
@@ -26,6 +25,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.run.DecisionRaiseCommand
 import io.github.jpicklyk.mcptask.current.run.DecisionRaiseResult
 import io.github.jpicklyk.mcptask.current.run.RunToolServices
+import io.github.jpicklyk.mcptask.current.server.ToolServiceRegistry
 import io.github.jpicklyk.mcptask.current.test.advanceTool
 import io.github.jpicklyk.mcptask.current.test.callTool
 import io.github.jpicklyk.mcptask.current.test.errorAt

@@ -1,8 +1,5 @@
 package io.github.jpicklyk.mcptask.current.identity
 
-import io.github.jpicklyk.mcptask.current.bootstrap.CurrentMcpServer
-import io.github.jpicklyk.mcptask.current.bootstrap.Failed
-import io.github.jpicklyk.mcptask.current.bootstrap.Reason
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
@@ -10,6 +7,9 @@ import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
+import io.github.jpicklyk.mcptask.current.server.CurrentMcpServer
+import io.github.jpicklyk.mcptask.current.server.Failed
+import io.github.jpicklyk.mcptask.current.server.Reason
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir

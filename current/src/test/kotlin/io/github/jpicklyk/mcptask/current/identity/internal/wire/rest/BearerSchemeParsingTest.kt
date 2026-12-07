@@ -11,12 +11,12 @@ import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
 import io.github.jpicklyk.mcptask.current.identity.VerifiedApiToken
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.FROM_START
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.emit
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.sha256
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
+import io.github.jpicklyk.mcptask.current.server.rest.sha256
 import io.github.jpicklyk.mcptask.current.test.InMemoryEventStore
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.get

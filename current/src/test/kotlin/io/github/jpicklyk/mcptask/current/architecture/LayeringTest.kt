@@ -9,7 +9,8 @@ import kotlin.test.assertTrue
  * Enforces the layer model documented in CONTRIBUTING.md and `.claude/skills/repo-architecture/SKILL.md` over the PRODUCTION source
  * (`Konsist.scopeFromProduction()`; test sources are exempt): rules R1-R5 as defined, and self-tested, in
  * [LayeringRules] (R1-R3 the inward-only layer edges, R4 no MCP SDK or Ktor in domain and application, R5 no layer
- * imports the `bootstrap` composition root). The root package (`CurrentMain.kt`) and `bootstrap/` are not checked.
+ * imports the `server` host). The root package (`CurrentMain.kt`) is not checked; `server/` may reach every slice top but
+ * no slice `internal/` package. The legacy layer folders hold no production file.
  *
  * ## Baseline / ratchet
  *
@@ -47,10 +48,13 @@ class LayeringTest {
             "Expected >= 150 production Kotlin files in scope, found ${files.count()} - " +
                 "the Konsist scope may be misrooted (check the Gradle working directory).",
         )
-        listOf("model", "application", "infrastructure", "interfaces", "bootstrap", "platform").forEach { layer ->
+        listOf("model", "platform", "server").forEach { layer ->
             val count = files.count { normalizedPath(it.path).startsWith("$layer/") }
             assertTrue(count > 0, "Expected package '$layer' to have at least one file in scope, found 0.")
         }
+        val legacy = listOf("domain", "application", "infrastructure", "interfaces", "bootstrap")
+        val strays = files.map { normalizedPath(it.path) }.filter { it.substringBefore('/') in legacy }
+        assertTrue(strays.isEmpty(), "The legacy layer folders $legacy must hold no production file, found: $strays")
 
         val slices = files.mapNotNull { GuardSupport.sliceOf(normalizedPath(it.path)) }.toSet()
         assertTrue(

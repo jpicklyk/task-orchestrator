@@ -4,7 +4,6 @@ import ch.qos.logback.classic.Level
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.orFail
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.patchOf
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.configureWriteTestApp
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemCreateCommand
 import io.github.jpicklyk.mcptask.current.itemwrite.ParentChange
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -12,6 +11,7 @@ import io.github.jpicklyk.mcptask.current.platform.sqlite.StartupIntegrity
 import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.management.SchemaTestSupport.at
 import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.management.SchemaTestSupport.captureLogs
 import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.management.SchemaTestSupport.withConn
+import io.github.jpicklyk.mcptask.current.server.rest.configureWriteTestApp
 import io.github.jpicklyk.mcptask.current.test.TEST_ITEM_TYPE
 import io.github.jpicklyk.mcptask.current.test.createOp
 import io.github.jpicklyk.mcptask.current.test.createTreeOp

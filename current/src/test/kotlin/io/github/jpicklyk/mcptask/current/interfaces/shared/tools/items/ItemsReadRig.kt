@@ -2,16 +2,16 @@ package io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items
 
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.ADMIN_TOKEN
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.configureTestApp
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.itemRoutes
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.makeTestAuthConfig
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.ToolRegistry
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.model.item.Priority
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.parity.installParityRestApp
+import io.github.jpicklyk.mcptask.current.server.rest.ADMIN_TOKEN
+import io.github.jpicklyk.mcptask.current.server.rest.configureTestApp
+import io.github.jpicklyk.mcptask.current.server.rest.itemRoutes
+import io.github.jpicklyk.mcptask.current.server.rest.makeTestAuthConfig
+import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
+import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.testToolDispatcher
 import io.ktor.client.HttpClient

@@ -1,6 +1,6 @@
 package io.github.jpicklyk.mcptask.current.platform.tool
 
-import io.github.jpicklyk.mcptask.current.interfaces.mcp.McpOperationAdapter
+import io.github.jpicklyk.mcptask.current.server.mcp.McpOperationAdapter
 import io.github.jpicklyk.mcptask.current.test.tools.FixtureTools
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject

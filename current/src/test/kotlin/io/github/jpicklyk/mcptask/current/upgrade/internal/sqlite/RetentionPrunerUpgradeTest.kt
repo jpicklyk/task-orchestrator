@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite
 
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.EventStore
@@ -9,6 +8,7 @@ import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.settings.RetentionSettings
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.sqlite.SqliteUnitOfWork
+import io.github.jpicklyk.mcptask.current.server.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.test.RetentionRows
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test

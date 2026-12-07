@@ -12,11 +12,12 @@ package io.github.jpicklyk.mcptask.current.architecture
  * - R3: `infrastructure` must not import from `interfaces`.
  * - R4: `domain` and `application` must not import the transport frameworks, `io.modelcontextprotocol` or `io.ktor`
  *   (infrastructure keeps its Ktor HTTP client; interfaces is the transport layer).
- * - R5: no layer (`domain`, `application`, `infrastructure`, `interfaces`) may import the composition root package
- *   `bootstrap`; only the root package (`CurrentMain.kt`) and `bootstrap` itself may.
+ * - R5: no layer (`domain`, `application`, `infrastructure`, `interfaces`) may import the host package `server` (the
+ *   composition root), or its legacy name `bootstrap`; only the root package (`CurrentMain.kt`) and the host itself may.
  *
  * `infrastructure -> application` IS allowed (adapters implement application ports) and `interfaces -> anything` is
- * unrestricted apart from R5. Paths outside the four layers (the root package, `bootstrap/`) are not checked.
+ * unrestricted apart from R5. The root package and `bootstrap/` are not checked; `server/` is checked for one thing only,
+ * the slice internals it must not reach (below).
  *
  * Interim, until the package reorganisation retires it: a folder under `platform/` counts as the legacy layer named in
  * [PLATFORM_FOLDER_LAYER], and a file under `platform/` whose folder has no row there is itself a violation, so no
@@ -33,8 +34,8 @@ package io.github.jpicklyk.mcptask.current.architecture
  * `applicationx` is no slice). The layer rules above then also hold for slice references, whichever slice they name,
  * the file's own included: a file counting as `model` or `domain` (a slice's `internal/domain/` too) forbids slice-top and the
  * slice layers `application`, `infrastructure` and `interfaces`, but not slice `domain`; `application` forbids slice
- * `infrastructure` and `interfaces`; `infrastructure` forbids slice `interfaces`; and a slice-top file forbids only
- * `bootstrap` and the transports.
+ * `infrastructure` and `interfaces`; `infrastructure` forbids slice `interfaces`; a slice-top file forbids only the host
+ * and the transports; and a `server/` file forbids every slice `internal/` layer, so the host names slice tops only.
  *
  * A rule is broken by an import or by a fully-qualified reference on a CODE line (an FQN needs no import). Comment lines
  * (trimmed lines starting with a line-comment marker, a block-comment opener or an asterisk, which covers KDoc bodies) are not code and are skipped.
@@ -46,6 +47,7 @@ object LayeringRules {
     private const val INFRASTRUCTURE = "$CURRENT_ROOT.infrastructure"
     private const val INTERFACES = "$CURRENT_ROOT.interfaces"
     private const val BOOTSTRAP = "$CURRENT_ROOT.bootstrap"
+    private const val SERVER = "$CURRENT_ROOT.server"
     private const val PLATFORM = "$CURRENT_ROOT.platform"
 
     /** Interim table: each `platform/` folder and the legacy layer it still counts as; a step that adds a folder adds its row. */
@@ -86,7 +88,8 @@ object LayeringRules {
             "domain" to setOf(SLICE_TOP, "application", "infrastructure", "interfaces"),
             "model" to setOf(SLICE_TOP, "application", "infrastructure", "interfaces"),
             "application" to setOf("infrastructure", "interfaces"),
-            "infrastructure" to setOf("interfaces")
+            "infrastructure" to setOf("interfaces"),
+            "server" to setOf("domain", "application", "infrastructure", "interfaces")
         )
     private val SLICE_FQN = Regex("(?<![A-Za-z0-9_.])" + Regex.escape("$CURRENT_ROOT.") + "([a-z][A-Za-z0-9_]*)((?:\\.[A-Za-z0-9_]+)+)")
 
@@ -165,13 +168,13 @@ object LayeringRules {
         folderLayer: Map<String, String> = PLATFORM_FOLDER_LAYER
     ): List<String> =
         when (layerOf(path, folderLayer)) {
-            "domain", "model" -> listOf(APPLICATION, INFRASTRUCTURE, INTERFACES, BOOTSTRAP, PLATFORM) + TRANSPORTS
+            "domain", "model" -> listOf(APPLICATION, INFRASTRUCTURE, INTERFACES, BOOTSTRAP, SERVER, PLATFORM) + TRANSPORTS
             "application" ->
-                listOf(INFRASTRUCTURE, INTERFACES, BOOTSTRAP) +
+                listOf(INFRASTRUCTURE, INTERFACES, BOOTSTRAP, SERVER) +
                     platformFoldersCountingAs(folderLayer, "infrastructure", "interfaces") + TRANSPORTS
-            "infrastructure" -> listOf(INTERFACES, BOOTSTRAP) + platformFoldersCountingAs(folderLayer, "interfaces")
-            "interfaces" -> listOf(BOOTSTRAP)
-            SLICE_TOP -> listOf(BOOTSTRAP) + TRANSPORTS
+            "infrastructure" -> listOf(INTERFACES, BOOTSTRAP, SERVER) + platformFoldersCountingAs(folderLayer, "interfaces")
+            "interfaces" -> listOf(BOOTSTRAP, SERVER)
+            SLICE_TOP -> listOf(BOOTSTRAP, SERVER) + TRANSPORTS
             else -> emptyList()
         }
 

@@ -6,7 +6,7 @@ A Kotlin MCP server for hierarchical work items with dependencies, note schemas 
 
 ## Where things live
 
-- Server source: `current/src/main/kotlin/io/github/jpicklyk/mcptask/current/` (entry `CurrentMain.kt`, composition root `bootstrap/ServerComposition.kt`). Its guard rules and their tests, config traps and test conventions: [repo-architecture](.claude/skills/repo-architecture/SKILL.md).
+- Server source: `current/src/main/kotlin/io/github/jpicklyk/mcptask/current/` (entry `CurrentMain.kt`, composition root `server/ServerComposition.kt`). Its guard rules and their tests, config traps and test conventions: [repo-architecture](.claude/skills/repo-architecture/SKILL.md).
 - Plugin: `claude-plugins/task-orchestrator/`; its domain boundary, versioning and cache refresh: [claude-plugins/CLAUDE.md](claude-plugins/CLAUDE.md). Project skills live in `.claude/skills/` and plugin skills in the plugin's `skills/`: two systems, never confuse them.
 - Design documents: [design/](design/README.md); decisions: [design/decisions/](design/decisions/README.md), and work that would conflict with an accepted record is raised with the owner first. Short-lived plans go in the gitignored `plans/`.
 - Where text belongs: plugin mechanics and a project's process (config) are separate domains, and only the schema defines the workflow's structure. Each piece of text lives in one layer and each sentence makes one concept's kind of statement: [0018](design/decisions/0018-content-placement.md).

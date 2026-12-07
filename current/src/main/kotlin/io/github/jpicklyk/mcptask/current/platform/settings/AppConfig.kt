@@ -69,7 +69,7 @@ data class AppConfig(
     val mcpHttpPort: Int,
     /** `MCP_ALLOWED_HOSTS` — raw, unvalidated CSV of extra hosts for the Host-header allowlist;
      *  default empty (loopback-only). Validation and matching semantics live in
-     *  `installHostAllowlist` (interfaces.mcp). */
+     *  `installHostAllowlist` (server.mcp). */
     val mcpAllowedHosts: List<String>,
     /** `MCP_ALLOW_UNAUTHENTICATED` -- the V9 opt-in: with `MCP_TRANSPORT=http` and the REST API disabled, `/mcp` serves as
      *  the local principal only when this is true; otherwise startup fails. Default false; parsed with

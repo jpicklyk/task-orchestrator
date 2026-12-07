@@ -16,7 +16,7 @@ import java.util.UUID
 /**
  * The production [RunRollupSnapshot] (R28): the report service's live run rollup in its stored form
  * ([RollupSnapshotCodec]), read inside the close unit. Built once, in `ServerComposition`, and handed to
- * `ToolExecutionContext`, which must not import this package (application/report imports application/api).
+ * `ToolExecutionContext` through the `RunRollupSnapshot` port.
  *
  * Fail-soft: a computation fault that is about the DATA (an [IllegalArgumentException], [IllegalStateException] or
  * [SerializationException]) while computing or encoding the rollup is caught and the close proceeds without a stored

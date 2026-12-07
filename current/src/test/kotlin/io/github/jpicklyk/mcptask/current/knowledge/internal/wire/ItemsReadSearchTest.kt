@@ -1,7 +1,6 @@
 package io.github.jpicklyk.mcptask.current.knowledge.internal.wire
 
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.Reply
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.irApp
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
@@ -11,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.summary
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.note.Note
+import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean

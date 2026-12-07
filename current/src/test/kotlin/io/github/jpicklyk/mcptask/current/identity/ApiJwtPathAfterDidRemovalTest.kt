@@ -287,7 +287,7 @@ class ApiJwtPathAfterDidRemovalTest {
 
     @Test
     fun `S7 ToolExecutionContext has no actorVerifier`() {
-        val cls = Class.forName("$BASE.application.api.ToolExecutionContext")
+        val cls = Class.forName("$BASE.server.ToolExecutionContext")
         val methods = cls.methods.map { it.name } + cls.declaredMethods.map { it.name }
         assertFalse("actorVerifier" in methods || "getActorVerifier" in methods, "actorVerifier must be removed")
         assertFalse(cls.declaredFields.any { it.name == "actorVerifier" }, "no actorVerifier field")

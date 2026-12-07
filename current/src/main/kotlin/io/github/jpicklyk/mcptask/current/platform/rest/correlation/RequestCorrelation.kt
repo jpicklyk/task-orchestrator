@@ -54,7 +54,7 @@ private const val HTTP_PATH_MDC_MAX_LENGTH = 256
 
 /**
  * Installs MDC correlation fields for every REST request under `/api/v1`, mirroring the MCP-path
- * correlation [io.github.jpicklyk.mcptask.current.interfaces.mcp.McpOperationAdapter] adds around each
+ * correlation [io.github.jpicklyk.mcptask.current.server.mcp.McpOperationAdapter] adds around each
  * tool call — see AR-78 / item b5081c9b.
  *
  * A `createApplicationPlugin`/`onCall` hook cannot wrap `proceed()` (the hook runs and returns

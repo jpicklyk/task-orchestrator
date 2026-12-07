@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
-import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigPushResult
 import io.github.jpicklyk.mcptask.current.config.ConfigService
@@ -13,6 +12,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
+import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.upsert
@@ -170,17 +170,17 @@ class IndependenceConfigParseTest {
     private fun buildComposition(
         tempDir: java.nio.file.Path,
         globalConfig: String
-    ): io.github.jpicklyk.mcptask.current.bootstrap.CompositionResult {
+    ): io.github.jpicklyk.mcptask.current.server.CompositionResult {
         materializeGlobalConfig(tempDir, globalConfig)
         val appConfig = AppConfig.fromEnv { key -> if (key == "AGENT_CONFIG_DIR") tempDir.toString() else null }
-        return io.github.jpicklyk.mcptask.current.bootstrap
+        return io.github.jpicklyk.mcptask.current.server
             .ServerComposition(appConfig = appConfig, databaseManager = buildDatabaseManager(), shutdownCoordinator = ShutdownCoordinator())
             .build()
             .also { runBlocking { it.dataStepRunner.run() } }
     }
 
     private fun createRoot(
-        composition: io.github.jpicklyk.mcptask.current.bootstrap.CompositionResult,
+        composition: io.github.jpicklyk.mcptask.current.server.CompositionResult,
         title: String
     ): UUID =
         runBlocking {
@@ -191,7 +191,7 @@ class IndependenceConfigParseTest {
         }
 
     private fun pushPerRoot(
-        composition: io.github.jpicklyk.mcptask.current.bootstrap.CompositionResult,
+        composition: io.github.jpicklyk.mcptask.current.server.CompositionResult,
         rootId: UUID,
         yaml: String
     ) {

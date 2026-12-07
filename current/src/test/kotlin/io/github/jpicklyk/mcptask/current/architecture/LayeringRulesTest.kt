@@ -239,7 +239,16 @@ class LayeringRulesTest {
         assertEquals(null, GuardSupport.sliceOf("server/A.kt"))
         assertEquals(null, GuardSupport.sliceOf("CurrentMain.kt"))
         assertEquals("server", LayeringRules.layerOf("server/A.kt"))
-        assertEquals(emptyList(), imports("server/A.kt", "$root.telemetry.internal.sqlite.X", "io.ktor.server.X"))
+        val internals = listOf("domain", "app", "sqlite", "wire").map { "$root.telemetry.internal.$it.X" }
+        assertEquals(
+            internals,
+            imports("server/A.kt", *internals.toTypedArray(), "$root.telemetry.X", "io.ktor.server.X"),
+            "the host names slice tops and transports, never a slice internal"
+        )
+        assertEquals(
+            listOf("$root.telemetry.internal.sqlite.X"),
+            code("server/tool/A.kt", "val s = $root.telemetry.internal.sqlite.X(db)")
+        )
         listOf("domain", "application", "infrastructure", "interfaces", "bootstrap", "model", "platform", "server").forEach {
             assertEquals(null, GuardSupport.sliceOf("$it/x/A.kt"), it)
         }
@@ -286,7 +295,7 @@ class LayeringRulesTest {
     }
 
     @Test
-    fun `S4c slice-top reaches its own internal sqlite and forbids only bootstrap and the transports`() {
+    fun `S4c slice-top reaches its own internal sqlite and forbids only the host and the transports`() {
         assertEquals(
             emptyList(),
             imports("telemetry/A.kt", "$root.telemetry.internal.sqlite.SqliteCallLogStore"),
@@ -306,6 +315,18 @@ class LayeringRulesTest {
             listOf("$root.bootstrap.X", "io.ktor.server.X", "io.modelcontextprotocol.kotlin.sdk.server.Server"),
             imports("telemetry/A.kt", "$root.bootstrap.X", "io.ktor.server.X", "io.modelcontextprotocol.kotlin.sdk.server.Server")
         )
+    }
+
+    @Test
+    fun `S4c a slice file and a platform folder must not import the server host`() {
+        val host = "$root.server.X"
+        listOf("telemetry/A.kt", "telemetry/internal/wire/A.kt", "platform/sqlite/A.kt").forEach { path ->
+            assertEquals(listOf(host), imports(path, host), path)
+        }
+        listOf("model/item/A.kt", "telemetry/internal/app/A.kt", "telemetry/internal/sqlite/A.kt").forEach { path ->
+            assertEquals(listOf(host), imports(path, host), path)
+        }
+        assertEquals(emptyList(), imports("server/A.kt", host), "the host reaches itself")
     }
 
     @Test
@@ -358,7 +379,7 @@ class LayeringRulesTest {
             code("telemetry/internal/app/A.kt", text)
         )
         assertEquals(listOf("$root.telemetry.internal.wire.CallLogWriter"), code("telemetry/internal/sqlite/A.kt", text))
-        assertEquals(emptyList(), code("telemetry/A.kt", text), "slice-top forbids only bootstrap and the transports")
+        assertEquals(emptyList(), code("telemetry/A.kt", text), "slice-top forbids only the host and the transports")
     }
 
     @Test

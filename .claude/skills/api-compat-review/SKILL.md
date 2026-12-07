@@ -11,14 +11,14 @@ Assess API changes by surface. There is ONE tool surface, served over MCP and ov
 ## Step 1: Classify the Change
 
 Determine which surface(s) the change touches:
-- **Tool surface (MCP and REST ops)** - request-class `@Doc` fields (under `application/api/<area>/`, in `report/internal/app/ReportRequests.kt`, or in the `items_*`/`config` op file), the `ToolSpec`s registered in `buildToolSpecs()` (`interfaces/shared/tools/ToolRegistry.kt`), the goldens under `current/src/test/resources/golden/tools/`, the generated blocks of `api-reference.md`, and `call-shapes.md`
-- **REST-only surface** - `interfaces/api/v1/routes/`, `platform/rest/dto/Dtos.kt`, SSE and leases
+- **Tool surface (MCP and REST ops)** - request-class `@Doc` fields (in a slice's top package, its `internal/app/`, or the op file), the `ToolSpec`s registered in `buildToolSpecs()` (`server/tool/ToolRegistry.kt`), the goldens under `current/src/test/resources/golden/tools/`, the generated blocks of `api-reference.md`, and `call-shapes.md`
+- **REST-only surface** - `server/rest/`, the routes in a slice's `internal/wire/`, `platform/rest/dto/Dtos.kt`, SSE and leases
 
 A single change (e.g., a domain model field rename) can touch both surfaces independently — assess each.
 
 ## Step 2: Tool Surface Assessment
 
-MCP clients re-read the `tools/list` schema every session, but the same tools are reachable over REST `POST /api/v1/ops/{tool}` by callers that hardcode names. Only `description` and `doc` prose is rename-cheap. A field rename or removal, or a response-shape change, breaks hardcoded REST ops callers. The item GETs (`interfaces/api/v1/routes/ItemRoutes.kt`, `NoteResourceRoutes.kt`) dispatch `items_read` and `notes_read`, so a select's output change reaches them too. Verify:
+MCP clients re-read the `tools/list` schema every session, but the same tools are reachable over REST `POST /api/v1/ops/{tool}` by callers that hardcode names. Only `description` and `doc` prose is rename-cheap. A field rename or removal, or a response-shape change, breaks hardcoded REST ops callers. The item GETs (`server/rest/ItemRoutes.kt`, `NoteResourceRoutes.kt`) dispatch `items_read` and `notes_read`, so a select's output change reaches them too. Verify:
 - [ ] Every changed field's request-class `@Doc` and its decode site stay in sync - no schema-says-X/code-reads-Y drift
 - [ ] Response-shape changes are additive where possible; a rename or removal has a migration path for REST ops callers
 - [ ] ALL first-party callers update in lockstep: plugin skills, hooks (including the `orchestration-context` hook's injected text), auto-memory references, and the generated artifacts: `./gradlew :current:regenerateToolGoldens`, `./gradlew :current:regenerateApiReference`, `node claude-plugins/task-orchestrator/scripts/gen-call-shapes.mjs`, the `to-call` blocks and `tool-catalog.json`

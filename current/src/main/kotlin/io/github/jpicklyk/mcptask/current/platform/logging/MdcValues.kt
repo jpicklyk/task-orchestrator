@@ -7,7 +7,7 @@ package io.github.jpicklyk.mcptask.current.platform.logging
  * blow up per-line log cost, or make log output harder to scan, with no ceiling.
  *
  * This caps ONLY the MDC copy of the value — callers still receive and act on the full,
- * untruncated original (see [io.github.jpicklyk.mcptask.current.interfaces.mcp.McpOperationAdapter]'s
+ * untruncated original (see [io.github.jpicklyk.mcptask.current.server.mcp.McpOperationAdapter]'s
  * `actorIdFrom`). It is a logging-hygiene concern, not a validation or business-rule change.
  */
 object MdcValues {

@@ -36,9 +36,7 @@ import kotlin.test.assertTrue
 class NotePurposeDuplicateTest {
     private val appender = ListAppender<ILoggingEvent>()
 
-    // The resolver keeps this logger category for existing WARN consumers.
-    private val logger =
-        LoggerFactory.getLogger("io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext") as Logger
+    private val logger = LoggerFactory.getLogger(TraitResolver::class.java) as Logger
 
     @BeforeEach
     fun attach() {

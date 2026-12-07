@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.platform.support
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.irApp
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.short
 import io.github.jpicklyk.mcptask.current.item.WorkItemRepository
@@ -23,6 +22,7 @@ import io.github.jpicklyk.mcptask.current.model.item.ItemSort
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
+import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -381,7 +381,7 @@ class ScopeGuardRootIdTest {
             seed(x, parent = r2)
             seed(xb, parent = r2, role = Role.BLOCKED)
 
-            for (token in listOf(io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.ADMIN_TOKEN, TEST_TOKEN)) {
+            for (token in listOf(io.github.jpicklyk.mcptask.current.server.rest.ADMIN_TOKEN, TEST_TOKEN)) {
                 val list = select("""{"select":"list","ancestorId":"$c"}""", token)
                 assertEquals(200, list.status, list.raw)
                 assertEquals(setOf(short(c), short(c1), short(cb)), list.ids(), "list, token $token")
@@ -401,7 +401,7 @@ class ScopeGuardRootIdTest {
             }
 
             // a subtree outside the principal scope yields nothing for the scoped token; the unrestricted token still sees it
-            val admin = io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.ADMIN_TOKEN
+            val admin = io.github.jpicklyk.mcptask.current.server.rest.ADMIN_TOKEN
             assertEquals(setOf(short(r2), short(x), short(xb)), select("""{"select":"list","ancestorId":"$r2"}""", admin).ids())
             assertEquals(emptySet(), select("""{"select":"list","ancestorId":"$r2"}""", TEST_TOKEN).ids())
             assertEquals(emptySet(), select("""{"select":"blocked","ancestorId":"$r2"}""", TEST_TOKEN).ids())

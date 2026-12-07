@@ -1,7 +1,7 @@
 # Two-way ratchet baseline: <path relative to current/src/main/kotlin/.../current/> <violating line count>
 # Fix a site and LOWER or DELETE its line; a new violation (or a stale line) fails the test.
 CurrentMain.kt 1
-bootstrap/CurrentMcpServer.kt 9
+server/CurrentMcpServer.kt 9
 config/internal/wire/GlobalConfigFile.kt 3
 config/internal/wire/YamlConfigDocumentParser.kt 1
 identity/BearerTokenStore.kt 1

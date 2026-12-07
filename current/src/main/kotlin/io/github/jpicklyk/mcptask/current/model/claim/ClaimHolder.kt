@@ -27,8 +27,8 @@ data class ClaimHolder(
          * assignment of the call's seat token (null without one). There is no self-declared actor and no policy to
          * reject the principal, so this cannot fail; it is the pair the OWNERSHIP gate compares.
          *
-         * Takes the principal's audited claim and the assignment id rather than the `CallContext` itself:
-         * `application/service` may not reach `application.api` (IdentityPackageTest S7).
+         * Takes the principal's audited claim and the assignment id rather than the `CallContext` itself: the service
+         * files may not reach `platform.call`, where it lives (IdentityPackageTest S7).
          */
         fun resolve(
             claim: ActorClaim,

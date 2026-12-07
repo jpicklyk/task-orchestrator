@@ -1,9 +1,9 @@
 package io.github.jpicklyk.mcptask.current.platform.rest.etag
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.TEST_TOKEN
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.configureTestApp
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes.itemRoutes
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
+import io.github.jpicklyk.mcptask.current.server.rest.configureTestApp
+import io.github.jpicklyk.mcptask.current.server.rest.itemRoutes
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.request.get
 import io.ktor.client.request.header

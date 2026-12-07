@@ -300,11 +300,6 @@ class TraitResolver(
             defaultTraits: List<String>,
         ): List<String> = (itemTraits + defaultTraits).distinct()
 
-        /**
-         * Logger category kept as `ToolExecutionContext` (where this logic first lived) so existing
-         * log filters and WARN consumers keep matching.
-         */
-        private val logger: Logger =
-            LoggerFactory.getLogger("io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext")
+        private val logger: Logger = LoggerFactory.getLogger(TraitResolver::class.java)
     }
 }

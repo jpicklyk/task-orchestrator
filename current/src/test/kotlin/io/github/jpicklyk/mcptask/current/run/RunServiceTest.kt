@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.run
 
-import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.claim.ClaimService
 import io.github.jpicklyk.mcptask.current.claim.intKey
 import io.github.jpicklyk.mcptask.current.claim.ok
@@ -36,6 +35,7 @@ import io.github.jpicklyk.mcptask.current.run.internal.app.AssigneeHolder
 import io.github.jpicklyk.mcptask.current.run.internal.app.InFlightSeat
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunCloseHook
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunSeatPort
+import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.TestConfigResolver
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase

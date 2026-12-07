@@ -7,16 +7,16 @@ import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
-import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
-import io.github.jpicklyk.mcptask.current.bootstrap.installMcpStreamableHttp
-import io.github.jpicklyk.mcptask.current.bootstrap.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.CacheState
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksKeySetProvider
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksResult
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
+import io.github.jpicklyk.mcptask.current.server.DefaultRepositoryProvider
+import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
+import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.verifyWithExpiryOrNull
@@ -241,7 +241,7 @@ class JwksApiVerifierExpiryTest {
     // -------------------------------------------------------------------------
     // S10 — exp-less JWT rejected on a normal REST route (AuthenticationPlugin.kt:174), proving
     // the rejection is reached through production wiring, not only the unit-level verifier.
-    // Harness mirrors McpJwksRestAuthTest.kt's installJwksApp (interfaces/mcp/McpJwksRestAuthTest.kt:150-169).
+    // Harness mirrors McpJwksRestAuthTest.kt's installJwksApp (server/mcp/McpJwksRestAuthTest.kt:150-169).
     // -------------------------------------------------------------------------
 
     private fun emptyMcpServer(): Server =

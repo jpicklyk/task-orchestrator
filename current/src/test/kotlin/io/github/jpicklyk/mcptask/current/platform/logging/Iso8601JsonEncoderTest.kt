@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 /**
  * Direct unit coverage of [Iso8601JsonEncoder]'s wire format — the JSON-shape half of AR-78 / item
  * b5081c9b. MDC-propagation coverage (whether the right fields land in [org.slf4j.MDC] in the
- * first place) lives in [io.github.jpicklyk.mcptask.current.interfaces.mcp.McpToolAdapterMdcTest]
+ * first place) lives in [io.github.jpicklyk.mcptask.current.server.mcp.McpOperationAdapterMdcTest]
  * — this class only checks what the encoder does with whatever event it is handed.
  */
 class Iso8601JsonEncoderTest {

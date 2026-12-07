@@ -1,7 +1,6 @@
 package io.github.jpicklyk.mcptask.current.platform.retention
 
 import ch.qos.logback.classic.Level
-import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
 import io.github.jpicklyk.mcptask.current.platform.port.CallLogFoldWatermark
@@ -10,6 +9,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.EventStore
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
 import io.github.jpicklyk.mcptask.current.platform.settings.RetentionSettings
+import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.test.LogCapture
 import io.github.jpicklyk.mcptask.current.test.RemovedRowsUnitOfWork
 import io.github.jpicklyk.mcptask.current.test.RetentionRows
