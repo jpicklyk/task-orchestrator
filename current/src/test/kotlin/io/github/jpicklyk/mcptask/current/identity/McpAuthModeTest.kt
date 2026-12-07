@@ -1,11 +1,8 @@
-package io.github.jpicklyk.mcptask.current.identity.internal.app
+package io.github.jpicklyk.mcptask.current.identity
 
 import io.github.jpicklyk.mcptask.current.bootstrap.CurrentMcpServer
 import io.github.jpicklyk.mcptask.current.bootstrap.Failed
 import io.github.jpicklyk.mcptask.current.bootstrap.Reason
-import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
-import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
-import io.github.jpicklyk.mcptask.current.identity.HashBytes
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind

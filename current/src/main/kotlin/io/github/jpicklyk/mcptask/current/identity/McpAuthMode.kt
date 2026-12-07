@@ -1,11 +1,5 @@
-package io.github.jpicklyk.mcptask.current.identity.internal.app
+package io.github.jpicklyk.mcptask.current.identity
 
-import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
-import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
-import io.github.jpicklyk.mcptask.current.identity.CredentialResolver
-import io.github.jpicklyk.mcptask.current.identity.HashBytes
-import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
-import io.github.jpicklyk.mcptask.current.identity.credentialResolverFor
 import java.time.Instant
 import java.util.UUID
 

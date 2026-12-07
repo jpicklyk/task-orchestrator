@@ -18,7 +18,7 @@ import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
-import io.github.jpicklyk.mcptask.current.identity.internal.app.McpAuthMode
+import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.CacheState
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksKeySetProvider
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksResult

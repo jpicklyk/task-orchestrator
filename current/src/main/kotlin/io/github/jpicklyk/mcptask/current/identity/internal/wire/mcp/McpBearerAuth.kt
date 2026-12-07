@@ -1,9 +1,9 @@
 package io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp
 
+import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
 import io.github.jpicklyk.mcptask.current.identity.TrustDecision
 import io.github.jpicklyk.mcptask.current.identity.directorOnlyForbidden
 import io.github.jpicklyk.mcptask.current.identity.extractBearerToken
-import io.github.jpicklyk.mcptask.current.identity.internal.app.McpAuthMode
 import io.github.jpicklyk.mcptask.current.identity.isDirectorOnly
 import io.github.jpicklyk.mcptask.current.identity.keySetUnavailable
 import io.github.jpicklyk.mcptask.current.identity.unauthenticated

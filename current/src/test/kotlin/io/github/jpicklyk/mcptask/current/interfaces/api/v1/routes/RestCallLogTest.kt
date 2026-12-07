@@ -4,7 +4,7 @@ import io.github.jpicklyk.mcptask.current.bootstrap.CompositionResult
 import io.github.jpicklyk.mcptask.current.bootstrap.installMcpStreamableHttp
 import io.github.jpicklyk.mcptask.current.bootstrap.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
-import io.github.jpicklyk.mcptask.current.identity.internal.app.McpAuthMode
+import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.ops.MAX_JSON_WRITE_BODY_BYTES
 import io.github.jpicklyk.mcptask.current.interfaces.mcp.McpOperationAdapter

@@ -1,12 +1,12 @@
 package io.github.jpicklyk.mcptask.current.platform.rest.correlation
 
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.Dispatched
 import io.github.jpicklyk.mcptask.current.platform.call.auditClaim
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogFields
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogSink
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallTelemetry
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallTelemetryFactory
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.ReqId
+import io.github.jpicklyk.mcptask.current.platform.envelope.Dispatched
 import io.github.jpicklyk.mcptask.current.platform.logging.MdcValues
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.rest.auth.ApiPrincipalKey

@@ -192,8 +192,8 @@ class OpsToolSpec<R>(
  * are lifted first), the [profiles] it is visible in (an empty set is REST-only), whether it is [destructive], the [capability] a caller
  * needs (required, no default: a new write op must never silently be READ-only), the [errors] it may return
  * beyond the common ones, and [execute], which runs inside the element's write unit. [P] is the store provider [execute]'s
- * scope exposes: the op's own slice provider, which the dispatcher's unit provider implements; [stores] is its class, and
- * the dispatcher checks it against that provider when it is built (see [declaredStores]), which is what makes the cast in
+ * scope exposes: the op's own slice provider, which the unit's provider type implements; [stores] is its class, and
+ * the dispatcher checks it against that type when it is built (see [declaredStores]), which is what makes the cast in
  * [decode] sound. [P] is contravariant: it appears only as the scope [execute] receives.
  */
 class OpSpec<S : Any, E : Any, R, in P : Any>(
@@ -218,8 +218,8 @@ class OpSpec<S : Any, E : Any, R, in P : Any>(
     ): Outcome<BoundOp<R>> =
         decoder.decode(request, element, OP_RESERVED).map { value ->
             BoundOp(name) { lookup, ctx ->
-                // The dispatcher's unit exposes the server's full store provider; ToolDispatcher's init requires it to be an
-                // instance of every op's `stores` class (P), so the scope this restores to WriteScope<P> is one.
+                // The dispatcher's unit exposes the server's full store provider; ToolDispatcher's init requires that provider type
+                // to implement every op's `stores` class (P), so the scope this restores to WriteScope<P> is one.
                 @Suppress("UNCHECKED_CAST")
                 execute.invoke(this as WriteScope<P>, lookup.get(services), ctx, value)
             }
@@ -255,7 +255,7 @@ fun ToolSpec.declaredServices(): List<Pair<String, KClass<*>>> =
 
 /**
  * Every op of this tool as `tool.op` paired with the store provider class it declares as [OpSpec] `P`, in registration order;
- * a select declares none. The dispatcher requires its unit's provider to be an instance of each.
+ * a select declares none. The dispatcher requires `RepositoryProvider`, its unit's provider type, to implement each.
  */
 fun ToolSpec.declaredStores(): List<Pair<String, KClass<*>>> =
     when (this) {

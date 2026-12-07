@@ -411,7 +411,7 @@ class CallLogWriterTest {
                 java.util.concurrent.atomic
                     .AtomicInteger(0)
             val hangingStore =
-                object : io.github.jpicklyk.mcptask.current.telemetry.internal.app.CallLogStore {
+                object : io.github.jpicklyk.mcptask.current.telemetry.CallLogStore {
                     override suspend fun append(
                         records: List<io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogRecord>
                     ): Int {

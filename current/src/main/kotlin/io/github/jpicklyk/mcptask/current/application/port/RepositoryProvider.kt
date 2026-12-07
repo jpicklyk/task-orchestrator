@@ -34,9 +34,9 @@ import io.github.jpicklyk.mcptask.current.run.DecisionRequestStore
 import io.github.jpicklyk.mcptask.current.run.RunSeatStore
 import io.github.jpicklyk.mcptask.current.run.RunStore
 import io.github.jpicklyk.mcptask.current.run.RunStoreProvider
+import io.github.jpicklyk.mcptask.current.telemetry.CallLogStore
 import io.github.jpicklyk.mcptask.current.telemetry.TelemetryStoreProvider
 import io.github.jpicklyk.mcptask.current.telemetry.UsageDailyStore
-import io.github.jpicklyk.mcptask.current.telemetry.internal.app.CallLogStore
 import java.time.Instant
 
 /**

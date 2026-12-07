@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.telemetry.internal.app
+package io.github.jpicklyk.mcptask.current.telemetry
 
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogRecord
 import java.time.Instant

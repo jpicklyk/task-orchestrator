@@ -1,24 +1,21 @@
 package io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository
 
 import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
+import io.github.jpicklyk.mcptask.current.claim.ClaimStores
 import io.github.jpicklyk.mcptask.current.claim.LeaseStore
-import io.github.jpicklyk.mcptask.current.claim.internal.sqlite.SQLiteResourceLeaseRepository
 import io.github.jpicklyk.mcptask.current.config.ConfigStore
-import io.github.jpicklyk.mcptask.current.config.internal.sqlite.SqliteConfigStore
+import io.github.jpicklyk.mcptask.current.config.ConfigStores
 import io.github.jpicklyk.mcptask.current.dependency.DependencyStore
-import io.github.jpicklyk.mcptask.current.dependency.internal.sqlite.SQLiteDependencyRepository
+import io.github.jpicklyk.mcptask.current.dependency.DependencyStores
+import io.github.jpicklyk.mcptask.current.item.ItemStores
 import io.github.jpicklyk.mcptask.current.item.WorkItemRepository
-import io.github.jpicklyk.mcptask.current.item.internal.sqlite.SQLiteWorkItemRepository
 import io.github.jpicklyk.mcptask.current.knowledge.DocumentStore
+import io.github.jpicklyk.mcptask.current.knowledge.KnowledgeStores
 import io.github.jpicklyk.mcptask.current.knowledge.LinkStore
 import io.github.jpicklyk.mcptask.current.knowledge.PlanDocumentStore
 import io.github.jpicklyk.mcptask.current.knowledge.SearchIndex
-import io.github.jpicklyk.mcptask.current.knowledge.internal.sqlite.DocumentBackedPlanDocumentStore
-import io.github.jpicklyk.mcptask.current.knowledge.internal.sqlite.document.SqliteDocumentStore
-import io.github.jpicklyk.mcptask.current.knowledge.internal.sqlite.document.SqliteLinkStore
-import io.github.jpicklyk.mcptask.current.knowledge.internal.sqlite.search.SqliteSearchEngine
 import io.github.jpicklyk.mcptask.current.note.NoteStore
-import io.github.jpicklyk.mcptask.current.note.internal.sqlite.SQLiteNoteRepository
+import io.github.jpicklyk.mcptask.current.note.NoteStores
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.EventStore
 import io.github.jpicklyk.mcptask.current.platform.port.IdempotencyStore
@@ -32,10 +29,9 @@ import io.github.jpicklyk.mcptask.current.run.DecisionRequestStore
 import io.github.jpicklyk.mcptask.current.run.RunSeatStore
 import io.github.jpicklyk.mcptask.current.run.RunStore
 import io.github.jpicklyk.mcptask.current.run.RunStores
+import io.github.jpicklyk.mcptask.current.telemetry.CallLogStore
+import io.github.jpicklyk.mcptask.current.telemetry.TelemetryStores
 import io.github.jpicklyk.mcptask.current.telemetry.UsageDailyStore
-import io.github.jpicklyk.mcptask.current.telemetry.internal.app.CallLogStore
-import io.github.jpicklyk.mcptask.current.telemetry.internal.sqlite.SqliteCallLogStore
-import io.github.jpicklyk.mcptask.current.telemetry.internal.sqlite.SqliteUsageDailyStore
 
 /**
  * Default repository provider backed by SQLite database implementations.
@@ -49,23 +45,23 @@ class DefaultRepositoryProvider(
     private val databaseManager: DatabaseManager,
     private val clock: Clock = SystemClock
 ) : RepositoryProvider {
-    private val workItemRepo by lazy { SQLiteWorkItemRepository(databaseManager, clock) }
-    private val noteRepo by lazy { SQLiteNoteRepository(databaseManager, clock) }
-    private val dependencyRepo by lazy { SQLiteDependencyRepository(databaseManager) }
-    private val configStore by lazy { SqliteConfigStore(databaseManager) }
-    private val documentStoreInstance by lazy { SqliteDocumentStore(databaseManager) }
-    private val linkStoreInstance by lazy { SqliteLinkStore(databaseManager) }
-    private val planDocumentRepo by lazy { DocumentBackedPlanDocumentStore(documentStoreInstance, linkStoreInstance) }
-    private val resourceLeaseRepo by lazy { SQLiteResourceLeaseRepository(databaseManager, clock) }
+    private val workItemRepo by lazy { ItemStores.sqlite(databaseManager, clock) }
+    private val noteRepo by lazy { NoteStores.sqlite(databaseManager, clock) }
+    private val dependencyRepo by lazy { DependencyStores.sqlite(databaseManager) }
+    private val configStore by lazy { ConfigStores.sqlite(databaseManager) }
+    private val documentStoreInstance by lazy { KnowledgeStores.documents(databaseManager) }
+    private val linkStoreInstance by lazy { KnowledgeStores.links(databaseManager) }
+    private val planDocumentRepo by lazy { KnowledgeStores.planDocuments(documentStoreInstance, linkStoreInstance) }
+    private val resourceLeaseRepo by lazy { ClaimStores.leases(databaseManager, clock) }
     private val idempotencyStoreInstance by lazy { SqliteIdempotencyStore(databaseManager) }
     private val eventStoreInstance by lazy { SqliteEventStore(databaseManager) }
-    private val searchEngine by lazy { SqliteSearchEngine(databaseManager) }
-    private val callLogStoreInstance by lazy { SqliteCallLogStore(databaseManager) }
+    private val searchEngine by lazy { KnowledgeStores.search(databaseManager) }
+    private val callLogStoreInstance by lazy { TelemetryStores.callLog(databaseManager) }
     private val runStoreInstance by lazy { RunStores.runs(databaseManager) }
     private val runSeatStoreInstance by lazy { RunStores.seats(databaseManager, clock) }
     private val decisionRequestStoreInstance by lazy { RunStores.decisions(databaseManager) }
     private val reportQueriesInstance by lazy { ReportStores.queries(databaseManager) }
-    private val usageDailyStoreInstance by lazy { SqliteUsageDailyStore(databaseManager) }
+    private val usageDailyStoreInstance by lazy { TelemetryStores.usageDaily(databaseManager) }
 
     override fun workItemRepository(): WorkItemRepository = workItemRepo
 

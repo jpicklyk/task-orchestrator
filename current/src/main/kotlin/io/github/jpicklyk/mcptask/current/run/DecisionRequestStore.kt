@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.run
 
-import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.lifecycle.DecisionReads
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
 import java.util.UUID
@@ -51,7 +50,7 @@ fun interface RunDecisionPort {
 
         /**
          * Counts over [provider]'s decision store. A provider that serves no decision store (its
-         * `decisionRequestStore()` throws [UnsupportedOperationException], as the [RepositoryProvider] default does) has none.
+         * `decisionRequestStore()` throws [UnsupportedOperationException], as the `RepositoryProvider` default does) has none.
          */
         fun over(provider: RunStoreProvider): RunDecisionPort =
             RunDecisionPort { runId ->

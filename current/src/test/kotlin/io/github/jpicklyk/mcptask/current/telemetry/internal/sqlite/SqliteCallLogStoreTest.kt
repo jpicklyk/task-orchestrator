@@ -2,7 +2,7 @@ package io.github.jpicklyk.mcptask.current.telemetry.internal.sqlite
 
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogRecord
-import io.github.jpicklyk.mcptask.current.telemetry.internal.app.CallLogAppendResult
+import io.github.jpicklyk.mcptask.current.telemetry.CallLogAppendResult
 import io.github.jpicklyk.mcptask.current.test.CallLogRows
 import io.github.jpicklyk.mcptask.current.test.sampleCallLogRecord
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
