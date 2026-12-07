@@ -171,6 +171,6 @@ data class ReportBoardRequest(
     val rootId: IdRef? = null
 )
 
-private const val GROUP_BY_DOC ="Grouping; subset/default per select."
+private const val GROUP_BY_DOC = "Grouping; subset/default per select."
 
 private const val CURSOR_DOC = "page.next of the prior page"
