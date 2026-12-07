@@ -1,7 +1,7 @@
 ---
 name: work-summary
-description: "Generates a project dashboard from MCP work items. Default is a lean, attention-first view: what's in flight, what's blocked, what to do next, what's queued. Use when the user says: project status, what's active, show me the dashboard, work summary, what should I work on, project health, what's blocked, where did I leave off, show items, what's in the backlog, overview, or any request to see or review the current state of work items. Also use at session start when gathering current project context."
-argument-hint: "[full | all | container UUID or title to scope the summary]"
+description: "Generates a project dashboard from MCP work items. Default is a lean, attention-first view: what's in flight, what's blocked, what to do next, what's queued. Use when the user says: project status, what's active, show me the dashboard, work summary, what should I work on, project health, what's blocked, where did I leave off, show items, what's in the backlog, overview, or any request to see or review the current state of work items. Also the board, for what needs the user across runs: show the board, what needs me, what is waiting on me, hand these to the director (the board never enters director mode). Also use at session start when gathering current project context."
+argument-hint: "[board | full | all | container UUID or title to scope the summary]"
 ---
 
 # Work Summary
@@ -14,31 +14,105 @@ Supplement the data with brief observations only for a genuine anomaly or action
 
 ## Director mode
 
-Director mode is the session state entered by `/task-orchestrator:director` (or by running as the hardened `director` agent). Runs, decisions and blocked work show on the board, which the director skill renders in director mode for the user to direct: re-invoke `/task-orchestrator:director` for them. In director mode on the orchestration connection, run the steps below except the Step 0.5 file read (use the `Active project:` line of the context for the rootId; run unscoped only without one), a scoped `search` with snippets, a `docs_read` `get` and any `config` read, which its guard denies (a `docs_read` `list` runs). The hardened `director` agent has only the director profile, which serves no `context`, `next` or `history`: there run only Lean step 1 (`overview`), steps 5 and 6 (`list`), In Flight from `items_read` `list` with `role` `work` and again with `review`, `items_read` `blocked`, and the Runs reads. Omit every dashboard section whose read was skipped. For the complete dashboard, dispatch ONE background `Agent` (`run_in_background: true`, `model` set) that runs the steps below and reports the rendered dashboard text, never note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
+Director mode is the session state entered by `/task-orchestrator:director` (or by running as the hardened `director` agent). Its Dashboard makes the [Board](#board) read and loads this skill with `board` for the layout, and then only that section applies; re-invoke `/task-orchestrator:director` to direct work from the board. Otherwise, in director mode on the orchestration connection, run the steps below except the Step 0.5 file read (use the `Active project:` line of the context for the rootId; run unscoped only without one), a scoped `search` with snippets, a `docs_read` `get` and any `config` read, which its guard denies (a `docs_read` `list` runs). The hardened `director` agent has only the director profile, which serves no `context`, `next` or `history`: there run only Lean step 1 (`overview`), steps 5 and 6 (`list`), In Flight from `items_read` `list` with `role` `work` and again with `review`, `items_read` `blocked`, and the board read. Omit every dashboard section whose read was skipped. For the complete dashboard, dispatch ONE background `Agent` (`run_in_background: true`, `model` set) that runs the steps below and reports the rendered dashboard text, never note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
 
 ## Lifecycle-free root
 
-A root is lifecycle-free when every type its own config declares is `lifecycle: none`: in `config` `effective`, every `schemas[]` entry with `configSource: "per-root"` has `lifecycleMode: "none"`. When `config` is not served on the connection, read the `work_item_schemas` of `.taskorchestrator/config.yaml` as a file instead. Its items have no role, so role counts and `childCounts` leave them out and the dashboard below has nothing to show. Render a short inventory from three reads instead.
+A root is lifecycle-free when every type its own config declares is `lifecycle: none`: in `config` `effective`, every `schemas[]` entry with `configSource: "per-root"` has `lifecycleMode: "none"`. When `config` is not served on the connection, read the `work_item_schemas` of `.taskorchestrator/config.yaml` as a file instead. Its items have no role, so role counts and `childCounts` leave them out and neither the dashboard below nor the Board has anything to show. Render the knowledge view instead, for a dashboard request and a board request alike. `<rootId>` is the root's id.
 
-Total items: `ancestorId` includes the root itself, so the total is `page.total` minus one (the root is not an item to report):
+The ten most recently modified entries. `ancestorId` includes the root itself: skip its row (so ask for eleven and keep ten), and the number of entries is `page.total` minus one:
 
 ```to-call
-{"tool": "items_read", "select": "list", "args": {"ancestorId": "9f3a1c22", "limit": 1}}
+{"tool": "items_read", "select": "list", "args": {"ancestorId": "<rootId>", "sort": "modifiedAt", "order": "desc", "limit": 11, "fields": ["modifiedAt"]}}
 ```
 
-The ten most recently modified items (the root itself can be in the answer: skip it, so ask for eleven and keep ten):
+A root with zero entries (`page.total` is 1) gets one line naming the root, with the title and short id from its own row, and no other read: `<title> (<short id>): no entries yet.`
+
+Otherwise make these reads in parallel. New in the last 7 days is `page.total`, minus one when the returned item is the root:
 
 ```to-call
-{"tool": "items_read", "select": "list", "args": {"ancestorId": "9f3a1c22", "sort": "modifiedAt", "order": "desc", "limit": 11}}
+{"tool": "items_read", "select": "list", "args": {"ancestorId": "<rootId>", "createdAfter": "<now minus 7 days, ISO 8601>", "sort": "createdAt", "order": "asc", "limit": 1}}
+```
+
+Untouched for 30 days or more, oldest first (skip the root's row, keep ten, and say there are more when `page.truncated`):
+
+```to-call
+{"tool": "items_read", "select": "list", "args": {"ancestorId": "<rootId>", "modifiedBefore": "<now minus 30 days, ISO 8601>", "sort": "modifiedAt", "order": "asc", "limit": 11, "fields": ["modifiedAt"]}}
 ```
 
 The root's pages (the number of pages is the answer's `page.total`, not the length of `items`, which a default page of 50 cuts off):
 
 ```to-call
-{"tool": "docs_read", "select": "list", "args": {"rootId": "9f3a1c22", "kind": "page"}}
+{"tool": "docs_read", "select": "list", "args": {"rootId": "<rootId>", "kind": "page"}}
 ```
 
-Show the total items, the number of pages and the ten most recently modified items (title, short id, modified date). Use none of the dashboard headings below and none of their status words: this root has no phases, so no item is waiting, stuck or due.
+The shelves: the root's direct children, shown by title:
+
+```to-call
+{"tool": "items_read", "select": "overview", "args": {"anchorId": "<rootId>"}}
+```
+
+Show the counts (entries, new in 7 days, pages), the shelves, the recently modified entries and the untouched ones (title, short id, modified date). Omit an empty list. Use none of the dashboard headings below and none of their status words: this root has no phases, so no item is waiting, stuck or due.
+
+## Board
+
+The one board layout, for both session modes: what needs the user, the decisions, the open and paused runs, and the blocked work. It comes from one read. A board answer for the scope that is already in context is rendered, not read again (a director's Dashboard has made the read).
+
+```to-call
+{"tool": "report", "select": "board", "args": {"rootId": "<rootId>"}}
+```
+
+`<rootId>` is [Step 0.5](#step-05---project-scope-resolution)'s project rootId. Without one, leave it out and head the board `whole database`. A tag-scoped credential is `forbidden`: say so and render no board.
+
+```
+Board: <root short id | whole database>
+Needs you:
+  <label>: <count>  <id> <id> ...
+Decisions: <pending> pending (unrouted <n>, director <n>, user <n>), <overdue> overdue
+Runs: <runs.total>
+  <runId> "<label>" <status> <pauseReason>  <role> <n>  ready <n>  inFlight <n>  waiting <n>  silentSeats <n>  decisions <decisionsOpen>
+Blocked: <total> (<byReason reason> <n>, ...)
+```
+
+- `Needs you` holds one line per `attention` entry, in the order the answer gives them, with the label from the table below. With no entry, write `Needs you: nothing`.
+- A kind lists at most 10 ids with the true `count`: write `+<n> more` for the rest. Decision ids are full UUIDs: show 8 characters and keep the full id for a call.
+- A run's `<role> <n>` pairs are its `counts` (members by role). Write `-` for an omitted field: a run with no tracked frontier has no `counts`, `ready`, `inFlight`, `waiting` or `silentSeats`. Leave out an absent `pauseReason` or label.
+- `silentSeats` and `orchestratorSilent` flag a run's seats and orchestrator as silent. The word "stalled" is kept for the health `stalled` items (open items missing notes).
+- `runs.total` above the number of rows: say how many are shown. With no run, write `Runs: none`. Omit the `Blocked` line when `total` is 0.
+
+| Kind | Label | In orchestration mode | In director mode |
+|------|-------|-----------------------|------------------|
+| `decision_unrouted` | decision, no answerer yet | offer the hand-off below | answer or escalate |
+| `decision_waiting_user` | decision waiting on you | point at `/task-orchestrator:director`, which answers it | ask the user |
+| `decision_waiting_director` | decision with the director | point at `/task-orchestrator:director` | answer or escalate |
+| `decision_overdue` | overdue decision (also counted above) | name it first | escalate |
+| `resumable` | answered, needs resume | `advance` op `transition`, `trigger: "resume"` | the director skill's After the answer |
+| `run_paused` | run paused | name its `pauseReason`; `/task-orchestrator:director` lifts it | answer its decision, or resume a manual pause |
+| `orchestrator_silent` | orchestrator silent | check the session that runs it | the Dashboard's orchestrator cell |
+| `seat_silent` | silent seat on an item | `runs_read` `frontier` on the run | `runs_read` `frontier`, then tell the orchestrator |
+| `blocked_manual` | blocked by hand | `items_read` `blocked` for the reason | `items_read` `blocked` for the reason |
+| `blocked_resource` | blocked on a resource | `advance` `resume` once the resource is free | `items_read` `blocked` for the item |
+
+**Director mode.** Work the decisions as the director skill's [Answering a decision](../director/SKILL.md#answering-a-decision) says. Nothing below is needed there.
+
+**Reading a question** (on request, never for the whole board):
+
+```to-call
+{"tool": "decisions_read", "select": "list", "args": {"decisionIds": ["3f2a9c1e-7b4d-4c1a-9e2f-5a8b6c0d1e23"], "includeContext": true}}
+```
+
+**Handing decisions to the director** (orchestration mode). When the user says to hand these to the director, send one `decisions_write` call with one `delegate` element in `ops` per decision. The ids are the `decision_unrouted` ids; ids the user names replace them. Answering stays with the director or the user.
+
+```to-call
+{"tool": "decisions_write", "op": "delegate", "args": {"decisionId": "3f2a9c1e-7b4d-4c1a-9e2f-5a8b6c0d1e23"}}
+```
+
+Read each element's result and report one line:
+
+- ok: the decision now waits on the director. One already handed over comes back unchanged.
+- `invalid_request` on `/decisionId`: a human-only decision. It cannot be handed over; the user answers it (`/task-orchestrator:director`).
+- `forbidden`: this credential may not hand it over. Say what `error.detail.required` names (`decide` is the capability) and stop.
+- `decision_closed`: already answered or withdrawn. Drop it.
 
 ---
 
@@ -47,6 +121,7 @@ Show the total items, the number of pages and the ten most recently modified ite
 | `$ARGUMENTS` | Mode |
 |--------------|------|
 | empty | **Lean** (default) |
+| the literal word `board`, or a board request (show the board, what needs me, what is waiting on me, hand these to the director) | **Board** - Step 0.5, then only the [Board](#board) section |
 | the literal word `full` | **Full Inventory** |
 | the literal word `all` | **Multi-Project** - one condensed section per known project root |
 | anything else | **Scoped** - resolve to a UUID with `items_read` `search` (`query: $ARGUMENTS`, `limit: 5`, `kinds: ["item"]`); hits carry no depth, parent or type, so `items_read` `get` the top hits before preferring a root or container; if ambiguous, present matches via `AskUserQuestion` |
@@ -103,39 +178,9 @@ Below, `"<rootId>"` marks a field you include only when a project rootId is know
 
 **Headline counts come from these sources**, never from the overview payload (it covers the roots set only and may be truncated).
 
-### Runs (only when runs exist)
+### Runs (from the board)
 
-Issue both reads in parallel and render the section only when either returns a run. A run is a bounded pass over a set of items.
-
-```to-call
-{"tool": "runs_read", "select": "list", "args": {"rootId": "<rootId>", "status": "open"}}
-```
-
-```to-call
-{"tool": "runs_read", "select": "list", "args": {"rootId": "<rootId>", "status": "paused"}}
-```
-
-For each run (cap 5, newest first) read its frontier:
-
-```to-call
-{"tool": "runs_read", "select": "frontier", "args": {"runId": "<run UUID>"}}
-```
-
-`data.counts` is members by role, `ready` the members nothing holds back, `inFlight` the active seats (each with its own `stalled` flag), `waiting` the members held back, each `{id, reason, decisionId?, blockers?}` with a `reason` of `manual`, `dependency`, `awaiting_decision` or `resource`; `decisionId` is present whenever the member's block names a decision, and `blockers` (short ids) only for `dependency`. `stalled` is the orchestrator's flag. A paused run's list entry carries `pauseReason`. Render one row per run: label or title, short run id, status, counts, ready, in flight (N silent, from the seats' `stalled` flags), waiting. The word "stalled" is kept for the health `stalled` items (open items missing notes); a run's seats and orchestrator are "silent".
-
-When the director profile's tools are present (`report` and `runs_read` `decisions`; skip the rest of this section silently otherwise), add per run the open decisions from the rollup, and one decisions line for the root. Every call here is a director-profile call:
-
-```to-call
-{"tool": "report", "select": "rollup", "args": {"runId": "<run UUID>"}, "profile": "director"}
-```
-
-`data.decisions.open` is the open decisions count. It is run-only and a run rollup always carries it (`open: 0` when nothing is open); an anchor rollup has none, and a run rollup has no `budget` (token and cost budgets were removed in 4.0.1). Render `decisions open` in the run's row.
-
-```to-call
-{"tool": "runs_read", "select": "decisions", "args": {"rootId": "<rootId>", "limit": 50}, "profile": "director"}
-```
-
-Follow `page.next` (pass it as `cursor`) until it is absent. The select has no status filter: keep the summaries whose `status` is `open` or `acknowledged`, count them, and count those with `overdue: true`. Render `Decisions waiting: N (k overdue)` just above the Runs table and point at `/task-orchestrator:director` to answer them; omit the line when N is 0.
+Make the [Board](#board) read in parallel with the reads above, and render its `Needs you`, `Decisions` and `Runs` lines when it holds a run or a pending decision. A run is a bounded pass over a set of items. Leave out the `Blocked` line and the `resumable`, `blocked_manual` and `blocked_resource` lines: Attention Required already lists those items.
 
 ### Blocked-item decisions
 
@@ -192,8 +237,7 @@ Render in this order; omit any section with no data.
 |----|-------|-----------|-----|
 
 ### ⟳ Runs
-| Run | Status | Terminal / total | Ready | In flight | Waiting | Decisions open |
-|-----|--------|------------------|-------|-----------|---------|----------------|
+<the Board lines named under Runs above>
 
 ### ○ Backlog
 **Workstreams**

@@ -1,6 +1,6 @@
 ---
 name: director
-description: "Enters director mode: this session acts on your board at your instruction, not on the code. It shows open runs, their frontier, open decisions and rollups, answers decisions, and delegates every read or edit to background agents and orchestrators. A guard hook blocks file reads, edits, foreground dispatches and most shell commands until you leave with off. Use when the user says: director mode, become the director, be the director, run the board, show open decisions, answer decisions, what needs my decision, or director off."
+description: "Enters director mode: this session acts on your board at your instruction, not on the code. It shows open runs, their frontier, open decisions and rollups, answers decisions, and delegates every read or edit to background agents and orchestrators. A guard hook blocks file reads, edits, foreground dispatches and most shell commands until you leave with off. Use when the user says: director mode, become the director, be the director, run the board, show open decisions, answer decisions, what needs my decision, or director off. To see the board without entering director mode, use work-summary."
 argument-hint: "[off]"
 ---
 
@@ -55,12 +55,12 @@ The whole tool budget of a director session:
 
 | Tool | Use |
 |------|-----|
-| `runs_read` | Runs and frontier |
+| `runs_read` | `get` for a silent orchestrator or a report wake; `frontier` for a flagged run |
 | `decisions_read` | `list`: decisions, and one decision request by `decisionIds` |
 | `decisions_write` | The ops in [references/guard-coverage.md](references/guard-coverage.md); `withdraw` only a decision this principal raised without a seat |
 | `runs_write` | Run control (below); the ops that run are in [references/guard-coverage.md](references/guard-coverage.md) |
-| `report` | `rollup` per run; `usage`, `gates`, `contention`, `waste` on request |
-| `items_read` | `blocked` under the project root, for blocked work; `overview` for counts |
+| `report` | `board` once per wake; `rollup`, `usage`, `gates`, `contention`, `waste` on request |
+| `items_read` | `blocked` under the project root, on request |
 | `deps_read` | Dependency `list` / `graph` when a blocker needs explaining |
 | `Agent` | Background only (see the altitude rule), with `model` and `effort` set |
 | `SendMessage`, `ListAgents` | Talk to orchestrators and other sessions |
@@ -95,95 +95,86 @@ lists each tool's profiles). Decisions cannot be answered until init runs.
 
 ## Dashboard
 
-Scope: `<rootId>` below is the id in the `Active project:` line of your context (SessionStart, or the `director-context` hook after a compaction). With a `Personal Scope` section or no such line, omit `rootId`, `ancestorId` and `anchorId` from every call below and head the board `whole database`.
+Scope: `<rootId>` below is the id in the `Active project:` line of your context (SessionStart, or the `director-context` hook after a compaction). With a `Personal Scope` section or no such line, omit `rootId` and `ancestorId` from every call below and head the board `whole database`.
 
-Run these in order and render one compact board. Every call below uses the director profile.
+Run steps 1 to 4 in order. Every call below uses the director profile.
 
-1. Open runs, then paused runs (the list takes one `status` per call):
-
-```to-call
-{"tool": "runs_read", "select": "list", "args": {"rootId": "<rootId>", "status": "open", "limit": 20}, "profile": "director"}
-```
+1. The one board read:
 
 ```to-call
-{"tool": "runs_read", "select": "list", "args": {"rootId": "<rootId>", "status": "paused", "limit": 20}, "profile": "director"}
+{"tool": "report", "select": "board", "args": {"rootId": "<rootId>"}, "profile": "director"}
 ```
 
-Show `pauseReason` on each paused run: an attempt pause waits for its decision. No open
-or paused run: say so in one line, still show the decisions (step 3) and the blocked work (step 5),
-and stop.
+2. The layout: load `Skill` `task-orchestrator:work-summary` with `board`, once per session (again only when
+its text is no longer in context). It renders the answer of step 1; make no second board read for it.
 
-2. For each open or paused run, its frontier: `ready` and `waiting` items, and the `inFlight` seats (each
-with `stalled`):
+3. The pending decision requests, in one read: `decisionIds` is the ids of the `decision_unrouted`,
+`decision_waiting_director` and `decision_waiting_user` attention entries (at most 30). Skip it when there are
+none. This is one of the two bodies you may read: Answering works from it, and each decision's line comes from it.
 
 ```to-call
-{"tool": "runs_read", "select": "frontier", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
+{"tool": "decisions_read", "select": "list", "args": {"decisionIds": ["3f2a9c1e-7b4d-4c1a-9e2f-5a8b6c0d1e23"], "includeContext": true}, "profile": "director"}
 ```
 
-3. Decisions under the project root, in one read: it returns run and run-less decisions together, newest first
-(follow `page.next`). Group them by `runId`, with a "no run" group. `overdue: true` narrows to the late ones.
+4. The orchestrator cell, only for a run whose `orchestratorSilent` is true (a paused run never is, and shows
+no cell):
+
+- `inFlight` above `silentSeats`: `coord idle, seats live`.
+- Otherwise read the run:
 
 ```to-call
-{"tool": "decisions_read", "select": "list", "args": {"rootId": "<rootId>", "status": ["open", "acknowledged"], "limit": 50}, "profile": "director"}
+{"tool": "runs_read", "select": "get", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
 ```
 
-4. The rollup per open or paused run (counts, stalls). This is one of the two bodies you may read:
+- `hints.method` `A` with `hints.phase` `launched`: `coord idle (Method A)` (nothing runs under the run token
+  during a Workflow).
+- Otherwise `COORD STALLED`: `SendMessage` the orchestrator, and if it is gone, close the run and re-plan.
 
-```to-call
-{"tool": "report", "select": "rollup", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
-```
-
-5. Blocked work under the project root. Each entry carries `blockType`, `reason`, `decisionId`,
-`resumable` and `blockers[]` (`id`, `title`, `role`, `satisfied`); do not open the item's notes. An `awaiting_decision` entry with `resumable: true` was answered and
-only needs a resume (the rollup's `blocked.resumable` counts them):
-
-```to-call
-{"tool": "items_read", "select": "blocked", "args": {"ancestorId": "<rootId>"}, "profile": "director"}
-```
-
-For per-subtree counts only, `items_read` `overview` gives `blockedByReason`: a count of BLOCKED
-descendants per reason (for example `{dependency: 1}`), never a per-item reason or blocker id:
-
-```to-call
-{"tool": "items_read", "select": "overview", "args": {"anchorId": "<rootId>", "excludeTerminal": true}, "profile": "director"}
-```
-
-Render, most urgent first:
+Render the board in that layout, with the orchestrator cell on its run's line, a line per decision of step 3
+under `Needs you` (id, class, severity, question, `OVERDUE` when late) and one placement line at the end:
 
 ```
-## Board
-Decisions waiting: 2 (1 overdue)
-  [d-3f2a] run 5e6f deviation high "Approve schema change?"   OVERDUE
-  [d-91bc] no run   question low   "Pick retry strategy"
-Runs: 1 open, 1 paused
-  5e6f "W8 plugin"  ready 3  inFlight 2  waiting 1   stalled 0
-  9d02 "W9 docs"    PAUSED attempt-cap (d-5e10)
-Blocked: 2
-  8aee "Director skill" blocked by dependency 4440ff65
-  b31c "Api guard"      answered, needs resume (d-77aa)
 Orchestrator placement: 2 (Workflow)
 ```
 
 In Code Mode: `Orchestrator placement: 2 (Workflow), 2b (Code Mode)`.
 
-Add an orchestrator cell to each run's line, from the frontier's `stalled`: show `coord idle (Method A)`
-when the run's `hints.method` is `A` and `hints.phase` is `launched` (nothing runs under the
-run token during a Workflow), `coord idle, seats live` when any `inFlight` seat has
-`stalled: false`, nothing on a paused run, else `COORD STALLED`: `SendMessage` the orchestrator, and
-if it is gone, close the run and re-plan.
+Show `pauseReason` on each paused run: an attempt pause waits for its decision. A `resumable` item was
+answered and needs resume.
 
-Then work the open decisions (Answering a decision), or stop if none is open.
+The reads below are made only on request or for a run or item the board flags. A run's frontier (`ready` and
+`waiting` items, and the `inFlight` seats, each with `stalled`):
+
+```to-call
+{"tool": "runs_read", "select": "frontier", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
+```
+
+A run's rollup (counts, stalls), the other body you may read:
+
+```to-call
+{"tool": "report", "select": "rollup", "args": {"runId": "5e6f7a8b"}, "profile": "director"}
+```
+
+Blocked work under the project root. Each entry carries `blockType`, `reason`, `decisionId`, `resumable` and
+`blockers[]` (`id`, `title`, `role`, `satisfied`); do not open the item's notes:
+
+```to-call
+{"tool": "items_read", "select": "blocked", "args": {"ancestorId": "<rootId>"}, "profile": "director"}
+```
+
+Then work the pending decisions (Answering a decision), or stop if none is pending.
 
 ## Answering a decision
 
-Read the one decision request in full (the other body you may read):
+The Dashboard's step 3 holds the pending requests. For a decision it did not read (a `TO report:` wake names
+one), read the request in full:
 
 ```to-call
 {"tool": "decisions_read", "select": "list", "args": {"decisionIds": ["3f2a9c1e-7b4d-4c1a-9e2f-5a8b6c0d1e23"], "includeContext": true}, "profile": "director"}
 ```
 
 Work the inbox without asking which decision is next; ask the user only the escalations. A class's
-autonomy (`answer` or `ask`) is in the `classes` of the list response (`data.classes`, the Dashboard
+autonomy (`answer` or `ask`) is in the `classes` of a list response (`data.classes` of the Dashboard's
 step 3 read or the wake's run read): no extra call.
 
 Escalate when any of these holds:
