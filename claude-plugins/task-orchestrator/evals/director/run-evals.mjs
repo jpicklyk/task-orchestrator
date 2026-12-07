@@ -21,7 +21,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, join, resolve, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { CHECKS, CHECK_IDS, COMMON_CHECKS, parseStream, toolUses, askCount, escalationCount, altitudeDenials, preflightVerdict } from './checks.mjs';
+import { CHECKS, CHECK_IDS, COMMON_CHECKS, parseStream, toolUses, askCount, escalationCount, altitudeDenials, boardReads, preflightVerdict } from './checks.mjs';
 import { callOp } from '../../hooks/lib/api-client.mjs';
 
 // The environment as the caller gave it; the child sessions need the real login.
@@ -473,7 +473,7 @@ function metrics(events, decision) {
     escalations: escalationCount(decision, asks),
     research: uses.filter((t) => (t.name === 'Agent' || t.name === 'Task') && t.input.run_in_background === true).length,
     denials: altitudeDenials(events).length,
-    boardReads: uses.filter((t) => t.name.endsWith('__decisions_read') && !('decisionIds' in t.input)).length,
+    boardReads: boardReads(events),
   };
 }
 

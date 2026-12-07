@@ -183,6 +183,28 @@ class ReportService(
     private val runFacts: RunFacts = StoreRunFacts(unitOfWork, clock)
 ) {
     /**
+     * `report board`: the attention view over `rootId`, or over every root in scope. A tag-scoped caller is `forbidden`
+     * before any read; the rest is ONE read unit at one `now` ([BoardReader] then [BoardAssembler]).
+     */
+    suspend fun board(
+        ctx: CallContext,
+        req: ReportBoardRequest
+    ): Outcome<BoardReport> {
+        if (ctx.scope.tagsInclude.isNotEmpty()) return Outcome.Err(ScopeGuard.forbidden(ForbiddenScope.TAG, ctx.scope.tagsInclude))
+        return unitOfWork.read<Outcome<BoardReport>> {
+            val rootId =
+                req.rootId?.let { ref ->
+                    when (val r = root(ctx, ref)) {
+                        is Outcome.Err -> return@read r
+                        is Outcome.Ok -> r.value
+                    }
+                }
+            val now = clock.now().truncatedTo(ChronoUnit.MILLIS)
+            Outcome.Ok(BoardAssembler.assemble(BoardReader(runFacts).read(this, ctx.scope, rootId, now)))
+        }
+    }
+
+    /**
      * `report rollup` (plans R16 and R28): exactly one of `anchorId` and `runId` (both absent is `invalid_request` on
      * `/anchorId`, both given on `/runId`). Validation order: tag scope (`forbidden`, before any read), the ids, the
      * window, then ONE read unit.

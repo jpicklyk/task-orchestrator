@@ -19,6 +19,7 @@ only its own scope; `rootId` narrows an answer to one project root.
 | Are agents fetching more than they use, or hitting empty queues? | `waste` |
 | How big is this subtree, how much is blocked, what did it cost? | `rollup` with `anchorId` |
 | How did this run go: members, decisions, seats, attempts, cost? | `rollup` with `runId` |
+| What needs attention now: waiting decisions, silent or paused runs, resumable and blocked items? | `board` |
 
 ```json
 { "select": "usage", "groupBy": "tool" }

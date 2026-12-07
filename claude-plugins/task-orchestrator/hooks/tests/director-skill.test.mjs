@@ -85,22 +85,20 @@ test('S12 O3: to-call blocks parse, use the director profile and validate', () =
     assert.deepEqual(checkToCall(b.value, CATALOG), [], 'block at line ' + b.line + ' catalog check');
     pairs.add(b.value.tool + ' ' + (b.value.select || b.value.op));
   }
-  for (const p of ['runs_read list', 'runs_read frontier', 'decisions_read list', 'report rollup', 'items_read blocked', 'items_read overview', 'decisions_write answer', 'decisions_write withdraw']) {
+  for (const p of ['report board', 'runs_read get', 'runs_read frontier', 'decisions_read list', 'report rollup', 'items_read blocked', 'decisions_write answer', 'decisions_write withdraw']) {
     assert.ok(pairs.has(p), 'missing to-call block: ' + p);
   }
-  const list = blocks.find((b) => b.value.tool === 'runs_read' && b.value.select === 'list');
-  assert.ok(list, 'runs_read list block');
-  assert.equal(list.value.args.status, 'open');
-  const statuses = blocks.filter((b) => b.value.tool === 'runs_read' && b.value.select === 'list').map((b) => b.value.args.status);
-  assert.ok(statuses.includes('open') && statuses.includes('paused'), 'list blocks for open and paused: ' + statuses);
-  const dec = blocks.find((b) => b.value.tool === 'decisions_read' && b.value.select === 'list' && b.value.args.rootId);
-  assert.ok(dec && dec.value.args.rootId, 'decisions read is root-wide (rootId)');
-  assert.equal(dec.value.args.runId, undefined, 'decisions read is not per run');
+  const board = blocks.filter((b) => b.value.tool === 'report' && b.value.select === 'board');
+  assert.equal(board.length, 1, 'exactly one report board block');
+  assert.equal(board[0].value.args.rootId, '<rootId>');
+  assert.equal(blocks.filter((b) => b.value.tool === 'runs_read' && b.value.select === 'list').length, 0, 'no runs_read list block');
+  const rootWide = blocks.filter((b) => b.value.tool === 'decisions_read' && b.value.select === 'list' && !b.value.args.runId && !b.value.args.decisionIds);
+  assert.equal(rootWide.length, 0, 'every decisions read names a run or decision ids');
 });
 
 test('S12 O4: dashboard content', () => {
-  has(SKILL, 'blockType');
-  has(SKILL, 'blockers[]');
+  has(SKILL, 'orchestratorSilent');
+  has(SKILL, 'silentSeats');
   has(SKILL, 'decisions');
   has(SKILL, 'status filter');
   has(SKILL, 'resumable');
@@ -282,19 +280,19 @@ test('d8edfe04: orchestrate and schema-workflow name Director mode, orchestrate 
   assert.ok(SK('schema-workflow').includes('Director mode'), 'schema-workflow: missing Director mode');
 });
 
-test('d8edfe04: work-summary director reads carry the director profile and validate', () => {
-  const blocks = parseToCallBlocks(SK('work-summary'));
-  const wanted = [
-    (b) => b.value.tool === 'report' && b.value.select === 'rollup',
-    (b) => b.value.tool === 'report' && b.value.select === 'gates',
-    (b) => b.value.tool === 'runs_read' && b.value.select === 'decisions',
-  ];
-  for (const [i, pick] of wanted.entries()) {
-    const b = blocks.find((x) => x.value && pick(x));
-    assert.ok(b, 'work-summary: missing director read #' + i);
-    assert.equal(b.value.profile, 'director', 'work-summary: block at line ' + b.line + ' profile');
-    assert.deepEqual(checkToCall(b.value, CATALOG), [], 'work-summary: block at line ' + b.line + ' catalog check');
-  }
+test('d8edfe04: work-summary reads the board with no profile; gates stays a director read', () => {
+  const blocks = parseToCallBlocks(SK('work-summary')).filter((b) => b.value);
+  const pick = (tool, select) => blocks.filter((b) => b.value.tool === tool && b.value.select === select);
+  const [board] = pick('report', 'board');
+  assert.ok(board, 'work-summary: report board block');
+  assert.equal(board.value.profile, undefined);
+  assert.equal(board.value.args.rootId, '<rootId>');
+  const [gates] = pick('report', 'gates');
+  assert.ok(gates, 'work-summary: report gates block');
+  assert.equal(gates.value.profile, 'director');
+  for (const b of [board, gates]) assert.deepEqual(checkToCall(b.value, CATALOG), [], 'work-summary: block at line ' + b.line);
+  assert.equal(pick('runs_read', 'decisions').length, 0, 'no runs_read decisions block');
+  assert.equal(pick('report', 'rollup').length, 0, 'no rollup block');
 });
 
 test('d8edfe04: create-item writes queue notes in create_tree notes[] and manage-schemas has ROLLBACK ordering', () => {
@@ -466,18 +464,14 @@ test('72c42285 O5: the answer example links an item id that is not the decision 
 test('a8c712d5: the director Dashboard scopes its reads to the active project and names the source', () => {
   const blocks = parseToCallBlocks(SKILL).filter((b) => b.value);
   const pick = (tool, select, extra = () => true) => blocks.filter((b) => b.value.tool === tool && b.value.select === select && extra(b.value));
-  const lists = pick('runs_read', 'list');
-  assert.ok(lists.length >= 2, 'runs_read list blocks: ' + lists.length);
-  for (const b of lists) assert.equal(b.value.args.rootId, '<rootId>', 'runs_read list at line ' + b.line + ' carries rootId');
-  const dec = pick('decisions_read', 'list', (v) => !v.args.runId && !v.args.decisionIds);
-  assert.ok(dec.length >= 1, 'decisions_read list (board)');
-  for (const b of dec) assert.equal(b.value.args.rootId, '<rootId>', 'decisions_read list at line ' + b.line);
+  const board = pick('report', 'board');
+  assert.ok(board.length === 1 && board[0].value.args.rootId === '<rootId>', 'report board rootId');
+  assert.equal(pick('runs_read', 'list').length, 0, 'no runs_read list block');
+  assert.equal(pick('decisions_read', 'list', (v) => !v.args.runId && !v.args.decisionIds).length, 0, 'no root-wide decisions read');
   const blocked = pick('items_read', 'blocked');
   assert.ok(blocked.length >= 1 && blocked.every((b) => b.value.args.ancestorId === '<rootId>'), 'items_read blocked ancestorId');
-  const overview = pick('items_read', 'overview');
-  assert.ok(overview.length >= 1 && overview.every((b) => b.value.args.anchorId === '<rootId>'), 'items_read overview anchorId');
   assert.ok(!SKILL.includes('0a1b2c3d'), 'no literal sample root id');
-  for (const b of [...lists, ...dec, ...blocked, ...overview]) assert.deepEqual(checkToCall(b.value, CATALOG), [], 'catalog check at line ' + b.line);
+  for (const b of [...board, ...blocked]) assert.deepEqual(checkToCall(b.value, CATALOG), [], 'catalog check at line ' + b.line);
   has(SKILL, 'Active project:');
   has(SKILL, 'whole database');
 });

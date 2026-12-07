@@ -1,6 +1,8 @@
 package io.github.jpicklyk.mcptask.current.report.internal.app
 
+import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.model.run.RunStatus
+import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.report.internal.wire.rollupJson
 import io.github.jpicklyk.mcptask.current.run.AttemptCounts
 import io.github.jpicklyk.mcptask.current.run.DecisionCounts
@@ -286,6 +288,13 @@ class RollupAssemblerTest {
             assertNull(NotTrackedRunFacts.openDecisions(id))
             assertNull(NotTrackedRunFacts.stalledSeats(id, RollupAssembler.STALLED_CAP))
             assertNull(NotTrackedRunFacts.attempts(id))
+            assertNull(
+                NotTrackedRunFacts.frontierCounts(
+                    Run(rootId = id, openedAt = Instant.EPOCH, stallAfterSeconds = 600),
+                    AccessScope.unrestricted(),
+                    Instant.EPOCH
+                )
+            )
         }
 
     // ------------------------------------------------------------------ wire shape

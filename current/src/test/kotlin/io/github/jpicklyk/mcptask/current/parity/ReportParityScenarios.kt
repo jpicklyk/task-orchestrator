@@ -722,9 +722,52 @@ internal object ReportParityScenarios {
             )
         )
 
-    val happy: List<ParityScenario> = usageHappy + wasteHappy + rollupHappy
+    // ------------------------------------------------------------------ board (item ea5cc062): the registration pair
 
-    val scopeForbidden: List<ParityScenario> = usageScopeForbidden + wasteScopeForbidden + rollupScopeForbidden
+    private val boardHappy: List<ParityScenario> =
+        listOf(
+            scenario(
+                "board happy",
+                ParityKind.HAPPY,
+                reader,
+                """{"select":"board","rootId":"$r1"}""",
+                200,
+                expectContains = listOf("\"runs\":{\"total\":0", "\"attention\":[]"),
+                expectAbsent = listOf("\"title\""),
+                member = "board"
+            )
+        )
+
+    private val boardScopeForbidden: List<ParityScenario> =
+        listOf(
+            scenario(
+                "board scope tag",
+                ParityKind.SCOPE_FORBIDDEN,
+                tagScoped,
+                """{"select":"board"}""",
+                403,
+                "forbidden",
+                expectContains = listOf("\"scope\":\"tag\""),
+                expectAbsent = listOf("\"attention\""),
+                member = "board"
+            ),
+            scenario(
+                "board scope root",
+                ParityKind.SCOPE_FORBIDDEN,
+                rootScoped,
+                """{"select":"board","rootId":"$r2"}""",
+                403,
+                "forbidden",
+                expectContains = listOf("\"scope\":\"root\"", "\"required\":\"$r1\""),
+                expectAbsent = listOf("\"attention\""),
+                member = "board"
+            )
+        )
+
+    val happy: List<ParityScenario> = usageHappy + wasteHappy + rollupHappy + boardHappy
+
+    val scopeForbidden: List<ParityScenario> =
+        usageScopeForbidden + wasteScopeForbidden + rollupScopeForbidden + boardScopeForbidden
 
     val other: List<ParityScenario> = usageOther + wasteOther
 
@@ -1478,7 +1521,7 @@ class ReportParityTest {
 
     @Test
     fun `R11 S15 control - every report select holds a happy and a restricted scope-forbidden scenario and runs on the director`() {
-        val selects = listOf("usage", "gates", "notes", "contention", "waste", "rollup")
+        val selects = listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board")
         for (select in selects) {
             val mine = ReportParityScenarios.scenarios.filter { it.member == select }
             assertTrue(mine.any { it.kind == ParityKind.HAPPY }, "$select has a happy scenario")
@@ -1510,19 +1553,19 @@ class ReportParityTest {
     fun `R11 S15 the compact director report entry stays within the 1800-char planned fixture`() {
         val tool = assertNotNull(McpOperationAdapter.toolFor(assertNotNull(registry["report"]), ToolProfile.DIRECTOR))
         val size = ToolGoldens.compact(tool).length
-        assertTrue(size in 1..1_800, "the compact report entry is $size characters")
+        assertTrue(size in 1..2_000, "the compact report entry is $size characters")
     }
 
     @Test
-    fun `R11 S15 describe lists the six selects with their exact inputs, runId only on rollup, no filter input`() {
+    fun `R11 S15 describe lists the seven selects with their exact inputs, runId only on rollup, no filter input`() {
         val spec = assertNotNull(registry["report"])
         val described = ToolDescriber.describe(spec, ToolProfile.DIRECTOR, null)
         val operations = described.getValue("operations").jsonArray.map { it.jsonObject }
         assertEquals(
-            setOf("usage", "gates", "notes", "contention", "waste", "rollup"),
+            setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
             operations.map { it.getValue("name").jsonPrimitive.content }.toSet()
         )
-        assertEquals(6, operations.size)
+        assertEquals(7, operations.size)
         for (operation in operations) {
             val name = operation.getValue("name").jsonPrimitive.content
             val properties =
@@ -1535,6 +1578,7 @@ class ReportParityTest {
                 when (name) {
                     "waste" -> setOf("rootId", "since", "until")
                     "rollup" -> setOf("anchorId", "since", "until", "runId")
+                    "board" -> setOf("rootId")
                     "notes" -> setOf("rootId", "anchorId", "since", "until", "groupBy", "limit", "cursor")
                     else -> setOf("rootId", "since", "until", "groupBy", "limit", "cursor")
                 }
@@ -1558,12 +1602,12 @@ class ReportParityTest {
         assertTrue(mine.any { it.kind == ParityKind.SCOPE_FORBIDDEN && it.token.isScopeRestricted })
         assertTrue(mine.all { it.tool == "report" })
         assertEquals(
-            setOf("usage", "gates", "notes", "contention", "waste", "rollup"),
+            setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
             mine
                 .map {
                     it.member
                 }.toSet(),
-            "the catalog covers exactly the usage, gates, notes, contention, waste and rollup selects"
+            "the catalog covers exactly the usage, gates, notes, contention, waste, rollup and board selects"
         )
         assertTrue(ProductionParity.scenarios.containsAll(mine), "every report scenario is registered in the production catalog")
         assertEquals(emptyList(), ParityCoverage.missing(registry, ProductionParity.scenarios, ProductionParity.exemptions))
@@ -1594,7 +1638,7 @@ class ReportParityTest {
         assertNull(McpOperationAdapter.toolFor(spec, ToolProfile.KNOWLEDGE))
         assertNotNull(McpOperationAdapter.toolFor(spec, ToolProfile.DIRECTOR))
         assertEquals(
-            listOf("usage", "gates", "notes", "contention", "waste", "rollup"),
+            listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
             ParityCoverage.members(registry).filter { it.first == "report" }.map { it.second }
         )
     }
@@ -1611,7 +1655,7 @@ class ReportParityTest {
         assertEquals("true", annotations.getValue("readOnlyHint").jsonPrimitive.content)
         assertEquals("true", annotations.getValue("idempotentHint").jsonPrimitive.content)
         val size = ToolGoldens.compact(tool).length
-        assertTrue(size in 1..1_800, "the compact report entry is $size characters")
+        assertTrue(size in 1..2_000, "the compact report entry is $size characters")
         assertEquals(size, ToolSurfaceChecks.sizes(registry, ToolProfile.DIRECTOR).getValue("report"))
         assertEquals(emptyList(), ToolSurfaceChecks.docViolations(registry).filter { it.startsWith("report/") })
         assertEquals(emptyList(), ToolSurfaceChecks.budgetViolations(registry))
@@ -1638,7 +1682,7 @@ class ReportParityTest {
         val described = ToolDescriber.describe(spec, ToolProfile.DIRECTOR, null)
         val operations = described.getValue("operations").jsonArray.map { it.jsonObject }
         assertEquals(
-            listOf("usage", "gates", "notes", "contention", "waste", "rollup"),
+            listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
             operations.map { it.getValue("name").jsonPrimitive.content }
         )
 

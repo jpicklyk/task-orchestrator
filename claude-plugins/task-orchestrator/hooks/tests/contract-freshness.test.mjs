@@ -255,10 +255,10 @@ test('S3: ERROR_KINDS maps every API error-catalog code to its kind; frozen', ()
 
 // ---- S4 ----------------------------------------------------------------------------------
 
-test('S4: catalog has exactly the 81 API entries, each with profiles derived from the goldens (REST-only = [])', () => {
-  assert.equal(API.entries.length, 81);
+test('S4: catalog has exactly the 82 API entries, each with profiles derived from the goldens (REST-only = [])', () => {
+  assert.equal(API.entries.length, 82);
   const catalogCount = Object.values(catalogFile.tools).reduce((n, t) => n + Object.keys(t.entries).length, 0);
-  assert.equal(catalogCount, 81);
+  assert.equal(catalogCount, 82);
   assert.deepEqual(Object.keys(catalogFile.tools).sort(), Object.keys(GOLDENS).sort());
   for (const e of API.entries) {
     const got = catalogFile.tools[e.tool].entries[e.name];

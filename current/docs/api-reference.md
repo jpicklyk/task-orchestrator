@@ -1814,13 +1814,14 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 ### report
 
 **Purpose.** Read-only aggregate reports over the server's own telemetry. A 4.0 registry tool: the request is the
-envelope request (`select` plus the select's fields) and every answer is the response envelope. On MCP it is a
-**director-profile** tool only (`/mcp/director`); REST serves it at `POST /api/v1/ops/report`. Each field is documented
+envelope request (`select` plus the select's fields) and every answer is the response envelope. On MCP it is served on
+the orchestration and director profiles; REST serves it at `POST /api/v1/ops/report`. Each field is documented
 once in the tool's own schema (`describe: true`).
 
 **Selects.** `usage` (the `call_log` usage aggregate, windows up to 400 days), `gates`, `notes` and `contention` (aggregates over
-the `events` table, windows up to 31 days), `waste` (call-pattern waste signals, windows up to 7 days) and `rollup`
-(one subtree as one object, windows up to 31 days, or one whole run as one object).
+the `events` table, windows up to 31 days), `waste` (call-pattern waste signals, windows up to 7 days), `rollup`
+(one subtree as one object, windows up to 31 days, or one whole run as one object) and `board` (what needs attention
+now, no window).
 
 | Select | Answer (`data`) |
 |---|---|
@@ -1830,6 +1831,7 @@ the `events` table, windows up to 31 days), `waste` (call-pattern waste signals,
 | `contention` | `{items: [{key: {resource?: value}, kind, acquired, rejected, expired, released, forceReleased, contentionRate?, expiryRate?, forceReleaseRate?}], page, window}` |
 | `waste` | `{window: {...as usage}, signals: {redundantReads, overFetch, readsWithoutLaterWrite, emptyNext, relatedFollowThrough: {edges, links, tags, text}, lifecycleFreeRejections}}`, each signal `{value?, numerator, denominator, basis?}` |
 | `rollup` | `{scope: {anchorId?, runId?, rootId}, window: {since, until, clamped?}, run?: {status, terminalReason?, openedAt, closedAt?}, itemCounts: {total, byRole}, blocked: {total, byReason?, resumable?, dwellMs?}, decisions?: {open, byClass, bySeverity}, seats?: {active, stalled: [{seat, itemId, silentMs}], count}, transitions: {total, cascades, rejected}, notes: {written}, cost: {calls, errors, retries, responseBytes, responseTokensEst, basis}, attempts?: {total, max}}` (the `?` sections are run-only) |
+| `board` | `{scope: {rootId?}, runs: {total, items: [{runId, status, pauseReason?, label?, counts?, ready?, inFlight?, waiting?, silentSeats?, orchestratorSilent, decisionsOpen}]}, decisions: {pending, unrouted, waitingOnDirector, waitingOnUser, overdue}, blocked: {total, byReason}, attention: [{kind, count, ids}]}` (the attention kinds are listed in the request reference below) |
 
 - **Window.** Half-open `[since, until)`, ISO 8601 instants with `Z` or an offset, echoed in UTC at millisecond
   precision. `until` defaults to now and `since` to `until` minus 7 days; `since` must be before `until` and the window
@@ -1850,7 +1852,7 @@ the `events` table, windows up to 31 days), `waste` (call-pattern waste signals,
 - **`notes`.** Counts `note.upserted` events in the window: `writes` is the number of events, `notes` the number of distinct notes written, `rewrites` is `writes - notes`, `bytes` the sum of the body lengths written, `maxBytes` the largest single write and `avgBytes` the integer `bytes / writes`. `groupBy` defaults to `role` (the note's role); `noteKey`, `seat` (the writing seat), `type`, `principalKind` and `day` (the UTC date) are also accepted. `type` is the item's **current** type (a deleted item falls in the `{}` group), and a write with no seat (every write outside a run seat) falls in the `{}` group under `seat`. `anchorId` keeps only writes on items of that subtree, itself included (any depth, resolved as for `rollup`); with `rootId` both must hold. Groups are ordered by `bytes` descending, then key ascending (an empty key first).
 - **`contention`.** Counts claim and lease events per resource; `groupBy` accepts only `resource`. A lease's resource is its key and a claim's resource is the claimed item id; `kind` (`claim` or `lease`) separates rows whose resource strings are equal. `acquired` counts `claim.acquired` (heartbeat re-claims included) or `lease.acquired`; `rejected` counts `claim.rejected`, or `lease.rejected` once per distinct contended key; `expired` counts `claim.expired` or `lease.expired`; `released` counts `claim.released` (any reason) or `lease.released` that was not forced; `forceReleased` counts forced lease releases and is always 0 for claims. The rates are computed by the server: `contentionRate` = `rejected / (acquired + rejected)`, `expiryRate` = `expired / acquired`, `forceReleaseRate` = `forceReleased / acquired`, each rounded half up to 4 decimals, omitted when the denominator is 0 and never clamped (a window edge can push a rate above 1). Groups are ordered by `rejected` descending, then resource ascending, then kind ascending.
 - **Per root.** There is no `root` grouping: pass `rootId` to report one project root.
-- **Visibility.** For `usage`, `waste` and `rollup` (whose cost reads call rows), a tag-scoped credential is `forbidden` (scope `tag`) before anything is read: call rows carry no tags.
+- **Visibility.** For `usage`, `waste` and `rollup` (whose cost reads call rows), a tag-scoped credential is `forbidden` (scope `tag`) before anything is read: call rows carry no tags. `board` refuses a tag-scoped credential the same way, since it counts runs and decisions, which carry none; a root-scoped one sees only its roots.
   `gates`, `notes` and `contention` read events, which name their item: a tag-scoped credential sees only the events whose item currently carries an allowed tag (a deleted item's events are invisible) and is not refused; a root-scoped one sees the events of its roots (a lease row is rooted at its holder item's root). For `usage`, a root-scoped credential sees only calls recorded against one of its roots (calls with no root are never visible to
   it). Grouping by `principal` needs the `admin` capability (else `forbidden`, scope `capability`); the MCP profiles run
   unrestricted. `rootId` must be a project root (depth 0, else `invalid_request`) and narrows the rows further; it
@@ -1962,7 +1964,7 @@ retention changes in an answer; [Data Retention](./fleet-deployment.md#data-rete
 **Request reference.** Generated from the registry (see [Overview](#overview)); every select or op below lists its complete input, its profile and capability, and the error codes it can return.
 
 <!-- generated:tool report -->
-Aggregate metrics to see how work is going and where it stalls. select: usage (call metrics), gates (rejections), notes (writes), contention (claims, leases), waste, rollup (subtree or run).
+Aggregate metrics to see how work is going and where it stalls. select: usage (call metrics), gates (rejections), notes (writes), contention (claims, leases), waste, rollup (subtree or run), board.
 
 **`report` select `usage`** (orchestration and director profiles; capability `read`): Call-log usage per group over [since, until), default the 7 days before now. groupBy tool (default), operation, host, surface, principalKind, errorCode, day (UTC date) or principal (admin only). Metrics: calls, errors, responseBytes, responseTokensEst (sums), avgLatencyMs (rounded half up), maxLatencyMs, retries (attempts - 1) and replays. Ordered by calls desc, then key asc. A missing group value is omitted from key ({}), never null, and sorts first. data.window gives since, until, retainedSince (the oldest raw row held), basis and truncatedByRetention when the window starts before the oldest data held. Basis raw reads the raw call log (window of at most 31 days inside the raw horizon); otherwise basis daily reads per-day summaries (at most 400 days; since floors and a folded until ceils to UTC midnight; groupBy principal is raw-only). A tag-scoped credential is forbidden; a root-scoped one sees only rows of its roots.
 
@@ -2035,6 +2037,14 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`,
 | `since` | string | no | Window start, inclusive, ISO 8601. Default/cap: describe. |
 | `until` | string | no | Window end, exclusive, ISO 8601. |
 | `runId` | string | no | Roll up this run (UUID or 8-32 hex prefix) |
+
+Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
+
+**`report` select `board`** (orchestration and director profiles; capability `read`): What needs attention now, over rootId or every root in scope. runs {total, items}: the open and paused runs, newest first, at most 20 (total is the true count), each {runId, status, pauseReason?, label?, counts (members by role, zero omitted), ready, inFlight, waiting, silentSeats, orchestratorSilent, decisionsOpen}. decisions: the open and acknowledged ones {pending, unrouted, waitingOnDirector, waitingOnUser, overdue}. blocked {total, byReason}: items in the blocked role. attention: [{kind, count, ids}], kinds without a hit omitted, at most 10 ids with the true count, in this order: decision_unrouted, decision_waiting_user, decision_waiting_director, decision_overdue (overlaps the three before), resumable (awaiting_decision items whose decision no longer waits), run_paused, orchestrator_silent (open runs), seat_silent (items with a silent seat, in the listed runs only), blocked_manual, blocked_resource. A dependency block is no kind, only counted in blocked.byReason. Decision ids are full UUIDs, item and run ids 8-character short ids. A tag-scoped credential is forbidden; a root-scoped one sees only its roots.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rootId` | string | no | Only this depth-0 root (UUID or 8-32 hex prefix). Default: all. |
 
 Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
 <!-- /generated:tool report -->

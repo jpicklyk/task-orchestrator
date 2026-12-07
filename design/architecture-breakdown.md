@@ -44,13 +44,13 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Depends on:** P0 (server text and the run-token renames).
 - **Size:** L. **Risk:** the widest tool-contract change; needs an API-compatibility review.
 
-### P3 One board
+### P3 One board (landed)
 
 - **Records:** the board ruling (glossary "Board"); entry-skills investigation 4.
-- **Layer:** server (`report board`, every `report` select on the orchestration and director profiles), plugin (one board skill).
+- **Layer:** server (`report board`, every `report` select on the orchestration and director profiles), plugin (work-summary is the board skill; no new skill folder).
 - **Contents:**
-  - A board read of ids, counts and a closed list of attention kinds (no score); one rendering shared by orchestration mode and director mode, with a way to hand work to the director.
-  - A knowledge root gets its own view, recent and untouched entries, and never shows as empty. The board skill composes it from the knowledge profile's own list reads (`items_read` `list` with `createdAfter`, `modifiedBefore` and `sort`, and `overview`), because the knowledge profile serves no `report`. No orphans while the root-wide orphan read is held (pass 10 decision G8).
+  - A board read of ids, counts and a closed list of attention kinds (no score); one rendering, held by work-summary, shared by orchestration mode and director mode. In orchestration mode pending decisions are handed to the director with `decisions_write` `delegate`.
+  - A knowledge root gets its own view (recent, new and untouched entries, pages, shelves), and with no entry shows one line naming the root. work-summary composes it from the knowledge profile's own reads (`items_read` `list` and `overview`, `docs_read` `list`), because the knowledge profile serves no `report`. No orphans while the root-wide orphan read is held (pass 10 decision G8).
 - **Depends on:** P2 for the decision inbox.
 - **Size:** M-L.
 
