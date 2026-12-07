@@ -112,13 +112,13 @@ class ToolServiceRegistryTest {
     }
 
     @Test
-    fun `one registry shares one decision service and run limits and a second registry builds its own`() {
+    fun `the context's decision service is shared by every registry and each registry builds its own run limits`() {
         val context = sqliteContext()
         val registry = ToolServiceRegistry(context)
         assertSame(
+            context.decisionService,
             registry.get(RunToolServices::class).decisionService,
-            registry.get(RunToolServices::class).decisionService,
-            "one registry shares one DecisionService"
+            "the run holder carries the context's DecisionService"
         )
         assertSame(
             registry.get(RunToolServices::class).runLimits,
@@ -126,9 +126,9 @@ class ToolServiceRegistryTest {
             "one registry shares one RunLimits"
         )
         assertNotSame(
-            registry.get(RunToolServices::class).decisionService,
-            ToolServiceRegistry(context).get(RunToolServices::class).decisionService,
-            "a second registry builds its own DecisionService"
+            registry.get(RunToolServices::class).runLimits,
+            ToolServiceRegistry(context).get(RunToolServices::class).runLimits,
+            "a second registry builds its own RunLimits"
         )
     }
 
