@@ -21,12 +21,12 @@ import kotlin.test.assertTrue
 /**
  * Parsing and validating the `purpose` of a note entry (item cbe6345d, decision 0015).
  *
- * Oracle: the eleven values of 0015 are the only accepted ones, matched exactly. Absent or null is no purpose and no finding.
+ * Oracle: the twelve values (0015, plus ship-record from record 0026) are the only accepted ones, matched exactly. Absent or null is no purpose and no finding.
  * Anything else (an unknown string, a different case, a list, a number, a map) is one soft finding at `<entry>/purpose`: an
  * error under STRICT (without the lenient "; ignoring"), a warning under MIGRATION, with the entry kept and no purpose.
  */
 class NotePurposeParseTest {
-    private val eleven =
+    private val values =
         listOf(
             "closure-record",
             "dispatch-provenance",
@@ -36,6 +36,7 @@ class NotePurposeParseTest {
             "test-plan",
             "carry-in-dispositions",
             "run-pointer",
+            "ship-record",
             "goal",
             "finding",
             "ruling"
@@ -75,10 +76,10 @@ class NotePurposeParseTest {
     private fun entry(purpose: String?): String = "{ key: n, role: work" + (purpose?.let { ", purpose: $it" } ?: "") + " }"
 
     @Test
-    fun `S1 the eleven values parse on schema and trait entries, STRICT with no finding`() {
-        assertEquals(eleven, NotePurpose.entries.map { it.wire })
+    fun `S1 the twelve values parse on schema and trait entries, STRICT with no finding`() {
+        assertEquals(values, NotePurpose.entries.map { it.wire })
         for (p in places) {
-            for (value in eleven) {
+            for (value in values) {
                 val doc = document(p.yaml(entry(value)), ParseMode.STRICT)
 
                 assertEquals(emptyList(), doc.errors.map { it.path }, "${p.name} $value")

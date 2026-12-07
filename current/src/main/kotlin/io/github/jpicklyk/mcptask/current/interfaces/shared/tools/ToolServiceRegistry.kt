@@ -21,27 +21,19 @@ import kotlin.reflect.KClass
 
 /**
  * The [ToolServiceLookup] over one [ToolExecutionContext]: builds each per-slice services holder from the context on
- * first lookup, and builds the [DecisionService] and [RunLimits] the run holder carries (here in the tool layer, since
- * the context cannot reference the decision package). A holder takes the context's lazy services as [Lazy] values, so
+ * first lookup, and builds the [RunLimits] the run holder carries beside the context's [DecisionService]. A holder
+ * takes the context's lazy services as [Lazy] values, so
  * building it touches no store. It never serves the [ToolExecutionContext] itself, so no production select or op can take the
  * whole context; a test that needs it for a fixture spec passes the dispatcher its own [ToolServiceLookup].
  *
  * Not shared: a [ToolDispatcher] defaults to its own over its context (a test may pass another lookup), and holds it for its life. The one production
- * dispatcher is the only consumer, and neither [DecisionService] nor [RunLimits] holds mutable state, so a second
- * registry over the same context only builds second instances of the same services; no process-wide memo is needed.
+ * dispatcher is the only consumer, and [RunLimits] holds no mutable state, so a second registry over the same context
+ * only builds a second instance of it; no process-wide memo is needed.
  */
 class ToolServiceRegistry(
     private val tec: ToolExecutionContext
 ) : ToolServiceLookup {
-    private val decisionService: Lazy<DecisionService> =
-        lazy {
-            DecisionService(
-                tec.repositoryProvider,
-                tec.unitOfWork,
-                decisionClasses = { rootId -> tec.configResolver.resolveDecisionClasses(rootId) },
-                effects = tec.decisionEffects
-            )
-        }
+    private val decisionService: Lazy<DecisionService> = lazy { tec.decisionService }
 
     private val runLimits: Lazy<RunLimits> =
         lazy { RunLimits(tec.repositoryProvider, tec.unitOfWork, tec.runService, tec.seatService, decisionService.value) }

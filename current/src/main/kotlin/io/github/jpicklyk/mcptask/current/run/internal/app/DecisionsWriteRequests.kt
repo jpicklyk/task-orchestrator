@@ -52,7 +52,8 @@ data class DecisionsRaiseRequest(
     @Doc("Key of the recommended option.") val recommended: String? = null,
     @Doc(LINKS_DOC) val links: List<JsonObject>? = null,
     @Doc("Background for the answerer, at most 1000 characters.") val context: String? = null,
-    @Doc("Re-raising the same key returns the open or answered decision instead of a new one.") val dedupeKey: String,
+    @Doc("Re-raising the same key returns the open or answered decision instead of a new one; after a reopen use a new key.")
+    val dedupeKey: String,
     @Doc(ITEM_DOC) val itemId: IdRef? = null,
     @Doc(RUN_ID_DOC) val runId: IdRef? = null,
     @Doc(ROOT_DOC) val rootId: IdRef? = null,

@@ -19,7 +19,8 @@ data class ActorClaimDto(
  * `skill` is present only when a skill-routing pointer is configured for this entry (the first skill when several).
  * `skills` is present only when the entry names two or more skills; `skillMode` only when it is `method-on-diff`.
  * `maxLength` is present only when a maximum note-body length is configured for this entry; `purpose` only when the
- * entry declares one (a [io.github.jpicklyk.mcptask.current.model.schema.NotePurpose] wire value).
+ * entry declares one (a [io.github.jpicklyk.mcptask.current.model.schema.NotePurpose] wire value); `satisfiedBy`
+ * likewise only when the entry declares one.
  */
 @Serializable
 data class NoteSchemaEntryDto(
@@ -34,6 +35,15 @@ data class NoteSchemaEntryDto(
     val maxLength: Int? = null,
     val shared: Boolean? = null,
     val purpose: String? = null,
+    val satisfiedBy: SatisfiedByDto? = null,
+)
+
+/** DTO for a note entry's `satisfied_by`; `conditionalOptions` is omitted (null) when there are none. */
+@Serializable
+data class SatisfiedByDto(
+    val decisionClass: String,
+    val options: List<String>,
+    val conditionalOptions: List<String>? = null,
 )
 
 /**

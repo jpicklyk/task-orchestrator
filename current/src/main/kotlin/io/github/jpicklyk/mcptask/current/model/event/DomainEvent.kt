@@ -93,18 +93,28 @@ sealed class DomainEvent {
      * The item's config pin moved: [from] is the previous pin (null on a create), [to] the new one, [reason] which pin
      * point fired. Recorded only when a pin is written, never by the `pin-backfill` data step. Table-only: not
      * projected onto the SSE stream.
+     *
+     * [fromRole] and [toRole] (a role's wire value, `none` when lifecycle-free) are set only when the write that moved
+     * the pin also changed the stored role (a lifecycle flip, which writes no transition row), and are otherwise left
+     * out of the payload. The acceptance gate reads `fromRole` to see an exit from terminal.
      */
     data class ItemPinned(
         override val entityId: UUID,
         override val rootId: UUID,
         val from: PinRef?,
         val to: PinRef,
-        val reason: PinReason
+        val reason: PinReason,
+        val fromRole: String? = null,
+        val toRole: String? = null
     ) : DomainEvent() {
         override val type: String get() = ITEM_PINNED
         override val entityKind: String get() = KIND_ITEM
 
-        override fun payload(): Map<String, Any?> = mapOf("from" to from?.payload(), "to" to to.payload(), "reason" to reason.wire)
+        override fun payload(): Map<String, Any?> {
+            val base = mapOf("from" to from?.payload(), "to" to to.payload(), "reason" to reason.wire)
+            if (fromRole == null || toRole == null) return base
+            return base + mapOf("fromRole" to fromRole, "toRole" to toRole)
+        }
     }
 
     // ---- transitions ----

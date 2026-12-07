@@ -44,8 +44,9 @@ work_item_schemas:
         guidance: "..."        # Optional - read with items_read select schema and fields ["guidance"]; advance and items_read context return guidanceKey (a reference)
         skill: "security-review" # Optional - example value; a skill to invoke when filling this note (shown as skillPointer)
         skill_mode: method-on-diff # Optional - with skill: the skill is a method the reviewer applies to the owned diff, not a skill to invoke
-        purpose: goal            # Optional - the note's job for the plugin's code (goal, closure-record, findings-register, ...): the plugin finds a note by its purpose, never by its key
+        purpose: goal            # Optional - the note's job for the plugin's code (goal, closure-record, findings-register, ...): the plugin finds a note by its purpose, never by its key (see "Note purpose and satisfied_by")
         maxLength: 4000         # Optional - max body length (chars); enforced on every note write per note_limits.mode
+        # satisfied_by: {decision_class: acceptance, options: [accept]}  # Optional - an answered decision fills this note (see "Note purpose and satisfied_by")
 
 traits:
 
@@ -192,6 +193,16 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
   copies overwritten with the plugin's text. `bundled rules skipped (unusable rules
   listing)` means the server's rule listing could not be read. `root <id> not found on this server`
   means the root was never created there. `closure-note guidance still asks for file lists or test counts: run /manage-schemas edit to adopt the current standard.` is appended to the SessionStart line when a `session-tracking` or `implementation-notes` guidance in the config still asks for a file list, test results or pass/fail counts; the hook never edits the file.
+
+### Note purpose and `satisfied_by`
+
+**`purpose`** names the job a note does for the plugin's code, which finds a note by its purpose, never by its key. The list is closed:
+
+- `closure-record`, `dispatch-provenance`, `findings-register`, `finding-dispositions`, `fix-cycle-rulings`, `test-plan`, `carry-in-dispositions`, `run-pointer`: the records of the plugin's own mechanisms.
+- `ship-record`: the orchestrator note recording what shipped.
+- `goal`, `finding`, `ruling`: the note an entry skill reads as the goal, a finding or a ruling.
+
+**`satisfied_by`** is `{decision_class, options, conditional_options?}` on a `required: true` note entry: the answered decision that fills the note. `options` lists the option keys that satisfy it and `conditional_options` those that satisfy it only on a condition. A type declares at most one such entry. `items_read` `schema` and `config` `effective` serve it as `satisfiedBy`. Only an answered decision of that class fills such a note (a body never does), and the plugin's phase guard never asks a seat for it.
 
 ---
 

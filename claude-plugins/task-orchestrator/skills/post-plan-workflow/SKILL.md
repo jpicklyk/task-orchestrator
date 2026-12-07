@@ -6,7 +6,7 @@ user-invocable: false
 
 # Post-Plan Workflow - Materialize and Implement
 
-Plan approval is the green light for the full pipeline. Run all three phases without stopping; the one expected stop is the turn that ends when a run-wave Method A launch hands control to its async notification (Phase 2, Route). Shapes are in [`_generated/call-shapes.md`](../_generated/call-shapes.md); ids below are 8-hex shorts.
+Plan approval is the green light for the full pipeline. Run all three phases without stopping. Two stops are expected: the grant offer at the end of Phase 1, when it applies (step 5), and the turn that ends when a run-wave Method A launch hands control to its async notification (Phase 2, Route). Shapes are in [`_generated/call-shapes.md`](../_generated/call-shapes.md); ids below are 8-hex shorts.
 
 ## Phase 1: Materialize
 
@@ -57,6 +57,8 @@ A plan with no `adoptedBy` is still pending. `docs_read` `get` with `kind: "plan
 ```to-call
 {"tool": "items_read", "select": "overview", "args": {"itemId": "4b7d0e19"}}
 ```
+
+5. **Offer the conditional grant.** When a materialized item's schema serves non-empty `conditionalOptions` on its `satisfiedBy` entry and that decision class is not `human-only` (`decisions_read` `list` with the root's `rootId`, then `data.classes[<rootId>][<class>].answerers`, keyed there by the root's full UUID even when the call passed a short id), end Phase 1 with one plain choice, "yes" or "yes, and accept on green", naming those items, and end the turn; Phase 2 starts on the reply. Only the user's own words that grant it are recorded, per item, as [accept](../accept/SKILL.md#record-a-grant) describes, before any run opens. A plain yes grants nothing, and neither does the plan approval or a permission mode.
 
 Do not dispatch implementation agents until materialization is complete; they need the item ids to report progress.
 

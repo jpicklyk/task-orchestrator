@@ -42,7 +42,9 @@ class AdvanceServiceFactory(
      * The not-closed run an item is a member of, for the SEAT gate (R23) of every built [AdvanceService]; the default
      * resolves none (seats never enforced). Previews never read it: they evaluate without a caller.
      */
-    private val openRunResolver: suspend (UUID) -> UUID? = { null }
+    private val openRunResolver: suspend (UUID) -> UUID? = { null },
+    /** Withdraws the pending acceptance decisions of a gated item a built [AdvanceService] cancels. */
+    private val withdrawal: PendingDecisionWithdrawal = PendingDecisionWithdrawal.NONE
 ) {
     private val gateStatusQueryLazy by lazy {
         GateStatusQuery(
@@ -88,7 +90,8 @@ class AdvanceServiceFactory(
             clock = clock,
             claimService = claimService,
             schemaPinService = schemaPinService,
-            openRunResolver = openRunResolver
+            openRunResolver = openRunResolver,
+            withdrawal = withdrawal
         )
     }
 

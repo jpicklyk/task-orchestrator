@@ -466,7 +466,8 @@ traits:
             "declaredTypes",
             "orchestratorBinding",
             "seatDispatch",
-            "notePurpose"
+            "notePurpose",
+            "acceptanceGate"
         )
 
     @Test
