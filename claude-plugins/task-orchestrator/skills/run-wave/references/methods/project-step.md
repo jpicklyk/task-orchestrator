@@ -1,6 +1,6 @@
 # project-step
 
-`step` asks for this judgement (a `decide` action with `decideKind` `project-step`) for a project's review hand-off (`inputs.step`, `inputs.skill`, `inputs.items`, under `meta.review.mode` `handoff`) and for each declared post-run or post-merge step (`inputs.step`, `inputs.when`, `inputs.rule`, the path of the file that holds the fetched rule answer, and `inputs.command`).
+`step` asks for this judgement (a `decide` action with `decideKind` `project-step`) for a project's review hand-off (`inputs.step`, `inputs.skill`, `inputs.items`, under `meta.review.mode` `handoff`) and for each declared post-run or post-merge step (`inputs.step`, `inputs.when`, `inputs.skill`, `inputs.rule`, the path of the file that holds the fetched rule answer, and `inputs.command`; `inputs.skill` or `inputs.rule` is null when the step does not name it).
 
 ## Under `meta.review.mode` `handoff`
 
@@ -23,9 +23,12 @@ owns merge arming; do not arm auto-merge from post-run.
 
 ## Per step, in order
 
-Read the rule answer at `inputs.rule` and follow its body. A `not_found` result means the step was not run: answer `not-run` with the rule key in `reason`, and never
-improvise the procedure. A step's `command`, when declared, is the command the rule names for it.
+- `inputs.skill` set: invoke that skill for the step's procedure. A skill that cannot be invoked means the step was not run: answer `not-run` with the skill name in `reason`.
+- `inputs.rule` set: read the rule answer at that path and follow its body as the step's must-dos. A `not_found` result means the step was not run: answer `not-run` with the rule key in `reason`.
+- Both set: run the skill's procedure under the rule's must-dos.
+
+Never improvise a missing procedure. A step's `command`, when declared, is the command the skill or rule names for it.
 
 ## Output
 
-Answer with `outputSchema`: `{step, outcome, reason?}`. `step` is `inputs.step`; `outcome` is `done`, or `not-run` with a `reason` (a `not_found` rule, a hand-off that did not return).
+Answer with `outputSchema`: `{step, outcome, reason?}`. `step` is `inputs.step`; `outcome` is `done`, or `not-run` with a `reason` (a `not_found` rule, a skill that cannot be invoked, a hand-off that did not return).

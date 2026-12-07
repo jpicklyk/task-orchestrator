@@ -655,7 +655,7 @@ in the background and go on to `SKILL.md` Step 9; the next wave's planners do no
    `node "<helper>" post-run-steps --plan <plan.json> --when post-merge --files-from <that file>`. It prints
    `{when, review, steps, skipped}`: `steps` are the declared steps that apply, in declared order, and
    `skipped` lists each step its `appliesTo` dropped with the reason `appliesTo matched no changed file`.
-   Exit 2 is an argument error (a missing flag, a `--when` outside `post-run` and `post-merge`, an
+   Exit 2 is an argument error (a missing flag, a `--when` outside `post-run`, `post-merge` and `accept`, an
    unreadable file): fix the call, do not retry it unchanged.
 2. **Per step, in order.** Method: `methods/project-step.md`.
 3. **The runner.** A step's background runner is one Agent with `description` `<step>:<parent-short>` (Label
@@ -666,7 +666,7 @@ in the background and go on to `SKILL.md` Step 9; the next wave's planners do no
    part of its path before `/subagents/` (as in Step 3's layer meters). Run
    `node "<helper>" session-meters --session-dir <that folder> --label <step>:<parent-short>` and record the
    `agent-meters=` entry of `lines` that command prints for that label, followed by ` run=<runId>` (the plan
-   run id), on the note the step's rule names. On `agent-meters=<step>:<parent-short>:unknown`, run the command
+   run id), on the note the step's rule or skill names. On `agent-meters=<step>:<parent-short>:unknown`, run the command
    once more on that folder; if the entry is still `unknown`, record it as it is, with ` run=<runId>` (a gap,
    never zero) and name the gap in the Step 7 report.
 

@@ -1093,12 +1093,15 @@ test('S3: the gate read is exactly POST /api/v1/ops/items_read with body {select
     const res = await runHook({ session_id: sessionId, agent_id: agentId }, tempDir, `http://127.0.0.1:${server.address().port}`);
     assert.equal(res.status, 0);
     assert.equal(JSON.parse(res.stdout).decision, 'block');
-    assert.equal(server.requests.length, 2);
+    assert.equal(server.requests.length, 3);
     for (const r of server.requests) {
       assert.equal(r.method, 'POST');
       assert.equal(r.url, '/api/v1/ops/items_read');
     }
-    const bodies = server.requests.map((r) => JSON.parse(r.body)).sort((x, y) => x.itemId.localeCompare(y.itemId));
+    const all = server.requests.map((r) => JSON.parse(r.body));
+    // Only the item that could block gets the one schema read (satisfiedBy notes are never asked for).
+    assert.deepEqual(all.filter((b) => b.select === 'schema'), [{ select: 'schema', itemId: itemA }]);
+    const bodies = all.filter((b) => b.select !== 'schema').sort((x, y) => x.itemId.localeCompare(y.itemId));
     assert.deepEqual(bodies, [
       { select: 'context', itemId: itemA },
       { select: 'context', itemId: itemB },

@@ -2,7 +2,7 @@
 // consumer finds the note by it. For one release a consumer falls back to today's key when no note carries the
 // purpose, and reports that it did (fallbackLine). Pure, imports nothing, never throws.
 
-/** The closed vocabulary, in 0015 order. */
+/** The closed vocabulary, in the server's NotePurpose order. */
 export const NOTE_PURPOSES = Object.freeze([
   'closure-record',
   'dispatch-provenance',
@@ -12,6 +12,7 @@ export const NOTE_PURPOSES = Object.freeze([
   'test-plan',
   'carry-in-dispositions',
   'run-pointer',
+  'ship-record',
   'goal',
   'finding',
   'ruling'

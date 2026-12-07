@@ -69,10 +69,11 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
   `verify` matches each item's shape against it (`methods/red-proof.md`). The planner writes the shape as free
   text, so a project that lists shapes must tell its planner, in its own rules, to write one as exactly `<entry>` or
   `<entry>: <detail>`; any other wording takes an orchestrator turn.
-- `profile.postRun` - optional array of `{step, when, rule, command?, appliesTo?}`: the project's declared
-  post-run and post-merge steps. `step` and `rule` are rule keys (lowercase letters, digits, dot, underscore,
-  hyphen; start alphanumeric; 1-100 characters), `when` is `post-run` or `post-merge`, `command` a non-empty
-  string, `appliesTo` the same pattern list as `profile.verify[].appliesTo`; unknown entry keys are ignored.
+- `profile.postRun` - optional array of `{step, when, rule?, skill?, command?, appliesTo?}`: the project's
+  declared post-run, post-merge and accept steps. Each entry names a `skill` (a skill name, a non-empty string)
+  for its procedure, a `rule` for its must-dos, or both. `step` and `rule` are rule keys (lowercase letters,
+  digits, dot, underscore, hyphen; start alphanumeric; 1-100 characters), `when` is `post-run`, `post-merge` or
+  `accept`, `command` a non-empty string, `appliesTo` the same pattern list as `profile.verify[].appliesTo`; unknown entry keys are ignored.
   `plan` copies the entries in order to `meta.postRun` (`[]` when absent); `post-run-steps` selects them.
 - `profile.review` - optional: `"handoff"`, `"generic"` or `{mode, skill?, step?, onFail?}` (`mode` handoff or
   generic; `skill` required for handoff; `onFail` `stop` or `fix-cycle`, default `fix-cycle`; unknown keys
@@ -134,8 +135,11 @@ Structural checks beyond the ones already documented in the helper's own doc com
 - `profile.redProofShapesWithoutOrchestrator must be an array of non-empty strings` - present and not an array, or
   an entry that is not a non-empty string.
 - `profile.postRun must be an array` - present and not an array (including `null`).
-- `profile.postRun[<i>] must have step, when (post-run or post-merge) and rule` - the entry is not an object,
-  or `step` or `rule` is absent or not a rule key, or `when` is absent or not in the enum.
+- `profile.postRun[<i>] must have step and when (post-run, post-merge or accept)` - the entry is not an object,
+  or `step` is absent or not a rule key, or `when` is absent or not in the enum.
+- `profile.postRun[<i>] must name a skill, a rule or both` - neither `skill` nor `rule` is present.
+- `profile.postRun[<i>].rule must be a rule key` - `rule` is present and is not.
+- `profile.postRun[<i>].skill must be a non-empty string` - `skill` is present and is not.
 - `profile.postRun[<i>].command must be a non-empty string` - `command` is present and is not.
 - `profile.postRun[<i>].appliesTo must be an array of repo-relative patterns` - the same predicate as
   `profile.verify[<i>].appliesTo`.

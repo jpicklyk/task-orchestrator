@@ -1360,20 +1360,24 @@ function changedFiles(ctx, range) {
   return files
 }
 
-/** The declared steps of `when`: fetch each one's rule, then judge it. -> true when every step is settled. */
+/** The declared steps of `when`: fetch the rule a step names, then judge it. -> true when every step is settled. */
 function projectSteps(ctx, when, files, tag) {
   const sel = selectPostRunSteps(ctx.doc, when, files)
   let settled = true
   for (const step of sel.steps) {
     const name = `${tag}-${step.step}`
-    // After the close the run token is dead: a post-merge step's rule is read token-less.
-    const payload = { tool: 'config', ops: [{ op: 'rules', rootId: ctx.plan.rootId, key: step.rule }] }
-    const rule = ctx.call(`${name}-rule`, when === 'post-merge' ? payload : runTokenCall(ctx, payload))
-    if (rule === PENDING) {
-      settled = false
-      continue
+    let ruleFile = null
+    if (step.rule) {
+      // After the close the run token is dead: a post-merge step's rule is read token-less.
+      const payload = { tool: 'config', ops: [{ op: 'rules', rootId: ctx.plan.rootId, key: step.rule }] }
+      const rule = ctx.call(`${name}-rule`, when === 'post-merge' ? payload : runTokenCall(ctx, payload))
+      if (rule === PENDING) {
+        settled = false
+        continue
+      }
+      ruleFile = ctx.file(`${name}-rule`)
     }
-    const out = ctx.decide(name, 'project-step', { step: step.step, when, rule: ctx.file(`${name}-rule`), command: step.command || null })
+    const out = ctx.decide(name, 'project-step', { step: step.step, when, rule: ruleFile, skill: step.skill || null, command: step.command || null })
     if (out === PENDING) {
       settled = false
       break

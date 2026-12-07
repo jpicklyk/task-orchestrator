@@ -1004,6 +1004,25 @@ test('S17: phase closed with [{event:"merged",sha}] reads the rule and decides p
   assert.ok(flat.indexOf(rulesCall) < flat.indexOf(decide), 'the rule is read before the judgement')
 })
 
+test('RS1 (99fa56dc AC2): a skill-only post-merge step fetches no rule and passes the skill to project-step', () => {
+  const ex = runToDone({ mutatePlan: (b) => { b.meta.postRun = [{ step: 'ship', when: 'post-merge', skill: 'release' }] } })
+  let res = ex.invoke([{ event: 'merged', sha: 'c'.repeat(40) }])
+  assert.equal(res.code, 0, res.stdout + res.stderr)
+  const flat = [...res.out.actions]
+  for (let i = 0; i < 12 && !res.out.actions.some((a) => a.kind === 'done'); i += 1) {
+    const results = []
+    for (const a of res.out.actions) { const r = ex.perform(a); if (r) results.push(r) }
+    res = ex.invoke(results)
+    assert.equal(res.code, 0, res.stdout + res.stderr)
+    flat.push(...res.out.actions)
+  }
+  assert.equal(flat.some((a) => isTool(a, 'config')), false, 'no rule is read for a step that names none')
+  const decide = flat.find((a) => a.kind === 'decide' && ex.kindOf(a) === 'project-step')
+  assert.ok(decide, 'a project-step decide for the step')
+  assert.equal(decide.inputs.skill, 'release')
+  assert.equal(decide.inputs.rule, null)
+})
+
 test('probe: CRLF line endings in executor.json and a --result file are accepted', () => {
   const ex = new Executor()
   writeFileSync(ex.executorPath, JSON.stringify(EXECUTOR, null, 2).split('\n').join('\r\n'))

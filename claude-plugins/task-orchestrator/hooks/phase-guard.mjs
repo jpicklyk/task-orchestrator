@@ -36,6 +36,11 @@
 // FIRST raw missing key, so the block reason surfaces them only when that first raw key is also the
 // first key left after the bucket filter.
 //
+// Decision-satisfied notes: a note whose served schema entry has `satisfiedBy` is filled by an answered decision,
+// never by a body, so it is never asked of a seat. The schema is therefore read for a gate that could block even
+// with no agent type (when it has a missing note), and those keys leave the missing list whichever filter built it.
+// A failed or timed out schema read leaves the note named.
+//
 // Unresolved reads: an item phase-guard-record.mjs recorded from a context read after keeping reads
 // the context view could not settle (its `conditional`, in the `unresolvedReadsPath` file) is
 // settled here, only when that item's gate could block: each kept item's served schema is read, and
@@ -139,18 +144,26 @@ async function fetchGate(itemId) {
   }
 }
 
-/**
- * The item's served schema (`items_read` `select: "schema"`), or null: kept only when it carries the declared `seats`
- * and the `notes` with their owners, so a reply of any other shape leaves the hook on the context view's facts.
- */
+/** The item's served schema (`items_read` `select: "schema"`) when it carries `notes`, or null. */
 async function fetchSchema(itemId) {
   try {
     const res = await callOp('items_read', { select: 'schema', itemId }, { timeoutMs: GATE_TIMEOUT_MS });
     const d = res && res.ok === true ? res.data : null;
-    return d && typeof d === 'object' && Array.isArray(d.seats) && d.seats.length > 0 && Array.isArray(d.notes) ? d : null;
+    return d && typeof d === 'object' && Array.isArray(d.notes) ? d : null;
   } catch {
     return null;
   }
+}
+
+/** The schema as a source of seat facts: only one that declares `seats`, else the context view's facts stand. */
+function seatSchema(schema) {
+  return schema && Array.isArray(schema.seats) && schema.seats.length > 0 ? schema : null;
+}
+
+/** The keys of the served notes an answered decision satisfies (`satisfiedBy`). */
+function decisionNoteKeys(schema) {
+  const notes = schema ? schema.notes : [];
+  return new Set(notes.filter((n) => n && n.satisfiedBy && typeof n.satisfiedBy === 'object').map((n) => n.key));
 }
 
 /** The served owner of a note key (`owningSeat`, else its declared `seat`), or null. */
@@ -235,12 +248,13 @@ async function main() {
     }
 
     const gates = await Promise.all(marker.items.map((itemId) => fetchGate(itemId)));
-    // The served schema (the declared seats of every phase and each note's owner), read once per item and only for a
-    // gate that could block a named agent type: a work or review gate with a missing note or a refused advance.
+    // The served schema (the declared seats of every phase, each note's owner and `satisfiedBy`), read once per item
+    // and only for a gate that could block: a work or review gate with a missing note or a refused advance. With no
+    // agent type there is no seat to name, so only a missing note (which may be a `satisfiedBy` one) needs the read.
     const agentType = typeof hookInput.agent_type === 'string' ? hookInput.agent_type : '';
     const mayBlock = (g) => g && BLOCKING_ROLES.has(g.role)
       && ((Array.isArray(g.gateStatus?.missing) && g.gateStatus.missing.length > 0) || g.gateStatus?.canAdvance === false);
-    const schemaIds = agentType ? gates.filter(mayBlock).map((g) => g.itemId) : [];
+    const schemaIds = gates.filter((g) => mayBlock(g) && (agentType || g.gateStatus?.missing?.length > 0)).map((g) => g.itemId);
 
     // A conditional read record is settled only when its gate could block (see the header). Its kept items' schemas
     // are read in the same round as the gates' schemas, so settling adds no sequential round to the hook's time.
@@ -249,9 +263,8 @@ async function main() {
     const settle = Boolean(conditionalGate && mayBlock(conditionalGate));
     const keptIds = settle && !reads.overflow && agentType ? reads.items : [];
     const fetched = await Promise.all([...schemaIds, ...keptIds].map((itemId) => fetchSchema(itemId)));
-    const schemas = fetched.slice(0, schemaIds.length);
-    const kept = fetched.slice(schemaIds.length);
-    const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, schemas[i]]));
+    const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, fetched[i]]));
+    const kept = fetched.slice(schemaIds.length).map(seatSchema);
     let dropped = null;
     if (settle) {
       if (keptIds.length === 0 || kept.some((s) => s === null || seatNameFor({ agentType, seats: s.seats }) !== null)) dropped = reads.conditional;
@@ -275,7 +288,8 @@ async function main() {
       // never named as a blocker outside it (e.g. a reviewer stopping on a work-phase item).
       // The stopping seat: with the item's served schema, the declared seat (any phase) the agent type names, which
       // blocks only in its own phase and only on the notes it owns; without it, the context view's facts.
-      const served = schemaByItem.get(gate.itemId);
+      const schema = schemaByItem.get(gate.itemId);
+      const served = agentType ? seatSchema(schema) : null;
       const declared = served ? seatNameFor({ agentType: hookInput.agent_type, seats: served.seats }) : null;
       if (declared && !served.seats.some((x) => x && x.name === declared && x.phase === gate.role)) continue;
       const identity = declared ? { seat: declared, declared: true } : contextSeatOf({ agentType: hookInput.agent_type, seats: gate.seats, schema: gate.schema });
@@ -304,11 +318,13 @@ async function main() {
         const owner = ownerOf(key);
         return stopSeat !== null && owner !== null && owner !== stopSeat && owner !== 'orchestrator' && declaredNames.includes(owner);
       };
-      const missing = bucketMode
+      const owed = bucketMode
         ? (buckets[stopSeat] ?? []).map(missingKey).filter(Boolean)
         : declared
           ? normalizedMissing.filter((key) => servedOwnerOf(served, key) === declared)
           : normalizedMissing.filter((key) => !othersNote(key));
+      const decided = decisionNoteKeys(schema);
+      const missing = owed.filter((key) => !decided.has(key));
 
       // A2: only a REJECT-mode block can ever contribute a violation-based blocker. `canAdvance`
       // alone is not the signal — it is also false whenever the gate's raw `missing` list is
