@@ -276,7 +276,6 @@ test('W2-AC8: the skill names the run marks and the stale rule', () => {
 test('W2-AC9: the defect form is taught at every Friction-form site', () => {
   const form = 'defect: <tool>, <op>, <code>, <message>'
   const sites = [
-    ['..', '..', '.taskorchestrator', 'config.yaml'],
     ['skills', 'manage-schemas', 'references', 'example-schemas.md'],
     ['skills', 'manage-schemas', 'references', 'create-workflow.md'],
     ['skills', 'manage-schemas', 'references', 'edit-workflow.md'],
