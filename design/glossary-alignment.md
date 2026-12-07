@@ -61,7 +61,7 @@ Done: `decisions_read` and `decisions_write`, authority from the class and crede
 | D2 | `answerers: director-or-human` | Keep the name. It means "the user or the director". The server's test changes from "served on the director profile" to "a human, or a caller without a seat token whose credential carries the answer capability". | Reshaping root (decisions surface) |
 | D3 | `on_expiry: escalate` | Keep it. The glossary links it to escalation: expiry raises the severity, an overdue decision meets the escalation criteria, and the director hands it to the user. | Glossary only (done on PR #754) |
 | D4 | "orchestration push via `advance` `transition`" in root `CLAUDE.md` (that text has since left `CLAUDE.md`; the session-layer rules are in [0001](decisions/0001-two-session-layers.md)) | It reads as a layer. | Reword it to "push dispatch". |
-| D5 | `DispatchProfile.kt:21,30-31` KDoc | "orchestrator" means any dispatcher. | Under the new model that is correct: a dispatching session is an orchestrator. No change needed. Recorded so a reviewer does not re-flag it. |
+| D5 | `DispatchProfile` KDoc | "orchestrator" means any dispatcher. | Under the new model that is correct: a dispatching session is an orchestrator. No change needed. Recorded so a reviewer does not re-flag it. |
 
 ## E. Incremental delivery
 
@@ -75,7 +75,7 @@ Method words (epic, story, charter, increment, open question) are schema vocabul
 | E4 | `planning-standards/SKILL.md:46-51` | "Resolve every open choice before work starts" makes decide-first universal. | Classify each open choice instead: it blocks this item, it belongs to a later item, or it is a reversible assumption. | engineering skill |
 | E5 | `agents/implementer.md:27-29` | Every raise blocks, and the text says "do not implement the alternative". | A bundled conduct rule a seat's `rules:` list names: proceed on a stated reversible assumption with a non-blocking raise, and block only when the choice is irreversible or changes the acceptance criteria. | bundled rule |
 | E6 | `post-plan-workflow/SKILL.md:68,77` | Routing is all or nothing: a single leaf with unfilled notes hand-dispatches the whole plan. | Route the leaves whose notes are filled and leave the rest in the backlog. | plugin |
-| E7 | `TransitionTable.kt:96-103` | Review has no send-back trigger, and `reopen` works only from terminal. | A send-back path for acceptance. | server |
+| E7 | `TransitionTable` | Review has no send-back trigger, and `reopen` works only from terminal. | A send-back path for acceptance. | server |
 
 ## K. Knowledge base (journey 8, 2026-11-24)
 

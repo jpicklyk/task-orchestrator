@@ -10,10 +10,10 @@ A seat is a declared position in one phase of one type's workflow, filled by one
 
 Invariants that hold today and stay in the target:
 
-- A schema is seat-aware when it declares at least one seat (`KT/model/schema/WorkItemSchema.kt:43`). Seat enforcement applies only to a member of a run that is not closed, and a human caller is exempt (`KT/lifecycle/TransitionPolicy.kt:108-125`, `KT/note/internal/domain/NoteSeatRule.kt:38-40`). Outside an open run, seats are a signal to the orchestrator.
-- One rule decides which seat owns a note, and every caller goes through it (`KT/model/note/OwningSeat.kt:5-28`).
-- The structural checks at load and push stay as they are: reserved names, unique names, one entering seat per phase, no `complete` or `cancel` on an entering seat, no `after` cycle (`KT/config/internal/wire/YamlSchemaParser.kt:882-951`).
-- `rules` and `skills` are served as declared and never enforced by the server (`KT/model/schema/SeatDefinition.kt:59-64`).
+- A schema is seat-aware when it declares at least one seat (`WorkItemSchema.isSeatAware`). Seat enforcement applies only to a member of a run that is not closed, and a human caller is exempt (`StandardGates.SEAT`, `NoteSeatRule.check`). Outside an open run, seats are a signal to the orchestrator.
+- One rule decides which seat owns a note, and every caller goes through it (`OwningSeat`).
+- The structural checks at load and push stay as they are: reserved names, unique names, one entering seat per phase, no `complete` or `cancel` on an entering seat, no `after` cycle (`YamlSchemaParser.validateSeatScope`).
+- `rules` and `skills` are served as declared and never enforced by the server (`SeatDefinition.rules`, `SeatDefinition.skills`).
 - A seat-less item can still be assigned the server's default seats (`KT/model/run/RunSeat.kt`), which its schema read serves as `defaultSeats` (`declared: false`); a run never dispatches them, and the run planner excludes a seat-less item with `no declared seats` (#868, #870).
 
 The orchestrator is never a seat in the target. What today is called the orchestrator seat becomes the orchestrator note, the run's identity is the run token, and the orchestrator's own rules and skills attach through the orchestrator binding. Each has its own section below.
@@ -24,12 +24,12 @@ The orchestrator is never a seat in the target. What today is called the orchest
 
 | Attribute | Today | Target |
 |---|---|---|
-| `name`, `phase` | Declared, required; a seat without a valid phase is skipped with a warning (`YamlSchemaParser.kt:671-680`); served | Unchanged. Seat names `orchestrator` and `coordinator` already warn (`YamlSchemaParser.kt:701-712`); they are refused one release later, like `unowned` and `director` |
-| `enters` | Declared, served; the server lets the entering seat `start` into its phase (`TransitionPolicy.kt:357-367`); the plugin's protocol choice reads it for every seat (`PLUG/hooks/lib/seat-rules.mjs:122-127`) | Unchanged |
-| `transitions` | Declared, served, enforced by the server (`TransitionPolicy.kt:366`); the dispatch lists the seat's effective triggers (`PLUG/workflows/implement-wave.js:1417`) | Unchanged |
+| `name`, `phase` | Declared, required; a seat without a valid phase is skipped with a warning (`YamlSchemaParser.parseSeatEntries`); served | Unchanged. Seat names `orchestrator` and `coordinator` already warn; they are refused one release later, like `unowned` and `director` |
+| `enters` | Declared, served; the server lets the entering seat `start` into its phase (`seatMayRun`); the plugin's protocol choice reads it for every seat (`PLUG/hooks/lib/seat-rules.mjs:122-127`) | Unchanged |
+| `transitions` | Declared, served, enforced by the server (`seatMayRun`); the dispatch lists the seat's effective triggers (`PLUG/workflows/implement-wave.js:1417`) | Unchanged |
 | `after` | Declared, served; the run planner orders stages by it, and verify checks every pair of writing stages' commits in that plan order (`PLUG/scripts/run-exec-lib.mjs`, #812) | Unchanged |
 | `reads_exclude` | Declared, served, never enforced; the extractor stage is inserted before a work seat that declares it and owns a note whose `independent_of` names another seat (`PLUG/scripts/run-planner-lib.mjs`, #870) | Unchanged field; the extractor is inserted only when a writing seat precedes the blind seat |
-| `writes` | Declared, optional; default true in the work phase, false elsewhere; parsed and served, never enforced (`KT/model/schema/SeatDefinition.kt:65-84`) | Unchanged |
+| `writes` | Declared, optional; default true in the work phase, false elsewhere; parsed and served, never enforced (`SeatDefinition.effectiveWrites`) | Unchanged |
 | Protocol rule | Chosen from served `enters` and `writes` (`seat-rules.mjs:122-127`); the role derived from name, phase and position (`seatRoleOf`) remains only for a server without `seatWrites` | Unchanged |
 | Declared `rules`, `skills` | Declared, served; plain lists that state the whole binding, so a seat that declares no list is bound to nothing; no defaults by seat name and no add form ([0024](decisions/0024-seats-are-explicit.md), #868, #870) | Unchanged |
 | Owned notes | The server serves each note entry's computed owner in `items_read` `schema` (`orchestratorNotes`); the plugin reads it (`run-planner-lib.mjs:908-909`) | Unchanged |
@@ -53,7 +53,7 @@ The plugin chooses a seat's protocol rule with one function over served facts:
 
 `protocol.commit` carries the mechanical half of the former `commit-discipline`, now a pointer to both keys, (item tag, `Seat:` trailer, path-scoped commits), which verify reads. The style half becomes the bound rule `commit-message`. That leaves exactly two rule classes, protocol rules and bound rules; [0018](decisions/0018-content-placement.md) and [0024](decisions/0024-seats-are-explicit.md) record the classes, [0016](decisions/0016-seat-capability-and-orchestrator-notes.md) the choice from `enters` and `writes`.
 
-Triggers follow the same idea. The dispatch lists the seat's effective `transitions` (plus `start` when the seat enters), and every protocol rule says "send only the triggers your dispatch lists". The server's seat gate stays the enforcement (`TransitionPolicy.kt:357-367`); the protocol text stops contradicting it. Today an entering seat that is not the implementer is told never to start (`protocol.in-phase-seat.md:7-9`), and a declared `transitions: [complete]` is honoured by the server and denied by the prose.
+Triggers follow the same idea. The dispatch lists the seat's effective `transitions` (plus `start` when the seat enters), and every protocol rule says "send only the triggers your dispatch lists". The server's seat gate stays the enforcement (`StandardGates.SEAT`); the protocol text stops contradicting it. Today an entering seat that is not the implementer is told never to start (`protocol.in-phase-seat.md:7-9`), and a declared `transitions: [complete]` is honoured by the server and denied by the prose.
 
 ## Seats are explicit
 
@@ -63,7 +63,7 @@ Built (#866-#870, #872, #875) as [0024](decisions/0024-seats-are-explicit.md) re
 
 `after` is the one order: the run planner sorts stages by it inside a phase, and verify compares the item's commits against that plan order (#812). In the target, the declarations extractor is inserted before a blind seat (`reads_exclude`) only when a writing seat precedes it in that order, since before that there is no code to extract.
 
-That makes test-first expressible. The server already allows it (`TransitionPolicy.kt:357-367`); today the plugin gives any entering work seat the implementer's output contract, ahead of an `independent_of` it owns (`run-planner-lib.mjs` `deriveStages`). Target config:
+That makes test-first expressible. The server already allows it (`seatMayRun`); today the plugin gives any entering work seat the implementer's output contract, ahead of an `independent_of` it owns (`run-planner-lib.mjs` `deriveStages`). Target config:
 
 ```yaml
 seats:
@@ -79,13 +79,13 @@ A fix cycle reseats a base seat under the plugin-only name `<seat>-a<n>`; the se
 
 ## The orchestrator note
 
-`orchestrator` is a reserved note owner, valid in every schema, and no seat is declared for it. A note naming it is an orchestrator note: the orchestrator writes it, with the run token inside an open run of a seat-aware schema (`NoteSeatRule.kt:61` is unchanged), directly outside one. The wire form `seat: orchestrator` on the note entry is unchanged. The server serves the computed owner, so the plugin stops deriving it. Why it is not a seat: [0016](decisions/0016-seat-capability-and-orchestrator-notes.md).
+`orchestrator` is a reserved note owner, valid in every schema, and no seat is declared for it. A note naming it is an orchestrator note: the orchestrator writes it, with the run token inside an open run of a seat-aware schema (`NoteSeatRule` is unchanged), directly outside one. The wire form `seat: orchestrator` on the note entry is unchanged. The server serves the computed owner, so the plugin stops deriving it. Why it is not a seat: [0016](decisions/0016-seat-capability-and-orchestrator-notes.md).
 
 ## The run token
 
-The run token is the credential `runs_write` `open` returns and `reissue` replaces: the server's only proof that a caller is a run's orchestrator (`KT/run/internal/app/RunPermissions.kt:47-54`). It may send any trigger on any member of its run (`TransitionPolicy.kt:327`), write orchestrator notes, assign seats and close the run. It fills no seat.
+The run token is the credential `runs_write` `open` returns and `reissue` replaces: the server's only proof that a caller is a run's orchestrator (`RunPermissions.isOrchestrator`). It may send any trigger on any member of its run (`seatAllows`), write orchestrator notes, assign seats and close the run. It fills no seat.
 
-It is stored as the one `run_seats` row with no item, whose `seat` value is `coordinator` (`KT/model/run/RunSeat.kt:69`, `:88`). The wire key is `orchestratorToken` (alias `coordinatorToken` until 5.0); the stored value and the `coordinator_seen_at` column are unchanged under [0005](decisions/0005-renames-with-deprecated-aliases.md); the store reads member seats and the run token separately (`KT/run/RunSeatStore.kt`), and `allowedSeats` lists no `coordinator`. An entry skill acting on an open-run member uses the run token from the run files or hands the step to that run's orchestrator; there is no new server rule ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)). Where the token is checked is in [enforcement-map.md](enforcement-map.md).
+It is stored as the one `run_seats` row with no item, whose `seat` value is `coordinator` (`RunSeat.ORCHESTRATOR`). The wire key is `orchestratorToken` (alias `coordinatorToken` until 5.0); the stored value and the `coordinator_seen_at` column are unchanged under [0005](decisions/0005-renames-with-deprecated-aliases.md); the store reads member seats and the run token separately (`KT/run/RunSeatStore.kt`), and `allowedSeats` lists no `coordinator`. An entry skill acting on an open-run member uses the run token from the run files or hands the step to that run's orchestrator; there is no new server rule ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)). Where the token is checked is in [enforcement-map.md](enforcement-map.md).
 
 ## The orchestrator binding
 
