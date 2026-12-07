@@ -113,8 +113,12 @@ class SliceRulesTest {
 
     @Test
     fun `a package line is not a reference`() {
-        val internal = rules(file("zq/internal/domain/A.kt", "class A"))
-        assertEquals(emptyList(), internal.s1() + internal.s3() + internal.s4())
+        // A surface file's own package name has one segment under the root, which as a reference would name the host.
+        val surface = rules(file("zq/A.kt", "class A"))
+        assertEquals(emptyList(), surface.s3())
+        // A package line naming another slice's internal is a folder mismatch (S7), never a reference (S1).
+        val misplaced = rules(GuardSupport.Source("zr/A.kt", "package $root.zq.internal.domain\nclass A"))
+        assertEquals(emptyList(), misplaced.s1())
     }
 
     @Test
