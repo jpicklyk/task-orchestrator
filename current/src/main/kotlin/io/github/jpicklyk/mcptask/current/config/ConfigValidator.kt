@@ -7,6 +7,7 @@ import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.note.OwningSeat
+import io.github.jpicklyk.mcptask.current.model.note.requiredEntries
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 
@@ -322,7 +323,7 @@ class ConfigValidator(
             val merged = mergedAll.getValue(name)
             val mergedRequired =
                 merged.notes
-                    .filter { it.required }
+                    .requiredEntries()
                     .map { it.key }
                     .toSet()
             val schemaScope = "which schema '$name' does not declare"
@@ -606,7 +607,7 @@ class ConfigValidator(
         document.workItemSchemas.forEach { (name, schema) ->
             val merged = resolver.mergeSchema(schema, emptyList(), name)
             if (merged.seats.isEmpty()) return@forEach
-            merged.notes.filter { it.required && OwningSeat.of(it, merged.seats) == null }.forEach { note ->
+            merged.notes.requiredEntries().filter { OwningSeat.of(it, merged.seats) == null }.forEach { note ->
                 out.add(
                     ConfigViolation(
                         pointer("work_item_schemas", name),
