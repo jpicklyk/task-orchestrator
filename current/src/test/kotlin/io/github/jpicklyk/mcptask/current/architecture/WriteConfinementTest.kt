@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Write-confinement guard (item 0f3eec2d, task-scope Build 1-6 and AC1-AC4, test-plan S1-S11). It replaces the receiver-name
+ * Write-confinement guard (introduced by item 0f3eec2d, test-plan S1-S11; path rules from item b8c590f9). It replaces the receiver-name
  * regex guards ClaimWriteConfinementTest and StoreWriteConfinementTest, which a scope function, an extension receiver, a
  * store-returning call, a delegation or a callable reference could bypass.
  *
@@ -18,8 +18,9 @@ import kotlin.test.assertTrue
  * needs no edit here. A slice's public surface is `<s>/F.kt`; `<s>/internal/sqlite/..` holds its store implementations:
  *  - the marker names appear only in `platform/port/WriteConfinement.kt` (which declares them), a public surface and a
  *    slice's `internal/sqlite/`;
- *  - an OPT-IN of a marker (`@OptIn`, `@file:OptIn`, `@kotlin.OptIn`, any argument layout) is narrower: StoreWrite only in
- *    a public-surface `*Service.kt`, ClaimWrite only in `claim/ClaimService.kt` (the single claim writer);
+ *  - an OPT-IN of a marker is narrower: StoreWrite only in a public-surface `*Service.kt`, ClaimWrite only in
+ *    `claim/ClaimService.kt` (the single claim writer). Outside its owner a file names a marker only in an `import` or as a
+ *    bare `@M` on a function, so every opt-in spelling (use-site target, bracket form, an aliased OptIn) is refused;
  *  - no file aliases a marker (`typealias` or `import .. as`), and no file puts a marker it opts in to on a declaration, so
  *    a port or store never unlocks its own marker;
  *  - a confined port is an interface declared in a public surface with a member carrying a marker; [CONFINED] is the minimum the
@@ -31,7 +32,8 @@ import kotlin.test.assertTrue
  *
  * Zero tolerance, no baseline (AC4): a violation is a finding to route through the owning service, never an allowance change.
  *
- * Oracle: task-scope Build 1-6 and AC1-AC4 (the Kotlin opt-in rules). The matchers are proven on synthetic sources, each
+ * Oracle: item b8c590f9 task-scope (Build 1-5, Red-proofs) and AC 1-4, with review finding B1 for the opt-in spellings
+ * (the Kotlin opt-in rules). The matchers are proven on synthetic sources, each
  * with a positive and a negative control, and the scans on the real tree are proven non-vacuous.
  */
 internal class WriteConfinementTest {
@@ -427,14 +429,46 @@ internal class WriteConfinementTest {
             marker: String
         ): Int = Regex("""\b$marker\b""").findAll(code).count()
 
-        /** Marker-name mentions in [text] (any spelling) in a file whose [path] may not name a marker. */
+        private val IMPORT_LINE = Regex("""(?m)^[ \t]*import[ \t]+[\w.`]+(?:[ \t]+as[ \t]+\S+)?[ \t]*$""")
+        private const val MODIFIERS =
+            "override|suspend|public|internal|private|protected|open|final|abstract|operator|inline|infix|tailrec|external|actual|expect"
+        private val UNTIL_FUN = Regex("""^(?:\s|@[\w.]+(?:\([^)]*\))?|(?:$MODIFIERS)\b)*fun\b""")
+
+        /**
+         * Mentions of [marker] in cleaned [code] that are neither in an `import` line nor a bare `@M` / `@pkg.M` annotation on
+         * a function: an opt-in in any spelling (use-site target, bracket form, an aliased OptIn) or any other use of the name.
+         */
+        fun nonUseMentions(
+            code: String,
+            marker: String
+        ): Int {
+            val imports = IMPORT_LINE.findAll(code).map { it.range }.toList()
+            val bareOnFun =
+                markerAnnotation(marker)
+                    .findAll(code)
+                    .filter { UNTIL_FUN.containsMatchIn(code.substring(it.range.last + 1)) }
+                    .map { it.range.last + 1 - marker.length }
+                    .toSet()
+            return Regex("""\b$marker\b""")
+                .findAll(code)
+                .count { m -> m.range.first !in bareOnFun && imports.none { m.range.first in it } }
+        }
+
+        /**
+         * Marker-name mentions in [text] that the path rules refuse: every mention in a file whose [path] may not name a
+         * marker; elsewhere, outside [MARKER_FILE], each mention of a marker the file is no opt-in owner of that is not an
+         * import or a bare annotation on a function. The second rule refuses every opt-in spelling Kotlin accepts.
+         */
         fun markerViolations(
             path: String,
             text: String
         ): Int {
-            if (markerAllowed(path)) return 0
             val code = clean(text, keepStrings = false)
-            return mentions(code, STORE_WRITE) + mentions(code, CLAIM_WRITE)
+            if (!markerAllowed(path)) return mentions(code, STORE_WRITE) + mentions(code, CLAIM_WRITE)
+            if (norm(path) == MARKER_FILE) return 0
+            val store = if (storeWriteOptInAllowed(path)) 0 else nonUseMentions(code, STORE_WRITE)
+            val claim = if (claimWriteOptInAllowed(path)) 0 else nonUseMentions(code, CLAIM_WRITE)
+            return store + claim
         }
 
         // ---------------------------------------------------------------------------------------------------------
@@ -450,9 +484,9 @@ internal class WriteConfinementTest {
         fun claimWriteOptInAllowed(path: String): Boolean = norm(path) == CLAIM_SERVICE
 
         /**
-         * Marker names inside an `@OptIn(...)`, `@file:OptIn(...)` or `@kotlin.OptIn(...)` argument list (any spelling, any line
-         * layout) in [text] whose file is not a sanctioned owner of that marker. A bare marker annotation on a declaration is
-         * marker USE, judged by [markerViolations] against the wider rule, and is not counted here.
+         * Marker names inside an `@OptIn(...)`, `@file:OptIn(...)` or `@kotlin.OptIn(...)` argument list (any line layout) in
+         * [text] whose file is not a sanctioned owner of that marker. Other opt-in spellings (a use-site target, the bracket
+         * form, an aliased OptIn) are refused by [markerViolations], which admits only an import or a bare use outside an owner.
          */
         fun optInViolations(
             path: String,
@@ -468,11 +502,11 @@ internal class WriteConfinementTest {
             return n
         }
 
-        /** True when [code] opts in to [marker]. */
+        /** True when cleaned [code] opts in to [marker] in any spelling: it names it other than in an import or a bare use. */
         fun optsIn(
             code: String,
             marker: String
-        ): Boolean = OPT_IN.findAll(code).any { mentions(it.groupValues[1], marker) > 0 }
+        ): Boolean = nonUseMentions(code, marker) > 0
 
         // ---------------------------------------------------------------------------------------------------------
         // Aliases and own-marker use (W-alias, W-own)
