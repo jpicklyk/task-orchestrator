@@ -15,6 +15,12 @@ internal object GuardSupport {
         val text: String
     )
 
+    /** Source text split into code (comments removed, literal contents blanked) and the contents of each string literal. */
+    data class Lexed(
+        val code: String,
+        val literals: List<String>
+    )
+
     /**
      * First path segments that are legacy layers or shared areas, never slices. A production path whose first folder is
      * not listed here is a slice (the slice-first layout of plans/application-package-reorg.md); `server` is reserved for
@@ -46,6 +52,87 @@ internal object GuardSupport {
 
     /** Replaces the contents of every simple string literal on [line] so words inside messages are not code. */
     fun stripStrings(line: String): String = STRING_LITERAL.replace(line, "\"\"")
+
+    fun lex(text: String): Lexed {
+        val code = StringBuilder()
+        val literals = mutableListOf<String>()
+        val triple = "\"\"\""
+        var i = 0
+        val n = text.length
+        while (i < n) {
+            val c = text[i]
+            when {
+                text.startsWith("//", i) -> {
+                    while (i < n && text[i] != '\n') i++
+                }
+
+                text.startsWith("/*", i) -> {
+                    var depth = 1
+                    i += 2
+                    while (i < n && depth > 0) {
+                        when {
+                            text.startsWith("/*", i) -> {
+                                depth++
+                                i += 2
+                            }
+
+                            text.startsWith("*/", i) -> {
+                                depth--
+                                i += 2
+                            }
+
+                            else -> {
+                                if (text[i] == '\n') code.append('\n')
+                                i++
+                            }
+                        }
+                    }
+                }
+
+                text.startsWith(triple, i) -> {
+                    val end = text.indexOf(triple, i + 3).let { if (it < 0) n else it }
+                    val body = text.substring(i + 3, end)
+                    literals += body
+                    code.append("\"\"").append("\n".repeat(body.count { it == '\n' }))
+                    i = minOf(n, end + 3)
+                }
+
+                c == '"' -> {
+                    val sb = StringBuilder()
+                    i++
+                    while (i < n && text[i] != '"' && text[i] != '\n') {
+                        if (text[i] == '\\' && i + 1 < n) {
+                            sb.append(text[i]).append(text[i + 1])
+                            i += 2
+                        } else {
+                            sb.append(text[i])
+                            i++
+                        }
+                    }
+                    literals += sb.toString()
+                    code.append("\"\"")
+                    if (i < n && text[i] == '"') i++
+                }
+
+                c == '\'' -> {
+                    val end =
+                        if (i + 1 < n && text[i + 1] == '\\') {
+                            text.indexOf('\'', i + 3).let { if (it < 0) i else it }
+                        } else {
+                            i + 2
+                        }
+                    code.append("''")
+                    i = minOf(n - 1, end) + 1
+                }
+
+                else -> {
+                    code.append(c)
+                    i++
+                }
+            }
+        }
+        return Lexed(code.toString(), literals)
+    }
 
     fun productionSources(): List<Source> {
         val files = Konsist.scopeFromProduction().files.toList()
