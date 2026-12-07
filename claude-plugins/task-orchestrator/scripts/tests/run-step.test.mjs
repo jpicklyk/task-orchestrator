@@ -2780,7 +2780,7 @@ test('adb6cc21 RS-S4 (AC3): an accept step runs under the commit protocol and it
   const inputs = stepDecides(flat)[0].inputs
   assert.equal(inputs.when, 'accept')
   assert.equal(inputs.trailer, 'Seat: fold')
-  assert.deepEqual(inputs.worktrees, [{ path: good.bound.args.items[0].worktree, shorts: [SHIP_A] }])
+  assert.deepEqual(inputs.worktrees.map((w) => ({ ...w, path: norm(w.path) })), [{ path: norm(good.bound.args.items[0].worktree), shorts: [SHIP_A] }])
   assert.equal(typeof inputs.commitRule, 'string')
   assert.ok(armed(flat))
   assert.equal(good.readState().postRun.ship.items.aaaaaaaa.status, 'merge-ready')
@@ -2908,3 +2908,27 @@ test('adb6cc21 RS-S8 (AC6): a refused advance stops the item and says why; a lat
   assert.equal(advances(second).length, 1)
   assert.equal(ex.readState().postRun.items.aaaaaaaa.status, 'shipped')
 })
+
+test('adb6cc21 RS-S10 (AC5): feature closure reads the parent and its children again on each entry, so a later merge reviews the feature', () => {
+  let children = [{ id: 'k1', role: 'terminal' }, { id: 'k2', role: 'review' }]
+  const server = shipServer()
+  const ex = runToDone({
+    headRepo: true, baseFromRepo: true, mutatePlan: (b) => { b.meta.postRun = []; b.meta.scopeId = PARENT },
+    fault: (a, x) => {
+      if (server.on && isTool(a, 'items_read') && (a.args || {}).select === 'list') return { ok: true, data: { items: children } }
+      if (server.on && isTool(a, 'items_read') && String((a.args || {}).itemId) === PARENT) {
+        const data = (a.args || {}).select === 'schema'
+          ? { type: 'feature', notes: [{ key: 'review-checklist', role: 'review' }], seats: [{ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' }] }
+          : { item: { id: PARENT, role: 'review' }, schema: [{ key: 'review-checklist', role: 'review' }] }
+        return { ok: true, data }
+      }
+      return server.fault(a, x)
+    },
+  })
+  server.on = true
+  const reviewers = (flat) => flat.filter((a) => a.kind === 'dispatch' && String(a.agent.description).startsWith('reviewer:' + P8))
+  assert.equal(reviewers(shipFlow(ex, MERGED)).length, 0, 'a child is still open')
+  children = [{ id: 'k1', role: 'terminal' }, { id: 'k2', role: 'terminal' }]
+  assert.equal(reviewers(shipFlow(ex, MERGED)).length, 1)
+})
+

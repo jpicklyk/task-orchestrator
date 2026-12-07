@@ -55,6 +55,10 @@
 // - Item c48dcbbb: a target stopped while step applies its amendment route (a planner-a<n> or implementer-a<n>
 //   assign error) sets postRun.routeApply[T].stopped on every entry; its routes are not applied: they wait for
 //   routed or stop with the owner mark amendment:<T> stopped (T is the 8-hex short).
+// - Item adb6cc21: Ship (lib/run-step-ship.mjs). A closed run takes --result [{"event":"ship","items"?}] (the accept
+//   steps), [{"event":"merged","sha","items"?}] (post-merge steps, ship record, `start`, then Step 7b) or
+//   [{"event":"closure"}]; `items` narrows to those plan shorts. project-step may answer `failed`. State gains
+//   postRun.ship.
 
 import { resolve as resolvePath } from 'node:path'
 import {
@@ -62,13 +66,14 @@ import {
   dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt, ownedDiffCommand,
   reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem, redProofHasWork,
 } from '../run-exec-lib.mjs'
-import { selectPostRunSteps, resolveDispatch, deriveStages } from '../run-planner-lib.mjs'
+import { resolveDispatch, deriveStages } from '../run-planner-lib.mjs'
 import {
   StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, waitWord, readJsonFile, reportText, PENDING, BAD, makeCtx, TokenLost, checkResults,
   TERMINAL_KINDS, runTokenCall, updatePhaseOps,
 } from './run-step-ctx.mjs'
 import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
+import { changedFiles, projectSteps, followUpNeeds, shipAccept, shipAfterMerge } from './run-step-ship.mjs'
 import { REVIEW_FAIL_CLASSES, REVIEW_FAIL_RE, STRUCTURED_RE, formatReviewFail } from '../provenance-lib.mjs'
 import { purposeKey } from '../../hooks/lib/note-purpose.mjs'
 import { DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE, REVIEW_VERDICTS } from '../../hooks/lib/parsed-formats.mjs'
@@ -200,7 +205,7 @@ export const DECIDE_SCHEMAS = {
     type: 'object', required: ['lines', 'count'], properties: { lines: STRS, count: STR },
   },
   'project-step': {
-    type: 'object', required: ['step', 'outcome'], properties: { step: STR, outcome: { type: 'string', enum: ['done', 'not-run'] }, reason: STR },
+    type: 'object', required: ['step', 'outcome'], properties: { step: STR, outcome: { type: 'string', enum: ['done', 'not-run', 'failed'] }, reason: STR },
   },
   scopes: {
     type: 'object', required: ['scopes'], properties: { scopes: { type: 'object' } },
@@ -641,12 +646,8 @@ function sendAdvance(ctx, name, ops) {
   const followUps = ctx.pr.followUps || (ctx.pr.followUps = {})
   if (!followUps[name]) followUps[name] = advanceFollowUps(ans)
   // A parent another run holds back, or a note it lacks, needs a person; unblocked and review-pending are by design.
-  const fu = followUps[name]
-  if (fu.seatBlocked.length > 0 || fu.gateBlocked.length > 0) {
-    const id8 = (x) => String(x).replace(/-/g, '').slice(0, 8)
-    const parts = []
-    if (fu.seatBlocked.length > 0) parts.push(`seat-blocked ${fu.seatBlocked.map(id8).join(',')}: another open run advances it`)
-    for (const id of fu.gateBlocked) parts.push(`gate-blocked ${id8(id)}: missing ${(fu.gateMissing[id] || []).join(',') || 'notes'}`)
+  const parts = followUpNeeds(followUps[name])
+  if (parts.length > 0) {
     ctx.report(name === 'advance' ? 'report-follow-ups' : `report-follow-ups-${name}`, 'decision', reportText(ctx, 'decision', { needs: parts.join('; ') }))
   }
   return true
@@ -1347,48 +1348,6 @@ function stage6(ctx) {
   return ctx.ask('unraised-ruling', ['ruled']) !== PENDING
 }
 
-function changedFiles(ctx, range) {
-  const files = []
-  const wts = Array.from(new Set(ctx.plan.items.map((it) => it.worktree)))
-  for (const wt of wts) {
-    const r = ctx.io.git(wt, ['diff', '--name-only', range])
-    for (const l of String((r && r.stdout) || '').split('\n')) {
-      const f = l.replace(/\r$/, '').trim()
-      if (f && !files.includes(f)) files.push(f)
-    }
-  }
-  return files
-}
-
-/** The declared steps of `when`: fetch the rule a step names, then judge it. -> true when every step is settled. */
-function projectSteps(ctx, when, files, tag) {
-  const sel = selectPostRunSteps(ctx.doc, when, files)
-  let settled = true
-  for (const step of sel.steps) {
-    const name = `${tag}-${step.step}`
-    let ruleFile = null
-    if (step.rule) {
-      // After the close the run token is dead: a post-merge step's rule is read token-less.
-      const payload = { tool: 'config', ops: [{ op: 'rules', rootId: ctx.plan.rootId, key: step.rule }] }
-      const rule = ctx.call(`${name}-rule`, when === 'post-merge' ? payload : runTokenCall(ctx, payload))
-      if (rule === PENDING) {
-        settled = false
-        continue
-      }
-      ruleFile = ctx.file(`${name}-rule`)
-    }
-    const out = ctx.decide(name, 'project-step', { step: step.step, when, rule: ruleFile, skill: step.skill || null, command: step.command || null })
-    if (out === PENDING) {
-      settled = false
-      break
-    }
-    if (out === BAD) {
-      for (const item of ctx.plan.items) if (ctx.item(item.short).status !== 'stopped') ctx.stop(item.short, `project-step ${step.step} judgement invalid twice`)
-    }
-  }
-  return settled
-}
-
 /**
  * The close, once more after a re-sweep on invalid_run_state. run_closed means the run was closed elsewhere.
  * Any other refusal leaves the run open: a decision report and a wait for `retry` or `abandon`; retry sends the
@@ -1510,22 +1469,37 @@ const STAGES = [
 
 const EARLY = new Set(['0b', 'reads'])
 
-/** Steps 7a and 7b, entered on a closed run by a merged or closure event. */
+/** Ship's after-merge half and Step 7b, entered on a closed run by a merged or closure event. */
 function postMerge(ctx, event) {
   if (event.event === 'merged') {
-    const files = changedFiles(ctx, `${event.sha}^1..${event.sha}`)
-    if (!projectSteps(ctx, 'post-merge', files, `post-merge-${event.sha.slice(0, 12)}`)) return false
+    const shipped = shipAfterMerge(ctx, event)
+    if (!shipped.settled) return false
+    // a held item is not terminal, and a feature is not reviewed while a post-merge step waits
+    if (shipped.held) return true
   }
-  return featureClosure(ctx)
+  return featureClosure(ctx, event.turn)
 }
 
-/** Step 7b: one feature reviewer over a parent with a review phase and every child terminal. */
-function featureClosure(ctx) {
+/** The event of a closed run's --result, or null when it is not one `step` takes. */
+function closedEvent(results, plan) {
+  const e = Array.isArray(results) && results.length === 1 ? results[0] : null
+  if (!e) return null
+  if (e.event === 'closure') return e
+  if (e.items !== undefined && !(Array.isArray(e.items) && e.items.length > 0 && e.items.every((s) => plan.items.some((it) => it.short === s)))) return null
+  if (e.event === 'ship') return e
+  return e.event === 'merged' && typeof e.sha === 'string' && /^[0-9a-f]{7,64}$/.test(e.sha) ? e : null
+}
+
+/**
+ * Step 7b: one feature reviewer over a parent with a review phase and every child terminal. The parent and its
+ * children are read again on each entry (`turn`): a later merge can be the one that finishes the last child.
+ */
+function featureClosure(ctx, turn) {
   const parentId = ctx.doc.meta && ctx.doc.meta.scopeId
   if (typeof parentId !== 'string' || !parentId) return true
   const p = parentId.replace(/-/g, '').slice(0, 8)
-  const context = ctx.call(`feature-${p}/context`, { tool: 'items_read', args: { select: 'context', itemId: parentId } })
-  const kids = ctx.call(`feature-${p}/children`, { tool: 'items_read', args: { select: 'list', parentId } })
+  const context = ctx.call(`feature-${p}/context-t${turn}`, { tool: 'items_read', args: { select: 'context', itemId: parentId } })
+  const kids = ctx.call(`feature-${p}/children-t${turn}`, { tool: 'items_read', args: { select: 'list', parentId } })
   if (context === PENDING || kids === PENDING) return false
   const cx = dataOf(context)
   const children = dataOf(kids).items || []
@@ -1727,16 +1701,18 @@ function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff 
     pr.priorResult = abs
   }
 
-  // Closed: only a merged or closure event re-enters (Steps 7a and 7b).
+  // Closed: only a ship, merged or closure event re-enters (Ship follows the close).
   let event = null
   if (phase === 'closed' && pr.pending.length === 0) {
-    const ok = Array.isArray(results) && results.length === 1 && results[0] &&
-      ((results[0].event === 'merged' && typeof results[0].sha === 'string' && /^[0-9a-f]{7,64}$/.test(results[0].sha)) || results[0].event === 'closure')
-    if (!ok) throw invalid('step: a closed run takes only --result [{"event":"merged","sha"}] or [{"event":"closure"}]')
-    event = results[0]
-    pr.event = event
+    const sent = closedEvent(results, plan)
+    if (!sent) throw invalid('step: a closed run takes only --result [{"event":"ship","items"?}], [{"event":"merged","sha","items"?}] or [{"event":"closure"}], items naming plan shorts')
     pr.finished = false
     st.turns += 1
+    const ship = pr.ship || (pr.ship = { pass: 0, items: {}, pre: {}, checked: {}, decisions: {} })
+    // the entry's pass and turn name its answers, so they are fixed here and kept across its batches
+    if (sent.event === 'ship') ship.pass += 1
+    event = { ...sent, pass: ship.pass, turn: st.turns }
+    pr.event = event
   }
 
   // Every saved answer of the last batch is scanned for a token key before anything else reads it.
@@ -1823,7 +1799,7 @@ function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff 
   try {
     if (lostForGood) throw new TokenLost()
     if (event) {
-      finished = postMerge(ctx, event)
+      finished = event.event === 'ship' ? shipAccept(ctx, event) : postMerge(ctx, event)
     } else {
       // A stage that needs only the plan and the result (EARLY) joins the batch of a stage still waiting.
       let blocked = false

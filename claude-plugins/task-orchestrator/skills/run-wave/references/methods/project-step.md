@@ -1,6 +1,6 @@
 # project-step
 
-`step` asks for this judgement (a `decide` action with `decideKind` `project-step`) for a project's review hand-off (`inputs.step`, `inputs.skill`, `inputs.items`, under `meta.review.mode` `handoff`) and for each declared post-run or post-merge step (`inputs.step`, `inputs.when`, `inputs.skill`, `inputs.rule`, the path of the file that holds the fetched rule answer, and `inputs.command`; `inputs.skill` or `inputs.rule` is null when the step does not name it).
+`step` asks for this judgement (a `decide` action with `decideKind` `project-step`) for a project's review hand-off (`inputs.step`, `inputs.skill`, `inputs.items`, under `meta.review.mode` `handoff`) and for each declared post-run, accept or post-merge step (`inputs.step`, `inputs.when`, `inputs.skill`, `inputs.rule`, the path of the file that holds the fetched rule answer, and `inputs.command`; `inputs.skill` or `inputs.rule` is null when the step does not name it).
 
 ## Under `meta.review.mode` `handoff`
 
@@ -29,6 +29,10 @@ owns merge arming; do not arm auto-merge from post-run.
 
 Never improvise a missing procedure. A step's `command`, when declared, is the command the skill or rule names for it.
 
+## An accept step
+
+`inputs.when` `accept` also carries `inputs.worktrees` (`[{path, shorts}]`), `inputs.commitRule` (the file that holds the commit protocol) and `inputs.trailer`. Its runner is one foreground Agent per listed worktree, with `description` `<step>:<first short>` and an explicit `model` and `effort`. It works in that worktree and commits any change under the commit protocol: a subject ending with the `[<short>]` tag of one of that worktree's shorts, and `inputs.trailer` in the trailer block. `step` verifies those commits after the answer.
+
 ## Output
 
-Answer with `outputSchema`: `{step, outcome, reason?}`. `step` is `inputs.step`; `outcome` is `done`, or `not-run` with a `reason` (a `not_found` rule, a skill that cannot be invoked, a hand-off that did not return).
+Answer with `outputSchema`: `{step, outcome, reason?}`. `step` is `inputs.step`; `outcome` is `done`, `not-run` with a `reason` (a `not_found` rule, a skill that cannot be invoked, a hand-off that did not return), or `failed` with a `reason` (the step ran and did not pass).
