@@ -2,6 +2,7 @@ package io.github.jpicklyk.mcptask.current.lifecycle.internal.domain
 
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.note.Note
+import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.proof.VerificationStatus
 import io.github.jpicklyk.mcptask.current.model.schema.IndependenceConstraint
 import io.github.jpicklyk.mcptask.current.model.schema.IndependenceMode
@@ -17,7 +18,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * complete: every phase). Which required notes a trigger covers is `inScope` (NoteScope.kt), over
  * `requiredEntries()`. No JSON is produced here.
  *
- * A note is "filled" when it exists with a non-blank body -- see [filledNoteKeys].
+ * What "filled" means -- a non-blank body, or for a `satisfied_by` entry an answered decision -- is [filledNoteKeys].
  *
  * Whether a violation list blocks a transition is the NOTE gate's decision (`evaluateNotes` in
  * lifecycle/TransitionPolicy.kt), not this object's.
@@ -32,11 +33,26 @@ object GatePredicate {
     const val TEMPORAL_ONLY_WAIVER = "independence: temporal-only"
 
     /**
-     * Compute the set of note keys that count as "filled" -- i.e. notes that exist with a
-     * non-blank body. This is the single source of truth for fill-check logic (AR-92: the one
-     * predicate every gate, preview and phase-note view uses).
+     * The note keys that count as "filled". This is the single source of truth for fill-check logic (AR-92: the one
+     * predicate every gate, preview and phase-note view uses). A key of a plain entry (and one off the schema) is filled
+     * by a note with a non-blank body. A key of a `satisfied_by` entry among [entries] is never filled by a body: it is
+     * filled only when [acceptance] is given (the evaluation reaches terminal) and its decision counts (decision 0012).
      */
-    fun filledNoteKeys(notes: List<Note>): Set<String> = notes.filter { it.body.isNotBlank() }.map { it.key }.toSet()
+    fun filledNoteKeys(
+        entries: List<NoteSchemaEntry>,
+        notes: List<Note>,
+        acceptance: AcceptanceFacts?
+    ): Set<String> {
+        val gated = entries.filter { it.satisfiedBy != null }
+        val byBody = notes.filter { it.body.isNotBlank() }.mapTo(LinkedHashSet()) { it.key }
+        byBody.removeAll(gated.mapTo(HashSet()) { it.key })
+        if (acceptance != null) {
+            gated
+                .filter { entry -> entry.satisfiedBy?.let { decisionCounts(it, acceptance) } == true }
+                .forEach { byBody.add(it.key) }
+        }
+        return byBody
+    }
 
     /**
      * A2 independence violations for a start trigger: only declaring entries (non-empty

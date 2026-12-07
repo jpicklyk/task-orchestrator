@@ -67,7 +67,8 @@ internal val decisionsRaiseOp =
 internal const val RAISE_DOC =
     "Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets " +
         "the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or " +
-        "answered decision (existing: true), or idempotency_mismatch if class, question or options differ. " +
+        "answered decision (existing: true), or idempotency_mismatch if class, question or options differ or the " +
+        "answer predates the item last leaving terminal. " +
         "Payload at most 4096 bytes."
 
 private const val OPTION_KEY = "key"

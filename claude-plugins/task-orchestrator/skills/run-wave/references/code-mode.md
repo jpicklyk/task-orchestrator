@@ -198,7 +198,7 @@ One script runs the whole run: it starts the run, carries out each batch `step` 
 - `COORDINATOR_LABEL`: tier 2b only, the exact label the director dispatched this orchestrator under (`coordinator:<target-short>`; null exits 2), else null.
 - `PRIOR_RESULT`: a retry's `result.json` path, sent as `--prior-result`, else null.
 - `ANSWERS`: the id of an action the last round left open mapped to its answer (below).
-- `EVENT`: null except on a closed run: `{event: 'merged', sha: '<merged sha>'}` starts Step 7a and `{event: 'closure'}` Step 7b.
+- `EVENT`: null except on a closed run: `{event: 'ship'}` runs Ship's accept steps before the merge, `{event: 'merged', sha: '<merged sha>'}` runs Step 7a and ships, and `{event: 'closure'}` runs Step 7b. `ship` and `merged` take an optional `items` list of shorts.
 
 With `RUN` null the script writes `<SCRATCH>/run-wave/request.json` and calls `step --start`; with `RUN` set it goes on with `--run`, sending `--result` when `<RUN>/step-batch.json` has every answer. The executor document is written on every run to `<SCRATCH>/run-wave/executor.json`, so a changed `REPORT_TO` or `COORDINATOR_LABEL` reaches `step`: `kind` is `user-session` when `COORDINATOR_LABEL` is null (the user's own Code Mode session, so `step` runs Checkpoint 1: the `explain` table, and the `approve` or `stop` wait in collaborative mode or when the plan has exclusions or degradations) and `repl` for a tier-2b orchestrator (no checkpoint wait; its director holds the approval), `reissue` false (a REPL has no director profile, so a lost run token ends the run's orchestration with a `decision` report), `workflow` false (review runs by dispatched reviewers), `reportTo` is `REPORT_TO`, or `user` when it is null.
 
@@ -211,7 +211,7 @@ async function stepLoop() {
   const COORDINATOR_LABEL = null; // tier 2b: the exact label the director dispatched this orchestrator under (coordinator:<target-short>), else null
   const PRIOR_RESULT = null; // a retry: the retried run's result.json path, else null
   const ANSWERS = {}; // id of an open wait, decide or dispatch -> its answer: a JSON value, or {fromFile: path}
-  const EVENT = null; // a closed run only: {event: 'merged', sha: '<merged sha>'} (Step 7a) or {event: 'closure'} (Step 7b)
+  const EVENT = null; // a closed run only: {event: 'ship'} (Ship, before the merge), {event: 'merged', sha: '<merged sha>'} (Step 7a) or {event: 'closure'} (Step 7b)
   const EXECUTOR = { contract: 'run-wave/executor-v1', kind: COORDINATOR_LABEL === null ? 'user-session' : 'repl', workflow: false, reissue: false, reportTo: REPORT_TO || 'user', skills: SKILLS };
   if (COORDINATOR_LABEL !== null) EXECUTOR.coordinatorLabel = COORDINATOR_LABEL;
   const exFile = SCRATCH + '/run-wave/executor.json';

@@ -18,6 +18,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.ItemFacts
 import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleClass
 import io.github.jpicklyk.mcptask.current.lifecycle.TransitionPolicy
 import io.github.jpicklyk.mcptask.current.lifecycle.TransitionSnapshot
+import io.github.jpicklyk.mcptask.current.lifecycle.wireOrNone
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimHolder
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
 import io.github.jpicklyk.mcptask.current.model.dependency.DependencyType
@@ -499,7 +500,7 @@ class ItemCommandService(
             val changed = itemChangedFields(existing, stored)
             val eventRoot = eventRootOf(stored, hierarchy)
             if (changed.isNotEmpty()) events.record(DomainEvent.ItemUpdated(stored.id, eventRoot, changed))
-            recordPinned(stored, eventRoot, existing.pin, pinReason)
+            recordPinned(existing, stored, eventRoot, pinReason)
             return Outcome.Ok(ItemPatchResult(stored, reparented = false, descendantsRestamped = 0, cascadeEvents = emptyList()))
         }
 
@@ -518,7 +519,7 @@ class ItemCommandService(
         )
         // A move reports no item.updated for the moved item itself; a lifecycle flip in the same patch still does.
         if (stored.role != existing.role) events.record(DomainEvent.ItemUpdated(stored.id, enteredRoot, listOf("role")))
-        recordPinned(stored, enteredRoot, existing.pin, pinReason)
+        recordPinned(existing, stored, enteredRoot, pinReason)
 
         val depthDelta = newDepth - existing.depth
         var restamped = 0
@@ -658,14 +659,34 @@ class ItemCommandService(
 
     /** Records the one `item.pinned` row of a patch pin point ([reason] null: the patch fired none). */
     private suspend fun WriteScope<ItemWriteStoreProvider>.recordPinned(
+        existing: WorkItem,
         stored: WorkItem,
         eventRoot: UUID,
-        previous: SchemaPin?,
         reason: PinReason?
     ) {
         if (reason == null) return
         val pin = stored.pin ?: return
-        events.record(SchemaPinService.pinnedEvent(stored.id, eventRoot, previous, pin, reason))
+        events.record(pinRow(existing, stored, eventRoot, pin, reason))
+    }
+
+    /** The `item.pinned` row of a write that took [existing] to [stored] under [pin]; a lifecycle flip adds its roles. */
+    private fun pinRow(
+        existing: WorkItem,
+        stored: WorkItem,
+        eventRoot: UUID,
+        pin: SchemaPin,
+        reason: PinReason
+    ): DomainEvent.ItemPinned {
+        val flipped = stored.role != existing.role
+        return SchemaPinService.pinnedEvent(
+            stored.id,
+            eventRoot,
+            existing.pin,
+            pin,
+            reason,
+            fromRole = if (flipped) existing.role.wireOrNone() else null,
+            toRole = if (flipped) stored.role.wireOrNone() else null
+        )
     }
 
     // -------------------------------------------------------------------------
@@ -695,7 +716,7 @@ class ItemCommandService(
         val eventRoot = eventRootOf(stored, hierarchy)
         // A lifecycle flip (no transition row, no cascade) is reported as an item.updated naming the changed fields.
         if (stored.role != existing.role) events.record(DomainEvent.ItemUpdated(stored.id, eventRoot, itemChangedFields(existing, stored)))
-        events.record(SchemaPinService.pinnedEvent(stored.id, eventRoot, existing.pin, pin, PinReason.REPIN))
+        events.record(pinRow(existing, stored, eventRoot, pin, PinReason.REPIN))
         return Outcome.Ok(ItemRepinResult(stored, repinned = true))
     }
 

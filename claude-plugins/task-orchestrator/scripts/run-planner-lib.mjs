@@ -147,7 +147,8 @@ function canonAppendOnly(raw) {
 // Rule-key format (the config rule-key shape): lowercase letters, digits, dot, underscore, hyphen;
 // starts alphanumeric; 1-100 characters.
 const RULE_KEY_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
-const POST_RUN_WHEN = ['post-run', 'post-merge'];
+/** When a profile.postRun step runs: at the run's end, after the merge, or on acceptance before the merge. */
+export const POST_RUN_WHEN = Object.freeze(['post-run', 'post-merge', 'accept']);
 const REVIEW_MODES = ['handoff', 'generic'];
 const REVIEW_ON_FAIL = ['stop', 'fix-cycle'];
 const isNonEmptyString = (v) => typeof v === 'string' && v.trim() !== '';
@@ -182,11 +183,13 @@ function normalizeReview(review) {
   return out;
 }
 
-/** normalizePostRun(postRun) -> declared entries in order, {step, when, rule} plus command/appliesTo when declared. */
+/** normalizePostRun(postRun) -> declared entries in order, {step, when} plus rule/skill/command/appliesTo when declared. */
 function normalizePostRun(postRun) {
   if (!Array.isArray(postRun)) return [];
   return postRun.map((e) => {
-    const out = { step: e.step, when: e.when, rule: e.rule };
+    const out = { step: e.step, when: e.when };
+    if (e.rule !== undefined) out.rule = e.rule;
+    if (e.skill !== undefined) out.skill = e.skill;
     if (e.command !== undefined) out.command = e.command;
     if (e.appliesTo !== undefined) out.appliesTo = e.appliesTo;
     return out;
@@ -474,11 +477,21 @@ export function validateSnapshot(snap) {
         pr.forEach((e, i) => {
           const isObj = e && typeof e === 'object' && !Array.isArray(e);
           const stepOk = isObj && typeof e.step === 'string' && RULE_KEY_RE.test(e.step);
-          const ruleOk = isObj && typeof e.rule === 'string' && RULE_KEY_RE.test(e.rule);
-          if (!isObj || !stepOk || !ruleOk || !POST_RUN_WHEN.includes(e.when)) {
-            errors.push(`profile.postRun[${i}] must have step, when (post-run or post-merge) and rule`);
+          if (!isObj || !stepOk || !POST_RUN_WHEN.includes(e.when)) {
+            errors.push(`profile.postRun[${i}] must have step and when (post-run, post-merge or accept)`);
           }
           if (!isObj) return;
+          // A step names a skill for its procedure, a rule for its must-dos, or both. A skill may be
+          // plugin-qualified (`plugin:skill`), so it is not held to the rule-key format.
+          if (e.skill === undefined && e.rule === undefined) {
+            errors.push(`profile.postRun[${i}] must name a skill, a rule or both`);
+          }
+          if (e.rule !== undefined && !(typeof e.rule === 'string' && RULE_KEY_RE.test(e.rule))) {
+            errors.push(`profile.postRun[${i}].rule must be a rule key`);
+          }
+          if (e.skill !== undefined && !isNonEmptyString(e.skill)) {
+            errors.push(`profile.postRun[${i}].skill must be a non-empty string`);
+          }
           if ('command' in e && !isNonEmptyString(e.command)) {
             errors.push(`profile.postRun[${i}].command must be a non-empty string`);
           }

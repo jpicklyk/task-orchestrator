@@ -34,7 +34,10 @@ function errorsOf(extra) {
 }
 
 const ENTRY = { step: 'a', when: 'post-run', rule: 'some-rule' }
-const e2 = (i) => `profile.postRun[${i}] must have step, when (post-run or post-merge) and rule`
+const e2 = (i) => `profile.postRun[${i}] must have step and when (post-run, post-merge or accept)`
+const e2s = (i) => `profile.postRun[${i}] must name a skill, a rule or both`
+const e2r = (i) => `profile.postRun[${i}].rule must be a rule key`
+const e2k = (i) => `profile.postRun[${i}].skill must be a non-empty string`
 const e3 = (i) => `profile.postRun[${i}].command must be a non-empty string`
 const e4 = (i) => `profile.postRun[${i}].appliesTo must be an array of repo-relative patterns`
 const e5 = (i, step) => `profile.postRun[${i}].step "${step}" repeats an earlier step`
@@ -95,8 +98,6 @@ test('S3: malformed postRun entries give E2 at that index (a bad second entry is
     { step: 'Bad Step', when: 'post-run', rule: 'r' },
     { step: 'a', when: 'after', rule: 'r' },
     { step: 'a', rule: 'r' },
-    { step: 'a', when: 'post-run' },
-    { step: 'a', when: 'post-run', rule: 'Rule!' },
   ]
   for (const bad of bads) {
     const r = validateSnapshot(snapWith({ postRun: [{ ...ENTRY, step: 'ok' }, bad] }))
@@ -287,6 +288,87 @@ test('S13: the CLI refuses bad arguments with exit 2', () => {
   const missing = join(dir, 'does-not-exist.txt')
   assert.equal(existsSync(missing), false)
   assert.equal(runCli(['post-run-steps', '--plan', pf, '--when', 'post-merge', '--files-from', missing]).status, 2)
+})
+
+// ---- Ship step contract (99fa56dc): when accept, and a skill, a rule or both ----
+
+test('PR1 (AC1): postRun entries with when accept validate ok', () => {
+  const r = validateSnapshot(snapWith({
+    postRun: [
+      { step: 'ship', when: 'accept', skill: 'release' },
+      { step: 'fold', when: 'accept', rule: 'r', appliesTo: ['docs/**'] },
+    ],
+  }))
+  assert.equal(r.ok, true, JSON.stringify(r.errors))
+})
+
+test('PR2 (AC1): post-run-steps --when accept selects accept entries in order by appliesTo', () => {
+  const dir = tmp()
+  const doc = plan({
+    postRun: [
+      { step: 'ship', when: 'accept', skill: 'release' },
+      { step: 'late', when: 'post-merge', rule: 'r' },
+      { step: 'fold', when: 'accept', rule: 'r', appliesTo: ['docs/**'] },
+      { step: 'gen', when: 'accept', rule: 'r', appliesTo: ['current/**'] },
+    ],
+  })
+  const pf = planFile(dir, doc)
+  const ff = filesFile(dir, 'current/src/X.kt\n')
+  const cli = (when) => {
+    const r = runCli(['post-run-steps', '--plan', pf, '--when', when, '--files-from', ff])
+    assert.equal(r.status, 0, r.stderr)
+    return JSON.parse(r.stdout)
+  }
+  const out = cli('accept')
+  assert.equal(out.when, 'accept')
+  assert.deepEqual(out.steps.map((s) => s.step), ['ship', 'gen'])
+  assert.deepEqual(out.skipped, [{ step: 'fold', reason: 'appliesTo matched no changed file' }])
+  assert.deepEqual(cli('post-merge').steps.map((s) => s.step), ['late'])
+  const d = selectPostRunSteps(doc, 'accept', ['current/src/X.kt'])
+  assert.deepEqual(d.steps, out.steps)
+  assert.deepEqual(d.skipped, out.skipped)
+})
+
+test('PR3 (AC2): an entry with neither skill nor rule is refused, naming its index', () => {
+  assert.deepEqual(errorsOf({ postRun: [{ step: 'a', when: 'post-run' }] }), [e2s(0)])
+  assert.deepEqual(errorsOf({ postRun: [{ ...ENTRY, step: 'ok' }, { step: 'a', when: 'accept' }] }), [e2s(1)])
+})
+
+test('PR4 (AC2): skill-only and skill plus rule are ok; a skill that is not a non-empty string is refused', () => {
+  for (const good of [
+    { step: 'a', when: 'post-run', skill: 's' },
+    { step: 'a', when: 'post-run', skill: 's', rule: 'r' },
+    { step: 'a', when: 'post-run', skill: 'task-orchestrator:x' },
+  ]) {
+    assert.equal(validateSnapshot(snapWith({ postRun: [good] })).ok, true, JSON.stringify(good))
+  }
+  for (const bad of ['', 5, null]) {
+    assert.deepEqual(errorsOf({ postRun: [{ step: 'a', when: 'post-run', skill: bad }] }), [e2k(0)], JSON.stringify(bad))
+  }
+})
+
+test('PR5 (AC2): a declared rule that is not a rule key is refused', () => {
+  for (const bad of ['Rule!', '']) {
+    assert.deepEqual(errorsOf({ postRun: [{ step: 'a', when: 'post-run', rule: bad }] }), [e2r(0)], JSON.stringify(bad))
+  }
+})
+
+test('PR6: meta.postRun keeps skill, and a skill-only entry has no rule member', () => {
+  const meta = plan({ postRun: [{ step: 'a', when: 'accept', skill: 'release' }, { step: 'b', when: 'accept', skill: 's', rule: 'r' }] }).meta
+  assert.deepEqual(meta.postRun, [{ step: 'a', when: 'accept', skill: 'release' }, { step: 'b', when: 'accept', rule: 'r', skill: 's' }])
+  assert.equal('rule' in meta.postRun[0], false)
+})
+
+test('PR7 (AC5): a run profile with only rule steps plans as before', () => {
+  const repoProfile = JSON.parse(readFileSync(join(REPO_ROOT, '.taskorchestrator', 'run-profile.json'), 'utf8'))
+  assert.deepEqual(plan({ postRun: repoProfile.postRun }).meta.postRun, [{ step: 'live-acceptance', when: 'post-merge', rule: 'live-checks' }])
+})
+
+test('PR8: an unknown --when exits 2 and names the three values', () => {
+  const dir = tmp()
+  const r = runCli(['post-run-steps', '--plan', planFile(dir, plan({ postRun: THREE })), '--when', 'later', '--files-from', filesFile(dir, 'a\n')])
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /--when later must be post-run, post-merge or accept/)
 })
 
 // ---- docs and repo config ----

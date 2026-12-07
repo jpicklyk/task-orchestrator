@@ -1,6 +1,8 @@
 package io.github.jpicklyk.mcptask.current.run
 
 import io.github.jpicklyk.mcptask.current.config.DecisionClassConfig
+import io.github.jpicklyk.mcptask.current.lifecycle.LastLeftTerminal
+import io.github.jpicklyk.mcptask.current.lifecycle.PendingDecisionWithdrawal
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.EntityKind
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -21,6 +23,7 @@ import io.github.jpicklyk.mcptask.current.model.run.RunLimitDecisions
 import io.github.jpicklyk.mcptask.current.model.run.RunSeat
 import io.github.jpicklyk.mcptask.current.model.run.RunSeatLink
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
+import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
 import io.github.jpicklyk.mcptask.current.run.internal.app.DecisionClass
 import io.github.jpicklyk.mcptask.current.run.internal.app.DecisionClasses
 import io.github.jpicklyk.mcptask.current.run.internal.app.ServerDecision
@@ -63,7 +66,11 @@ import java.util.UUID
  * and, unless [raise] is called with `serverRaised`, must not be server-raised; the fields must be within their limits
  * and the payload within [DecisionRequest.MAX_PAYLOAD_BYTES] (`payload_too_large`). A request with the same (root,
  * scope key, dedupe key) that is not withdrawn is returned when its class, question and option keys match, else the
- * raise is `idempotency_mismatch` naming the dedupe key.
+ * raise is `idempotency_mismatch` naming the dedupe key. So is one matching an ANSWERED request about an item that
+ * left terminal at or after that answer ([lastLeftTerminal]): the old answer no longer counts, and the caller raises
+ * under a new key. A pending request is still returned.
+ *
+ * [withdrawPending] is the system action of an item's own `cancel` ([PendingDecisionWithdrawal]): no caller check.
  *
  * [effects] runs inside each answer's unit (server-class effects, R27); an error it returns refuses the answer. As a
  * [RunDecisionPort] the service counts a run's pending requests for `run.ended`; as a [ServerDecisionRaiser] it raises
@@ -73,9 +80,11 @@ class DecisionService(
     private val repositoryProvider: RunStoreProvider,
     private val unitOfWork: UnitOfWork<RunStoreProvider>,
     private val decisionClasses: suspend (UUID) -> Map<String, DecisionClassConfig>,
-    private val effects: DecisionEffects = DecisionEffects.NONE
+    private val effects: DecisionEffects = DecisionEffects.NONE,
+    private val lastLeftTerminal: LastLeftTerminal = LastLeftTerminal { null }
 ) : RunDecisionPort,
-    ServerDecisionRaiser {
+    ServerDecisionRaiser,
+    PendingDecisionWithdrawal {
     private val store: DecisionRequestStore get() = repositoryProvider.decisionRequestStore()
     private val items get() = repositoryProvider.workItemRepository()
 
@@ -120,6 +129,7 @@ class DecisionService(
             val existing = store.findByKey(command.rootId, scopeKey, command.dedupeKey)
             if (existing != null) {
                 if (!sameRequest(existing, command)) return@write err(dedupeMismatch(command.dedupeKey))
+                if (answeredBeforeItemLeftTerminal(existing)) return@write err(staleAnswer(existing))
                 return@write Outcome.Ok(DecisionRaiseResult(existing, existing = true))
             }
 
@@ -375,21 +385,39 @@ class DecisionService(
             val decision = store.getById(decisionId) ?: return@write err(decisionNotFound(decisionId))
             if (!mayWithdraw(decision, caller)) return@write err(refuse(WITHDRAW_REQUIRED))
             if (!decision.status.isPending) return@write err(decisionClosed(decision))
-            val withdrawn = decision.copy(status = DecisionRequestStatus.WITHDRAWN, waitingOn = null, waitingReason = null)
-            val stored = store.update(withdrawn, decision.version) ?: return@write err(conflictAfterRead(decision))
-            events.record(
-                DomainEvent.DecisionWithdrawn(
-                    stored.id,
-                    stored.rootId,
-                    stored.decisionClass,
-                    stored.severity,
-                    stored.runId,
-                    stored.itemId,
-                    stored.dedupeKey
-                )
-            )
-            Outcome.Ok(stored)
+            recordWithdrawal(decision)
         }
+
+    override suspend fun withdrawPending(
+        itemId: UUID,
+        classes: Set<String>
+    ): Outcome<Int> =
+        unitOfWork.write(OP_WITHDRAW_PENDING) {
+            val pending = store.list(itemId = itemId).filter { it.status.isPending && it.decisionClass in classes }
+            for (decision in pending) {
+                val withdrawn = recordWithdrawal(decision)
+                if (withdrawn is Outcome.Err) return@write withdrawn
+            }
+            Outcome.Ok(pending.size)
+        }
+
+    /** Stores pending [decision] as withdrawn, with its routing cleared, and records its event. */
+    private suspend fun WriteScope<RunStoreProvider>.recordWithdrawal(decision: DecisionRequest): Outcome<DecisionRequest> {
+        val withdrawn = decision.copy(status = DecisionRequestStatus.WITHDRAWN, waitingOn = null, waitingReason = null)
+        val stored = store.update(withdrawn, decision.version) ?: return err(conflictAfterRead(decision))
+        events.record(
+            DomainEvent.DecisionWithdrawn(
+                stored.id,
+                stored.rootId,
+                stored.decisionClass,
+                stored.severity,
+                stored.runId,
+                stored.itemId,
+                stored.dedupeKey
+            )
+        )
+        return Outcome.Ok(stored)
+    }
 
     // -------------------------------------------------------------------------
     // ServerDecisionRaiser
@@ -632,6 +660,14 @@ class DecisionService(
         return out
     }
 
+    /** Whether [existing] was answered at or before its item last left terminal, so the answer no longer counts. */
+    private suspend fun answeredBeforeItemLeftTerminal(existing: DecisionRequest): Boolean {
+        val answeredAt = existing.answer?.answeredAt ?: return false
+        val itemId = existing.itemId ?: return false
+        val leftAt = lastLeftTerminal.at(itemId) ?: return false
+        return !answeredAt.isAfter(leftAt)
+    }
+
     /** Whether [existing] is the same request [command] raises: the same class, question and option keys in order. */
     private fun sameRequest(
         existing: DecisionRequest,
@@ -660,6 +696,7 @@ class DecisionService(
         private const val OP_ACK = "DecisionService.acknowledge"
         private const val OP_ANSWER = "DecisionService.answer"
         private const val OP_WITHDRAW = "DecisionService.withdraw"
+        private const val OP_WITHDRAW_PENDING = "DecisionService.withdrawPending"
         private const val OP_DELEGATE = "DecisionService.delegate"
         private const val OP_ESCALATE = "DecisionService.escalate"
 
@@ -751,6 +788,16 @@ class DecisionService(
                 message = "The dedupe key was already used for a different decision (class, question or options differ)",
                 detail = ErrorDetail.IdempotencyMismatch(dedupeKey),
                 fixArgs = mapOf("idempotencyKey" to dedupeKey)
+            )
+
+        private fun staleAnswer(existing: DecisionRequest): DomainError =
+            DomainError(
+                code = ErrorCode.IDEMPOTENCY_MISMATCH,
+                message =
+                    "Decision ${existing.id} under this dedupe key was answered before its item last left terminal; " +
+                        "raise with a new dedupeKey",
+                detail = ErrorDetail.IdempotencyMismatch(existing.dedupeKey),
+                fixArgs = mapOf("idempotencyKey" to existing.dedupeKey)
             )
 
         private fun payloadTooLarge(actual: Int): DomainError =

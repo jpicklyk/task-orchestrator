@@ -154,7 +154,7 @@
             },
             "dedupeKey": {
               "type": "string",
-              "description": "Re-raising the same key returns the open or answered decision instead of a new one. [ops: raise]"
+              "description": "Re-raising the same key returns the open or answered decision instead of a new one; after a reopen use a new key. [ops: raise]"
             },
             "severity": {
               "type": "string",

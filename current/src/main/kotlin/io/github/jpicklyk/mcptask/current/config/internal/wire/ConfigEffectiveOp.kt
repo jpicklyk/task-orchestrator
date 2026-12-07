@@ -21,6 +21,7 @@ import io.github.jpicklyk.mcptask.current.platform.rest.dto.EffectiveSchemaDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.NoteSchemaEntryDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.OrchestratorBindingDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.ResourceRequirementDto
+import io.github.jpicklyk.mcptask.current.platform.rest.dto.SatisfiedByDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.TraitDto
 import io.github.jpicklyk.mcptask.current.platform.support.IdRef
 import io.github.jpicklyk.mcptask.current.platform.tool.OpSpec
@@ -113,7 +114,11 @@ private fun NoteSchemaEntry.toDto(): NoteSchemaEntryDto =
         skillMode = skillMode.takeIf { it == SkillMode.METHOD_ON_DIFF }?.wire,
         maxLength = maxLength,
         shared = shared.takeIf { it },
-        purpose = purpose?.wire
+        purpose = purpose?.wire,
+        satisfiedBy =
+            satisfiedBy?.let {
+                SatisfiedByDto(it.decisionClass, it.options, it.conditionalOptions.takeIf { keys -> keys.isNotEmpty() })
+            }
     )
 
 private fun DispatchProfile.toDto(): DispatchProfileDto = DispatchProfileDto(agent = agent, model = model, effort = effort)

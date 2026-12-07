@@ -23,7 +23,7 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 // The dispatch policy and the seat rule table are the files read outside io: reseat escalates a fix cycle's
 // effort with the policy; the review prompt and review-wave args take the reviewer's keys from the table.
 import { escalate, ceilingReached, loadPolicy } from './lib/dispatch-policy.mjs'
-import { selectPostRunSteps, laneSeatOf, resolveDispatch, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
+import { selectPostRunSteps, POST_RUN_WHEN, laneSeatOf, resolveDispatch, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
 import { hasSeatLine, subjectTag } from '../hooks/lib/parsed-formats.mjs'
 import { purposeKey } from '../hooks/lib/note-purpose.mjs'
@@ -3572,8 +3572,8 @@ function execPostRunSteps(argv, io) {
     io.fail(2, 'invalid args', 'post-run-steps: --plan, --when and --files-from are required')
     return
   }
-  if (when !== 'post-run' && when !== 'post-merge') {
-    io.fail(2, 'invalid args', `post-run-steps: --when ${when} must be post-run or post-merge`)
+  if (!POST_RUN_WHEN.includes(when)) {
+    io.fail(2, 'invalid args', `post-run-steps: --when ${when} must be post-run, post-merge or accept`)
     return
   }
   const doc = io.readInput(planPath)
