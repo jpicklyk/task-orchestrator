@@ -7,8 +7,10 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestStatus
 import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.model.run.RunLiveness
 import io.github.jpicklyk.mcptask.current.model.run.RunSeat
+import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
+import io.github.jpicklyk.mcptask.current.run.internal.app.RunFrontierQueries
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -113,6 +115,22 @@ class StoreRunFacts(
             val rows = stores.runSeatStore().memberSeats(runId, includeEnded = true)
             AttemptCounts(total = rows.size, max = rows.maxOfOrNull { it.attempt } ?: 0)
         }
+
+    /** The sizes of [RunFrontierQueries.frontier], so the counts follow the one frontier rule. */
+    override suspend fun frontierCounts(
+        run: Run,
+        scope: AccessScope,
+        now: Instant
+    ): RunFrontierCounts? {
+        val frontier = RunFrontierQueries(unitOfWork).frontier(run.id, now, scope) ?: return null
+        return RunFrontierCounts(
+            counts = frontier.counts,
+            ready = frontier.ready.size,
+            inFlight = frontier.inFlight.size,
+            waiting = frontier.waiting.size,
+            stalledSeatItems = frontier.inFlight.filter { it.stalled }.map { it.itemId }
+        )
+    }
 
     /**
      * Every fact for [run] with one read per table: the member items, the run's seats (ended ones included), the run's

@@ -1071,6 +1071,17 @@ Profiles: director, orchestration; capability `read`.
 
 Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
 
+<a id="report-board"></a>
+### `report` select `board`
+
+Profiles: director, orchestration; capability `read`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| `rootId` | string | no |
+
+Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
+
 ## `runs_read` (select)
 
 Profiles: director, orchestration.

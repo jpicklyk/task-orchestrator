@@ -164,6 +164,13 @@ data class ReportRollupRequest(
     val runId: IdRef? = null
 )
 
-private const val GROUP_BY_DOC = "Grouping; subset/default per select."
+/** `report board`: what needs attention now, over one root or every root in scope; one object, no window and no page. */
+@Serializable
+data class ReportBoardRequest(
+    @Doc(ReportFieldDocs.ROOT_ID)
+    val rootId: IdRef? = null
+)
+
+private const val GROUP_BY_DOC ="Grouping; subset/default per select."
 
 private const val CURSOR_DOC = "page.next of the prior page"

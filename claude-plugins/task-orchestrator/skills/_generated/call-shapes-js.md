@@ -830,6 +830,20 @@ Optional: `anchorId`, `since`, `until`, `runId`.
 
 Types and nested fields: [call-shapes.md](call-shapes.md#report-rollup).
 
+<a id="report-board"></a>
+### `report` select `board`
+
+Profiles: director, orchestration.
+
+```js
+await tools['mcp__mcp-task-orchestrator__report']({select: 'board'});
+await tools['mcp__mcp-task-orchestrator-director__report']({select: 'board'});
+```
+
+Optional: `rootId`.
+
+Types and nested fields: [call-shapes.md](call-shapes.md#report-board).
+
 <a id="runs_read-get"></a>
 ### `runs_read` select `get`
 

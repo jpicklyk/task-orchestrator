@@ -1,8 +1,10 @@
 package io.github.jpicklyk.mcptask.current.run
 
+import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.model.run.RunStatus
 import io.github.jpicklyk.mcptask.current.model.run.RunTerminalReason
+import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import java.time.Instant
 import java.util.UUID
 
@@ -43,6 +45,20 @@ data class StalledSeats(
 data class AttemptCounts(
     val total: Int,
     val max: Int
+)
+
+/**
+ * The size of one run's frontier at one instant, as [RunFacts.frontierCounts] answers it: the members visible to the
+ * caller by role ([counts], every role present), how many are [ready], how many member seats are [inFlight], how many
+ * members are [waiting], and the items of the silent seats ([stalledSeatItems], one entry per stalled seat, so an item
+ * with two stalled seats appears twice).
+ */
+data class RunFrontierCounts(
+    val counts: Map<Role, Int>,
+    val ready: Int,
+    val inFlight: Int,
+    val waiting: Int,
+    val stalledSeatItems: List<UUID>
 )
 
 /**
@@ -94,6 +110,16 @@ interface RunFacts {
 
     /** The attempts of run [runId], or null when not tracked. */
     suspend fun attempts(runId: UUID): AttemptCounts?
+
+    /**
+     * The frontier sizes of [run] at [now] under [scope] (the members and seats `runs_read frontier` would list); null
+     * when not tracked (the default) or there is no such run.
+     */
+    suspend fun frontierCounts(
+        run: Run,
+        scope: AccessScope,
+        now: Instant
+    ): RunFrontierCounts? = null
 
     /**
      * Every fact above for [run] over its CURRENT [members], with at most [stalledLimit] stalled entries. The default

@@ -3093,6 +3093,30 @@
             "unavailable",
             "unknown_parameter"
           ]
+        },
+        "board": {
+          "anchor": "report-board",
+          "profiles": [
+            "director",
+            "orchestration"
+          ],
+          "capability": "read",
+          "destructive": false,
+          "fields": {
+            "rootId": {
+              "type": "string",
+              "required": false
+            }
+          },
+          "errors": [
+            "ambiguous_id",
+            "forbidden",
+            "internal",
+            "invalid_request",
+            "not_found",
+            "unavailable",
+            "unknown_parameter"
+          ]
         }
       }
     },
