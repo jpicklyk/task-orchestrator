@@ -186,7 +186,12 @@ class AcceptanceGateTest {
             assertFalse(filled(view, "acceptance"), "$why: $view")
             val error = trigger(item, "start").errorAt(0)
             assertEquals("gate_blocked", error.str("code"), "$why: $error")
-            val named = error.getValue("detail").jsonObject.getValue("missing").jsonArray
+            val named =
+                error
+                    .getValue("detail")
+                    .jsonObject
+                    .getValue("missing")
+                    .jsonArray
             assertEquals(listOf("acceptance"), named.map { it.jsonObject.str("key") }, "$why: $error")
         }
 
@@ -228,7 +233,12 @@ class AcceptanceGateTest {
                     }
                 )
             assertTrue(body["ok"]!!.jsonPrimitive.boolean, "health failed: $body")
-            val stalled = body["data"]!!.jsonObject.getValue("stalled").jsonArray.map { it.jsonObject }
+            val stalled =
+                body["data"]!!
+                    .jsonObject
+                    .getValue("stalled")
+                    .jsonArray
+                    .map { it.jsonObject }
             return stalled
                 .singleOrNull { item.id.toString().startsWith(it.str("id")) }
                 ?.getValue("missing")
@@ -355,7 +365,14 @@ class AcceptanceGateTest {
             val f = fixture()
             val parent = f.item("flow", Role.WORK)
             val child = f.item("leaf", Role.WORK, parent = parent)
-            val suppressed = f.trigger(child, "complete").okResult().getValue("cascades").jsonArray.single().jsonObject
+            val suppressed =
+                f
+                    .trigger(child, "complete")
+                    .okResult()
+                    .getValue("cascades")
+                    .jsonArray
+                    .single()
+                    .jsonObject
             assertEquals("gate", suppressed.str("blocked"), "$suppressed")
             val named = suppressed.getValue("missing").jsonArray.map { it.jsonObject.str("key") }
             assertEquals(listOf("acceptance"), named, "$suppressed")
@@ -363,7 +380,14 @@ class AcceptanceGateTest {
             val accepted = f.item("flow", Role.WORK)
             val lastChild = f.item("leaf", Role.WORK, parent = accepted)
             f.decision(accepted)
-            val applied = f.trigger(lastChild, "complete").okResult().getValue("cascades").jsonArray.single().jsonObject
+            val applied =
+                f
+                    .trigger(lastChild, "complete")
+                    .okResult()
+                    .getValue("cascades")
+                    .jsonArray
+                    .single()
+                    .jsonObject
             assertTrue(applied.getValue("applied").jsonPrimitive.boolean, "$applied")
 
             val alone = f.item("flow", Role.WORK)
