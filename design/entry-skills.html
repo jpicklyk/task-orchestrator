@@ -567,7 +567,7 @@ const SH=[["Goal note","Whatever the schema asks of a node (in the incremental-d
  ["Hand-to-director instruction","Handle these; decide this class from now on","delegate for one-off hand-offs, and the per-class autonomy field for standing instructions.","fits"],
  ["Config change","Schema, rules, traits, decision classes","config validate then push with expectedVersion; affectedInFlight and repin. Server-floor classes and the plugin JSON files are outside it.","fits"]];
 document.getElementById('shapes').innerHTML=SH.map(s=>`<tr><td><b>${s[0]}</b></td><td>${s[1]}</td><td>${s[2]}</td><td><span class="st ${s[3]}">${ST[s[3]]}</span></td></tr>`).join('');
-const XG=[["Answer, ack and escalate are director-profile only, so an orchestration session cannot record an answer","board, shape, accept","DecisionsAnswerOp.kt:25"],
+const XG=[["Answer, ack and escalate are director-profile only, so an orchestration session cannot record an answer","board, shape, accept","decisionsAnswerOp"],
  ["next cannot filter items by notes filled","shape","api-reference.md:835-854"],
  ["No deferred block reason; deferrals count as blocked","shape, board","api-reference.md:1261"],
  ["Server-level config is read-only to the tools (boot import only)","tune","api-reference.md:1568"],

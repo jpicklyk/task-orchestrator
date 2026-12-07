@@ -12,7 +12,7 @@ The owner's direction for learn: "take in from github the most updated docs, glo
 
 Owner decision 27 declined to ship the glossary as a generated plugin reference: no copy in the plugin, nothing to keep in step and no drift test. That left learn with nothing that explains the tool's own terms, a gap on four journey steps ([journey-overlay.md](../journey-overlay.md)). Reading the canonical files at a known ref is reading a public document, as a user opening the docs would, and leaves nothing in the plugin or the project, so decision 27 stands.
 
-The installed version is known to the plugin (its own manifest) and, where the host exposes it, to the server's `serverInfo.version` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/bootstrap/CurrentMcpServer.kt:686`). Release tags exist from `v4.0.0`, so a version-matched ref explains what the user runs rather than what `main` has since added.
+The installed version is known to the plugin (its own manifest) and, where the host exposes it, to the server's `serverInfo.version` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/server/CurrentMcpServer.kt`, `buildProfileServer`). Release tags exist from `v4.0.0`, so a version-matched ref explains what the user runs rather than what `main` has since added.
 
 ## Alternatives rejected
 

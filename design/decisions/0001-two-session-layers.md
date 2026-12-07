@@ -31,7 +31,7 @@ The original design had three tiers (director, run coordinator, seats), and "orc
 ## Consequences
 
 - Session modes are orchestration mode (the default: the user's session is the orchestrator and the user decides) and director mode. An open run is an indicator, not a mode.
-- The run token still carries the old term in code: its deprecated wire alias `coordinatorToken`, and its stored value `coordinator`, held by the constant `RunSeat.ORCHESTRATOR` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/model/run/RunSeat.kt:88`); see [0005](0005-renames-with-deprecated-aliases.md).
+- The run token still carries the old term in code: its deprecated wire alias `coordinatorToken`, and its stored value `coordinator`, held by the constant `RunSeat.ORCHESTRATOR` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/model/run/RunSeat.kt`); see [0005](0005-renames-with-deprecated-aliases.md).
 - A seat may not be named `director`; `orchestrator` is a reserved seat name. Superseded in part by [0016](0016-seat-capability-and-orchestrator-notes.md): `orchestrator` is a reserved note owner, never a seat, and a seat of that name warns for one release, then is refused.
 
 ## Reopen when
