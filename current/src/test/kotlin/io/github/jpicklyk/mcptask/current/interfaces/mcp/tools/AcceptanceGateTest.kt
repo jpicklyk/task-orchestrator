@@ -545,9 +545,19 @@ class AcceptanceGateTest {
             val parent = f.item("flow", Role.WORK)
             val child = f.item("leaf", Role.WORK, parent = parent)
             f.decision(parent)
-            assertTrue(f.cascade(child, "complete").getValue("applied").jsonPrimitive.boolean)
+            assertTrue(
+                f
+                    .cascade(child, "complete")
+                    .getValue("applied")
+                    .jsonPrimitive.boolean
+            )
 
-            assertTrue(f.cascade(child, "reopen").getValue("applied").jsonPrimitive.boolean)
+            assertTrue(
+                f
+                    .cascade(child, "reopen")
+                    .getValue("applied")
+                    .jsonPrimitive.boolean
+            )
             assertEquals(Role.WORK, f.role(parent))
             assertEquals("work", f.trigger(child, "start").okResult().str("newRole"))
             val suppressed = f.cascade(child, "complete")
@@ -657,7 +667,12 @@ class AcceptanceGateTest {
             val child = f.item("leaf", Role.WORK, parent = parent)
             val refused = f.trigger(parent, "complete").errorAt(0)
             assertEquals("gate_blocked", refused.str("code"), "$refused")
-            val violations = refused.getValue("detail").jsonObject.getValue("violations").jsonArray
+            val violations =
+                refused
+                    .getValue("detail")
+                    .jsonObject
+                    .getValue("violations")
+                    .jsonArray
             assertEquals(listOf("open-children"), violations.map { it.jsonObject.str("gate") }, "$refused")
 
             f.trigger(child, "complete").okResult()

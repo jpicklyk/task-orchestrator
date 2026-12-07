@@ -488,7 +488,10 @@ decision_classes:
                 DecisionService(
                     f.rig.ctx.repositoryProvider,
                     f.rig.ctx.unitOfWork,
-                    decisionClasses = { rootId -> f.rig.ctx.configResolver.resolveDecisionClasses(rootId) },
+                    decisionClasses = { rootId ->
+                        f.rig.ctx.configResolver
+                            .resolveDecisionClasses(rootId)
+                    },
                     lastLeftTerminal = { leftAt }
                 )
             val first = service.raise(f.cmd()).ok()
