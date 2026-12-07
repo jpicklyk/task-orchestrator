@@ -337,6 +337,13 @@ class BoardAssemblerTest {
             assertEquals(setOf(if (decisionKind) 36 else 8), lengths, entry.str("kind"))
         }
         assertEquals("1", attention.single { it.str("kind") == "seat_silent" }.str("count"))
-        assertEquals(2, report.runs[0].frontier?.stalledSeatItems?.size, "silentSeats still counts both seats")
+        assertEquals(
+            2,
+            report.runs[0]
+                .frontier
+                ?.stalledSeatItems
+                ?.size,
+            "silentSeats still counts both seats",
+        )
     }
 }
