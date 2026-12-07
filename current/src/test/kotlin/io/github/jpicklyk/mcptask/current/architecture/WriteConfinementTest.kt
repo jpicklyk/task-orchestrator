@@ -515,6 +515,10 @@ internal class WriteConfinementTest {
             return n
         }
 
+        fun aliasViolations(text: String): Int = text.length * 0
+
+        fun ownMarkerViolations(text: String): Int = text.length * 0
+
         // ---------------------------------------------------------------------------------------------------------
         // Opt-in diagnostic suppression (S7)
         // ---------------------------------------------------------------------------------------------------------
@@ -1220,6 +1224,149 @@ internal class WriteConfinementTest {
         assertEquals(0, buildScriptViolations(commented), "a comment mention")
         assertEquals(0, buildScriptViolations("tasks.test { jvmArgs(\"-Dx=StoreWriter\") }\n"), "a look-alike identifier")
         assertEquals(emptySet(), buildScriptTestOptIns(mainStore), "no test block, no test opt-ins")
+    }
+
+    // =========================================================================================================
+    // The synthetic slice zq: the path rules and the ports found from the tree
+    // =========================================================================================================
+
+    private val zqStore = src("zq/ZqStore.kt", "interface ZqStore {\n    @StoreWrite suspend fun put(x: Int): Int\n}\n")
+
+    private val zqSlice =
+        listOf(
+            zqStore,
+            src(
+                "zq/ZqService.kt",
+                "@file:OptIn(StoreWrite::class)\n\nimport $portPackage.StoreWrite\n\n" +
+                    "class ZqService(private val store: ZqStore) {\n    suspend fun save(x: Int): Int = store.put(x)\n}\n"
+            ),
+            src(
+                "zq/internal/sqlite/SqliteZqStore.kt",
+                "import $portPackage.StoreWrite\n\n" +
+                    "class SqliteZqStore : ZqStore {\n    @StoreWrite override suspend fun put(x: Int): Int = x\n}\n"
+            ),
+            src("zq/internal/app/ZqPlan.kt", "class ZqPlan(private val service: ZqService)\n"),
+            src("zq/internal/wire/ZqOp.kt", "class ZqOp(private val service: ZqService)\n")
+        )
+
+    /** Every text check on one file, summed: what the guard as a whole says about it. */
+    private fun fileViolations(
+        path: String,
+        text: String
+    ): Int =
+        markerViolations(path, text) +
+            optInViolations(path, text) +
+            suppressionViolations(text) +
+            aliasViolations(text) +
+            ownMarkerViolations(text)
+
+    @Test
+    fun `the synthetic slice is absent from the tree`() {
+        val slices = GuardSupport.productionSources().mapNotNull { GuardSupport.sliceOf(it.path) }.toSet()
+        assertTrue(slices.isNotEmpty())
+        assertTrue("zq" !in slices, "rename the synthetic slice: $slices")
+    }
+
+    @Test
+    fun `W-alias an import alias of a marker cannot hide an opt-in in a port`() {
+        val text = "@file:OptIn(W::class)\n\npackage x\n\nimport $portPackage.StoreWrite as W\n"
+        assertTrue(fileViolations("item/ItemStore.kt", text) > 0, "an aliased opt-in passed every check")
+    }
+
+    @Test
+    fun `W-alias flags a typealias and an import alias of either marker and nothing else`() {
+        listOf(
+            "typealias W = StoreWrite",
+            "typealias W = $portPackage.ClaimWrite",
+            "private typealias `W x` =\n    StoreWrite",
+            "import $portPackage.StoreWrite as W",
+            "import $portPackage.ClaimWrite as W"
+        ).forEach { assertEquals(1, aliasViolations(it), "not flagged: $it") }
+        listOf(
+            "import $portPackage.StoreWrite",
+            "import $portPackage.ClaimWrite",
+            "import a.b.StoreWriter as W",
+            "typealias W = StoreWriteResult",
+            "typealias W = List<String>",
+            "// typealias W = StoreWrite",
+            "val s = \"import a.StoreWrite as W\""
+        ).forEach { assertEquals(0, aliasViolations(it), "wrongly flagged: $it") }
+    }
+
+    @Test
+    fun `W-own a file cannot opt in to a marker it also puts on a declaration`() {
+        val own =
+            "@file:OptIn(StoreWrite::class)\n\npackage x\n\n" +
+                "interface ZqStore {\n    @StoreWrite suspend fun put(x: Int): Int\n}\n"
+        assertTrue(fileViolations("itemwrite/ItemCommandService.kt", own) > 0, "a service unlocked its own marker")
+        assertEquals(1, ownMarkerViolations(own))
+        assertEquals(1, ownMarkerViolations("@OptIn(ClaimWrite::class)\nclass A {\n    @$portPackage.ClaimWrite fun f() {}\n}"))
+        assertEquals(0, ownMarkerViolations("@file:OptIn(StoreWrite::class)\npackage x"), "an opt-in alone")
+        assertEquals(0, ownMarkerViolations("interface A {\n    @StoreWrite fun f()\n}"), "a marker use alone")
+        assertEquals(0, ownMarkerViolations("@file:OptIn(ClaimWrite::class)\nclass A { @StoreWrite fun f() {} }"), "another marker")
+    }
+
+    @Test
+    fun `only a slice-top service of a new slice may opt in to StoreWrite and never to ClaimWrite`() {
+        val store = "@file:OptIn(StoreWrite::class)\npackage x"
+        listOf(
+            "zq/internal/app/ZqService.kt",
+            "zq/internal/wire/ZqOp.kt",
+            "zq/internal/sqlite/SqliteZq.kt",
+            "zq/ZqStore.kt",
+            "zq/nested/ZqService.kt",
+            "platform/aa/AService.kt",
+            "model/x/XService.kt",
+            "server/XService.kt"
+        ).forEach { assertEquals(1, optInViolations(it, store), "not flagged: $it") }
+        assertEquals(1, optInViolations("zq/ZqService.kt", "@file:OptIn(ClaimWrite::class)\npackage x"), "ClaimWrite")
+        assertEquals(0, optInViolations("zq/ZqService.kt", store), "control: a new service owns StoreWrite")
+    }
+
+    @Test
+    fun `S8 a confined port found from the tree is checked without a listing`() {
+        val zqImpl = "class X : ZqStore"
+        assertEquals(1, implementorProblems(listOf(zqStore, src("zq/internal/app/X.kt", zqImpl))).size, "derived port")
+        val itemStore = src("zq/ItemStore.kt", "interface ItemStore {\n    @StoreWrite suspend fun update(x: Int): Int\n}\n")
+        val platformImpl = src("platform/sqlite/Y.kt", "class Y : ItemStore")
+        assertEquals(1, implementorProblems(listOf(itemStore, platformImpl)).size, "platform implementor")
+        assertEquals(
+            emptyList(),
+            implementorProblems(listOf(zqStore, itemStore, src("zq/internal/sqlite/X.kt", "$zqImpl\nclass Y : ItemStore"))),
+            "control: the impl dir"
+        )
+    }
+
+    @Test
+    fun `S3 an unmarked override of a derived port method is flagged`() {
+        val impl = src("zq/internal/sqlite/X.kt", "class X : ZqStore {\n    override suspend fun put(x: Int): Int = x\n}")
+        val report = overrideReport(listOf(zqStore, impl))
+        assertEquals(1, report.examined)
+        assertEquals(1, report.problems.size, "derived port override: ${report.problems}")
+    }
+
+    @Test
+    fun `S2 the floor flags an unmarked listed method and ignores an unlisted marked port`() {
+        assertEquals(emptyList(), portProblems(portFixture() + zqStore), "an unlisted marked port")
+        val problems =
+            portProblems(portFixture { c, n -> if (c.port == "ItemStore" && n == "update") unmarked(n) else marked(c, n) })
+        assertEquals(1, problems.size, "unmarked ItemStore.update: $problems")
+    }
+
+    @Test
+    fun `a new slice added to the real sources passes every check with no edit to the guard`() {
+        val production = GuardSupport.productionSources()
+        val tree = production + zqSlice
+        assertEquals(emptyMap(), GuardSupport.countByFile(tree) { fileViolations(it.path, it.text) })
+        assertEquals(emptyList(), implementorProblems(tree))
+        assertEquals(emptyList(), portProblems(tree))
+        val report = overrideReport(tree)
+        assertEquals(emptyList(), report.problems)
+        assertEquals(overrideReport(production).examined + 1, report.examined, "control: the zq override is examined")
+        assertTrue(
+            confinedImplementors(tree).any { it.first == "zq/internal/sqlite/SqliteZqStore.kt" },
+            "control: the zq store is a confined implementor"
+        )
     }
 
     @Test
