@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * `application/service/ActorTrustPolicy.kt`, and `CurrentMcpServer` no longer defaults `appConfig`.
  *
  * Oracles: O-PLAN = plan v4-phase3-core.md 4.1 R1; O-SCOPE = the item's task-scope sections 1-3; O-AR58 = AR-58 edge 1
- * (no `application/service` file imports `application.api`); O-AR95 = AR-95 items 1-3; O-CONV = [LayeringTest] convention
+ * (no service file imports the layer above it, now `server`); O-AR95 = AR-95 items 1-3; O-CONV = [LayeringTest] convention
  * "an import and a FQN reference on a code line count; KDoc and comment lines do not".
  *
  * Every "none found" assertion is paired with an in-test positive control that runs the SAME matcher on a synthetic source
@@ -287,10 +287,10 @@ class IdentityPackageTest {
 
     // endregion
 
-    // region S7 application service stays below application api
+    // region S7 application service stays below the server host
 
     private val currentRoot = "io\\.github\\.jpicklyk\\.mcptask\\.current"
-    private val applicationApi = Regex("""(?<![A-Za-z0-9_])$currentRoot\.(?:application\.api|platform\.call|platform\.request)\b""")
+    private val applicationApi = Regex("""(?<![A-Za-z0-9_])$currentRoot\.(?:server|platform\.call|platform\.request)\b""")
 
     /**
      * The legacy `application/service` node (its folder is empty): the `platform/` folders that took its files, and the services
@@ -334,7 +334,7 @@ class IdentityPackageTest {
             .map { it.path }
 
     @Test
-    fun `S7 no application service file imports or references application api`() {
+    fun `S7 no application service file imports or references the server host`() {
         val sources = GuardSupport.productionSources()
         val services = sources.filter { isServiceNode(it.path) }
         serviceNodePaths.forEach { dir ->
@@ -343,13 +343,13 @@ class IdentityPackageTest {
         val offenders = serviceImportingApi(sources)
         assertTrue(
             offenders.isEmpty(),
-            "platform/eventrecording, platform/idempotency, platform.call and platform.request reaching application.api (AR-58 edge 1): $offenders"
+            "platform/eventrecording, platform/idempotency, platform.call and platform.request reaching server (AR-58 edge 1): $offenders"
         )
     }
 
     @Test
-    fun `S7 the application api matcher flags an import and a FQN use and ignores KDoc and prefix traps`() {
-        val api = "io.github.jpicklyk.mcptask.current.application.api"
+    fun `S7 the server host matcher flags an import and a FQN use and ignores KDoc and prefix traps`() {
+        val api = "io.github.jpicklyk.mcptask.current.server"
         val call = "io.github.jpicklyk.mcptask.current.platform.call"
         val request = "io.github.jpicklyk.mcptask.current.platform.request"
         val seeded =
@@ -458,25 +458,25 @@ class IdentityPackageTest {
 
     // endregion
 
-    // region S9 identity does not depend on interfaces
+    // region S9 identity does not depend on the server host
 
-    private val interfacesRef = Regex("""(?<![A-Za-z0-9_])$currentRoot\.interfaces\b""")
+    private val interfacesRef = Regex("""(?<![A-Za-z0-9_])$currentRoot\.server\b""")
 
     private fun identityReachingInterfaces(sources: List<GuardSupport.Source>): List<String> =
         sources.filter { isUnderIdentity(it.path) && it.hasCodeMatch(interfacesRef) }.map { it.path }
 
     @Test
-    fun `S9 no identity slice file imports or references interfaces`() {
+    fun `S9 no identity slice file imports or references the server host`() {
         val sources = GuardSupport.productionSources()
         val identity = sources.filter { isUnderIdentity(it.path) }
         assertTrue(identity.size >= 15, "vacuity: expected >= 15 identity files, found ${identity.size}")
         val offenders = identityReachingInterfaces(sources)
-        assertTrue(offenders.isEmpty(), "identity files reaching interfaces.*: $offenders")
+        assertTrue(offenders.isEmpty(), "identity files reaching server.*: $offenders")
     }
 
     @Test
-    fun `S9 the interfaces matcher flags import, wildcard and FQN use and ignores KDoc`() {
-        val iface = "io.github.jpicklyk.mcptask.current.interfaces"
+    fun `S9 the server host matcher flags import, wildcard and FQN use and ignores KDoc`() {
+        val iface = "io.github.jpicklyk.mcptask.current.server"
         val seeded =
             listOf(
                 synthetic("identity/A.kt", "import $iface.api.v1.auth.Principal"),

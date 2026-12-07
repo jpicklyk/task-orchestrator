@@ -327,21 +327,9 @@ class SliceGraphReportTest {
         val MAPPING: List<Pair<String, String>> =
             listOf(
                 "CurrentMain.kt" to "server",
-                "bootstrap/" to "server",
-                "application/BuildInfo.kt" to "server",
-                // model
                 "model/" to MODEL,
-                // application/api
-                "application/api/BatchRunner.kt" to "server",
-                "application/api/ToolExecutionContext.kt" to "server",
-                // application/port
-                "application/port/RepositoryProvider.kt" to "server",
-                // infrastructure
                 "platform/" to PLATFORM,
-                "infrastructure/sqlite/repository/DefaultRepositoryProvider.kt" to "server",
-                // interfaces
-                "interfaces/" to "server",
-                "interfaces/shared/tools/items/ItemsReadTool.kt" to "server",
+                "server/" to "server",
             )
     }
 }
