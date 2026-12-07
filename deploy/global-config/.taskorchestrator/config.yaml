@@ -2,13 +2,15 @@
 #
 # This is the shared MCP Task Orchestrator server's GLOBAL/fallback config
 # (mounted via AGENT_CONFIG_DIR, read once at server startup). It carries
-# ONLY the process/self-improvement schemas that every project sharing this
-# server should get for free: agent-observation, session-retrospective, and
-# improvement-proposal items, plus the generic container, project and
-# retrospective-trend schemas.
+# ONLY what every project sharing this server should get for free: the
+# process/self-improvement schemas (agent-observation, session-retrospective,
+# improvement-proposal), the generic container, project and retrospective-trend
+# schemas, and the seat-less traits that plugin mechanics read. A trait is inert
+# until a type or an item names it. A project override replaces a trait whole,
+# so it restates each note's `purpose`.
 #
-# Project-specific schemas (feature-implementation, feature-task, bug-fix,
-# traits, etc.) do NOT belong here — those are delivered per-root via the
+# Project-specific schemas and traits (feature-implementation, feature-task,
+# bug-fix, etc.) do NOT belong here: those are delivered per-root via the
 # config-sync hook from each project's own tracked .taskorchestrator/config.yaml
 # and layered over this floor per item rootId. See
 # claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md
@@ -78,7 +80,8 @@ work_item_schemas:
         guidance: "List each materialized action: improvement-proposal item UUID + one-line summary + scope (global | project:<rootId>). Also list each bug item filed or given evidence (short id, created|evidence) and each memory line returned for an agent-discipline slip. If a signal was intentionally not acted on, say why. 'No actions — <rationale>' is a valid body. This makes the retrospective-to-proposal edge queryable so future retrospectives can trace whether prior signals went anywhere."
 
   container:
-    lifecycle: manual
+    # permanent: a container never cascades to terminal over queued children and never auto-reopens.
+    lifecycle: permanent
     notes:
       - key: container-summary
         role: queue
@@ -95,3 +98,81 @@ work_item_schemas:
   retrospective-trend:
     lifecycle: auto
     notes: []
+
+# Mechanism traits: no seats, dispatch, resources or skills. No type above names one.
+traits:
+
+  session-tracked:
+    description: "Adds the orchestrator-filled closure record."
+    applies_when: "name it in a type's default_traits."
+    notes:
+      - key: session-tracking
+        role: work
+        required: true
+        seat: orchestrator
+        purpose: closure-record
+        maxLength: 2000
+        description: "Closure record of the work: outcome, verification and what the diff does not show."
+        guidance: "The orchestrator writes it when the work ends, in the form grammar.closure-record gives. It holds only what the diff, git log and CI do not: no file list, no test counts."
+
+  delegated:
+    description: "Makes the orchestrator-filled dispatch provenance note visible."
+    applies_when: "name it in a type's default_traits."
+    notes:
+      - key: delegation-metadata
+        role: work
+        required: false
+        seat: orchestrator
+        purpose: dispatch-provenance
+        description: "Who did a delegated dispatch and how it went."
+        guidance: "On a run, filled from the run's provenance after the seats finish; never retype a run-written line. On a hand dispatch, a short prose account per dispatch (seat, model, outcome) is the record. Absent is tolerated."
+
+  reviewed:
+    description: "Adds the review record: the findings register, the finding dispositions and the fix-cycle rulings."
+    applies_when: "name it in a type's default_traits."
+    notes:
+      - key: review-checklist
+        role: review
+        required: true
+        seat: reviewer
+        purpose: findings-register
+        maxLength: 4000
+        description: "The item's findings register."
+        guidance: "The item's findings register, in the form grammar.findings-register gives. Sibling review notes cite its finding ids and never restate a finding. How to review comes from the reviewer's skills."
+      - key: orchestrator-confirmation
+        role: review
+        required: false
+        seat: orchestrator
+        purpose: finding-dispositions
+        maxLength: 2500
+        description: "How each review finding on this item was settled."
+        guidance: "Written when the review returns, in the form grammar.finding-dispositions gives. Read the current body first and upsert it whole, never dropping a line."
+      - key: amendments
+        role: queue
+        required: false
+        seat: planner
+        purpose: fix-cycle-rulings
+        maxLength: 4000
+        description: "Rulings on the findings of a failed review."
+        guidance: "Written after a review Fail; the frozen planning notes are never edited. Rewrite it in full each cycle: for each finding, the ruling, the reason and the change asked for."
+
+  has-carry-ins:
+    description: "Adds the carry-in disposition notes: one line per carry-in-* note."
+    applies_when: "the orchestrator writes the first carry-in-* note on the item, or name it in a type's default_traits."
+    notes:
+      - key: carry-in-dispositions
+        role: queue
+        required: true
+        seat: planner
+        purpose: carry-in-dispositions
+        maxLength: 3000
+        description: "One line per carry-in-* note on this item: in scope (AC n) | deferred to <item-id> | rejected because <reason>."
+        guidance: "List every note on this item whose key starts with carry-in, using the exact key, one line each: `<key>: in scope (AC n) | deferred to <item-id> | rejected because <reason>`. End with the row count as N of N. A later carry-in goes in orchestrator-carry-in-dispositions. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
+      - key: orchestrator-carry-in-dispositions
+        role: queue
+        required: false
+        seat: orchestrator
+        purpose: carry-in-dispositions
+        maxLength: 3000
+        description: "One line per carry-in-* note added after the planner's record froze."
+        guidance: "The orchestrator writes one line per carry-in-* note added after the planner's record froze, in the same form `<key>: in scope (AC n) | deferred to <item-id> | rejected because <reason>`, ending N of N."

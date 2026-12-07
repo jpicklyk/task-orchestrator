@@ -44,6 +44,7 @@ work_item_schemas:
         guidance: "..."        # Optional - read with items_read select schema and fields ["guidance"]; advance and items_read context return guidanceKey (a reference)
         skill: "security-review" # Optional - example value; a skill to invoke when filling this note (shown as skillPointer)
         skill_mode: method-on-diff # Optional - with skill: the skill is a method the reviewer applies to the owned diff, not a skill to invoke
+        purpose: goal            # Optional - the note's job for the plugin's code (goal, closure-record, findings-register, ...): the plugin finds a note by its purpose, never by its key
         maxLength: 4000         # Optional - max body length (chars); enforced on every note write per note_limits.mode
 
 traits:
@@ -157,7 +158,8 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
   absent from) that listing is written with `docs_write` `upsert` (`expectedVersion` the listed
   version, or 0 when absent) and every other key is left untouched. A filename that doesn't match the
   key grammar above or a body over 16384 bytes is skipped client-side and named in the hook's output
-  line instead of being sent. Like the config sync itself, the rule sync is fail-open - a `rules/` dir
+  line instead of being sent, and so is a `grammar.*` file (`grammar text is not replaceable`): a
+  grammar rule states the format the plugin's parsers read. Like the config sync itself, the rule sync is fail-open - a `rules/` dir
   that's absent, or any error talking to the API, degrades to a no-op or a one-line note rather than
   blocking session start.
 - **Bundled rules.** On SessionStart only (not on FileChanged) the hook also syncs the plugin's
@@ -167,7 +169,9 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
   server copy matching no known hash is never touched. A same-named file in the workspace's
   `.taskorchestrator/rules/` wins the key over the bundled copy. A config whose every declared type
   is `lifecycle: none` gets no bundled rules (they are build-process rules for seats such a root never
-  has). Copies pushed into such a root earlier are archived on SessionStart once the server holds that
+  has). Grammar keys (`grammar.*`) are the exception to all of this: no workspace file owns one, a
+  server copy at an unknown hash is overwritten (or archived, in such a root), and an archived copy at
+  any hash is restored. Copies pushed into such a root earlier are archived on SessionStart once the server holds that
   config: each live bundled copy whose hash is one the manifest lists (current or older) gets
   `docs_write` `archive`, which drops it from knowledge search, keeps its body and history, still
   serves it as rule text, and is undone with `unarchive`. A copy at any other hash, or a key the
@@ -184,7 +188,8 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
   `.taskorchestrator/rules/` so the workspace copy owns the key; in a lifecycle-free root, archiving
   that copy by hand (`docs_write` `archive`) also silences it. `archived bundled build rules: <keys>`
   names the bundled copies archived in this run, and `unarchived: <keys>` the ones restored for a root
-  that regained a lifecycle type. `bundled rules skipped (unusable rules
+  that regained a lifecycle type. `replaced customised grammar copy: <keys>` names the server grammar
+  copies overwritten with the plugin's text. `bundled rules skipped (unusable rules
   listing)` means the server's rule listing could not be read. `root <id> not found on this server`
   means the root was never created there. `closure-note guidance still asks for file lists or test counts: run /manage-schemas edit to adopt the current standard.` is appended to the SessionStart line when a `session-tracking` or `implementation-notes` guidance in the config still asks for a file list, test results or pass/fail counts; the hook never edits the file.
 
@@ -368,14 +373,14 @@ work_item_schemas:
     notes:
       - { key: diagnosis, role: queue, required: true, seat: planner }
       - { key: implementation-notes, role: work, required: true, seat: implementer }
-      - { key: session-tracking, role: work, required: true, seat: orchestrator }
+      - { key: session-tracking, purpose: closure-record, role: work, required: true, seat: orchestrator }
 
 traits:
   needs-test-author:
     seats:                                    # trait-level
       - { name: test-author, phase: work, after: [extractor], reads_exclude: [implementation-notes], model: <model>, effort: <effort> }
     notes:
-      - { key: test-plan, role: queue, required: true, seat: planner }
+      - { key: test-plan, purpose: test-plan, role: queue, required: true, seat: planner }
       - { key: test-manifest, role: work, required: true, seat: test-author, independent_of: [implementer] }
 
   delegated:
@@ -399,7 +404,7 @@ traits:
 | `after` | no | list of strings | Seat names this seat's work logically follows - an ordering **hint**, not enforced by the server. A name outside the declaring scope, or naming a seat in a different phase, is served exactly as declared. |
 | `reads_exclude` | no | list of strings | Note keys this seat should **not** read - a hint powering test-author-style blindness. Parsed and served only; blindness is a process discipline, not a server-side check. Separate from a note entry's own `independent_of`. |
 | `skills` | no | list of strings | Skill names the seat should invoke (its method skills), served as written. The list is the seat's whole binding: absent or `[]` binds no skill, and the plugin keeps no defaults by seat name; setup templates and [example-schemas.md](example-schemas.md) write recommended lists. The plugin reads the list only when the server lists the `seatSkills` feature. Duplicates collapse. A non-list value, or a non-string or blank element, is a parser finding: an error on push (`STRICT`) and a warning only under `MIGRATION`, where such a value leaves the field absent and a bad element is dropped. Existence is not checked and nothing in the server enforces the list; the plugin's skill gate holds the seat's first file edit, shell write or phase note write until the listed skills its agent file does not preload are invoked |
-| `rules` | no | list of strings | Rule keys this seat is given, on a run dispatch and in the seat hint of a hand dispatch alike. The list is the seat's whole binding: absent or `[]` binds no project rule. The seat's protocol rule, plus the commit protocol (`protocol.commit`) for a seat that writes, is always given first, chosen by the plugin from the seat's `enters` and `writes`. A project may replace a protocol rule's text by serving its own copy under the same key; that copy then stops receiving plugin updates, and the manage-schemas audit reports it as project-authored. To add conduct for a seat, put a rule on the seat's `rules` list. Duplicates collapse; a key that does not match the rule key grammar, or a non-string element, is dropped, and is an error on push (`STRICT`) and a warning only under `MIGRATION`. Existence is not checked, and served only when declared. Never enforced by the server: a declared key the root does not serve is a degradation the run planner reports |
+| `rules` | no | list of strings | Rule keys this seat is given, on a run dispatch and in the seat hint of a hand dispatch alike. The list is the seat's whole binding: absent or `[]` binds no project rule. The seat's protocol rule, plus the commit protocol (`protocol.commit`) for a seat that writes, is always given first, chosen by the plugin from the seat's `enters` and `writes`. Next come the grammar rules (`grammar.<purpose>`) of the notes the seat owns whose `purpose` has a parsed format, given whatever the list says. A project may replace a protocol rule's text by serving its own copy under the same key; that copy then stops receiving plugin updates, and the manage-schemas audit reports it as project-authored. To add conduct for a seat, put a rule on the seat's `rules` list. Duplicates collapse; a key that does not match the rule key grammar, or a non-string element, is dropped, and is an error on push (`STRICT`) and a warning only under `MIGRATION`. Existence is not checked, and served only when declared. Never enforced by the server: a declared key the root does not serve is a degradation the run planner reports |
 | `agent` / `model` / `effort` | no | strings | The seat's own dispatch profile, read like a trait's phase dispatch profile and served on the seat when the server lists the `seatDispatch` feature. See "Seat dispatch" below |
 
 ### Seat dispatch
@@ -498,7 +503,7 @@ used for a real seat (F3).
 
 An `orchestrator:` block with `rules` (rule keys) and `skills` (skill names) at the config root and under a trait binds the orchestrator; it is not a seat and never makes a type seat-aware. A per-root document silent on a list inherits the server's; the server serves the binding and enforces nothing.
 
-The plugin resolves one line from three inputs: the protocol key `protocol.orchestrator` (the `orchestrator` row of its seat rule table, `hooks/lib/seat-rules.json`), the served binding and the root's served rule list. RULES is the protocol key, then the root `rules`, then each trait's `rules`; SKILLS is the root `skills`, then each trait's `skills`; duplicates collapse. Every list is a plain list and the root list is the orchestrator's whole binding: a root that declares no list binds no project rule or skill, and the plugin keeps no orchestrator defaults. Another role's protocol key is dropped, and a key the root does not serve is dropped, a declared one with a note. The protocol key is named only when the root serves it.
+The plugin resolves one line from three inputs: the protocol key `protocol.orchestrator` (the `orchestrator` row of its seat rule table, `hooks/lib/seat-rules.json`), the served binding and the root's served rule list. RULES is the protocol key, then (in a run plan only) the grammar keys of the orchestrator-owned notes of the planned items, by `purpose`, then the root `rules`, then each trait's `rules`; SKILLS is the root `skills`, then each trait's `skills`; duplicates collapse. Every list is a plain list and the root list is the orchestrator's whole binding: a root that declares no list binds no project rule or skill, and the plugin keeps no orchestrator defaults. Another role's protocol key is dropped, and a key the root does not serve is dropped, a declared one with a note. The protocol key is named only when the root serves it.
 
 `session-start` delivers the line in the Project Scope or Personal Scope section for an orchestration session with a project or personal root (not a knowledge session, not a suppressed one). It reads the root binding only, from the declared-types form of `items_read` `schema`; a server that does not list the `orchestratorBinding` feature, an unreachable server or a missing REST API leaves only the protocol key, and the line says the project binding was not read. A trait's binding is not read at session start, since no item is in view.
 

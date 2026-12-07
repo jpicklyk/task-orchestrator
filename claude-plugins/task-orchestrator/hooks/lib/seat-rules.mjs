@@ -9,6 +9,9 @@
 // fetches is its notes' rule skills and its own declared `rules` list (a plain array): a seat that declares no list
 // is bound to nothing, and the plugin keeps no defaults by seat name (decision 0024).
 //
+// `grammar` maps a note purpose to the grammar rule of its parsed format (decision 0021): the owner of a note with that
+// purpose is given the key whatever its declared lists say.
+//
 // The `roles` rows name the protocol of each role of the old path (seatRoleOf, a server without seatWrites) and the
 // `orchestrator` protocol key; the orchestrator is not a seat and its line is resolved by
 // hooks/lib/orchestrator-binding.mjs. `inserted` holds the binding of a stage the run inserts itself and no config
@@ -44,13 +47,14 @@ function cleanCapabilities(raw) {
 const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * The table {roles: {<role>: {protocol}}, capabilities, inserted: {<stage seat>: {rules}}}; {roles: {}, capabilities:
- * null, inserted: {}} on a read or parse failure. capabilities is null when absent or malformed (the planner then
- * takes the old path).
+ * The table {roles: {<role>: {protocol}}, capabilities, inserted: {<stage seat>: {rules}}, grammar: {<purpose>: key}};
+ * {roles: {}, capabilities: null, inserted: {}, grammar: {}} on a read or parse failure. capabilities is null when
+ * absent or malformed (the planner then takes the old path).
  */
 export function loadSeatRules() {
   const roles = {};
   const inserted = {};
+  const grammar = {};
   let capabilities = null;
   try {
     const raw = JSON.parse(readFileSync(new URL('./seat-rules.json', import.meta.url), 'utf8'));
@@ -62,11 +66,14 @@ export function loadSeatRules() {
     for (const [seat, row] of Object.entries(raw && isMap(raw.inserted) ? raw.inserted : {})) {
       if (isMap(row)) inserted[seat] = { rules: cleanKeys(row.rules) };
     }
+    for (const [purpose, key] of Object.entries(raw && isMap(raw.grammar) ? raw.grammar : {})) {
+      if (typeof key === 'string' && key.trim() !== '') grammar[purpose] = key;
+    }
     capabilities = cleanCapabilities(raw && raw.capabilities);
   } catch {
     // fail-open: an empty table
   }
-  return { roles, capabilities, inserted };
+  return { roles, capabilities, inserted, grammar };
 }
 
 /**
@@ -138,10 +145,26 @@ function seatRulesIsProtocol(k) {
 }
 
 /**
- * seatRulesFor(table, {role, seat, enters, writes, declared, noteRules, served, protocol}) -> {rules, degradations}
+ * grammarRulesFor(table, notes) -> string[]: the grammar rule keys of the notes whose `purpose` the table's `grammar`
+ * map names, in note order, distinct. The caller passes the notes one agent owns. [] without a map.
+ */
+export function grammarRulesFor(table, notes) {
+  const map = table && table.grammar ? table.grammar : {};
+  const keys = [];
+  for (const n of Array.isArray(notes) ? notes : []) {
+    const purpose = n && typeof n.purpose === 'string' ? n.purpose : null;
+    if (purpose === null || !Object.prototype.hasOwnProperty.call(map, purpose)) continue;
+    if (!keys.includes(map[purpose])) keys.push(map[purpose]);
+  }
+  return keys;
+}
+
+/**
+ * seatRulesFor(table, {role, seat, enters, writes, declared, noteRules, grammar, served, protocol}) -> {rules, degradations}
  * With writes true and capabilities.commit set, the commit protocol rule comes first (a writing seat that also
  * declares it lists it once; a non-writing seat that declares it gets the another-role drop below; an unserved
- * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then the note-derived rules, then the seat's
+ * one is dropped and reported as `seat rule <k> not served (<seat>)`). Then grammar (grammarRulesFor over the seat's
+ * notes; an unserved one is reported the same way), then the note-derived rules, then the seat's
  * declared list (a plain array; anything else, absent included, binds nothing), deduped with order kept. A protocol
  * key other than the seat's own is dropped and reported as `seat rule <k> dropped: protocol rule of another role
  * (<seat>)`. served (a Set) filters: an unserved declared key is reported as `seat rule <k> not served (<seat>)`, an
@@ -156,6 +179,7 @@ export function seatRulesFor(table, opts) {
   const commitKey = o.writes === true && table && table.capabilities ? table.capabilities.commit : null;
   const wanted = [];
   if (commitKey) wanted.push({ k: commitKey, from: 'declared' });
+  for (const k of Array.isArray(o.grammar) ? o.grammar : []) wanted.push({ k, from: 'grammar' });
   for (const k of Array.isArray(o.noteRules) ? o.noteRules : []) wanted.push({ k, from: 'note' });
   for (const k of Array.isArray(o.declared) ? o.declared : []) wanted.push({ k, from: 'declared' });
   const rules = [];
@@ -170,7 +194,7 @@ export function seatRulesFor(table, opts) {
       continue;
     }
     if (served && !served.has(k)) {
-      if (w.from === 'declared') degradations.push(`seat rule ${k} not served (${seat})`);
+      if (w.from !== 'note') degradations.push(`seat rule ${k} not served (${seat})`);
       continue;
     }
     rules.push(k);

@@ -38,6 +38,7 @@ import { runBugReport, readGate, fingerprintOf } from './lib/bug-report.mjs';
 import { buildSnapshot, snapshotArgErrors } from './lib/snapshot-builder.mjs';
 import { resolveOrchestratorEntryKey } from '../hooks/lib/mcp-registrations.mjs';
 import { readSection, scalar } from '../hooks/yaml-lite.mjs';
+import { resolveNotePurposes, purposeKey } from '../hooks/lib/note-purpose.mjs';
 import { projectClasses } from './lib/dispatch-overlay.mjs';
 import { retroMetrics, parseBaselines, CONTRACT as RETRO_METRICS_CONTRACT } from './lib/retro-metrics.mjs';
 
@@ -534,8 +535,10 @@ function retroWallMs(sessionDir, label) {
   return lo !== Infinity && hi > lo ? hi - lo : null;
 }
 
-// gatherRetroItems(a, gaps) -> [{id, type, delegationMetadata, sessionTracking}]: --item ids plus every seat and frontier
-// member of each --run, read over REST (shared by retro-metrics and bug-report --root).
+// gatherRetroItems(a, gaps) -> [{id, type, rootId, delegationMetadata, sessionTracking, notePurposes, purposeFallbacks,
+// schemaNotes}]: --item ids plus every seat and frontier member of each --run, read over REST (shared by retro-metrics and
+// bug-report --root). delegationMetadata and sessionTracking hold the member's dispatch-provenance and closure-record
+// notes, found by purpose in its schema (the legacy keys when none is marked or the schema is unread).
 async function gatherRetroItems(a, gaps) {
   // Members: --item ids plus every seat and frontier member of each --run.
   const ids = [...a.items];
@@ -555,10 +558,15 @@ async function gatherRetroItems(a, gaps) {
         const data = await readRetro('notes_read', { select: 'get', itemId: id, key }, gaps, 'notes', ['not_found']);
         return data && typeof data.body === 'string' ? data.body : null;
       };
-      const [delegationMetadata, sessionTracking, item] = await Promise.all([
-        note('delegation-metadata'),
-        note('session-tracking'),
-        readRetro('items_read', { select: 'get', itemId: id }, gaps, 'items', ['not_found'])
+      const [item, schema] = await Promise.all([
+        readRetro('items_read', { select: 'get', itemId: id }, gaps, 'items', ['not_found']),
+        readRetro('items_read', { select: 'schema', itemId: id }, gaps, 'schema', ['not_found'])
+      ]);
+      const schemaNotes = schema && Array.isArray(schema.notes) ? schema.notes : [];
+      const resolved = resolveNotePurposes(schemaNotes);
+      const [delegationMetadata, sessionTracking] = await Promise.all([
+        note(purposeKey(resolved.keys, 'dispatch-provenance')),
+        note(purposeKey(resolved.keys, 'closure-record'))
       ]);
       // items_read get answers the item itself in data (type and rootId at the top level).
       return {
@@ -566,7 +574,10 @@ async function gatherRetroItems(a, gaps) {
         type: item && typeof item.type === 'string' ? item.type : null,
         rootId: item && typeof item.rootId === 'string' ? item.rootId : null,
         delegationMetadata,
-        sessionTracking
+        sessionTracking,
+        notePurposes: resolved.keys,
+        purposeFallbacks: resolved.fallbacks,
+        schemaNotes
       };
     })
   );
@@ -632,13 +643,11 @@ async function runRetroMetrics(args) {
       if (role.error || key.error) noteVolume = { measured: false, reason: role.error || key.error };
       else {
         const maxLengthsByType = {};
-        const types = new Map();
-        for (const it of items) if (it.type && !types.has(it.type)) types.set(it.type, it.id);
-        for (const [type, id] of types) {
-          const schema = await readRetro('items_read', { select: 'schema', itemId: id }, gaps, 'schema');
+        for (const it of items) {
+          if (!it.type || Object.hasOwn(maxLengthsByType, it.type)) continue;
           const caps = {};
-          for (const n of (schema && schema.notes) || []) if (n && typeof n.key === 'string' && Number.isFinite(n.maxLength) && !(n.key in caps)) caps[n.key] = n.maxLength;
-          maxLengthsByType[type] = caps;
+          for (const n of it.schemaNotes) if (n && typeof n.key === 'string' && Number.isFinite(n.maxLength) && !(n.key in caps)) caps[n.key] = n.maxLength;
+          maxLengthsByType[it.type] = caps;
         }
         noteVolume = { window: { since }, byRole: role.rows, byNoteKey: key.rows, maxLengthsByType };
       }
@@ -693,7 +702,7 @@ function parseBugReportArgs(args) {
   return out;
 }
 
-// The --root input: the defects of the members' session-tracking notes, gathered and parsed exactly as
+// The --root input: the defects of the members' closure-record notes, gathered and parsed exactly as
 // retro-metrics does (gatherRetroItems, then retroMetrics().defects), restricted to members of the --root project.
 // Returns null when no API URL resolves (a gap says so). Whether a defect is a product defect is the agent's call,
 // passed as --product, so a gathered defect carries scope 'unclassified' until runBugReportCmd marks the named ones.

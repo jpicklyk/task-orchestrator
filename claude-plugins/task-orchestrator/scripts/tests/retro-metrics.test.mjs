@@ -931,3 +931,86 @@ test('O8: --session-dir with --run gives self for label retrospective:<first 8 o
     await stopFake(fake)
   }
 })
+
+// -- Note purposes (item 1afb07ed, T5-T9) ------------------------------------------------------------
+// Oracle: task-scope D2-D4. Notes are found by the schema's `purpose`; without one, under today's key, reported once
+// per item type.
+
+const LEGACY_KEYS = {
+  'closure-record': 'session-tracking',
+  'dispatch-provenance': 'delegation-metadata',
+  'findings-register': 'review-checklist',
+  'finding-dispositions': 'orchestrator-confirmation',
+  'fix-cycle-rulings': 'amendments',
+  'test-plan': 'test-plan',
+  'carry-in-dispositions': 'carry-in-dispositions',
+  'run-pointer': 'run-pointers',
+}
+const schemaOf = (notes) => (body) => (body.select === 'schema' ? ok({ type: 'feature-task', notes }) : null)
+
+async function purposeRun(over, ids = [ID_A], extra = []) {
+  const fake = await startFake(baseHandler(over))
+  try {
+    const args = [...ids.flatMap((id) => ['--item', id]), ...extra]
+    const r = await runCli(args, { env: { TASK_ORCHESTRATOR_API_URL: fake.url } })
+    assert.equal(r.status, 0, r.stderr)
+    return { doc: json(r), calls: fake.calls }
+  } finally {
+    await stopFake(fake)
+  }
+}
+
+test('T5: defects and provenance are read from the notes the schema marks closure-record and dispatch-provenance', async () => {
+  const bodies = { 'closure-log': 'defect: items_read, get, not_found, gone', 'provenance-log': structured({ run: 'r-1' }) }
+  const { doc, calls } = await purposeRun({
+    items_read: schemaOf([
+      { key: 'closure-log', role: 'work', purpose: 'closure-record' },
+      { key: 'provenance-log', role: 'work', purpose: 'dispatch-provenance' },
+    ]),
+    notes_read: (body) => (bodies[body.key] ? ok({ id: 'n1', key: body.key, body: bodies[body.key] }) : err(404, 'not_found')),
+  })
+  assert.deepEqual(doc.defects.map((d) => [d.tool, d.message]), [['items_read', 'gone']])
+  assert.equal(doc.delegations[0].form, 'structured')
+  assert.deepEqual(calls.filter((c) => c.tool === 'notes_read').map((c) => c.body.key).sort(), ['closure-log', 'provenance-log'])
+})
+
+test('T6: a type read under legacy keys is reported once; a fully marked schema reports nothing', async () => {
+  const unmarked = [{ key: 'session-tracking' }, { key: 'delegation-metadata' }, { key: 'review-checklist' }]
+  const legacy = await purposeRun({ items_read: schemaOf(unmarked) }, [ID_A, ID_B])
+  assert.deepEqual(legacy.doc.purposeFallbacks, ['note purpose fallback: feature-task'])
+  const marked = [
+    { key: 'closure-log', purpose: 'closure-record' },
+    { key: 'provenance-log', purpose: 'dispatch-provenance' },
+    { key: 'findings', purpose: 'findings-register' },
+  ]
+  const full = await purposeRun({ items_read: schemaOf(marked) }, [ID_A, ID_B])
+  assert.deepEqual(full.doc.purposeFallbacks, [])
+})
+
+test('T7: reviewChecklistAvgBytes is the average write of the note marked findings-register', async () => {
+  const row = (noteKey, avgBytes) => ({ key: { noteKey }, writes: 2, notes: 2, rewrites: 0, bytes: avgBytes * 2, maxBytes: avgBytes, avgBytes })
+  const { doc } = await purposeRun(
+    {
+      items_read: schemaOf([{ key: 'findings', role: 'review', purpose: 'findings-register' }]),
+      report: (body) => (body.groupBy === 'noteKey' ? ok({ items: [row('findings', 4000), row('review-checklist', 6500)], page: { total: 2, truncated: false } }) : null),
+    },
+    [ID_A],
+    ['--root', ROOT, '--since', SINCE_RECENT()],
+  )
+  assert.equal(doc.noteVolume.reviewChecklistAvgBytes, 4000)
+})
+
+test('T8: notePurposes names the key of every purpose per item: the marked one, else the legacy key', async () => {
+  const { doc } = await purposeRun({ items_read: schemaOf([{ key: 'closure-log', purpose: 'closure-record' }]) })
+  assert.deepEqual(doc.notePurposes, [{ item: ID_A, keys: { ...LEGACY_KEYS, 'closure-record': 'closure-log' } }])
+})
+
+test('T9: several findings-register keys pool bytes over writes; with no item the legacy row is read', () => {
+  const row = (noteKey, bytes, writes) => ({ key: { noteKey }, bytes, writes, maxBytes: bytes, avgBytes: Math.round(bytes / writes) })
+  const noteVolume = { window: {}, byRole: [], byNoteKey: [row('findings', 8000, 2), row('review-checklist', 13000, 2)] }
+  const items = [item(ID_A, { notePurposes: { 'findings-register': 'findings' } }), item(ID_B)]
+  assert.equal(retroMetrics({ items, noteVolume }).noteVolume.reviewChecklistAvgBytes, 5250)
+  assert.equal(retroMetrics({ noteVolume }).noteVolume.reviewChecklistAvgBytes, 6500)
+  const absent = [item(ID_A, { notePurposes: { 'findings-register': 'none-written' } })]
+  assert.equal(retroMetrics({ items: absent, noteVolume }).noteVolume.reviewChecklistAvgBytes, null)
+})

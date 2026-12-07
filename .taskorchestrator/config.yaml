@@ -64,6 +64,7 @@ work_item_schemas:
         role: work
         required: false
         seat: orchestrator
+        purpose: run-pointer
         maxLength: 2000
         description: "Run-wave pointer lines for this feature, one per run."
         guidance: "One run-wave pointer line per run, written by the front door under the run token; never hand-edited."
@@ -134,23 +135,8 @@ work_item_schemas:
 
   quick-fix:
     lifecycle: auto
-    notes:
-      - key: session-tracking
-        role: work
-        required: true
-        description: "Brief delta record of the fix - why that way, commit, verified line, deviations."
-        guidance: "Feeds /session-retrospective. One short paragraph: what the fix was and why that way, then `Commits: <sha>` and `Verified: <command> green at <sha> | not run (<why>)`, then `Deviations: ... | none`. No file list (the commit names its files) and no test counts (CI holds them). Under 80 words."
-
-  container:
-    # permanent: a container is a filing cabinet, never a work item — cascades must not
-    # terminalize it over queued children, and it never auto-reopens (proposal 7b03dad6).
-    lifecycle: permanent
-    notes:
-      - key: container-summary
-        role: queue
-        required: false
-        description: "Optional high-level description of what this container organizes."
-        guidance: "Brief description of the container's purpose and scope. Not required — containers exist to group work items, not to carry implementation detail."
+    default_traits: [session-tracked]
+    notes: []
 
   default:
     lifecycle: auto
@@ -205,7 +191,7 @@ traits:
         description: "Security review of auth, data handling, and access control."
         skill: "security-review"
         skill_mode: method-on-diff
-        guidance: "Record here only what the security lens adds: the threat the change addresses in one sentence, residual paths outside the plan's scope (one line each, severity and confidence), and for any validation predicate in the diff the adversarial inputs probed and their results (a table of inputs is fine; prose repeating the table is not). Every finding goes into `review-checklist` as B# or O#; here cite the id, never the finding. Closed paths are proved once, in the findings register's AC lines (review-checklist, or the first review-role note the reviewer filled on a schema without one); cite them here as `Closed paths: <register> AC n, AC m` and add only what the security lens sees beyond them. Verdict: no blocking finding | blocking (ids). Target 800-1500 characters; the 4000 maxLength is a backstop."
+        guidance: "Record here only what the security lens adds: the threat the change addresses in one sentence, residual paths outside the plan's scope (one line each, severity and confidence), and for any validation predicate in the diff the adversarial inputs probed and their results (a table of inputs is fine; prose repeating the table is not). Every finding goes into `review-checklist`; here cite the id, never the finding. Closed paths are proved once, in the findings register's AC lines (review-checklist, or the first review-role note the reviewer filled on a schema without one); cite them here as `Closed paths: <register> AC n, AC m` and add only what the security lens sees beyond them. Verdict: no blocking finding | blocking (ids). Target 800-1500 characters; the 4000 maxLength is a backstop."
         maxLength: 4000
 
   needs-perf-review:
@@ -228,8 +214,9 @@ traits:
         role: work
         seat: orchestrator
         required: false
+        purpose: dispatch-provenance
         description: "Model, isolation, rationale, and outcome for a delegated dispatch (orchestrator-filled)."
-        guidance: "Filled by the orchestrator AFTER the run (the seats do not know their model). Line 1 is the run's structured provenance line, copied verbatim, never retyped. Line 2, when any seat ran outside the run (a fix seat, a docs seat, a resumed or reseated reviewer), is its `extra-seats=` row list, with tokens and meters from the seat transcripts, never the Agent result. Then one `review-fail=` line per failed review cycle, written by the run (its class, reason, who ruled and the fix seats). Prose (rationale, outcome) may follow after those lines and must not restate a model the lines already record. Optional; absent is tolerated, but a prose-only note is a defect the retrospective flags."
+        guidance: "Filled by the orchestrator AFTER the run (the seats do not know their model). Line 1 is the run's structured provenance line, copied verbatim, never retyped. Line 2, when any seat ran outside the run (a fix seat, a docs seat, a resumed or reseated reviewer), is its `extra-seats=` row list, with tokens and meters from the seat transcripts, never the Agent result. Then one `review-fail=` line per failed review cycle, written by the run (its class, reason, who ruled and the fix seats). Prose (rationale, outcome) may follow after those lines and must not restate a model the lines already record. Optional; absent is tolerated; on a run, a prose-only note is a defect the retrospective flags; on a hand dispatch, prose is the record."
 
   # Model-selection traits: seat-only dispatch overrides. A seat-only override that selects a model
   # wins over another trait's dispatch whatever the trait order (current/docs/config-reference.md,
@@ -262,21 +249,24 @@ traits:
         role: review
         required: true
         seat: reviewer
-        description: "Review record - findings register, AC proof, build state and the two axis verdicts."
+        purpose: findings-register
+        description: "Review record - findings register, AC proof, build state and the verdict."
         skill: "review-quality"
         maxLength: 4000
-        guidance: "The record of the review; how to review comes from the skills bound to the reviewer. This note is the item's findings register: number every finding once here (B1.. blocking, O1.. observation), one line each: axis (spec|standards), location, expected and source, found, confidence. Sibling review notes cite these ids and never restate a finding. Then one `AC n: met (<one citation>)` line per acceptance criterion; on a feature, the AC lines cover its goal (`Goal: met (<citation>)`, against feature-summary) and every child's acceptance criteria with the test that shows each (`<child-short> AC n: met (<test>)`). Then one `Build state: <command> green|red at <sha>` line, and the verdicts `Spec: <verdict>` and `Standards: <verdict>`. A child with its own review keeps its findings on the child; the feature review lists feature-level findings and the findings on children that had no review of their own, and never re-lists a reviewed child's. Target 1500-2500 characters whatever the item size; the 4000 maxLength is a backstop. A review that needs more is a sign the plan should have been split, not that the note should grow. Nothing else is recorded: walkthroughs that re-derive the code are never written, the reviewer reads the code and writes only what it found."
+        guidance: "The record of the review; how to review comes from the skills bound to the reviewer. This note is the item's findings register, in the form grammar.findings-register gives (one Verdict line, last). Each finding carries: axis (spec|standards), location, expected and source, found, confidence. Sibling review notes cite these ids and never restate a finding. Then one `AC n: met (<one citation>)` line per acceptance criterion; on a feature, the AC lines cover its goal (`Goal: met (<citation>)`, against feature-summary) and every child's acceptance criteria with the test that shows each (`<child-short> AC n: met (<test>)`). Then one `Build state: <command> green|red at <sha>` line. A child with its own review keeps its findings on the child; the feature review lists feature-level findings and the findings on children that had no review of their own, and never re-lists a reviewed child's. Target 1500-2500 characters whatever the item size; the 4000 maxLength is a backstop. A review that needs more is a sign the plan should have been split, not that the note should grow. Nothing else is recorded: walkthroughs that re-derive the code are never written, the reviewer reads the code and writes only what it found."
       - key: orchestrator-confirmation
         role: review
         required: false
         seat: orchestrator
+        purpose: finding-dispositions
         maxLength: 2500
-        description: "Disposition register: one line per review finding on THIS item, ending N of N disposed."
-        guidance: "Written by the orchestrator when the item's review returns. Above the finding lines, one record line per arbitration of a red author-authored test: `A<n>: case <1|2|3> - <the citation, for case 2> - <resolving sha>` (rule `arbitration`). These lines record red-test rulings only; the fix-cycle ruling itself is in `amendments` when one exists. Read the current body first and upsert it whole; never drop an earlier line, mark a reversed one `REVERSED by A<m>` in place. The `N of N disposed` count covers finding lines only, never `A<n>` lines. One line per finding id from this item's findings register: its review-checklist, or, when the schema declares none, the first review-role note the reviewer filled (for example docs-accuracy-review or test-independence-audit): `<id>: fixed <sha|PR> | follow-up <item-id> | accepted: <reason>`; a blocking finding can only be fixed; a follow-up item exists before its line is written. End with `N of N disposed`. Dispose a reviewed child's findings on the child when the child closes; the parent's note covers its feature review, including findings on children that had no review of their own. Re-check results from the same reviewer belong in the reviewer's note, not here. Target 300-1200 characters."
+        description: "Disposition register: how each review finding on THIS item was settled."
+        guidance: "Written by the orchestrator when the item's review returns, in the form grammar.finding-dispositions gives. Above the finding lines, one record line per arbitration of a red author-authored test: `A<n>: case <1|2|3> - <the citation, for case 2> - <resolving sha>` (rule `arbitration`). These lines record red-test rulings only; the fix-cycle ruling itself is in `amendments` when one exists. Read the current body first and upsert it whole; never drop an earlier line, mark a reversed one `REVERSED by A<m>` in place. One line per finding id from this item's findings register: its review-checklist, or, when the schema declares none, the first review-role note the reviewer filled (for example docs-accuracy-review or test-independence-audit). Dispose a reviewed child's findings on the child when the child closes; the parent's note covers its feature review, including findings on children that had no review of their own. Re-check results from the same reviewer belong in the reviewer's note, not here. Target 300-1200 characters."
       - key: amendments
         role: queue
         required: false
         seat: planner
+        purpose: fix-cycle-rulings
         maxLength: 4000
         description: "Fix-cycle rulings A1.., rewritten in full each cycle: decision, files, test edits; no line-level trace."
         guidance: "Written after a review Fail; the frozen planning notes (acceptance-criteria, task-scope, diagnosis or specification) are never edited. Rewrite this note in full each cycle so it describes the current ruling set: for each finding, one block of at most eight lines - the ruling (confirmed | refined | rejected, with the one-sentence reason), the implementer's change in behavioural terms (what, in which file; no line-by-line patch trace, the reviewer re-traces the code anyway), and the test-author's edits by file. Superseded rulings collapse to one line `A<n>: <what changed>, <sha>`. Target 1000-2500 characters; the 4000 maxLength is a backstop."
@@ -316,10 +306,11 @@ traits:
         role: queue
         seat: planner
         required: true
+        purpose: test-plan
         description: "Numbered test scenarios with frozen oracles, derived from acceptance criteria before implementation begins."
         skill: "test-author"
         maxLength: 3500
-        guidance: "Write numbered scenarios (S1, S2, ...) derived from the acceptance criteria, partitioned into happy path / failure / edge cases. For each scenario give: input, expected result, **oracle source** - the spec clause, stated algorithm, or external reference the expected result comes from - and a surface label: `EXISTING-SURFACE` (every declaration it touches predates the change) or `NEW-SURFACE` (it binds to a declaration the change introduces). Also include: an adversarial probe list (boundary/bypass inputs worth testing), the public signature the tests will compile against, a `declarationModules:` line listing each repo-relative module any scenario touches, and a separation declaration confirming this note is filled before implementation work begins. Target ~2000-2800 characters; the 3500 maxLength is a backstop, not a goal."
+        guidance: "Write scenarios in the form grammar.test-plan gives, derived from the acceptance criteria, partitioned into happy path / failure / edge cases. For each scenario give: input, expected result, **oracle source** - the spec clause, stated algorithm, or external reference the expected result comes from - and a surface label: `EXISTING-SURFACE` (every declaration it touches predates the change) or `NEW-SURFACE` (it binds to a declaration the change introduces). Also include: an adversarial probe list (boundary/bypass inputs worth testing), the public signature the tests will compile against, a `declarationModules:` line listing each repo-relative module any scenario touches, and a separation declaration confirming this note is filled before implementation work begins. Target ~2000-2800 characters; the 3500 maxLength is a backstop, not a goal."
       - key: test-manifest
         role: work
         seat: test-author
@@ -327,7 +318,7 @@ traits:
         required: true
         description: "Test-author record — files, commit SHA range, scenario coverage mapping, and forbidden-pattern declaration."
         maxLength: 3000
-        guidance: "Filled by the test author after writing the tests: actor id, test file paths, and commit SHA range; an S-id -> test mapping (covered, or not-covered:reason for each scenario); the adversarial probes actually executed and their results; `platform-bound probes: <none | list>` (each with the CI image it must be proven on); a forbidden-pattern declaration listing every assumeTrue/@Disabled/escape used, each with justification (an empty declaration is a checked claim); the domain invariant each fixture satisfies by construction; for each negative or absence assertion, the fixture condition that would make it fail without the change; an arbitration record for any red-test disputes; and any implementer modification to test files with rationale. A field left out reads as not done; mark one that does not apply as not applicable, with the reason. This is the audit trail review checks against the test-plan. Target ~1500-2200 characters; the 3000 maxLength is a backstop, not a goal. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA)."
+        guidance: "Filled by the test author after writing the tests: actor id, test file paths, and commit SHA range; an S-id -> test mapping for each scenario (covered, or `S<n> -> not covered: <reason>`); the adversarial probes actually executed and their results; `platform-bound probes: <none | list>` (each with the CI image it must be proven on); a forbidden-pattern declaration listing every assumeTrue/@Disabled/escape used, each with justification (an empty declaration is a checked claim); the domain invariant each fixture satisfies by construction; for each negative or absence assertion, the fixture condition that would make it fail without the change; an arbitration record for any red-test disputes; and any implementer modification to test files with rationale. A field left out reads as not done; mark one that does not apply as not applicable, with the reason. This is the audit trail review checks against the test-plan. Target ~1500-2200 characters; the 3000 maxLength is a backstop, not a goal. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA)."
       - key: test-independence-audit
         role: review
         seat: reviewer
@@ -339,28 +330,16 @@ traits:
 
   session-tracked:
     description: "Adds the orchestrator-filled session-tracking closure note."
-    applies_when: "every item of a type that lists it in default_traits (feature-implementation, feature-task, bug-fix, plugin-change, default)."
+    applies_when: "every item of a type that lists it in default_traits (feature-implementation, feature-task, bug-fix, plugin-change, quick-fix, default)."
     notes:
       - key: session-tracking
         role: work
         required: true
         seat: orchestrator
+        purpose: closure-record
         description: "Session context — what was done, how it went, and anything the retrospective should know."
-        guidance: "Closure record for the retrospective: only what the diff, git log and CI do not already hold. Lines, in this order: `Outcome: success | partial | failure` (on an item with a review phase write `Outcome: implemented, review pending` and end the body with `Review: pending - verdict in <review-note key>`; `success` is reserved for items with no review phase); `Commits: <sha or range>` (one line; never a file list, the commits name their files); `Verified: <command> green at <sha> | not run (<why>)` (one line; never test counts, CI holds them); `Deviations: <what differed from the plan and why> | none`; `Friction: <type: description>, ... | none` (tool errors, round-trips, workarounds, API confusion; a server or plugin defect as `defect: <tool>, <op>, <code>, <message>`); `Observations: <process signal worth a trend>` (omit when none); `Follow-ups: see orchestrator-confirmation` (never per-finding dispositions here). Lines the run tooling adds (`run-wave:` pointer fallback, `**Live-owed**:`) stay as they are. A clean item is five short lines. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal."
+        guidance: "Closure record for the retrospective, in the form grammar.closure-record gives: only what the diff, git log and CI do not already hold. Commits is never a file list (the commits name their files) and Verified holds no test counts (CI holds them). Friction names tool errors, round-trips, workarounds and API confusion. Follow-ups points at orchestrator-confirmation, never per-finding dispositions here. Lines the run tooling adds (`run-wave:` pointer fallback, `**Live-owed**:`) stay as they are. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal."
         maxLength: 2000
-
-  # Proposal a3f733b6: the orchestrator adds this trait when it writes the first carry-in-* note on an item.
-  has-carry-ins:
-    description: "Adds the carry-in-dispositions planning note: one line per carry-in-* note."
-    applies_when: "the orchestrator writes the first carry-in-* note on the item. On a feature-task, apply together with planned, whose planner seat owns this trait's note."
-    notes:
-      - key: carry-in-dispositions
-        role: queue
-        seat: planner
-        required: true
-        maxLength: 3000
-        description: "One line per carry-in-* note on this item: in scope (AC n) | deferred to <item-id> | rejected because <reason>."
-        guidance: "List every note on this item whose key starts with carry-in, using the exact key, one line each: `<key>: in scope (AC n) | deferred to <item-id> | rejected because <reason>`. End with the row count as N of N. A carry-in added after you froze your planning note is added to this note by the orchestrator before dispatch. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
 
   # Proposal 091bbb95: apply to docs, CHANGELOG and hook-text-only feature-tasks at materialization.
   needs-docs-accuracy-review:
@@ -374,7 +353,7 @@ traits:
         maxLength: 4000
         description: "Docs-accuracy gate: every behavioural claim in the changed docs verified against source before the item can leave review."
         skill: "review-quality"
-        guidance: "Verdict Pass or Fail, with numbered blocking findings (B1...) and non-blocking (N1...). List verified claims as `file:line -> source file:line` pairs, one per line, with no prose between them; findings B#/N# go into `review-checklist` when the item has one and are cited here by id."
+        guidance: "Verdict Pass or Fail, with numbered findings, each blocking or non-blocking. List verified claims as `file:line -> source file:line` pairs, one per line, with no prose between them; findings go into `review-checklist` when the item has one and are cited here by id."
       - key: docs-claim-source-map
         role: work
         seat: implementer

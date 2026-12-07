@@ -18,6 +18,7 @@ import { sessionMarkerPath, readMarker, writeMarker } from './lib/markers.mjs';
 import { callOp, apiBaseUrl } from './lib/api-client.mjs';
 import { parseEnvelopeText } from './lib/envelope.mjs';
 import { sessionTrackingClean } from './lib/parsed-formats.mjs';
+import { resolveNotePurposes, purposeKey } from './lib/note-purpose.mjs';
 import { forClass } from '../scripts/lib/dispatch-policy.mjs';
 import { projectForClass } from '../scripts/lib/dispatch-overlay.mjs';
 
@@ -281,7 +282,7 @@ const WAVE_START_MS = 2000;
 const MAX_GROUPS = 5;
 const SCOPE_LIST_LIMIT = 200;
 const TRIAGE_ITEM_CAP = 20;
-// Items that are not implementation work: they never count toward the size or the session-tracking triage.
+// Items that are not implementation work: they never count toward the size or the closure-record triage.
 const NON_IMPL_TYPES = new Set(['retrospective-trend', 'container', 'improvement-proposal', 'agent-observation']);
 
 const instantMs = (v) => (typeof v === 'string' ? Date.parse(v) : NaN);
@@ -567,7 +568,11 @@ export async function evaluateScopes({ rootId, config, state, now = Date.now(), 
       if (items.length > TRIAGE_ITEM_CAP) return false;
       const clean = await Promise.all(
         items.map(async (it) => {
-          const res = await call('notes_read', { select: 'get', itemId: it.id, key: 'session-tracking' });
+          // The closure record is found per item (a trait may declare it). A failed schema read keeps the legacy
+          // key: a wrong key answers not_found, a signal, so an error never skips a retrospective.
+          const schema = await call('items_read', { select: 'schema', itemId: it.id });
+          const purposes = schema.ok === true && isPlain(schema.data) ? resolveNotePurposes(schema.data.notes).keys : undefined;
+          const res = await call('notes_read', { select: 'get', itemId: it.id, key: purposeKey(purposes, 'closure-record') });
           if (res.ok !== true) {
             if (res.error && res.error.code === 'not_found') return false; // a missing note is a signal
             throw new Skip('notes_read');
@@ -851,7 +856,7 @@ export function buildDispatch(runIds, ancestorId, fixCycle, opts = {}) {
     `covering the union of their runs, with the description of the first run of the union and the session folder. When it returns, ${memoryNote}Dispatch exactly ONE background retrospective via the Agent tool: ` +
     `subagent_type "general-purpose", description "retrospective:${run8}", model "${model}", effort "${effort}", run_in_background true, prompt: invoke ` +
     `${invoke}, project ancestorId ${ancestor}, work ONLY from durable MCP ` +
-    `state (session-tracking + delegation-metadata notes, schema config, agent-observation items — no ` +
+    `state (closure-record + dispatch-provenance notes, schema config, agent-observation items — no ` +
     `conversation context), write the retrospective into the process-global 'Session Retrospectives' ` +
     `container, return only the retrospective item UUID, a 2-3 line ` +
     `headline and any memory: lines.`;

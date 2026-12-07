@@ -19,7 +19,8 @@ citation inherits the error.
 
 ## claude:
 
-- The findings register is the item's `review-checklist` when its schema declares one, otherwise
-  the first review note you fill. Number each finding once there (`B1`, `O1`); every other review
-  note refers to a finding by id (`see B2`) and never restates it. The register note's own guidance
-  says what else it holds.
+- The findings register is the note of purpose findings-register (legacy default key
+  `review-checklist`) when the item's schema declares one, otherwise the first review note you fill.
+  Its finding ids, lane prefixes and closing verdict are rule `grammar.findings-register`'s; every
+  other review note refers to a finding by id and never restates it. The register note's own
+  guidance says what else it holds.

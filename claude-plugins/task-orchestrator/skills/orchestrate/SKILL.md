@@ -98,7 +98,7 @@ The orchestrator's own model is spent on judgment. It keeps these steps itself:
 - when it raises one, the `recommended` option and the `context` evidence the answer needs;
 - the tier, when the sizing signals conflict;
 - cutting a plan into items;
-- disposing of review findings (`orchestrator-confirmation`);
+- disposing of review findings;
 - triage of a failure: reseat or raise;
 - whether a branch is ready to merge.
 
@@ -132,4 +132,4 @@ If your project defines a `delegated` trait, apply it to Delegated and Parallel 
 {"tool": "items_write", "op": "update", "args": {"id": "4b7d0e19", "traits": ["needs-docs-accuracy-review", "delegated"]}}
 ```
 
-An update that changes `traits` is itself a pin point: the item is re-pinned to the current config. Then, after each subagent returns, fill its `delegation-metadata` work note: model, effort when one was assigned, isolation, a one-line rationale and a one-line outcome. The orchestrator fills this, not the subagent (only the orchestrator knows the dispatch details). On a member of an open run whose schema gives the key `seat: orchestrator`, send that upsert with the run's token; a seat never writes it. It feeds `/session-retrospective`'s delegation-alignment scoring; projects without the trait skip it.
+An update that changes `traits` is itself a pin point: the item is re-pinned to the current config. Then, after each subagent returns, fill its dispatch-provenance note (legacy default key `delegation-metadata`): model, effort when one was assigned, isolation, a one-line rationale and a one-line outcome. The orchestrator fills this, not the subagent (only the orchestrator knows the dispatch details). On a member of an open run whose schema gives the key `seat: orchestrator`, send that upsert with the run's token; a seat never writes it. It feeds `/session-retrospective`'s delegation-alignment scoring; projects without the trait skip it.

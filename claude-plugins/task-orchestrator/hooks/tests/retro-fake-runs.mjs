@@ -254,6 +254,8 @@ export function contextOf(res) {
  * list. title (a string) is the view's title (default `item <last 4 of id>`); summary (a string) is answered only by an
  * items_read list whose body names 'summary' in its `fields` array, never by get or by a list without it.
  * init.notes: { [itemId]: { [key]: body } } answered by notes_read get; an absent note is 404 not_found.
+ * init.schemas: { [itemId]: [{ key, purpose? }] } answered by items_read schema as { type, notes }; an item without
+ * an entry is 404 not_found.
  * init.behavior: {
  *   list: 'ok' | 'http500' | 'badjson' | 'hang',
  *   frontier: { [runId]: 'http500' },
@@ -276,6 +278,7 @@ export async function startFakeRuns(init = {}) {
   const runs = (init.runs ?? []).map((r) => ({ rootId: ROOT, members: r.terminal ?? 0, terminal: 0, ...r }));
   const items = (init.items ?? []).map((i) => ({ ...i }));
   const notes = init.notes ?? {};
+  const schemas = init.schemas ?? {};
   const behavior = {
     list: 'ok', frontier: {}, mark: 'ok', runGet: 'ok', seats: 'ok', itemsGet: 'ok', itemsList: 'ok', notes: 'ok',
     dup: false, stale: false, unfiltered: false, ...init.behavior,
@@ -429,6 +432,13 @@ export async function startFakeRuns(init = {}) {
       return send(res, 200, okEnvelope(itemView(i)));
     }
 
+    if (tool === 'items_read' && b.select === 'schema') {
+      const i = findItem(b.itemId);
+      const entries = schemas[i ? i.id : b.itemId];
+      if (!entries) return send(res, 404, errEnvelope('not_found'));
+      return send(res, 200, okEnvelope({ type: i?.type, notes: entries }));
+    }
+
     if (tool === 'items_read' && b.select === 'list') {
       if (faulty(res, behavior.itemsList)) return;
       let rows = typeof b.ancestorId === 'string' ? subtreeOf(b.ancestorId) : items;
@@ -548,13 +558,13 @@ export async function startFakeRuns(init = {}) {
 }
 
 /**
- * Sandbox + fake server + bound hook runners, cleaned up after fn. opts: { config, scope, runs,
- * behavior }. fx.trigger / fx.stop / fx.ack / fx.subagentStop(payload, extra) point the hook at the fake unless
+ * Sandbox + fake server + bound hook runners, cleaned up after fn. opts: { config, scope, runs, items, notes,
+ * schemas, behavior }. fx.trigger / fx.stop / fx.ack / fx.subagentStop(payload, extra) point the hook at the fake unless
  * extra.apiUrl is given (pass apiUrl: undefined for "no API URL").
  */
 export async function withFixture(opts, fn) {
   const sbx = makeSandbox({ config: opts.config ?? null, scope: opts.scope });
-  const fake = await startFakeRuns({ runs: opts.runs, items: opts.items, notes: opts.notes, behavior: opts.behavior });
+  const fake = await startFakeRuns({ runs: opts.runs, items: opts.items, notes: opts.notes, schemas: opts.schemas, behavior: opts.behavior });
   const bind = (hook) => (payload, extra = {}) => runHook(hook, payload, sbx, { apiUrl: fake.url, ...extra });
   const fx = {
     sbx,

@@ -11,6 +11,7 @@ import { parseProvenance, parseExtraSeats, parseLayerMeters, parseReviewFails, S
 import { TOOLS } from '../../hooks/lib/tool-names.mjs';
 import { readSection, childBlock } from '../../hooks/yaml-lite.mjs';
 import { parseDefects } from '../../hooks/lib/parsed-formats.mjs';
+import { LEGACY_PURPOSE_KEYS, purposeKey, fallbackLine } from '../../hooks/lib/note-purpose.mjs';
 
 export const CONTRACT = 'run-wave/retro-metrics-v1';
 
@@ -413,7 +414,7 @@ function coverageOf(doc, analysed) {
   };
 }
 
-function noteVolumeOf(nv, baselines) {
+function noteVolumeOf(nv, baselines, registerKeys) {
   if (!isObj(nv)) return { measured: false, reason: 'not measured' };
   if (nv.measured === false) return { measured: false, reason: nv.reason || 'unknown' };
   const byRole = Array.isArray(nv.byRole) ? nv.byRole : [];
@@ -432,7 +433,12 @@ function noteVolumeOf(nv, baselines) {
   const totalBytes = byRole.reduce((s, r) => s + bytes(r), 0);
   const review = byRole.filter((r) => roleOf(r) === 'review').reduce((s, r) => s + bytes(r), 0);
   const work = byRole.find((r) => roleOf(r) === 'work');
-  const checklist = byKey.find((r) => keyOf(r) === 'review-checklist');
+  // The findings register's average write; types naming it differently pool their rows (bytes over writes).
+  const registers = byKey.filter((r) => registerKeys.includes(keyOf(r)));
+  const registerWrites = registers.reduce((s, r) => s + (isNum(r.writes) ? r.writes : 0), 0);
+  let registerAvg = null;
+  if (registers.length === 1 && isNum(registers[0].avgBytes)) registerAvg = registers[0].avgBytes;
+  else if (registers.length > 1 && registerWrites > 0) registerAvg = Math.round(registers.reduce((s, r) => s + bytes(r), 0) / registerWrites);
   let largest = null;
   for (const r of byKey) if (keyOf(r) !== undefined && isNum(r.maxBytes) && (largest === null || r.maxBytes > largest.maxBytes)) largest = { noteKey: keyOf(r), maxBytes: r.maxBytes };
   const overruns = [];
@@ -451,7 +457,7 @@ function noteVolumeOf(nv, baselines) {
   return {
     window: nv.window || null,
     reviewShare: totalBytes > 0 ? round4(review / totalBytes) : null,
-    reviewChecklistAvgBytes: checklist && isNum(checklist.avgBytes) ? checklist.avgBytes : null,
+    reviewChecklistAvgBytes: registerAvg,
     largest,
     workAvgBytes: work && isNum(work.avgBytes) ? work.avgBytes : null,
     overruns,
@@ -483,7 +489,9 @@ function selfOf(self, runTokens) {
 /**
  * retroMetrics(input) -> the 'run-wave/retro-metrics-v1' document.
  * input = {
- *   items: [{id, type?, runId?, delegationMetadata?: string|null, sessionTracking?: string|null}],
+ *   items: [{id, type?, runId?, delegationMetadata?: string|null, sessionTracking?: string|null,
+ *            notePurposes?: {<purpose>: <note key>}, purposeFallbacks?: [{purpose, key}]}], delegationMetadata and
+ *            sessionTracking being the dispatch-provenance and closure-record notes,
  *   layerLines?: string[]                  extra 'layer-meters=' lines (the run report's); lines inside a
  *                                          delegationMetadata body are found too,
  *   sessionMeters?: session-meters-v1 doc  (run-planner session-meters output) or null,
@@ -493,7 +501,9 @@ function selfOf(self, runTokens) {
  *   baselines?: object|null,               parseBaselines() output, echoed in noteVolume.baselines,
  *   self?: {label, row: agents row|null, wallMs?} | {measured: false, reason} | null
  * }
- * -> {contract, delegations, perRun, perLayer, fixCycle, reviewFails, sessionCoverage, noteVolume, defects, self}.
+ * -> {contract, delegations, perRun, perLayer, fixCycle, reviewFails, sessionCoverage, noteVolume, defects, notePurposes,
+ * purposeFallbacks, self}. notePurposes: per item the note key of every purpose (the legacy key when unmarked);
+ * purposeFallbacks: one line per item type read under a legacy key.
  * A section whose input is absent reads {measured: false, reason}; no section throws on a missing field.
  */
 export function retroMetrics(input) {
@@ -509,6 +519,12 @@ export function retroMetrics(input) {
       defects.push({ item: it.id, component, tool: d.tool, op: d.op, code: d.code, message: d.message, fingerprint: defectFingerprint({ component, ...d }) });
     }
   }
+  const registerKeys = items.length > 0 ? [...new Set(items.map((it) => purposeKey(it.notePurposes, 'findings-register')))] : [purposeKey(undefined, 'findings-register')];
+  const notePurposes = items.map((it) => ({
+    item: it.id,
+    keys: Object.fromEntries(Object.keys(LEGACY_PURPOSE_KEYS).map((p) => [p, purposeKey(it.notePurposes, p)]))
+  }));
+  const fallbackLines = items.filter((it) => typeof it.type === 'string').map((it) => fallbackLine(it.type, it.purposeFallbacks));
   return {
     contract: CONTRACT,
     delegations: analysed.map(delegationOf),
@@ -517,8 +533,10 @@ export function retroMetrics(input) {
     fixCycle,
     reviewFails: reviewFailsOf(analysed),
     sessionCoverage: coverageOf(inp.sessionMeters, analysed),
-    noteVolume: noteVolumeOf(inp.noteVolume, inp.baselines),
+    noteVolume: noteVolumeOf(inp.noteVolume, inp.baselines, registerKeys),
     defects,
+    notePurposes,
+    purposeFallbacks: [...new Set(fallbackLines.filter((l) => l !== ''))],
     self: selfOf(inp.self, fixCycle.runTokens)
   };
 }

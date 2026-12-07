@@ -27,7 +27,7 @@
 // (`Binding source: schema.`, the only one: every binding is the schema's) and telling an agent whose skill cannot
 // load to stop and report; then, whenever a protocol key resolves (lib/seat-rules.mjs, hooks/lib/seat-rules.json),
 // a `SEAT RULES:` line naming its rule keys in order: the seat's protocol key, the commit protocol for a writing
-// seat, then the seat's own rules (note-derived, then its declared list; a seat that declares none adds none). Served
+// seat, the grammar of its parsed-format notes (by `purpose`), then the seat's own rules (note-derived, then its declared list; a seat that declares none adds none). Served
 // keys come from one `config` op `rules` read (lib/served-rules.mjs) for the located config's project.rootId,
 // in the same time budget; when that read does not answer, the keys are not filtered and the line says to skip
 // another key that answers not_found. Rule keys are hint only: nothing is recorded or refused for a rule.
@@ -40,7 +40,7 @@ import { parseToolResult } from './lib/envelope.mjs';
 import { existsSync } from 'node:fs';
 import { sessionMarkerPath, createMarkerOnce } from './lib/markers.mjs';
 import { identitySeats, seatEntryFor, seatNameFor, seatSkillsFor, SEAT_SKILLS_FEATURE } from './lib/seat-skills.mjs';
-import { loadSeatRules, seatRoleOf, seatRulesFor, promptKeysFor, seatProtocolFor, SEAT_RULES_PREFIX } from './lib/seat-rules.mjs';
+import { loadSeatRules, seatRoleOf, seatRulesFor, promptKeysFor, seatProtocolFor, grammarRulesFor, SEAT_RULES_PREFIX } from './lib/seat-rules.mjs';
 import { loadServedRuleKeys, RULES_TIMEOUT_MS } from './lib/served-rules.mjs';
 import { locateConfig } from './config-locator.mjs';
 import {
@@ -130,7 +130,8 @@ function noteSkillNames(n) {
  * The SEAT RULES line for a seat on an item, or null when no protocol key resolves. The seat's entry (its declared
  * entry, or its default seat entry on a seat-less item; a fix-cycle seat reads its base seat's) gives its phase,
  * enters, writes and declared rules; a seat with no entry takes the item's phase, does not enter, writes in work and
- * declares nothing. The seat's notes in that phase (every one on a schema without seats) give the note-derived rules.
+ * declares nothing. The seat's notes in that phase (every one on a schema without seats) give the note-derived rules
+ * and the grammar rules.
  */
 async function rulesText(input, facts, seat, phase, itemId) {
   const table = loadSeatRules();
@@ -161,7 +162,8 @@ async function rulesText(input, facts, seat, phase, itemId) {
   if (served) {
     for (const n of owned) for (const k of noteSkillNames(n)) if (served.has(k) && !noteRules.includes(k)) noteRules.push(k);
   }
-  const { rules } = seatRulesFor(table, { role, seat, enters, writes, declared: entry ? entry.rules : undefined, noteRules, served, protocol });
+  const grammar = grammarRulesFor(table, owned);
+  const { rules } = seatRulesFor(table, { role, seat, enters, writes, declared: entry ? entry.rules : undefined, noteRules, grammar, served, protocol });
   const keys = promptKeysFor(table, { ...stage, rules });
   if (keys.length === 0) return null;
   const protocolKey = keys[0];

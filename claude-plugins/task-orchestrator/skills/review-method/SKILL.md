@@ -1,6 +1,6 @@
 ---
 name: review-method
-description: "Method for reviewing a code change: a spec axis (does it do the right thing), a standards axis (is it built well) and a defect search beyond the stated criteria. Every finding names its axis and carries location, expected and source, found, severity and confidence; the review closes with one verdict per axis. Use when reviewing a diff, branch or pull request someone else wrote, or when writing up review findings and a verdict for a change."
+description: "Method for reviewing a code change: a spec axis (does it do the right thing), a standards axis (is it built well) and a defect search beyond the stated criteria. Every finding names its axis and carries location, expected and source, found, severity and confidence; the review closes with a verdict per axis and one overall verdict. Use when reviewing a diff, branch or pull request someone else wrote, or when writing up review findings and a verdict for a change."
 user-invocable: false
 ---
 
@@ -74,11 +74,6 @@ while reviewing suppresses real findings.
 
 ## Verdict
 
-Close the review with one verdict line per axis:
-
-- `Spec: Pass | Pass with observations | Fail`
-- `Standards: Pass | Pass with observations | Fail`
-
-An axis is `Fail` when it has at least one blocking finding, `Pass with observations` when it has
-only observations, and `Pass` when it has none. The overall verdict is the worst of the two axis
-verdicts.
+Judge each axis on its own: `Fail` when it has at least one blocking finding, `Pass with
+observations` when it has only observations, and `Pass` when it has none. Close the review with one
+overall verdict, the worse of the two axis verdicts, in the form the review record asks for.

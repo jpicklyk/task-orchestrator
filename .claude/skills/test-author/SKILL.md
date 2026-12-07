@@ -26,7 +26,7 @@ codebase.
 ## Can this assertion fail
 
 The manifest carries no mandatory per-scenario "what wrong behavior" line: an assertion that cannot
-name a bug it would catch is strengthened or marked `not-covered: <reason>` (`test-authoring`
+name a bug it would catch is strengthened or marked not covered in the form rule `grammar.test-plan` gives (`test-authoring`
 `references/forbidden-patterns.md`, "Ask whether it can fail").
 
 ---

@@ -71,7 +71,7 @@ import {
 import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
 import { REVIEW_FAIL_CLASSES, REVIEW_FAIL_RE, STRUCTURED_RE, formatReviewFail } from '../provenance-lib.mjs'
 import { purposeKey } from '../../hooks/lib/note-purpose.mjs'
-import { DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE, REVIEW_VERDICTS } from '../../hooks/lib/parsed-formats.mjs'
+import { DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE, REVIEW_VERDICTS, RULING_LINE_RE } from '../../hooks/lib/parsed-formats.mjs'
 
 /** The key an item's schema gives a note purpose (the legacy key on a plan that carries no map). */
 const keyOf = (item, purpose) => purposeKey(item.notePurposes, purpose)
@@ -593,7 +593,7 @@ function trackingBody(ctx, item, schema, judged) {
     `Outcome: ${outcome}`,
     `Commits: ${commitsLine(resItem)}`,
     `Verified: ${verified}`,
-    `${review ? 'Deviations (before review)' : 'Deviations'}: ${judged.deviations || 'none'}`,
+    `Deviations: ${judged.deviations || 'none'}`,
     `Friction: ${judged.friction || 'none'}`,
   ]
   if (judged.observations) out.push(`Observations: ${judged.observations}`)
@@ -932,7 +932,7 @@ function mergeConfirmation(current, lines) {
   const findingLines = []
   for (const l of String(current || '').split('\n')) {
     if (!l.trim() || DISPOSED_COUNT_RE.test(l.trim())) continue
-    if (/^A\d+:/.test(l)) {
+    if (RULING_LINE_RE.test(l)) {
       rulings.push(l)
       continue
     }

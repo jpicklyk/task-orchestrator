@@ -270,7 +270,7 @@ Then run Rule seeding.
 
 ## Rule seeding (both modes)
 
-The plugin ships its rules in `<plugin root>/bundled-rules/`; `manifest.json` there lists every key (protocol keys first) and maps each to the list of hashes ever shipped, current one last. Config-sync's policy per key: absent on the server -> push; a known older hash -> overwrite; any other hash -> never touched.
+The plugin ships its rules in `<plugin root>/bundled-rules/`; `manifest.json` there lists every key (protocol keys first) and maps each to the list of hashes ever shipped, current one last. Config-sync's policy per key: absent on the server -> push; a known older hash -> overwrite; any other hash -> never touched, except under a `grammar.*` key, which is overwritten (grammar text is not replaceable).
 
 **REST path** (an API URL resolves: `TASK_ORCHESTRATOR_API_URL`, a `client.json`, project-level or user-level, or an http(s) MCP registration). Run the hook by hand with stdin closed so it behaves as SessionStart:
 
@@ -286,11 +286,11 @@ Project mode: run from the workspace directory. `--user` mode: prefix `AGENT_CON
 {"tool": "docs_read", "select": "list", "args": {"rootId": "<root-uuid>", "kind": "rule", "includeArchived": true}}
 ```
 
-Leave a key listed with `archivedAt` alone: an upsert to an archived document fails. On this path nothing restores it, and it stays archived. Only the SessionStart config-sync with an API URL restores an archived copy, and only one at a hash the manifest lists, once the server holds a config that declares a type with a lifecycle. Then, per remaining manifest key, apply the same policy as `hooks/config-sync.mjs`:
+Leave a key listed with `archivedAt` alone: an upsert to an archived document fails. On this path nothing restores it, and it stays archived. Only the SessionStart config-sync with an API URL restores an archived copy, and only one at a hash the manifest lists (a `grammar.*` copy at any hash), once the server holds a config that declares a type with a lifecycle. Then, per remaining manifest key, apply the same policy as `hooks/config-sync.mjs`:
 
 - server `contentHash` equals the manifest's current hash: in sync.
 - key absent, or the server hash is one of the manifest's older hashes: upsert it.
-- any other hash: leave it (project-authored or a newer plugin) and say so.
+- any other hash: leave it (project-authored or a newer plugin) and say so. A `grammar.*` key is the exception: upsert it and say it was replaced.
 
 Upsert the text of `bundled-rules/<key>.md`. The server normalizes CRLF to LF before it hashes a document body, so a file read on Windows hashes the same as its LF form. Pass `expectedVersion` 0 when the rule is absent (the call must then create) and the listed `version` when it exists. The call needs the `write-docs` capability (`write-config` does not grant it):
 
