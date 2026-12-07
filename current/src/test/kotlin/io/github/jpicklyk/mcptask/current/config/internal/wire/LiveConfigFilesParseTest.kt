@@ -360,7 +360,11 @@ class LiveConfigFilesParseTest {
         fun purposeOf(
             trait: String,
             key: String
-        ): NotePurpose? = dogfood.traits.getValue(trait).single { it.key == key }.purpose
+        ): NotePurpose? =
+            dogfood.traits
+                .getValue(trait)
+                .single { it.key == key }
+                .purpose
         assertEquals(NotePurpose.CLOSURE_RECORD, purposeOf("session-tracked", "session-tracking"))
         assertEquals(NotePurpose.DISPATCH_PROVENANCE, purposeOf("delegated", "delegation-metadata"))
         assertEquals(NotePurpose.TEST_PLAN, purposeOf("needs-test-author", "test-plan"))
