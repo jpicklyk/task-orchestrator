@@ -67,7 +67,11 @@ class SatisfiedByRestTest {
     }
 
     private fun notes(view: JsonObject): Map<String, JsonObject> =
-        view.getValue("notes").jsonArray.map { it.jsonObject }.associateBy { it.getValue("key").jsonPrimitive.content }
+        view
+            .getValue("notes")
+            .jsonArray
+            .map { it.jsonObject }
+            .associateBy { it.getValue("key").jsonPrimitive.content }
 
     private fun assertShape(notes: Map<String, JsonObject>) {
         assertEquals<JsonElement?>(expected, notes.getValue("sign-off")["satisfiedBy"], "$notes")
