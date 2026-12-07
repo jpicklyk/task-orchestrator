@@ -149,7 +149,7 @@ Which events move which machine:
 | `answer`, other option (send-back) | none; the item stays in review for the fix cycle | to answered | to sent back |
 | `withdraw` | none | to withdrawn | back to unsatisfied |
 | `start` from review, `complete`, complete cascade | to terminal only if the gate passes | none | read, never changed |
-| `cancel` | to terminal, gate skipped | none; an open one stays open | not read |
+| `cancel` | to terminal, gate skipped | pending acceptance ones to withdrawn | not read |
 | `reopen`, reopen cascade | terminal to queue, or to work | none | every earlier answer goes stale |
 
 ## Proposed answers to the open questions
@@ -178,7 +178,7 @@ The gate is per type and does not look at depth. Each depth reaches it different
 1. **Which phase holds the acceptance note?** A review-phase note gives a type a review phase it may not have had (`WorkItemSchema.hasReviewPhase`). A work-phase note is checked when the item leaves work, before any review. Proposal: review. But then the reviewer seat sees the note in its phase, so which seat owns it, and must the hooks stop asking any seat to fill it?
 2. **Does the acceptance note's body mean anything?** A body never fills it. Is a body refused, ignored, or kept as the accept card's summary?
 3. **Raising again after a send-back or a reopen.** Raising the same request with the same dedupe key returns the old answered decision, and is refused once the item has left terminal since the answer (`DecisionService.raise`). The accept skill needs a dedupe key unique to each pass. Or should the server let a new raise replace an answered acceptance decision?
-4. **Open acceptance decisions on a cancelled or reopened item.** Nothing withdraws them, so they stay in the decision inbox. Should the orchestrator withdraw them, or the server?
+4. **Open acceptance decisions on a reopened item.** Nothing withdraws them, so they stay in the decision inbox. Should the orchestrator withdraw them, or the server?
 5. **What "no decision open" covers on a parent.** The item alone, or its subtree?
 6. **Explicit `complete` on a parent with open children.** The open-children gate refuses it for a gated type (`StandardGates.OPEN_CHILDREN`), but not a `start` from review, and no gate refuses an ungated type's (the warrant gate covers cascades only, `StandardGates.WARRANT`). So a parent could be accepted by `start` before its children finish. Is that allowed?
 7. **A grant on an item whose notes are not filled.** Plan approval approves the queue notes. Should the server refuse a conditional grant while the item's required queue notes are unfilled?
