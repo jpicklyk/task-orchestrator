@@ -3,7 +3,16 @@
 // Regexes are exported without a g flag: a shared object would carry lastIndex across calls.
 
 // ---------------------------------------------------------------------------------------------
-// Key: protocol.commit (the `Seat:` trailer line)
+// Key: protocol.commit (the `[<short-id>]` subject tag and the `Seat:` trailer line)
+
+/**
+ * subjectTag(subject) -> the short id of the first `[<8 lowercase hex>]` tag of a commit subject, or
+ * null when there is none or subject is not a string.
+ */
+export function subjectTag(subject) {
+  const m = typeof subject === 'string' ? /\[([0-9a-f]{8})\]/.exec(subject) : null
+  return m ? m[1] : null
+}
 
 /**
  * hasSeatLine(body, seat) -> boolean. True when one line of body (split on \n) is exactly
@@ -115,6 +124,9 @@ export const DISPOSITION_RE = /^(\S+): (fixed \S+|follow-up \S+|accepted: \S.*)$
 
 /** The count line that closes a register of dispositions. */
 export const DISPOSED_COUNT_RE = /^\d+ of \d+ disposed$/
+
+/** The start of one ruling line: `A<n>:`. */
+export const RULING_LINE_RE = /^A\d+:/
 
 // ---------------------------------------------------------------------------------------------
 // Key: grammar.test-plan

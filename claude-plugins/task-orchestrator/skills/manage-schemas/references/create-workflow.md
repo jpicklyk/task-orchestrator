@@ -121,13 +121,15 @@ work_item_schemas:
         role: work
         required: true
         description: "Cross-child record - decisions, merges, carry-ins and deferrals no child's notes hold."
-        guidance: "Cross-child record only: what no child's notes can hold. `Decisions:` ordering or interface choices made between children; `Merges:` a shared-worktree merge that changed a child's behaviour after its review (what, which child, sha); `Carry-ins:` findings routed between children (from -> to, child ids); `Deferred:` scope deliberately left to a follow-up feature (item id). Never re-list the children's commits, files, test counts or findings; each child's notes and `orchestrator-confirmation` hold them. When nothing crossed child boundaries, the whole body is the one line `No cross-child decisions; each child's notes stand alone.` and that satisfies the gate. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
+        guidance: "Cross-child record only: what no child's notes can hold. `Decisions:` ordering or interface choices made between children; `Merges:` a shared-worktree merge that changed a child's behaviour after its review (what, which child, sha); `Carry-ins:` findings routed between children (from -> to, child ids); `Deferred:` scope deliberately left to a follow-up feature (item id). Never re-list the children's commits, files, test counts or findings; each child's notes and finding dispositions hold them. When nothing crossed child boundaries, the whole body is the one line `No cross-child decisions; each child's notes stand alone.` and that satisfies the gate. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
       - key: session-tracking
+        purpose: closure-record
         role: work
         required: true
         description: "Session context — what was done, how it went, anything the retrospective should know."
-        guidance: "Closure record for the retrospective: only what the diff, git log and CI do not already hold. Lines, in this order: `Outcome: success | partial | failure` (on an item with a review phase write `Outcome: implemented, review pending` and end the body with `Review: pending - verdict in <review-note key>`; `success` is reserved for items with no review phase); `Commits: <sha or range>` (one line; never a file list, the commits name their files); `Verified: <command> green at <sha> | not run (<why>)` (one line; never test counts, CI holds them); `Deviations: <what differed from the plan and why> | none`; `Friction: <type: description>, ... | none` (tool errors, round-trips, workarounds, API confusion; a server or plugin defect as `defect: <tool>, <op>, <code>, <message>`); `Observations: <process signal worth a trend>` (omit when none); `Follow-ups: see orchestrator-confirmation` (never per-finding dispositions here). Lines the run tooling adds (`run-wave:` pointer fallback, `**Live-owed**:`) stay as they are. A clean item is five short lines. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal."
+        guidance: "Closure record for the retrospective, in the form rule `grammar.closure-record` gives: only what the diff, git log and CI do not already hold, never a file list or test counts. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal."
       - key: review-checklist
+        purpose: findings-register
         role: review
         required: true
         description: "The feature review - the goal, every child's acceptance criteria, coherence across children."
@@ -153,11 +155,13 @@ Show this schema to the user:
         description: "Delta record - deviations from the diagnosis, root-cause match, defect-class sites left."
         guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed, where, and whether tests pass. Sections, each omitted when empty: `Deviations:` where the code departs from the diagnosis and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause, and whether the root cause matched the diagnosis (if not, what it was); `Not done:` scope left out or verification not run, each with the reason, and every defect-class site from the diagnosis that was left, with why; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, acceptance criteria restated as met, test counts. When nothing applies, the whole body is the one line `No deviations; nothing a reader of the diff would miss.` and that satisfies the gate. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
       - key: session-tracking
+        purpose: closure-record
         role: work
         required: true
         description: "Session context for retrospective."
-        guidance: "Closure record for the retrospective: only what the diff, git log and CI do not already hold. Lines, in this order: `Outcome: success | partial | failure` (on an item with a review phase write `Outcome: implemented, review pending` and end the body with `Review: pending - verdict in <review-note key>`; `success` is reserved for items with no review phase); `Commits: <sha or range>` (one line; never a file list, the commits name their files); `Verified: <command> green at <sha> | not run (<why>)` (one line; never test counts, CI holds them); `Deviations: <what differed from the plan and why> | none`; `Friction: <type: description>, ... | none` (tool errors, round-trips, workarounds, API confusion; a server or plugin defect as `defect: <tool>, <op>, <code>, <message>`); `Observations: <process signal worth a trend>` (omit when none); `Follow-ups: see orchestrator-confirmation` (never per-finding dispositions here). Lines the run tooling adds (`run-wave:` pointer fallback, `**Live-owed**:`) stay as they are. A clean item is five short lines. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal."
+        guidance: "Closure record for the retrospective, in the form rule `grammar.closure-record` gives: only what the diff, git log and CI do not already hold, never a file list or test counts. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal."
       - key: review-checklist
+        purpose: findings-register
         role: review
         required: true
         description: "Quality gate — fix alignment, regression coverage, simplification, verdict."
@@ -229,7 +233,7 @@ Using answers from the gathering step, produce the YAML block in `work_item_sche
 - First queue note's `guidance` should open with: `"Run /<schema-name> for the full lifecycle guide. For this note: <specific guidance>."` if a companion skill will be created
 - Use kebab-case for all keys
 - Keep `description` values under 80 chars
-- If a `session-tracking` note was added, use the standard structured guidance (see rule 4 below)
+- If a closure record was added, give it `purpose: closure-record` and the standard guidance (rule 4 below)
 - Include `lifecycle:` even if `auto` (explicit is clearer)
 
 Show the generated YAML to the user and ask for confirmation before writing.
@@ -246,7 +250,7 @@ Apply these four disciplines when writing `guidance` values for any note — whe
 
 3. **Concrete over generic.** Specify the actual verification action, not the category. "Name the function and condition the change touches" instead of "describe the approach." "Name specific test scenarios for happy paths and failure paths" instead of "add tests."
 
-4. **Session-tracking prompt.** If the schema includes a work phase, ask: "Most schemas include a session-tracking note (work phase) for retrospective analysis. Add one? [Yes/No]" If yes, use this standard guidance: ``Closure record for the retrospective: only what the diff, git log and CI do not already hold. Lines, in this order: `Outcome: success | partial | failure` (on an item with a review phase write `Outcome: implemented, review pending` and end the body with `Review: pending - verdict in <review-note key>`; `success` is reserved for items with no review phase); `Commits: <sha or range>` (one line; never a file list, the commits name their files); `Verified: <command> green at <sha> | not run (<why>)` (one line; never test counts, CI holds them); `Deviations: <what differed from the plan and why> | none`; `Friction: <type: description>, ... | none` (tool errors, round-trips, workarounds, API confusion; a server or plugin defect as `defect: <tool>, <op>, <code>, <message>`); `Observations: <process signal worth a trend>` (omit when none); `Follow-ups: see orchestrator-confirmation` (never per-finding dispositions here). Lines the run tooling adds (`run-wave:` pointer fallback, `**Live-owed**:`) stay as they are. A clean item is five short lines. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal.``
+4. **Closure-record prompt.** If the schema includes a work phase, ask: "Most schemas include a closure record (work phase) for retrospective analysis. Add one? [Yes/No]" If yes, add the note with `purpose: closure-record` (legacy default key `session-tracking`) and use this standard guidance: ``Closure record for the retrospective, in the form rule `grammar.closure-record` gives: only what the diff, git log and CI do not already hold, never a file list or test counts. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal.``
 
 ---
 

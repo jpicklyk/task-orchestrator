@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   hasSeatLine, sessionTrackingClean, parseDefects, parseFindingsRegister, parseTestPlan, REVIEW_VERDICTS, DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE,
+  subjectTag, RULING_LINE_RE,
 } from '../lib/parsed-formats.mjs';
 import { hasSeatLine as execHasSeatLine } from '../../scripts/run-exec-lib.mjs';
 import { parseDefects as metricsParseDefects } from '../../scripts/lib/retro-metrics.mjs';
@@ -76,7 +77,8 @@ test('T7 one definition: callers import, none keeps a copy', () => {
     const src = read(rel);
     assert.match(src, /parsed-formats\.mjs/, `${rel} imports parsed-formats`);
     for (const copy of [/(?:const|let)\s+DISPOSITION_RE\b/, /(?:const|let)\s+LATE_LINE_RE\b/, /function\s+hasSeatLine\b/,
-      /function\s+sessionTrackingClean\b/, /function\s+parseDefects\b/, /pass-with-observations/]) {
+      /function\s+sessionTrackingClean\b/, /function\s+parseDefects\b/, /pass-with-observations/,
+      /\[\(\[0-9a-f\]\{8\}\)\\]/, /\^A\d\+:/]) {
       assert.doesNotMatch(src, copy, `${rel} holds a copy: ${copy}`);
     }
   }
@@ -125,4 +127,15 @@ test('T10 parseTestPlan reads strict scenario, coverage and breach lines only', 
   assert.deepEqual(parseTestPlan('S1: a\r\nS1 -> t::n\r\nBreach: none\r\n').scenarios, ['S1']);
   assert.equal(parseTestPlan('Breach: none\r\n').breach, 'none');
   for (const v of [null, undefined, 7]) assert.deepEqual(parseTestPlan(v), { scenarios: [], dropped: [], coverage: [], breach: null });
+});
+
+// ---- ee365eca: subjectTag (protocol.commit rule 2), RULING_LINE_RE (grammar.finding-dispositions rule 5) --
+
+test('T11 subjectTag reads the first tag; RULING_LINE_RE reads an A<n> ruling line start', () => {
+  assert.equal(subjectTag('feat: x [1a2b3c4d]'), '1a2b3c4d');
+  assert.equal(subjectTag('a [1a2b3c4d] [5e6f7a8b]'), '1a2b3c4d');
+  for (const none of ['[1A2B3C4D]', '[1a2b3c4]', 'none', null, 7]) assert.equal(subjectTag(none), null, String(none));
+  for (const ok of ['A1: x', 'A12: y']) assert.ok(RULING_LINE_RE.test(ok), ok);
+  for (const bad of ['a1: x', ' A1: x', 'B1: x']) assert.ok(!RULING_LINE_RE.test(bad), bad);
+  assert.equal(RULING_LINE_RE.global, false);
 });

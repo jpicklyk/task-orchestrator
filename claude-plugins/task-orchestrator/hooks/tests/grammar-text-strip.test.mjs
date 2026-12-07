@@ -61,7 +61,7 @@ test('S3: closure-lines and post-run Step 3 name the closure-record grammar and 
   }
   holds(oneLine(closure), [FETCH], 'closure-lines');
   holds(oneLine(skill('run-wave', 'references', 'post-run.md')), [FETCH], 'post-run');
-  holds(closure, ['Deviations (before review)'], 'closure-lines');
+  lacks(closure, ['Deviations (before review)'], 'closure-lines');
 });
 
 test('S4: review-outcome reads one Verdict: line and accepts the old pair for one release', () => {

@@ -44,6 +44,7 @@ work_item_schemas:
         guidance: "..."        # Optional - read with items_read select schema and fields ["guidance"]; advance and items_read context return guidanceKey (a reference)
         skill: "security-review" # Optional - example value; a skill to invoke when filling this note (shown as skillPointer)
         skill_mode: method-on-diff # Optional - with skill: the skill is a method the reviewer applies to the owned diff, not a skill to invoke
+        purpose: goal            # Optional - the note's job for the plugin's code (goal, closure-record, findings-register, ...): the plugin finds a note by its purpose, never by its key
         maxLength: 4000         # Optional - max body length (chars); enforced on every note write per note_limits.mode
 
 traits:
@@ -372,14 +373,14 @@ work_item_schemas:
     notes:
       - { key: diagnosis, role: queue, required: true, seat: planner }
       - { key: implementation-notes, role: work, required: true, seat: implementer }
-      - { key: session-tracking, role: work, required: true, seat: orchestrator }
+      - { key: session-tracking, purpose: closure-record, role: work, required: true, seat: orchestrator }
 
 traits:
   needs-test-author:
     seats:                                    # trait-level
       - { name: test-author, phase: work, after: [extractor], reads_exclude: [implementation-notes], model: <model>, effort: <effort> }
     notes:
-      - { key: test-plan, role: queue, required: true, seat: planner }
+      - { key: test-plan, purpose: test-plan, role: queue, required: true, seat: planner }
       - { key: test-manifest, role: work, required: true, seat: test-author, independent_of: [implementer] }
 
   delegated:
