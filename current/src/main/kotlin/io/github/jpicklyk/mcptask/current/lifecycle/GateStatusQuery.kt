@@ -17,7 +17,8 @@ import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 
 /**
  * The wire name of the gate that rejected this decision (`"table"`, `"dependency"`, `"note"`, `"lease"`;
- * `"ownership"` / `"hold"` cannot occur for a preview); null for an [Decision.Allow] or [Decision.NotApplicable].
+ * `"ownership"`, `"hold"` and `"open_children"` cannot occur for a preview); null for an [Decision.Allow] or
+ * [Decision.NotApplicable].
  * Surfaced as `gateStatus.blockedBy`.
  */
 fun Decision.blockedByWire(): String? = (this as? Decision.Reject)?.gate?.name?.lowercase()

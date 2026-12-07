@@ -5,10 +5,13 @@ import io.github.jpicklyk.mcptask.current.config.internal.wire.CfgKit
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
+import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.ToolServiceRegistry
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.IW_ACTOR
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.IwKit
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
 import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
+import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
+import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.note.Note
@@ -20,6 +23,9 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestStatus
 import io.github.jpicklyk.mcptask.current.model.run.RunSeatLink
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
+import io.github.jpicklyk.mcptask.current.run.DecisionRaiseCommand
+import io.github.jpicklyk.mcptask.current.run.DecisionRaiseResult
+import io.github.jpicklyk.mcptask.current.run.RunToolServices
 import io.github.jpicklyk.mcptask.current.test.advanceTool
 import io.github.jpicklyk.mcptask.current.test.callTool
 import io.github.jpicklyk.mcptask.current.test.errorAt
@@ -51,9 +57,11 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * The acceptance gate (item 878c41a5, decision 0012; record 0021 answer 5): a note entry with `satisfied_by` is filled by
- * an answered decision with its claims, never by a body, and is checked only on a transition into terminal. Every
- * transition and read goes through the real dispatcher on the SQLite fixture; decisions are seeded in the store.
+ * The acceptance gate (items 878c41a5 and fbcd23e0, decision 0012; record 0021 answer 5): a note entry with
+ * `satisfied_by` is filled by an answered decision with its claims, never by a body, and is checked only on a transition
+ * into terminal; the item's decisions follow it through cancel, reopen and re-raise, and a gated parent is not completed
+ * over open children. Every transition and read goes through the real dispatcher on the SQLite fixture; decisions are
+ * seeded in the store.
  */
 @Timeout(value = 300, unit = TimeUnit.SECONDS)
 class AcceptanceGateTest {
@@ -77,6 +85,10 @@ class AcceptanceGateTest {
           flow:
             notes:
               - { key: acceptance, role: work, required: true, $satisfiedBy }
+          work-gated:
+            notes:
+              - { key: acceptance, role: work, required: true, $satisfiedBy }
+              - { key: report, role: review, required: true }
           queue-gated:
             notes:
               - { key: acceptance, role: queue, required: true, $satisfiedBy }
@@ -128,7 +140,8 @@ class AcceptanceGateTest {
             links: List<RunSeatLink> = listOf(RunSeatLink("commit", "abc1234")),
             answeredAt: Instant = Instant.now().minusSeconds(60),
             decisionClass: String = "acceptance",
-            status: DecisionRequestStatus = DecisionRequestStatus.ANSWERED
+            status: DecisionRequestStatus = DecisionRequestStatus.ANSWERED,
+            dedupeKey: String = UUID.randomUUID().toString()
         ): DecisionRequest {
             val request =
                 DecisionRequest(
@@ -138,7 +151,7 @@ class AcceptanceGateTest {
                     answerers = DecisionRequestAnswerers.DIRECTOR_OR_HUMAN,
                     severity = DecisionRequestSeverity.NORMAL,
                     status = status,
-                    dedupeKey = UUID.randomUUID().toString(),
+                    dedupeKey = dedupeKey,
                     scopeKey = item.id.toString(),
                     question = "Accept?",
                     options = listOf("accept", "accept-on-green", "send-back").map { DecisionRequestOption(it, it) },
@@ -171,6 +184,42 @@ class AcceptanceGateTest {
                 )
             }
         }
+
+        suspend fun status(decision: DecisionRequest): DecisionRequestStatus =
+            checkNotNull(rig.provider.decisionRequestStore().getById(decision.id)).status
+
+        suspend fun role(item: WorkItem): Role? = checkNotNull(rig.raw.workItemRepository().getById(item.id)).role
+
+        /** The single cascade [trigger] on [item] reports. */
+        suspend fun cascade(
+            item: WorkItem,
+            trigger: String
+        ): JsonObject =
+            this
+                .trigger(item, trigger)
+                .okResult()
+                .getValue("cascades")
+                .jsonArray
+                .single()
+                .jsonObject
+
+        /** Raises the request [decision] seeds, through the decision service the tools use. */
+        suspend fun raise(
+            item: WorkItem,
+            dedupeKey: String
+        ): Outcome<DecisionRaiseResult> =
+            ToolServiceRegistry(rig.ctx).get(RunToolServices::class).decisionService.raise(
+                DecisionRaiseCommand(
+                    rootId = root.id,
+                    itemId = item.id,
+                    decisionClass = "acceptance",
+                    question = "Accept?",
+                    options = listOf("accept", "accept-on-green", "send-back").map { DecisionRequestOption(it, it) },
+                    dedupeKey = dedupeKey,
+                    raisedById = "agent",
+                    raisedByKind = "external"
+                )
+            )
 
         suspend fun write(op: JsonObject) {
             IwKit(rig)
@@ -355,8 +404,9 @@ class AcceptanceGateTest {
     fun `T5 no other phase gate checks the note`(): Unit =
         runBlocking {
             val f = fixture()
-            val reviewed = f.item("reviewed", Role.WORK)
-            assertEquals("review", f.trigger(reviewed, "start").okResult().str("newRole"))
+            // The unfilled entry is a work-role one: an ordinary note would block this move.
+            val gatedAtWork = f.item("work-gated", Role.WORK)
+            assertEquals("review", f.trigger(gatedAtWork, "start").okResult().str("newRole"))
 
             val queued = f.item("queue-gated", Role.QUEUE)
             assertEquals("work", f.trigger(queued, "start").okResult().str("newRole"))
@@ -398,6 +448,7 @@ class AcceptanceGateTest {
         runBlocking {
             val f = fixture()
             val parent = f.item("flow", Role.WORK)
+            f.body(parent, "acceptance", "see the decision")
             val child = f.item("leaf", Role.WORK, parent = parent)
             val suppressed =
                 f
@@ -425,6 +476,7 @@ class AcceptanceGateTest {
             assertTrue(applied.getValue("applied").jsonPrimitive.boolean, "$applied")
 
             val alone = f.item("flow", Role.WORK)
+            f.body(alone, "acceptance", "see the decision")
             assertEquals("gate_blocked", f.trigger(alone, "complete").errorAt(0).str("code"))
             f.decision(alone)
             assertEquals("terminal", f.trigger(alone, "complete").okResult().str("newRole"))
@@ -483,5 +535,164 @@ class AcceptanceGateTest {
             assertEquals("trait_change", plain.str("reason"), plain.data)
             assertFalse("fromRole" in plain.payload(), plain.data)
             assertFalse("toRole" in plain.payload(), plain.data)
+        }
+
+    @Test
+    fun `T11 a cascade reopen makes an earlier answer stale`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open, so no cascade reaches it
+            val parent = f.item("flow", Role.WORK)
+            val child = f.item("leaf", Role.WORK, parent = parent)
+            f.decision(parent)
+            assertTrue(f.cascade(child, "complete").getValue("applied").jsonPrimitive.boolean)
+
+            assertTrue(f.cascade(child, "reopen").getValue("applied").jsonPrimitive.boolean)
+            assertEquals(Role.WORK, f.role(parent))
+            assertEquals("work", f.trigger(child, "start").okResult().str("newRole"))
+            val suppressed = f.cascade(child, "complete")
+            assertEquals("gate", suppressed.str("blocked"), "$suppressed")
+            val refused = f.trigger(parent, "complete").errorAt(0)
+            assertEquals("gate_blocked", refused.str("code"), "$refused")
+
+            f.decision(parent, answeredAt = Instant.now().plusSeconds(5))
+            assertEquals("terminal", f.trigger(parent, "complete").okResult().str("newRole"))
+        }
+
+    @Test
+    fun `C1 cancel withdraws the item's pending acceptance decisions and nothing else`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val item = f.item("flow", Role.WORK)
+            val other = f.item("flow", Role.WORK)
+            val open = f.decision(item, status = DecisionRequestStatus.OPEN)
+            val acknowledged = f.decision(item, status = DecisionRequestStatus.ACKNOWLEDGED)
+            val question = f.decision(item, decisionClass = "question", status = DecisionRequestStatus.OPEN)
+            val elsewhere = f.decision(other, status = DecisionRequestStatus.OPEN)
+            val answered = f.decision(item)
+
+            val events = f.rig.written { f.trigger(item, "cancel").okResult() }.second
+
+            assertEquals(DecisionRequestStatus.WITHDRAWN, f.status(open))
+            assertEquals(DecisionRequestStatus.WITHDRAWN, f.status(acknowledged))
+            assertEquals(DecisionRequestStatus.OPEN, f.status(question))
+            assertEquals(DecisionRequestStatus.OPEN, f.status(elsewhere))
+            assertEquals(DecisionRequestStatus.ANSWERED, f.status(answered))
+            assertEquals(
+                setOf(open.id, acknowledged.id),
+                events.filter { it.type == "decision.withdrawn" }.map { it.entityId }.toSet()
+            )
+        }
+
+    @Test
+    fun `C2 reopen leaves the item's pending decisions`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open
+            val item = f.item("flow", Role.WORK)
+            f.trigger(item, "cancel").okResult()
+            val open = f.decision(item, status = DecisionRequestStatus.OPEN)
+
+            f.trigger(item, "reopen").okResult()
+
+            assertEquals(DecisionRequestStatus.OPEN, f.status(open))
+        }
+
+    @Test
+    fun `C3 cancel of an ungated item changes no decision`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val item = f.item("leaf", Role.WORK)
+            val open = f.decision(item, status = DecisionRequestStatus.OPEN)
+
+            f.trigger(item, "cancel").okResult()
+
+            assertEquals(DecisionRequestStatus.OPEN, f.status(open))
+        }
+
+    @Test
+    fun `C4 cancelling the last child still checks the parent's acceptance note`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open, so no cascade reaches it
+            val gated = f.item("flow", Role.WORK)
+            f.body(gated, "acceptance", "see the decision")
+            val suppressed = f.cascade(f.item("leaf", Role.WORK, parent = gated), "cancel")
+            assertEquals("gate", suppressed.str("blocked"), "$suppressed")
+            val named = suppressed.getValue("missing").jsonArray.map { it.jsonObject.str("key") }
+            assertEquals(listOf("acceptance"), named, "$suppressed")
+            assertEquals(Role.WORK, f.role(gated))
+
+            val ungated = f.item("leaf", Role.WORK)
+            val applied = f.cascade(f.item("leaf", Role.WORK, parent = ungated), "cancel")
+            assertTrue(applied.getValue("applied").jsonPrimitive.boolean, "$applied")
+            assertEquals(Role.TERMINAL, f.role(ungated))
+        }
+
+    @Test
+    fun `C5 an accepted parent closes when its last child is cancelled`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open, so no cascade reaches it
+            val accepted = f.item("flow", Role.WORK)
+            f.decision(accepted)
+            val applied = f.cascade(f.item("leaf", Role.WORK, parent = accepted), "cancel")
+            assertTrue(applied.getValue("applied").jsonPrimitive.boolean, "$applied")
+
+            // The cancelled child's acceptance request is withdrawn before the parent's conditional accept is judged.
+            val conditional = f.item("flow", Role.WORK)
+            val child = f.item("flow", Role.WORK, parent = conditional)
+            f.decision(conditional, option = "accept-on-green")
+            f.decision(child, status = DecisionRequestStatus.OPEN)
+            val closed = f.cascade(child, "cancel")
+            assertTrue(closed.getValue("applied").jsonPrimitive.boolean, "$closed")
+        }
+
+    @Test
+    fun `C6 complete on a gated parent with an open child is refused`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open, so no cascade reaches it
+            val parent = f.item("flow", Role.WORK)
+            val child = f.item("leaf", Role.WORK, parent = parent)
+            val refused = f.trigger(parent, "complete").errorAt(0)
+            assertEquals("gate_blocked", refused.str("code"), "$refused")
+            val violations = refused.getValue("detail").jsonObject.getValue("violations").jsonArray
+            assertEquals(listOf("open-children"), violations.map { it.jsonObject.str("gate") }, "$refused")
+
+            f.trigger(child, "complete").okResult()
+            f.decision(parent)
+            assertEquals("terminal", f.trigger(parent, "complete").okResult().str("newRole"))
+
+            val ungated = f.item("leaf", Role.WORK)
+            f.item("leaf", Role.WORK, parent = ungated)
+            assertEquals("terminal", f.trigger(ungated, "complete").okResult().str("newRole"))
+
+            val cancelled = f.item("flow", Role.WORK)
+            f.item("leaf", Role.WORK, parent = cancelled)
+            assertEquals("terminal", f.trigger(cancelled, "cancel").okResult().str("newRole"))
+        }
+
+    @Test
+    fun `C7 a raise that matches an answer from before the item last left terminal is refused`(): Unit =
+        runBlocking {
+            val f = fixture()
+            f.item("leaf", Role.WORK) // keeps the root open
+            val item = f.item("flow", Role.WORK)
+            f.decision(item, dedupeKey = "accept-1")
+            assertTrue(assertIs<Outcome.Ok<DecisionRaiseResult>>(f.raise(item, "accept-1")).value.existing, "never terminal")
+
+            f.trigger(item, "complete").okResult()
+            f.trigger(item, "reopen").okResult()
+
+            val refused = assertIs<Outcome.Err>(f.raise(item, "accept-1"))
+            assertEquals(ErrorCode.IDEMPOTENCY_MISMATCH, refused.error.code)
+            val fresh = assertIs<Outcome.Ok<DecisionRaiseResult>>(f.raise(item, "accept-2")).value
+            assertFalse(fresh.existing)
+
+            f.trigger(item, "start").okResult()
+            f.trigger(item, "complete").errorAt(0)
+            f.decision(item, status = DecisionRequestStatus.OPEN, dedupeKey = "pending")
+            assertTrue(assertIs<Outcome.Ok<DecisionRaiseResult>>(f.raise(item, "pending")).value.existing, "pending is reused")
         }
 }

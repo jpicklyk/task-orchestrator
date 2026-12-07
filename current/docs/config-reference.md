@@ -120,8 +120,9 @@ decision's option-key form, are non-empty when present and share no key, and the
 entry that breaks one of these is an error when pushed and a warning when migrated, and is kept without `satisfied_by`.
 
 The entry is checked only on a transition into `terminal` (`start`, `complete` or a parent cascade), whatever its own
-`role`; every other phase gate skips it, and `cancel` and a cancel-origin cascade skip the note gate as for any note. A
-note body never fills it. It is filled only when the latest answered decision of `decision_class` on the item:
+`role`; every other phase gate skips it. The item's own `cancel` skips it, while a cascade that descends from a `cancel`
+still checks it (and no other note) before the parent reaches `terminal`. A note body never fills it. It is filled only
+when the latest answered decision of `decision_class` on the item:
 
 - chose one of `options`, or one of `conditional_options` while no decision about the item or a descendant is open or
   acknowledged (a free-text answer never counts);
@@ -133,6 +134,14 @@ note body never fills it. It is filled only when the latest answered decision of
 When the item last left `terminal` is read from its transition events and from the `item.pinned` events of lifecycle
 flips (a flip recorded by an earlier server version carries no roles and is not seen), so with
 `RETENTION_AUDIT_EVENTS_DAYS` above 0 a pruned reopen or flip can let an answer given before it count again.
+
+An item whose type has such an entry is also held to these rules (the `acceptanceGate` feature):
+
+- its own `cancel` withdraws its open and acknowledged decisions of the entries' classes; `reopen` withdraws nothing;
+- an explicit `complete` is refused while a child is not `terminal` (`gate_blocked`, violation `open-children`).
+
+A raise that would return an answer given before its item last left `terminal` is refused on any type
+([`decisions_write`](api-reference.md#decisions_write)).
 
 When the same key is declared more than once (a schema and its traits), the merged entry takes `satisfied_by` from the
 first declaration that has one and is required, so a plain declaration never drops it.

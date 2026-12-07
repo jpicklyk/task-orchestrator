@@ -19,6 +19,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.OwnershipInput
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.SeatInput
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.TransitionSnapshotLoader
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.acceptanceClasses
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimHolder
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
@@ -164,9 +165,9 @@ const val REVIEW_PENDING_REASON: String = "review-pending"
  * @property gateBlocked true when a cascade was suppressed by a gate; in that case [applied] is false. Either the
  *   parent had unfilled required notes (or a blocking independence finding), in which case [gateMissingNotes] lists
  *   them, or the review-pending gate held it, in which case [gateMissingNotes] is empty and [gateReason] names the
- *   gate. Raised by TERMINAL cascades (all required notes, all phases, except a cancel-origin chain; a cascade into
- *   REVIEW checks the parent's current phase and work only) and by START cascades (the parent's CURRENT-phase required
- *   notes only). REOPEN cascades never raise it.
+ *   gate. Raised by TERMINAL cascades (all required notes, all phases; a cancel-origin chain only the entries satisfied
+ *   by a decision; a cascade into REVIEW checks the parent's current phase and work only) and by START cascades (the
+ *   parent's CURRENT-phase required notes only). REOPEN cascades never raise it.
  * @property gateReason why a [gateBlocked] cascade was suppressed when it is not a missing-note block; today only
  *   [REVIEW_PENDING_REASON] (a TERMINAL cascade never moves a REVIEW parent). Null otherwise.
  * @property gateMissingNotes structured required notes missing on the parent (only when [gateBlocked] and the block
@@ -274,7 +275,8 @@ data class AdvanceResult(
  *    [io.github.jpicklyk.mcptask.current.platform.port.EventSink.recordRejection] (it survives the
  *    rollback) and returns the mapped [AdvanceFailure].
  * 4. **Apply** — exclusive leases, the item row, the `item.transitioned` event
- *    (the audit record), and the lease release on a WORK exit.
+ *    (the audit record), and the lease release on a WORK exit. A `cancel` of a gated item then withdraws its pending
+ *    acceptance decisions ([PendingDecisionWithdrawal]), before any cascade reads them.
  * 5. **Cascades** — every [Decision.Allow.followUps] parent is evaluated by the same policy with a
  *    cascade trigger and applied in the same unit; a rejected cascade is reported as a suppressed
  *    [AdvanceCascadeEvent]; an inapplicable one (lifecycle, warrant) is silent.
@@ -299,6 +301,8 @@ data class AdvanceResult(
  *   no pin is written.
  * @property openRunResolver the not-closed run an item is a member of (R23 seat enforcement), read inside the unit and
  *   only for a seat-aware schema under a user trigger; the default resolves none (seats never enforced).
+ * @property withdrawal withdraws the pending acceptance decisions of a gated item its own `cancel` ends; the default
+ *   has none to withdraw.
  */
 class AdvanceService(
     private val workItemRepository: WorkItemRepository,
@@ -318,7 +322,8 @@ class AdvanceService(
     /** The owner of claim and lease writes and their events: always the shared instance wired by [AdvanceServiceFactory]. */
     claimService: ClaimService,
     private val schemaPinService: SchemaPinService? = null,
-    private val openRunResolver: suspend (UUID) -> UUID? = { null }
+    private val openRunResolver: suspend (UUID) -> UUID? = { null },
+    private val withdrawal: PendingDecisionWithdrawal = PendingDecisionWithdrawal.NONE
 ) {
     private val claims: ClaimService = claimService
 
@@ -718,6 +723,12 @@ class AdvanceService(
                     )
             }
 
+        // Before the cascades: a parent's conditional accept waits on every pending decision below it.
+        if (trigger == Trigger.User.CANCEL) {
+            val classes = acceptanceClasses(loaded.schema?.notes.orEmpty())
+            if (classes.isNotEmpty()) withdrawal.withdrawPending(item.id, classes).orAbort()
+        }
+
         val caller = request.ownership.callerId?.let { ClaimHolder(it, request.ownership.callerAssignmentId) }
         val cascadeEvents = runCascades(view, allow.followUps, request.leaseGateActive, caller, request.seat, now)
         val unblocked = findUnblocked(item.id)
@@ -770,7 +781,8 @@ class AdvanceService(
             GateId.OWNERSHIP -> AdvanceFailure.OwnershipRejected(decision.error)
             // A permission refusal, like OWNERSHIP: no rejection row (the call log carries it).
             GateId.SEAT -> AdvanceFailure.SeatForbidden(decision.error)
-            GateId.TABLE, GateId.HOLD, GateId.REVIEW_PENDING, GateId.DECISION_PENDING -> AdvanceFailure.ResolutionFailed(decision.error)
+            GateId.TABLE, GateId.HOLD, GateId.REVIEW_PENDING, GateId.DECISION_PENDING, GateId.OPEN_CHILDREN ->
+                AdvanceFailure.ResolutionFailed(decision.error)
             GateId.DEPENDENCY -> {
                 val blockers = blockerInfos(item.id, (decision.context as? RejectContext.Dependency)?.unsatisfied.orEmpty())
                 events.recordRejection(
@@ -1216,7 +1228,7 @@ class AdvanceService(
                     resourceBlocked = true,
                     contendedResources = (decision.context as? RejectContext.Lease)?.contended.orEmpty()
                 )
-            GateId.OWNERSHIP, GateId.SEAT, GateId.TABLE, GateId.DECISION_PENDING -> null
+            GateId.OWNERSHIP, GateId.SEAT, GateId.TABLE, GateId.DECISION_PENDING, GateId.OPEN_CHILDREN -> null
         }
     }
 

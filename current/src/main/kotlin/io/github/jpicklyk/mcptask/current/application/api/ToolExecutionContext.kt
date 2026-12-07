@@ -16,7 +16,9 @@ import io.github.jpicklyk.mcptask.current.knowledge.PlanDocumentService
 import io.github.jpicklyk.mcptask.current.knowledge.RelatedService
 import io.github.jpicklyk.mcptask.current.knowledge.SearchService
 import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceServiceFactory
+import io.github.jpicklyk.mcptask.current.lifecycle.LastLeftTerminal
 import io.github.jpicklyk.mcptask.current.lifecycle.NextItemRecommender
+import io.github.jpicklyk.mcptask.current.lifecycle.PendingDecisionWithdrawal
 import io.github.jpicklyk.mcptask.current.lifecycle.WorkViewQueries
 import io.github.jpicklyk.mcptask.current.note.NoteCommandService
 import io.github.jpicklyk.mcptask.current.platform.eventrecording.UnscopedUnitOfWork
@@ -25,6 +27,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.BodySource
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.run.DecisionEffects
+import io.github.jpicklyk.mcptask.current.run.DecisionService
 import io.github.jpicklyk.mcptask.current.run.RunDecisionEffects
 import io.github.jpicklyk.mcptask.current.run.RunDecisionPort
 import io.github.jpicklyk.mcptask.current.run.RunRollupSnapshot
@@ -114,7 +117,23 @@ class ToolExecutionContext(
             clock = clock,
             claimService = claimService,
             schemaPinService = schemaPinService,
-            openRunResolver = ::openRunOf
+            openRunResolver = ::openRunOf,
+            // Resolved at call time: only a cancel of a gated item reaches the decision service.
+            withdrawal = PendingDecisionWithdrawal { itemId, classes -> decisionService.withdrawPending(itemId, classes) }
+        )
+    }
+
+    /**
+     * The single owner of decision-request writes and decision events. Lazy for the same reason as [runService]; its
+     * store is reached only when a decision is touched.
+     */
+    val decisionService: DecisionService by lazy {
+        DecisionService(
+            repositoryProvider,
+            unitOfWork,
+            decisionClasses = { rootId -> configResolver.resolveDecisionClasses(rootId) },
+            effects = this.decisionEffects,
+            lastLeftTerminal = LastLeftTerminal.over(unitOfWork)
         )
     }
 

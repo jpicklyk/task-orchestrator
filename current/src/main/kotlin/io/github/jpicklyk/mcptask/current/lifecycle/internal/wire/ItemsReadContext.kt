@@ -70,7 +70,7 @@ import kotlinx.serialization.serializer
  *   (decision D-f), never a fallback.
  * - **health mode** (no `itemId`): `{active, blocked, stalled, claimSummary}` for the scope or the `ancestorId`
  *   subtree. One `limit`/`cursor` pages `active` and `blocked` together; `blocked` is the same set as select
- *   `blocked` (decision D-b); `stalled` are the active items on the page missing required notes of their phase.
+ *   `blocked` (decision D-b); `stalled` are the active items on the page missing a required note their gate checks.
  *   The 3.x session-resume mode (`since`, `recentTransitions`) is not carried (decision D-a).
  */
 object ItemsReadContext {
@@ -399,7 +399,8 @@ object ItemsReadContext {
     }
 
     /**
-     * The active items on the page whose resolved schema has unfilled required notes for their current role:
+     * The active items on the page with an unfilled required note the gate of their next `start` checks (those of the
+     * current role and, into terminal, every `satisfied_by` entry):
      * `{id, title, role, missing[], guidanceKey?, skillPointer?}`. Notes come from the view batched read; the schema of
      * each item from the config resolver.
      */

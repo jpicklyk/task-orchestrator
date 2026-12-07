@@ -529,7 +529,7 @@ per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSki
 the served `seats` and the `callerSeat` member of `context` and `transition`. `seatWrites` advertises the `writes` member
 every served seat carries (always present: the declared value, else true in the work phase; never enforced).
 `orchestratorNotes` advertises that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry
-carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)).
+carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)). `acceptanceGate` advertises how a gated item's decisions and children are held ([config-reference.md](config-reference.md#note-entry-satisfied_by)).
 
 **`search`.** Ranked full-text hits through the shared search service. `kinds` picks the content: `item`
 (title, summary, description), `note` (bodies) and/or `document` (title and body of plan, rule and page
@@ -1320,7 +1320,7 @@ return are in its generated Errors line). Beyond the code: `invalid_request` poi
 `/ops/1/ttlSeconds`, `/ops/0/credentialRefs/1`); `invalid_transition` also covers claiming a terminal item and any claim
 or trigger on a lifecycle-free item (`fromRole` `none`, nothing allowed, the caller's other claims kept);
 `gate_blocked` carries `detail.missing[]`, and for an independence block `missing` is empty and `detail.violations` is
-`[{gate: "independence", reason}]`; `seat_forbidden` means a run seat token may not send the trigger (see `blocked: seat`
+`[{gate: "independence", reason}]` (a `complete` refused for open children carries `open-children` the same way); `seat_forbidden` means a run seat token may not send the trigger (see `blocked: seat`
 above); `run_paused` is a `start` under a seat token while the run is paused for the attempt limit, or by a `run-budget`
 decision left by 4.0.0; `claim_held` carries `detail.expiresAt` and `detail.retryAfterMs`; `resource_unavailable` carries
 `detail.resources[]` (the contended key and its mode) and `retryAfterMs`, never the holder; `unavailable` is a per-root
@@ -1361,8 +1361,9 @@ caused it (see Suppressed below), and a cascade applies only when the parent's s
   its role and claim and the chain stops there; the wire shows `blocked: seat` and no seat, run or holder, and
   `items_write` reports `reason: seat_forbidden`. To recover, the run token or a human credential advances the
   parent directly), `blocked: gate` (the parent lacks required notes; a terminal cascade checks every phase's notes
-  unless it descends from a `cancel` (one into `review` checks only the parent's current phase and `work`, as a `start`
-  into review would), a start cascade checks the parent's current phase only, a reopen cascade
+  (one into `review` checks only the parent's current phase and `work`, as a `start` into review would), one that
+  descends from a `cancel` checks only the [`satisfied_by`](config-reference.md#note-entry-satisfied_by) notes on the way
+  into `terminal`, a start cascade checks the parent's current phase only, a reopen cascade
   never checks notes; a terminal cascade into a parent in `review` is always suppressed, whatever its origin, with
   `reason: review-pending` and no `missing`, and the chain stops there), `blocked: dependency` (the parent has an unmet blocker; `blockers`), `blocked: resource`
   (a start or reopen cascade into `work` whose exclusive lease is held elsewhere; `contended`), or `blocked: role`
@@ -2291,7 +2292,7 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 
 Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`
 
-**`runs_write` op `raise`** (orchestration profile only; capability `runs`): Deprecated (removed in 5.0): use decisions_write raise. Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ. Payload at most 4096 bytes.
+**`runs_write` op `raise`** (orchestration profile only; capability `runs`): Deprecated (removed in 5.0): use decisions_write raise. Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ or the answer predates the item last leaving terminal. Payload at most 4096 bytes.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2301,7 +2302,7 @@ Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `par
 | `recommended` | string | no | Key of the recommended option. |
 | `links` | array of object | no | Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. |
 | `context` | string | no | Background for the answerer, at most 1000 characters. |
-| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one. |
+| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one; after a reopen use a new key. |
 | `itemId` | string | no | Item id: UUID or 8-32 hex. |
 | `runId` | string | no | Run id: UUID or 8-32 hex. |
 | `rootId` | string | no | The root item the run belongs to. Item id: UUID or 8-32 hex. |
@@ -2396,7 +2397,10 @@ checked after the permission. `withdraw` is allowed for the raiser (the same pri
 the decision's run. The decisions the server raises for a limit (`attempt-cap`, and a `run-budget` left by 4.0.0, which is never raised again) are never withdrawable; they stay
 pending until answered; closing the run is the other way out of the pause (the decision stays pending and is recorded in the close snapshot's `openDecisions`). Expiry (a class's `expires_after`) escalates the severity only: the decision reads
 one step more urgent (`effectiveSeverity`, `overdue: true`) and the server takes no other action. A close withdraws no
-decision and reports the pending ones in `snapshot.openDecisions`. An `answer` never resumes a blocked item; a decision that
+decision and reports the pending ones in `snapshot.openDecisions`. The `cancel` of an item whose type has a
+[`satisfied_by`](config-reference.md#note-entry-satisfied_by) note withdraws its pending decisions of those classes. A
+`raise` whose `dedupeKey` matches a decision answered before its item last left `terminal` is `idempotency_mismatch`,
+for every class; raise it under a new key. An `answer` never resumes a blocked item; a decision that
 was raised with `block: true` leaves its item blocked until someone resumes it.
 
 `decisions_read` `list` lists decisions newest first (`raisedAt` descending, then id), each in full. With no `status` filter it lists every status, withdrawn included; `status` is an array of `open`, `acknowledged`, `answered` and `withdrawn`. `ancestorId` keeps the decisions about that item or one below it, and the item-less decisions of that root; `decisionIds` (full UUIDs, at most 50) reads specific decisions; an unknown id is left out. `waitingOn`, `class`, `severity` (the effective one) and `overdue` (true keeps the pending decisions past their expiry) filter; `includeContext` adds each decision's `context`, which is left out by default. `data.classes` maps each root on the page, and the root a filter names, to its classes (`answerers`, `severity`, `expiresAfterSeconds`, `freeform`, `serverRaised`). The deprecated `runs_read` `decisions` and `decision` keep their summary rows and their one-decision read. The `decisions[]` of `items_read` `context` lists the item's decisions
@@ -2407,7 +2411,7 @@ without the withdrawn ones.
 <!-- generated:tool decisions_write -->
 Raise, ack, delegate, escalate, answer and withdraw decisions. Each op needs a root in scope and the runs capability (ack, answer, delegate, escalate: decide). Only the answerers of a decision's class ack, answer, delegate or escalate it; withdraw: its raiser or the run token of its run. Result: the decision.
 
-**`decisions_write` op `raise`** (orchestration profile only; capability `runs`): Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ. Payload at most 4096 bytes.
+**`decisions_write` op `raise`** (orchestration profile only; capability `runs`): Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ or the answer predates the item last leaving terminal. Payload at most 4096 bytes.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2417,7 +2421,7 @@ Raise, ack, delegate, escalate, answer and withdraw decisions. Each op needs a r
 | `recommended` | string | no | Key of the recommended option. |
 | `links` | array of object | no | Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. |
 | `context` | string | no | Background for the answerer, at most 1000 characters. |
-| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one. |
+| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one; after a reopen use a new key. |
 | `itemId` | string | no | Item id: UUID or 8-32 hex. |
 | `runId` | string | no | Run id: UUID or 8-32 hex. |
 | `rootId` | string | no | The root item the run belongs to. Item id: UUID or 8-32 hex. |

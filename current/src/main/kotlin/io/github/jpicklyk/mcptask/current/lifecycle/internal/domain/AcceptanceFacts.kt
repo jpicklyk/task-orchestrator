@@ -1,6 +1,8 @@
 package io.github.jpicklyk.mcptask.current.lifecycle.internal.domain
 
+import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestStatus
 import io.github.jpicklyk.mcptask.current.model.schema.SatisfiedBy
 import java.time.Instant
 
@@ -19,6 +21,13 @@ data class AcceptanceFacts(
 )
 
 /**
+ * The decision classes that satisfy a required entry of [entries]; empty for an ungated type. The one definition of
+ * "gated".
+ */
+internal fun acceptanceClasses(entries: List<NoteSchemaEntry>): Set<String> =
+    entries.filter { it.required }.mapNotNullTo(LinkedHashSet()) { it.satisfiedBy?.decisionClass }
+
+/**
  * The latest answered requests of [decisionClass] in [decisions]: those with the newest answer time (more than one only
  * on a tie), whatever order the store returned them in. Empty when none is answered.
  */
@@ -26,7 +35,10 @@ internal fun latestAnswered(
     decisions: List<DecisionRequest>,
     decisionClass: String
 ): List<DecisionRequest> {
-    val candidates = decisions.filter { it.decisionClass == decisionClass && it.answer != null }
+    val candidates =
+        decisions.filter {
+            it.decisionClass == decisionClass && it.status == DecisionRequestStatus.ANSWERED && it.answer != null
+        }
     val newest = candidates.mapNotNull { it.answer?.answeredAt }.maxOrNull() ?: return emptyList()
     return candidates.filter { it.answer?.answeredAt == newest }
 }

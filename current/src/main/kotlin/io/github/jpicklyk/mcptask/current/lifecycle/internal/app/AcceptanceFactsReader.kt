@@ -2,6 +2,7 @@ package io.github.jpicklyk.mcptask.current.lifecycle.internal.app
 
 import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleStoreProvider
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.AcceptanceFacts
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.acceptanceClasses
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.latestAnswered
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -28,7 +29,7 @@ internal object AcceptanceFactsReader {
     fun needs(
         entries: List<NoteSchemaEntry>,
         target: Role?
-    ): Boolean = target == Role.TERMINAL && entries.any { it.required && it.satisfiedBy != null }
+    ): Boolean = target == Role.TERMINAL && acceptanceClasses(entries).isNotEmpty()
 
     /** The facts for [item] under [entries]; call only when [needs]. */
     suspend fun read(
@@ -37,7 +38,7 @@ internal object AcceptanceFactsReader {
         entries: List<NoteSchemaEntry>
     ): AcceptanceFacts {
         val gated = entries.filter { it.required }.mapNotNull { it.satisfiedBy }
-        val classes = gated.mapTo(HashSet()) { it.decisionClass }
+        val classes = acceptanceClasses(entries)
         val answered =
             stores
                 .decisionReads()

@@ -1,6 +1,11 @@
 package io.github.jpicklyk.mcptask.current.lifecycle.internal.domain
 
+import io.github.jpicklyk.mcptask.current.lifecycle.ItemFacts
+import io.github.jpicklyk.mcptask.current.lifecycle.RequiredNote
+import io.github.jpicklyk.mcptask.current.lifecycle.TransitionSnapshot
+import io.github.jpicklyk.mcptask.current.lifecycle.evaluateNotes
 import io.github.jpicklyk.mcptask.current.model.item.Role
+import io.github.jpicklyk.mcptask.current.model.item.Trigger
 import io.github.jpicklyk.mcptask.current.model.note.Note
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
@@ -15,6 +20,8 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -152,11 +159,33 @@ class AcceptanceGatePredicateTest {
             target: Role?
         ) = entries.inScope(scope, Role.WORK, target, { it.satisfiedBy != null }) { it.role }.map { it.key }
 
-        for (scope in NoteScope.entries) {
+        for (scope in NoteScope.entries - NoteScope.ACCEPTANCE_ONLY) {
             for (target in listOf(Role.WORK, Role.REVIEW, null)) {
                 assertEquals(listOf("report"), covered(scope, target), "$scope into $target")
             }
             assertEquals(listOf("q", "acceptance", "report"), covered(scope, Role.TERMINAL), "$scope into terminal")
         }
+        for (target in listOf(Role.WORK, Role.REVIEW, null)) {
+            assertEquals(emptyList(), covered(NoteScope.ACCEPTANCE_ONLY, target), "acceptance only into $target")
+        }
+        assertEquals(listOf("q", "acceptance"), covered(NoteScope.ACCEPTANCE_ONLY, Role.TERMINAL), "only the decided entries")
+    }
+
+    @Test
+    fun `P6 a cancel-origin cascade evaluates only a decided entry, and nothing without one`() {
+        val trigger = Trigger.Cascade.Complete(cancelOrigin = true)
+
+        fun evaluate(vararg required: RequiredNote) =
+            evaluateNotes(
+                TransitionSnapshot(item = ItemFacts(UUID.randomUUID(), Role.WORK), requiredNotes = required.toList()),
+                trigger
+            )
+
+        val plainNote = RequiredNote("report", Role.WORK)
+        assertNull(evaluate(plainNote), "an ungated type has no note gate")
+        val evaluation = assertNotNull(evaluate(plainNote, RequiredNote("acceptance", Role.WORK, satisfiedByDecision = true)))
+        assertEquals(listOf("acceptance"), evaluation.missing.map { it.key })
+        assertTrue(evaluation.blocks)
+        assertNull(evaluation.violations)
     }
 }

@@ -22,6 +22,9 @@ byte-identical, per `task-scope` §6.1 rule 1 / DEC-1 — this is the byte-ident
 > **Note purpose re-record.** The three `query_items_schema_*.json` captures gained `notePurpose` last in `features`. The
 > seat-less invariant is unchanged: still no `seat`, `seats` or `missingBySeat`.
 
+> **Acceptance gate re-record.** The three `query_items_schema_*.json` captures gained `acceptanceGate` last in
+> `features`. The seat-less invariant is unchanged.
+
 > **Default seats re-record (decision 0024).** The three `query_items_schema_*.json` captures gained `defaultSeats` (the
 > server's default seats, each `declared: false`) and `seatDispatch` in place of `bindingListAdd` in `features`. The
 > seat-less invariant is unchanged: still no `seat`, `seats` or `missingBySeat`.
