@@ -645,14 +645,14 @@ reads only open and paused runs, so a finished run is never mistaken for an open
 
 Ship takes accepted work to done, on a closed run (Ship follows the close, and the retrospective with it). `step --run <run> --result <file>` takes one event:
 
-- `[{"event": "ship", "items"?: ["<short>"]}]`, before the merge: send it where the project's merge step arms the merge, and on a type with an acceptance gate after the acceptance is answered.
+- `[{"event": "ship", "items"?: ["<short>"]}]`, before the merge: send it where the project's merge step arms the merge. On a type with an acceptance gate it follows the yes that `/task-orchestrator:accept` takes; for a yes given while the run is open, send it after the close.
 - `[{"event": "merged", "sha": "<merged sha>", "items"?: ["<short>"]}]`, once the merge has happened.
 
-`items` narrows the event to those plan items; without it every plan item is meant. Either event on a run that is not closed, an unknown short or an empty list exits 2. No Ship call carries a token.
+`items` narrows the event to those plan items; without it every plan item is meant. In per-item mode pass the `items` of the merged PR on `merged`, so an item whose PR has not merged is not shipped. Either event on a run that is not closed, an unknown short or an empty list exits 2. No Ship call carries a token.
 
 **Ready.** An item ships when it is in work or review, `start` reaches terminal, every note a decision fills is filled, and nothing but its ship record (the note with `purpose: ship-record`) is missing. `step` reads this from the server on every entry and names why an item is not ready.
 
-**Before the merge.** Over the ready items `step` runs the declared `accept` steps (`methods/project-step.md`), then verifies each step's commits: the subject ends with `[<short>]` of a shipping item in that worktree and the message has the step's `Seat:` line. A step that is not done, or a finding, leaves the items accepted: fix it and send `ship` again. When every step is clean the items are merge-ready and `step` reports that the merge may be armed. `step` never arms or merges.
+**Before the merge.** Over the ready items `step` runs the declared `accept` steps (`methods/project-step.md`), then verifies each step's commits: the subject ends with `[<short>]` of a shipping item in that worktree and the message has the step's `Seat:` line. A step that is not done, or a finding, leaves the items accepted: fix it and send `ship` again. A finding on a commit is fixed by rewriting that commit first, because a `ship` sent again records a new HEAD and no longer checks the old commit. When every step is clean the items are merge-ready and `step` reports that the merge may be armed. `step` never arms or merges.
 
 **After the merge.** The shipping items are the merge-ready ones, plus any other whose type declares a ship record that is still missing while the item is otherwise ready, so a later session resumes Ship with `merged` once the PR has merged (else with `ship`) from the same run folder. The post-merge steps (Step 7a) run first. Then, per shipping item, `step` writes the declared ship record (the merge, the run, how each post-merge step ended), sends one `start` over those items (the server closes an auto parent), and goes on to Step 7b. An item with no ship record and no `ship` event is left to the project's own complete. In shared mode a type with a ship record completes its children only after the merge, so its feature review runs on `merged`, not on `closure`.
 

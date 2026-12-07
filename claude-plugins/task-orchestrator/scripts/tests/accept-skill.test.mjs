@@ -109,7 +109,7 @@ test('AS8: decisions.md says a stale dedupe key is refused', () => {
 test('AS9: the Ship section names the merged items in per-item mode and rewrites a failing commit', () => {
   const ship = section(read('../../skills/run-wave/references/post-run.md'), '## Ship');
   assert.match(ship, /per-item mode[^.]*`items`[^.]*`merged`/);
-  assert.match(ship, /rewrite[^.]*commit/i);
+  assert.match(ship, /rewrit[a-z]*[^.]*commit/i);
 });
 
 test('AS10: the Ship changelog fragment says retried once, then a decision, on every merged event', () => {

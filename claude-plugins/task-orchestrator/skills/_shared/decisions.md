@@ -36,6 +36,8 @@ hold the duty.
 - `dedupeKey` convention: `<short-id>:<raiser>:<kind>-<n>`. Re-raising the same key returns the
   existing decision, and when that decision is already answered nothing is blocked
   (`blocked: false`). A new deviation on the same item therefore needs a new `-<n>`.
+- A key whose decision was answered before the item last left terminal is refused
+  (`idempotency_mismatch`), for every item type: raise again as `-<n+1>`.
 - Token: a seat passes its seat token. An orchestrator passes the run token for a member of
   an open or paused run, and no token for an item outside a run.
 - Errors on `data.results[0].error`: `invalid_request` with `/class` (the class is not declared;

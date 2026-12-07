@@ -277,7 +277,7 @@ Example: after a user answers a decision on a red test, the orchestrator's re-di
 
 ## Readiness and acceptance
 
-These concepts come from the user-journey work ([design/](design/README.md)) and are not yet in code. Each entry fixes the word before the code that introduces it. Method words such as epic, story, charter or increment are not Task Orchestrator concepts: a project's schema may name its item types and notes that way, and the tool reads them only as types and notes.
+These concepts come from the user-journey work ([design/](design/README.md)). An entry whose `In code:` says none fixes the word before the code that introduces it. Method words such as epic, story, charter or increment are not Task Orchestrator concepts: a project's schema may name its item types and notes that way, and the tool reads them only as types and notes.
 
 ### IDEAS loop
 
@@ -292,7 +292,7 @@ Each point is called a moment. The moments are composable: a workflow uses the o
 
 Distinct from: an item's phases, which the server gates; a moment is the user's act, not a state. Evaluate is also distinct from review, the seat's check that comes before it.
 Don't call it: Accept or Improve for the moments (`accept` and `tune` stay the entry names).
-In code: none.
+In code: the accept skill (Evaluate), and the run helper's `step` events `ship` and `merged` (Ship); the other moments have none yet.
 
 ### Building item
 
@@ -314,7 +314,15 @@ In code: none yet (`purpose: goal`, [0015](design/decisions/0015-note-purpose.md
 The user's verdict that an item delivers what was asked, judged against its own notes and the rulings on it, after which it is shipped or sent back. An item at any depth of the tree can be accepted.
 
 Distinct from: review, a seat's independent check of the work against its plan. Review comes before acceptance and does not replace it. Also distinct from acceptance criteria, the testable statements a schema's note records for an item, which its tests and reviews are checked against.
-In code: `satisfied_by` on a note entry (`SatisfiedBy`, `NoteSchemaEntry.satisfiedBy`), checked on a transition into terminal (`GatePredicate.filledNoteKeys`).
+In code: `satisfied_by` on a note entry (`SatisfiedBy`, `NoteSchemaEntry.satisfiedBy`), checked on a transition into terminal (`GatePredicate.filledNoteKeys`); the accept skill takes the verdict.
+
+### Conditional grant
+
+An acceptance the user gives ahead of the work, in their own words (such as "yes, and accept on green"). It is recorded as an answered decision with a conditional option and applies only when the finished item's card passes: review passed, findings disposed, build green at HEAD and no decision open.
+
+Distinct from: plan approval and a plain yes to a plan, which agree to the work and accept nothing in advance.
+Don't call it: auto-accept.
+In code: `conditional_options` on a `satisfied_by` entry (`SatisfiedBy.conditionalOptions`), and the accept skill.
 
 ## Sizing
 
