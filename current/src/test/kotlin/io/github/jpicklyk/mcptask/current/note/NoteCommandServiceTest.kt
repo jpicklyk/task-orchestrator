@@ -1,7 +1,5 @@
 package io.github.jpicklyk.mcptask.current.note
 
-import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
-import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.claim.ok
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigLayer
@@ -28,6 +26,8 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import io.github.jpicklyk.mcptask.current.note.internal.domain.NoteSeatRule
 import io.github.jpicklyk.mcptask.current.note.internal.domain.SeatVerdict
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
+import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
+import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.test.TestConfigResolver
 import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase

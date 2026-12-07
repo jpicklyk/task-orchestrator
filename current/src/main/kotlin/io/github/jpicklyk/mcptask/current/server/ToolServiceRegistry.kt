@@ -1,0 +1,146 @@
+package io.github.jpicklyk.mcptask.current.server
+
+import io.github.jpicklyk.mcptask.current.config.ConfigToolServices
+import io.github.jpicklyk.mcptask.current.dependency.DependencyToolServices
+import io.github.jpicklyk.mcptask.current.event.EventToolServices
+import io.github.jpicklyk.mcptask.current.item.ItemToolServices
+import io.github.jpicklyk.mcptask.current.item.OverviewQueries
+import io.github.jpicklyk.mcptask.current.itemwrite.ItemWriteToolServices
+import io.github.jpicklyk.mcptask.current.knowledge.KnowledgeToolServices
+import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleToolServices
+import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleTools
+import io.github.jpicklyk.mcptask.current.note.NoteToolServices
+import io.github.jpicklyk.mcptask.current.platform.tool.ToolServiceLookup
+import io.github.jpicklyk.mcptask.current.report.ReportToolServices
+import io.github.jpicklyk.mcptask.current.run.DecisionService
+import io.github.jpicklyk.mcptask.current.run.RunLimits
+import io.github.jpicklyk.mcptask.current.run.RunToolServices
+import kotlin.reflect.KClass
+
+/**
+ * The [ToolServiceLookup] over one [ToolExecutionContext]: builds each per-slice services holder from the context on
+ * first lookup, and builds the [RunLimits] the run holder carries beside the context's [DecisionService]. A holder
+ * takes the context's lazy services as [Lazy] values, so
+ * building it touches no store. It never serves the [ToolExecutionContext] itself, so no production select or op can take the
+ * whole context; a test that needs it for a fixture spec passes the dispatcher its own [ToolServiceLookup].
+ *
+ * Not shared: a [ToolDispatcher] defaults to its own over its context (a test may pass another lookup), and holds it for its life. The one production
+ * dispatcher is the only consumer, and [RunLimits] holds no mutable state, so a second registry over the same context
+ * only builds a second instance of it; no process-wide memo is needed.
+ */
+class ToolServiceRegistry(
+    private val tec: ToolExecutionContext
+) : ToolServiceLookup {
+    private val decisionService: Lazy<DecisionService> = lazy { tec.decisionService }
+
+    private val runLimits: Lazy<RunLimits> =
+        lazy { RunLimits(tec.repositoryProvider, tec.unitOfWork, tec.runService, tec.seatService, decisionService.value) }
+
+    private val holders: Map<KClass<*>, Lazy<Any>> =
+        mapOf(
+            ItemToolServices::class to lazy { item() },
+            EventToolServices::class to lazy { event() },
+            ItemWriteToolServices::class to lazy { itemWrite() },
+            LifecycleToolServices::class to lazy { lifecycle() },
+            DependencyToolServices::class to lazy { dependency() },
+            ConfigToolServices::class to lazy { config() },
+            RunToolServices::class to lazy { run() },
+            ReportToolServices::class to lazy { ReportToolServices(tec.unitOfWork, tec.clock) },
+            NoteToolServices::class to lazy { note() },
+            KnowledgeToolServices::class to lazy { knowledge() }
+        )
+
+    override fun isRegistered(type: KClass<*>): Boolean = type in holders
+
+    override fun <S : Any> get(type: KClass<S>): S {
+        val holder = holders[type] ?: error("No tool services holder is registered for ${type.qualifiedName}")
+        return type.java.cast(holder.value)
+    }
+
+    private fun item() =
+        ItemToolServices(
+            items = { tec.workItemRepository() },
+            unitOfWork = tec.unitOfWork,
+            overviewQueries = OverviewQueries(tec.unitOfWork),
+            schemaPin = lazy { tec.schemaPinService }
+        )
+
+    private fun event() =
+        EventToolServices(
+            items = { tec.workItemRepository() },
+            events = { tec.repositoryProvider.eventStore() }
+        )
+
+    private fun itemWrite() =
+        ItemWriteToolServices(
+            stores = tec.repositoryProvider,
+            unitOfWork = tec.unitOfWork,
+            configResolver = tec.configResolver,
+            itemCommand = lazy { tec.itemCommandService },
+            dependencyCommand = lazy { tec.dependencyCommandService },
+            noteCommand = lazy { tec.noteCommandService },
+            planDocument = lazy { tec.planDocumentService },
+            schemaPin = lazy { tec.schemaPinService },
+            advanceFactory = lazy { tec.advanceServiceFactory() }
+        )
+
+    private fun lifecycle() =
+        LifecycleToolServices(
+            stores = tec.repositoryProvider,
+            unitOfWork = tec.unitOfWork,
+            clock = tec.clock,
+            configResolver = tec.configResolver,
+            workViewQueries = tec.workViewQueries,
+            nextItemRecommender = tec.nextItemRecommender,
+            claim = lazy { tec.claimService },
+            advanceFactory = lazy { tec.advanceServiceFactory() }
+        )
+
+    private fun dependency() =
+        DependencyToolServices(
+            stores = tec.repositoryProvider,
+            unitOfWork = tec.unitOfWork,
+            dependencyCommand = lazy { tec.dependencyCommandService }
+        )
+
+    private fun config() =
+        ConfigToolServices(
+            stores = tec.repositoryProvider,
+            unitOfWork = tec.unitOfWork,
+            configResolver = tec.configResolver,
+            configService = tec.configService,
+            statusGraphs = LifecycleTools.statusGraphs()
+        )
+
+    private fun run() =
+        RunToolServices(
+            stores = tec.repositoryProvider,
+            unitOfWork = tec.unitOfWork,
+            clock = tec.clock,
+            configResolver = tec.configResolver,
+            run = lazy { tec.runService },
+            seat = lazy { tec.seatService },
+            decision = decisionService,
+            limits = runLimits,
+            advanceFactory = lazy { tec.advanceServiceFactory() }
+        )
+
+    private fun note() =
+        NoteToolServices(
+            stores = tec.repositoryProvider,
+            unitOfWork = tec.unitOfWork,
+            bodySource = tec.bodySource,
+            noteCommand = lazy { tec.noteCommandService }
+        )
+
+    private fun knowledge() =
+        KnowledgeToolServices(
+            stores = tec.repositoryProvider,
+            unitOfWork = tec.unitOfWork,
+            bodySource = tec.bodySource,
+            document = lazy { tec.documentService },
+            link = lazy { tec.linkService },
+            search = lazy { tec.searchService },
+            related = lazy { tec.relatedService }
+        )
+}

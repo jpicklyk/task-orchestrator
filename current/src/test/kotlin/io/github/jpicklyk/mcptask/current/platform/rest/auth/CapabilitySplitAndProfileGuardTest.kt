@@ -16,9 +16,6 @@ import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksKeySetP
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksResult
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.rest.ApiBearerAuth
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.ops.opsRoutes
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.ToolRegistry
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.item.internal.sqlite.findByFilters
 import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
@@ -35,6 +32,9 @@ import io.github.jpicklyk.mcptask.current.platform.call.configName
 import io.github.jpicklyk.mcptask.current.platform.call.grants
 import io.github.jpicklyk.mcptask.current.platform.call.toCallPrincipal
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
+import io.github.jpicklyk.mcptask.current.server.rest.opsRoutes
+import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
+import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.FixtureToolServices
 import io.github.jpicklyk.mcptask.current.test.tools.FixtureTools

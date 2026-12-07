@@ -1,14 +1,14 @@
 package io.github.jpicklyk.mcptask.current.knowledge.internal.wire
 
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.ToolRegistry
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.knowledge.DocumentKind
 import io.github.jpicklyk.mcptask.current.note.NoteUpsertCommand
 import io.github.jpicklyk.mcptask.current.parity.DocsParityScenarios
 import io.github.jpicklyk.mcptask.current.parity.McpResult
 import io.github.jpicklyk.mcptask.current.parity.callMcp
+import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
+import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

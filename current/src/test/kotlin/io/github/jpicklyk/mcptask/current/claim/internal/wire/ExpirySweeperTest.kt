@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.claim.internal.wire
 
-import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.claim.CLAIM_T
 import io.github.jpicklyk.mcptask.current.claim.ClaimRig
 import io.github.jpicklyk.mcptask.current.claim.ClaimService
@@ -9,6 +8,7 @@ import io.github.jpicklyk.mcptask.current.claim.ok
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
+import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.delay

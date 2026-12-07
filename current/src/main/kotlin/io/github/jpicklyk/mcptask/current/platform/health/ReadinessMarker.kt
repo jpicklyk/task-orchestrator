@@ -24,7 +24,7 @@ class ReadinessMarker(
     /**
      * Creates [path] (and any missing parent directories) so the file exists. Throws if the parent
      * directory cannot be created or the file cannot be written (e.g. an unwritable readiness
-     * directory) — callers map that failure to [io.github.jpicklyk.mcptask.current.interfaces.mcp.Reason.READINESS_MARKER].
+     * directory) — callers map that failure to [io.github.jpicklyk.mcptask.current.server.Reason.READINESS_MARKER].
      */
     fun markReady() {
         path.parent?.let { Files.createDirectories(it) }

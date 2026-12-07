@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
  * Independent test-author suite for item b1addc2b -- "Fail closed on unparseable global config".
  * Covers test-plan scenarios S2, S5, S10, S11 plus the fingerprint probe, exercising the global-config
  * YAML loader ([GlobalConfigFile]) directly. Composition-level coverage (build() over a broken global
- * config) is in `io.github.jpicklyk.mcptask.current.interfaces.mcp.GlobalConfigStartupFailClosedTest`.
+ * config) is in `io.github.jpicklyk.mcptask.current.server.mcp.GlobalConfigStartupFailClosedTest`.
  *
  * Oracle source: the item's frozen `diagnosis` note (decisions D1, D4) and `test-plan` note
  * (queue phase), written before this fix's implementation existed -- never this file's own reading

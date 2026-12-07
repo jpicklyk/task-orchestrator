@@ -1,7 +1,6 @@
 package io.github.jpicklyk.mcptask.current.run.internal.wire
 
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.ToolServiceRegistry
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.run.DecisionAnswerBasis
 import io.github.jpicklyk.mcptask.current.model.run.DecisionDecidedBy
@@ -20,6 +19,7 @@ import io.github.jpicklyk.mcptask.current.run.DecisionAnswerCommand
 import io.github.jpicklyk.mcptask.current.run.DecisionCaller
 import io.github.jpicklyk.mcptask.current.run.DecisionRaiseCommand
 import io.github.jpicklyk.mcptask.current.run.RunToolServices
+import io.github.jpicklyk.mcptask.current.server.ToolServiceRegistry
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking

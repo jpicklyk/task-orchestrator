@@ -1,8 +1,8 @@
 package io.github.jpicklyk.mcptask.current.test.tools
 
-import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.ToolServiceRegistry
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolServiceLookup
+import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.server.ToolServiceRegistry
 import kotlin.reflect.KClass
 
 /**

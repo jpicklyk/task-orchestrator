@@ -1,8 +1,5 @@
 package io.github.jpicklyk.mcptask.current.application.service
 
-import io.github.jpicklyk.mcptask.current.bootstrap.CompositionResult
-import io.github.jpicklyk.mcptask.current.bootstrap.ServerComposition
-import io.github.jpicklyk.mcptask.current.bootstrap.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.config.RuleGetResult
 import io.github.jpicklyk.mcptask.current.config.RuleListResult
 import io.github.jpicklyk.mcptask.current.config.RuleService
@@ -19,6 +16,9 @@ import io.github.jpicklyk.mcptask.current.model.knowledge.PlanDocumentStatus
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
+import io.github.jpicklyk.mcptask.current.server.CompositionResult
+import io.github.jpicklyk.mcptask.current.server.ServerComposition
+import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.test.createTreeOp
 import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.itemsWrite

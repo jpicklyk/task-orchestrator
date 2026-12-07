@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.knowledge
 
-import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.knowledge.internal.app.search.Ranker
 import io.github.jpicklyk.mcptask.current.knowledge.internal.domain.search.QueryTokenizer
 import io.github.jpicklyk.mcptask.current.knowledge.internal.domain.search.RrfFusion
@@ -10,6 +9,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.port.ReadScope
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
+import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
