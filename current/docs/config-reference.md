@@ -72,7 +72,7 @@ refuses.
 ### Note entry `purpose`
 
 `purpose` names the job a note does for the tool's code, so a plugin finds the note by its job and never by its key
-([0015](../../design/decisions/0015-note-purpose.md)). The server parses, validates and serves it and never acts on it.
+([0015](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0015-note-purpose.md)). The server parses, validates and serves it and never acts on it.
 The values:
 
 - `closure-record`: the note that records what the work leaves for the retrospective.
