@@ -58,7 +58,7 @@ A plan with no `adoptedBy` is still pending. `docs_read` `get` with `kind: "plan
 {"tool": "items_read", "select": "overview", "args": {"itemId": "4b7d0e19"}}
 ```
 
-5. **Offer the conditional grant.** When a materialized item's schema serves non-empty `conditionalOptions` on its `satisfiedBy` entry and that decision class is not `human-only`, end Phase 1 with one plain choice, "yes" or "yes, and accept on green", naming those items, and end the turn; Phase 2 starts on the reply. Only the user's own words that grant it are recorded, per item, as [accept](../accept/SKILL.md#record-a-grant) describes, before any run opens. A plain yes grants nothing, and neither does the plan approval or a permission mode.
+5. **Offer the conditional grant.** When a materialized item's schema serves non-empty `conditionalOptions` on its `satisfiedBy` entry and that decision class is not `human-only` (`decisions_read` `list` with the root's `rootId`, then `data.classes[<rootId>][<class>].answerers`), end Phase 1 with one plain choice, "yes" or "yes, and accept on green", naming those items, and end the turn; Phase 2 starts on the reply. Only the user's own words that grant it are recorded, per item, as [accept](../accept/SKILL.md#record-a-grant) describes, before any run opens. A plain yes grants nothing, and neither does the plan approval or a permission mode.
 
 Do not dispatch implementation agents until materialization is complete; they need the item ids to report progress.
 

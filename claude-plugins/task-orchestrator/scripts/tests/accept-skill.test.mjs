@@ -67,7 +67,7 @@ test('AS3: a type with no review phase says so, the build check precedes a condi
 
 test('AS4: post-plan offers the grant once, only the user\'s own words make one', () => {
   const text = postPlan();
-  for (const needle of ['conditionalOptions', 'human-only', 'yes, and accept on green', 'own words', 'accept/SKILL.md']) {
+  for (const needle of ['conditionalOptions', 'human-only', 'yes, and accept on green', 'own words', 'accept/SKILL.md', 'decisions_read', 'data.classes']) {
     assert.ok(text.includes(needle), needle);
   }
   assert.match(text, /plain yes[^.]*grants nothing/);
