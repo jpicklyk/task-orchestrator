@@ -5,7 +5,7 @@ package io.github.jpicklyk.mcptask.current.model.schema
  * A closed list the plugin owns and the server publishes: code finds a note by its purpose, never by its key. The
  * server parses, validates and serves the field and never acts on it.
  *
- * The first eight are the tool's own mechanisms; [GOAL], [FINDING] and [RULING] serve the entry skills.
+ * The first nine are the tool's own mechanisms; [GOAL], [FINDING] and [RULING] serve the entry skills.
  *
  * @property wire the exact config and wire spelling.
  */
@@ -20,6 +20,7 @@ enum class NotePurpose(
     TEST_PLAN("test-plan"),
     CARRY_IN_DISPOSITIONS("carry-in-dispositions"),
     RUN_POINTER("run-pointer"),
+    SHIP_RECORD("ship-record"),
     GOAL("goal"),
     FINDING("finding"),
     RULING("ruling");

@@ -503,7 +503,7 @@ when given (one fixed order: per-root type, global type, per-root `default`, glo
 config). The `itemId` path resolves the item's fully trait-merged schema over its own `rootId` (a pinned item over
 its pinned config versions and base schema, so `configFingerprint` is the pinned layer's). The view is
 `{type, configFingerprint, configSource, schemaVersion?, stale?, notes: [{key, role, required, description,
-purpose?, guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
+purpose?, satisfiedBy?, guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
 `schemaVersion` and `stale` are the item's pin view as in the full item view (item path only). `owningSeat` is the
 entry's [owning seat](https://github.com/jpicklyk/task-orchestrator/blob/main/GLOSSARY.md#owning-seat), a string or JSON `null` (unowned), on every entry. Seats,
 dispatch and the type-path vs item-path difference are described in

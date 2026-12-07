@@ -7,6 +7,7 @@ import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.note.OwningSeat
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 
 /**
@@ -49,11 +50,14 @@ fun interface ConfigStructuralValidator {
  * trait defined in the document or in the server layer; every trait `resources[].key` must be declared in the server
  * resource registry; a `lifecycle: none` schema declares no `seats` of its own and no `required: true` note (a
  * lifecycle-free item has no phase, so no gate could ever enforce either); the `runs:` block (allowed in either scope)
- * follows [runsValueViolations] and the `decision_classes:` block (either scope) [decisionClassesValueViolations]. For
+ * follows [runsValueViolations] and the `decision_classes:` block (either scope) [decisionClassesValueViolations]; a
+ * schema merged with its default traits, and a trait on its own, holds at most one `satisfied_by` entry. For
  * a [ConfigScope.SERVER] document the
  * document is the server layer, so it is checked against
  * itself. [serverLayer] is the server-wide config (today the global file); with none, a per-root document sees no
  * server traits and an empty registry.
+ *
+ * A `satisfied_by` entry naming a human-only or undeclared decision class draws a warning.
  *
  * A schema whose merged seats (through [TraitResolver], server-layer traits included) own no required note it lists draws a
  * warning here, so `push` and the import store it. Lint is separate: [lint] returns warning-only quality findings for a
@@ -102,7 +106,8 @@ class ConfigValidator(
             semanticWarnings =
                 traitOrderWarnings(document, root, scope, serverLayer) +
                 unownedRequiredNoteWarnings(document, scope, serverLayer) +
-                purposeDuplicateWarnings(document, scope, serverLayer)
+                purposeDuplicateWarnings(document, scope, serverLayer) +
+                satisfiedByClassWarnings(document, scope, serverLayer)
         }
 
         val order = compareBy<ConfigViolation>({ it.path }, { it.reason })
@@ -636,6 +641,77 @@ class ConfigValidator(
         }
     }
 
+    /**
+     * One `satisfied_by` entry per type: an error for a schema whose merged notes (its own and its default traits',
+     * through [TraitResolver]) hold two or more, and for a trait whose own notes do. Item traits are unknown here.
+     */
+    private fun satisfiedByCountViolations(
+        document: ConfigDocument,
+        scope: ConfigScope,
+        serverLayer: ConfigLayer?,
+    ): List<ConfigViolation> {
+        val resolver = TraitResolver(traitLayers(document, scope, serverLayer))
+        val schemas =
+            document.workItemSchemas.map { (name, schema) ->
+                Triple("work_item_schemas", name, resolver.mergeSchema(schema, emptyList(), name).notes)
+            }
+        val traits = document.traits.map { (name, notes) -> Triple("traits", name, notes) }
+        return (schemas + traits).mapNotNull { (section, name, notes) ->
+            val keys = notes.filter { it.satisfiedBy != null }.map { it.key }
+            if (keys.size < 2) return@mapNotNull null
+            ConfigViolation(
+                pointer(section, name),
+                "only one note may declare satisfied_by, found ${keys.joinToString(", ") { "'$it'" }}",
+            )
+        }
+    }
+
+    /**
+     * A warning for every `satisfied_by` entry whose decision class is human-only or neither declared nor built in. A
+     * per-root class entry replaces the server layer's of the same name. A trait of this document reports at
+     * `/traits/<name>`; a schema reports its other merged entries, a server trait's included.
+     */
+    private fun satisfiedByClassWarnings(
+        document: ConfigDocument,
+        scope: ConfigScope,
+        serverLayer: ConfigLayer?,
+    ): List<ConfigViolation> {
+        val layers = traitLayers(document, scope, serverLayer)
+        val resolver = TraitResolver(layers)
+        val classes = layers.decisionClasses()
+
+        fun warning(
+            section: String,
+            name: String,
+            note: NoteSchemaEntry,
+        ): ConfigViolation? {
+            val decisionClass = note.satisfiedBy?.decisionClass ?: return null
+            val declared = classes[decisionClass]
+            val problem =
+                when {
+                    declared?.answerers == DecisionRequestAnswerers.HUMAN_ONLY -> "is human-only"
+                    declared == null && decisionClass !in BUILT_IN_DECISION_CLASSES -> "is not declared"
+                    else -> return null
+                }
+            return ConfigViolation(
+                pointer(section, name),
+                "note '${note.key}' is satisfied by decision class '$decisionClass', which $problem",
+            )
+        }
+
+        val traitNotes = document.traits.values.flatten()
+        val fromTraits = document.traits.flatMap { (name, notes) -> notes.mapNotNull { warning("traits", name, it) } }
+        val fromSchemas =
+            document.workItemSchemas.flatMap { (name, schema) ->
+                resolver
+                    .mergeSchema(schema, emptyList(), name)
+                    .notes
+                    .filter { it !in traitNotes }
+                    .mapNotNull { warning("work_item_schemas", name, it) }
+            }
+        return fromTraits + fromSchemas
+    }
+
     /** `notes (added: ..; removed: ..; changed: ..)` between a per-root and a server note list, or null when equal. */
     private fun noteDiff(
         mine: List<NoteSchemaEntry>,
@@ -756,6 +832,8 @@ class ConfigValidator(
             }
         }
 
+        out.addAll(satisfiedByCountViolations(document, scope, serverLayer))
+
         if (root.containsKey("runs")) out.addAll(runsValueViolations(root["runs"]))
         if (root.containsKey("decision_classes")) out.addAll(decisionClassesValueViolations(root["decision_classes"]))
 
@@ -867,6 +945,12 @@ class ConfigValidator(
 
         /** The classes whose answerers can be raised but never lowered to `any-actor`. */
         private val DECISION_NEVER_ANY_ACTOR = setOf("run-budget", "attempt-cap")
+
+        /**
+         * The names of the built-in decision classes, none of them human-only unless a config says so. Mirrors the run
+         * slice's table, which config cannot call; a test holds the two equal.
+         */
+        internal val BUILT_IN_DECISION_CLASSES: Set<String> = setOf("run-budget", "attempt-cap", "deviation", "question")
 
         /** A decision class name. */
         private val DECISION_CLASS_NAME = Regex("^[a-z][a-z0-9_-]{0,63}$")

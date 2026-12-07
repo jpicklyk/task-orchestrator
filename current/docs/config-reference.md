@@ -83,6 +83,7 @@ The values:
 - `test-plan`: the plan whose scenario ids a count is checked against.
 - `carry-in-dispositions`: the record of carried-in items; once per owning seat.
 - `run-pointer`: the note that points an item at its run.
+- `ship-record`: the note that records what shipping the work did ([0026](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0026-ship-is-a-composable-stage.md)).
 - `goal`, `finding`, `ruling`: the note an entry skill reads as the goal, a finding or a ruling.
 
 An unknown or non-string value is an error when a config is pushed or imported and a warning when it is migrated; the
@@ -90,6 +91,38 @@ entry is kept without a purpose. When traits merge, a key's purpose comes from i
 same purpose and the same owning seat in one resolved schema draw a `config` `validate` warning and a WARN each time the
 schema resolves, and both are kept. `items_read` `schema` and `config` `effective` serve `purpose` on a note that
 declares one, and the `notePurpose` feature advertises it.
+
+### Note entry `satisfied_by`
+
+`satisfied_by` names the answered decision that satisfies a note entry, so that signing off work is an answer rather
+than a note body ([0012](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0012-acceptance-gate-note-form.md)). The server parses, validates and serves it; it does not yet change what satisfies a gate.
+
+```yaml
+work_item_schemas:
+  feature:
+    notes:
+      - key: acceptance
+        role: review
+        required: true
+        seat: orchestrator
+        satisfied_by:
+          decision_class: acceptance
+          options: [accept]
+          conditional_options: [accept-on-green]
+decision_classes:
+  acceptance:
+    answerers: director-or-human
+```
+
+`decision_class` is a [decision class](#decision-classes-decision_classes) name. `options` lists the option keys that
+satisfy the entry; the optional `conditional_options` lists those that satisfy it only on a condition. Both follow the
+decision's option-key form, are non-empty when present and share no key, and the entry must be `required: true`. An
+entry that breaks one of these is an error when pushed and a warning when migrated, and is kept without `satisfied_by`.
+
+A type may hold one such entry: `config` `validate` refuses a second in a schema merged with its default traits, or in
+one trait. A second one added by an item's own traits is kept. A class that is `human-only`, or neither declared nor
+built in, draws a warning. `items_read` `schema` and `config` `effective` serve `satisfiedBy` as
+`{decisionClass, options, conditionalOptions?}`.
 
 ### Default seats
 

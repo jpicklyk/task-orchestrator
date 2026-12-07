@@ -99,6 +99,18 @@ fun buildFullSchemaEntriesJson(
                 put("required", JsonPrimitive(entry.required))
                 put("description", JsonPrimitive(entry.description))
                 entry.purpose?.let { put("purpose", JsonPrimitive(it.wire)) }
+                entry.satisfiedBy?.let { satisfiedBy ->
+                    put(
+                        "satisfiedBy",
+                        buildJsonObject {
+                            put("decisionClass", JsonPrimitive(satisfiedBy.decisionClass))
+                            put("options", JsonArray(satisfiedBy.options.map { JsonPrimitive(it) }))
+                            if (satisfiedBy.conditionalOptions.isNotEmpty()) {
+                                put("conditionalOptions", JsonArray(satisfiedBy.conditionalOptions.map { JsonPrimitive(it) }))
+                            }
+                        }
+                    )
+                }
                 entry.guidance?.let { put("guidance", JsonPrimitive(it)) }
                 entry.skill?.let { put("skill", JsonPrimitive(it)) }
                 if (entry.skills.size >= 2) put("skills", JsonArray(entry.skills.map { JsonPrimitive(it) }))

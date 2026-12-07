@@ -25,7 +25,7 @@ import org.slf4j.LoggerFactory
  * ## Merge rules
  *
  * - **Notes**: base notes first, then trait notes in trait order, one entry per key. A key's content
- *   (role, description, guidance, skill, maxLength, seat, independentOf, purpose) comes from its FIRST
+ *   (role, description, guidance, skill, maxLength, seat, independentOf, purpose, satisfiedBy) comes from its FIRST
  *   declaration (the base schema before any trait); `required` is true when ANY declaration marks it.
  * - **Seats**: base seats first, then trait seats in trait order; the first declaration of a name
  *   wins (later ones are dropped with a WARN), and a second `enters: true` seat in a phase that

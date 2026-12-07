@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.model.note
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.schema.NotePurpose
 import io.github.jpicklyk.mcptask.current.model.schema.ReviewLane
+import io.github.jpicklyk.mcptask.current.model.schema.SatisfiedBy
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.SkillMode
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
@@ -58,6 +59,8 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * @property purpose The job this note does for the tool's code, from the closed list [NotePurpose]. Null means none
  *   declared. The server parses, validates and serves it and never acts on it; a key's purpose comes from its first
  *   declaration when traits merge.
+ * @property satisfiedBy The answered decision that satisfies this entry; see [SatisfiedBy]. Null means none declared.
+ *   Only a required entry carries one; a key's value comes from its first declaration when traits merge.
  */
 data class NoteSchemaEntry(
     val key: String,
@@ -73,7 +76,8 @@ data class NoteSchemaEntry(
     val skills: List<String> = listOfNotNull(skill),
     val skillMode: SkillMode = SkillMode.INVOKE,
     val lane: ReviewLane? = null,
-    val purpose: NotePurpose? = null
+    val purpose: NotePurpose? = null,
+    val satisfiedBy: SatisfiedBy? = null
 ) {
     init {
         require(skills.firstOrNull() == skill) { "skill must be the first of skills" }

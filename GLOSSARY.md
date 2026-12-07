@@ -314,7 +314,7 @@ In code: none yet (`purpose: goal`, [0015](design/decisions/0015-note-purpose.md
 The user's verdict that an item delivers what was asked, judged against its own notes and the rulings on it, after which it is shipped or sent back. An item at any depth of the tree can be accepted.
 
 Distinct from: review, a seat's independent check of the work against its plan. Review comes before acceptance and does not replace it. Also distinct from acceptance criteria, the testable statements a schema's note records for an item, which its tests and reviews are checked against.
-In code: none yet.
+In code: `satisfied_by` on a note entry (`SatisfiedBy`, `NoteSchemaEntry.satisfiedBy`); no gate reads it yet.
 
 ## Sizing
 
