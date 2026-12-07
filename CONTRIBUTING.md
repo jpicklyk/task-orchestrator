@@ -149,15 +149,11 @@ Fixes #53
 - Handlers receive collaborators through their slice's tool-services holder (`env`, built from the one `ToolExecutionContext` in `ToolServiceRegistry`); do not construct services inline
 
 **Architecture**:
-- Follow the layer model — domain and model (the shared model) → application → infrastructure → interfaces, outer layers may depend on inner ones, never the reverse (see below for enforcement)
-- Domain layer must remain framework-agnostic
+- The server is laid out slice first: one package per capability, beside the shared model (`model/`), the platform (`platform/`) and the host (`server/`); the terms are in [GLOSSARY.md](GLOSSARY.md). Inside a slice, dependencies point inward (see below for enforcement)
+- The shared model stays framework-agnostic
 - Use repository pattern for data access
 - A tool is a `ToolSpec` of selects or ops registered in `buildToolSpecs()` (`server/tool/ToolRegistry.kt`); its request classes live in its slice (the top package, `<slice>/internal/app/` or the op file) and its selects and ops in `<slice>/internal/wire/`, contributed to the registry through `<Slice>Tools`, for example `DependencyTools`
-- Layering is enforced by `current/src/test/kotlin/.../architecture/LayeringTest.kt` (Konsist), and
-  `PackageCycleTest` keeps the `application/<sub>` packages acyclic. Both check against two-way-ratcheted
-  baselines under `current/src/test/resources/architecture/` (`layering-baseline.txt`,
-  `package-cycle-baseline.txt`) that are empty: any new violation or cycle fails the test. Fix the import
-  or move the shared type down instead of adding a baseline line.
+- The layout is enforced by `current/src/test/kotlin/.../architecture/SliceArchitectureTest.kt` (Konsist), whose rules are listed in `SliceRules.kt` beside it. There is no baseline: any violation fails the test. Fix the reference or move the shared type down
 
 ### Adding New Tools
 

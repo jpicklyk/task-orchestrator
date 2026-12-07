@@ -121,14 +121,4 @@ class TransactionOpenerTest {
         assertEquals(0, violations("val transactionCount = 3").size)
         assertEquals(0, violations("fail(\"modified by another transaction (version mismatch)\")").size)
     }
-
-    // S16 (oracle: plans/v4-phase1-core.md lines 104-105, task-scope section 8): RepositoryProvider moved to
-    // application.port, so the four layering-baseline lines that mentioned it are gone, and the dependency write
-    // route reaches the database only through the UnitOfWork (no Exposed import).
-    @Test
-    fun `S16 the layering baseline carries no RepositoryProvider lines`() {
-        val lines = java.io.File("src/test/resources/architecture/layering-baseline.txt").readLines()
-        val offending = lines.filter { !it.trim().startsWith("#") && "RepositoryProvider" in it }
-        assertTrue(offending.isEmpty(), "RepositoryProvider violations were fixed by the move; delete: $offending")
-    }
 }

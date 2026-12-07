@@ -16,13 +16,13 @@ Paths are relative to `current/src/main/kotlin/io/github/jpicklyk/mcptask/curren
 
 **Item phases.**
 
-- Five roles: queue, work, review, blocked, terminal (`model/item/Role.kt:8-14`). Seven user triggers: start, complete, block, hold, resume, cancel, reopen (`domain/lifecycle/Trigger.kt:14-20`).
-- The transition table is data (`domain/lifecycle/TransitionTable.kt:78-114`). `start` from work goes to review when the schema has a review phase, else to terminal (`TransitionTable.kt:90`, `:157`). `start` from review goes to terminal (`:98`). `complete` goes to terminal from queue, work or review. `cancel` goes to terminal from every non-terminal role. `reopen` goes from terminal to queue (`:109-112`).
+- Five roles: queue, work, review, blocked, terminal (`model/item/Role.kt:8-14`). Seven user triggers: start, complete, block, hold, resume, cancel, reopen (`model/item/Trigger.kt:14-20`).
+- The transition table is data (`lifecycle/internal/domain/TransitionTable.kt:78-114`). `start` from work goes to review when the schema has a review phase, else to terminal (`TransitionTable.kt:90`, `:157`). `start` from review goes to terminal (`:98`). `complete` goes to terminal from queue, work or review. `cancel` goes to terminal from every non-terminal role. `reopen` goes from terminal to queue (`:109-112`).
 - A type has a review phase when any of its notes has role review (`model/schema/WorkItemSchema.kt:40`).
-- Gates run in a fixed order, first failure wins: ownership, seat, table, warrant, hold, review-pending, decision-pending, dependency, note, lease (`domain/lifecycle/TransitionPolicy.kt:503-514`).
-- The note gate's scope (`domain/lifecycle/NoteScope.kt:14-21`): `start` and the start cascade check the current phase's required notes; `complete` and a complete cascade check every phase; a complete cascade whose chain began with `cancel` skips the note gate; every other trigger, `cancel` included, skips it.
-- "Filled" means a non-blank body (`application/service/GatePredicate.kt:36`). The snapshot loader computes the filled keys only for triggers the note gate covers (`application/service/TransitionSnapshotLoader.kt:148-157`, scope by `NoteScope.kt:14-21`). The same unit can already read the item's decisions (`application/port/LifecycleStoreProvider.kt:22`, `:37-42`).
-- Every applied transition sets `roleChangedAt` and records an `item.transitioned` event with its from and to roles (`application/service/AdvanceService.kt:1076`, `:1119-1136`). Leaving terminal re-pins the item to the config heads (`AdvanceService.kt:1087-1095`). The event store can read an item's events by type, newest first (`platform/port/EventStore.kt:84-90`).
+- Gates run in a fixed order, first failure wins: ownership, seat, table, warrant, hold, review-pending, decision-pending, dependency, note, lease (`lifecycle/TransitionPolicy.kt:503-514`).
+- The note gate's scope (`lifecycle/internal/domain/NoteScope.kt:14-21`): `start` and the start cascade check the current phase's required notes; `complete` and a complete cascade check every phase; a complete cascade whose chain began with `cancel` skips the note gate; every other trigger, `cancel` included, skips it.
+- "Filled" means a non-blank body (`lifecycle/internal/domain/GatePredicate.kt:36`). The snapshot loader computes the filled keys only for triggers the note gate covers (`lifecycle/internal/app/TransitionSnapshotLoader.kt:148-157`, scope by `NoteScope.kt:14-21`). The same unit can already read the item's decisions (`lifecycle/LifecycleStoreProvider.kt:22`, `:37-42`).
+- Every applied transition sets `roleChangedAt` and records an `item.transitioned` event with its from and to roles (`lifecycle/AdvanceService.kt:1076`, `:1119-1136`). Leaving terminal re-pins the item to the config heads (`AdvanceService.kt:1087-1095`). The event store can read an item's events by type, newest first (`platform/port/EventStore.kt:84-90`).
 
 **Lifecycle modes and the cascade.**
 
@@ -38,7 +38,7 @@ Paths are relative to `current/src/main/kotlin/io/github/jpicklyk/mcptask/curren
 - Raise returns the existing request when one with the same root, scope key and dedupe key is not withdrawn, answered ones included (`DecisionService.kt:110-114`).
 - Withdraw needs the raiser or the run's token (`DecisionService.kt:45-47`). Nothing withdraws a decision when its item is cancelled or reopened.
 - Who may answer: `human-only` admits a human credential with a real proof and no seat token; `director-or-human` also admits a seat-less caller whose credential grants decide, on any profile; `any-actor` admits anyone (`run/DecisionCommands.kt:46-61`, `run/internal/app/RunPermissions.kt:45`). The `answer` op is served on the director profile only (`run/internal/wire/RunsAnswerOp.kt:28`).
-- Over stdio every call runs as the local principal: kind agent, proof none (`platform/call/LocalPrincipal.kt:16-23`, `bootstrap/CurrentMcpServer.kt:323`), so it is never a human. A stdio process serves one profile, chosen by `MCP_TOOL_PROFILE` (`CurrentMcpServer.kt:181-190`).
+- Over stdio every call runs as the local principal: kind agent, proof none (`platform/call/LocalPrincipal.kt:16-23`, `server/CurrentMcpServer.kt:323`), so it is never a human. A stdio process serves one profile, chosen by `MCP_TOOL_PROFILE` (`CurrentMcpServer.kt:181-190`).
 - An answer never moves the item. In Claude Code the `decision-guard` hook also denies a subagent's `answer` (`claude-plugins/task-orchestrator/hooks/decision-guard.mjs:3-15`); other harnesses have no such hook.
 
 ## Diagrams

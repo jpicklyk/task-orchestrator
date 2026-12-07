@@ -126,7 +126,7 @@ dependencies {
     testImplementation(libs.junit.params)
     testRuntimeOnly(libs.junit.engine)
 
-    // Konsist — architecture layering test (LayeringTest.kt)
+    // Konsist - architecture guards (SliceArchitectureTest.kt and its neighbours)
     testImplementation(libs.konsist)
 
     // ASM - bytecode reader for the request-field consumption guard (RequestFieldConsumptionGuardTest.kt); test classpath only

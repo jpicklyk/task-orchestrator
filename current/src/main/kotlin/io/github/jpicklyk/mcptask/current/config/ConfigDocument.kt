@@ -24,9 +24,8 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * decide whether to fall through, and applies its own default (e.g. `"warn"`) only once it knows
  * no layer opined at all.
  *
- * This type is pure data: no infrastructure, no interfaces, no `kotlinx.serialization` imports —
- * only domain model types and Kotlin stdlib collections, so `application` -> `infrastructure`/
- * `interfaces` layering is never at risk from this file (enforced by `LayeringTest`).
+ * This type is pure data: no `kotlinx.serialization` imports, only shared model types and Kotlin
+ * stdlib collections.
  *
  * The 3.x `schema_resolution` key is no longer modeled: a document carrying it still parses, with one
  * finding saying the key was removed, and the key has no effect.

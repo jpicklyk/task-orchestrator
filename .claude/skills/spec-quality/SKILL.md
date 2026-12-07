@@ -22,7 +22,7 @@ was opened.
 
 **A slice or package refactor is cut by kind of change.** One mechanical-moves item (a scripted
 move is one item whatever its file count), one semantic item per slice whose ports or behaviour
-change, and one rules-and-guards item (`LayeringRules.kt`, ratchet baselines). Whether they share
+change, and one rules-and-guards item (`SliceRules.kt`, ratchet baselines). Whether they share
 one PR follows the split reasons of the `decomposing-work` skill; a scripted move across a whole
 slice tree is the case that can need its own PR.
 
