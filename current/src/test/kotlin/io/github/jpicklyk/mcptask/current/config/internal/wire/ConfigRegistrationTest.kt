@@ -1,13 +1,12 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
 import io.github.jpicklyk.mcptask.current.parity.ParityCoverage
 import io.github.jpicklyk.mcptask.current.parity.ParityKind
 import io.github.jpicklyk.mcptask.current.parity.ParityToken
 import io.github.jpicklyk.mcptask.current.parity.ProductionParity
 import io.github.jpicklyk.mcptask.current.parity.installParityRestApp
 import io.github.jpicklyk.mcptask.current.parity.parityAuthConfig
+import io.github.jpicklyk.mcptask.current.parity.str
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
@@ -15,6 +14,7 @@ import io.github.jpicklyk.mcptask.current.platform.tool.orchestration
 import io.github.jpicklyk.mcptask.current.server.tool.ToolDescriber
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.ToolSurfaceChecks
 import io.ktor.client.request.delete

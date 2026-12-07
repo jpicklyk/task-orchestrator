@@ -2,7 +2,6 @@ package io.github.jpicklyk.mcptask.current.note.internal.wire
 
 import io.github.jpicklyk.mcptask.current.config.ConfigLayer
 import io.github.jpicklyk.mcptask.current.config.PerRootConfigSource
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
@@ -16,6 +15,7 @@ import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.callTool
 import io.github.jpicklyk.mcptask.current.test.putNote
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase

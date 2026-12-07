@@ -1,7 +1,7 @@
 package io.github.jpicklyk.mcptask.current.platform.sqlite
 
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.P7Raw
 import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.management.FlywayDatabaseSchemaManager
+import io.github.jpicklyk.mcptask.current.test.P7Raw
 import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.BaselineDataset
 import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.GoldenV17
 import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.UpgradeHarness

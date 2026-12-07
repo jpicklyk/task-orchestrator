@@ -1,7 +1,6 @@
 package io.github.jpicklyk.mcptask.current.server.tool
 
 import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.parity.FixtureParityCatalog
 import io.github.jpicklyk.mcptask.current.parity.installParityRestApp
@@ -26,6 +25,7 @@ import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.buildProfileServer
 import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
 import io.github.jpicklyk.mcptask.current.server.mcp.McpOperationAdapter
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.ApiReferenceDocs
 import io.github.jpicklyk.mcptask.current.test.tools.FixtureToolServices

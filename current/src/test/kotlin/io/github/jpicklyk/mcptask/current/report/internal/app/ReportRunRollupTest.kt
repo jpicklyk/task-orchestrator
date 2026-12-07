@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.report.internal.app
 
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.P7Raw
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.ForbiddenScope
@@ -16,6 +15,7 @@ import io.github.jpicklyk.mcptask.current.run.AttemptCounts
 import io.github.jpicklyk.mcptask.current.run.DecisionCounts
 import io.github.jpicklyk.mcptask.current.run.RunHeader
 import io.github.jpicklyk.mcptask.current.run.StalledSeat
+import io.github.jpicklyk.mcptask.current.test.P7Raw
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking

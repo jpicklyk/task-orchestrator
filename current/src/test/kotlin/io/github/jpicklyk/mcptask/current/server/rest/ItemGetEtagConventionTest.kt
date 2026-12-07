@@ -1,7 +1,7 @@
 package io.github.jpicklyk.mcptask.current.server.rest
 
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.irRestApp
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
+import io.github.jpicklyk.mcptask.current.parity.irRestApp
+import io.github.jpicklyk.mcptask.current.parity.make
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout

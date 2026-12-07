@@ -4,8 +4,6 @@ import io.github.jpicklyk.mcptask.current.claim.ClaimResult
 import io.github.jpicklyk.mcptask.current.claim.LeaseAcquireResult
 import io.github.jpicklyk.mcptask.current.claim.ReleaseResult
 import io.github.jpicklyk.mcptask.current.claim.ok
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.test.P11Driver.Companion.rejections
 import io.github.jpicklyk.mcptask.current.test.P11Driver.Companion.transitioned
@@ -18,6 +16,8 @@ import io.github.jpicklyk.mcptask.current.test.errorKind
 import io.github.jpicklyk.mcptask.current.test.errorRetryAfterMs
 import io.github.jpicklyk.mcptask.current.test.flag
 import io.github.jpicklyk.mcptask.current.test.missingKeys
+import io.github.jpicklyk.mcptask.current.test.payload
+import io.github.jpicklyk.mcptask.current.test.str
 import io.github.jpicklyk.mcptask.current.test.text
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray

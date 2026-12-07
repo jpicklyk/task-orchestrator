@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.knowledge.internal.sqlite.search
 
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.P7Raw
 import io.github.jpicklyk.mcptask.current.knowledge.Analyzer
 import io.github.jpicklyk.mcptask.current.knowledge.Candidate
 import io.github.jpicklyk.mcptask.current.knowledge.Corpus
@@ -17,6 +16,7 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.note.Note
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
+import io.github.jpicklyk.mcptask.current.test.P7Raw
 import io.github.jpicklyk.mcptask.current.test.sqlite.CycleTriggers
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking

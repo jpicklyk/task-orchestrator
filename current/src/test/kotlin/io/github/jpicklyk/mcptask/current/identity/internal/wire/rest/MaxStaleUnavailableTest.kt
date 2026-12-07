@@ -26,13 +26,13 @@ import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksKeySetP
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksResult
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.KeySetUnavailableException
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpAuthHttpFixture
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.FROM_START
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.emit
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
 import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
+import io.github.jpicklyk.mcptask.current.test.FROM_START
+import io.github.jpicklyk.mcptask.current.test.emit
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.get

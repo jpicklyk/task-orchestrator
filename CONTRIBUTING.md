@@ -353,9 +353,6 @@ typical duration, or when it pins CPU. To run one directly use
   companion `@JvmField`, `SqliteTestDatabase.perClass()` (one per class, for read-only tests); use
   `SqliteTestDatabase.open().use { }` when one test needs several databases. Pass `db.database` (never a
   global default) to `transaction(db = ...)`.
-- For unit tests that only need collaborators stubbed, use the shared `MockRepositoryProvider`
-  (`current/src/test/kotlin/.../test/MockRepositoryProvider.kt`); it stubs every `RepositoryProvider`
-  accessor and a reflection test fails when a new accessor is left unstubbed.
 - Migration and upgrade tests build their starting database with `UpgradeHarness` (see
   `UpgradeHarnessTest` and `GoldenV17UpgradeTest`).
 

@@ -2,8 +2,6 @@ package io.github.jpicklyk.mcptask.current.claim.internal.wire
 
 import io.github.jpicklyk.mcptask.current.claim.ClaimService
 import io.github.jpicklyk.mcptask.current.claim.LeaseAcquireResult
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.server.rest.ADMIN_TOKEN
 import io.github.jpicklyk.mcptask.current.server.rest.ADMIN_TOKEN_ID
@@ -11,7 +9,9 @@ import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.server.rest.configureTestApp
 import io.github.jpicklyk.mcptask.current.test.EnvelopeConformance
 import io.github.jpicklyk.mcptask.current.test.SettableClock
+import io.github.jpicklyk.mcptask.current.test.payload
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.str
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get

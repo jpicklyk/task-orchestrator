@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.run.internal.wire
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.parity.PARITY_CLOCK
 import io.github.jpicklyk.mcptask.current.parity.ParityHarness
@@ -20,6 +19,7 @@ import io.github.jpicklyk.mcptask.current.server.mcp.PlannedSurfaceChecks
 import io.github.jpicklyk.mcptask.current.server.tool.ToolDescriber
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.ToolGoldens
 import io.github.jpicklyk.mcptask.current.test.tools.ToolSurfaceChecks

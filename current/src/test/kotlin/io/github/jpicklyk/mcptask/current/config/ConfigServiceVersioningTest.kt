@@ -2,8 +2,6 @@ package io.github.jpicklyk.mcptask.current.config
 
 import io.github.jpicklyk.mcptask.current.claim.ok
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
 import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
@@ -15,7 +13,9 @@ import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallTelemetry
 import io.github.jpicklyk.mcptask.current.platform.eventrecording.withEventActor
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
+import io.github.jpicklyk.mcptask.current.test.payload
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.str
 import io.github.jpicklyk.mcptask.current.upgrade.DataStepKind
 import io.github.jpicklyk.mcptask.current.upgrade.DataStepPhase
 import io.github.jpicklyk.mcptask.current.upgrade.internal.app.steps.ConfigCanonicalizeStep

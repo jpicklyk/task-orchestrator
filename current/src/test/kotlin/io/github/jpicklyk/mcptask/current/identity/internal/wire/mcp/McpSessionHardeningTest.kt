@@ -3,7 +3,6 @@ package io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp
 import io.github.jpicklyk.mcptask.current.identity.BindOutcome
 import io.github.jpicklyk.mcptask.current.identity.McpSessionPrincipals
 import io.github.jpicklyk.mcptask.current.identity.SdkSessions
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.LOCAL_PRINCIPAL
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
@@ -11,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.server.mcp.ServerSdkSessions
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.request.header

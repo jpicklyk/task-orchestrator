@@ -4,9 +4,6 @@ import io.github.jpicklyk.mcptask.current.event.internal.wire.ApiEventBus
 import io.github.jpicklyk.mcptask.current.event.internal.wire.eventRoutes
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.FROM_START
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.awaitSubscribers
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
 import io.github.jpicklyk.mcptask.current.model.event.EventClass
 import io.github.jpicklyk.mcptask.current.model.event.EventClasses
@@ -20,6 +17,9 @@ import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.server.ToolServiceRegistry
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
+import io.github.jpicklyk.mcptask.current.test.FROM_START
+import io.github.jpicklyk.mcptask.current.test.awaitSubscribers
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.header
