@@ -32,7 +32,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Contents:**
   - Phase 1 (done, #784): leaves only by default (`includeParents` opts out), and a `builds: false` property on a schema or trait, pinned on the item, that keeps questions and containers away from build seats. `claim` by selector shares the eligibility.
   - Phase 2, server half (parked 2026-12-05, [0004](decisions/0004-next-means-startable.md)): "notes filled" computed by the server, with a filter on `next` and `list`. Reopen on an observed seat dispatched on an unready item.
-  - Phase 2, plugin: one shared "notes filled" definition (every required queue-phase note has a non-empty body; a schema-free item counts) in one plugin file that ralph, the run-wave frontier and post-plan route 3 link to, instead of each keeping its own text.
+  - Phase 2, plugin (done, #907): one shared "notes filled" definition (every required queue-phase note has a body that is not blank; a schema-free item counts) in one plugin file that ralph, the run-wave frontier and post-plan route 3 link to, instead of each keeping its own text.
 - **Depends on:** nothing.
 - **Size:** M. **Risk:** low; it is the fix every caller already works around. Traversal across parents stays held; the sibling rank landed in P8 (#818, [0013](decisions/0013-sibling-rank.md)).
 
