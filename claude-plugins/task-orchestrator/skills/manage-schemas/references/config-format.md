@@ -44,10 +44,9 @@ work_item_schemas:
         guidance: "..."        # Optional - read with items_read select schema and fields ["guidance"]; advance and items_read context return guidanceKey (a reference)
         skill: "security-review" # Optional - example value; a skill to invoke when filling this note (shown as skillPointer)
         skill_mode: method-on-diff # Optional - with skill: the skill is a method the reviewer applies to the owned diff, not a skill to invoke
-        purpose: goal            # Optional - the note's job for the plugin's code (goal, closure-record, findings-register, ...): the plugin finds a note by its purpose, never by its key
+        purpose: goal            # Optional - the note's job for the plugin's code (goal, closure-record, findings-register, ...): the plugin finds a note by its purpose, never by its key (see "Note purpose and satisfied_by")
         maxLength: 4000         # Optional - max body length (chars); enforced on every note write per note_limits.mode
-        # purpose: closure-record  # Optional - the job this note does for the plugin's code (see "Note purpose and satisfied_by")
-        # satisfied_by: {decision_class: acceptance, options: [accept]}  # Optional - an answered decision fills this note (same section)
+        # satisfied_by: {decision_class: acceptance, options: [accept]}  # Optional - an answered decision fills this note (see "Note purpose and satisfied_by")
 
 traits:
 
