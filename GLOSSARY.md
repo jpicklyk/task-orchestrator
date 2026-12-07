@@ -335,3 +335,45 @@ One of Direct, Delegated or Parallel: how much machinery a piece of work gets.
 
 Distinct from: orchestrator placement, which says what hosts the orchestrator of a run, and from the session layers, which say who is acting.
 In code: `TIER_NAMES`.
+
+## Server layout
+
+How the server's source is laid out. `SliceArchitectureTest` enforces it from the paths alone.
+
+### Slice
+
+A first-level server package, other than `model`, `platform` and `server`, that owns one capability. Below its public surface it holds only the layer folders `internal/{domain,app,sqlite,wire}/`.
+
+Distinct from: an audit slice, one scoped part of a codebase that an auditor reads.
+Don't call it: module, feature, component.
+In code: a first folder under the `current/` source root; `GuardSupport.sliceOf`.
+
+### Public surface
+
+A slice's top package: the only part of it another slice may reference. It includes the slice's tool contribution, `<Slice>Tools`, which only the host references.
+
+Don't call it: API, facade.
+In code: `<slice>/*.kt`.
+
+### Shared model
+
+The types every slice may use, which depend on nothing but the Java and Kotlin standard libraries and hold no service, store or suspending function.
+
+Distinct from: a slice's `internal/domain`, the rules that slice alone owns.
+Don't call it: domain, entities, common.
+In code: `model/`.
+
+### Platform
+
+Plumbing without business rules, open to every slice and referencing none.
+
+Don't call it: common, utils, infrastructure.
+In code: `platform/<folder>/`. A folder whose code uses the database or a transport library is an adapter, which a slice's `internal/app` may not reference.
+
+### Host
+
+The code that assembles the server and starts it, and the only code that sees every slice's tool contribution.
+
+Distinct from: the server process, and the agent host that loads the plugin.
+Don't call it: bootstrap.
+In code: `server/` and `CurrentMain.kt`.
