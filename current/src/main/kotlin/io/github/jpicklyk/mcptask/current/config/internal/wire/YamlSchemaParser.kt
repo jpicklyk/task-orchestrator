@@ -25,6 +25,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.IndependenceMode
 import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
 import io.github.jpicklyk.mcptask.current.model.schema.LaneOutput
+import io.github.jpicklyk.mcptask.current.model.schema.NotePurpose
 import io.github.jpicklyk.mcptask.current.model.schema.ReviewLane
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.SkillMode
@@ -98,7 +99,8 @@ internal object ConfigKeyCatalog {
             "independent_of",
             "shared",
             "skill_mode",
-            "lane"
+            "lane",
+            "purpose"
         )
     val NOTE_LANE: Set<String> = setOf("output", "after")
     val ORCHESTRATOR_BINDING: Set<String> = setOf("rules", "skills")
@@ -1678,6 +1680,7 @@ internal object YamlSchemaParser {
         val skillMode = parseSkillMode(raw["skill_mode"], skill != null || skills.isNotEmpty(), entryPath, warnings)
 
         val lane = parseLane(raw["lane"], parsedRole, key, entryPath, warnings)
+        val purpose = parsePurpose(raw["purpose"], key, entryPath, warnings)
 
         val maxLengthRaw = raw["maxLength"]
         val maxLength =
@@ -1743,6 +1746,7 @@ internal object YamlSchemaParser {
             skills = if (skills.isNotEmpty()) skills else listOfNotNull(skill),
             skillMode = skillMode,
             lane = lane,
+            purpose = purpose,
         )
     }
 
@@ -1866,6 +1870,27 @@ internal object YamlSchemaParser {
                 return emptyList()
             }
         }
+    }
+
+    /**
+     * Reads a note entry's `purpose`. Absent or null is none. An unknown or non-string value is one soft finding (an
+     * error under strict parsing, a warning in migration mode) and the entry is kept without a purpose.
+     */
+    private fun parsePurpose(
+        raw: Any?,
+        key: String,
+        entryPath: String,
+        warnings: ParseFindings
+    ): NotePurpose? {
+        if (raw == null) return null
+        val purpose = (raw as? String)?.let { NotePurpose.fromConfigString(it) }
+        if (purpose == null) {
+            warnings.soft(
+                "$entryPath/purpose",
+                "Note entry (key='$key') 'purpose' '$raw' is not one of ${NotePurpose.entries.map { it.wire }}; ignoring"
+            )
+        }
+        return purpose
     }
 
     /** Reads `skill_mode`: `invoke` or `method-on-diff`; anything else, or a mode with no skill, is invoke. */

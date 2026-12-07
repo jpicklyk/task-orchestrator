@@ -465,7 +465,8 @@ traits:
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "seatDispatch"
+            "seatDispatch",
+            "notePurpose"
         )
 
     @Test

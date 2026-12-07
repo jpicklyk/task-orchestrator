@@ -10,7 +10,7 @@ Read each carry-in note (`notes_read` `get`, the item and the key). A carry-in n
 - `deferred to <item-id>`: another item takes it (the item exists);
 - `rejected because <reason>`: it does not apply, with the reason.
 
-`step` upserts the lines of each item, token-less, into that item's `orchestrator-carry-in-dispositions` note (the orchestrator's own note, never a planner-seat note) before launch; the implementer prompt names the key and requires it to be read.
+`step` upserts the lines of each item, token-less, into that item's late carry-in record (`lateCarryInRecord` in the plan: the carry-in record note the orchestrator owns, else `orchestrator-carry-in-dispositions`; the orchestrator's own note, never a planner-seat note) before launch; the implementer prompt names the key and requires it to be read.
 
 ## Output
 

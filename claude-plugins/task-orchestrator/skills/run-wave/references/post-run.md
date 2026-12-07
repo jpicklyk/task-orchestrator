@@ -193,6 +193,8 @@ unannotated `delegation-metadata` is then the implicit implementer's note.
 
 ## Step 3 — Orchestrator notes
 
+Every note named below is found by its purpose (0015): the plan's `notePurposes` gives the item's key for each purpose and `meta.scopeNotePurposes` the scope parent's. The names below are the fallback keys, read when the schema marks no note with that purpose.
+
 Two notes, written by you with `notes_write` `upsert` (body inline) under the run token
 (top-level `seatToken`): the run token may write the `orchestrator`-seat keys of run members,
 and a token-less write to such a key is refused. They are the front door's own notes about the run,

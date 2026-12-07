@@ -25,7 +25,7 @@ import org.slf4j.LoggerFactory
  * ## Merge rules
  *
  * - **Notes**: base notes first, then trait notes in trait order, one entry per key. A key's content
- *   (role, description, guidance, skill, maxLength, seat, independentOf) comes from its FIRST
+ *   (role, description, guidance, skill, maxLength, seat, independentOf, purpose) comes from its FIRST
  *   declaration (the base schema before any trait); `required` is true when ANY declaration marks it.
  * - **Seats**: base seats first, then trait seats in trait order; the first declaration of a name
  *   wins (later ones are dropped with a WARN), and a second `enters: true` seat in a phase that
@@ -54,6 +54,28 @@ class TraitResolver(
         base: WorkItemSchema,
         itemTraits: List<String>,
         subject: Any? = null,
+    ): WorkItemSchema = merge(base, itemTraits, subject).also { warnPurposeDuplicates(it, subject) }
+
+    /** One WARN per group of notes sharing a purpose and an owning seat in [schema]; nothing is dropped or thrown. */
+    private fun warnPurposeDuplicates(
+        schema: WorkItemSchema,
+        subject: Any?,
+    ) {
+        for (duplicate in schema.purposeDuplicates()) {
+            logger.warn(
+                "Notes {} on '{}' share the purpose '{}' and the owning seat '{}'; keeping all of them",
+                duplicate.keys,
+                subject ?: schema.type,
+                duplicate.purpose.wire,
+                duplicate.owningSeat ?: "unowned",
+            )
+        }
+    }
+
+    private fun merge(
+        base: WorkItemSchema,
+        itemTraits: List<String>,
+        subject: Any?,
     ): WorkItemSchema {
         val traits = order(itemTraits, base.defaultTraits)
         if (traits.isEmpty()) return base

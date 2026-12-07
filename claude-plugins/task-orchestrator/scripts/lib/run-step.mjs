@@ -70,6 +70,11 @@ import {
 } from './run-step-ctx.mjs'
 import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
 import { REVIEW_FAIL_CLASSES, REVIEW_FAIL_RE, STRUCTURED_RE, formatReviewFail } from '../provenance-lib.mjs'
+import { purposeKey } from '../../hooks/lib/note-purpose.mjs'
+import { DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE, REVIEW_VERDICTS } from '../../hooks/lib/parsed-formats.mjs'
+
+/** The key an item's schema gives a note purpose (the legacy key on a plan that carries no map). */
+const keyOf = (item, purpose) => purposeKey(item.notePurposes, purpose)
 
 export { findTokenKey, waitWord, REQUEST_CONTRACT, validateRequest }
 
@@ -188,7 +193,7 @@ export const DECIDE_SCHEMAS = {
   },
   'review-outcome': {
     type: 'object', required: ['verdict', 'blocking', 'observations', 'fixObservations'],
-    properties: { verdict: { type: 'string', enum: ['pass', 'pass-with-observations', 'fail'] }, blocking: STRS, observations: STRS,
+    properties: { verdict: { type: 'string', enum: [...REVIEW_VERDICTS] }, blocking: STRS, observations: STRS,
       class: { type: 'string', enum: REVIEW_FAIL_CLASSES }, reason: STR, fixSeat: STR, fixObservations: STRS },
   },
   dispositions: {
@@ -214,10 +219,6 @@ export const DECIDE_SCHEMAS = {
     type: 'object', required: ['beyondFinding'], properties: { beyondFinding: { type: 'boolean' }, reason: STR },
   },
 }
-
-const LATE_LINE_RE = /^(\S+): (in scope \(AC \d+\)|deferred to \S+|rejected because \S.*)$/
-
-const DISPOSITION_RE = /^(\S+): (fixed \S+|follow-up \S+|accepted: \S.*)$/
 
 /** checkDecide(kind, inputs, output) -> string[] of problems (empty when the output is good). */
 export function checkDecide(kind, inputs, output) {
@@ -339,7 +340,7 @@ function gatherItemReads(ctx) {
     const calls = [
       [`${s}/schema`, { tool: 'items_read', args: { select: 'schema', itemId: item.id } }],
       [`${s}/notes`, { tool: 'notes_read', args: { select: 'list', itemId: item.id, keys } }],
-      [`${s}/session-tracking`, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: 'session-tracking' } }],
+      [`${s}/${keyOf(item, 'closure-record')}`, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: keyOf(item, 'closure-record') } }],
     ]
     for (const key of ['task-scope', 'diagnosis', 'specification']) calls.push([`${s}/spec-${key}`, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key } }])
     const answers = []
@@ -413,7 +414,7 @@ function stageOwns(item, key) {
   return item.stages.some((st) => (st.notes || []).includes(key))
 }
 
-/** Step 3: delegation-metadata (provenance lines) and session-tracking (closure lines judged). */
+/** Step 3: the dispatch-provenance note (provenance lines) and the closure record (closure lines judged). */
 function stage3(ctx) {
   const items = ctx.plan.items
   const runView = ctx.pr.run && (ctx.pr.run.run || ctx.pr.run)
@@ -454,7 +455,7 @@ function stage3(ctx) {
   }
   const asked = items.filter((it) => {
     const schema = ctx.answer(`${it.short}/schema`)
-    return schemaNote(schema, 'session-tracking') && !stageOwns(it, 'session-tracking')
+    return schemaNote(schema, keyOf(it, 'closure-record')) && !stageOwns(it, keyOf(it, 'closure-record'))
   })
   let lines = null
   if (asked.length > 0) {
@@ -476,18 +477,20 @@ function stage3(ctx) {
   let waiting = false
   for (const it of items) {
     const schema = ctx.answer(`${it.short}/schema`)
-    const dm = schemaNote(schema, 'delegation-metadata')
+    const dmKey = keyOf(it, 'dispatch-provenance')
+    const dm = schemaNote(schema, dmKey)
     const line = ctx.pr.provenance[it.id]
-    if (dm && typeof line === 'string' && !stageOwns(it, 'delegation-metadata')) {
+    if (dm && typeof line === 'string' && !stageOwns(it, dmKey)) {
       // created once (expectedVersion 0); a version_conflict answer means the line is already there
-      const op = { op: 'upsert', itemId: it.id, key: 'delegation-metadata', role: dm.role || 'work', body: line, expectedVersion: 0 }
-      if (upsertOrphanAware(ctx, `${it.short}/delegation-metadata`, op) === PENDING) waiting = true
+      const op = { op: 'upsert', itemId: it.id, key: dmKey, role: dm.role || 'work', body: line, expectedVersion: 0 }
+      if (upsertOrphanAware(ctx, `${it.short}/${dmKey}`, op) === PENDING) waiting = true
     }
-    const st = schemaNote(schema, 'session-tracking')
+    const stKey = keyOf(it, 'closure-record')
+    const st = schemaNote(schema, stKey)
     const judged = lines && lines.items.find((x) => x.short === it.short)
-    if (st && judged && !stageOwns(it, 'session-tracking')) {
-      const op = { op: 'upsert', itemId: it.id, key: 'session-tracking', role: st.role || 'work', body: trackingBody(ctx, it, schema, judged) }
-      const ans = upsertOrphanAware(ctx, `${it.short}/session-tracking-write`, op)
+    if (st && judged && !stageOwns(it, stKey)) {
+      const op = { op: 'upsert', itemId: it.id, key: stKey, role: st.role || 'work', body: trackingBody(ctx, it, schema, judged) }
+      const ans = upsertOrphanAware(ctx, `${it.short}/${stKey}-write`, op)
       if (ans === PENDING) waiting = true
       // Step 4 judges the hold on the body written here, not on the read taken before it
       else if (ans !== BAD && !firstError(ans)) (ctx.pr.trackingWritten = ctx.pr.trackingWritten || {})[it.short] = op.body
@@ -506,7 +509,7 @@ function stage3(ctx) {
       }
       return lines.join('\n')
     }
-    if (!parentMerge(ctx, 'delegation-metadata', edit)) waiting = true
+    if (!parentMerge(ctx, 'dispatch-provenance', edit)) waiting = true
   }
   return !waiting
 }
@@ -525,14 +528,16 @@ function parentTarget(ctx) {
 }
 
 /**
- * parentMerge(ctx, key, edit) -> true when settled, false while a call is pending. Reads the parent's schema
- * (token-less), skips a parent whose schema does not declare `key`, reads the note, and writes edit(body) whole
+ * parentMerge(ctx, purpose, edit) -> true when settled, false while a call is pending. Reads the parent's schema
+ * (token-less), skips a parent whose schema does not declare the purpose's key (from `meta.scopeNotePurposes`, the
+ * legacy key without it), reads the note, and writes edit(body) whole
  * under the version it read. Any error is a gap named in the closed report's needs. `tag` keeps a second merge of the
  * same key apart from the first: its read and write are saved under their own names.
  */
-function parentMerge(ctx, key, edit, tag = '') {
+function parentMerge(ctx, purpose, edit, tag = '') {
   const t = parentTarget(ctx)
   if (!t) return true
+  const key = purposeKey(ctx.doc.meta && ctx.doc.meta.scopeNotePurposes, purpose)
   const gap = (code) => {
     const text = `parent ${t.p} ${key} not updated (${code})`
     if (!ctx.gaps.includes(text)) (ctx.pr.gaps = ctx.pr.gaps || []).push(text)
@@ -575,7 +580,7 @@ function trackingBody(ctx, item, schema, judged) {
   const resItem = (ctx.result.items || []).find((r) => r.id === item.id)
   const st = ctx.item(item.short)
   const review = hasReviewPhase(schema)
-  const reviewKey = ((dataOf(schema).notes || []).find((n) => n.role === 'review' && n.key === 'review-checklist') ||
+  const reviewKey = ((dataOf(schema).notes || []).find((n) => n.role === 'review' && n.key === keyOf(item, 'findings-register')) ||
     (dataOf(schema).notes || []).find((n) => n.role === 'review') || {}).key
   const failed = st.status === 'stopped' || st.status === 'failed'
   const outcome = failed ? `stopped: ${st.reason}` : review ? 'implemented, review pending' : 'success'
@@ -583,7 +588,7 @@ function trackingBody(ctx, item, schema, judged) {
   const verified = rp && rp.verified && rp.verified.command
     ? `${rp.verified.command} ${rp.verified.green ? 'green' : 'red'} at ${rp.verified.sha}`
     : 'not run (no orchestrator verify command)'
-  const existing = ctx.answer(`${item.short}/session-tracking`)
+  const existing = ctx.answer(`${item.short}/${keyOf(item, 'closure-record')}`)
   const out = [
     `Outcome: ${outcome}`,
     `Commits: ${commitsLine(resItem)}`,
@@ -592,7 +597,7 @@ function trackingBody(ctx, item, schema, judged) {
     `Friction: ${judged.friction || 'none'}`,
   ]
   if (judged.observations) out.push(`Observations: ${judged.observations}`)
-  out.push('Follow-ups: see orchestrator-confirmation')
+  out.push(`Follow-ups: see ${keyOf(item, 'finding-dispositions')}`)
   const kept = keptTrackingLines(callError(existing) ? '' : dataOf(existing).body)
   // rule live-checks: the first fill writes the **Live-owed** line from the spec note's matrix
   if (!kept.some((l) => /^\*\*Live-owed\*\*:/.test(l))) {
@@ -601,7 +606,7 @@ function trackingBody(ctx, item, schema, judged) {
   }
   out.push(...kept)
   // the Review line ends the body
-  if (review && reviewKey) out.push(`${REVIEW_NOTE_RULE} ${reviewKey}; fix cycles are recorded in the item's amendments note or its planning note's Amendment A<n> sections`)
+  if (review && reviewKey) out.push(`${REVIEW_NOTE_RULE} ${reviewKey}; fix cycles are recorded in the item's ${keyOf(item, 'fix-cycle-rulings')} note or its planning note's Amendment A<n> sections`)
   return out.join('\n')
 }
 
@@ -677,7 +682,7 @@ function liveOwedWait(ctx) {
     const bodies = []
     let pending = false
     for (const item of held) {
-      const ans = ctx.call(`${item.short}/session-tracking-live${lw.round + 1}`, runTokenCall(ctx, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: 'session-tracking' } }))
+      const ans = ctx.call(`${item.short}/${keyOf(item, 'closure-record')}-live${lw.round + 1}`, runTokenCall(ctx, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: keyOf(item, 'closure-record') } }))
       if (ans === PENDING) pending = true
       else bodies.push([item, callError(ans) ? '' : dataOf(ans).body])
     }
@@ -702,7 +707,7 @@ function stage4(ctx) {
     for (const item of ctx.plan.items) {
       if (!ctx.live(item.short)) continue
       const written = ctx.pr.trackingWritten && ctx.pr.trackingWritten[item.short]
-      const read = ctx.answer(`${item.short}/session-tracking`)
+      const read = ctx.answer(`${item.short}/${keyOf(item, 'closure-record')}`)
       const tracking = typeof written === 'string' ? written : callError(read) ? '' : dataOf(read).body
       if (liveOwedOpen(tracking, specBodiesOf(ctx, item))) {
         const it = ctx.item(item.short)
@@ -926,7 +931,7 @@ function mergeConfirmation(current, lines) {
   const other = []
   const findingLines = []
   for (const l of String(current || '').split('\n')) {
-    if (!l.trim() || /^\d+ of \d+ disposed$/.test(l.trim())) continue
+    if (!l.trim() || DISPOSED_COUNT_RE.test(l.trim())) continue
     if (/^A\d+:/.test(l)) {
       rulings.push(l)
       continue
@@ -944,14 +949,14 @@ function mergeConfirmation(current, lines) {
 }
 
 /** The orchestrator-confirmation upsert, after reading the current body. -> the write's answer, or PENDING. */
-function writeConfirmation(ctx, name, itemId, role, disp, tokened) {
+function writeConfirmation(ctx, name, itemId, role, disp, tokened, key) {
   const wrap = (payload) => (tokened ? runTokenCall(ctx, payload) : payload)
-  const cur = ctx.call(`${name}-read`, wrap({ tool: 'notes_read', args: { select: 'get', itemId, key: 'orchestrator-confirmation' } }))
+  const cur = ctx.call(`${name}-read`, wrap({ tool: 'notes_read', args: { select: 'get', itemId, key } }))
   if (cur === PENDING) return PENDING
   const e = callError(cur)
   // A body that could not be read is never overwritten: its lines would be lost.
   if (e && e.code !== 'not_found') return cur
-  const op = { op: 'upsert', itemId, key: 'orchestrator-confirmation', role, body: mergeConfirmation(e ? '' : dataOf(cur).body, disp.lines) }
+  const op = { op: 'upsert', itemId, key, role, body: mergeConfirmation(e ? '' : dataOf(cur).body, disp.lines) }
   return ctx.call(name, wrap({ tool: 'notes_write', ops: [op] }))
 }
 
@@ -1072,8 +1077,9 @@ export function mergeProvenanceBody(current, fresh) {
 function writeFailProvenance(ctx, item) {
   const s = item.short
   const schema = ctx.answer(`${s}/schema`)
-  const dm = schemaNote(schema, 'delegation-metadata')
-  if (!dm || stageOwns(item, 'delegation-metadata')) return true
+  const dmKey = keyOf(item, 'dispatch-provenance')
+  const dm = schemaNote(schema, dmKey)
+  if (!dm || stageOwns(item, dmKey)) return true
   const failBodies = ctx.pr.failProvenance || (ctx.pr.failProvenance = {})
   if (typeof failBodies[s] !== 'string') {
     const runView = ctx.pr.run && (ctx.pr.run.run || ctx.pr.run)
@@ -1088,17 +1094,17 @@ function writeFailProvenance(ctx, item) {
     const out = provenance({ core: ctx.core, doc: ctx.doc, result: ctx.result, method, turns: ctx.state.turns, meta, item: s, warnings: [] })
     failBodies[s] = out[item.id]
   }
-  const cur = ctx.call(`${s}/fail-provenance-read`, runTokenCall(ctx, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: 'delegation-metadata' } }))
+  const cur = ctx.call(`${s}/fail-provenance-read`, runTokenCall(ctx, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: dmKey } }))
   if (cur === PENDING) return false
   const gap = (code) => {
-    const text = `${s} delegation-metadata review-fail lines not written (${code})`
+    const text = `${s} ${dmKey} review-fail lines not written (${code})`
     if (!ctx.gaps.includes(text)) (ctx.pr.gaps = ctx.pr.gaps || []).push(text)
     return true
   }
   const ce = callError(cur)
   if (ce && ce.code !== 'not_found') return gap(ce.code || 'failed')
   const body = mergeProvenanceBody(ce ? '' : dataOf(cur).body, failBodies[s])
-  const op = { op: 'upsert', itemId: item.id, key: 'delegation-metadata', role: dm.role || 'work', body }
+  const op = { op: 'upsert', itemId: item.id, key: dmKey, role: dm.role || 'work', body }
   const version = ce ? 0 : dataOf(cur).version
   if (Number.isInteger(version)) op.expectedVersion = version
   const w = upsertOrphanAware(ctx, `${s}/fail-provenance-write`, op)
@@ -1186,13 +1192,14 @@ function reviewItem(ctx, item, reviewWave) {
         return true
       }
       const schema = ctx.answer(`${s}/schema`)
-      const oc = schemaNote(schema, 'orchestrator-confirmation')
+      const ocKey = keyOf(item, 'finding-dispositions')
+      const oc = schemaNote(schema, ocKey)
       if (oc) {
-        const w = writeConfirmation(ctx, `${s}/orchestrator-confirmation`, item.id, oc.role || 'review', disp, true)
+        const w = writeConfirmation(ctx, `${s}/${ocKey}`, item.id, oc.role || 'review', disp, true, ocKey)
         if (w === PENDING) return false
         const we = firstError(w)
         if (we) {
-          ctx.stop(s, `orchestrator-confirmation ${we.code}`)
+          ctx.stop(s, `${ocKey} ${we.code}`)
           return true
         }
       }
@@ -1475,7 +1482,7 @@ function stage7(ctx) {
       else lines[at] = `${lines[at]}; ${entry}`
       return lines.join('\n')
     }
-    if (!parentMerge(ctx, 'session-tracking', edit)) return false
+    if (!parentMerge(ctx, 'closure-record', edit)) return false
   }
   const text = reportText(ctx, 'closed', { close, friction: planned.length > 0 ? friction : ctx.pr.runFriction, needs: closedNeeds(ctx, close).join('; ') })
   ctx.report('report-closed', 'closed', text)
@@ -1573,7 +1580,7 @@ function featureClosure(ctx) {
       else lines.push(line)
       return lines.join('\n')
     }
-    if (!parentMerge(ctx, 'delegation-metadata', edit, '-review-fail')) return false
+    if (!parentMerge(ctx, 'dispatch-provenance', edit, '-review-fail')) return false
     ctx.report(`feature-${p}/report`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `feature review of ${p} failed (${outcome.class}): the orchestrator rules its fix cycle` }))
     return true
   }
@@ -1589,12 +1596,13 @@ function featureClosure(ctx) {
     ctx.report(`feature-${p}/report-dispositions`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `feature dispositions of ${p} invalid twice` }))
     return true
   }
-  const w = writeConfirmation(ctx, `feature-${p}/confirmation`, parentId, 'review', disp, false)
+  const confirmKey = purposeKey(ctx.doc.meta && ctx.doc.meta.scopeNotePurposes, 'finding-dispositions')
+  const w = writeConfirmation(ctx, `feature-${p}/confirmation`, parentId, 'review', disp, false, confirmKey)
   if (w === PENDING) return false
   const we = firstError(w)
   if (we) {
     // the parent is not completed without its dispositions
-    ctx.report(`feature-${p}/report-confirmation`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `write the orchestrator-confirmation of ${p} (${we.code})` }))
+    ctx.report(`feature-${p}/report-confirmation`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `write the ${confirmKey} of ${p} (${we.code})` }))
     return true
   }
   const done = ctx.call(`feature-${p}/complete`, { tool: 'advance', ops: [{ op: 'transition', itemId: parentId, trigger: 'complete' }] })

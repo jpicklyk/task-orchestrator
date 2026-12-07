@@ -25,6 +25,8 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 import { escalate, ceilingReached, loadPolicy } from './lib/dispatch-policy.mjs'
 import { selectPostRunSteps, laneSeatOf, resolveDispatch, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
+import { hasSeatLine } from '../hooks/lib/parsed-formats.mjs'
+import { purposeKey } from '../hooks/lib/note-purpose.mjs'
 
 export const STATE_CONTRACT = 'run-wave/state-v1'
 
@@ -658,7 +660,7 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
     for (const raw of opts.carryIns) {
       const k = typeof raw === 'string' ? raw.trim() : ''
       if (k === '') throw new Error('invalid args: --carry-in has an empty key')
-      if (!k.startsWith('carry-in-') || k === 'carry-in-dispositions' || k.length > 200) {
+      if (!k.startsWith('carry-in-') || k.length > 200) {
         throw new Error(`invalid args: --carry-in key ${k} must start carry-in-, not be carry-in-dispositions and be at most 200 characters`)
       }
       if (!givenCarryIns.includes(k)) givenCarryIns.push(k)
@@ -672,6 +674,13 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
     item = findItem(plan, idOrShort)
   } catch (e) {
     throw new Error(`invalid args: ${e.message}`)
+  }
+  // the record notes themselves (the item's resolved key and the legacy key) are never a carry-in key
+  const recordKeys = [purposeKey(item.notePurposes, 'carry-in-dispositions'), purposeKey(undefined, 'carry-in-dispositions')]
+  for (const k of givenCarryIns || []) {
+    if (recordKeys.includes(k)) {
+      throw new Error(`invalid args: --carry-in key ${k} must start carry-in-, not be carry-in-dispositions and be at most 200 characters`)
+    }
   }
   // opts.baseStage stands in for a declared seat the plan did not stage (the planner of an item resumed in work).
   const baseStage = item.stages.find((s) => s.seat === baseSeat)
@@ -730,7 +739,8 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
     : item
   let text = core.seatPrompt(promptPlan, promptItem, stage, outs, siblingsFromResult(plan, item, result))
   if (tokenFile) text = withRunsWriteTool(text, plan) + `\n${reseatTokenPart(plan, baseStage, tokenFile)}`
-  const hasAmendmentsNote = (item.stages || []).some((st) => Array.isArray(st.notes) && st.notes.includes('amendments'))
+  const rulingsKey = purposeKey(item.notePurposes, 'fix-cycle-rulings')
+  const hasAmendmentsNote = (item.stages || []).some((st) => Array.isArray(st.notes) && st.notes.includes(rulingsKey))
   const rewriteSentence = noteRewriteSentence(baseStage)
   // Only a writing seat commits; a read-only base gets the ruling clause alone.
   const commitSentence = baseStage.writes
@@ -745,10 +755,10 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
     namedKeys = ownedRewrites
   } else if (carryIns) {
     const keyList = carryIns.join(', ')
-    const ownsRecord = Array.isArray(baseStage.notes) && baseStage.notes.includes('carry-in-dispositions')
+    const ownsRecord = Array.isArray(baseStage.notes) && baseStage.notes.includes(purposeKey(item.notePurposes, 'carry-in-dispositions'))
     if (hasAmendmentsNote) {
-      rulingClause = `write ruling A${cycle} in the item's amendments note for carry-in notes ${keyList}, and work only that ruling.`
-      namedKeys = ['amendments', ...ownedRewrites]
+      rulingClause = `write ruling A${cycle} in the item's ${rulingsKey} note for carry-in notes ${keyList}, and work only that ruling.`
+      namedKeys = [rulingsKey, ...ownedRewrites]
     } else {
       rulingClause = `write section "## Amendment A${cycle}" of the item's planning note for carry-in notes ${keyList}, and work only that section.`
       namedKeys = ownedRewrites
@@ -759,8 +769,8 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
         : ' Put the carry-in dispositions in that section, never in the frozen planning note.'
     }
   } else if (hasAmendmentsNote) {
-    rulingClause = `work only ruling A${cycle} in the item's amendments note and the blocking findings it cites.`
-    namedKeys = ['amendments', ...ownedRewrites]
+    rulingClause = `work only ruling A${cycle} in the item's ${rulingsKey} note and the blocking findings it cites.`
+    namedKeys = [rulingsKey, ...ownedRewrites]
   } else {
     rulingClause = `work only section "## Amendment A${cycle}" of the item's planning note and the blocking findings it cites.`
     namedKeys = ownedRewrites
@@ -1245,20 +1255,8 @@ export function parseGitLog(text) {
   return commits
 }
 
-/**
- * hasSeatLine(body, seat) -> boolean. True when one line of body (split on \n) is exactly
- * `Seat: <seat>`, optionally followed by `-a<n>` (n >= 1, no leading zero), then only spaces,
- * tabs or a carriage return. The seat name is escaped before it enters the pattern, so a dot in
- * a review-lane seat is literal. Leading whitespace, another casing, a missing or doubled space
- * after the colon, a longer seat name (`implementer-extra`, `-a01`, `-a0`) and a Seat line
- * quoted mid-line do not match. A null or undefined body is false.
- */
-export function hasSeatLine(body, seat) {
-  if (typeof body !== 'string' || typeof seat !== 'string' || seat === '') return false
-  const escaped = seat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const re = new RegExp(`^Seat: ${escaped}(-a[1-9][0-9]*)?[ \\t\\r]*$`)
-  return body.split('\n').some((line) => re.test(line))
-}
+// hasSeatLine is defined in hooks/lib/parsed-formats.mjs; re-exported here for its importers.
+export { hasSeatLine }
 
 /**
  * attributeCommits(itemCommits, writingStages) -> Map<seat, {commits, indices}>.

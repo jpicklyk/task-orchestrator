@@ -20,6 +20,7 @@ import { projectForClass } from './lib/dispatch-overlay.mjs';
 import { SEAT_SKILLS_FEATURE, seatSkillsFor, resolveSeatDispatch } from '../hooks/lib/seat-skills.mjs';
 import { loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, insertedBindingFor } from '../hooks/lib/seat-rules.mjs';
 import { loadWaveCore } from './lib/wave-core.mjs';
+import { carryInRecordKeys, fallbackLine, resolveNotePurposes } from '../hooks/lib/note-purpose.mjs';
 import { ORCHESTRATOR_BINDING_FEATURE, orchestratorKeysFor, orchestratorLineText } from '../hooks/lib/orchestrator-binding.mjs';
 
 /** The server features the served path reads: per-seat writes and transitions, and the served note owner. */
@@ -105,17 +106,16 @@ function resolveSnapshotRefs(snap) {
 const ROLE_ENUM = new Set(['queue', 'work', 'review', 'blocked', 'terminal']);
 
 const CARRY_IN_PREFIX = 'carry-in-';
-const CARRY_IN_RECORD_KEY = 'carry-in-dispositions';
 
 /**
- * carryInKeys(keys) -> string[]
- * The carry-in key set: note keys starting 'carry-in-', minus the record note itself
- * ('carry-in-dispositions'), de-duplicated, input order kept.
+ * carryInKeys(keys, recordKeys) -> string[]
+ * The carry-in key set: note keys starting 'carry-in-', minus the record notes themselves (`recordKeys`, the item's
+ * carry-in-dispositions keys; default the legacy record key), de-duplicated, input order kept.
  */
-export function carryInKeys(keys) {
+export function carryInKeys(keys, recordKeys = carryInRecordKeys([])) {
   const out = [];
   for (const k of Array.isArray(keys) ? keys : []) {
-    if (typeof k !== 'string' || !k.startsWith(CARRY_IN_PREFIX) || k === CARRY_IN_RECORD_KEY) continue;
+    if (typeof k !== 'string' || !k.startsWith(CARRY_IN_PREFIX) || recordKeys.includes(k)) continue;
     if (!out.includes(k)) out.push(k);
   }
   return out;
@@ -654,19 +654,6 @@ export function chooseEntry(probe, requested = 'auto') {
   if (requested === 'seat' || requested === 'pre-entered') return requested;
   return probe && probe.phase0Hooks ? 'seat' : 'pre-entered';
 }
-
-/**
- * The provenance note the orchestrator itself records after a run. In a seat-less schema the
- * implicit implementer must never own it (it is orchestrator-owned, never a seat's note).
- */
-export const ORCHESTRATOR_PROVENANCE_NOTE = 'delegation-metadata';
-
-/**
- * The notes the orchestrator itself records in a seat-less schema (no seat declared, so no
- * `seat: orchestrator` annotation to read): the provenance note, the review-role
- * orchestrator-confirmation and the run-wave pointer note `run-pointers`. None is ever a seat's note or part of lane coverage.
- */
-export const ORCHESTRATOR_OWNED_NOTES = [ORCHESTRATOR_PROVENANCE_NOTE, 'orchestrator-confirmation', 'run-pointers'];
 
 /** Keys of `keys` whose schema entry is explicitly optional (`required === false`), in `keys` order. A note with no `required` field stays audited as before. */
 function optionalOf(keys, notes) {
@@ -1693,7 +1680,8 @@ export function assembleArgs(snap, planned, opts) {
     }
     const schema = (snap.schemas && snap.schemas[id]) || {};
     const ciEntry = (snap.carryIns && snap.carryIns[id]) || null;
-    const ciKeys = carryInKeys(ciEntry && ciEntry.keys);
+    const resolved = resolveNotePurposes(schema.notes);
+    const ciKeys = carryInKeys(ciEntry && ciEntry.keys, carryInRecordKeys(schema.notes));
     const hasPlannerStage = (derived.stages || []).some((s) => s.output === 'planner-v1');
     const lateKeys = hasPlannerStage ? [] : ciKeys.filter((k) => !isCarryInDisposed(ciEntry && ciEntry.dispositions, k));
     return {
@@ -1715,6 +1703,8 @@ export function assembleArgs(snap, planned, opts) {
       ...(derived.reviewSeats && derived.reviewSeats.length ? { reviewSeats: derived.reviewSeats } : {}),
       orchestratorNotes: derived.orchestratorNotes || [],
       unownedRequired: derived.unownedRequired || [],
+      notePurposes: resolved.keys,
+      lateCarryInRecord: resolved.lateCarryInRecord,
       carryIns: ciKeys,
       lateCarryIns: lateKeys,
       waitsFor: entryMode === 'pre-entered' ? [] : ((planned.waitsFor && planned.waitsFor[id]) || [])
@@ -2053,6 +2043,19 @@ export function buildPlanDoc(snap, opts = {}) {
     for (const w of filteredWaitsFor[id] || []) inRunEdges.push({ from: w.item, to: id, milestone: w.milestone });
   }
 
+  const scopeSchema = snap.ancestorSchema && snap.ancestorSchema.status === 'ok' ? snap.ancestorSchema : null;
+  const purposeFallbacks = [];
+  const fallbackSeen = new Set();
+  const noteFallbacks = (type, notes) => {
+    const line = fallbackLine(type, resolveNotePurposes(notes).fallbacks);
+    if (line && !fallbackSeen.has(line)) { fallbackSeen.add(line); purposeFallbacks.push(line); }
+  };
+  for (const it of args.items) {
+    const sch = (snap.schemas && snap.schemas[it.id]) || {};
+    noteFallbacks(it.type, sch.notes);
+  }
+  if (scopeSchema) noteFallbacks(scopeSchema.type || 'scope', scopeSchema.notes);
+
   const doc = {
     contract: PLAN_DOC_CONTRACT,
     args,
@@ -2073,6 +2076,9 @@ export function buildPlanDoc(snap, opts = {}) {
       postRun: normalizePostRun(profile.postRun),
       // runs_write open inputs: the snapshot's target scope and the profile's opt-in run budget.
       scopeId: snap.ancestorId || null,
+      // Note purposes (0015) of the scope parent, and one fallback line per type read under its legacy keys.
+      ...(scopeSchema ? { scopeNotePurposes: resolveNotePurposes(scopeSchema.notes).keys } : {}),
+      purposeFallbacks,
       runBudget: profile && profile.runBudget && typeof profile.runBudget === 'object' && !Array.isArray(profile.runBudget)
         ? profile.runBudget
         : null,

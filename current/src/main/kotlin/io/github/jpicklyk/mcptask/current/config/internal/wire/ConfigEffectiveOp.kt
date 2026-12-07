@@ -112,7 +112,8 @@ private fun NoteSchemaEntry.toDto(): NoteSchemaEntryDto =
         skills = skills.takeIf { it.size >= 2 },
         skillMode = skillMode.takeIf { it == SkillMode.METHOD_ON_DIFF }?.wire,
         maxLength = maxLength,
-        shared = shared.takeIf { it }
+        shared = shared.takeIf { it },
+        purpose = purpose?.wire
     )
 
 private fun DispatchProfile.toDto(): DispatchProfileDto = DispatchProfileDto(agent = agent, model = model, effort = effort)

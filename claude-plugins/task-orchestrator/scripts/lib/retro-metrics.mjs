@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { parseProvenance, parseExtraSeats, parseLayerMeters, parseReviewFails, STRUCTURED_RE, FIX_CYCLE_SEAT_RE, REVIEW_FAIL_RE, REVIEW_FAIL_CLASSES } from '../provenance-lib.mjs';
 import { TOOLS } from '../../hooks/lib/tool-names.mjs';
 import { readSection, childBlock } from '../../hooks/yaml-lite.mjs';
+import { parseDefects } from '../../hooks/lib/parsed-formats.mjs';
 
 export const CONTRACT = 'run-wave/retro-metrics-v1';
 
@@ -58,32 +59,8 @@ export function defectComponent(tool) {
   return TOOLS.includes(tool) ? 'server' : 'plugin';
 }
 
-/**
- * parseDefects(body) -> [{tool, op, code, message}] for every 'defect: <tool>, <op>, <code>, <message>'
- * entry of a session-tracking body. The message ends at the next 'defect: ', at '; ' or at the end of
- * the line; an entry with fewer than four comma-separated parts is skipped.
- */
-export function parseDefects(body) {
-  const out = [];
-  for (const line of lf(body).split('\n')) {
-    const starts = [];
-    const re = /\bdefect:\s*/g;
-    let m;
-    while ((m = re.exec(line)) !== null) starts.push({ at: m.index, from: m.index + m[0].length });
-    for (let i = 0; i < starts.length; i += 1) {
-      let end = i + 1 < starts.length ? starts[i + 1].at : line.length;
-      const semi = line.indexOf('; ', starts[i].from);
-      if (semi !== -1 && semi < end) end = semi;
-      const parts = line.slice(starts[i].from, end).trim().split(/,\s*/);
-      if (parts.length < 4) continue;
-      const [tool, op, code] = parts;
-      const message = parts.slice(3).join(', ').trim();
-      if (!tool || !op || !code) continue;
-      out.push({ tool, op, code, message });
-    }
-  }
-  return out;
-}
+// parseDefects is defined in hooks/lib/parsed-formats.mjs; re-exported here for its importers.
+export { parseDefects };
 
 // ---------------------------------------------------------------------------------------------
 // Baselines

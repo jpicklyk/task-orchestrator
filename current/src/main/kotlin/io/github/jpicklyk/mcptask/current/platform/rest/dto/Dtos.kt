@@ -18,7 +18,8 @@ data class ActorClaimDto(
  * `role` is the lowercase phase name ("queue", "work", "review").
  * `skill` is present only when a skill-routing pointer is configured for this entry (the first skill when several).
  * `skills` is present only when the entry names two or more skills; `skillMode` only when it is `method-on-diff`.
- * `maxLength` is present only when a maximum note-body length is configured for this entry.
+ * `maxLength` is present only when a maximum note-body length is configured for this entry; `purpose` only when the
+ * entry declares one (a [io.github.jpicklyk.mcptask.current.model.schema.NotePurpose] wire value).
  */
 @Serializable
 data class NoteSchemaEntryDto(
@@ -32,6 +33,7 @@ data class NoteSchemaEntryDto(
     val skillMode: String? = null,
     val maxLength: Int? = null,
     val shared: Boolean? = null,
+    val purpose: String? = null,
 )
 
 /**
