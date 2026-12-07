@@ -61,7 +61,7 @@ The project uses Exposed ORM with SQLite. Key patterns to be aware of:
 
 `EventStore` and `IdempotencyStore` live in `platform/port/`; every other storage port (`*Store`) is a slice's own
 and sits in its top package or `internal/app/`. Their SQLite implementations live in `platform/sqlite/repository/` or a slice's `internal/sqlite/`. SQLite and Exposed code (`org.sqlite`, `org.jetbrains.exposed`,
-dialect SQL tokens in string literals) stays under `infrastructure/sqlite/`, `platform/sqlite/` and a slice's `internal/sqlite/` (`DialectNeutralityTest`). Adding a method to a port requires
+dialect SQL tokens in string literals) stays under `platform/sqlite/` and a slice's `internal/sqlite/` (`DialectNeutralityTest`). Adding a method to a port requires
 updating the implementation, and any mocks in test files that use that repository.
 Search for `mockk<RepositoryName>` across test files to find affected mocks.
 

@@ -202,7 +202,7 @@ Illustrated: [Runs and Decisions](https://jpicklyk.github.io/task-orchestrator/f
 - **Ktor** for the REST API and SSE
 - **Docker** for one-command deployment
 
-A layered architecture (Domain → Application → Infrastructure → Interfaces, enforced by Konsist layering and package-cycle tests, both with empty baselines) with an extensive JUnit 5 test suite.
+A slice-first architecture (one package per capability over a shared model and platform, enforced by Konsist tests) with an extensive JUnit 5 test suite.
 
 ---
 
