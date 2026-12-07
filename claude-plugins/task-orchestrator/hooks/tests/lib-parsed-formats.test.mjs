@@ -71,7 +71,7 @@ test('T6 parseDefects splits entries on "; " with CRLF and skips short entries',
 test('T7 one definition: callers import, none keeps a copy', () => {
   assert.equal(execHasSeatLine, hasSeatLine);
   assert.equal(metricsParseDefects, parseDefects);
-  const callers = ['scripts/lib/run-step.mjs', 'scripts/run-exec-lib.mjs', 'hooks/retro-lib.mjs', 'scripts/lib/retro-metrics.mjs'];
+  const callers = ['scripts/lib/run-step.mjs', 'scripts/lib/run-step-ship.mjs','scripts/run-exec-lib.mjs', 'hooks/retro-lib.mjs', 'scripts/lib/retro-metrics.mjs'];
   for (const rel of callers) {
     const src = read(rel);
     assert.match(src, /parsed-formats\.mjs/, `${rel} imports parsed-formats`);

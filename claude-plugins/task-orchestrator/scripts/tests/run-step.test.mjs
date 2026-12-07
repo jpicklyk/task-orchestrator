@@ -407,6 +407,9 @@ class Executor {
   }
 
   answerDecide(a) {
+    // adb6cc21: a test may answer a decide itself (an accept step's runner commits before it answers)
+    const own = this.opts.onDecide && this.opts.onDecide(a, this)
+    if (own) return own
     const kind = this.kindOf(a)
     const bad = this.opts.badDecide && this.opts.badDecide[kind]
     if (bad) {
@@ -2642,4 +2645,266 @@ test('a81f3b63 S12 (AC10): a node --test run of the executor and provenance-home
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 5 })
   }
+})
+
+// =============================================================================================
+// Item adb6cc21: Ship. Written by the item's implementer with the production source open; the scenario ids are
+// the item's task-scope test strategy. The fake server answers the closed run's reads once `server.on` is set.
+// =============================================================================================
+
+const DECISION = 'dddddddd-1111-4111-8111-111111111111'
+const MERGE_SHA = 'c'.repeat(40)
+const SHIP_A = 'aaaaaaaa'
+
+const READY = { role: 'review', start: 'terminal', missing: [], filled: true }
+
+// items: per short {gated, record, role, start, missing, filled}; bbbbbbbb is already terminal unless a test says so.
+function shipServer({ items = {}, decision = () => ({ status: 'open' }) } = {}) {
+  const server = { on: false, items: { aaaaaaaa: { ...READY }, bbbbbbbb: { role: 'terminal' }, ...items }, decision }
+  server.fault = (a) => {
+    if (!server.on) return undefined
+    const args = a.args || {}
+    const ok = (data) => ({ ok: true, data })
+    if (isTool(a, 'items_read') && String(args.itemId) === PARENT) return ok(args.select === 'schema' ? { type: 'feature', notes: [] } : { item: { id: PARENT, role: 'review' }, schema: [] })
+    if (isTool(a, 'items_read') && args.select === 'list') return ok({ items: [] })
+    if (isTool(a, 'items_read') && (args.select === 'schema' || args.select === 'context')) {
+      const s = server.items[String(args.itemId).slice(0, 8)]
+      const notes = [{ key: 'session-tracking', role: 'work' }]
+      if (s.gated) notes.push({ key: 'acceptance', role: 'review', satisfiedBy: { decision_class: 'acceptance' } })
+      if (s.record) notes.push({ key: 'ship', role: 'work', purpose: 'ship-record', seat: 'orchestrator' })
+      if (args.select === 'schema') return ok({ type: 'feature-task', notes })
+      return ok({
+        item: { id: args.itemId, role: s.role },
+        schema: notes.map((n) => ({ key: n.key, role: n.role, filled: n.key === 'acceptance' ? s.filled === true : true })),
+        gateStatus: { canAdvance: (s.missing || []).length === 0, missing: s.missing || [] },
+        transitions: s.start ? { start: s.start } : {},
+      })
+    }
+    if (isTool(a, 'decisions_write')) return ok({ results: [{ ok: true, id: DECISION, status: 'open' }] })
+    if (isTool(a, 'decisions_read')) return ok({ items: [{ id: DECISION, ...server.decision() }] })
+    return undefined
+  }
+  return server
+}
+
+// A closed run over a real repo, with the given declared steps, ready for Ship events.
+function shipRun(postRun, serverOpts = {}, extra = {}) {
+  const server = shipServer(serverOpts)
+  const ex = runToDone({
+    headRepo: true, baseFromRepo: true, fault: server.fault,
+    mutatePlan: (b) => { b.meta.postRun = postRun; if (extra.parent) b.meta.scopeId = PARENT },
+    ...extra,
+  })
+  assert.equal(ex.readState().phase, 'closed')
+  server.on = true
+  ex.server = server
+  return ex
+}
+
+// Sends one event to the closed run and carries every batch to done. -> the actions of this entry
+function shipFlow(ex, event, max = 20) {
+  let res = ex.invoke([event])
+  const flat = []
+  for (let i = 0; i < max; i += 1) {
+    assert.equal(res.code, 0, res.stdout + res.stderr)
+    flat.push(...res.out.actions)
+    if (res.out.actions.some((a) => a.kind === 'done')) return flat
+    const results = []
+    for (const a of res.out.actions) { const r = ex.perform(a); if (r) results.push(r) }
+    res = ex.invoke(results)
+  }
+  throw new Error('ship flow did not finish within ' + max + ' calls')
+}
+
+const SHIP = { event: 'ship', items: [SHIP_A] }
+const MERGED = { event: 'merged', sha: MERGE_SHA, items: [SHIP_A] }
+const FOLD = [{ step: 'fold', when: 'accept', rule: 'fold-rule' }]
+const LIVE = [{ step: 'live', when: 'post-merge' }]
+const stepDecides = (flat) => flat.filter((a) => a.kind === 'decide' && a.decideKind === 'project-step')
+const reportsOf = (flat) => flat.filter((a) => a.kind === 'report').map((a) => a.text)
+const armed = (flat) => reportsOf(flat).some((t) => t.includes('arm the merge'))
+const upserts = (flat) => flat.filter((a) => hasOp(a, 'notes_write', 'upsert'))
+const advances = (flat) => flat.filter((a) => isTool(a, 'advance'))
+const raises = (flat) => flat.filter((a) => hasOp(a, 'decisions_write', 'raise'))
+const noToken = (flat) => assert.deepEqual(flat.filter((a) => a.tokenFile).map((a) => a.saveAs), [], 'RS-S9: no Ship action carries a token file')
+
+test('adb6cc21 RS-S1 (AC7): ship and merged follow the close; an unknown or empty items list exits 2; nothing is written', () => {
+  const open = new Executor({ reviewItems: [SHIP_A] })
+  open.run({ until: (batch) => batch.some((a) => a.kind === 'dispatch') })
+  assert.notEqual(open.readState().phase, 'closed')
+  const before = readFileSync(open.statePath, 'utf8')
+  for (const event of [SHIP, MERGED]) assert.equal(open.invoke([event]).code, 2, event.event + ' on an open run')
+  assert.equal(readFileSync(open.statePath, 'utf8'), before)
+
+  const ex = shipRun(FOLD)
+  const closed = readFileSync(ex.statePath, 'utf8')
+  for (const event of [{ event: 'ship', items: ['99999999'] }, { event: 'ship', items: [] }, { ...MERGED, items: ['99999999'] }, { event: 'merged', items: [SHIP_A] }, { event: 'bogus' }]) {
+    assert.equal(ex.invoke([event]).code, 2, JSON.stringify(event))
+  }
+  assert.equal(readFileSync(ex.statePath, 'utf8'), closed)
+})
+
+test('adb6cc21 RS-S2 (AC1): a gated item that is not accepted runs no accept step; once accepted the step runs and the merge may be armed', () => {
+  const no = shipRun(FOLD, { items: { aaaaaaaa: { ...READY, gated: true, filled: false, missing: ['acceptance'] } } })
+  const flatNo = shipFlow(no, SHIP)
+  assert.equal(stepDecides(flatNo).length, 0)
+  assert.equal(armed(flatNo), false)
+  assert.ok(reportsOf(flatNo).some((t) => t.includes('aaaaaaaa not accepted')), reportsOf(flatNo).join('|'))
+
+  const yes = shipRun(FOLD, { items: { aaaaaaaa: { ...READY, gated: true } } })
+  const flat = shipFlow(yes, SHIP)
+  const rule = flat.findIndex((a) => isTool(a, 'config') && JSON.stringify(a).includes('fold-rule'))
+  const decide = flat.indexOf(stepDecides(flat)[0])
+  const arm = flat.findIndex((a) => a.kind === 'report' && a.text.includes('arm the merge'))
+  assert.ok(rule >= 0 && rule < decide && decide < arm, `rule ${rule}, decide ${decide}, arm ${arm}`)
+  noToken(flat)
+})
+
+test('adb6cc21 RS-S3 (AC2): on an ungated type the ship event runs the accept steps, then reports the arm; items not ready are listed', () => {
+  const ex = shipRun(FOLD, { items: { bbbbbbbb: { role: 'work', start: 'review', missing: [] } } })
+  const flat = shipFlow(ex, { event: 'ship' })
+  assert.equal(stepDecides(flat).length, 1)
+  assert.ok(armed(flat))
+  assert.ok(reportsOf(flat).some((t) => t.includes('bbbbbbbb start reaches review')), reportsOf(flat).join('|'))
+  assert.equal(ex.readState().postRun.ship.items.bbbbbbbb, undefined)
+})
+
+test('adb6cc21 RS-S4 (AC3): an accept step runs under the commit protocol and its commits are verified', () => {
+  const committing = (trailer) => (a, ex) => {
+    if (a.decideKind !== 'project-step') return undefined
+    ex.stepSha = gitIn(ex.repo, ['commit', '--allow-empty', '-q', '-m', 'docs: fold [aaaaaaaa]', ...(trailer ? ['-m', trailer] : [])])
+    return { step: 'fold', outcome: 'done' }
+  }
+  const good = shipRun(FOLD, {}, { onDecide: committing('Seat: fold') })
+  const flat = shipFlow(good, SHIP)
+  const inputs = stepDecides(flat)[0].inputs
+  assert.equal(inputs.when, 'accept')
+  assert.equal(inputs.trailer, 'Seat: fold')
+  assert.deepEqual(inputs.worktrees, [{ path: good.bound.args.items[0].worktree, shorts: [SHIP_A] }])
+  assert.equal(typeof inputs.commitRule, 'string')
+  assert.ok(armed(flat))
+  assert.equal(good.readState().postRun.ship.items.aaaaaaaa.status, 'merge-ready')
+
+  const bad = shipRun(FOLD, {}, { onDecide: committing(null) })
+  const flatBad = shipFlow(bad, SHIP)
+  assert.equal(armed(flatBad), false)
+  assert.ok(reportsOf(flatBad).some((t) => t.includes(bad.stepSha.slice(0, 7))), reportsOf(flatBad).join('|'))
+  assert.equal(bad.readState().postRun.ship.items.aaaaaaaa.status, 'accepted')
+
+  const failed = shipRun(FOLD, {}, { onDecide: (a) => (a.decideKind === 'project-step' ? { step: 'fold', outcome: 'failed', reason: 'it broke' } : undefined) })
+  const flatFailed = shipFlow(failed, SHIP)
+  assert.equal(armed(flatFailed), false)
+  assert.ok(reportsOf(flatFailed).some((t) => t.includes('accept step fold: it broke')), reportsOf(flatFailed).join('|'))
+})
+
+test('adb6cc21 RS-S4 (AC3): with no served commit rule the accept step takes the bundled one', () => {
+  const server = shipServer()
+  const ex = runToDone({
+    headRepo: true, baseFromRepo: true, mutatePlan: (b) => { b.meta.postRun = [{ step: 'fold', when: 'accept' }] },
+    fault: (a, x) => (server.on && isTool(a, 'config') ? { ok: false, error: { code: 'partial_failure' }, data: { results: [{ ok: false, error: { code: 'not_found' } }] } } : server.fault(a, x)),
+  })
+  server.on = true
+  const flat = shipFlow(ex, SHIP)
+  assert.ok(norm(stepDecides(flat)[0].inputs.commitRule).endsWith('/bundled-rules/protocol.commit.md'), stepDecides(flat)[0].inputs.commitRule)
+})
+
+test('adb6cc21 RS-S5 (AC3): a second ship event for merge-ready items runs no accept step and reports the arm again', () => {
+  const ex = shipRun(FOLD)
+  shipFlow(ex, SHIP)
+  const again = shipFlow(ex, SHIP)
+  assert.equal(stepDecides(again).length, 0)
+  assert.ok(armed(again))
+})
+
+test('adb6cc21 RS-S6 (AC4): a post-merge step that fails twice raises one decision and leaves the item unshipped; retry and skip answer it', () => {
+  const notRun = (a) => (a.decideKind === 'project-step' && !a.saveAs.endsWith('-a1.json') ? { step: 'live', outcome: 'not-run', reason: 'no host' } : undefined)
+  const record = { items: { aaaaaaaa: { ...READY, record: true, missing: ['ship'] } } }
+  const held = (answer) => {
+    let current = { status: 'open' }
+    const ex = shipRun(LIVE, { ...record, decision: () => current }, { onDecide: notRun, parent: true })
+    const first = shipFlow(ex, MERGED)
+    assert.equal(stepDecides(first).length, 2, 'the step, then its one retry')
+    assert.ok(stepDecides(first)[1].saveAs.endsWith('-live-retry.json'), stepDecides(first)[1].saveAs)
+    assert.equal(raises(first).length, 1)
+    const op = opOf(raises(first)[0], 'raise')
+    assert.equal(op.class, 'deviation')
+    assert.equal(op.block, false)
+    assert.deepEqual(op.options.map((o) => o.key), ['retry', 'skip'])
+    assert.equal(op.recommended, 'retry')
+    assert.ok(String(op.itemId).startsWith(SHIP_A))
+    assert.equal(upserts(first).length + advances(first).length, 0, 'no record and no advance')
+    assert.equal(first.filter((a) => String(a.saveAs).includes('feature-')).length, 0, 'no feature closure')
+    noToken(first)
+
+    const open = shipFlow(ex, MERGED)
+    assert.equal(stepDecides(open).length + raises(open).length + upserts(open).length + advances(open).length, 0, 'an open decision holds')
+    current = { status: 'answered', answer: { option: answer } }
+    const next = shipFlow(ex, MERGED)
+    noToken(next)
+    return next
+  }
+  const retried = held('retry')
+  assert.equal(stepDecides(retried).length, 1, 'retry asks the step once more')
+  assert.equal(upserts(retried).length, 1)
+  assert.equal(advances(retried).length, 1)
+  assert.match(opOf(upserts(retried)[0], 'upsert').body, /Post-merge: live done/)
+
+  const skipped = held('skip')
+  assert.equal(stepDecides(skipped).length, 0)
+  assert.match(opOf(upserts(skipped)[0], 'upsert').body, /Post-merge: live skipped by decision dddddddd/)
+  assert.equal(advances(skipped).length, 1)
+})
+
+test('adb6cc21 RS-S7 (AC5): a clean merge writes the declared ship record, then starts the item, then runs feature closure; no record, no upsert', () => {
+  const ex = shipRun(LIVE, { items: { aaaaaaaa: { ...READY, record: true, missing: ['ship'] } } }, { parent: true })
+  shipFlow(ex, SHIP)
+  const flat = shipFlow(ex, MERGED)
+  const write = flat.indexOf(upserts(flat)[0])
+  const start = flat.indexOf(advances(flat)[0])
+  const feature = flat.findIndex((a) => isTool(a, 'items_read') && String((a.args || {}).itemId) === PARENT)
+  assert.ok(write >= 0 && write < start && start < feature, `upsert ${write}, advance ${start}, feature ${feature}`)
+  const op = opOf(upserts(flat)[0], 'upsert')
+  assert.equal(op.key, 'ship')
+  assert.equal(op.role, 'work')
+  assert.match(op.body, /^Shipped: merge cccccccccccc, run r-/)
+  assert.deepEqual(transitionsOf(advances(flat)[0]).map((t) => t.trigger), ['start'])
+  assert.equal(advances(flat).length, 1, 'never a second advance on a parent')
+  noToken(flat)
+
+  const plain = shipRun(LIVE)
+  shipFlow(plain, SHIP)
+  const flatPlain = shipFlow(plain, MERGED)
+  assert.equal(upserts(flatPlain).length, 0)
+  assert.equal(advances(flatPlain).length, 1)
+})
+
+test('adb6cc21 RS-S8 (AC6): a later merged event ships an item from server state when its declared record is missing, and only then', () => {
+  const lacks = shipRun(LIVE, { items: { aaaaaaaa: { ...READY, record: true, missing: ['ship'] } } })
+  const flat = shipFlow(lacks, MERGED)
+  assert.equal(upserts(flat).length, 1)
+  assert.equal(advances(flat).length, 1)
+
+  for (const state of [{ ...READY, record: true }, { ...READY }]) {
+    const ex = shipRun(LIVE, { items: { aaaaaaaa: state } })
+    const none = shipFlow(ex, MERGED)
+    assert.equal(upserts(none).length + advances(none).length, 0, JSON.stringify(state))
+    assert.equal(stepDecides(none).length, 1, 'the post-merge step still runs')
+  }
+})
+
+test('adb6cc21 RS-S8 (AC6): a refused advance stops the item and says why; a later merged event tries it again', () => {
+  let refuse = true
+  const server = shipServer()
+  const ex = runToDone({
+    headRepo: true, baseFromRepo: true, mutatePlan: (b) => { b.meta.postRun = [] },
+    fault: (a, x) => (server.on && isTool(a, 'advance') && refuse ? { ok: false, error: { code: 'partial_failure' }, data: { results: [{ index: 0, ok: false, error: { code: 'gate_blocked' } }] } } : server.fault(a, x)),
+  })
+  server.on = true
+  shipFlow(ex, SHIP)
+  const first = shipFlow(ex, MERGED)
+  assert.ok(reportsOf(first).some((t) => t.includes('aaaaaaaa advance gate_blocked')), reportsOf(first).join('|'))
+  refuse = false
+  const second = shipFlow(ex, MERGED)
+  assert.equal(advances(second).length, 1)
+  assert.equal(ex.readState().postRun.items.aaaaaaaa.status, 'shipped')
 })
