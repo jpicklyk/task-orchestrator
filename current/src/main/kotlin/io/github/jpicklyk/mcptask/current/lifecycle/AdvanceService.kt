@@ -184,7 +184,7 @@ const val REVIEW_PENDING_REASON: String = "review-pending"
  *   and [blockers] is populated.
  * @property blockers the unmet blocking dependencies on the parent (only when [dependencyBlocked]).
  * @property violations A2 independence-attestation findings for the cascaded parent — null iff the
- *   cascade's note gate did not run (cancel-origin or reopen cascade, schema-free parent), independence
+ *   cascade's note gate checked no independence (cancel-origin or reopen cascade, schema-free parent), independence
  *   mode is OFF, or the parent's schema declares no `independent_of`; otherwise a (possibly empty) list.
  * @property ownershipBlocked true when the cascade was suppressed because the parent has an active claim held by a
  *   principal other than the write's caller ([FenceGuard]; a write with no caller is fenced by any active claim).

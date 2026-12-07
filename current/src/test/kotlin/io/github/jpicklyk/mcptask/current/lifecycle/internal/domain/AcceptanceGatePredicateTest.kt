@@ -15,6 +15,8 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestStatus
 import io.github.jpicklyk.mcptask.current.model.run.RunSeatLink
 import io.github.jpicklyk.mcptask.current.model.schema.SatisfiedBy
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.util.UUID
@@ -73,6 +75,18 @@ class AcceptanceGatePredicateTest {
             }
     )
 
+    /** A withdrawn request that still carries a satisfying answer: the model refuses to build one, so it is a double. */
+    private fun withdrawnWithAnswer(): DecisionRequest {
+        val answered = decision()
+        return mockk {
+            every { status } returns DecisionRequestStatus.WITHDRAWN
+            every { decisionClass } returns answered.decisionClass
+            every { answer } returns answered.answer
+            every { links } returns answered.links
+            every { context } returns answered.context
+        }
+    }
+
     private fun counts(
         vararg decisions: DecisionRequest,
         leftAt: Instant? = null,
@@ -110,7 +124,7 @@ class AcceptanceGatePredicateTest {
         assertTrue(counts(decision(at = answeredAt.plusSeconds(2)), sendBack), "a later accept")
         assertFalse(counts(decision(option = null)), "free text")
         assertFalse(counts(decision(decisionClass = "question")), "another class")
-        assertFalse(counts(decision(status = DecisionRequestStatus.WITHDRAWN)), "withdrawn")
+        assertFalse(counts(withdrawnWithAnswer()), "withdrawn, even holding a satisfying answer")
         assertFalse(counts(decision(), decision(option = "send-back")), "a tie with one send-back")
         assertFalse(counts(), "no decision")
     }
