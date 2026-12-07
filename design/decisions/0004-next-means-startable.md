@@ -24,7 +24,7 @@ By default `items_read next` returns only items a build seat can start now: a le
 
 ## Parked: server-computed notes-filled state (2026-12-05)
 
-The owner renamed the "refined" state "notes filled" (every required queue-phase note has a non-empty body; a schema-free item counts) and removed the glossary entry, since a plain phrase needs none. The owner parked the server half of it: the storage and a notes-filled filter on `next` and `list`, which this record's decision text still calls the `refined` filter. The phase gate already refuses a seat on an item with missing notes, no recorded failure shows a seat dispatched on an unready item, and whether a note is good is judgement the server cannot make. The plugin instead holds one shared notes-filled definition that ralph, the run-wave frontier and post-plan route 3 read. Reopen the server half when an `agent-observation` records a seat dispatched on an unready item.
+The owner renamed the "refined" state "notes filled" (every required queue-phase note has a body that is not blank; a schema-free item counts) and removed the glossary entry, since a plain phrase needs none. The owner parked the server half of it: the storage and a notes-filled filter on `next` and `list`, which this record's decision text still calls the `refined` filter. The phase gate already refuses a seat on an item with missing notes, no recorded failure shows a seat dispatched on an unready item, and whether a note is good is judgement the server cannot make. The plugin instead holds one shared notes-filled definition that ralph, the run-wave frontier and post-plan route 3 read. Reopen the server half when an `agent-observation` records a seat dispatched on an unready item.
 
 ## Reopen when
 
