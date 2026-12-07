@@ -60,7 +60,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  *   declared. The server parses, validates and serves it and never acts on it; a key's purpose comes from its first
  *   declaration when traits merge.
  * @property satisfiedBy The answered decision that satisfies this entry; see [SatisfiedBy]. Null means none declared.
- *   Only a required entry carries one; a key's value comes from its first declaration when traits merge.
+ *   Only a required entry carries one; when traits merge, a key keeps the first declared value and is required.
  */
 data class NoteSchemaEntry(
     val key: String,

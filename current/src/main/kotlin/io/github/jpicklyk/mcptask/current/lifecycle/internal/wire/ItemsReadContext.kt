@@ -15,6 +15,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleToolServices
 import io.github.jpicklyk.mcptask.current.lifecycle.NoteSchemaJson
 import io.github.jpicklyk.mcptask.current.lifecycle.RejectContext
 import io.github.jpicklyk.mcptask.current.lifecycle.blockedByWire
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.AcceptanceFactsReader
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildDispatchBySeatFlatJson
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildDispatchProfileJson
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildExpectedNotesJson
@@ -22,6 +23,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildMissingByS
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildSeatsJson
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.putSkillExtras
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.computePhaseNoteContext
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.startTargetOf
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimState
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -410,7 +412,14 @@ object ItemsReadContext {
             val schema = env.configResolver.resolveSchema(item) ?: continue
             val notes = view.notes[item.id].orEmpty().associateBy { it.key }
             val role = item.role ?: continue
-            val phase = computePhaseNoteContext(role, schema, notes) ?: continue
+            val next = startTargetOf(role, schema)
+            val acceptance =
+                if (AcceptanceFactsReader.needs(schema.notes, next)) {
+                    env.unitOfWork.read { AcceptanceFactsReader.read(stores, item, schema.notes) }
+                } else {
+                    null
+                }
+            val phase = computePhaseNoteContext(role, schema, notes, next, acceptance) ?: continue
             if (phase.missingKeys.isEmpty()) continue
             out.add(
                 buildJsonObject {

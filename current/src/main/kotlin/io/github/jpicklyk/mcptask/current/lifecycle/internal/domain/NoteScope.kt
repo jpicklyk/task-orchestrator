@@ -4,6 +4,8 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.Trigger
 import io.github.jpicklyk.mcptask.current.model.item.Trigger.Cascade
 import io.github.jpicklyk.mcptask.current.model.item.Trigger.User
+import io.github.jpicklyk.mcptask.current.model.schema.SchemaFacts
+import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 
 /**
  * Which required notes and independence findings a trigger's note gate covers. [THROUGH_WORK] covers the current
@@ -34,18 +36,34 @@ internal fun noteScopeOf(
         else -> null
     }
 
+/** The role a `start` from [role] reaches under [schema], or null when the table refuses it. */
+internal fun startTargetOf(
+    role: Role,
+    schema: WorkItemSchema
+): Role? = (TransitionTable.resolve(role, User.START, SchemaFacts.of(schema), null) as? TransitionTable.Resolution.To)?.role
+
 /**
  * The entries a note gate of [scope] covers: those of [role] for [NoteScope.CURRENT_PHASE], all of them for
- * [NoteScope.ALL_PHASES], those of [role] and of WORK for [NoteScope.THROUGH_WORK]. The one selector every note gate
- * and phase view uses.
+ * [NoteScope.ALL_PHASES], those of [role] and of WORK for [NoteScope.THROUGH_WORK]. An entry [decidedOf] marks (one
+ * satisfied by a decision) follows the gate's [target] instead of its own role: it is covered only by a gate into
+ * terminal, and by every such gate (decision 0012). Schema order is kept. The one selector every note gate and phase
+ * view uses.
  */
 internal fun <E> List<E>.inScope(
     scope: NoteScope,
     role: Role?,
+    target: Role?,
+    decidedOf: (E) -> Boolean,
     roleOf: (E) -> Role
 ): List<E> =
-    when (scope) {
-        NoteScope.CURRENT_PHASE -> filter { roleOf(it) == role }
-        NoteScope.ALL_PHASES -> this
-        NoteScope.THROUGH_WORK -> filter { roleOf(it) == role || roleOf(it) == Role.WORK }
+    filter {
+        if (decidedOf(it)) {
+            target == Role.TERMINAL
+        } else {
+            when (scope) {
+                NoteScope.CURRENT_PHASE -> roleOf(it) == role
+                NoteScope.ALL_PHASES -> true
+                NoteScope.THROUGH_WORK -> roleOf(it) == role || roleOf(it) == Role.WORK
+            }
+        }
     }

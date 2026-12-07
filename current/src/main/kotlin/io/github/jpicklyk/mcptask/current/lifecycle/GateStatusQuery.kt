@@ -80,10 +80,17 @@ class GateStatusQuery(
                 } else {
                     loaded.schema?.let { loader.currentPhaseViolations(it, item, notes) }
                 }
-            val filledKeys = GatePredicate.filledNoteKeys(notes)
             val schema = loaded.schema
+            // The loader's own fill when it read the notes, so a `satisfied_by` entry is judged once; else no gate applies.
+            val filledKeys =
+                if (loadedNotes != null) {
+                    loaded.snapshot.filledKeys
+                } else {
+                    GatePredicate.filledNoteKeys(schema?.notes.orEmpty(), notes, acceptance = null)
+                }
             // A lifecycle-free item (null role) has no phase; a terminal one has no phase context either.
-            val phase = computePhaseNoteContext(item.role, schema?.notes, notes.associateBy { it.key })
+            val phase =
+                computePhaseNoteContext(item.role, schema?.notes, notes.associateBy { it.key }, loaded.target, loaded.acceptance)
             val terminal = item.role == Role.TERMINAL
             GateStatus(
                 decision = decision,

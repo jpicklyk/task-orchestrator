@@ -95,7 +95,7 @@ declares one, and the `notePurpose` feature advertises it.
 ### Note entry `satisfied_by`
 
 `satisfied_by` names the answered decision that satisfies a note entry, so that signing off work is an answer rather
-than a note body ([0012](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0012-acceptance-gate-note-form.md)). The server parses, validates and serves it; it does not yet change what satisfies a gate.
+than a note body ([0012](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0012-acceptance-gate-note-form.md)).
 
 ```yaml
 work_item_schemas:
@@ -119,10 +119,27 @@ satisfy the entry; the optional `conditional_options` lists those that satisfy i
 decision's option-key form, are non-empty when present and share no key, and the entry must be `required: true`. An
 entry that breaks one of these is an error when pushed and a warning when migrated, and is kept without `satisfied_by`.
 
-A type may hold one such entry: `config` `validate` refuses a second in a schema merged with its default traits, or in
-one trait. A second one added by an item's own traits is kept. A class that is `human-only`, or neither declared nor
-built in, draws a warning. `items_read` `schema` and `config` `effective` serve `satisfiedBy` as
-`{decisionClass, options, conditionalOptions?}`.
+The entry is checked only on a transition into `terminal` (`start`, `complete` or a parent cascade), whatever its own
+`role`; every other phase gate skips it, and `cancel` and a cancel-origin cascade skip the note gate as for any note. A
+note body never fills it. It is filled only when the latest answered decision of `decision_class` on the item:
+
+- chose one of `options`, or one of `conditional_options` while no decision about the item or a descendant is open or
+  acknowledged (a free-text answer never counts);
+- was answered after the item last left `terminal`;
+- was raised with its claims: a `commit` link, and a `context` holding a line that starts `Verify:` and one that starts
+  `Findings:`, each with text after the colon (on a type with no review phase, `Findings: no review phase`). The server
+  checks that they are there, not what they say.
+
+When the item last left `terminal` is read from its transition events, so with `RETENTION_AUDIT_EVENTS_DAYS` above 0 a
+pruned reopen can let an answer given before it count again.
+
+When the same key is declared more than once (a schema and its traits), the merged entry takes `satisfied_by` from the
+first declaration that has one and is required, so a plain declaration never drops it.
+
+A type may hold one such entry: `config` `validate` refuses a second in the pushed document's own schemas (each merged
+with its default traits) or in one of its own traits. A second one reached only through another config layer, or added by
+an item's own traits, is not refused. A class that is `human-only`, or neither declared nor built in, draws a warning.
+`items_read` `schema` and `config` `effective` serve `satisfiedBy` as `{decisionClass, options, conditionalOptions?}`.
 
 ### Default seats
 

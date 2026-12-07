@@ -1,0 +1,374 @@
+package io.github.jpicklyk.mcptask.current.interfaces.mcp.tools
+
+import io.github.jpicklyk.mcptask.current.config.internal.wire.CfgKit
+import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
+import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
+import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
+import io.github.jpicklyk.mcptask.current.model.item.Role
+import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.model.note.Note
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswer
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestOption
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestStatus
+import io.github.jpicklyk.mcptask.current.model.run.RunSeatLink
+import io.github.jpicklyk.mcptask.current.test.advanceTool
+import io.github.jpicklyk.mcptask.current.test.callTool
+import io.github.jpicklyk.mcptask.current.test.errorAt
+import io.github.jpicklyk.mcptask.current.test.okResult
+import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.transitionOp
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * The acceptance gate (item 878c41a5, decision 0012; record 0021 answer 5): a note entry with `satisfied_by` is filled by
+ * an answered decision with its claims, never by a body, and is checked only on a transition into terminal. Every
+ * transition and read goes through the real dispatcher on the SQLite fixture; decisions are seeded in the store.
+ */
+@Timeout(value = 300, unit = TimeUnit.SECONDS)
+class AcceptanceGateTest {
+    @RegisterExtension
+    @JvmField
+    val db = SqliteTestDatabase.perMethod()
+
+    @TempDir
+    lateinit var dir: Path
+
+    private val satisfiedBy =
+        "satisfied_by: { decision_class: acceptance, options: [accept], conditional_options: [accept-on-green] }"
+
+    private val config =
+        """
+        work_item_schemas:
+          reviewed:
+            notes:
+              - { key: acceptance, role: review, required: true, guidance: "Point at the decision.", $satisfiedBy }
+              - { key: report, role: review, required: true }
+          flow:
+            notes:
+              - { key: acceptance, role: work, required: true, $satisfiedBy }
+          queue-gated:
+            notes:
+              - { key: acceptance, role: queue, required: true, $satisfiedBy }
+          leaf:
+            notes: []
+        decision_classes:
+          acceptance:
+            answerers: director-or-human
+        """.trimIndent() + "\n"
+
+    private val claims = "Verify: ./gradlew test green\nFindings: 0 of 0 disposed"
+
+    private inner class Fixture(
+        val rig: EventLogRig,
+        val root: WorkItem
+    ) {
+        suspend fun item(
+            type: String,
+            role: Role,
+            parent: WorkItem = root
+        ): WorkItem = rig.make("item-$type-${UUID.randomUUID()}", parent = parent, role = role, type = type)
+
+        /** A review item whose other review note is filled and whose gated note has a body. */
+        suspend fun reviewItem(): WorkItem {
+            val item = item("reviewed", Role.REVIEW)
+            body(item, "report", "done")
+            body(item, "acceptance", "see the decision")
+            return item
+        }
+
+        suspend fun body(
+            item: WorkItem,
+            key: String,
+            text: String
+        ) {
+            rig.raw.noteRepository().upsert(Note(itemId = item.id, key = key, role = "review", body = text))
+        }
+
+        suspend fun decision(
+            item: WorkItem,
+            option: String? = "accept",
+            context: String? = claims,
+            links: List<RunSeatLink> = listOf(RunSeatLink("commit", "abc1234")),
+            answeredAt: Instant = Instant.now().minusSeconds(60),
+            decisionClass: String = "acceptance",
+            status: DecisionRequestStatus = DecisionRequestStatus.ANSWERED
+        ): DecisionRequest {
+            val request =
+                DecisionRequest(
+                    rootId = root.id,
+                    itemId = item.id,
+                    decisionClass = decisionClass,
+                    answerers = DecisionRequestAnswerers.DIRECTOR_OR_HUMAN,
+                    severity = DecisionRequestSeverity.NORMAL,
+                    status = status,
+                    dedupeKey = UUID.randomUUID().toString(),
+                    scopeKey = item.id.toString(),
+                    question = "Accept?",
+                    options = listOf("accept", "accept-on-green", "send-back").map { DecisionRequestOption(it, it) },
+                    links = links,
+                    context = context,
+                    raisedById = "agent",
+                    raisedByKind = "external",
+                    raisedAt = answeredAt.minusSeconds(60),
+                    answer = if (status == DecisionRequestStatus.ANSWERED) answer(option, answeredAt) else null
+                )
+            return rig.inUnit { rig.provider.decisionRequestStore().create(request) }
+        }
+
+        fun answer(
+            option: String?,
+            at: Instant
+        ) = DecisionRequestAnswer(
+            option = option,
+            answeredById = "user",
+            answeredByKind = "user",
+            answeredByProof = "none",
+            answeredAt = at
+        )
+
+        suspend fun settle(decision: DecisionRequest) {
+            rig.inUnit {
+                rig.provider.decisionRequestStore().update(
+                    decision.copy(status = DecisionRequestStatus.ANSWERED, answer = answer("accept", Instant.now())),
+                    decision.version
+                )
+            }
+        }
+
+        suspend fun context(item: WorkItem): JsonObject {
+            val body =
+                rig.ctx.callTool(
+                    "items_read",
+                    buildJsonObject {
+                        put("select", "context")
+                        put("itemId", item.id.toString())
+                    }
+                )
+            assertTrue(body["ok"]!!.jsonPrimitive.boolean, "context failed: $body")
+            return body["data"]!!.jsonObject
+        }
+
+        suspend fun trigger(
+            item: WorkItem,
+            trigger: String
+        ): JsonObject = rig.ctx.advanceTool(transitionOp(item.id, trigger))
+
+        /** Context and advance agree that [item] cannot reach terminal because of the acceptance note (AC 6). */
+        suspend fun assertRefused(
+            item: WorkItem,
+            why: String
+        ) {
+            val view = context(item)
+            val gate = view.getValue("gateStatus").jsonObject
+            assertFalse(gate.getValue("canAdvance").jsonPrimitive.boolean, "$why: $view")
+            assertEquals(listOf("acceptance"), missing(gate), "$why: $view")
+            assertFalse(filled(view, "acceptance"), "$why: $view")
+            val error = trigger(item, "start").errorAt(0)
+            assertEquals("gate_blocked", error.str("code"), "$why: $error")
+            val named = error.getValue("detail").jsonObject.getValue("missing").jsonArray
+            assertEquals(listOf("acceptance"), named.map { it.jsonObject.str("key") }, "$why: $error")
+        }
+
+        /** Context and advance agree that [item] can reach terminal (AC 6). */
+        suspend fun assertAccepted(
+            item: WorkItem,
+            why: String
+        ) {
+            val view = context(item)
+            val gate = view.getValue("gateStatus").jsonObject
+            assertTrue(gate.getValue("canAdvance").jsonPrimitive.boolean, "$why: $view")
+            assertEquals(emptyList(), missing(gate), "$why: $view")
+            assertTrue(filled(view, "acceptance"), "$why: $view")
+            val result = trigger(item, "start").okResult()
+            assertEquals("terminal", result.str("newRole"), "$why: $result")
+        }
+
+        private fun missing(gate: JsonObject): List<String> = gate.getValue("missing").jsonArray.map { it.jsonPrimitive.content }
+
+        private fun filled(
+            view: JsonObject,
+            key: String
+        ): Boolean =
+            view
+                .getValue("schema")
+                .jsonArray
+                .map { it.jsonObject }
+                .single { it.str("key") == key }
+                .getValue("filled")
+                .jsonPrimitive.boolean
+
+        suspend fun stalledMissing(item: WorkItem): List<String>? {
+            val body =
+                rig.ctx.callTool(
+                    "items_read",
+                    buildJsonObject {
+                        put("select", "context")
+                        put("ancestorId", root.id.toString())
+                    }
+                )
+            assertTrue(body["ok"]!!.jsonPrimitive.boolean, "health failed: $body")
+            val stalled = body["data"]!!.jsonObject.getValue("stalled").jsonArray.map { it.jsonObject }
+            return stalled
+                .singleOrNull { item.id.toString().startsWith(it.str("id")) }
+                ?.getValue("missing")
+                ?.jsonArray
+                ?.map { it.jsonPrimitive.content }
+        }
+    }
+
+    private suspend fun fixture(): Fixture {
+        val rig = EventLogRig.build(db.db, dir, config)
+        return Fixture(rig, CfgKit(rig).root("R", UUID.fromString("a3000001-0000-4000-8000-000000000003")))
+    }
+
+    @Test
+    fun `T1 a body does not fill the note and an accepted decision does`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val item = f.reviewItem()
+
+            f.assertRefused(item, "no decision")
+            f.decision(item)
+            f.assertAccepted(item, "accepted with claims")
+        }
+
+    @Test
+    fun `T2 an accept without its claims does not fill the note`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val item = f.reviewItem()
+            f.decision(item, context = "Verify: green")
+
+            f.assertRefused(item, "no Findings line")
+        }
+
+    @Test
+    fun `T2 a later send-back overrides an accept`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val item = f.reviewItem()
+            f.decision(item, answeredAt = Instant.now().minusSeconds(120))
+            f.decision(item, option = "send-back")
+
+            f.assertRefused(item, "latest answer sends back")
+        }
+
+    @Test
+    fun `T3 an answer given before the item last left terminal does not fill it`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val item = f.reviewItem()
+            f.decision(item)
+            f.assertAccepted(item, "first acceptance")
+            assertEquals("queue", f.trigger(item, "reopen").okResult().str("newRole"))
+            assertEquals("work", f.trigger(item, "start").okResult().str("newRole"))
+            assertEquals("review", f.trigger(item, "start").okResult().str("newRole"))
+
+            f.assertRefused(item, "answered before the reopen")
+            f.decision(item, answeredAt = Instant.now().plusSeconds(5))
+            f.assertAccepted(item, "answered after the reopen")
+        }
+
+    @Test
+    fun `T4 a conditional option waits for every pending decision in the subtree`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val item = f.reviewItem()
+            val child = f.item("leaf", Role.TERMINAL, parent = item)
+            f.decision(item, option = "accept-on-green")
+            val onChild = f.decision(child, decisionClass = "question", status = DecisionRequestStatus.OPEN)
+
+            f.assertRefused(item, "a decision is open on a child")
+            f.settle(onChild)
+            val onItem = f.decision(item, decisionClass = "question", status = DecisionRequestStatus.OPEN)
+            f.assertRefused(item, "a decision is open on the item")
+            f.settle(onItem)
+            f.assertAccepted(item, "nothing pending")
+        }
+
+    @Test
+    fun `T5 no other phase gate checks the note`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val reviewed = f.item("reviewed", Role.WORK)
+            assertEquals("review", f.trigger(reviewed, "start").okResult().str("newRole"))
+
+            val queued = f.item("queue-gated", Role.QUEUE)
+            assertEquals("work", f.trigger(queued, "start").okResult().str("newRole"))
+            f.assertRefused(queued, "a queue entry is checked on the way into terminal")
+        }
+
+    @Test
+    fun `T6 without a review phase a conditional accept saying so fills the note`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val noReview = "Verify: ./gradlew test green\nFindings: no review phase"
+            val accepted = f.item("flow", Role.WORK)
+            f.decision(accepted, option = "accept-on-green", context = noReview)
+            f.assertAccepted(accepted, "nothing pending")
+
+            val waiting = f.item("flow", Role.WORK)
+            val child = f.item("leaf", Role.TERMINAL, parent = waiting)
+            f.decision(waiting, option = "accept-on-green", context = noReview)
+            f.decision(child, decisionClass = "question", status = DecisionRequestStatus.OPEN)
+            f.assertRefused(waiting, "a child decision is pending")
+        }
+
+    @Test
+    fun `T7 the health view and a transition into review report the gated note`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val item = f.item("reviewed", Role.WORK)
+            val entered = f.trigger(item, "start").okResult()
+            assertEquals("acceptance", entered.str("guidanceKey"), "$entered")
+            f.body(item, "report", "done")
+
+            assertEquals(listOf("acceptance"), f.stalledMissing(item))
+            f.decision(item)
+            assertEquals(null, f.stalledMissing(item))
+        }
+
+    @Test
+    fun `T8 a terminal cascade and a complete are gated too`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val parent = f.item("flow", Role.WORK)
+            val child = f.item("leaf", Role.WORK, parent = parent)
+            val suppressed = f.trigger(child, "complete").okResult().getValue("cascades").jsonArray.single().jsonObject
+            assertEquals("gate", suppressed.str("blocked"), "$suppressed")
+            val named = suppressed.getValue("missing").jsonArray.map { it.jsonObject.str("key") }
+            assertEquals(listOf("acceptance"), named, "$suppressed")
+
+            val accepted = f.item("flow", Role.WORK)
+            val lastChild = f.item("leaf", Role.WORK, parent = accepted)
+            f.decision(accepted)
+            val applied = f.trigger(lastChild, "complete").okResult().getValue("cascades").jsonArray.single().jsonObject
+            assertTrue(applied.getValue("applied").jsonPrimitive.boolean, "$applied")
+
+            val alone = f.item("flow", Role.WORK)
+            assertEquals("gate_blocked", f.trigger(alone, "complete").errorAt(0).str("code"))
+            f.decision(alone)
+            assertEquals("terminal", f.trigger(alone, "complete").okResult().str("newRole"))
+        }
+}

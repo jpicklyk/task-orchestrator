@@ -71,7 +71,10 @@ internal fun evaluateNotes(
     val target = (TransitionTable.resolve(item.role, trigger, snapshot.schema, item.previousRole) as? TransitionTable.Resolution.To)?.role
     val scope = noteScopeOf(trigger, target) ?: return null
     val required = snapshot.requiredNotes ?: return null
-    val missing = required.inScope(scope, item.role) { it.role }.filter { it.key !in snapshot.filledKeys }
+    val missing =
+        required
+            .inScope(scope, item.role, target, { it.satisfiedByDecision }) { it.role }
+            .filter { it.key !in snapshot.filledKeys }
     val independence = snapshot.independence
     val violations =
         when (scope) {

@@ -622,10 +622,13 @@ omitted from `blockers` while its item stays listed.
 - `item` is the compact view; `fields: ["ancestors"]` adds the ancestors the caller may see.
 - `schema` is keys-only (`key`, `role`, `required`, `exists`, `filled`, plus `seat` when the resolved schema is
   seat-aware, and `shared: true` for a shared note). Resolve `description`, `guidance` and `skill` with `items_read(select="schema", itemId=...,
-  fields=["guidance"])`.
+  fields=["guidance"])`. A note with `satisfied_by`
+  ([config reference](config-reference.md#note-entry-satisfied_by)) is `filled` by its answered decision, never by its
+  body, and only while `start` would reach `terminal`; elsewhere it reads `filled: false` and is not in `missing`.
 - `gateStatus.canAdvance` is the policy evaluation `advance(start)` would run right now, claim ownership excluded:
   false when the transition table rejects `start` (a `terminal` or `blocked` item), a blocking dependency is unmet,
-  a required note of the current phase is unfilled (or a `reject`-mode independence violation blocks), or an
+  a required note `start` covers is unfilled: those of the current phase, plus a `satisfied_by` note of any phase when
+  `start` reaches `terminal` (or a `reject`-mode independence violation blocks), or an
   exclusive resource the item declares is held by another item. `blockedBy` (`table`, `dependency`, `note`,
   `lease`) names the first failing gate and is present only when `canAdvance` is false and the item is not
   terminal. `blockers` is the unsatisfied list of a dependency block, `[{id, role?, threshold}]` (`id` a full UUID);
@@ -661,7 +664,7 @@ claimSummary: {active, expired, unclaimed}}` over the whole scope or, with `ance
 (default 50, max 200) and `cursor` page `active` (role `work` and `review`, longest in the role first) and `blocked`
 together. `blocked` is the same set as the `blocked` select (role `blocked`, or open with an unsatisfied
 dependency; each entry has `blockType`, no blocker detail); the 3.x health check counted role `blocked` only. `stalled` holds the active items on the page whose
-resolved schema has unfilled required notes for their role: `{id, title, role, missing[], guidanceKey?,
+resolved schema has unfilled required notes, counted as `missing` is in item mode: `{id, title, role, missing[], guidanceKey?,
 skillPointer?, skillPointers?, skillMode?}`. `fields: ["ancestors"]` adds ancestors to `active` and `blocked` entries. The 3.x session-resume
 mode (`since`, `recentTransitions`) has no form here: `history` serves the transition trail.
 

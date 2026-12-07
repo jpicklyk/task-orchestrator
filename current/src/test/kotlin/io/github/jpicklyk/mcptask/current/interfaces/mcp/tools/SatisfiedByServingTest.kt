@@ -172,7 +172,7 @@ class SatisfiedByServingTest {
     fun `S5 context and an advance gate failure carry no satisfiedBy`(): Unit =
         runBlocking {
             val f = fixture()
-            val item = f.item("needs-queue", Role.QUEUE)
+            val item = f.item("needs-queue", Role.WORK)
 
             val context =
                 f.read(
@@ -185,7 +185,7 @@ class SatisfiedByServingTest {
 
             assertTrue(context.toString().contains("\"q\""), "the required queue note is named: $context")
             assertFalse(context.toString().contains("satisfiedBy"), "$context")
-            assertTrue(advance.toString().contains("gate_blocked"), "start is refused for the missing note: $advance")
+            assertTrue(advance.toString().contains("gate_blocked"), "start into terminal is refused for the unsatisfied note: $advance")
             assertFalse(advance.toString().contains("satisfiedBy"), "$advance")
         }
 }
