@@ -26,7 +26,6 @@ import io.github.jpicklyk.mcptask.current.model.error.FieldViolation
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.error.ValidationException
 import io.github.jpicklyk.mcptask.current.model.item.Priority
-import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.knowledge.PlanDocumentStatus
 import io.github.jpicklyk.mcptask.current.model.note.Note
@@ -571,7 +570,6 @@ class WorkTreeService(
                     title = command.title,
                     description = command.description,
                     summary = command.summary,
-                    role = Role.QUEUE,
                     statusLabel = command.statusLabel,
                     priority = command.priority,
                     complexity = command.complexity,
