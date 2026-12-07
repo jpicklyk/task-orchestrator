@@ -10,7 +10,7 @@
   --good:#1f8a5b; --partial:#b7791f; --tactical:#7a4fc9; --missing:#c43d3d;
   --good-bg:#e4f4ec; --partial-bg:#fbf0dc; --tactical-bg:#efe8fa; --missing-bg:#fbe5e5;
   --m-i:#2f5fd0; --m-i-bg:#e3eafb; --m-d:#b0532a; --m-d-bg:#fbe9df; --m-a:#1f8a5b; --m-a-bg:#e4f4ec;
-  --m-m:#7a4fc9; --m-m-bg:#efe8fa; --m-l:#4d6275; --m-l-bg:#e6ebf0; --m-g:#7c8592; --m-g-bg:#eef0f3; --m-e:#0f7c86; --m-e-bg:#dcf1f2;
+  --m-m:#7a4fc9; --m-m-bg:#efe8fa; --m-l:#4d6275; --m-l-bg:#e6ebf0; --m-g:#7c8592; --m-g-bg:#eef0f3; --m-e:#0f7c86; --m-e-bg:#dcf1f2; --m-p:#a4670a; --m-p-bg:#fbf0dc;
   --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -19,14 +19,14 @@
   --good:#4cc38a; --partial:#e0a84a; --tactical:#a98bf0; --missing:#f07a7a;
   --good-bg:#16302a; --partial-bg:#33281a; --tactical-bg:#271f3d; --missing-bg:#3a1f22;
   --m-i:#7aa2ff; --m-i-bg:#1d2a47; --m-d:#f0a27a; --m-d-bg:#3a2519; --m-a:#4cc38a; --m-a-bg:#16302a;
-  --m-m:#a98bf0; --m-m-bg:#271f3d; --m-l:#9fb3c6; --m-l-bg:#1f2833; --m-g:#9aa3ae; --m-g-bg:#1d222a; --m-e:#5cc8d0; --m-e-bg:#16302f; color-scheme:dark}}
+  --m-m:#a98bf0; --m-m-bg:#271f3d; --m-l:#9fb3c6; --m-l-bg:#1f2833; --m-g:#9aa3ae; --m-g-bg:#1d222a; --m-e:#5cc8d0; --m-e-bg:#16302f; --m-p:#e6b25a; --m-p-bg:#33270f; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#11151c; --surface:#1a2029; --sunk:#151a22; --ink:#e6eaf0; --muted:#9aa5b5; --line:#2c3542;
   --accent:#7aa2ff; --accent-soft:#1d2a47;
   --good:#4cc38a; --partial:#e0a84a; --tactical:#a98bf0; --missing:#f07a7a;
   --good-bg:#16302a; --partial-bg:#33281a; --tactical-bg:#271f3d; --missing-bg:#3a1f22;
   --m-i:#7aa2ff; --m-i-bg:#1d2a47; --m-d:#f0a27a; --m-d-bg:#3a2519; --m-a:#4cc38a; --m-a-bg:#16302a;
-  --m-m:#a98bf0; --m-m-bg:#271f3d; --m-l:#9fb3c6; --m-l-bg:#1f2833; --m-g:#9aa3ae; --m-g-bg:#1d222a; --m-e:#5cc8d0; --m-e-bg:#16302f; color-scheme:dark}
+  --m-m:#a98bf0; --m-m-bg:#271f3d; --m-l:#9fb3c6; --m-l-bg:#1f2833; --m-g:#9aa3ae; --m-g-bg:#1d222a; --m-e:#5cc8d0; --m-e-bg:#16302f; --m-p:#e6b25a; --m-p-bg:#33270f; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55}
 .wrap{max-width:1120px;margin:0 auto;padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:56px}
@@ -49,13 +49,13 @@ code,.sk{font-family:var(--mono);font-size:12.5px}
 .f-good{--c:var(--good);--cb:var(--good-bg)} .f-partial{--c:var(--partial);--cb:var(--partial-bg)}
 .f-too-tactical{--c:var(--tactical);--cb:var(--tactical-bg)} .f-missing{--c:var(--missing);--cb:var(--missing-bg)}
 .m-I{--c:var(--m-i);--cb:var(--m-i-bg)} .m-D{--c:var(--m-d);--cb:var(--m-d-bg)} .m-A{--c:var(--m-a);--cb:var(--m-a-bg)}
-.m-M{--c:var(--m-m);--cb:var(--m-m-bg)} .m-L{--c:var(--m-l);--cb:var(--m-l-bg)} .m-G{--c:var(--m-g);--cb:var(--m-g-bg)} .m-E{--c:var(--m-e);--cb:var(--m-e-bg)} .m-S{--c:var(--m-g);--cb:var(--m-g-bg)}
+.m-M{--c:var(--m-m);--cb:var(--m-m-bg)} .m-L{--c:var(--m-l);--cb:var(--m-l-bg)} .m-G{--c:var(--m-g);--cb:var(--m-g-bg)} .m-E{--c:var(--m-e);--cb:var(--m-e-bg)} .m-S{--c:var(--m-g);--cb:var(--m-g-bg)} .m-P{--c:var(--m-p);--cb:var(--m-p-bg)}
 .pill{font:500 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--c);background:var(--cb);padding:4px 6px;border-radius:3px;white-space:nowrap}
 
 /* The loop */
-.loopwrap{min-width:980px;display:grid;grid-template-columns:190px 1fr;gap:12px}
+.loopwrap{min-width:1160px;display:grid;grid-template-columns:190px 1fr;gap:12px}
 .setup{border:1px dashed var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);align-self:start}
-.loopgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:0 18px;position:relative}
+.loopgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:0 18px;position:relative}
 .look{grid-column:1/-1;border:1.5px solid var(--m-l);background:var(--m-l-bg);border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:14px}
 .look b{font-family:var(--display);color:var(--m-l)}
 .moment{background:var(--surface);border:1.5px solid var(--c);border-top-width:5px;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;position:relative}
@@ -141,7 +141,7 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
 <section>
   <div class="eyebrow">The root</div>
   <h2>The IDEAS loop: five moments that are yours</h2>
-  <div class="idea" aria-label="IDEAS: Intend, Decide, Evaluate, Adapt, Ship"><span class="m-I"><b>I</b>ntend</span><span class="m-D"><b>D</b>ecide</span><span class="m-A"><b>E</b>valuate</span><span class="m-M"><b>A</b>dapt</span><span class="m-S"><b>S</b>hip</span></div>
+  <div class="idea" aria-label="IDEAS: Intend, Decide, Evaluate, Adapt, Ship"><span class="m-I"><b>I</b>ntend</span><span class="m-D"><b>D</b>ecide</span><span class="m-A"><b>E</b>valuate</span><span class="m-M"><b>A</b>dapt</span><span class="m-P"><b>S</b>hip</span></div>
   <p class="lede"><b>Seats do the work, the orchestrator drives it, and you decide, or the director decides for you.</b> Each moment has a few entries, and each of the thirteen user decisions belongs to exactly one moment.</p>
   <div class="scroll"><div class="loopwrap">
     <div style="display:flex;flex-direction:column;gap:12px">
@@ -266,21 +266,23 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
 <script>
 const S=a=>a.map(x=>`<span class="sk">${x}</span>`).join('');
 const N=a=>a.map(x=>`<span class="sk new">${x}</span>`).join('');
-const MN={I:'Intend',D:'Decide',A:'Evaluate',M:'Adapt',L:'Look',E:'Learn',G:'Agent',S:'Setup'};
+const MN={I:'Intend',D:'Decide',A:'Evaluate',M:'Adapt',L:'Look',E:'Learn',G:'Agent',S:'Setup',P:'Ship'};
 
 const moments=[
  {k:'I',name:'Intend',q:'"What do we build or fix, what comes first, and what do we drop?" Improving the code happens here.',entries:['shape','audit'],plain:['plan mode'],
   decs:['1 Goal and bounds','2 Break the goal into nodes','4 Start on the part with notes filled','8 Change scope mid-way','11 What to spend on looking']},
  {k:'D',name:'Decide',q:'"What needs a call, and what is your recommendation?"',entries:['board','director'],plain:[],
   decs:['3 Which questions are shared','5 Make each call','6 Proceed on an assumption, or block','7 Revise an earlier ruling']},
- {k:'A',name:'Evaluate',q:'"Is this what I asked for? Ship it or send it back."',entries:['accept'],plain:[],
+ {k:'A',name:'Evaluate',q:'"Is this what I asked for? Accept it or send it back."',entries:['accept'],plain:[],
   decs:['9 Accept or send back','10 Ship or not']},
  {k:'M',name:'Adapt',q:'"Is our process working, and what do we change?"',entries:['tune'],plain:[],
-  decs:['12 Change the process','13 How much autonomy']}
+  decs:['12 Change the process','13 How much autonomy']},
+ {k:'P',name:'Ship',q:'"It is accepted: release it, and tidy up after."',entries:[],plain:['follows accept'],
+  decs:['none of its own: acceptance starts it, and a step that fails twice raises a Decide']}
 ];
 document.getElementById('loop').innerHTML=
  `<div class="look"><span class="pill m-L">Any time</span><b>Look</b><span>"Where are we, and what's waiting on me?"</span><span>${N(['board'])}</span><span style="color:var(--muted);font-size:13px">Runs, open decisions, risk, cost. The board is your view in either mode. In director mode you read it and tell the director what to handle.</span></div>`+
- moments.map((m,i)=>`<div class="moment m-${m.k}${i===3?' last':''}"><span class="n">${m.name}</span><span class="q">${m.q}</span><span class="lbl">Entries</span><span>${N(m.entries)}${S(m.plain)}</span><span class="lbl">Your decisions</span><span class="decs">${m.decs.map(d=>`<span>${d}</span>`).join('')}</span></div>`).join('')+
+ moments.map((m,i)=>`<div class="moment m-${m.k}${i===moments.length-1?' last':''}"><span class="n">${m.name}</span><span class="q">${m.q}</span><span class="lbl">Entries</span><span>${N(m.entries)}${S(m.plain)}</span><span class="lbl">Your decisions</span><span class="decs">${m.decs.map(d=>`<span>${d}</span>`).join('')}</span></div>`).join('')+
  `<div class="return"><span>↺</span><div class="bar"></div><span>accepted work, retros and audit findings feed the next Intend</span></div>`+
  `<div class="between"><b style="color:var(--ink)">Between the moments, the agent handles it</b><span>Shaping, sizing, dispatching seats, building, testing, reviewing, resuming and closing. ${S(['pre/post-plan','orchestrate','run-wave','ralph','status-progression','create-item','dependency-manager','batch-complete','session-retrospective','review phase'])}</span></div>`;
 
