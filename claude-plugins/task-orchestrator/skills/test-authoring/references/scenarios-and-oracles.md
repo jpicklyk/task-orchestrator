@@ -5,7 +5,7 @@
 - Derive numbered scenarios from the stated requirements. Partition them into happy, failure and
   edge cases. A requirement that yields only a happy-path scenario has not been fully
   partitioned.
-- Number scenarios stably (S1, S2, ...). Never renumber once test code refers to an identifier.
+- Number scenarios stably. Never renumber once test code refers to an identifier.
   A dropped scenario is marked dropped and keeps its number.
 - Label each scenario with the kind of surface it touches where the specification states which
   declarations are new, and say so where it does not:

@@ -1586,6 +1586,17 @@ test('S25 a --product naming another fingerprint leaves the gathered defect skip
   assert.deepEqual(r.json.gaps, [{ section: 'product', reason: 'not_gathered', fingerprint: other }])
   assert.equal(r.json.input, 'partial')
 })
+// Item 1afb07ed T10: the defect is read from the note the member's schema marks closure-record.
+test('T10 --root gathers the defect from the note marked closure-record', async () => {
+  const marked = (tool, body) => {
+    if (tool === 'items_read' && body.select === 'schema') return { notes: [{ key: 'closure-log', purpose: 'closure-record' }] }
+    if (tool === 'notes_read') return body.key === 'closure-log' ? { body: TRACKING } : { body: null }
+    return restHandler(tool, body)
+  }
+  const r = await cli({ gate: '1', args: rootArgs(), handler: marked, extraEnv: shimEnv })
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(r.json.results.map((x) => x.fingerprint), [TRACKED_FP])
+})
 test('S25 --root with members that carry no defect files nothing', async () => {
   const none = (tool, body) => (tool === 'notes_read' && body.key === 'session-tracking' ? { body: 'Outcome: done.' } : restHandler(tool, body))
   const r = await cli({ gate: '1', args: rootArgs('--product', TRACKED_FP), handler: none, extraEnv: shimEnv })

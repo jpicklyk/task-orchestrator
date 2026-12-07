@@ -3,7 +3,16 @@
 // Regexes are exported without a g flag: a shared object would carry lastIndex across calls.
 
 // ---------------------------------------------------------------------------------------------
-// Key: protocol.commit (the `Seat:` trailer line)
+// Key: protocol.commit (the `[<short-id>]` subject tag and the `Seat:` trailer line)
+
+/**
+ * subjectTag(subject) -> the short id of the first `[<8 lowercase hex>]` tag of a commit subject, or
+ * null when there is none or subject is not a string.
+ */
+export function subjectTag(subject) {
+  const m = typeof subject === 'string' ? /\[([0-9a-f]{8})\]/.exec(subject) : null
+  return m ? m[1] : null
+}
 
 /**
  * hasSeatLine(body, seat) -> boolean. True when one line of body (split on \n) is exactly
@@ -77,6 +86,36 @@ export function parseDefects(body) {
 /** The verdict values of the review-outcome schema. */
 export const REVIEW_VERDICTS = Object.freeze(['pass', 'pass-with-observations', 'fail'])
 
+const VERDICT_TEXT = Object.freeze({
+  Pass: REVIEW_VERDICTS[0],
+  'Pass with observations': REVIEW_VERDICTS[1],
+  Fail: REVIEW_VERDICTS[2],
+})
+
+/**
+ * parseFindingsRegister(body) -> {findings: [{id, lane, severity}], verdicts: string[]}. A finding is a
+ * line `<id>: <finding>` whose id is `[<lane>.]B<n>` or `[<lane>.]O<n>` (n >= 1, no leading zero); lane is
+ * the prefix or null, severity is 'blocking' (B) or 'observation' (O). Findings keep body order and
+ * duplicates. A line that is exactly `Verdict: Pass`, `Verdict: Pass with observations` or `Verdict: Fail`
+ * (trailing spaces trimmed) adds its REVIEW_VERDICTS value to verdicts. Bulleted, indented, mis-cased and
+ * zero-padded lines are not read. A non-string body reads as empty.
+ */
+export function parseFindingsRegister(body) {
+  const out = { findings: [], verdicts: [] }
+  if (typeof body !== 'string') return out
+  for (const line of lf(body).split('\n')) {
+    const v = /^Verdict: (.*?)[ \t]*$/.exec(line)
+    if (v && Object.hasOwn(VERDICT_TEXT, v[1])) {
+      out.verdicts.push(VERDICT_TEXT[v[1]])
+      continue
+    }
+    const f = /^(\S+): \S/.exec(line)
+    const id = f && /^(?:(\S+)\.)?([BO])([1-9][0-9]*)$/.exec(f[1])
+    if (id) out.findings.push({ id: f[1], lane: id[1] ?? null, severity: id[2] === 'B' ? 'blocking' : 'observation' })
+  }
+  return out
+}
+
 // ---------------------------------------------------------------------------------------------
 // Key: grammar.finding-dispositions
 
@@ -85,6 +124,42 @@ export const DISPOSITION_RE = /^(\S+): (fixed \S+|follow-up \S+|accepted: \S.*)$
 
 /** The count line that closes a register of dispositions. */
 export const DISPOSED_COUNT_RE = /^\d+ of \d+ disposed$/
+
+/** The start of one ruling line: `A<n>:`. */
+export const RULING_LINE_RE = /^A\d+:/
+
+// ---------------------------------------------------------------------------------------------
+// Key: grammar.test-plan
+
+/**
+ * parseTestPlan(body) -> {scenarios, dropped, coverage, breach}. Strict line starts (no bullet, no indent).
+ * `S<n>: <text>` (n >= 1, no leading zero) pushes `S<n>` to scenarios, and also to dropped when the text
+ * starts `dropped - `. `S<n> -> not covered: <reason>` pushes {id, test: null, reason} and
+ * `S<n> -> <file>::<name>` pushes {id, test, reason: null} to coverage; any other right-hand side is not
+ * read. breach is the text of the first `Breach: <text>` line, else null. A non-string body reads as empty.
+ */
+export function parseTestPlan(body) {
+  const out = { scenarios: [], dropped: [], coverage: [], breach: null }
+  if (typeof body !== 'string') return out
+  for (const line of lf(body).split('\n')) {
+    const sc = /^S([1-9][0-9]*): (\S.*)$/.exec(line)
+    if (sc) {
+      out.scenarios.push(`S${sc[1]}`)
+      if (/^dropped - \S/.test(sc[2])) out.dropped.push(`S${sc[1]}`)
+      continue
+    }
+    const cv = /^S([1-9][0-9]*) -> (\S.*)$/.exec(line)
+    if (cv) {
+      const nc = /^not covered: (\S.*)$/.exec(cv[2])
+      if (nc) out.coverage.push({ id: `S${cv[1]}`, test: null, reason: nc[1] })
+      else if (cv[2].includes('::')) out.coverage.push({ id: `S${cv[1]}`, test: cv[2], reason: null })
+      continue
+    }
+    const br = /^Breach: (\S.*)$/.exec(line)
+    if (br && out.breach === null) out.breach = br[1]
+  }
+  return out
+}
 
 // ---------------------------------------------------------------------------------------------
 // No purpose grammar under 0021: the planner's carry-in disposition line, taught by agents/planner.md

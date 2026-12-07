@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url'
 
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import { initState, next, stageResult, resultFromState } from '../run-exec-lib.mjs'
+import { sessionTrackingClean } from '../../hooks/lib/parsed-formats.mjs'
 import {
   STEP_CONTRACT, EXECUTOR_CONTRACT, EXECUTOR_KINDS, DECIDE_KINDS, DECIDE_SCHEMAS, findTokenKey, liveOwedOpen,
   checkDecide, mergeProvenanceBody, declaredPlannerOf,
@@ -770,6 +771,18 @@ test('S2 (session-tracking): when the orchestrator owns session-tracking step up
     assert.match(body, /Follow-ups: see orchestrator-confirmation/)
     assert.ok(!/Review: pending/.test(body), 'no review phase in this schema')
     assert.match(body, /Verified: (not run \(|\S+ green at \S+)/)
+  }
+})
+
+test('S2 (session-tracking, review item): the record of a review item labels Deviations as the closure-record grammar does, so a clean one reads as clean', () => {
+  const ex = runToDone({ mutatePlan: ORCH_OWNS_TRACKING, reviewItems: ['aaaaaaaa'] })
+  const bodies = ex.all.filter((a) => hasOp(a, 'notes_write', 'upsert')).flatMap(opsOf).filter((o) => o.key === 'session-tracking').map((o) => o.body)
+  const reviewed = bodies.filter((b) => /Review: pending/.test(b))
+  assert.ok(reviewed.length >= 1, 'the review item has a session-tracking record')
+  for (const body of reviewed) {
+    assert.match(body, /^Deviations: none$/m)
+    assert.doesNotMatch(body, /Deviations \(before review\)/)
+    assert.equal(sessionTrackingClean(body), true, body)
   }
 })
 

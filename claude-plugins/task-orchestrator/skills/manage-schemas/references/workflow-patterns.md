@@ -133,6 +133,7 @@ traits:
   session-tracked:              # feeds /session-retrospective; recommend for agent-run projects
     notes:
       - key: session-tracking
+        purpose: closure-record
         role: work
         required: true
         description: "What happened — outcome, deviations, friction; feeds retrospectives."
@@ -140,6 +141,7 @@ traits:
   delegated:                    # pairs with session-tracked — the second /session-retrospective feed
     notes:
       - key: delegation-metadata
+        purpose: dispatch-provenance
         role: work
         required: false
         seat: orchestrator

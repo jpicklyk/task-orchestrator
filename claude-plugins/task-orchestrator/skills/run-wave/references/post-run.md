@@ -209,16 +209,15 @@ If one of the item's plan stages lists `session-tracking` in `stages[].notes` (t
 it), skip `session-tracking` for that item and record its outcome in the
 run report instead.
 
-1. **`session-tracking`** - the line formats of closure-notes rule 2 (the bundled `closure-notes`
-   rule), one line each, in this order: `Outcome:`; `Commits:` one sha or one range (never a file
-   list, never two shas); `Verified: <command> green at <sha> | not run (<why>)` (one line, never test
-   or pass/fail counts); `Deviations:`, `Friction:` and `Observations:` as `methods/closure-lines.md`
-   gives them; `Follow-ups: see orchestrator-confirmation`. Write this **after**
-   verify and the notes audit have run, in confirmed past tense - not as a speculative "pending
-   verification" draft you intend to edit later. When the item's schema has a review phase (a
+1. **`session-tracking`** (the closure record) - its lines, their order and their forms are rule
+   `grammar.closure-record`'s (fetch it with `config` `rules` when the dispatch did not give it); what
+   they hold is the bundled `closure-notes` rule's. `Deviations:`, `Friction:` and `Observations:` as
+   `methods/closure-lines.md` gives them; `Follow-ups: see orchestrator-confirmation`. Write this
+   **after** verify and the notes audit have run, in confirmed past tense - not as a speculative
+   "pending verification" draft you intend to edit later. When the item's schema has a review phase (a
    review-role note, or a review trait such as `needs-docs-accuracy-review`), the confirmed state
-   is "implemented, review pending": write `Outcome: implemented, review pending` and end the body with the mandatory line
-   `Review: pending - verdict in <review-note key>; fix cycles are recorded in the item's amendments note or its planning note's Amendment A<n> sections`.
+   is "implemented, review pending", and the record's closing review line also carries, on that line,
+   `; fix cycles are recorded in the item's amendments note or its planning note's Amendment A<n> sections`.
    `Outcome: success` is reserved for items whose schema has no review phase.
    Method: `methods/closure-lines.md`.
 2. **`delegation-metadata`** — the single provenance line, for both methods. First run

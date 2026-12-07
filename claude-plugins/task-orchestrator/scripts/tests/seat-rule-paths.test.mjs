@@ -66,6 +66,12 @@ test('D1 (0024): the table holds a protocol key per role, the inserted extractor
       orchestrator: row('protocol.orchestrator'),
     },
     inserted: { 'declarations-extractor': { rules: ['declarations-extractor', 'seat-conduct'] } },
+    grammar: {
+      'closure-record': 'grammar.closure-record',
+      'findings-register': 'grammar.findings-register',
+      'finding-dispositions': 'grammar.finding-dispositions',
+      'test-plan': 'grammar.test-plan',
+    },
   })
   assert.equal(seatRoleOf({ seat: 'orchestrator', phase: 'work', writes: true, notes: ['session-tracking'] }), null, 'D1: seatRoleOf never returns the orchestrator row')
   assert.equal(SEAT_RULES_PREFIX, 'SEAT RULES:')

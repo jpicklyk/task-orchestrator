@@ -35,7 +35,7 @@ test('run-wave post-run Step 3 teaches the closure-notes line formats', () => {
   const start = POST_RUN.indexOf('## Step 3');
   const end = POST_RUN.indexOf('\n## ', start + 1);
   const step3 = POST_RUN.slice(start, end);
-  for (const needle of ['green at <sha>', 'closure-notes']) {
+  for (const needle of ['grammar.closure-record', 'closure-notes']) {
     assert.ok(step3.includes(needle), 'post-run Step 3 must contain "' + needle + '"');
   }
 });

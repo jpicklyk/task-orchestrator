@@ -20,7 +20,7 @@ that kind does not apply?
 
 ## Stable numbered ids
 
-Give every scenario an id (S1, S2, ...) that never changes once written. Anything that refers to
+Give every scenario a numbered id that never changes once written. Anything that refers to
 a scenario later, such as a test name or a coverage report, uses the id, so renumbering breaks
 those references. Add new scenarios at the end.
 

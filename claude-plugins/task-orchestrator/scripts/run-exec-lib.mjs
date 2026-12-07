@@ -25,7 +25,7 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 import { escalate, ceilingReached, loadPolicy } from './lib/dispatch-policy.mjs'
 import { selectPostRunSteps, POST_RUN_WHEN, laneSeatOf, resolveDispatch, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
-import { hasSeatLine } from '../hooks/lib/parsed-formats.mjs'
+import { hasSeatLine, subjectTag } from '../hooks/lib/parsed-formats.mjs'
 import { purposeKey } from '../hooks/lib/note-purpose.mjs'
 
 export const STATE_CONTRACT = 'run-wave/state-v1'
@@ -1434,12 +1434,11 @@ export function verify(doc, result, gitFacts, priorResult) {
   const commitsByShort = new Map()
 
   for (const c of (gitFacts && gitFacts.commits) || []) {
-    const m = /\[([0-9a-f]{8})\]/.exec(c.subject || '')
-    if (!m) {
+    const short = subjectTag(c.subject)
+    if (!short) {
       warnings.push(`untagged commit ${c.sha.slice(0, 7)}`)
       continue
     }
-    const short = m[1]
     if (!commitsByShort.has(short)) commitsByShort.set(short, [])
     commitsByShort.get(short).push(c)
   }
@@ -2822,7 +2821,7 @@ export function gatherGitFacts(doc, result, io) {
       for (const item of doc.args.items) {
         if (item.worktree !== wt) continue
         for (const c of commits) {
-          if (!(c.subject || '').includes(`[${item.short}]`)) continue
+          if (subjectTag(c.subject) !== item.short) continue
           for (const f of c.files || []) paths.add(f)
         }
       }

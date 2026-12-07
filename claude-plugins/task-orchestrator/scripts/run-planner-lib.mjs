@@ -18,7 +18,7 @@
 import { isOrchestratorServerKey } from '../hooks/registration.mjs';
 import { projectForClass } from './lib/dispatch-overlay.mjs';
 import { SEAT_SKILLS_FEATURE, seatSkillsFor, resolveSeatDispatch } from '../hooks/lib/seat-skills.mjs';
-import { loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, insertedBindingFor } from '../hooks/lib/seat-rules.mjs';
+import { loadSeatRules, seatRoleOf, seatRulesFor, seatProtocolFor, insertedBindingFor, grammarRulesFor } from '../hooks/lib/seat-rules.mjs';
 import { loadWaveCore } from './lib/wave-core.mjs';
 import { carryInRecordKeys, fallbackLine, resolveNotePurposes } from '../hooks/lib/note-purpose.mjs';
 import { ORCHESTRATOR_BINDING_FEATURE, orchestratorKeysFor, orchestratorLineText } from '../hooks/lib/orchestrator-binding.mjs';
@@ -795,11 +795,11 @@ function orderByAfter(seats) {
   return result;
 }
 
-function deriveRulesSkills(ownedKeys, allNotes, servedKeys) {
+function deriveRulesSkills(ownedKeys, allNotes, servedKeys, table) {
   const rules = [];
   const skills = [];
-  for (const k of ownedKeys) {
-    const note = allNotes.find((n) => n.key === k);
+  const owned = ownedKeys.map((k) => allNotes.find((n) => n.key === k));
+  for (const note of owned) {
     for (const skill of noteSkills(note)) {
       if (servedKeys.has(skill)) {
         if (!rules.includes(skill)) rules.push(skill);
@@ -808,12 +808,12 @@ function deriveRulesSkills(ownedKeys, allNotes, servedKeys) {
       }
     }
   }
-  return { rules, skills };
+  return { rules, skills, grammar: grammarRulesFor(table, owned) };
 }
 
 /*
- * A stage's rules come from the seat rule table (hooks/lib/seat-rules.mjs seatRulesFor): the note-derived rules, then
- * the seat's declared `rules` list (none when it declares none), filtered by the served keys. A declared key that is
+ * A stage's rules come from the seat rule table (hooks/lib/seat-rules.mjs seatRulesFor): the grammar of the seat's
+ * parsed-format notes, the note-derived rules, then the seat's declared `rules` list (none when it declares none), filtered by the served keys. A declared key that is
  * not served, and another role's protocol key, are reported as degradations. The protocol key is added at prompt time
  * (promptKeysFor); the commit protocol of a writing seat is resolved here (seatRulesFor writes).
  */
@@ -852,7 +852,8 @@ function reviewSeatsOf(schema, served) {
 /**
  * reviewRulesOf(schema, servedKeys) -> {reviewRules, degradations}
  * reviewRules is {<lane seat>: [keys]} over the seats of the schema's review-role notes (the lane seat expression
- * reviewWaveArgs uses), omitted keys with no rule; the lane seat's declared `rules`. null when no lane has one.
+ * reviewWaveArgs uses), omitted keys with no rule; the grammar of the lane seat's review notes, then its declared
+ * `rules`. null when no lane has one.
  */
 function reviewRulesOf(schema, servedKeys, table, served, seatsServed) {
   const out = {};
@@ -878,7 +879,8 @@ function reviewRulesOf(schema, servedKeys, table, served, seatsServed) {
     const fromNotes = seatRulesFor(table, { role: laneRole, seat, noteRules: laneNoteRules, declared: [], served: servedKeys, protocol: laneProtocol });
     degradations.push(...fromNotes.degradations);
     const decl = declaredSeats.find((x) => x.name === seat && x.phase === 'review');
-    const r = seatRulesFor(table, { role: laneRole, seat, declared: decl ? decl.rules : undefined, served: servedKeys, protocol: laneProtocol });
+    const grammar = grammarRulesFor(table, reviewNotes.filter((m) => laneSeatOf(m, schema, served) === seat));
+    const r = seatRulesFor(table, { role: laneRole, seat, grammar, declared: decl ? decl.rules : undefined, served: servedKeys, protocol: laneProtocol });
     degradations.push(...r.degradations);
     if (r.rules.length) out[seat] = r.rules;
   }
@@ -1026,12 +1028,13 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
         if (seatsServed) stages[stages.length - 1].protocol = seatProtocolFor(seatRules, { enters: false, writes: false });
       }
 
-      const rulesSkills = deriveRulesSkills(seatNotes, notes, servedKeys);
+      const rulesSkills = deriveRulesSkills(seatNotes, notes, servedKeys, seatRules);
       // Served path: the protocol comes from enters and writes; old path: the protocol of seatRoleOf's role.
       const protocol = seatsServed ? seatProtocolFor(seatRules, { enters, writes }) : undefined;
       const role = seatsServed ? null : seatRoleOf({ seat: s.name, phase: s.phase, output, enters, writes, notes: seatNotes });
       const stageRules = seatRulesFor(seatRules, {
-        role, seat: s.name, enters, writes, declared: s.rules, noteRules: rulesSkills.rules, served: servedKeys, protocol
+        role, seat: s.name, enters, writes, declared: s.rules, noteRules: rulesSkills.rules, grammar: rulesSkills.grammar,
+        served: servedKeys, protocol
       });
       degradations.push(...stageRules.degradations);
       const dispatch = resolveDispatch(schema, s.name, s.phase, { enters, implicitOwner: false });
@@ -1624,8 +1627,9 @@ export function liveKnownRed(profile, now) {
  * planOrchestratorLine(snap, ids) -> string
  * The orchestrator's resolved line for the planned ids (in args.items order): the root lists come from the first
  * planned member whose schema was read, the traits from every planned member in member order (first occurrence of a
- * name kept), the served set from snap.rulesServed (absent = unknown). The key resolution and the text are
- * hooks/lib/orchestrator-binding.mjs's.
+ * name kept), the served set from snap.rulesServed (absent = unknown). The grammar keys are those of every planned
+ * schema's orchestrator-owned notes (owningSeat with the orchestratorNotes feature, else seat), in planned order.
+ * The key resolution and the text are hooks/lib/orchestrator-binding.mjs's.
  */
 export function planOrchestratorLine(snap, ids) {
   const schemas = snap && isPlainObject(snap.schemas) ? snap.schemas : {};
@@ -1649,9 +1653,15 @@ export function planOrchestratorLine(snap, ids) {
   const served = Array.isArray(snap && snap.rulesServed)
     ? new Set(snap.rulesServed.filter(isPlainObject).map((e) => e.key).filter((k) => typeof k === 'string'))
     : null;
-  const state = Array.isArray(snap && snap.features) && snap.features.includes(ORCHESTRATOR_BINDING_FEATURE) ? 'read' : 'not-advertised';
+  const features = Array.isArray(snap && snap.features) ? snap.features : [];
+  const state = features.includes(ORCHESTRATOR_BINDING_FEATURE) ? 'read' : 'not-advertised';
+  const ownerServed = features.includes(ORCHESTRATOR_NOTES_FEATURE);
+  const owned = planned
+    .flatMap((id) => (schemas[id] && Array.isArray(schemas[id].notes) ? schemas[id].notes : []))
+    .filter((n) => isPlainObject(n) && noteOwnerOf(n, ownerServed) === 'orchestrator');
+  const table = loadSeatRules();
   return orchestratorLineText({
-    ...orchestratorKeysFor(loadSeatRules(), { binding, served, state }),
+    ...orchestratorKeysFor(table, { binding, served, state, grammar: grammarRulesFor(table, owned) }),
     rootId: snap && snap.rootId,
     state
   });

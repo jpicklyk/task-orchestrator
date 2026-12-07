@@ -186,7 +186,10 @@ test('C4: two items of one legacy type give one line; a second legacy type gives
   }), { now: NOW });
   assert.equal(two.ok, true, JSON.stringify(two.errors));
   assert.deepEqual([...two.doc.meta.purposeFallbacks].sort(), ['note purpose fallback: scratch-a', 'note purpose fallback: scratch-b']);
-  const marked = buildPlanDoc(snapshotFixture('independent-two.json', (s) => { for (const sc of Object.values(s.schemas)) markClosure(sc); }), { now: NOW });
+  const marked = buildPlanDoc(snapshotFixture('independent-two.json', (s) => {
+    for (const sc of Object.values(s.schemas)) markClosure(sc);
+    s.rulesServed.push({ key: 'grammar.closure-record', rulesVersion: '1' }); // a marked note brings its grammar
+  }), { now: NOW });
   assert.equal(marked.ok, true, JSON.stringify(marked.errors));
   assert.deepEqual(marked.doc.meta.purposeFallbacks, []);
   assert.deepEqual(marked.doc.meta.degradations, [], 'a fallback is never a degradation');

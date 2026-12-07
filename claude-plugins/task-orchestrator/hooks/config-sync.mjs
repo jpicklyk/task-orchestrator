@@ -12,6 +12,9 @@
 // type and the server holds that config, an archived copy at a shipped hash is unarchived and brought
 // current. Nothing is deleted.
 //
+// Grammar rules (keys under GRAMMAR_RULE_PREFIX, decision 0021) state what the plugin's parsers read, so they are not
+// replaceable: a workspace file for one is refused, and the bundled body overwrites a customised server copy.
+//
 // All calls share ONE deadline measured from hook start (SESSION_START_BUDGET_MS /
 // FILE_CHANGED_BUDGET_MS, kept below the hooks-config.json timeouts); each call's own timeout is
 // min(PER_REQUEST_TIMEOUT_MS, time remaining), and no call is sent once the deadline has passed.
@@ -61,6 +64,11 @@ const PER_REQUEST_TIMEOUT_MS = 2000;
 
 // Plugin-shipped rule bodies + manifest.json ({key: [hash, ...]}, oldest first, current last).
 const BUNDLED_RULES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'bundled-rules');
+
+/** Rule keys under this prefix are reserved for the plugin's own text. */
+export const GRAMMAR_RULE_PREFIX = 'grammar.';
+
+const isGrammarKey = (key) => key.startsWith(GRAMMAR_RULE_PREFIX);
 
 /** Result handed back for a call that was never sent because the shared deadline had already passed. */
 function notSentResult() {
@@ -231,7 +239,7 @@ function listRuleFiles(rulesDir) {
  * `localRules` is `[{key, bytes}]` where `bytes` is the ALREADY-normalized (`normalizeForFingerprint`)
  * body; `serverVersions` is a `Map<key, rulesVersion>` built from the docs_read rule listing (contentHash).
  *
- * A key failing `isValidRuleKey`, or a body over `MAX_RULE_BODY_BYTES`, is skipped and never hashed
+ * A key failing `isValidRuleKey`, a grammar key, or a body over `MAX_RULE_BODY_BYTES`, is skipped and never hashed
  * or sent. Every other rule is pushed unless the server's `rulesVersion` for that key already equals
  * the local SHA-256 hash of the normalized body.
  *
@@ -244,6 +252,10 @@ export function planRuleSync(localRules, serverVersions) {
   for (const rule of localRules) {
     if (!isValidRuleKey(rule.key)) {
       skipped.push({ key: rule.key, reason: 'invalid key' });
+      continue;
+    }
+    if (isGrammarKey(rule.key)) {
+      skipped.push({ key: rule.key, reason: 'grammar text is not replaceable' });
       continue;
     }
     if (rule.bytes.length > MAX_RULE_BODY_BYTES) {
@@ -275,6 +287,8 @@ export function planRuleSync(localRules, serverVersions) {
  * absent from `serverVersions`. An archived bundled key whose hash is in manifest[key] is restored:
  * listed in `toUnarchive` with `upsert` true when that hash is not the current one. Any other
  * archived hash is untouched.
+ * A grammar key is the plugin's own: workspaceKeys never omits it, a live copy at any other hash is pushed over (reason
+ * 'customised'), and an archived copy at any hash is restored.
  *
  * Returns `{ toPush: [{key, bytes, reason}], inSync: [key], untouched: [key],
  * toUnarchive: [{key, bytes, upsert}] }`.
@@ -285,10 +299,11 @@ export function planBundledSync({ bundled, manifest, serverVersions, workspaceKe
   const untouched = [];
   const toUnarchive = [];
   for (const rule of bundled) {
-    if (workspaceKeys.has(rule.key)) continue;
+    const reserved = isGrammarKey(rule.key);
+    if (!reserved && workspaceKeys.has(rule.key)) continue;
     if (archivedVersions.has(rule.key)) {
       const archivedHash = archivedVersions.get(rule.key);
-      if (isShippedHash(manifest, rule.key, archivedHash)) {
+      if (reserved || isShippedHash(manifest, rule.key, archivedHash)) {
         const current = createHash('sha256').update(rule.bytes).digest('hex');
         toUnarchive.push({ key: rule.key, bytes: rule.bytes, upsert: archivedHash !== current });
       } else {
@@ -306,6 +321,8 @@ export function planBundledSync({ bundled, manifest, serverVersions, workspaceKe
       inSync.push(rule.key);
     } else if (isShippedHash(manifest, rule.key, serverHash)) {
       toPush.push({ key: rule.key, bytes: rule.bytes, reason: 'known-old' });
+    } else if (reserved) {
+      toPush.push({ key: rule.key, bytes: rule.bytes, reason: 'customised' });
     } else {
       untouched.push(rule.key);
     }
@@ -324,7 +341,8 @@ function isShippedHash(manifest, key, hash) {
  * in manifest order: skipped when K is in `workspaceKeys` (the workspace rule owns it), in
  * `archivedKeys`, or absent from `serverVersions` (the live documents only); archived when the live
  * copy's hash is a non-empty string in manifest[K] (any shipped hash); otherwise untouched (a
- * customised copy: unknown hash, null, empty or non-string). Needs only the manifest, so a key whose
+ * customised copy: unknown hash, null, empty or non-string). A grammar key is the plugin's own: workspaceKeys never
+ * skips it and its live copy is archived at any hash. Needs only the manifest, so a key whose
  * body file is missing can still be archived.
  *
  * Returns `{ toArchive: [key], untouched: [key] }`.
@@ -335,8 +353,9 @@ export function planBundledArchive({ manifest, serverVersions, archivedKeys, wor
   const keys = manifest && typeof manifest === 'object' && !Array.isArray(manifest) ? Object.keys(manifest) : [];
   for (const key of keys) {
     if (!isValidRuleKey(key)) continue;
-    if (workspaceKeys.has(key) || archivedKeys.has(key) || !serverVersions.has(key)) continue;
-    if (isShippedHash(manifest, key, serverVersions.get(key))) toArchive.push(key);
+    const reserved = isGrammarKey(key);
+    if ((!reserved && workspaceKeys.has(key)) || archivedKeys.has(key) || !serverVersions.has(key)) continue;
+    if (reserved || isShippedHash(manifest, key, serverVersions.get(key))) toArchive.push(key);
     else untouched.push(key);
   }
   return { toArchive, untouched };
@@ -373,7 +392,8 @@ function loadBundledRules(dir = BUNDLED_RULES_DIR) {
  * rule 6 in the spec). `pushedKeys` and `failed`/`skipped` are listed in the order they were
  * processed (the upsert queue order). Optional `deferredCount` (default 0) counts upserts not sent, or
  * aborted, because the shared deadline expired; when > 0 it adds `N deferred to next session`.
- * Optional `archivedKeys` and `unarchivedKeys` (default []) follow the base clause, in that order.
+ * Optional `archivedKeys`, `unarchivedKeys` and `replacedKeys` (customised grammar copies overwritten; default [])
+ * follow the base clause, in that order.
  */
 export function formatRuleSyncSummary({
   pushedKeys,
@@ -385,6 +405,7 @@ export function formatRuleSyncSummary({
   bundledListingUnusable = false,
   archivedKeys = [],
   unarchivedKeys = [],
+  replacedKeys = [],
 }) {
   const base =
     pushedKeys.length > 0
@@ -396,6 +417,9 @@ export function formatRuleSyncSummary({
   }
   if (unarchivedKeys.length > 0) {
     clauses.push(`unarchived: ${unarchivedKeys.join(', ')}`);
+  }
+  if (replacedKeys.length > 0) {
+    clauses.push(`replaced customised grammar copy: ${replacedKeys.join(', ')}`);
   }
   if (skipped.length > 0) {
     clauses.push(`skipped: ${skipped.map((s) => `${s.key} (${s.reason})`).join(', ')}`);
@@ -573,7 +597,8 @@ async function syncRules({ rulesDir, rootId, deadline, bundledMode = 'off', root
   // Not restoring: an archived bundled key is left out entirely (an upsert to it would fail).
   if (!restoreArchived) bundled = bundled.filter((rule) => !archivedVersions.has(rule.key));
 
-  const workspaceKeys = new Set(localRules.map((rule) => rule.key));
+  // A refused workspace grammar file provides nothing, so its key stays the plugin's.
+  const workspaceKeys = new Set(localRules.map((rule) => rule.key).filter((key) => !isGrammarKey(key)));
   const plan = planRuleSync(localRules, serverVersions);
   const bundledPlan = planBundledSync({
     bundled,
@@ -596,6 +621,7 @@ async function syncRules({ rulesDir, rootId, deadline, bundledMode = 'off', root
   const queue = [...candidates.filter(isProtocol), ...candidates.filter((task) => !isProtocol(task))];
 
   const pushed = [];
+  const replaced = [];
   const archived = [];
   const unarchived = [];
   const failed = [];
@@ -629,7 +655,9 @@ async function syncRules({ rulesDir, rootId, deadline, bundledMode = 'off', root
       if (task.upsert && (await write(task.key, upsertOp(task, listedVersion(task.key))))) pushed.push(task.key);
     } else {
       const expectedVersion = serverVersions.has(task.key) ? listedVersion(task.key) : 0;
-      if (await write(task.key, upsertOp(task, expectedVersion))) pushed.push(task.key);
+      if (!(await write(task.key, upsertOp(task, expectedVersion)))) continue;
+      pushed.push(task.key);
+      if (task.reason === 'customised') replaced.push(task.key);
     }
   }
 
@@ -650,6 +678,7 @@ async function syncRules({ rulesDir, rootId, deadline, bundledMode = 'off', root
     bundledListingUnusable,
     archivedKeys: archived,
     unarchivedKeys: unarchived,
+    replacedKeys: replaced,
   });
 }
 

@@ -22,11 +22,10 @@ function methodSection(file, title) {
   return next === -1 ? rest : rest.slice(0, next);
 }
 
-test('AC1: child-close dispositions offer fixed, follow-up and accepted', () => {
+test('AC1: child-close dispositions take their line forms from the grammar rule', () => {
   const para = methodSection('dispositions.md', 'Dispositions at child close');
-  assert.ok(para.includes('`fixed <sha>`'));
-  assert.ok(para.includes('`follow-up <item-id>`'));
-  assert.ok(para.includes('`accepted: <reason>`'));
+  assert.ok(para.includes('`grammar.finding-dispositions`'));
+  assert.equal(para.includes('N#'), false);
 });
 
 test('AC1: the Observation triage paragraph bounds fixed and keeps class for blocking findings', () => {

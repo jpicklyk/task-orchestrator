@@ -273,32 +273,15 @@ test('W2-AC8: the skill names the run marks and the stale rule', () => {
   }
 })
 
-test('W2-AC9: the defect form is taught at every Friction-form site', () => {
-  const form = 'defect: <tool>, <op>, <code>, <message>'
-  const sites = [
-    ['..', '..', '.taskorchestrator', 'config.yaml'],
-    ['skills', 'manage-schemas', 'references', 'example-schemas.md'],
-    ['skills', 'manage-schemas', 'references', 'create-workflow.md'],
-    ['skills', 'manage-schemas', 'references', 'edit-workflow.md'],
-    ['skills', 'run-wave', 'references', 'methods', 'closure-lines.md'],
-  ]
-  const friction = 'Friction: <type: description>'
-  const occurrences = (text, needle) => text.split(needle).length - 1
-  for (const s of sites) {
-    const text = readFileSync(join(PLUGIN, ...s), 'utf8')
-    assert.ok(text.includes(form), s.join('/'))
-    // every site of the Friction form teaches the defect form at least as often as the Friction form occurs
-    assert.ok(occurrences(text, form) >= occurrences(text, friction), s.join('/') + ': defect form fewer than Friction-form sites')
-  }
-  // no skill .md outside the listed sites holds the Friction form
-  const listed = new Set(sites.map((s) => resolve(PLUGIN, ...s)))
+test('W2-AC9: the defect form is taught by the closure-record rule, and no skill restates the Friction form', () => {
+  const grammar = readFileSync(join(PLUGIN, 'bundled-rules', 'grammar.closure-record.md'), 'utf8')
+  assert.ok(grammar.includes('defect: <tool>, <op>, <code>, <message>'))
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
     const p = join(dir, n)
     return statSync(p).isDirectory() ? walk(p) : p.endsWith('.md') ? [p] : []
   })
   for (const f of walk(SKILLS)) {
-    if (listed.has(resolve(f))) continue
-    assert.equal(readFileSync(f, 'utf8').includes(friction), false, f + ' holds the Friction form but is not a listed site')
+    assert.equal(readFileSync(f, 'utf8').includes('Friction: <type: description>'), false, f + ' restates the Friction form')
   }
 })
 
@@ -391,4 +374,24 @@ test('A3: the checklist carries its own 5e bug-report line and Step 5e and 8b ma
   assert.match(GH, /`unavailable` \(no API URL resolved/)
   assert.match(GH, /answers `gate: disabled` in its JSON/)
   assert.match(ROUTING, /always run; the command decides/)
+})
+
+// -- Note purposes (item 1afb07ed, T11) -------------------------------------------------------------
+
+test('T11: the retrospective text and the dispatch directive name note purposes, not one project key set', async () => {
+  const s1 = section(SKILL, /^## Step 1\b[^\n]*$/m)
+  for (const needle of ['closure-record', 'finding-dispositions', 'findings-register', 'notePurposes']) {
+    assert.ok(s1.includes(needle), 'Step 1 names ' + needle)
+  }
+  const exit = SKILL.split('\n').find((l) => l.includes('No implementation run data found'))
+  assert.ok(exit, 'the exit line exists')
+  assert.equal(exit.includes('session-tracking'), false, exit)
+  assert.ok(section(SKILL, /^## Step 2\b[^\n]*$/m).includes('purposeFallbacks'), 'Step 2 records the fallback lines')
+  const metrics = lf(readFileSync(join(SKILL_DIR, 'references', 'metrics.md'), 'utf8'))
+  for (const needle of ['notePurposes', 'purposeFallbacks']) assert.ok(metrics.includes(needle), 'metrics.md names ' + needle)
+  assert.equal(EVALUATION.includes('amendments note'), false)
+  const { buildDispatch } = await import(pathToFileURL(join(PLUGIN, 'hooks', 'retro-lib.mjs')).href)
+  const directive = buildDispatch(['r-aaa'], 'root-1')
+  for (const needle of ['closure-record', 'dispatch-provenance']) assert.ok(directive.includes(needle), needle)
+  for (const needle of ['session-tracking', 'delegation-metadata']) assert.equal(directive.includes(needle), false, needle)
 })

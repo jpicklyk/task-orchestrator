@@ -46,10 +46,11 @@ make passes `keys`.
 Dispose of every key with one row:
 `<key>: in scope (AC n) | deferred to <item-id> | rejected because <reason>`, and end the rows with
 the count, `N of N`. A row disposes a key only when it
-starts with that exact `<key>:` prefix. Put the record in the `carry-in-dispositions` note when the
-item's schema lists it, otherwise in a `## Carry-in dispositions` section of your task-scope note.
-If the schema lists `carry-in-dispositions` but your dispatch has no CARRY-INS block, flag that for
-the orchestrator instead of guessing the keys.
+starts with that exact `<key>:` prefix. Put the record in your seat's
+carry-in-dispositions note (the note of that purpose your seat owns, legacy default key
+`carry-in-dispositions`) when the item's schema has one, otherwise in a `## Carry-in dispositions`
+section of your task-scope note. If the schema has one but your dispatch has no CARRY-INS block,
+flag that for the orchestrator instead of guessing the keys.
 
 A late carry-in or an orchestrator-originated fix reaches you as a FIX CYCLE `A<n>` amendment. Read
 the carry-in and the source it cites, and write the exact replacement text in your amendment

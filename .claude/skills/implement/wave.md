@@ -346,9 +346,9 @@ merge, step 8):
    skills its seat binds, records findings on a child without a review of its own on the parent,
    never re-lists a reviewed child's disposed observation, and fills the parent's
    `review-checklist`. The orchestrator records one line per finding in the parent's
-   `orchestrator-confirmation` (`fixed <sha|PR> | follow-up <item-id> | accepted: <reason>`,
-   ending `N of N disposed`) and rules a ruling-needed Fail itself, since the parent has no
-   planner seat. See Step 5's reviewer scoping, which never fills the parent note.
+   `orchestrator-confirmation`, in the line and count forms of rule `grammar.finding-dispositions`
+   (fetch it with `config` `rules` when the dispatch did not give it), and rules a ruling-needed
+   Fail itself, since the parent has no planner seat. See Step 5's reviewer scoping, which never fills the parent note.
 4. **CHANGELOG check and Docs line** - as front door "Merge gate" says: the fragment the
    orchestrator or docs seat wrote before review (Step 4c), or `Changelog: none (<why>)` in the PR
    body; the Docs line and the fragment requirement are built from
@@ -397,7 +397,8 @@ merge, step 8):
    ```
 8. **Post-merge live acceptance** - front door "After merge", BEFORE step 9: a terminal parent
    takes no new children.
-9. Advance the parent feature to terminal (only after `N of N disposed`) with `trigger: "complete"`;
+9. Advance the parent feature to terminal (only after the count line of its
+   dispositions is written) with `trigger: "complete"`;
    when step 8 applies this is its (e), run once after (a)-(d).
 10. **Retrospective** - front door "Retrospective".
 

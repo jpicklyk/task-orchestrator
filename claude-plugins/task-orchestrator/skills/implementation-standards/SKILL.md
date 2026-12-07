@@ -50,3 +50,10 @@ followed.
 9. **Verify and report.** Verify your own change before calling it done, and say what you ran,
    what it showed, and what you did not run and why. Detail:
    [verification](references/verification.md).
+
+## Code built to answer a question
+
+Some code is written to find something out: a probe, a spike, an experiment. It is not yet the
+change. Keep only the commits that meet these standards and the agreed plan, and drop the rest. The
+change's report says which commits were probes and which of them were kept. How dropped code leaves
+the branch is the project's rule.

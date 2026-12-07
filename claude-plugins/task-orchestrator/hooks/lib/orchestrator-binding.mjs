@@ -6,10 +6,12 @@
 // holds its protocol key only; seatRoleOf never returns it. Everything else it is bound to is the `orchestrator:`
 // block (config root and trait), which the server serves in `items_read` `schema` and `config` `effective` behind
 // the `orchestratorBinding` feature and never enforces. The plugin keeps no orchestrator defaults (decision 0024): a
-// root that declares no list, or a binding that was not read, binds no project rule, only the protocol key.
+// root that declares no list, or a binding that was not read, binds no project rule, only the protocol key. A caller that
+// holds item schemas (the run planner) also passes the grammar keys of the orchestrator's parsed-format notes (decision
+// 0021): plugin mechanics, named whether or not the binding was read.
 //
 // Resolution, in order, distinct with order kept:
-//   RULES  = protocol.orchestrator, then the root `rules` (a plain array), then each trait's `rules`;
+//   RULES  = protocol.orchestrator, then the grammar keys, then the root `rules` (a plain array), then each trait's `rules`;
 //   SKILLS = the root `skills` (a plain array), then each trait's `skills`.
 // A list that is not an array binds nothing.
 // Filtering: another protocol.* key is dropped; protocol.orchestrator is named only when the served set proves it
@@ -42,12 +44,13 @@ function isProtocol(k) {
 }
 
 /**
- * orchestratorKeysFor(table, {binding, served, state}) -> {rules, skills, degradations, servedKnown}
+ * orchestratorKeysFor(table, {binding, served, state, grammar}) -> {rules, skills, degradations, servedKnown}
  * binding: the served `orchestrator` member `{rules?, skills?, traits?: [{name, rules?, skills?}]}` or null; it is
  * used only when state is 'read' (or absent): any other state means the project binding was not read, and then only
  * the protocol key is named. served: a Set of the root's served rule keys, or null when unknown (servedKnown says
  * which). A table without the row, or a row without a string protocol, gives no protocol key, and every protocol.*
- * key is dropped.
+ * key is dropped. grammar (optional keys) follows the protocol key whatever state is; one a known served set lacks is
+ * dropped and reported.
  */
 export function orchestratorKeysFor(table, opts) {
   const o = isPlain(opts) ? opts : {};
@@ -59,6 +62,7 @@ export function orchestratorKeysFor(table, opts) {
   const traits = binding && Array.isArray(binding.traits) ? binding.traits.filter(isPlain) : [];
 
   const wanted = own === null ? [] : [{ k: own, from: 'protocol' }];
+  for (const k of Array.isArray(o.grammar) ? o.grammar : []) wanted.push({ k, from: 'grammar' });
   for (const k of binding && Array.isArray(binding.rules) ? binding.rules : []) wanted.push({ k, from: 'declared' });
   for (const t of traits) for (const k of Array.isArray(t.rules) ? t.rules : []) wanted.push({ k, from: 'declared' });
 
@@ -78,7 +82,7 @@ export function orchestratorKeysFor(table, opts) {
       continue;
     }
     if (served && !served.has(k)) {
-      if (w.from === 'declared') degradations.push(`orchestrator rule ${k} not served`);
+      degradations.push(`orchestrator rule ${k} not served`);
       continue;
     }
     rules.push(k);
@@ -115,8 +119,8 @@ export function orchestratorLineText(opts) {
   if (degradations.length > 0) text += ` Skipped: ${degradations.join('; ')}.`;
   if (o.servedKnown !== true && rules.length > 0) text += ' A not_found answer for a key: skip that key.';
   if (typeof o.state === 'string' && o.state !== 'read') {
-    text +=
-      " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.";
+    const named = rules.some((k) => k.indexOf('grammar.') === 0) ? 'protocol and grammar keys are' : 'protocol key is';
+    text += ` The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the ${named} named, no project rule.`;
   }
   return text;
 }

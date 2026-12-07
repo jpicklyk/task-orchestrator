@@ -17,16 +17,10 @@ How configuration reaches Task Orchestrator: the server config (global floor) an
 
 The file `deploy/global-config/.taskorchestrator/config.yaml`, mounted as `AGENT_CONFIG_DIR` and shared by every root on the server.
 
-**Today** it holds only the process types every project gets for free (`agent-observation`, `improvement-proposal`, `session-retrospective`, `container`, `project`, `retrospective-trend`), declares no seats, and its header forbids traits. Two results:
-
-- The traits that plugin mechanics read (`session-tracked`, `delegated`, `reviewed`, `has-carry-ins`) exist only in the dogfood config, so a project that uses only the server config has none of them. The plugin still reads their note keys by literal, and the retrospective triage then counts every scope as unclean (see [run-execution.md](run-execution.md), "Retrospective").
-- `container` is `lifecycle: manual` here and `permanent` in the dogfood config, for a reason that holds for any project.
+It holds the process types every project gets for free and the seat-less traits that plugin mechanics read, each note carrying its `purpose` ([0015](decisions/0015-note-purpose.md)). The traits are inert until a type names them; project traits stay per root.
 
 **Target** (boundary decision 19):
 
-- The server config ships the seat-less mechanism traits, each note carrying its `purpose` ([0015](decisions/0015-note-purpose.md)): `session-tracked` (`closure-record`, an orchestrator note), `delegated` (`dispatch-provenance`, `required: false`, guidance pointing at the provenance grammar; agent routing is on the seats since #872), `reviewed` (`findings-register`, `finding-dispositions`, `fix-cycle-rulings`, without any project's skill or arbitration lines) and `has-carry-ins` (`carry-in-dispositions` for the planner's record and the orchestrator's late record). They are inert until a type names them.
-- `container` becomes `permanent`.
-- The header rule becomes: the server config holds the process types and the seat-less traits plugin mechanics read; project traits stay per root.
 - Process-type guidance speaks of closure records and dispatch provenance, never of a project's note keys, and the retrospective method is bound to its note with `skill:` instead of described in guidance.
 - `delegation-metadata` stays optional by default. On a run, the orchestrator fills it from transcripts after the seats finish; on a hand dispatch, where no generator exists, prose is the sanctioned form.
 
@@ -123,8 +117,6 @@ flowchart LR
   RunProf -->|read from the checkout, never delivered| Readers
   KClient -.->|no delivery path, held| Store
 ```
-
-The diagram shows the target. The server config's mechanism traits and the `purpose` field are not built yet; the remaining nodes and edges are today's.
 
 ## Who owns the contract
 

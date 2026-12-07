@@ -197,6 +197,10 @@ const BUNDLED_KEYS = [
   'commit-message',
   'feature-closure',
   'seat-conduct',
+  'grammar.closure-record',
+  'grammar.findings-register',
+  'grammar.finding-dispositions',
+  'grammar.test-plan',
 ];
 const PROTOCOL_BUNDLED_KEYS = BUNDLED_KEYS.filter((k) => k.startsWith('protocol.'));
 function bundledNormalizedBytes(key) {
