@@ -255,7 +255,7 @@ fun ToolSpec.declaredServices(): List<Pair<String, KClass<*>>> =
 
 /**
  * Every op of this tool as `tool.op` paired with the store provider class it declares as [OpSpec] `P`, in registration order;
- * a select declares none. The dispatcher requires its unit's provider to be an instance of each.
+ * a select declares none. The dispatcher requires `RepositoryProvider`, its unit's provider type, to implement each.
  */
 fun ToolSpec.declaredStores(): List<Pair<String, KClass<*>>> =
     when (this) {
