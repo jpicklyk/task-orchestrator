@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.interfaces.shared.tools
 
-import io.github.jpicklyk.mcptask.current.application.api.BatchElement
 import io.github.jpicklyk.mcptask.current.application.api.BatchRunner
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
@@ -22,6 +21,7 @@ import io.github.jpicklyk.mcptask.current.platform.envelope.Dispatched
 import io.github.jpicklyk.mcptask.current.platform.envelope.EncodedEnvelope
 import io.github.jpicklyk.mcptask.current.platform.envelope.EnvelopeEncoder
 import io.github.jpicklyk.mcptask.current.platform.eventrecording.withEventActor
+import io.github.jpicklyk.mcptask.current.platform.port.BatchElement
 import io.github.jpicklyk.mcptask.current.platform.request.RequestDecoder
 import io.github.jpicklyk.mcptask.current.platform.sqlite.PersistenceFaults
 import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard

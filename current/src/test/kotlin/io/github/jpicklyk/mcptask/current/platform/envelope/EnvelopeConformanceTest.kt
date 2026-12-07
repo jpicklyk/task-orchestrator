@@ -1,10 +1,10 @@
 package io.github.jpicklyk.mcptask.current.platform.envelope
 
-import io.github.jpicklyk.mcptask.current.application.api.BatchExecution
 import io.github.jpicklyk.mcptask.current.model.error.BatchResult
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.error.ErrorFixtures
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
+import io.github.jpicklyk.mcptask.current.platform.port.BatchExecution
 import io.github.jpicklyk.mcptask.current.platform.port.ListPage
 import io.github.jpicklyk.mcptask.current.test.EnvelopeConformance
 import kotlinx.serialization.json.Json

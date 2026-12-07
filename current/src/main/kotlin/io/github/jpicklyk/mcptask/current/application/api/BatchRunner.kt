@@ -11,27 +11,12 @@ import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.platform.idempotency.IdempotencyCodec
 import io.github.jpicklyk.mcptask.current.platform.idempotency.IdempotencyService
 import io.github.jpicklyk.mcptask.current.platform.idempotency.IdempotentRequest
+import io.github.jpicklyk.mcptask.current.platform.port.BatchElement
+import io.github.jpicklyk.mcptask.current.platform.port.BatchExecution
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-
-/**
- * One request element of a batch write: the decoded [payload], its raw [json] (the idempotency
- * fingerprint input), and the optional client [idempotencyKey].
- */
-data class BatchElement<E>(
-    val payload: E,
-    val json: JsonElement,
-    val idempotencyKey: String? = null
-)
-
-/** A finished batch: the per-element [result] and the indices served from a stored idempotency record. */
-data class BatchExecution<T>(
-    val result: BatchResult<T>,
-    val replayed: Set<Int>
-)
 
 /**
  * Runs the elements of a batch write (envelope design section 2, "Batch results").

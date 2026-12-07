@@ -10,6 +10,8 @@ import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.idempotency.IdempotencyCodec
 import io.github.jpicklyk.mcptask.current.platform.idempotency.IdempotencyService
+import io.github.jpicklyk.mcptask.current.platform.port.BatchElement
+import io.github.jpicklyk.mcptask.current.platform.port.BatchExecution
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
