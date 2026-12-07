@@ -13,7 +13,7 @@ Invariants that hold today and stay in the target:
 - A schema is seat-aware when it declares at least one seat (`WorkItemSchema.isSeatAware`). Seat enforcement applies only to a member of a run that is not closed, and a human caller is exempt (`StandardGates.SEAT`, `NoteSeatRule.check`). Outside an open run, seats are a signal to the orchestrator.
 - One rule decides which seat owns a note, and every caller goes through it (`OwningSeat`).
 - The structural checks at load and push stay as they are: reserved names, unique names, one entering seat per phase, no `complete` or `cancel` on an entering seat, no `after` cycle (`YamlSchemaParser.validateSeatScope`).
-- `rules` and `skills` are served as declared and never enforced by the server (`SeatDefinition.rules`, `.skills`).
+- `rules` and `skills` are served as declared and never enforced by the server (`SeatDefinition.rules`, `SeatDefinition.skills`).
 - A seat-less item can still be assigned the server's default seats (`KT/model/run/RunSeat.kt`), which its schema read serves as `defaultSeats` (`declared: false`); a run never dispatches them, and the run planner excludes a seat-less item with `no declared seats` (#868, #870).
 
 The orchestrator is never a seat in the target. What today is called the orchestrator seat becomes the orchestrator note, the run's identity is the run token, and the orchestrator's own rules and skills attach through the orchestrator binding. Each has its own section below.
