@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
  *  - no production class or object implements a confined port outside a slice's `internal/sqlite/`;
  *  - build.gradle.kts opts in to the markers for test compilation only.
  *
- * Zero tolerance, no baseline (AC4): a violation is a finding to route through the owning service, never an allowance change.
+ * Zero tolerance, no baseline (item 0f3eec2d AC4): a violation is a finding to route through the owning service, never an allowance change.
  *
  * Oracle: item b8c590f9 task-scope (Build 1-5, Red-proofs) and AC 1-4, with review finding B1 for the opt-in spellings
  * (the Kotlin opt-in rules). The matchers are proven on synthetic sources, each
@@ -1303,7 +1303,7 @@ internal class WriteConfinementTest {
         assertEquals(0, optInViolations("zq/ZqService.kt", store), "control: a new service owns StoreWrite")
     }
 
-    /** Opt-in spellings the compiler accepts beyond `@OptIn` and `@file:OptIn`; `%s` is the marker. */
+    /** Opt-in spellings the compiler accepts beyond `@OptIn` and `@file:OptIn`, plus a plain class reference; `%s` is the marker. */
     private val unusualOptIns =
         listOf(
             "@get:OptIn(%s::class)\nval a = 1",
