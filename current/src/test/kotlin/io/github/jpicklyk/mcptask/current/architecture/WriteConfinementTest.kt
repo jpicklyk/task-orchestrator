@@ -15,14 +15,14 @@ import kotlin.test.assertTrue
  * claim and lease stores), so a call, override or callable reference through ANY receiver form fails to compile unless the
  * caller opts in. This guard confines where the marker may be named, opted into or suppressed, so the compiler guarantee
  * cannot be quietly widened. Every allowance comes from the path, so a new slice, service, port or store implementation
- * needs no edit here. A "slice top" is `<s>/F.kt` of a slice; `<s>/internal/sqlite/..` is its store implementation:
- *  - the marker names appear only in `platform/port/WriteConfinement.kt` (which declares them), a slice top and a slice's
- *    `internal/sqlite/`;
+ * needs no edit here. A slice's public surface is `<s>/F.kt`; `<s>/internal/sqlite/..` holds its store implementations:
+ *  - the marker names appear only in `platform/port/WriteConfinement.kt` (which declares them), a public surface and a
+ *    slice's `internal/sqlite/`;
  *  - an OPT-IN of a marker (`@OptIn`, `@file:OptIn`, `@kotlin.OptIn`, any argument layout) is narrower: StoreWrite only in
- *    a slice-top `*Service.kt`, ClaimWrite only in `claim/ClaimService.kt` (the single claim writer);
+ *    a public-surface `*Service.kt`, ClaimWrite only in `claim/ClaimService.kt` (the single claim writer);
  *  - no file aliases a marker (`typealias` or `import .. as`), and no file puts a marker it opts in to on a declaration, so
  *    a port or store never unlocks its own marker;
- *  - a confined port is an interface declared in a slice top with a member carrying a marker; [CONFINED] is the minimum the
+ *  - a confined port is an interface declared in a public surface with a member carrying a marker; [CONFINED] is the minimum the
  *    tree must still declare, with every overload of each listed method carrying exactly its marker;
  *  - every production override of a confined method carries the marker itself, never an `@OptIn`;
  *  - no production source suppresses the opt-in diagnostics;
@@ -443,7 +443,7 @@ internal class WriteConfinementTest {
 
         private val OPT_IN = Regex("""@(?:file:)?(?:[\w.]*\.)?OptIn\s*\(([^)]*)\)""")
 
-        /** An OPT-IN of StoreWrite is allowed only in a slice-top `*Service.kt` (marker USE: see [markerAllowed]). */
+        /** An OPT-IN of StoreWrite is allowed only in a public-surface `*Service.kt` (marker USE: see [markerAllowed]). */
         fun storeWriteOptInAllowed(path: String): Boolean = norm(path).let { p -> isSliceTop(p) && p.endsWith("Service.kt") }
 
         /** An OPT-IN of ClaimWrite is allowed only in [CLAIM_SERVICE]. */
@@ -552,7 +552,7 @@ internal class WriteConfinementTest {
         ): Boolean = markerAnnotation(marker).containsMatchIn(pre)
 
         /**
-         * The confined ports, read from the tree: each interface declared in a slice top with a member carrying a marker,
+         * The confined ports, read from the tree: each interface declared in a public surface with a member carrying a marker,
          * as port name to (member name to the markers its overloads carry).
          */
         fun confinedPorts(models: List<Model>): Map<String, Map<String, Set<String>>> {
@@ -580,7 +580,7 @@ internal class WriteConfinementTest {
                         m.decls.filter { it.kind == "interface" && it.name == c.port && it.bodyStart >= 0 }.map { m to it }
                     }
                 if (found.size != 1) {
-                    problems += "${c.port}: expected exactly one declaration in a slice top, found ${found.size}"
+                    problems += "${c.port}: expected exactly one declaration in a public surface, found ${found.size}"
                     continue
                 }
                 val (m, d) = found.single()
