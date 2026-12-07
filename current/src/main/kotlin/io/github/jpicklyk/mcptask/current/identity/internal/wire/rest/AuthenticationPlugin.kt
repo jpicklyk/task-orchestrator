@@ -13,10 +13,12 @@ import io.github.jpicklyk.mcptask.current.identity.keySetUnavailable
 import io.github.jpicklyk.mcptask.current.identity.unauthenticated
 import io.github.jpicklyk.mcptask.current.platform.call.LOCAL_PRINCIPAL
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
+import io.github.jpicklyk.mcptask.current.platform.rest.AppContribution
 import io.github.jpicklyk.mcptask.current.platform.rest.auth.ApiPrincipalKey
 import io.github.jpicklyk.mcptask.current.platform.rest.auth.withHostOf
 import io.github.jpicklyk.mcptask.current.platform.rest.envelope.respondEnvelopeError
 import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.install
 import io.ktor.server.request.header
 import io.ktor.server.request.path
 import io.ktor.server.response.header
@@ -168,6 +170,26 @@ val ApiBearerAuth =
             }
 
             call.attributes.put(ApiPrincipalKey, resolved.principal.withHostOf(call))
+        }
+    }
+
+/** [ApiBearerAuth] as a contribution; the plugin is application-wide wherever the server installs it. */
+internal fun apiBearerAuth(
+    authConfig: ApiAuthConfig,
+    tokenEntries: Map<HashBytes, BearerTokenStore.TokenEntry>,
+    jwksVerifier: JwksApiVerifier?,
+    nonRootAnchors: suspend (Set<java.util.UUID>) -> Set<java.util.UUID>,
+    delegatedPrefixes: Set<String>,
+    extraPublicPaths: Set<String>
+): AppContribution =
+    AppContribution { application ->
+        application.install(ApiBearerAuth) {
+            this.authConfig = authConfig
+            this.tokenEntries = tokenEntries
+            this.jwksVerifier = jwksVerifier
+            this.nonRootAnchors = nonRootAnchors
+            this.delegatedPrefixes = delegatedPrefixes
+            publicPaths = publicPaths + extraPublicPaths
         }
     }
 

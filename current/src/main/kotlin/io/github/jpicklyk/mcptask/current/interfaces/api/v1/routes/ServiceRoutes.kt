@@ -2,8 +2,8 @@ package io.github.jpicklyk.mcptask.current.interfaces.api.v1.routes
 
 import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.config.ConfigService
+import io.github.jpicklyk.mcptask.current.config.ConfigTools
 import io.github.jpicklyk.mcptask.current.config.ServerFeatures
-import io.github.jpicklyk.mcptask.current.config.internal.wire.ConfigSupport
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.platform.envelope.EnvelopeEncoder
 import io.github.jpicklyk.mcptask.current.platform.rest.auth.apiPrincipal
@@ -56,7 +56,7 @@ fun Route.serviceRoutes(
         // A server-head fault answers as the config tool's typed head faults: unreadable -> unavailable, unloadable ->
         // config_invalid.
         val configWarnings =
-            when (val head = ConfigSupport.guarded { Outcome.Ok(configService?.serverHead()?.warnings ?: emptyList()) }) {
+            when (val head = ConfigTools.serverHeadWarnings(configService)) {
                 is Outcome.Ok -> head.value
                 is Outcome.Err -> {
                     call.respondEnvelopeError(head.error)

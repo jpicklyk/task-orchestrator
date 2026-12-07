@@ -42,6 +42,12 @@ interface ConfigVersionSource {
     suspend fun layerAt(versionId: UUID): ConfigLayer?
 }
 
+/** The one reader of the stored config versions: the per-root layer, the server layer and pinned versions by id. */
+interface StoredConfigSource :
+    PerRootConfigSource,
+    ServerConfigSource,
+    ConfigVersionSource
+
 /**
  * Shared YAML -> [ConfigDocument] parse for per-root config readers and writers (currently
  * `PerRootConfigService` and `ConfigService`), so there is exactly one

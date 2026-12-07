@@ -3,22 +3,19 @@ package io.github.jpicklyk.mcptask.current.bootstrap
 import io.github.jpicklyk.mcptask.current.application.api.BatchRunner
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
-import io.github.jpicklyk.mcptask.current.claim.internal.wire.ExpirySweeper
-import io.github.jpicklyk.mcptask.current.claim.internal.wire.resourceLeaseRoutes
+import io.github.jpicklyk.mcptask.current.claim.ClaimTools
+import io.github.jpicklyk.mcptask.current.config.ConfigTools
 import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
-import io.github.jpicklyk.mcptask.current.config.internal.wire.configSchemaRoute
-import io.github.jpicklyk.mcptask.current.event.internal.wire.ApiEventBus
-import io.github.jpicklyk.mcptask.current.event.internal.wire.eventRoutes
+import io.github.jpicklyk.mcptask.current.event.EventStream
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
+import io.github.jpicklyk.mcptask.current.identity.IdentityTools
 import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
 import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
 import io.github.jpicklyk.mcptask.current.identity.McpAuthResolution
+import io.github.jpicklyk.mcptask.current.identity.McpSessionPrincipals
 import io.github.jpicklyk.mcptask.current.identity.SdkSessions
-import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpBearerAuth
-import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpSessionPrincipals
-import io.github.jpicklyk.mcptask.current.identity.internal.wire.rest.ApiBearerAuth
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.cors.configureCors
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.ops.directorOpsRoutes
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.ops.opsRoutes
@@ -49,8 +46,7 @@ import io.github.jpicklyk.mcptask.current.platform.sqlite.SchemaStartupOutcome
 import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.telemetry.TelemetryStores
-import io.github.jpicklyk.mcptask.current.telemetry.internal.app.UsageDailyFolder
-import io.github.jpicklyk.mcptask.current.telemetry.internal.wire.CallLogWriter
+import io.github.jpicklyk.mcptask.current.telemetry.TelemetryTools
 import io.github.jpicklyk.mcptask.current.upgrade.DataStep
 import io.github.jpicklyk.mcptask.current.upgrade.DataStepException
 import io.ktor.http.HttpStatusCode
@@ -281,7 +277,7 @@ class CurrentMcpServer(
                     composition.unitOfWork,
                     appConfig.retention,
                     appConfig.apiSseBufferSize,
-                    folder = UsageDailyFolder(composition.unitOfWork)
+                    folder = TelemetryTools.usageFold(composition.unitOfWork)
                 )
             shutdownCoordinator.addCleanupAction("Stop Retention Pruner") {
                 runBlocking { retentionPruner.stop() }
@@ -289,7 +285,7 @@ class CurrentMcpServer(
 
             // Expired claims are reported and lapsed leases removed once now and then hourly. Registered after the
             // pruner (and so after Close Database): the LIFO drain stops it before the database closes.
-            val expirySweeper = ExpirySweeper(toolContext.claimService)
+            val expirySweeper = ClaimTools.expirySweeper(toolContext.claimService)
             expirySweeper.start()
             shutdownCoordinator.addCleanupAction("Stop Expiry Sweeper") {
                 runBlocking { expirySweeper.stop() }
@@ -300,7 +296,7 @@ class CurrentMcpServer(
             // the database. In-flight calls finish before the drain, and the drain finishes before the database closes.
             // The writer also adds each batch's token estimates into its runs' observed_tokens (R27).
             val callLogWriter =
-                CallLogWriter(
+                TelemetryTools.callLogWriter(
                     composition.unitOfWork,
                     TelemetryStores.callLog(databaseManager),
                     runStore = toolContext.repositoryProvider.runStore()
@@ -739,7 +735,7 @@ internal fun buildToolDispatcher(
  * 2. [CORS] — env-driven allowlist, locked-down default (empty = no cross-origin). With Host
  *    already pinned to the allowlist by step 0, a same-origin request here implies an allowlisted
  *    host too.
- * 3. [McpBearerAuth]  -  route-scoped on the MCP mount (`/mcp`, or `/mcp/{profile?}` with profile servers), installed
+ * 3. `McpBearerAuth`  -  route-scoped on the MCP mount (`/mcp`, or `/mcp/{profile?}` with profile servers), installed
  *    before [mcpStreamableHttp] on the same route node (Ktor merges the two), so every `/mcp` request is
  *    authenticated per [mcpAuth] and bound to its session in [sessionPrincipals] before the SDK sees it. A refusal is
  *    the 4.0 error envelope. In [installRestApiRoutes], `ApiBearerAuth` delegates `/mcp` to it.
@@ -795,11 +791,7 @@ internal fun Application.installMcpStreamableHttp(
     fun authenticate(path: String) {
         routing {
             route(path) {
-                install(McpBearerAuth) {
-                    mode = mcpAuth
-                    sessions = sessionPrincipals
-                    directorPath = MCP_DIRECTOR_PATH
-                }
+                IdentityTools.mcpAuth(mcpAuth, sessionPrincipals, MCP_DIRECTOR_PATH).install(this)
             }
         }
     }
@@ -875,7 +867,7 @@ internal const val MCP_DIRECTOR_PATH = "/mcp/director"
  */
 internal fun Application.installRestApiRoutes(
     apiConfig: ApiAuthConfig,
-    eventBus: ApiEventBus?,
+    eventBus: EventStream?,
     effectiveProvider: RepositoryProvider,
     apiTokenEntries: Map<HashBytes, BearerTokenStore.TokenEntry>,
     allowQueryToken: Boolean,
@@ -901,35 +893,36 @@ internal fun Application.installRestApiRoutes(
     routing {
         // Authenticated routes under /api/v1 — auth plugin enforces bearer/JWKS
         route("/api/v1") {
-            install(ApiBearerAuth) {
-                authConfig = apiConfig
-                // Use pre-loaded token entries (already loaded for event bus wiring at startup)
-                tokenEntries = apiTokenEntries
-                // Wire the REST JWT verifier so jwks mode actually authenticates. Without this the
-                // plugin's Jwks branch finds a null verifier and 401s every request (the bug being
-                // fixed). Null in bearer/disabled modes — the plugin never reads it there.
-                this.jwksVerifier = jwksVerifier
-                // JWT scope.root_ids anchors must be depth-0 roots (R15); bearer anchors are validated at startup.
-                this.nonRootAnchors = nonRootAnchors
-                // ApiBearerAuth is an APPLICATION plugin — it intercepts every request, not just
-                // /api/v1, REGARDLESS of where install() is textually called (registering a route
-                // in a separate, sibling route("/api/v1") block does NOT scope it away — Ktor has
-                // no route-scoping for plugins installed via createApplicationPlugin; only
-                // createRouteScopedPlugin gets that). Two paths have another authority:
-                // - /mcp (and /mcp/knowledge, /mcp/director): McpBearerAuth, route-scoped on the MCP
-                //   mount, authenticates them with the same resolver (installMcpStreamableHttp).
-                //   They are DELEGATED, never public: this plugin neither checks nor attaches a
-                //   principal there, so /mcp is never unauthenticated by omission and never
-                //   authenticated twice.
-                // - /api/v1/events: the SSE endpoint performs its own real authentication inline (see
-                //   sseInlineAuthPlugin in EventRoutes.kt, including the opt-in ?token= query-param
-                //   path and unauthenticated-mode handling) and must not be pre-empted by
-                //   ApiBearerAuth's header-only check. publicPaths matches on the request path with
-                //   NO query string (see AuthenticationPlugin.kt), so this exact entry also matches
-                //   "/api/v1/events?token=<...>".
-                delegatedPrefixes = setOf(MCP_PATH)
-                publicPaths = publicPaths + "/api/v1/events"
-            }
+            // ApiBearerAuth is an APPLICATION plugin — it intercepts every request, not just
+            // /api/v1, REGARDLESS of where it is installed (registering a route in a separate,
+            // sibling route("/api/v1") block does NOT scope it away — Ktor has no route-scoping
+            // for plugins installed via createApplicationPlugin; only createRouteScopedPlugin
+            // gets that). Two paths have another authority:
+            // - /mcp (and /mcp/knowledge, /mcp/director): McpBearerAuth, route-scoped on the MCP
+            //   mount, authenticates them with the same resolver (installMcpStreamableHttp).
+            //   They are DELEGATED, never public: this plugin neither checks nor attaches a
+            //   principal there, so /mcp is never unauthenticated by omission and never
+            //   authenticated twice.
+            // - /api/v1/events: the SSE endpoint performs its own real authentication inline (see
+            //   sseInlineAuthPlugin in EventRoutes.kt, including the opt-in ?token= query-param
+            //   path and unauthenticated-mode handling) and must not be pre-empted by
+            //   ApiBearerAuth's header-only check. publicPaths matches on the request path with
+            //   NO query string (see AuthenticationPlugin.kt), so this exact entry also matches
+            //   "/api/v1/events?token=<...>".
+            IdentityTools
+                .apiAuth(
+                    authConfig = apiConfig,
+                    // Use pre-loaded token entries (already loaded for event bus wiring at startup)
+                    tokenEntries = apiTokenEntries,
+                    // Wire the REST JWT verifier so jwks mode actually authenticates. Without this the
+                    // plugin's Jwks branch finds a null verifier and 401s every request. Null in
+                    // bearer/disabled modes — the plugin never reads it there.
+                    jwksVerifier = jwksVerifier,
+                    // JWT scope.root_ids anchors must be depth-0 roots (R15); bearer anchors are validated at startup.
+                    nonRootAnchors = nonRootAnchors,
+                    delegatedPrefixes = setOf(MCP_PATH),
+                    extraPublicPaths = setOf("/api/v1/events")
+                ).install(this@installRestApiRoutes)
             serviceRoutes(
                 repositoryProvider = effectiveProvider,
                 serverName = serverName,
@@ -948,9 +941,9 @@ internal fun Application.installRestApiRoutes(
             // Note resource reads: thin translations to notes_read over the same dispatcher /ops uses (writes are /ops/notes_write).
             noteResourceRoutes(toolRegistry, toolDispatcher, redactNoteAttribution = appConfig.apiRedactNoteAttribution)
             // The published config JSON Schema; every other config read and write is an op of the `config` tool.
-            configSchemaRoute()
+            ConfigTools.schemaRoute().install(this)
             // Operator resource-lease read + force-release — cross-project, server-wide (no rootId scope).
-            resourceLeaseRoutes(toolContext.claimService)
+            ClaimTools.leaseRoutes(toolContext.claimService).install(this)
             // Canonical RPC route over the tool registry (Q6): per-op capability and scope are enforced
             // by the dispatcher from the bearer principal; mounted last so it never shadows a resource route.
             opsRoutes(toolRegistry, toolDispatcher, redactNoteAttribution = appConfig.apiRedactNoteAttribution)
@@ -968,17 +961,17 @@ internal fun Application.installRestApiRoutes(
         // bypass.
         if (eventBus != null) {
             route("/api/v1") {
-                eventRoutes(
-                    eventBus = eventBus,
-                    tokenEntries = apiTokenEntries,
-                    allowQueryToken = allowQueryToken,
-                    jwksVerifier = jwksVerifier,
-                    nonRootAnchors = nonRootAnchors,
-                    authCheckIntervalSeconds = appConfig.apiSseAuthCheckIntervalSeconds,
-                    authConfig = apiConfig,
-                    workItemRepository = effectiveProvider.workItemRepository(),
-                    redactAttribution = appConfig.apiRedactNoteAttribution,
-                )
+                eventBus
+                    .routes(
+                        tokenEntries = apiTokenEntries,
+                        allowQueryToken = allowQueryToken,
+                        jwksVerifier = jwksVerifier,
+                        nonRootAnchors = nonRootAnchors,
+                        authCheckIntervalSeconds = appConfig.apiSseAuthCheckIntervalSeconds,
+                        authConfig = apiConfig,
+                        workItemRepository = effectiveProvider.workItemRepository(),
+                        redactAttribution = appConfig.apiRedactNoteAttribution,
+                    ).install(this)
             }
         }
         // Discovery endpoint — no auth, mounted at root

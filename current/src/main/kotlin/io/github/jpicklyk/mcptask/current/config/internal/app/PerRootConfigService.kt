@@ -6,7 +6,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigLayer
 import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.ConfigStore
 import io.github.jpicklyk.mcptask.current.config.PerRootConfigSource
-import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
+import io.github.jpicklyk.mcptask.current.config.StoredConfigSource
 import io.github.jpicklyk.mcptask.current.model.config.ConfigHead
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersion
@@ -22,7 +22,6 @@ import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
-import io.github.jpicklyk.mcptask.current.config.ConfigVersionSource as StoredVersionSource
 
 /**
  * Serves the per-root config document of each project root from the versioned [ConfigStore], exposing the same
@@ -68,9 +67,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigVersionSource as StoredVe
 class PerRootConfigService(
     private val store: ConfigStore,
     private val parser: ConfigDocumentParser = ConfigDocumentParser.DEFAULT,
-) : PerRootConfigSource,
-    ServerConfigSource,
-    StoredVersionSource {
+) : StoredConfigSource {
     private val logger = LoggerFactory.getLogger(PerRootConfigService::class.java)
 
     private data class LastKnownGood(

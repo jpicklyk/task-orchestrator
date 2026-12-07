@@ -1,6 +1,8 @@
 package io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp
 
+import io.github.jpicklyk.mcptask.current.identity.BindOutcome
 import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
+import io.github.jpicklyk.mcptask.current.identity.McpSessionPrincipals
 import io.github.jpicklyk.mcptask.current.identity.TrustDecision
 import io.github.jpicklyk.mcptask.current.identity.directorOnlyForbidden
 import io.github.jpicklyk.mcptask.current.identity.extractBearerToken
@@ -9,12 +11,14 @@ import io.github.jpicklyk.mcptask.current.identity.keySetUnavailable
 import io.github.jpicklyk.mcptask.current.identity.unauthenticated
 import io.github.jpicklyk.mcptask.current.platform.call.LOCAL_PRINCIPAL
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
+import io.github.jpicklyk.mcptask.current.platform.rest.RouteContribution
 import io.github.jpicklyk.mcptask.current.platform.rest.auth.withHostOf
 import io.github.jpicklyk.mcptask.current.platform.rest.envelope.respondEnvelopeError
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.application.install
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.header
@@ -108,6 +112,20 @@ val McpBearerAuth =
             val sessionId = call.response.headers[MCP_SESSION_ID_HEADER] ?: return@onCallRespond
             val principal = call.attributes.getOrNull(McpPrincipalKey) ?: return@onCallRespond
             sessions.bind(sessionId, principal)
+        }
+    }
+
+/** [McpBearerAuth] as a contribution: installed route-scoped on the route the server mounts MCP on. */
+internal fun mcpBearerAuth(
+    mode: McpAuthMode,
+    sessions: McpSessionPrincipals,
+    directorPath: String
+): RouteContribution =
+    RouteContribution { route ->
+        route.install(McpBearerAuth) {
+            this.mode = mode
+            this.sessions = sessions
+            this.directorPath = directorPath
         }
     }
 

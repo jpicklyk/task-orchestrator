@@ -1,7 +1,7 @@
 package io.github.jpicklyk.mcptask.current.bootstrap
 
-import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.BindOutcome
-import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpSessionPrincipals
+import io.github.jpicklyk.mcptask.current.identity.BindOutcome
+import io.github.jpicklyk.mcptask.current.identity.McpSessionPrincipals
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.fakeSdkSessions
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.Principal

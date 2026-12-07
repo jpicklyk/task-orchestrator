@@ -1,9 +1,11 @@
 package io.github.jpicklyk.mcptask.current.lifecycle
 
+import io.github.jpicklyk.mcptask.current.config.StatusGraphSource
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.ItemsReadBlocked
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.ItemsReadContext
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.ItemsReadNext
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.ItemsReadSchema
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.StatusGraphBuilder
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.claimOp
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.heartbeatOp
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.releaseOp
@@ -13,7 +15,7 @@ import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
 
-/** The lifecycle slice's contribution to the tool registry: the `advance` tool and four `items_read` selects. */
+/** The lifecycle slice's contributions to the server: the `advance` tool, four `items_read` selects and the status graph. */
 object LifecycleTools {
     /** The `advance` tool name. */
     const val ADVANCE_TOOL = "advance"
@@ -34,6 +36,9 @@ object LifecycleTools {
             codec = JsonElementCodec,
             element = { it.jsonObject }
         )
+
+    /** The builder of the status-transition graph the `config` tool's `effective` op reports. */
+    fun statusGraphs(): StatusGraphSource = StatusGraphSource(StatusGraphBuilder()::buildStatusGraph)
 
     /** The `items_read` `schema` select. */
     val itemsReadSchema = ItemsReadSchema.select
