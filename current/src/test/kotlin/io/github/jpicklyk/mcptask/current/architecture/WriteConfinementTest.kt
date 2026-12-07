@@ -1216,7 +1216,7 @@ internal class WriteConfinementTest {
     @Test
     fun `W-alias an import alias of a marker cannot hide an opt-in in a port`() {
         val text = "@file:OptIn(W::class)\n\npackage x\n\nimport $portPackage.StoreWrite as W\n"
-        assertTrue(fileViolations("item/ItemStore.kt", text) > 0, "an aliased opt-in passed every check")
+        assertEquals(1, fileViolations("item/ItemStore.kt", text), "an aliased opt-in passed every check")
     }
 
     @Test
@@ -1244,7 +1244,7 @@ internal class WriteConfinementTest {
         val own =
             "@file:OptIn(StoreWrite::class)\n\npackage x\n\n" +
                 "interface ZqStore {\n    @StoreWrite suspend fun put(x: Int): Int\n}\n"
-        assertTrue(fileViolations("itemwrite/ItemCommandService.kt", own) > 0, "a service unlocked its own marker")
+        assertEquals(1, fileViolations("itemwrite/ItemCommandService.kt", own), "a service unlocked its own marker")
         assertEquals(1, ownMarkerViolations(own))
         assertEquals(1, ownMarkerViolations("@OptIn(ClaimWrite::class)\nclass A {\n    @$portPackage.ClaimWrite fun f() {}\n}"))
         assertEquals(0, ownMarkerViolations("@file:OptIn(StoreWrite::class)\npackage x"), "an opt-in alone")
@@ -1267,6 +1267,54 @@ internal class WriteConfinementTest {
         ).forEach { assertEquals(1, optInViolations(it, store), "not flagged: $it") }
         assertEquals(1, optInViolations("zq/ZqService.kt", "@file:OptIn(ClaimWrite::class)\npackage x"), "ClaimWrite")
         assertEquals(0, optInViolations("zq/ZqService.kt", store), "control: a new service owns StoreWrite")
+    }
+
+    /** Opt-in spellings the compiler accepts beyond `@OptIn` and `@file:OptIn`; `%s` is the marker. */
+    private val unusualOptIns =
+        listOf(
+            "@get:OptIn(%s::class)\nval a = 1",
+            "@set:OptIn(%s::class)\nvar a = 1",
+            "@property:OptIn(%s::class)\nval a = 1",
+            "class A(@param:OptIn(%s::class) val a: Int)",
+            "@[OptIn(%s::class)]\nclass A",
+            "@file:[OptIn(%s::class)]\npackage x",
+            "import kotlin.OptIn as O\n\n@O(%s::class)\nclass A",
+            "typealias O = OptIn\n\n@O(%s::class)\nclass A",
+            "val k = %s::class"
+        )
+
+    @Test
+    fun `B1 a file that is not a marker's opt-in owner names it only in an import or a bare annotation on a function`() {
+        val store = unusualOptIns.map { it.format(STORE_WRITE) }
+        val claim = unusualOptIns.map { it.format(CLAIM_WRITE) }
+        listOf("zq/Other.kt", "zq/ZqStore.kt", "zq/internal/sqlite/SqliteZq.kt").forEach { path ->
+            store.forEach { assertEquals(1, fileViolations(path, it), "StoreWrite not refused in $path: $it") }
+        }
+        listOf("zq/ZqService.kt", "zq/ZqStore.kt", "zq/internal/sqlite/SqliteZq.kt").forEach { path ->
+            claim.forEach { assertEquals(1, fileViolations(path, it), "ClaimWrite not refused in $path: $it") }
+        }
+
+        // controls: the owners keep every spelling, and a non-owner keeps the import and the bare use on a function
+        store.forEach { assertEquals(0, fileViolations("zq/ZqService.kt", it), "StoreWrite owner: $it") }
+        claim.forEach { assertEquals(0, fileViolations(CLAIM_SERVICE, it), "ClaimWrite owner: $it") }
+        listOf(
+            "import $portPackage.StoreWrite\n\ninterface A {\n    @StoreWrite\n    suspend fun f(x: Int): Int\n}",
+            "class A : B {\n    @StoreWrite override suspend fun f(x: Int): Int = x\n}",
+            "class A : B {\n    @StoreWrite\n    @Throws(E::class)\n    internal override suspend fun f(x: Int): Int = x\n}",
+            "interface A {\n    @$portPackage.StoreWrite fun f()\n}"
+        ).forEach { assertEquals(0, fileViolations("zq/ZqStore.kt", it), "a bare use on a function: $it") }
+    }
+
+    @Test
+    fun `B1 a file cannot opt in to a marker in any spelling and also put it on a declaration`() {
+        val member = "\n\ninterface ZqStore {\n    @StoreWrite suspend fun put(x: Int): Int\n}\n"
+        listOf(
+            "@file:[OptIn(StoreWrite::class)]\npackage x",
+            "import kotlin.OptIn as O\n\n@O(StoreWrite::class)\nclass A",
+            "@get:OptIn(StoreWrite::class)\nval a = 1"
+        ).forEach {
+            assertEquals(1, fileViolations("zq/ZqService.kt", it + member), "a service unlocked its own marker: $it")
+        }
     }
 
     @Test
