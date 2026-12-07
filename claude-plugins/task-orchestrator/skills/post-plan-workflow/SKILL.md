@@ -75,7 +75,7 @@ Hand off to `/task-orchestrator:run-wave` only when ALL four conditions hold. Ea
 ```
 
 2. **A rootId resolves** (project or personal), in run-wave Step 1's order: session context (`Active project:` or `Personal root:` line), then `project.rootId` from the file on that context's `Config:` line, then `.taskorchestrator/config.yaml`.
-3. **Queue notes are filled.** For each leaf, `items_read` `context` with its `itemId` shows no missing queue notes in `gateStatus.missing`, or its schema read is `{schemaFree: true}`.
+3. **Notes are filled.** Every leaf's notes are filled, per [notes-filled.md](../_shared/notes-filled.md); a leaf whose notes are not filled sends the hand-off to hand-dispatch (below).
 4. **Protocol rules are served.** This lists `protocol.entry-seat`, `protocol.in-phase-seat` and `protocol.read-only-agent` (a seed made earlier this session by init or the run-wave repair shows up):
 
 ```to-call

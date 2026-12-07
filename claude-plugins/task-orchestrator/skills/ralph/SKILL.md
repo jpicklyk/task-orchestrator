@@ -228,6 +228,8 @@ The seat's end follows the final status: `ready-to-complete` (once the driver's 
 
 **Which items ralph can drain.** Ralph drains only types the `implementer` seat can carry to terminal. On a seat-aware schema (such as a `bug-fix` type whose review and orchestrator notes belong to other seats) the review and orchestrator steps belong to other seats, so those iterations end `gate-blocked`.
 
+**Notes not filled.** The driver takes what `next` returns and never checks whether an item's [notes are filled](../_shared/notes-filled.md); the iteration fills the queue notes its seat may write, and a queue note owned by another seat ends it `gate-blocked`, which skip-lists the item for the rest of the loop.
+
 **Contention is a skip, never a release.** A claim the driver cannot take (`claim_held`) and a resource lease the iteration cannot take (`resource_unavailable`) both skip-list the item for its `retryAfterMs` (30s when absent); `invalid_transition`, `not_found` and `duplicate` skip it for the rest of the loop. The next selection picks a different item. A shedding or transient fault on a driver call (`unavailable`, `internal`, a network timeout) backs the loop off and retries the same step; it never skip-lists the item.
 
 The script's own exit code:
