@@ -316,12 +316,16 @@ class AcceptanceGateTest {
                     }
                 )
             assertTrue(body["ok"]!!.jsonPrimitive.boolean, "health failed: $body")
-            val stalled =
-                body["data"]!!
+            val data = body["data"]!!.jsonObject
+            val active =
+                data
+                    .getValue("active")
                     .jsonObject
-                    .getValue("stalled")
+                    .getValue("items")
                     .jsonArray
                     .map { it.jsonObject }
+            assertTrue(active.any { item.id.toString().startsWith(it.str("id")) }, "the item is in the view: $body")
+            val stalled = data.getValue("stalled").jsonArray.map { it.jsonObject }
             return stalled
                 .singleOrNull { item.id.toString().startsWith(it.str("id")) }
                 ?.getValue("missing")

@@ -10,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.test.advanceTool
 import io.github.jpicklyk.mcptask.current.test.callTool
+import io.github.jpicklyk.mcptask.current.test.errorAt
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.transitionOp
@@ -183,9 +184,10 @@ class SatisfiedByServingTest {
                 )
             val advance = f.rig.ctx.advanceTool(transitionOp(item.id, "start"))
 
-            assertTrue(context.toString().contains("\"q\""), "the required queue note is named: $context")
+            val named = context.getValue("schema").jsonArray.map { it.jsonObject.str("key") }
+            assertEquals(listOf("q"), named, "the required queue note is named: $context")
             assertFalse(context.toString().contains("satisfiedBy"), "$context")
-            assertTrue(advance.toString().contains("gate_blocked"), "start into terminal is refused for the unsatisfied note: $advance")
+            assertEquals("gate_blocked", advance.errorAt(0).str("code"), "start into terminal is refused: $advance")
             assertFalse(advance.toString().contains("satisfiedBy"), "$advance")
         }
 }
