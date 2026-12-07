@@ -503,7 +503,7 @@ when given (one fixed order: per-root type, global type, per-root `default`, glo
 config). The `itemId` path resolves the item's fully trait-merged schema over its own `rootId` (a pinned item over
 its pinned config versions and base schema, so `configFingerprint` is the pinned layer's). The view is
 `{type, configFingerprint, configSource, schemaVersion?, stale?, notes: [{key, role, required, description,
-guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
+purpose?, guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
 `schemaVersion` and `stale` are the item's pin view as in the full item view (item path only). `owningSeat` is the
 entry's [owning seat](https://github.com/jpicklyk/task-orchestrator/blob/main/GLOSSARY.md#owning-seat), a string or JSON `null` (unowned), on every entry. Seats,
 dispatch and the type-path vs item-path difference are described in
@@ -527,7 +527,7 @@ per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSki
 the served `seats` and the `callerSeat` member of `context` and `transition`. `seatWrites` advertises the `writes` member
 every served seat carries (always present: the declared value, else true in the work phase; never enforced).
 `orchestratorNotes` advertises that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry
-carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array.
+carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)).
 
 **`search`.** Ranked full-text hits through the shared search service. `kinds` picks the content: `item`
 (title, summary, description), `note` (bodies) and/or `document` (title and body of plan, rule and page

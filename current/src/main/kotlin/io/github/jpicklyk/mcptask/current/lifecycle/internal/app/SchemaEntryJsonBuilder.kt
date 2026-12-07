@@ -98,6 +98,7 @@ fun buildFullSchemaEntriesJson(
                 put("role", JsonPrimitive(entry.role.toJsonString()))
                 put("required", JsonPrimitive(entry.required))
                 put("description", JsonPrimitive(entry.description))
+                entry.purpose?.let { put("purpose", JsonPrimitive(it.wire)) }
                 entry.guidance?.let { put("guidance", JsonPrimitive(it)) }
                 entry.skill?.let { put("skill", JsonPrimitive(it)) }
                 if (entry.skills.size >= 2) put("skills", JsonArray(entry.skills.map { JsonPrimitive(it) }))

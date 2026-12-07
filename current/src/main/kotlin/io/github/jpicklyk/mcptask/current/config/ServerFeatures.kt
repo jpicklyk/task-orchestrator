@@ -32,7 +32,8 @@ package io.github.jpicklyk.mcptask.current.config
  * in every form and of `config` `effective` (top level and per trait). `"seatDispatch"` advertises that a served seat carries
  * its own `agent`, `model` and `effort` when declared, that a seat-less or schema-free item's `items_read` `schema` read
  * serves the server's default seats as `defaultSeats` (each `declared: false`), and that every `rules` and `skills` list is
- * a plain list (the `{add: [..]}` form was removed, decision 0024).
+ * a plain list (the `{add: [..]}` form was removed, decision 0024). `"notePurpose"` advertises that a served note entry
+ * (`items_read` `schema`, `config` `effective`) carries its `purpose` when declared (decision 0015).
  */
 object ServerFeatures {
     val ADVERTISED: List<String> =
@@ -55,6 +56,7 @@ object ServerFeatures {
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "seatDispatch"
+            "seatDispatch",
+            "notePurpose"
         )
 }

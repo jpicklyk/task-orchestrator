@@ -84,7 +84,8 @@
             "createTreeExistingDeps",
             "declaredTypes",
             "orchestratorBinding",
-            "seatDispatch"
+            "seatDispatch",
+            "notePurpose"
         ]
     },
     "metadata": {

@@ -19,6 +19,9 @@ byte-identical, per `task-scope` §6.1 rule 1 / DEC-1 — this is the byte-ident
 > and `orchestratorNotes` in `features` (the served computed owner, present in every schema). The seat-less invariant is
 > unchanged: still no `seat`, `seats` or `missingBySeat`.
 
+> **Note purpose re-record.** The three `query_items_schema_*.json` captures gained `notePurpose` last in `features`. The
+> seat-less invariant is unchanged: still no `seat`, `seats` or `missingBySeat`.
+
 > **Default seats re-record (decision 0024).** The three `query_items_schema_*.json` captures gained `defaultSeats` (the
 > server's default seats, each `declared: false`) and `seatDispatch` in place of `bindingListAdd` in `features`. The
 > seat-less invariant is unchanged: still no `seat`, `seats` or `missingBySeat`.

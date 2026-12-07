@@ -152,6 +152,21 @@
         "seat": { "type": "string" },
         "independent_of": { "type": "array", "items": { "type": "string" } },
         "shared": { "type": "boolean" },
+        "purpose": {
+          "enum": [
+            "closure-record",
+            "dispatch-provenance",
+            "findings-register",
+            "finding-dispositions",
+            "fix-cycle-rulings",
+            "test-plan",
+            "carry-in-dispositions",
+            "run-pointer",
+            "goal",
+            "finding",
+            "ruling"
+          ]
+        },
         "lane": {
           "type": "object",
           "additionalProperties": false,

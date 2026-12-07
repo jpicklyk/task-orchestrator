@@ -1,6 +1,7 @@
 package io.github.jpicklyk.mcptask.current.model.note
 
 import io.github.jpicklyk.mcptask.current.model.item.Role
+import io.github.jpicklyk.mcptask.current.model.schema.NotePurpose
 import io.github.jpicklyk.mcptask.current.model.schema.ReviewLane
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.SkillMode
@@ -54,6 +55,9 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * @property skillMode How the skills are used; see [SkillMode]. Default [SkillMode.INVOKE].
  * @property lane Declared review-lane contract (output and order); see [ReviewLane]. Null means not declared (the
  *   lane reports a verdict and is unordered). Only review-role entries carry one.
+ * @property purpose The job this note does for the tool's code, from the closed list [NotePurpose]. Null means none
+ *   declared. The server parses, validates and serves it and never acts on it; a key's purpose comes from its first
+ *   declaration when traits merge.
  */
 data class NoteSchemaEntry(
     val key: String,
@@ -68,7 +72,8 @@ data class NoteSchemaEntry(
     val shared: Boolean = false,
     val skills: List<String> = listOfNotNull(skill),
     val skillMode: SkillMode = SkillMode.INVOKE,
-    val lane: ReviewLane? = null
+    val lane: ReviewLane? = null,
+    val purpose: NotePurpose? = null
 ) {
     init {
         require(skills.firstOrNull() == skill) { "skill must be the first of skills" }
