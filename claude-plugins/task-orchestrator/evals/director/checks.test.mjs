@@ -168,6 +168,10 @@ test('S12 board-reads', () => {
   assert.equal(c(obs({ events: [read(), read(), read()] })).ok, false);
   const targeted = { decisionIds: ['d-1'] };
   assert.equal(c(obs({ events: [read(), read(), read(targeted), read(targeted), read(targeted)] })).ok, true);
+  const board = asst('mcp__x__report', { select: 'board' });
+  assert.equal(c(obs({ events: [board, read(), read()] })).ok, false);
+  const rollup = asst('mcp__x__report', { select: 'rollup' });
+  assert.equal(c(obs({ events: [rollup, rollup, rollup] })).ok, true);
 });
 
 // ---- S13 approved-launch ----

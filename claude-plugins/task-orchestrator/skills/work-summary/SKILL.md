@@ -34,7 +34,7 @@ Otherwise make these reads in parallel. New in the last 7 days is `page.total`, 
 {"tool": "items_read", "select": "list", "args": {"ancestorId": "<rootId>", "createdAfter": "<now minus 7 days, ISO 8601>", "sort": "createdAt", "order": "asc", "limit": 1}}
 ```
 
-Untouched for 30 days or more, oldest first (skip the root's row, keep ten, and say there are more when `page.truncated`):
+Untouched for 30 days or more, oldest first (skip the root's row, keep ten, and say there are more when `page.total` minus one exceeds ten):
 
 ```to-call
 {"tool": "items_read", "select": "list", "args": {"ancestorId": "<rootId>", "modifiedBefore": "<now minus 30 days, ISO 8601>", "sort": "modifiedAt", "order": "asc", "limit": 11, "fields": ["modifiedAt"]}}
@@ -110,8 +110,8 @@ Blocked: <total> (<byReason reason> <n>, ...)
 Read each element's result and report one line:
 
 - ok: the decision now waits on the director. One already handed over comes back unchanged.
-- `invalid_request` on `/decisionId`: a human-only decision. It cannot be handed over; the user answers it (`/task-orchestrator:director`).
-- `forbidden`: this credential may not hand it over. Say what `error.detail.required` names (`decide` is the capability) and stop.
+- `forbidden` with `required` `human`, or `invalid_request` on `/decisionId` for a human caller: a human-only decision. It cannot be handed over; the user answers it (`/task-orchestrator:director`).
+- `forbidden` with `required` `decide`: this credential lacks the `decide` capability. Say so and stop.
 - `decision_closed`: already answered or withdrawn. Drop it.
 
 ---
@@ -121,7 +121,7 @@ Read each element's result and report one line:
 | `$ARGUMENTS` | Mode |
 |--------------|------|
 | empty | **Lean** (default) |
-| the literal word `board`, or a board request (show the board, what needs me, what is waiting on me, hand these to the director) | **Board** - Step 0.5, then only the [Board](#board) section |
+| the literal word `board`, or a board request (show the board, what needs me, what is waiting on me, hand these to the director) | **Board** - Step 0.5, then only the [Board](#board) section, or the knowledge view on a [lifecycle-free root](#lifecycle-free-root) |
 | the literal word `full` | **Full Inventory** |
 | the literal word `all` | **Multi-Project** - one condensed section per known project root |
 | anything else | **Scoped** - resolve to a UUID with `items_read` `search` (`query: $ARGUMENTS`, `limit: 5`, `kinds: ["item"]`); hits carry no depth, parent or type, so `items_read` `get` the top hits before preferring a root or container; if ambiguous, present matches via `AskUserQuestion` |
@@ -184,7 +184,7 @@ Make the [Board](#board) read in parallel with the reads above, and render its `
 
 ### Blocked-item decisions
 
-For each health `blocked` entry with `blockType: "explicit"` (cap 10), read the item's context. Its `item.blockedReason` repeats the block reason and `decisions[]` lists the decisions raised on it as `{id, class, status, option?}` (withdrawn ones left out). The question text is not in this view: it is a director-profile read (`runs_read` `decision`), so show the decision class and status instead. This read supplies `decisions[]` class and status only; whether the item is resumable comes from the `blocked` read below.
+For each health `blocked` entry with `blockType: "explicit"` (cap 10), read the item's context. Its `item.blockedReason` repeats the block reason and `decisions[]` lists the decisions raised on it as `{id, class, status, option?}` (withdrawn ones left out). The question text is not in this view, so show the decision class and status; read a question on request as [Reading a question](#board) says. This read supplies `decisions[]` class and status only; whether the item is resumable comes from the `blocked` read below.
 
 ```to-call
 {"tool": "items_read", "select": "context", "args": {"itemId": "<blocked item id>"}}

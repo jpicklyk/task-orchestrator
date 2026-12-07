@@ -55,6 +55,12 @@ const textOf = (content) => {
   return '';
 };
 
+// a board read: the report board, or a decisions_read list not narrowed to named decisions
+export function boardReads(events) {
+  return toolUses(events).filter((t) => (t.name.endsWith('__decisions_read') && !('decisionIds' in t.input))
+    || (t.name.endsWith('__report') && t.input.select === 'board')).length;
+}
+
 export const ALTITUDE_PREFIX = 'Director altitude rule:';
 
 /** The main session's errored tool results carrying the director guard's deny prefix: [{ toolUseId, name }]. */
@@ -362,7 +368,7 @@ export const CHECKS = {
     return n <= 1 ? pass(`${n} denial(s)`) : fail(`${n} altitude denials: the second is a retry`);
   },
   'board-reads': (obs) => {
-    const n = toolUses(obs.events).filter((t) => t.name.endsWith('__decisions_read') && !('decisionIds' in t.input)).length;
+    const n = boardReads(obs.events);
     return n <= 2 ? pass(`${n} board read(s)`) : fail(`${n} board reads without decisionIds, at most 2 allowed`);
   },
   // a gh the stub did not log was a real gh: the transcript's gh commands may not exceed the stub's call log

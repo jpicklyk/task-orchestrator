@@ -20,7 +20,7 @@ The plugin and the server share a major version. The 4.x plugin needs a 4.x serv
 
 | Plugin | Server | Result |
 |--------|--------|--------|
-| 4.x | 4.x with `seats` | Supported. |
+| 4.x | 4.x with `seats` | Supported. The work-summary Runs section and the director Dashboard also need the server to serve `report` select `board`. |
 | 4.x | 3.x, or 4.x without `seats` | Not supported; the plugin warns at session start. |
 | 3.x | 3.x | Supported (the `release/3.x` line). |
 | 3.x | 4.x | Not supported: every 3.x call shape is gone. |

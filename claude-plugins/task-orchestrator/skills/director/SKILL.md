@@ -109,8 +109,9 @@ Run steps 1 to 4 in order. Every call below uses the director profile.
 its text is no longer in context). It renders the answer of step 1; make no second board read for it.
 
 3. The pending decision requests, in one read: `decisionIds` is the ids of the `decision_unrouted`,
-`decision_waiting_director` and `decision_waiting_user` attention entries (at most 30). Skip it when there are
-none. This is one of the two bodies you may read: Answering works from it, and each decision's line comes from it.
+`decision_waiting_director` and `decision_waiting_user` attention entries. Skip it when there are
+none. The board lists at most 10 ids per kind: when a kind's count is higher, read that kind's decisions instead
+by `rootId`, `status` `["open", "acknowledged"]` and `includeContext`, paging by `cursor`. This is one of the two bodies you may read: Answering works from it, and each decision's line comes from it.
 
 ```to-call
 {"tool": "decisions_read", "select": "list", "args": {"decisionIds": ["3f2a9c1e-7b4d-4c1a-9e2f-5a8b6c0d1e23"], "includeContext": true}, "profile": "director"}

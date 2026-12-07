@@ -103,6 +103,7 @@ test('WB4: the hand-off is decisions_write delegate and names each refusal', () 
   assert.equal(delegate[0].profile, undefined);
   assert.match(delegate[0].args.decisionId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
   for (const s of ['`invalid_request`', '`forbidden`', '`decision_closed`', '`decision_unrouted`', 'unchanged', 'human-only']) has(board, s);
+  assert.match(board, /`forbidden` with `required` `human`[^\n]*human-only/, 'an agent is refused a human-only hand-off as forbidden');
   assert.ok(only(calls(board), 'decisions_read list').every((c) => c.args.decisionIds), 'a question is read by id only');
 });
 
