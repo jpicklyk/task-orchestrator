@@ -3,7 +3,6 @@ package io.github.jpicklyk.mcptask.current.server.mcp
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpAuthHttpFixture
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
 import io.github.jpicklyk.mcptask.current.model.proof.VerificationStatus
 import io.github.jpicklyk.mcptask.current.platform.call.AUDIT_ID_PREFIX
@@ -26,6 +25,7 @@ import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.telemetry.internal.sqlite.SqliteCallLogStore
 import io.github.jpicklyk.mcptask.current.telemetry.internal.wire.CallLogWriter
 import io.github.jpicklyk.mcptask.current.test.CallLogRows
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.FixtureToolServices
 import io.github.jpicklyk.mcptask.current.test.tools.FixtureTools

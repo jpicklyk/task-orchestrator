@@ -1,10 +1,10 @@
 package io.github.jpicklyk.mcptask.current.lifecycle.internal.wire
 
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.Reply
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.irApp
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.short
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
+import io.github.jpicklyk.mcptask.current.parity.Reply
+import io.github.jpicklyk.mcptask.current.parity.irApp
+import io.github.jpicklyk.mcptask.current.parity.make
+import io.github.jpicklyk.mcptask.current.parity.short
+import io.github.jpicklyk.mcptask.current.parity.str
 import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.serialization.json.JsonObject

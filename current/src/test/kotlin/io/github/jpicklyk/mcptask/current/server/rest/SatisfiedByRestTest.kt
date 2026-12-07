@@ -1,8 +1,8 @@
 package io.github.jpicklyk.mcptask.current.server.rest
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.testToolDispatcher

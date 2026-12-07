@@ -1,7 +1,6 @@
 package io.github.jpicklyk.mcptask.current.run.internal.wire
 
 import io.github.jpicklyk.mcptask.current.config.internal.wire.CfgYaml
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.parity.McpResult
 import io.github.jpicklyk.mcptask.current.parity.PARITY_CLOCK
 import io.github.jpicklyk.mcptask.current.parity.ParityHarness
@@ -14,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

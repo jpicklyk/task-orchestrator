@@ -1,7 +1,5 @@
 package io.github.jpicklyk.mcptask.current.claim
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.payload
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.str
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
@@ -11,7 +9,9 @@ import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.test.SettableClock
+import io.github.jpicklyk.mcptask.current.test.payload
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.str
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive

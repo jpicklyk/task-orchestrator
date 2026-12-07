@@ -3,9 +3,9 @@ package io.github.jpicklyk.mcptask.current.server.mcp
 import io.github.jpicklyk.mcptask.current.identity.McpSessionPrincipals
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpAuthHttpFixture
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpAuthReply
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.RawSseConnection
 import io.github.jpicklyk.mcptask.current.test.awaitCondition
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase

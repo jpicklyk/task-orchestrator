@@ -6,8 +6,6 @@ import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
 import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.FROM_START
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.emit
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
@@ -19,6 +17,8 @@ import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
 import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.server.rest.sha256
+import io.github.jpicklyk.mcptask.current.test.FROM_START
+import io.github.jpicklyk.mcptask.current.test.emit
 import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.plugins.sse.sse

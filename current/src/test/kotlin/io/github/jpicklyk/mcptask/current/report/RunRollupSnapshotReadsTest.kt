@@ -364,7 +364,7 @@ class RunRollupSnapshotReadsTest {
                 RollupRaw.write(d.jdbcUrl) {
                     sql(
                         "UPDATE run_seats SET status = 'ended', outcome = 'run_closed', ended_at = ? WHERE run_id = ?",
-                        io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.P7Raw
+                        io.github.jpicklyk.mcptask.current.test.P7Raw
                             .canon(now),
                         q1
                     )

@@ -2,10 +2,6 @@ package io.github.jpicklyk.mcptask.current.event.internal.wire
 
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventFeed
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.FROM_START
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.awaitUntil
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.emit
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersionSource
 import io.github.jpicklyk.mcptask.current.model.event.DeleteCause
@@ -22,6 +18,10 @@ import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.platform.port.EventStore
 import io.github.jpicklyk.mcptask.current.server.rest.sha256
+import io.github.jpicklyk.mcptask.current.test.EventFeed
+import io.github.jpicklyk.mcptask.current.test.FROM_START
+import io.github.jpicklyk.mcptask.current.test.awaitUntil
+import io.github.jpicklyk.mcptask.current.test.emit
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.header

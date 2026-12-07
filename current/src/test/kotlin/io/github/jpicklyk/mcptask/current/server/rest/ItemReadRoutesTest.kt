@@ -1,14 +1,14 @@
 package io.github.jpicklyk.mcptask.current.server.rest
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.orFail
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.patchOf
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.Reply
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.irApp
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.irRestApp
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.titles
 import io.github.jpicklyk.mcptask.current.model.item.Role
+import io.github.jpicklyk.mcptask.current.parity.Reply
+import io.github.jpicklyk.mcptask.current.parity.irApp
+import io.github.jpicklyk.mcptask.current.parity.irRestApp
+import io.github.jpicklyk.mcptask.current.parity.make
+import io.github.jpicklyk.mcptask.current.parity.str
+import io.github.jpicklyk.mcptask.current.parity.titles
+import io.github.jpicklyk.mcptask.current.test.orFail
+import io.github.jpicklyk.mcptask.current.test.patchOf
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout

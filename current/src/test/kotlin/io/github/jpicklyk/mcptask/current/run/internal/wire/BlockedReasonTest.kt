@@ -1,9 +1,9 @@
 package io.github.jpicklyk.mcptask.current.run.internal.wire
 
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.short
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.parity.ParityToken
+import io.github.jpicklyk.mcptask.current.parity.short
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.test.SettableClock

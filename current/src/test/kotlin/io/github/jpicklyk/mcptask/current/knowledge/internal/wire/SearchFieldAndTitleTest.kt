@@ -1,8 +1,8 @@
 package io.github.jpicklyk.mcptask.current.knowledge.internal.wire
 
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.summary
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.note.Note
+import io.github.jpicklyk.mcptask.current.parity.summary
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.tool.ItemsReadTool

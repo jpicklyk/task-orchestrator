@@ -1,18 +1,17 @@
 package io.github.jpicklyk.mcptask.current.lifecycle.internal.wire
 
 import io.github.jpicklyk.mcptask.current.claim.ok
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.Reply
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.arr
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.detail
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.irApp
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.short
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.item.Priority
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.parity.ParitySeeder
+import io.github.jpicklyk.mcptask.current.parity.Reply
+import io.github.jpicklyk.mcptask.current.parity.arr
+import io.github.jpicklyk.mcptask.current.parity.detail
+import io.github.jpicklyk.mcptask.current.parity.irApp
+import io.github.jpicklyk.mcptask.current.parity.short
+import io.github.jpicklyk.mcptask.current.parity.str
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogRecord
 import io.github.jpicklyk.mcptask.current.platform.tool.CallAccess
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
@@ -22,6 +21,7 @@ import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.server.tool.ItemsReadTool
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.P11Driver
 import io.github.jpicklyk.mcptask.current.test.P11_BASE_YAML
 import io.github.jpicklyk.mcptask.current.test.SettableClock

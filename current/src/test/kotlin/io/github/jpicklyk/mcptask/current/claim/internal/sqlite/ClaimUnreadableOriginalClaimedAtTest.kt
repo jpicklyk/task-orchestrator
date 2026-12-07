@@ -1,8 +1,8 @@
 package io.github.jpicklyk.mcptask.current.claim.internal.sqlite
 
 import io.github.jpicklyk.mcptask.current.claim.ClaimResult
-import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.P7Raw
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.test.P7Raw
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test

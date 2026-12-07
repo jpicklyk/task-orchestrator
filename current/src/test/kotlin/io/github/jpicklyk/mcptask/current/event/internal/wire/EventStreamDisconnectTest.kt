@@ -1,10 +1,10 @@
 package io.github.jpicklyk.mcptask.current.event.internal.wire
 
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.awaitSubscribers
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.emit
 import io.github.jpicklyk.mcptask.current.test.RawSseConnection
 import io.github.jpicklyk.mcptask.current.test.awaitCondition
+import io.github.jpicklyk.mcptask.current.test.awaitSubscribers
+import io.github.jpicklyk.mcptask.current.test.emit
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.plugins.sse.sse
 import io.ktor.serialization.kotlinx.json.json

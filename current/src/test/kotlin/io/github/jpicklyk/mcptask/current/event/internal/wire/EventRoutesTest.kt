@@ -2,12 +2,6 @@ package io.github.jpicklyk.mcptask.current.event.internal.wire
 
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.FROM_START
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.emit
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.eventWiredContext
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.eventWiredUnit
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.orFail
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.patchOf
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemCreateCommand
 import io.github.jpicklyk.mcptask.current.itemwrite.ParentChange
 import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceOutcome
@@ -21,10 +15,16 @@ import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.port.EventStore
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.test.FROM_START
 import io.github.jpicklyk.mcptask.current.test.TEST_ITEM_TYPE
 import io.github.jpicklyk.mcptask.current.test.createOp
+import io.github.jpicklyk.mcptask.current.test.emit
+import io.github.jpicklyk.mcptask.current.test.eventWiredContext
+import io.github.jpicklyk.mcptask.current.test.eventWiredUnit
 import io.github.jpicklyk.mcptask.current.test.itemsWrite
 import io.github.jpicklyk.mcptask.current.test.okId
+import io.github.jpicklyk.mcptask.current.test.orFail
+import io.github.jpicklyk.mcptask.current.test.patchOf
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import io.ktor.client.plugins.sse.sse

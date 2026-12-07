@@ -2,12 +2,6 @@ package io.github.jpicklyk.mcptask.current.event.internal.wire
 
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventFeed
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.FROM_START
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.awaitSubscribers
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.collectUntil
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.emit
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.eventWiredContext
 import io.github.jpicklyk.mcptask.current.model.dependency.Dependency
 import io.github.jpicklyk.mcptask.current.model.dependency.DependencyType
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
@@ -17,6 +11,12 @@ import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.server.rest.sha256
+import io.github.jpicklyk.mcptask.current.test.EventFeed
+import io.github.jpicklyk.mcptask.current.test.FROM_START
+import io.github.jpicklyk.mcptask.current.test.awaitSubscribers
+import io.github.jpicklyk.mcptask.current.test.collectUntil
+import io.github.jpicklyk.mcptask.current.test.emit
+import io.github.jpicklyk.mcptask.current.test.eventWiredContext
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.get

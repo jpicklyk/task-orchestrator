@@ -1,13 +1,5 @@
 package io.github.jpicklyk.mcptask.current.event.internal.wire
 
-import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.IrClient
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.detail
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.irApp
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.make
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.str
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.strings
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.items.summary
 import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceOutcome
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
@@ -17,9 +9,16 @@ import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.proof.ProofClaims
 import io.github.jpicklyk.mcptask.current.model.proof.VerificationResult
 import io.github.jpicklyk.mcptask.current.model.proof.VerificationStatus
+import io.github.jpicklyk.mcptask.current.parity.IrClient
 import io.github.jpicklyk.mcptask.current.parity.ParityToken
 import io.github.jpicklyk.mcptask.current.parity.callMcp
+import io.github.jpicklyk.mcptask.current.parity.detail
+import io.github.jpicklyk.mcptask.current.parity.irApp
+import io.github.jpicklyk.mcptask.current.parity.make
 import io.github.jpicklyk.mcptask.current.parity.parityAccess
+import io.github.jpicklyk.mcptask.current.parity.str
+import io.github.jpicklyk.mcptask.current.parity.strings
+import io.github.jpicklyk.mcptask.current.parity.summary
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogRecord
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
@@ -30,6 +29,7 @@ import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.server.tool.ItemsReadTool
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
+import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.P11_LABELS_YAML
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.testToolDispatcher
