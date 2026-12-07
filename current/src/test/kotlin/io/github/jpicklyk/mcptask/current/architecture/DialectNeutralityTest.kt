@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 /**
  * Dialect-neutrality guard (item b094eb86, charter D20): SQLite and Exposed are confined to
- * `infrastructure/sqlite/`, `platform/sqlite/` (both, until the slice stores leave the first) and each slice's `<s>/internal/sqlite/`. Outside them, production code must not
+ * `platform/sqlite/` and each slice's `<s>/internal/sqlite/`. Outside them, production code must not
  * - R1: import or fully-qualify anything from `org.sqlite.` or `org.jetbrains.exposed.`, or
  * - R2: carry a SQLite-dialect token (or an `org.sqlite.` / `org.jetbrains.exposed.` reflection name) inside a string literal
  * Comments and KDoc are excluded. Violations are counted per file against the two-way ratcheted baseline
@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
  */
 class DialectNeutralityTest {
     companion object {
-        val SQLITE_ROOTS = listOf("infrastructure/sqlite/", "platform/sqlite/")
+        val SQLITE_ROOTS = listOf("platform/sqlite/")
 
         val R1 = Regex("""\borg\.(sqlite|jetbrains\.exposed)\.""")
 
@@ -47,13 +47,13 @@ class DialectNeutralityTest {
 
         fun isR2(literal: String): Boolean = R2_CI.containsMatchIn(literal) || R2_MATCH.containsMatchIn(literal)
 
-        /** True when [path] is `<s>/internal/sqlite/..` of a slice (a first folder that is not a legacy layer or shared area). */
+        /** True when [path] is `<s>/internal/sqlite/..` of a slice (a first folder that is not a shared area). */
         private fun isSliceSqlite(path: String): Boolean {
             val parts = path.split('/')
             return GuardSupport.sliceOf(path) != null && parts.size >= 4 && parts[1] == "internal" && parts[2] == "sqlite"
         }
 
-        /** True when [path] lies under a SQLite root (trailing slash, so `infrastructure/sqlitex/` is not exempt) or a slice's `internal/sqlite/`. */
+        /** True when [path] lies under a SQLite root (trailing slash, so `platform/sqlitex/` is not exempt) or a slice's `internal/sqlite/`. */
         fun isExempt(path: String): Boolean = SQLITE_ROOTS.any { path.startsWith(it) } || isSliceSqlite(path)
 
         /** R1 + R2 violations in one file's text: code lines naming org.sqlite/exposed, plus dialect-token string literals. */
@@ -66,9 +66,9 @@ class DialectNeutralityTest {
     }
 
     @Test
-    fun `production code outside infrastructure sqlite and platform sqlite matches the ratcheted dialect-neutrality baseline`() {
+    fun `production code outside the SQLite folders matches the ratcheted dialect-neutrality baseline`() {
         val all = GuardSupport.productionSources()
-        assertTrue(all.any { isExempt(it.path) }, "no infrastructure/sqlite or platform/sqlite sources in scope: misrooted Konsist scope")
+        assertTrue(all.any { isExempt(it.path) }, "no platform/sqlite or internal/sqlite sources in scope: misrooted Konsist scope")
         val actual = GuardSupport.countByFile(all.filterNot { isExempt(it.path) }) { violations(it.text) }
         val message =
             GuardSupport.ratchet(actual, GuardSupport.readBaseline("dialect-neutrality-baseline.txt"), "dialect-neutrality-baseline.txt")
@@ -137,9 +137,10 @@ class DialectNeutralityTest {
 
     @Test
     fun `the sqlite prefix is exempt only with its trailing slash`() {
-        assertTrue(isExempt("infrastructure/sqlite/repository/A.kt"))
         assertTrue(isExempt("platform/sqlite/schema/A.kt"))
-        assertTrue(!isExempt("infrastructure/sqlitex/A.kt"))
+        assertTrue(!isExempt("platform/other/sqlite/A.kt"), "only platform/sqlite/ itself")
+        assertTrue(!isExempt("model/sqlite/A.kt"))
+        assertTrue(!isExempt("server/internal/sqlite/A.kt"), "the host is not a slice")
         assertTrue(!isExempt("platform/sqlitex/A.kt"))
         assertTrue(isExempt("telemetry/internal/sqlite/A.kt"))
         assertTrue(isExempt("telemetry/internal/sqlite/repo/A.kt"))
@@ -147,13 +148,10 @@ class DialectNeutralityTest {
         assertTrue(!isExempt("telemetry/sqlite/A.kt"))
         assertTrue(!isExempt("telemetry/internal/app/A.kt"))
         assertTrue(!isExempt("platform/internal/sqlite/A.kt"), "platform is not a slice")
-        assertTrue(!isExempt("interfaces/api/v1/events/DeferredEventPublisher.kt"))
         val text = "import org.sqlite.JDBC"
         val sources =
             listOf(
-                GuardSupport.Source("infrastructure/sqlite/A.kt", text),
                 GuardSupport.Source("platform/sqlite/A.kt", text),
-                GuardSupport.Source("infrastructure/sqlitex/B.kt", text),
                 GuardSupport.Source("platform/sqlitex/B.kt", text),
                 GuardSupport.Source("telemetry/internal/sqlite/A.kt", text),
                 GuardSupport.Source("telemetry/internal/sqlitex/B.kt", text),
@@ -163,7 +161,6 @@ class DialectNeutralityTest {
         val counted = GuardSupport.countByFile(sources.filterNot { isExempt(it.path) }) { violations(it.text) }
         assertEquals(
             mapOf(
-                "infrastructure/sqlitex/B.kt" to 1,
                 "platform/sqlitex/B.kt" to 1,
                 "telemetry/internal/sqlitex/B.kt" to 1,
                 "telemetry/sqlite/B.kt" to 1,

@@ -6,7 +6,7 @@ import java.io.File
 /**
  * Shared machinery for the text-based Konsist guards (ContextSafetyTest, TransactionOpenerTest,
  * CancellationSafetyTest): production file access, comment filtering and the two-way ratchet comparison used by
- * the `path <count>` baselines under src/test/resources/architecture/. Same ratchet model as LayeringTest.
+ * the `path <count>` baselines under src/test/resources/architecture/.
  */
 internal object GuardSupport {
     /** A production file: path relative to the `current/` source package root (forward slashes) and its text. */
@@ -21,12 +21,8 @@ internal object GuardSupport {
         val literals: List<String>
     )
 
-    /**
-     * First path segments that are legacy layers or shared areas, never slices. A production path whose first folder is
-     * not listed here is a slice (the slice-first layout of plans/application-package-reorg.md); `server` is reserved for
-     * the step that builds the server area.
-     */
-    val RESERVED_FIRST_SEGMENTS = setOf("domain", "application", "infrastructure", "interfaces", "bootstrap", "model", "platform", "server")
+    /** The shared areas, never slices: a production path whose first folder is not listed here is a slice. */
+    val RESERVED_FIRST_SEGMENTS = setOf("model", "platform", "server")
 
     /** The slice a production [path] (relative to the `current/` source root) belongs to: its first folder when that is not reserved; null for a root file. */
     fun sliceOf(path: String): String? {

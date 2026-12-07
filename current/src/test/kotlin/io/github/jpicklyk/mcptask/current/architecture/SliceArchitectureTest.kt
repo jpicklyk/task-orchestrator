@@ -27,28 +27,28 @@ class SliceArchitectureTest {
     }
 
     @Test
-    fun `M1 the model references only the model, java and kotlin`() = assertClean(rules.m1())
+    fun `M1 the model references only the model, java and kotlin`(): Unit = assertClean(rules.m1())
 
     @Test
-    fun `M2 the model declares no service-shaped type and no suspend fun`() = assertClean(rules.m2())
+    fun `M2 the model declares no service-shaped type and no suspend fun`(): Unit = assertClean(rules.m2())
 
     @Test
-    fun `S1 nothing outside a slice references its internals`() = assertClean(rules.s1())
+    fun `S1 nothing outside a slice references its internals`(): Unit = assertClean(rules.s1())
 
     @Test
-    fun `S2 the slices and platform folders form no cycle`() = assertClean(rules.s2())
+    fun `S2 the slices and platform folders form no cycle`(): Unit = assertClean(rules.s2())
 
     @Test
-    fun `S3 the platform stays below and only the host reaches the host and the tool contributions`() = assertClean(rules.s3())
+    fun `S3 the platform stays below and only the host reaches the host and the tool contributions`(): Unit = assertClean(rules.s3())
 
     @Test
-    fun `S4 a slice's layers point inward`() = assertClean(rules.s4())
+    fun `S4 a slice's layers point inward`(): Unit = assertClean(rules.s4())
 
     @Test
-    fun `S6 Ktor and the MCP SDK stay in wire, platform and host`() = assertClean(rules.s6())
+    fun `S6 Ktor and the MCP SDK stay in wire, platform and host`(): Unit = assertClean(rules.s6())
 
     @Test
-    fun `S7 every file sits in a known folder and its package matches it`() = assertClean(rules.s7())
+    fun `S7 every file sits in a known folder and its package matches it`(): Unit = assertClean(rules.s7())
 
     @Test
     fun `the rule engine names no slice of the tree`() {
