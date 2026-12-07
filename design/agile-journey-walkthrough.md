@@ -1,6 +1,6 @@
 # Agile journey walkthrough
 
-One feature taken through the incremental-delivery journey, from the epic's goal to accepted, merged and closed work, against the target design. It is for whoever builds the incremental-delivery setup template ([0009](decisions/0009-setup-applies-tested-templates.md)) and for reviewers checking that the template, the entry skills and the seams carry this journey. It was worked out on a shared whiteboard on 2026-11-30 ([IDEA Loop Whiteboard](https://claude.ai/artifact/NtLVCWfUQz4ghLHvWqALQA), private to its owner); this document is the durable record of it. Terms follow [GLOSSARY.md](../GLOSSARY.md); the journey is journey 6 in [user-journey-map.html](user-journey-map.html).
+One feature taken through the incremental-delivery journey, from the epic's goal to accepted, shipped and closed work, against the target design. It is for whoever builds the incremental-delivery setup template ([0009](decisions/0009-setup-applies-tested-templates.md)) and for reviewers checking that the template, the entry skills and the seams carry this journey. It was worked out on a shared whiteboard on 2026-11-30 ([IDEA Loop Whiteboard](https://claude.ai/artifact/NtLVCWfUQz4ghLHvWqALQA), private to its owner); this document is the durable record of it. Terms follow [GLOSSARY.md](../GLOSSARY.md), whose IDEAS loop names the user's moments (Intend, Decide, Evaluate, Adapt and, since [0026](decisions/0026-ship-is-a-composable-stage.md), Ship); the journey is journey 6 in [user-journey-map.html](user-journey-map.html).
 
 The agile words here (epic, story, task, charter) are the template's schema vocabulary, never Task Orchestrator concepts ([0006](decisions/0006-method-words-are-schema-vocabulary.md)). In this template a `story` takes the part [0025](decisions/0025-feature-review-and-self-reviewed-stories.md) gives a feature (planned once, reviewed once as a whole), and a `task` the part it gives a story (built, tested and self-reviewed by its implementer).
 
@@ -14,7 +14,7 @@ Each step is drawn in three lanes, and each lane speaks one vocabulary:
 | Agent and seats | Task Orchestrator: item, child item, goal note, question item | what the tool knows |
 | Your process | the template's schema | the only place where `story` is declared as a type with a `purpose: goal` note |
 
-In the process lane a skill is set apart from config: a skill (a note's `skill:`, a seat's `skills:`, a trait, the orchestrator binding, a `postRun` skill) is method the project supplies; config (types, decision classes, run profile) is data the project declares.
+In the process lane a skill is set apart from config: a skill (a note's `skill:`, a seat's `skills:`, a trait, the orchestrator binding, a Ship step's `skill`) is method the project supplies; config (types, decision classes, run profile) is data the project declares.
 
 ## 1. Intend on the epic
 
@@ -52,16 +52,20 @@ In the process lane a skill is set apart from config: a skill (a note's `skill:`
 - **Two Decides.** Decisions come from the build seats and from review; a blocking raise stops only its own item. A Fail that needs a ruling is ruled by the task's planner seat where `planned` gave it one, else by the orchestrator, and the run records who ruled.
 - **The story** has only its reviewer seat; once its tasks are terminal the server moves it to review, not terminal, and it is reviewed once as a whole.
 
-## 4. Accept, merge and close
+## 4. Accept, ship and close
 
 | User | Agent | Process |
 |---|---|---|
-| Evaluate: accepts the story or sends it back (a fix cycle, or `shape` if scope changed) | the PR is open and green; the `accept` card raises the acceptance decision with its claims; the acceptance gate passes; merge is armed; the item goes terminal | the acceptance class; the acceptance note on gated types; the PR skill bound to the orchestrator; `postRun` steps |
-| Evaluate: accepts the epic, which is the ship decision. Adapt: `tune` from the retro | the top item gets its own acceptance; the run closes; a retrospective per accepted item | `release-gate` is `human-only`; retrospective settings |
+| Evaluate: accepts the story or sends it back (a fix cycle, or `shape` if scope changed) | the PR is open and green; the `accept` card raises the acceptance decision with its claims; the acceptance gate passes | the acceptance class; the acceptance note on gated types; the PR skill bound to the orchestrator |
+| Ship: the accepted story is released; the user is asked only if a step fails twice | the orchestrator runs the `when: accept` steps, which may change files in the pull request; the merge; the `when: post-merge` steps; it fills the ship record where the type requires one; the item goes terminal | the Ship steps in the run profile (S31), each naming a skill, a rule or both (S30); the ship record, opt-in per type (S80) |
+| Evaluate: accepts the epic against its charter, ship or not. Ship: the release. Adapt: `tune` from the retro | the top item gets its own review and acceptance; its Ship stage runs the release steps; the run closes; a retrospective per accepted item | `release-gate` is `human-only`; the release steps; retrospective settings |
 
-- **The epic's acceptance is the ship decision.** Its acceptance note is satisfied by the `release-gate` class with the option `ship`.
-- **On a gated type merge follows acceptance**, and a step's skill never carries its own trigger ([0021](decisions/0021-parsed-formats.md)).
-- **A conditional grant** answers the acceptance decision itself once review passed, findings are disposed, the build is green and no decision is open; the user is asked only when one fails.
+- **Acceptance decides, Ship carries it out.** On a gated type Ship starts from the answered acceptance decision, with no separate entry; on an ungated type it starts where the project's own merge step arms the merge ([0026](decisions/0026-ship-is-a-composable-stage.md)). The epic's acceptance note is satisfied by the `release-gate` class with the option `ship`, so accepting the epic is the decision to release and its Ship stage is the release.
+- **Ship is a stage of the run, not a phase of the item.** It adds no seat: the orchestrator owns it, and a step that changes files is dispatched under the commit protocol, so its commits are verified as a writing seat's are. It is found from server state (accepted, or merge-ready on an ungated type, with no ship record), so it can run in a later session.
+- **A failed step after the merge** is retried once; a second failure raises a decision, and the item stays accepted and unshipped until it is answered.
+- **A step's skill never carries its own trigger.** `when:` is the tool's ([0021](decisions/0021-parsed-formats.md)).
+- **A conditional grant** answers the acceptance decision itself once review passed, findings are disposed, the build is green and no decision is open; the user is asked only when one fails. Ship then follows with no further question.
+- **The retrospective fires at run close, before Ship,** so it does not see this run's Ship; ship friction reaches the next retrospective.
 
 ## Specifications and decision records
 
@@ -90,6 +94,8 @@ work_item_schemas:
         required: true
         seat: orchestrator                 # 0016
         satisfied_by: { class: release-gate, options: [ship] }   # S06, 0012
+      # opt-in (S80, 0026): a ship record the note gate holds until filled
+      # - { key: shipped, role: review, required: true, seat: orchestrator, purpose: ship-record }
   story:
     lifecycle: auto                        # 0025: held in review once its tasks complete
     default_traits: [delegated, session-tracked, reviewed]
@@ -150,8 +156,10 @@ orchestrator:
   rules: [orchestration-discipline, closure-notes, feature-closure]   # 0024: the whole binding
 
 # run profile (client file)
-postRun:
-  - { when: accept, skill: merge-pr }      # S30, S31; project's
+postRun:                                   # the Ship steps (S31, 0026)
+  - { when: accept, skill: update-changelog }     # S30; project's: before the merge, may change files in the PR
+  - { when: post-merge, skill: release-notes }    # S30; project's: after the merge
+  - { when: post-merge, rule: branch-cleanup }    # project's: worktrees, branches and temporary refs
 verify:
   - { name: check, command: ./gradlew check }   # project's
 ```
@@ -160,6 +168,9 @@ The `reviewed` and `session-tracked` traits, and `needs-test-author` on a task t
 
 ## Open
 
+- How this template declares the merge itself. The whiteboard bound a `merge-pr` skill as a `when: accept` step, but under [0026](decisions/0026-ship-is-a-composable-stage.md) those steps run before the merge; the merge is the project's merge step, armed by acceptance on a gated type.
+- Whether the template requires a ship record (S80) on `story`, on `epic`, or on neither; it is opt-in per type.
+- [0026](decisions/0026-ship-is-a-composable-stage.md) is Proposed; section 4 follows it as the target.
 - Whether the `goal` purpose value should be renamed (for example to `outcome`) so it never reads as a host's goal command; [0015](decisions/0015-note-purpose.md) can still be amended.
 - The open questions in [0021](decisions/0021-parsed-formats.md). The add form of [0022](decisions/0022-additive-binding-lists.md) is withdrawn by [0024](decisions/0024-seats-are-explicit.md).
 - The light-touch and knowledge-base journeys were walked against 0021 on 2026-11-30; the findings are in [0021](decisions/0021-parsed-formats.md), "Journeys walked".
