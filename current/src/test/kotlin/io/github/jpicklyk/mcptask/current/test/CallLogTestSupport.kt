@@ -6,7 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.AppenderBase
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogRecord
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogSink
-import io.github.jpicklyk.mcptask.current.telemetry.internal.app.CallLogStore
+import io.github.jpicklyk.mcptask.current.telemetry.CallLogStore
 import kotlinx.coroutines.CompletableDeferred
 import org.slf4j.LoggerFactory
 import java.sql.DriverManager

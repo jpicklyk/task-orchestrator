@@ -3,12 +3,12 @@ package io.github.jpicklyk.mcptask.current.bootstrap
 import io.github.jpicklyk.mcptask.current.application.BuildInfo
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
+import io.github.jpicklyk.mcptask.current.config.ConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.config.ConfigService
 import io.github.jpicklyk.mcptask.current.config.EffectiveConfigResolver
 import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.config.internal.wire.GlobalConfigFile
-import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.config.internal.wire.checkRemovedServerConfig
 import io.github.jpicklyk.mcptask.current.config.internal.wire.productionConfigValidator
 import io.github.jpicklyk.mcptask.current.event.internal.wire.ApiEventBus
@@ -181,7 +181,7 @@ class ServerComposition(
         // against the server layer, which ConfigService reads from the DB head on every push / validate.
         val configValidator = productionConfigValidator()
         val configService =
-            ConfigService(effectiveProvider, YamlConfigDocumentParser, unitOfWork, configValidator, serverConfig = perRootConfigService)
+            ConfigService(effectiveProvider, ConfigDocumentParser.DEFAULT, unitOfWork, configValidator, serverConfig = perRootConfigService)
         val toolContext =
             ToolExecutionContext(
                 repositoryProvider = effectiveProvider,

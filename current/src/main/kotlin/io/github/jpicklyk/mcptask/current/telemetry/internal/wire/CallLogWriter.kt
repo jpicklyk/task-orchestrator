@@ -5,9 +5,9 @@ import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogRecord
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogSink
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
+import io.github.jpicklyk.mcptask.current.telemetry.CallLogAppendResult
+import io.github.jpicklyk.mcptask.current.telemetry.CallLogStore
 import io.github.jpicklyk.mcptask.current.telemetry.ObservedRunTokens
-import io.github.jpicklyk.mcptask.current.telemetry.internal.app.CallLogAppendResult
-import io.github.jpicklyk.mcptask.current.telemetry.internal.app.CallLogStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

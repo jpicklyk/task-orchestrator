@@ -13,9 +13,9 @@ import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
 import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
+import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
+import io.github.jpicklyk.mcptask.current.identity.McpAuthResolution
 import io.github.jpicklyk.mcptask.current.identity.SdkSessions
-import io.github.jpicklyk.mcptask.current.identity.internal.app.McpAuthMode
-import io.github.jpicklyk.mcptask.current.identity.internal.app.McpAuthResolution
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpBearerAuth
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp.McpSessionPrincipals
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.rest.ApiBearerAuth
@@ -48,8 +48,8 @@ import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.sqlite.SchemaStartupOutcome
 import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
+import io.github.jpicklyk.mcptask.current.telemetry.TelemetryStores
 import io.github.jpicklyk.mcptask.current.telemetry.internal.app.UsageDailyFolder
-import io.github.jpicklyk.mcptask.current.telemetry.internal.sqlite.SqliteCallLogStore
 import io.github.jpicklyk.mcptask.current.telemetry.internal.wire.CallLogWriter
 import io.github.jpicklyk.mcptask.current.upgrade.DataStep
 import io.github.jpicklyk.mcptask.current.upgrade.DataStepException
@@ -302,7 +302,7 @@ class CurrentMcpServer(
             val callLogWriter =
                 CallLogWriter(
                     composition.unitOfWork,
-                    SqliteCallLogStore(databaseManager),
+                    TelemetryStores.callLog(databaseManager),
                     runStore = toolContext.repositoryProvider.runStore()
                 )
             callLogWriter.start()

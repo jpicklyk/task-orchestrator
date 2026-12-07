@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.interfaces.shared.tools
 import io.github.jpicklyk.mcptask.current.application.api.BatchElement
 import io.github.jpicklyk.mcptask.current.application.api.BatchRunner
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigInvalidException
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -17,6 +18,7 @@ import io.github.jpicklyk.mcptask.current.platform.call.configName
 import io.github.jpicklyk.mcptask.current.platform.call.grants
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.recordCallPrincipal
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.recordCallRun
+import io.github.jpicklyk.mcptask.current.platform.envelope.Dispatched
 import io.github.jpicklyk.mcptask.current.platform.envelope.EncodedEnvelope
 import io.github.jpicklyk.mcptask.current.platform.envelope.EnvelopeEncoder
 import io.github.jpicklyk.mcptask.current.platform.eventrecording.withEventActor
@@ -31,6 +33,7 @@ import io.github.jpicklyk.mcptask.current.platform.tool.CallAccess
 import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
+import io.github.jpicklyk.mcptask.current.platform.tool.ToolSchemaRenderer.SEAT_TOKEN
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolServiceLookup
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolView
@@ -53,21 +56,10 @@ import kotlinx.serialization.json.booleanOrNull
 import org.slf4j.LoggerFactory
 
 /**
- * The result of one dispatched call: the [envelope] to send, and what the call log records about it:
- * [operation] (the select name, the single distinct op, `mixed`, `describe`, or null when the selector was
- * invalid) and [batchSize] (the `ops` array length for an ops tool, else null).
- */
-data class Dispatched(
-    val envelope: EncodedEnvelope,
-    val operation: String?,
-    val batchSize: Int?
-)
-
-/**
  * Runs one call of a 4.0 tool, transport-neutral, so MCP ([McpOperationAdapter][io.github.jpicklyk.mcptask.current.interfaces.mcp.McpOperationAdapter])
  * and REST (`POST /api/v1/ops/{tool}`, Q6) produce the same body for the same arguments. [specs] are the tools it validates at
  * construction (a call may name any spec): construction throws when a select or op of one declares a services holder the dispatcher's registry lacks,
- * or an op declares a store provider the server's repository provider does not implement.
+ * or an op declares a store provider [RepositoryProvider] does not implement.
  *
  * Order (task-scope D2):
  * 0. **Principal** (R14). The transport passes a [CallAccess]; one without a principal is answered `unauthenticated`
@@ -118,12 +110,12 @@ class ToolDispatcher(
                 val registered = services.isRegistered(type)
                 require(registered) { "Tool member '$member': no tool services holder is registered for ${type.qualifiedName}" }
             }
-            // An op's write scope is restored to its declared store provider by a cast (OpSpec.decode); that is sound only while the
-            // unit's provider (the server's full RepositoryProvider) is an instance of it, so a mismatch fails here, not at the op's
-            // first store call as `internal`.
+            // An op's write scope is restored to its declared store provider by a cast (OpSpec.decode); the unit is a
+            // UnitOfWork<RepositoryProvider>, so that is sound for every unit only when RepositoryProvider implements the declared
+            // type. A mismatch fails here, not at the op's first store call as `internal`.
             for ((member, type) in spec.declaredStores()) {
-                val provided = type.isInstance(env.repositoryProvider)
-                require(provided) { "Tool member '$member': the dispatcher's provider does not implement ${type.qualifiedName}" }
+                val provided = type.java.isAssignableFrom(RepositoryProvider::class.java)
+                require(provided) { "Tool member '$member': RepositoryProvider does not implement ${type.qualifiedName}" }
             }
         }
     }
@@ -481,9 +473,6 @@ class ToolDispatcher(
         const val OP = "op"
         const val ATOMIC = "atomic"
         const val IDEMPOTENCY_KEY = "idempotencyKey"
-
-        /** The top-level seat token field (R22), lifted on both tool kinds. */
-        const val SEAT_TOKEN = "seatToken"
 
         /** `call_log` operation of a `describe: true` call. */
         const val DESCRIBE_OPERATION = "describe"

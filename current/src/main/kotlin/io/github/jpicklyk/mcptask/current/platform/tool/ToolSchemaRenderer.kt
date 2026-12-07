@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.platform.tool
 
-import io.github.jpicklyk.mcptask.current.interfaces.shared.tools.ToolDispatcher
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.JsonArray
@@ -31,6 +30,9 @@ object ToolSchemaRenderer {
     const val IDEMPOTENCY_KEY_DOC =
         "Optional client key (1-128 chars). Resending the same op with the same key returns the stored result."
     const val DESCRIBE_DOC = "true: return each operation's parameters and errors; nothing runs."
+
+    /** The top-level seat token field (R22), lifted on both tool kinds. */
+    const val SEAT_TOKEN = "seatToken"
     const val SEAT_TOKEN_DOC = "Run seat token; omit when not seated."
     const val DESCRIBE_HINT = "Call with describe:true for parameters and errors."
 
@@ -136,7 +138,7 @@ object ToolSchemaRenderer {
     }
 
     private fun JsonObjectBuilder.putSeatToken(profile: ToolView) {
-        if (profile == ToolProfile.ORCHESTRATION) put(ToolDispatcher.SEAT_TOKEN, stringProperty(SEAT_TOKEN_DOC))
+        if (profile == ToolProfile.ORCHESTRATION) put(SEAT_TOKEN, stringProperty(SEAT_TOKEN_DOC))
     }
 
     /**
