@@ -21,7 +21,8 @@ import kotlin.reflect.KClass
 
 /**
  * The [ToolServiceLookup] over one [ToolExecutionContext]: builds each per-slice services holder from the context on
- * first lookup, and builds the [RunLimits] the run holder carries beside the context's [DecisionService]. A holder takes the context's lazy services as [Lazy] values, so
+ * first lookup, and builds the [RunLimits] the run holder carries beside the context's [DecisionService]. A holder
+ * takes the context's lazy services as [Lazy] values, so
  * building it touches no store. It never serves the [ToolExecutionContext] itself, so no production select or op can take the
  * whole context; a test that needs it for a fixture spec passes the dispatcher its own [ToolServiceLookup].
  *
