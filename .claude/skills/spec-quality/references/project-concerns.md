@@ -12,7 +12,7 @@ to hide.
 ## ToolExecutionContext Coupling
 
 `ToolExecutionContext` is constructed exactly once, in `ServerComposition.build()`
-(`bootstrap/ServerComposition.kt`). Tool handlers do not receive it: `ToolServiceRegistry`
+(`server/ServerComposition.kt`). Tool handlers do not receive it: `ToolServiceRegistry`
 builds one tool-services holder per slice from it (for example `RunToolServices`), and each select or op
 names its holder in `services`. Adding a new service dependency means updating the context class, that
 construction site, the holder and its builder in the registry. If your change introduces a new service that
@@ -43,7 +43,7 @@ for all test files that instantiate the affected model.
 ## MCP Tool Registration
 
 A tool is a `ToolSpec` registered in `buildToolSpecs()`
-(`interfaces/shared/tools/ToolRegistry.kt`); see the `add-component` skill. The tool
+(`server/tool/ToolRegistry.kt`); see the `add-component` skill. The tool
 count is not hardcoded anywhere - but forgetting registration means the tool exists
 in code but is invisible to clients.
 
@@ -59,8 +59,8 @@ The project uses Exposed ORM with SQLite. Key patterns to be aware of:
 
 ## Repository Interface Contracts
 
-Storage ports (`*Store`) live in `application/port/`, except `EventStore` and `IdempotencyStore`, which live in `platform/port/`, and a slice's own
-ports, which sit in its top package or `internal/app/`; their SQLite implementations live in `infrastructure/sqlite/repository/`, `platform/sqlite/repository/` or a slice's `internal/sqlite/`. SQLite and Exposed code (`org.sqlite`, `org.jetbrains.exposed`,
+`EventStore` and `IdempotencyStore` live in `platform/port/`; every other storage port (`*Store`) is a slice's own
+and sits in its top package or `internal/app/`. Their SQLite implementations live in `platform/sqlite/repository/` or a slice's `internal/sqlite/`. SQLite and Exposed code (`org.sqlite`, `org.jetbrains.exposed`,
 dialect SQL tokens in string literals) stays under `infrastructure/sqlite/`, `platform/sqlite/` and a slice's `internal/sqlite/` (`DialectNeutralityTest`). Adding a method to a port requires
 updating the implementation, and any mocks in test files that use that repository.
 Search for `mockk<RepositoryName>` across test files to find affected mocks.
