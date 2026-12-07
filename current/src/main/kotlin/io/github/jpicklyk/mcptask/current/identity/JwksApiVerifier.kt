@@ -88,6 +88,9 @@ class JwksApiVerifier(
     private val claimDefectLimiter = LogFloodLimiter()
     private val jwtVerifier = JwtVerifier(JwtPolicy.forApi(config), keyProvider, clock, logger = logger)
 
+    /** Releases the key provider's resources. */
+    fun close() = keyProvider.close()
+
     /**
      * Verifies [jwtString] and returns the resolved [Principal] on success, or null on any
      * failure (rejected or unavailable). Delegates to [verifyWithExpiry] and discards the expiry and the distinction.

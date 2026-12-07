@@ -1,6 +1,5 @@
-package io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp
+package io.github.jpicklyk.mcptask.current.identity
 
-import io.github.jpicklyk.mcptask.current.identity.SdkSessions
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.call.auditId
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
@@ -25,7 +24,7 @@ enum class BindOutcome {
 /**
  * The principal each MCP-over-HTTP session runs as (R14), bounded.
  *
- * [McpBearerAuth] resolves the caller on EVERY `/mcp` request and binds the session to it: from the `Mcp-Session-Id`
+ * `McpBearerAuth` resolves the caller on EVERY `/mcp` request and binds the session to it: from the `Mcp-Session-Id`
  * response header of the `initialize` request, or on the first request that carries the session id, whichever comes
  * first. Only an id the SDK serves ([SdkSessions.isLive]) is ever bound; an unknown id is [BindOutcome.UNKNOWN] and
  * stores nothing (the SDK answers its own 404). Once bound, a session belongs to that principal: another principal on

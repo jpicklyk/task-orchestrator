@@ -5,20 +5,16 @@ import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.application.port.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.config.ConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.config.ConfigService
+import io.github.jpicklyk.mcptask.current.config.ConfigTools
 import io.github.jpicklyk.mcptask.current.config.EffectiveConfigResolver
 import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
-import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
-import io.github.jpicklyk.mcptask.current.config.internal.wire.GlobalConfigFile
-import io.github.jpicklyk.mcptask.current.config.internal.wire.checkRemovedServerConfig
-import io.github.jpicklyk.mcptask.current.config.internal.wire.productionConfigValidator
-import io.github.jpicklyk.mcptask.current.event.internal.wire.ApiEventBus
+import io.github.jpicklyk.mcptask.current.event.EventStream
+import io.github.jpicklyk.mcptask.current.event.EventTools
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
+import io.github.jpicklyk.mcptask.current.identity.IdentityTools
 import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
-import io.github.jpicklyk.mcptask.current.identity.internal.wire.ApiAuthConfigLoader
-import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.DefaultJwksKeySetProvider
-import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.toKeySource
 import io.github.jpicklyk.mcptask.current.infrastructure.sqlite.repository.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceServiceFactory
 import io.github.jpicklyk.mcptask.current.lifecycle.NextItemRecommender
@@ -66,7 +62,7 @@ import java.nio.file.Paths
  */
 data class ApiWiring(
     val apiConfig: ApiAuthConfig,
-    val eventBus: ApiEventBus?,
+    val eventBus: EventStream?,
     val effectiveProvider: RepositoryProvider,
     val tokenEntries: Map<HashBytes, BearerTokenStore.TokenEntry>,
     val allowQueryToken: Boolean,
@@ -143,15 +139,13 @@ class ServerComposition(
         // typed AppConfig. FileBodySource reads no environment.
         val bodySource = FileBodySource(Paths.get(AppConfig.resolveConfigBaseDir(appConfig.agentConfigDir)))
 
-        // ONE GlobalConfigFile instance reads and parses the file once. It feeds the `server-config-import` boot step
+        // ONE global config file instance reads and parses the file once. It feeds the `server-config-import` boot step
         // (the file's text), the removed-key startup guard and the type-backfill
         // step. The runtime never reads the file for schemas, traits or labels: it reads the stored server head.
-        val globalConfigFile = GlobalConfigFile(globalConfigPath)
-        // Force the lazy load NOW, before anything else is wired, so a broken global config file
+        // The factory loads and checks it NOW, before anything else is wired, so a broken global config file
         // fails startup here (surfaced to CurrentMcpServer.run() -> CurrentMain, before the
         // readiness marker is ever written) rather than on first incidental use deep in a request.
-        globalConfigFile.layer()
-        checkRemovedServerConfig(globalConfigFile, appConfig.envResolver)
+        val globalConfigFile = ConfigTools.globalConfigFile(globalConfigPath, appConfig.envResolver)
 
         // Resolve the REST/SSE API wiring ONCE, EARLY, before the tool context is built, so the
         // SAME recorder (and, with the API on, the SAME event bus) feeds BOTH the MCP tool context
@@ -164,11 +158,11 @@ class ServerComposition(
         // Per-root schema layer (T3.2): resolveSchema() consults this root's pushed config before
         // falling back to the global config layer. Shares effectiveProvider so MCP tools
         // and REST routes see the same versioned config store.
-        val perRootConfigService = PerRootConfigService(effectiveProvider.configStore())
+        val perRootConfigService = ConfigTools.storedConfig(effectiveProvider.configStore())
         // Both MCP and REST resolve config through this ONE resolver — see O1 (task-scope f2c50e6d):
-        // REST previously built its own PerRootConfigService (a separate last-known-good cache);
+        // REST previously built its own per-root config reader (a separate last-known-good cache);
         // sharing this instance is the only intended observable behavior change in this item.
-        // The server layer is the DB head too (`PerRootConfigService` is both sources): the boot import landed the file
+        // The server layer is the DB head too (the stored-config reader is both sources): the boot import landed the file
         // there, and a version another process appends is served on the next read, with no restart.
         val configResolver = EffectiveConfigResolver(perRootConfigService, perRootConfigService)
         // The unit of work hands scopes the SAME provider the tools use.
@@ -179,7 +173,7 @@ class ServerComposition(
         // The ONE config service: the `config` tool (MCP and REST ops) and the boot import all drive it.
         // Admission check for pushed config: the JSON Schema pass, the strict parser's findings, and the semantic rules
         // against the server layer, which ConfigService reads from the DB head on every push / validate.
-        val configValidator = productionConfigValidator()
+        val configValidator = ConfigTools.validator()
         val configService =
             ConfigService(effectiveProvider, ConfigDocumentParser.DEFAULT, unitOfWork, configValidator, serverConfig = perRootConfigService)
         val toolContext =
@@ -224,9 +218,9 @@ class ServerComposition(
      * Resolve the REST/SSE API wiring exactly once at startup.
      *
      * Loads the API auth config (fail-fast on misconfiguration) and builds the one [EventRecorder] over
-     * [rawProvider]'s event store. When the API is enabled, also builds a single [ApiEventBus] projecting the
+     * [rawProvider]'s event store. When the API is enabled, also builds a single [EventStream] projecting the
      * events table (replay window from [AppConfig.apiSseBufferSize]), makes it the recorder's commit listener
-     * (its [ApiEventBus.committed] never throws, so a fan-out failure cannot reach a committed write) and starts
+     * (its [EventStream.committed] never throws, so a fan-out failure cannot reach a committed write) and starts
      * its cross-process poll (stopped at shutdown); when disabled, the bus is null and the recorder has no
      * listener.
      */
@@ -236,7 +230,7 @@ class ServerComposition(
     ): ApiWiring {
         val apiConfig =
             try {
-                ApiAuthConfigLoader(envResolver = appConfig.envResolver).load()
+                IdentityTools.loadApiAuthConfig(appConfig.envResolver)
             } catch (e: IllegalArgumentException) {
                 logger.error("REST API configuration error: {}", e.message)
                 throw e
@@ -269,14 +263,14 @@ class ServerComposition(
             )
         }
 
-        val bus = ApiEventBus(bufferSize = appConfig.apiSseBufferSize, source = rawProvider.eventStore())
+        val bus = EventTools.stream(appConfig.apiSseBufferSize, rawProvider.eventStore())
         val recorder = EventRecorder(rawProvider.eventStore(), clock, bus)
         val tailerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         bus.startTailer(tailerScope)
         shutdownCoordinator.addCleanupAction("Stop SSE event tail") {
             tailerScope.cancel()
         }
-        // Loaded once, by ApiAuthConfigLoader: the CredentialResolver resolves against this one map.
+        // Loaded once, by IdentityTools.loadApiAuthConfig: the CredentialResolver resolves against this one map.
         val tokenEntries: Map<HashBytes, BearerTokenStore.TokenEntry> =
             if (apiConfig is ApiAuthConfig.Bearer) apiConfig.tokens else emptyMap()
 
@@ -285,15 +279,12 @@ class ServerComposition(
         // request.
         val jwksVerifier: JwksApiVerifier? =
             if (apiConfig is ApiAuthConfig.Jwks) {
-                val keyProvider =
-                    DefaultJwksKeySetProvider(
-                        apiConfig.toKeySource(),
-                        Paths.get(AppConfig.resolveConfigBaseDir(appConfig.agentConfigDir)),
-                    )
+                val verifier =
+                    IdentityTools.jwksVerifier(apiConfig, Paths.get(AppConfig.resolveConfigBaseDir(appConfig.agentConfigDir)))
                 shutdownCoordinator.addCleanupAction("Close REST JWKS key provider") {
-                    keyProvider.close()
+                    verifier.close()
                 }
-                JwksApiVerifier(apiConfig, keyProvider)
+                verifier
             } else {
                 null
             }

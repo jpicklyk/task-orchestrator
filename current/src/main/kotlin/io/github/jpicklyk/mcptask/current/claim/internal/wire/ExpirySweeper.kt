@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.claim.internal.wire
 import io.github.jpicklyk.mcptask.current.claim.ClaimService
 import io.github.jpicklyk.mcptask.current.claim.ExpirySweep
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
+import io.github.jpicklyk.mcptask.current.platform.shutdown.BackgroundJob
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ import java.time.Duration
 class ExpirySweeper(
     private val claimService: ClaimService,
     private val interval: Duration = Duration.ofHours(1)
-) {
+) : BackgroundJob {
     private val logger = LoggerFactory.getLogger(ExpirySweeper::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -40,7 +41,7 @@ class ExpirySweeper(
         }
 
     /** Sweeps once now (a failure only warns), then hourly in the background. */
-    suspend fun start() {
+    override suspend fun start() {
         check(job == null) { "ExpirySweeper is already started" }
         sweep()
         job =
@@ -53,7 +54,7 @@ class ExpirySweeper(
     }
 
     /** Cancels the background loop and waits up to five seconds for it to finish. */
-    suspend fun stop() {
+    override suspend fun stop() {
         val running = job ?: return
         running.cancel()
         withTimeoutOrNull(STOP_TIMEOUT_MS) { running.join() }

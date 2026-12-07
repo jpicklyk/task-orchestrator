@@ -2,7 +2,6 @@ package io.github.jpicklyk.mcptask.current.interfaces.shared.tools
 
 import io.github.jpicklyk.mcptask.current.application.api.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.config.ConfigToolServices
-import io.github.jpicklyk.mcptask.current.config.StatusGraphSource
 import io.github.jpicklyk.mcptask.current.dependency.DependencyToolServices
 import io.github.jpicklyk.mcptask.current.event.EventToolServices
 import io.github.jpicklyk.mcptask.current.item.ItemToolServices
@@ -10,7 +9,7 @@ import io.github.jpicklyk.mcptask.current.item.OverviewQueries
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemWriteToolServices
 import io.github.jpicklyk.mcptask.current.knowledge.KnowledgeToolServices
 import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleToolServices
-import io.github.jpicklyk.mcptask.current.lifecycle.internal.wire.StatusGraphBuilder
+import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleTools
 import io.github.jpicklyk.mcptask.current.note.NoteToolServices
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolServiceLookup
 import io.github.jpicklyk.mcptask.current.report.ReportToolServices
@@ -111,7 +110,7 @@ class ToolServiceRegistry(
             unitOfWork = tec.unitOfWork,
             configResolver = tec.configResolver,
             configService = tec.configService,
-            statusGraphs = StatusGraphSource(StatusGraphBuilder()::buildStatusGraph)
+            statusGraphs = LifecycleTools.statusGraphs()
         )
 
     private fun run() =

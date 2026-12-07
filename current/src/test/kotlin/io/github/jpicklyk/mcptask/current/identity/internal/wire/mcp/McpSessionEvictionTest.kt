@@ -1,5 +1,7 @@
 package io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp
 
+import io.github.jpicklyk.mcptask.current.identity.BindOutcome
+import io.github.jpicklyk.mcptask.current.identity.McpSessionPrincipals
 import io.github.jpicklyk.mcptask.current.identity.SdkSessions
 import io.github.jpicklyk.mcptask.current.interfaces.api.v1.events.EventLogRig
 import io.github.jpicklyk.mcptask.current.interfaces.mcp.ServerSdkSessions

@@ -1,10 +1,17 @@
 package io.github.jpicklyk.mcptask.current.event.internal.wire
 
+import io.github.jpicklyk.mcptask.current.event.EventStream
+import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
+import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
+import io.github.jpicklyk.mcptask.current.identity.HashBytes
+import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
+import io.github.jpicklyk.mcptask.current.item.WorkItemRepository
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
 import io.github.jpicklyk.mcptask.current.platform.port.EventCommitListener
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.platform.port.EventStore
+import io.github.jpicklyk.mcptask.current.platform.rest.RouteContribution
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.ActorClaimDto
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +36,6 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The SSE stream at `GET /api/v1/events`, as a projection of the `events` table (plan section 3.7).
@@ -63,7 +69,7 @@ class ApiEventBus(
     private val bufferSize: Int = 1000,
     private val connectionQueueSize: Int = 256,
     source: EventStore? = null,
-) : EventCommitListener {
+) : EventStream {
     private val logger = LoggerFactory.getLogger(ApiEventBus::class.java)
 
     /** The event log this bus projects; settable once for wiring that builds the bus before the store. */
@@ -275,9 +281,9 @@ class ApiEventBus(
      * connected, rows committed by other processes are read and fanned out. Cancel the returned job (or the
      * scope) to stop it.
      */
-    fun startTailer(
+    override fun startTailer(
         scope: CoroutineScope,
-        pollInterval: Duration = 1.seconds,
+        pollInterval: Duration,
     ): Job =
         scope
             .launch {
@@ -294,6 +300,30 @@ class ApiEventBus(
                     }
                 }
             }.also { job -> job.invokeOnCompletion { tailerRunning = false } }
+
+    override fun routes(
+        tokenEntries: Map<HashBytes, BearerTokenStore.TokenEntry>,
+        allowQueryToken: Boolean,
+        jwksVerifier: JwksApiVerifier?,
+        nonRootAnchors: suspend (Set<UUID>) -> Set<UUID>,
+        authCheckIntervalSeconds: Int,
+        authConfig: ApiAuthConfig,
+        workItemRepository: WorkItemRepository?,
+        redactAttribution: Boolean,
+    ): RouteContribution =
+        RouteContribution {
+            it.eventRoutes(
+                eventBus = this,
+                tokenEntries = tokenEntries,
+                allowQueryToken = allowQueryToken,
+                jwksVerifier = jwksVerifier,
+                nonRootAnchors = nonRootAnchors,
+                authCheckIntervalSeconds = authCheckIntervalSeconds,
+                authConfig = authConfig,
+                workItemRepository = workItemRepository,
+                redactAttribution = redactAttribution,
+            )
+        }
 
     // -------------------------------------------------------------------------
     // Subscribe
