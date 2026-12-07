@@ -176,6 +176,24 @@ class ToolServiceRegistryTest {
     }
 
     @Test
+    fun `a dispatcher refuses stores only its provider instance implements, not RepositoryProvider`() {
+        // The write scope an op receives comes from a UnitOfWork<RepositoryProvider>, so what one provider instance
+        // additionally implements says nothing about the unit's provider.
+        class WiderProvider(
+            delegate: RepositoryProvider
+        ) : RepositoryProvider by delegate,
+            UnimplementedStoreProvider
+        val env = ToolExecutionContext(WiderProvider(sqlite.repositoryProvider()), unitOfWork = sqlite.unitOfWork())
+        val specs = buildToolSpecs() + specNamingUnimplementedStores()
+        val failure =
+            assertFailsWith<IllegalArgumentException> {
+                ToolDispatcher(RequestDecoder(), BatchRunner(env.unitOfWork, env.idempotency), env, specs)
+            }
+        assertContains(failure.message.orEmpty(), "fx_unprovided.unprovided")
+        assertContains(failure.message.orEmpty(), UnimplementedStoreProvider::class.qualifiedName.orEmpty())
+    }
+
+    @Test
     fun `the production registry never serves the whole context`() {
         val registry = ToolServiceRegistry(sqliteContext())
         assertFalse(registry.isRegistered(ToolExecutionContext::class), "the registry must not hand out the whole ToolExecutionContext")
