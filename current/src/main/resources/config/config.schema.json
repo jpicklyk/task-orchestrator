@@ -162,10 +162,31 @@
             "test-plan",
             "carry-in-dispositions",
             "run-pointer",
+            "ship-record",
             "goal",
             "finding",
             "ruling"
           ]
+        },
+        "satisfied_by": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["decision_class", "options"],
+          "properties": {
+            "decision_class": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+            "options": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "conditional_options": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          }
         },
         "lane": {
           "type": "object",

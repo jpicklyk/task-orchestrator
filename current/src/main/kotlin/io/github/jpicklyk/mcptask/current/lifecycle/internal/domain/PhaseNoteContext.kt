@@ -23,9 +23,9 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * @property skillPointer Skill name for the first unfilled required note, or null if none specified (its first skill)
  * @property skillPointers Every skill of that note in invocation order; empty when it names none
  * @property skillMode That note's skill mode when it names a skill, else null
- * @property missingKeys Keys of required notes that are missing or have blank bodies
- * @property filled Count of required notes in this phase that have non-blank bodies
- * @property remaining Count of required notes in this phase that are missing or blank
+ * @property missingKeys Keys of required notes that are not filled ([GatePredicate.filledNoteKeys])
+ * @property filled Count of required notes in this phase that are filled
+ * @property remaining Count of required notes in this phase that are not filled
  * @property total Total count of required notes in this phase
  */
 data class PhaseNoteContext(
@@ -51,17 +51,23 @@ data class PhaseNoteContext(
  * @param role The item's current role
  * @param schema The note schema entries for the item's tags, or null if no schema matches
  * @param notesByKey Map of existing notes keyed by their note key
+ * @param target The role a `start` from [role] reaches; a `satisfied_by` entry is part of the phase only when it is
+ *   terminal
+ * @param acceptance The facts that decide a `satisfied_by` entry, read when [target] is terminal
  */
 fun computePhaseNoteContext(
     role: Role?,
     schema: List<NoteSchemaEntry>?,
-    notesByKey: Map<String, Note>
+    notesByKey: Map<String, Note>,
+    target: Role? = null,
+    acceptance: AcceptanceFacts? = null
 ): PhaseNoteContext? {
     if (role == null || role == Role.TERMINAL || schema == null) return null
 
-    val required = schema.requiredEntries().inScope(NoteScope.CURRENT_PHASE, role) { it.role }
+    val required =
+        schema.requiredEntries().inScope(NoteScope.CURRENT_PHASE, role, target, { it.satisfiedBy != null }) { it.role }
     // "Filled" is the gate's own definition (GatePredicate.filledNoteKeys), never a second blank-body test.
-    val filledKeys = GatePredicate.filledNoteKeys(notesByKey.values.toList())
+    val filledKeys = GatePredicate.filledNoteKeys(schema, notesByKey.values.toList(), acceptance)
     val missing = required.filter { entry -> entry.key !in filledKeys }
 
     val firstMissing = missing.firstOrNull()
@@ -85,9 +91,13 @@ fun computePhaseNoteContext(
  * @param role The item's current role
  * @param schema The [WorkItemSchema] for the item's type
  * @param notesByKey Map of existing notes keyed by their note key
+ * @param target As on the primary overload
+ * @param acceptance As on the primary overload
  */
 fun computePhaseNoteContext(
     role: Role?,
     schema: WorkItemSchema,
-    notesByKey: Map<String, Note>
-): PhaseNoteContext? = computePhaseNoteContext(role, schema.notes, notesByKey)
+    notesByKey: Map<String, Note>,
+    target: Role? = null,
+    acceptance: AcceptanceFacts? = null
+): PhaseNoteContext? = computePhaseNoteContext(role, schema.notes, notesByKey, target, acceptance)

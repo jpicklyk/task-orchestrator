@@ -7,11 +7,12 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestStatus
 import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.note.NoteStoreProvider
+import io.github.jpicklyk.mcptask.current.platform.port.EventStore
 import java.util.UUID
 
 /**
- * The stores the lifecycle slice reads: work items, dependencies, notes, claims and resource leases, plus the read-only
- * views of decisions and runs a transition and the item context check. [RepositoryProvider] implements it.
+ * The stores the lifecycle slice reads: work items, dependencies, notes, claims, resource leases and the event log, plus
+ * the read-only views of decisions and runs a transition and the item context check. [RepositoryProvider] implements it.
  */
 interface LifecycleStoreProvider :
     DependencyStoreProvider,
@@ -23,6 +24,9 @@ interface LifecycleStoreProvider :
     fun decisionReads(): DecisionReads
 
     fun runReads(): RunReads
+
+    /** The domain-event log, read for when an item last left terminal. */
+    fun eventStore(): EventStore
 }
 
 /** The reads of decision requests the lifecycle slice makes; the run slice's [DecisionRequestStore] implements them. */

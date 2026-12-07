@@ -14,10 +14,12 @@ import io.github.jpicklyk.mcptask.current.lifecycle.OwnershipFacts
 import io.github.jpicklyk.mcptask.current.lifecycle.PendingDecision
 import io.github.jpicklyk.mcptask.current.lifecycle.RequiredNote
 import io.github.jpicklyk.mcptask.current.lifecycle.TransitionSnapshot
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.AcceptanceFacts
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.GatePredicate
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.NoteScope
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.SeatFacts
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.acceptanceClasses
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.noteScopeOf
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimState
 import io.github.jpicklyk.mcptask.current.model.dependency.BlockingEdge
@@ -86,13 +88,16 @@ data class LeaseInput(
 /**
  * A loaded snapshot plus the inputs the apply step reuses: the resolved [schema] and, when the lease
  * facts were loaded, the item's declared resource [requirements] (empty otherwise). [notes] are the
- * item's notes when the note gate's facts were loaded (null when they were not read).
+ * item's notes when the note gate's facts were loaded (null when they were not read). [target] is the role the table
+ * resolves for the trigger, and [acceptance] the facts of a `satisfied_by` entry, read only when it is terminal.
  */
 internal data class LoadedSnapshot(
     val snapshot: TransitionSnapshot,
     val schema: WorkItemSchema?,
     val requirements: List<ResourceRequirement>,
-    val notes: List<Note>? = null
+    val notes: List<Note>? = null,
+    val target: Role? = null,
+    val acceptance: AcceptanceFacts? = null
 )
 
 /**
@@ -106,7 +111,9 @@ internal data class LoadedSnapshot(
  * a per-root read fault propagates as a `PerRootConfigUnavailableException`.
  *
  * Reads only what the trigger can need: notes and independence only when the trigger's note gate applies,
- * a schema matched and the table resolves a target; child counts only for a complete cascade; blockers only when the table target is
+ * a schema matched and the table resolves a target; the [AcceptanceFacts] only when that target is terminal and a required
+ * entry is satisfied by a decision (a cancel-origin cascade reads the notes only for such a type, and no independence
+ * facts); child counts only for a complete cascade and a `complete` of such a type; blockers only when the table target is
  * WORK, REVIEW or TERMINAL (and the trigger is not `cancel`); requirements and leases only when the lease
  * input is enforced and the target is WORK (zero lease-store reads when no exclusive key is declared); the item's open
  * run ([openRunResolver]) only when the seat input is enforced for a non-human caller, the trigger is a user trigger and
@@ -149,18 +156,28 @@ class TransitionSnapshotLoader(
         var filledKeys: Set<String> = emptySet()
         var independence: IndependenceFacts? = null
         var notes: List<Note>? = null
+        var acceptance: AcceptanceFacts? = null
+        val gated = schema != null && acceptanceClasses(schema.notes).isNotEmpty()
+        val noteScope = noteScopeOf(trigger, target)
+        val acceptanceOnly = noteScope == NoteScope.ACCEPTANCE_ONLY
         // No table target means the policy stops at TABLE: the note facts are never read, so skip them.
-        if (schema != null && target != null && noteScopeOf(trigger, target) != null) {
+        if (schema != null && target != null && noteScope != null && (!acceptanceOnly || gated)) {
             val itemNotes: List<Note> = noteRepository.findByItemId(item.id)
             notes = itemNotes
-            filledKeys = GatePredicate.filledNoteKeys(itemNotes)
+            if (AcceptanceFactsReader.needs(schema.notes, target)) {
+                acceptance = AcceptanceFactsReader.read(scope.stores, item, schema.notes)
+            }
+            filledKeys = GatePredicate.filledNoteKeys(schema.notes, itemNotes, acceptance)
+        }
+        val gateNotes = notes
+        if (schema != null && gateNotes != null && !acceptanceOnly) {
             val policy = independencePolicyResolver(item)
             // A table target implies a lifecycle role: a lifecycle-free item never reaches here.
-            val current = item.role?.let { GatePredicate.violationsForStart(schema, it, itemNotes, policy) }
-            val all = GatePredicate.violationsForComplete(schema, itemNotes, policy)
+            val current = item.role?.let { GatePredicate.violationsForStart(schema, it, gateNotes, policy) }
+            val all = GatePredicate.violationsForComplete(schema, gateNotes, policy)
             val throughWork =
-                if (noteScopeOf(trigger, target) == NoteScope.THROUGH_WORK) {
-                    item.role?.let { GatePredicate.violationsThroughWork(schema, it, itemNotes, policy) }
+                if (noteScope == NoteScope.THROUGH_WORK) {
+                    item.role?.let { GatePredicate.violationsThroughWork(schema, it, gateNotes, policy) }
                 } else {
                     null
                 }
@@ -168,7 +185,7 @@ class TransitionSnapshotLoader(
         }
 
         val children =
-            if (trigger is Trigger.Cascade.Complete) {
+            if (trigger is Trigger.Cascade.Complete || (trigger == Trigger.User.COMPLETE && gated)) {
                 val counts = workItemRepository.countChildrenByRole(item.id)
                 ChildFacts(total = counts.values.sum(), terminal = counts[Role.TERMINAL] ?: 0)
             } else {
@@ -259,7 +276,10 @@ class TransitionSnapshotLoader(
             TransitionSnapshot(
                 item = ItemFacts(item.id, item.role, item.previousRole, item.parentId),
                 schema = schemaFacts,
-                requiredNotes = schema?.notes?.requiredEntries()?.map { RequiredNote(it.key, it.role, it.seat) },
+                requiredNotes =
+                    schema?.notes?.requiredEntries()?.map {
+                        RequiredNote(it.key, it.role, it.seat, satisfiedByDecision = it.satisfiedBy != null)
+                    },
                 filledKeys = filledKeys,
                 independence = independence,
                 children = children,
@@ -269,7 +289,7 @@ class TransitionSnapshotLoader(
                 seat = seatFacts,
                 pendingDecision = pendingDecision
             )
-        return LoadedSnapshot(snapshot, schema, requirements, notes)
+        return LoadedSnapshot(snapshot, schema, requirements, notes, target, acceptance)
     }
 
     /** All notes of [itemId] (read in the caller's unit). */

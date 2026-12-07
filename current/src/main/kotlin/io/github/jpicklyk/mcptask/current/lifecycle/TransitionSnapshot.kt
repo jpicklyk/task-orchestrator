@@ -26,7 +26,9 @@ data class ItemFacts(
 data class RequiredNote(
     val key: String,
     val role: Role,
-    val seat: String? = null
+    val seat: String? = null,
+    /** True for a `satisfied_by` entry: checked only by a gate into terminal, whatever its role. */
+    val satisfiedByDecision: Boolean = false
 )
 
 /**
@@ -41,7 +43,7 @@ data class IndependenceFacts(
     val throughWork: List<IndependenceViolation>? = null
 )
 
-/** Child counts, for the complete-cascade warrant. */
+/** Child counts, for the complete-cascade warrant and the open-children gate of a gated `complete`. */
 data class ChildFacts(
     val total: Int,
     val terminal: Int
@@ -101,7 +103,7 @@ data class PendingDecision(
  * Everything [TransitionPolicy] reads, loaded by the service inside its unit of work.
  *
  * @property requiredNotes required notes of the resolved schema; null = schema-free (no note gate).
- * @property filledKeys keys of notes with a non-blank body.
+ * @property filledKeys keys that count as filled (`GatePredicate.filledNoteKeys`).
  * @property independence null when independence is OFF or no note declares it.
  * @property blockers edges whose blocked side is this item.
  * @property seat seat-enforcement facts ([SeatFacts.NONE] outside an open run or without a caller).

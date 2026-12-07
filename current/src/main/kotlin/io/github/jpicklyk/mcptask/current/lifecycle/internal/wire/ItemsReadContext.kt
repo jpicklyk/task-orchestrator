@@ -15,6 +15,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleToolServices
 import io.github.jpicklyk.mcptask.current.lifecycle.NoteSchemaJson
 import io.github.jpicklyk.mcptask.current.lifecycle.RejectContext
 import io.github.jpicklyk.mcptask.current.lifecycle.blockedByWire
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.AcceptanceFactsReader
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildDispatchBySeatFlatJson
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildDispatchProfileJson
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildExpectedNotesJson
@@ -22,6 +23,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildMissingByS
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildSeatsJson
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.putSkillExtras
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.computePhaseNoteContext
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.startTargetOf
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimState
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -68,7 +70,7 @@ import kotlinx.serialization.serializer
  *   (decision D-f), never a fallback.
  * - **health mode** (no `itemId`): `{active, blocked, stalled, claimSummary}` for the scope or the `ancestorId`
  *   subtree. One `limit`/`cursor` pages `active` and `blocked` together; `blocked` is the same set as select
- *   `blocked` (decision D-b); `stalled` are the active items on the page missing required notes of their phase.
+ *   `blocked` (decision D-b); `stalled` are the active items on the page missing a required note their gate checks.
  *   The 3.x session-resume mode (`since`, `recentTransitions`) is not carried (decision D-a).
  */
 object ItemsReadContext {
@@ -397,7 +399,8 @@ object ItemsReadContext {
     }
 
     /**
-     * The active items on the page whose resolved schema has unfilled required notes for their current role:
+     * The active items on the page with an unfilled required note the gate of their next `start` checks (those of the
+     * current role and, into terminal, every `satisfied_by` entry):
      * `{id, title, role, missing[], guidanceKey?, skillPointer?}`. Notes come from the view batched read; the schema of
      * each item from the config resolver.
      */
@@ -410,7 +413,14 @@ object ItemsReadContext {
             val schema = env.configResolver.resolveSchema(item) ?: continue
             val notes = view.notes[item.id].orEmpty().associateBy { it.key }
             val role = item.role ?: continue
-            val phase = computePhaseNoteContext(role, schema, notes) ?: continue
+            val next = startTargetOf(role, schema)
+            val acceptance =
+                if (AcceptanceFactsReader.needs(schema.notes, next)) {
+                    env.unitOfWork.read { AcceptanceFactsReader.read(stores, item, schema.notes) }
+                } else {
+                    null
+                }
+            val phase = computePhaseNoteContext(role, schema, notes, next, acceptance) ?: continue
             if (phase.missingKeys.isEmpty()) continue
             out.add(
                 buildJsonObject {

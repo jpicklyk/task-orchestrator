@@ -9,12 +9,14 @@ import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleStoreProvider
 import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleToolServices
 import io.github.jpicklyk.mcptask.current.lifecycle.NoteSchemaJson
 import io.github.jpicklyk.mcptask.current.lifecycle.TransitionJson
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.AcceptanceFactsReader
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.TransitionRequest
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.TransitionTrigger
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildDispatchProfileJson
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.putSkillExtras
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.CredentialRefValidation
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.computePhaseNoteContext
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.startTargetOf
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigInvalidException
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -170,7 +172,18 @@ private suspend fun WriteScope<LifecycleStoreProvider>.element(
     val admitted = TransitionJson.admitted(ctx.scope, result.cascadeEvents, result.unblockedItems, stores.workItemRepository())
     val schema = result.resolvedSchema
     val notesByKey = if (schema == null) emptyMap() else stores.noteRepository().findByItemId(item.id).associateBy { it.key }
-    val phase = schema?.let { computePhaseNoteContext(result.newRole, it, notesByKey) }
+    val phase =
+        schema?.let {
+            // The next phase's view: a `satisfied_by` entry is part of it only when a `start` from there reaches terminal.
+            val next = startTargetOf(result.newRole, it)
+            val acceptance =
+                if (AcceptanceFactsReader.needs(it.notes, next)) {
+                    AcceptanceFactsReader.read(stores, result.appliedItem, it.notes)
+                } else {
+                    null
+                }
+            computePhaseNoteContext(result.newRole, it, notesByKey, next, acceptance)
+        }
     val expectedKeys =
         schema
             ?.notes

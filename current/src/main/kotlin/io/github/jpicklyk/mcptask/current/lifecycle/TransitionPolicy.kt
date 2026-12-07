@@ -71,7 +71,10 @@ internal fun evaluateNotes(
     val target = (TransitionTable.resolve(item.role, trigger, snapshot.schema, item.previousRole) as? TransitionTable.Resolution.To)?.role
     val scope = noteScopeOf(trigger, target) ?: return null
     val required = snapshot.requiredNotes ?: return null
-    val missing = required.inScope(scope, item.role) { it.role }.filter { it.key !in snapshot.filledKeys }
+    val covered = required.inScope(scope, item.role, target, { it.satisfiedByDecision }) { it.role }
+    // A cancel-origin cascade with no decided entry to check has no note gate at all, as for an ungated type.
+    if (scope == NoteScope.ACCEPTANCE_ONLY && covered.isEmpty()) return null
+    val missing = covered.filter { it.key !in snapshot.filledKeys }
     val independence = snapshot.independence
     val violations =
         when (scope) {
@@ -79,6 +82,7 @@ internal fun evaluateNotes(
             NoteScope.ALL_PHASES -> independence?.allPhases
             // The current phase and work, never a review-phase finding.
             NoteScope.THROUGH_WORK -> independence?.throughWork
+            NoteScope.ACCEPTANCE_ONLY -> null
         }
     val independenceBlocks =
         independence?.mode == IndependenceMode.REJECT && violations.orEmpty().any { !it.waived }
@@ -242,6 +246,36 @@ object StandardGates {
                                 listOf(GateViolation("decision-pending", "decision ${pending.id} is $status"))
                             ),
                         fixArgs = mapOf("itemId" to id.toString())
+                    )
+                )
+            } else {
+                null
+            }
+        }
+
+    /**
+     * An explicit `complete` of a gated item is refused while a child is not terminal (decision 0012). The snapshot
+     * carries child counts for a `complete` only when the type is gated, so an ungated parent passes.
+     */
+    val OPEN_CHILDREN: TransitionGate =
+        TransitionGate { input ->
+            val children = input.snapshot.children
+            if (input.trigger == User.COMPLETE && children.terminal < children.total) {
+                val item = input.snapshot.item
+                val open = children.total - children.terminal
+                Decision.Reject(
+                    GateId.OPEN_CHILDREN,
+                    DomainError(
+                        code = ErrorCode.GATE_BLOCKED,
+                        message = "Item ${item.id} has $open children that are not terminal; finish or cancel them first.",
+                        detail =
+                            ErrorDetail.GateBlocked(
+                                item.id,
+                                item.role.wireOrNone(),
+                                emptyList(),
+                                listOf(GateViolation("open-children", "$open children are not terminal"))
+                            ),
+                        fixArgs = mapOf("itemId" to item.id.toString())
                     )
                 )
             } else {
@@ -556,7 +590,10 @@ class TransitionPolicy(
         }
 
     companion object {
-        /** OWNERSHIP -> SEAT -> TABLE -> WARRANT -> HOLD -> REVIEW_PENDING -> DECISION_PENDING -> DEPENDENCY -> NOTE -> LEASE. */
+        /**
+         * OWNERSHIP -> SEAT -> TABLE -> WARRANT -> HOLD -> REVIEW_PENDING -> DECISION_PENDING -> OPEN_CHILDREN ->
+         * DEPENDENCY -> NOTE -> LEASE.
+         */
         val DEFAULT_GATES: List<TransitionGate> =
             listOf(
                 StandardGates.OWNERSHIP,
@@ -566,6 +603,7 @@ class TransitionPolicy(
                 StandardGates.HOLD,
                 StandardGates.REVIEW_PENDING,
                 StandardGates.DECISION_PENDING,
+                StandardGates.OPEN_CHILDREN,
                 StandardGates.DEPENDENCY,
                 StandardGates.NOTE,
                 StandardGates.LEASE

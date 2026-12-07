@@ -121,9 +121,10 @@ update or a move within the same root leaves the pin alone. See `config-referenc
 **Lifecycle flips.** Only a `type` change and `repin` may move an item between role-bearing and lifecycle-free.
 Into lifecycle-free: from `queue` or `terminal` only, and only with no `blocks` edge in either direction; the role,
 previous role, status label and claim are cleared. Out of lifecycle-free: the item enters `queue`, under the same
-closed-parent rule as `create`. A flip records `item.updated` (fields include `role`) and `item.pinned`, and writes
-no transition and runs no cascade. Any other crossing fails `invalid_transition` (`detail: {itemId, fromRole, trigger,
-allowed: []}`, `fromRole` the role or `none`, `trigger` `type_change` or `repin`) and writes nothing. A `reparent`
+closed-parent rule as `create`. A flip records `item.updated` (fields include `role`) and `item.pinned` (with
+`fromRole` and `toRole`), and writes no transition and runs no cascade. Any other crossing fails `invalid_transition`
+(`detail: {itemId, fromRole, trigger, allowed: []}`, `fromRole` the role or `none`, `trigger` `type_change` or `repin`)
+and writes nothing. A `reparent`
 (the item or any descendant moving with it), `trait_change` or `reopen` whose new pin would change an item's lifecycle
 class fails the same way with that `trigger`.
 
@@ -172,6 +173,7 @@ principal of the `item.created`, `item.updated`, `item.reparented`, `item.delete
 writes. `item.pinned` (`{from, to, reason}`, where `from` / `to` are `{server, root, key, layer, builds}` with the two config
 version ids; `builds` is whether the pinned schema builds, null for a schema-free pin, and a row without it predates the
 field and does not say whether that pin built) is recorded in the events table only; it is not projected onto the SSE stream.
+The row of a lifecycle flip also carries `fromRole` and `toRole` (the role, or `none`); no other `item.pinned` row has them.
 
 ```json
 {
@@ -503,7 +505,7 @@ when given (one fixed order: per-root type, global type, per-root `default`, glo
 config). The `itemId` path resolves the item's fully trait-merged schema over its own `rootId` (a pinned item over
 its pinned config versions and base schema, so `configFingerprint` is the pinned layer's). The view is
 `{type, configFingerprint, configSource, schemaVersion?, stale?, notes: [{key, role, required, description,
-purpose?, guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
+purpose?, satisfiedBy?, guidance?, skill?, skills?, skillMode?, maxLength?, seat?, owningSeat, independentOf?, shared?, lane?}], dispatch?, resources?, seats?, defaultSeats?, dispatchBySeat?, orchestrator?, features}`;
 `schemaVersion` and `stale` are the item's pin view as in the full item view (item path only). `owningSeat` is the
 entry's [owning seat](https://github.com/jpicklyk/task-orchestrator/blob/main/GLOSSARY.md#owning-seat), a string or JSON `null` (unowned), on every entry. Seats,
 dispatch and the type-path vs item-path difference are described in
@@ -527,7 +529,7 @@ per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSki
 the served `seats` and the `callerSeat` member of `context` and `transition`. `seatWrites` advertises the `writes` member
 every served seat carries (always present: the declared value, else true in the work phase; never enforced).
 `orchestratorNotes` advertises that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry
-carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)).
+carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)). `acceptanceGate` advertises how a gated item's decisions and children are held ([config-reference.md](config-reference.md#note-entry-satisfied_by)).
 
 **`search`.** Ranked full-text hits through the shared search service. `kinds` picks the content: `item`
 (title, summary, description), `note` (bodies) and/or `document` (title and body of plan, rule and page
@@ -622,10 +624,13 @@ omitted from `blockers` while its item stays listed.
 - `item` is the compact view; `fields: ["ancestors"]` adds the ancestors the caller may see.
 - `schema` is keys-only (`key`, `role`, `required`, `exists`, `filled`, plus `seat` when the resolved schema is
   seat-aware, and `shared: true` for a shared note). Resolve `description`, `guidance` and `skill` with `items_read(select="schema", itemId=...,
-  fields=["guidance"])`.
+  fields=["guidance"])`. A note with `satisfied_by`
+  ([config reference](config-reference.md#note-entry-satisfied_by)) is `filled` by its answered decision, never by its
+  body, and only while `start` would reach `terminal`; elsewhere it reads `filled: false` and is not in `missing`.
 - `gateStatus.canAdvance` is the policy evaluation `advance(start)` would run right now, claim ownership excluded:
   false when the transition table rejects `start` (a `terminal` or `blocked` item), a blocking dependency is unmet,
-  a required note of the current phase is unfilled (or a `reject`-mode independence violation blocks), or an
+  a required note `start` covers is unfilled: those of the current phase, plus a `satisfied_by` note of any phase when
+  `start` reaches `terminal` (or a `reject`-mode independence violation blocks), or an
   exclusive resource the item declares is held by another item. `blockedBy` (`table`, `dependency`, `note`,
   `lease`) names the first failing gate and is present only when `canAdvance` is false and the item is not
   terminal. `blockers` is the unsatisfied list of a dependency block, `[{id, role?, threshold}]` (`id` a full UUID);
@@ -661,7 +666,7 @@ claimSummary: {active, expired, unclaimed}}` over the whole scope or, with `ance
 (default 50, max 200) and `cursor` page `active` (role `work` and `review`, longest in the role first) and `blocked`
 together. `blocked` is the same set as the `blocked` select (role `blocked`, or open with an unsatisfied
 dependency; each entry has `blockType`, no blocker detail); the 3.x health check counted role `blocked` only. `stalled` holds the active items on the page whose
-resolved schema has unfilled required notes for their role: `{id, title, role, missing[], guidanceKey?,
+resolved schema has unfilled required notes, counted as `missing` is in item mode: `{id, title, role, missing[], guidanceKey?,
 skillPointer?, skillPointers?, skillMode?}`. `fields: ["ancestors"]` adds ancestors to `active` and `blocked` entries. The 3.x session-resume
 mode (`since`, `recentTransitions`) has no form here: `history` serves the transition trail.
 
@@ -1315,7 +1320,7 @@ return are in its generated Errors line). Beyond the code: `invalid_request` poi
 `/ops/1/ttlSeconds`, `/ops/0/credentialRefs/1`); `invalid_transition` also covers claiming a terminal item and any claim
 or trigger on a lifecycle-free item (`fromRole` `none`, nothing allowed, the caller's other claims kept);
 `gate_blocked` carries `detail.missing[]`, and for an independence block `missing` is empty and `detail.violations` is
-`[{gate: "independence", reason}]`; `seat_forbidden` means a run seat token may not send the trigger (see `blocked: seat`
+`[{gate: "independence", reason}]` (a `complete` refused for open children carries `open-children` the same way); `seat_forbidden` means a run seat token may not send the trigger (see `blocked: seat`
 above); `run_paused` is a `start` under a seat token while the run is paused for the attempt limit, or by a `run-budget`
 decision left by 4.0.0; `claim_held` carries `detail.expiresAt` and `detail.retryAfterMs`; `resource_unavailable` carries
 `detail.resources[]` (the contended key and its mode) and `retryAfterMs`, never the holder; `unavailable` is a per-root
@@ -1356,8 +1361,9 @@ caused it (see Suppressed below), and a cascade applies only when the parent's s
   its role and claim and the chain stops there; the wire shows `blocked: seat` and no seat, run or holder, and
   `items_write` reports `reason: seat_forbidden`. To recover, the run token or a human credential advances the
   parent directly), `blocked: gate` (the parent lacks required notes; a terminal cascade checks every phase's notes
-  unless it descends from a `cancel` (one into `review` checks only the parent's current phase and `work`, as a `start`
-  into review would), a start cascade checks the parent's current phase only, a reopen cascade
+  (one into `review` checks only the parent's current phase and `work`, as a `start` into review would), one that
+  descends from a `cancel` checks only the [`satisfied_by`](config-reference.md#note-entry-satisfied_by) notes on the way
+  into `terminal`, a start cascade checks the parent's current phase only, a reopen cascade
   never checks notes; a terminal cascade into a parent in `review` is always suppressed, whatever its origin, with
   `reason: review-pending` and no `missing`, and the chain stops there), `blocked: dependency` (the parent has an unmet blocker; `blockers`), `blocked: resource`
   (a start or reopen cascade into `work` whose exclusive lease is held elsewhere; `contended`), or `blocked: role`
@@ -2296,7 +2302,7 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 
 Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`
 
-**`runs_write` op `raise`** (orchestration profile only; capability `runs`): Deprecated (removed in 5.0): use decisions_write raise. Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ. Payload at most 4096 bytes.
+**`runs_write` op `raise`** (orchestration profile only; capability `runs`): Deprecated (removed in 5.0): use decisions_write raise. Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ or the answer predates the item last leaving terminal. Payload at most 4096 bytes.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2306,7 +2312,7 @@ Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `par
 | `recommended` | string | no | Key of the recommended option. |
 | `links` | array of object | no | Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. |
 | `context` | string | no | Background for the answerer, at most 1000 characters. |
-| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one. |
+| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one; after a reopen use a new key. |
 | `itemId` | string | no | Item id: UUID or 8-32 hex. |
 | `runId` | string | no | Run id: UUID or 8-32 hex. |
 | `rootId` | string | no | The root item the run belongs to. Item id: UUID or 8-32 hex. |
@@ -2401,7 +2407,10 @@ checked after the permission. `withdraw` is allowed for the raiser (the same pri
 the decision's run. The decisions the server raises for a limit (`attempt-cap`, and a `run-budget` left by 4.0.0, which is never raised again) are never withdrawable; they stay
 pending until answered; closing the run is the other way out of the pause (the decision stays pending and is recorded in the close snapshot's `openDecisions`). Expiry (a class's `expires_after`) escalates the severity only: the decision reads
 one step more urgent (`effectiveSeverity`, `overdue: true`) and the server takes no other action. A close withdraws no
-decision and reports the pending ones in `snapshot.openDecisions`. An `answer` never resumes a blocked item; a decision that
+decision and reports the pending ones in `snapshot.openDecisions`. The `cancel` of an item whose type has a
+[`satisfied_by`](config-reference.md#note-entry-satisfied_by) note withdraws its pending decisions of those classes. A
+`raise` whose `dedupeKey` matches a decision answered before its item last left `terminal` is `idempotency_mismatch`,
+for every class; raise it under a new key. An `answer` never resumes a blocked item; a decision that
 was raised with `block: true` leaves its item blocked until someone resumes it.
 
 `decisions_read` `list` lists decisions newest first (`raisedAt` descending, then id), each in full. With no `status` filter it lists every status, withdrawn included; `status` is an array of `open`, `acknowledged`, `answered` and `withdrawn`. `ancestorId` keeps the decisions about that item or one below it, and the item-less decisions of that root; `decisionIds` (full UUIDs, at most 50) reads specific decisions; an unknown id is left out. `waitingOn`, `class`, `severity` (the effective one) and `overdue` (true keeps the pending decisions past their expiry) filter; `includeContext` adds each decision's `context`, which is left out by default. `data.classes` maps each root on the page, and the root a filter names, to its classes (`answerers`, `severity`, `expiresAfterSeconds`, `freeform`, `serverRaised`). The deprecated `runs_read` `decisions` and `decision` keep their summary rows and their one-decision read. The `decisions[]` of `items_read` `context` lists the item's decisions
@@ -2412,7 +2421,7 @@ without the withdrawn ones.
 <!-- generated:tool decisions_write -->
 Raise, ack, delegate, escalate, answer and withdraw decisions. Each op needs a root in scope and the runs capability (ack, answer, delegate, escalate: decide). Only the answerers of a decision's class ack, answer, delegate or escalate it; withdraw: its raiser or the run token of its run. Result: the decision.
 
-**`decisions_write` op `raise`** (orchestration profile only; capability `runs`): Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ. Payload at most 4096 bytes.
+**`decisions_write` op `raise`** (orchestration profile only; capability `runs`): Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ or the answer predates the item last leaving terminal. Payload at most 4096 bytes.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2422,7 +2431,7 @@ Raise, ack, delegate, escalate, answer and withdraw decisions. Each op needs a r
 | `recommended` | string | no | Key of the recommended option. |
 | `links` | array of object | no | Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. |
 | `context` | string | no | Background for the answerer, at most 1000 characters. |
-| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one. |
+| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one; after a reopen use a new key. |
 | `itemId` | string | no | Item id: UUID or 8-32 hex. |
 | `runId` | string | no | Run id: UUID or 8-32 hex. |
 | `rootId` | string | no | The root item the run belongs to. Item id: UUID or 8-32 hex. |

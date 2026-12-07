@@ -38,7 +38,8 @@ data class SchemaResponseFields(
  *
  * @param schema Schema entries, or null if no schema matches
  * @param existingNoteKeys Keys of notes that exist (empty = all false)
- * @param filledNoteKeys Keys of notes with non-blank body, or null to omit "filled" field
+ * @param filledNoteKeys Keys that count as filled (a non-blank body, or for a `satisfied_by` entry a satisfying
+ *   decision), or null to omit "filled" field
  * @param filterRole If non-null, only include entries matching this role
  * @param seatAware When true, every entry gains a `seat` field (the entry's declared owning seat
  *   name, or JSON null when unowned) — set by callers only when the resolved schema is seat-aware
@@ -99,6 +100,18 @@ fun buildFullSchemaEntriesJson(
                 put("required", JsonPrimitive(entry.required))
                 put("description", JsonPrimitive(entry.description))
                 entry.purpose?.let { put("purpose", JsonPrimitive(it.wire)) }
+                entry.satisfiedBy?.let { satisfiedBy ->
+                    put(
+                        "satisfiedBy",
+                        buildJsonObject {
+                            put("decisionClass", JsonPrimitive(satisfiedBy.decisionClass))
+                            put("options", JsonArray(satisfiedBy.options.map { JsonPrimitive(it) }))
+                            if (satisfiedBy.conditionalOptions.isNotEmpty()) {
+                                put("conditionalOptions", JsonArray(satisfiedBy.conditionalOptions.map { JsonPrimitive(it) }))
+                            }
+                        }
+                    )
+                }
                 entry.guidance?.let { put("guidance", JsonPrimitive(it)) }
                 entry.skill?.let { put("skill", JsonPrimitive(it)) }
                 if (entry.skills.size >= 2) put("skills", JsonArray(entry.skills.map { JsonPrimitive(it) }))
@@ -146,7 +159,8 @@ fun buildSchemaResponseFields(schema: List<NoteSchemaEntry>?): SchemaResponseFie
  *
  * @param schema The [WorkItemSchema] whose notes to serialize
  * @param existingNoteKeys Keys of notes that exist (empty = all false)
- * @param filledNoteKeys Keys of notes with non-blank body, or null to omit "filled" field
+ * @param filledNoteKeys Keys that count as filled (a non-blank body, or for a `satisfied_by` entry a satisfying
+ *   decision), or null to omit "filled" field
  * @param filterRole If non-null, only include entries matching this role
  * @param seatAware See the primary overload's `seatAware` parameter.
  */

@@ -83,6 +83,7 @@ The values:
 - `test-plan`: the plan whose scenario ids a count is checked against.
 - `carry-in-dispositions`: the record of carried-in items; once per owning seat.
 - `run-pointer`: the note that points an item at its run.
+- `ship-record`: the note that records what shipping the work did ([0026](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0026-ship-is-a-composable-stage.md)).
 - `goal`, `finding`, `ruling`: the note an entry skill reads as the goal, a finding or a ruling.
 
 An unknown or non-string value is an error when a config is pushed or imported and a warning when it is migrated; the
@@ -90,6 +91,65 @@ entry is kept without a purpose. When traits merge, a key's purpose comes from i
 same purpose and the same owning seat in one resolved schema draw a `config` `validate` warning and a WARN each time the
 schema resolves, and both are kept. `items_read` `schema` and `config` `effective` serve `purpose` on a note that
 declares one, and the `notePurpose` feature advertises it.
+
+### Note entry `satisfied_by`
+
+`satisfied_by` names the answered decision that satisfies a note entry, so that signing off work is an answer rather
+than a note body ([0012](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0012-acceptance-gate-note-form.md)).
+
+```yaml
+work_item_schemas:
+  feature:
+    notes:
+      - key: acceptance
+        role: review
+        required: true
+        seat: orchestrator
+        satisfied_by:
+          decision_class: acceptance
+          options: [accept]
+          conditional_options: [accept-on-green]
+decision_classes:
+  acceptance:
+    answerers: director-or-human
+```
+
+`decision_class` is a [decision class](#decision-classes-decision_classes) name. `options` lists the option keys that
+satisfy the entry; the optional `conditional_options` lists those that satisfy it only on a condition. Both follow the
+decision's option-key form, are non-empty when present and share no key, and the entry must be `required: true`. An
+entry that breaks one of these is an error when pushed and a warning when migrated, and is kept without `satisfied_by`.
+
+The entry is checked only on a transition into `terminal` (`start`, `complete` or a parent cascade), whatever its own
+`role`; every other phase gate skips it. The item's own `cancel` skips it, while a cascade that descends from a `cancel`
+still checks it (and no other note) before the parent reaches `terminal`. A note body never fills it. It is filled only
+when the latest answered decision of `decision_class` on the item:
+
+- chose one of `options`, or one of `conditional_options` while no decision about the item or a descendant is open or
+  acknowledged (a free-text answer never counts);
+- was answered after the item last left `terminal`;
+- was raised with its claims: a `commit` link, and a `context` holding a line that starts `Verify:` and one that starts
+  `Findings:`, each with text after the colon (on a type with no review phase, `Findings: no review phase`). The server
+  checks that they are there, not what they say.
+
+When the item last left `terminal` is read from its transition events and from the `item.pinned` events of lifecycle
+flips (a flip recorded by an earlier server version carries no roles and is not seen), so with
+`RETENTION_AUDIT_EVENTS_DAYS` above 0 a pruned reopen or flip can let an answer given before it count again.
+
+An item whose type has such an entry is also held to these rules (the `acceptanceGate` feature):
+
+- its own `cancel` withdraws its open and acknowledged decisions of the entries' classes; `reopen` withdraws nothing;
+- an explicit `complete` is refused while a child is not `terminal` (`gate_blocked`, violation `open-children`).
+
+A raise that would return an answer given before its item last left `terminal` is refused on any type
+([`decisions_write`](api-reference.md#decisions_write)).
+
+When the same key is declared more than once (a schema and its traits), the merged entry takes `satisfied_by` from the
+first declaration that has one and is required, so a plain declaration never drops it.
+
+A type may hold one such entry: `config` `validate` refuses a second in the pushed document's own schemas (each merged
+with its default traits) or in one of its own traits. A second one reached only through another config layer, or added by
+an item's own traits, is not refused. A class that is `human-only`, or neither declared nor built in, draws a warning.
+`items_read` `schema` and `config` `effective` serve `satisfiedBy` as `{decisionClass, options, conditionalOptions?}`.
 
 ### Default seats
 

@@ -17,6 +17,7 @@ import io.github.jpicklyk.mcptask.current.model.lease.ResourceMode
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.run.DecisionAutonomy
+import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
 import io.github.jpicklyk.mcptask.current.model.run.RunBudget
@@ -27,6 +28,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
 import io.github.jpicklyk.mcptask.current.model.schema.LaneOutput
 import io.github.jpicklyk.mcptask.current.model.schema.NotePurpose
 import io.github.jpicklyk.mcptask.current.model.schema.ReviewLane
+import io.github.jpicklyk.mcptask.current.model.schema.SatisfiedBy
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.SkillMode
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
@@ -100,9 +102,11 @@ internal object ConfigKeyCatalog {
             "shared",
             "skill_mode",
             "lane",
-            "purpose"
+            "purpose",
+            "satisfied_by"
         )
     val NOTE_LANE: Set<String> = setOf("output", "after")
+    val NOTE_SATISFIED_BY: Set<String> = setOf("decision_class", "options", "conditional_options")
     val ORCHESTRATOR_BINDING: Set<String> = setOf("rules", "skills")
 
     /**
@@ -1681,6 +1685,7 @@ internal object YamlSchemaParser {
 
         val lane = parseLane(raw["lane"], parsedRole, key, entryPath, warnings)
         val purpose = parsePurpose(raw["purpose"], key, entryPath, warnings)
+        val satisfiedBy = parseSatisfiedBy(raw["satisfied_by"], required, key, entryPath, warnings)
 
         val maxLengthRaw = raw["maxLength"]
         val maxLength =
@@ -1747,6 +1752,7 @@ internal object YamlSchemaParser {
             skillMode = skillMode,
             lane = lane,
             purpose = purpose,
+            satisfiedBy = satisfiedBy,
         )
     }
 
@@ -1891,6 +1897,57 @@ internal object YamlSchemaParser {
             )
         }
         return purpose
+    }
+
+    /**
+     * Reads a note entry's `satisfied_by`. Absent or null is none. The first thing wrong with it is one soft finding at
+     * the most specific path, and the entry is kept without it.
+     */
+    private fun parseSatisfiedBy(
+        raw: Any?,
+        required: Boolean,
+        key: String,
+        entryPath: String,
+        warnings: ParseFindings
+    ): SatisfiedBy? {
+        if (raw == null) return null
+        val base = "$entryPath/satisfied_by"
+
+        fun refuse(
+            suffix: String,
+            problem: String
+        ): Nothing? {
+            warnings.soft("$base$suffix", "Note entry (key='$key') 'satisfied_by' $problem; ignoring")
+            return null
+        }
+
+        if (raw !is Map<*, *>) return refuse("", "must be a map")
+        val unknown = raw.keys.firstOrNull { it !in ConfigKeyCatalog.NOTE_SATISFIED_BY }?.toString()
+        if (unknown != null) return refuse("/${ConfigValidator.escape(unknown)}", "has unknown key '$unknown'")
+        if (!required) return refuse("", "needs 'required: true'")
+
+        val decisionClass = raw["decision_class"] as? String
+        if (decisionClass == null || !DecisionRequest.CLASS_NAME.matches(decisionClass)) {
+            return refuse("/decision_class", "needs a decision_class matching ${DecisionRequest.CLASS_NAME.pattern}")
+        }
+
+        val seen = HashSet<String>()
+
+        fun optionKeys(name: String): List<String>? {
+            val list = raw[name] as? List<*>
+            if (list.isNullOrEmpty()) return refuse("/$name", "needs '$name' to be a non-empty list of option keys")
+            return list.mapIndexed { i, element ->
+                if (element !is String || !DecisionRequest.OPTION_KEY.matches(element)) {
+                    return refuse("/$name/$i", "option key '$element' does not match ${DecisionRequest.OPTION_KEY.pattern}")
+                }
+                if (!seen.add(element)) return refuse("/$name/$i", "lists the option key '$element' twice")
+                element
+            }
+        }
+
+        val options = optionKeys("options") ?: return null
+        val conditional = if (raw["conditional_options"] == null) emptyList() else optionKeys("conditional_options") ?: return null
+        return SatisfiedBy(decisionClass, options, conditional)
     }
 
     /** Reads `skill_mode`: `invoke` or `method-on-diff`; anything else, or a mode with no skill, is invoke. */

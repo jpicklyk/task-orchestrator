@@ -480,6 +480,43 @@ decision_classes:
         }
 
     @Test
+    fun `S11 an answer at or before the item last left terminal refuses the re-raise and a pending one is reused`(): Unit =
+        runBlocking {
+            val f = fixture()
+            var leftAt: Instant? = null
+            val service =
+                DecisionService(
+                    f.rig.ctx.repositoryProvider,
+                    f.rig.ctx.unitOfWork,
+                    decisionClasses = { rootId ->
+                        f.rig.ctx.configResolver
+                            .resolveDecisionClasses(rootId)
+                    },
+                    lastLeftTerminal = { leftAt }
+                )
+            val first = service.raise(f.cmd()).ok()
+            leftAt = clock.now().plusSeconds(60)
+            assertTrue(service.raise(f.cmd()).ok().existing, "a pending request is reused whenever the item left")
+
+            val answered = service.answer(first.decision.id, DecisionAnswerCommand(option = "a"), human).ok()
+            val answeredAt = assertNotNull(answered.answer).answeredAt
+
+            for (stale in listOf(answeredAt, answeredAt.plusSeconds(1))) {
+                leftAt = stale
+                val error = service.raise(f.cmd()).err()
+                assertEquals(ErrorCode.IDEMPOTENCY_MISMATCH, error.code, "left at $stale")
+                assertEquals("k1", detail(error).text("idempotencyKey"))
+            }
+            assertEquals(1, rowCount(), "a refused raise creates nothing")
+            assertTrue(!service.raise(f.cmd(dedupeKey = "k2")).ok().existing, "a new key raises a new decision")
+
+            leftAt = answeredAt.minusSeconds(1)
+            assertTrue(service.raise(f.cmd()).ok().existing, "answered since the item left")
+            leftAt = null
+            assertTrue(service.raise(f.cmd()).ok().existing, "never left")
+        }
+
+    @Test
     fun `S2 probe - the dedupe key is exact, a trailing space or another case is another decision`(): Unit =
         runBlocking {
             val f = fixture()

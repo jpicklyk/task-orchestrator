@@ -62,6 +62,7 @@ The one most people change is `steering`:
 | `/task-orchestrator:configure-server` | Choose transport, REST API, port publishing and config-sync |
 | `/task-orchestrator:work-summary` | See active work, blockers and what to do next, or the board (what needs you across runs), and hand pending decisions to the director |
 | `/task-orchestrator:create-item` | Track a bug, idea or task from the conversation |
+| `/task-orchestrator:accept` | Give the verdict on a finished item: accept it or send it back |
 | `/task-orchestrator:manage-schemas` | Write, validate and audit note schemas |
 | `/task-orchestrator:run-wave` | Run several ready items as one server run, with a seat agent per phase |
 | `/task-orchestrator:ralph` | Drain a queue headlessly, one `claude -p` per item |

@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   NOTE_PURPOSES,
   LEGACY_PURPOSE_KEYS,
@@ -16,11 +17,18 @@ import {
 
 const note = (key, extra = {}) => ({ key, role: 'work', required: true, ...extra });
 
-test('vocabulary: the eleven 0015 values in order', () => {
+test('vocabulary: the twelve values in order', () => {
   assert.deepEqual([...NOTE_PURPOSES], [
     'closure-record', 'dispatch-provenance', 'findings-register', 'finding-dispositions', 'fix-cycle-rulings',
-    'test-plan', 'carry-in-dispositions', 'run-pointer', 'goal', 'finding', 'ruling'
+    'test-plan', 'carry-in-dispositions', 'run-pointer', 'ship-record', 'goal', 'finding', 'ruling'
   ]);
+});
+
+test('NP9 (AC4): the list equals the server\'s NotePurpose wire values, in order', () => {
+  const kt = readFileSync(new URL('../../../../current/src/main/kotlin/io/github/jpicklyk/mcptask/current/model/schema/NotePurpose.kt', import.meta.url), 'utf8');
+  const wire = [...kt.matchAll(/^\s+[A-Z_]+\("([a-z-]+)"\)[,;]/gm)].map((m) => m[1]);
+  assert.ok(wire.length > 0);
+  assert.deepEqual([...NOTE_PURPOSES], wire);
 });
 
 test('NP1: notes marked with a purpose resolve by purpose, whatever their key', () => {

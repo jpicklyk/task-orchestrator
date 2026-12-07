@@ -132,7 +132,8 @@
             "declaredTypes",
             "orchestratorBinding",
             "seatDispatch",
-            "notePurpose"
+            "notePurpose",
+            "acceptanceGate"
         ]
     },
     "metadata": {
