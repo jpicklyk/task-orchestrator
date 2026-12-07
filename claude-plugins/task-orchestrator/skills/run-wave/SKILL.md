@@ -1,6 +1,6 @@
 ---
 name: run-wave
-description: "Front door for running a multi-item wave of MCP work items through a generated run plan — resolves a frontier of ready/resumed items, derives per-item seat stages from their resolved schemas, opens a server run for them, and executes the plan via the Workflow tool (Method A) or direct Agent dispatch (Method B) when Workflow is unavailable. Use when a user says: run the wave, launch the wave, run a wave over <feature>, run these ready items as a wave, run-wave, resume run r-…, or when a task notification arrives from task-orchestrator:implement-wave. NOT for a single Direct-tier fix (use /status-progression or a direct dispatch) and NOT for headless unattended queue draining (use /ralph). Does not itself decide whether to plan or implement — it executes a run plan over items whose specification/task-scope notes already exist."
+description: "Front door for running a multi-item wave of MCP work items through a generated run plan — resolves a frontier of ready/resumed items, derives per-item seat stages from their resolved schemas, opens a server run for them, and executes the plan via the Workflow tool (Method A) or direct Agent dispatch (Method B) when Workflow is unavailable. Use when a user says: run the wave, launch the wave, run a wave over <feature>, run these ready items as a wave, run-wave, resume run r-…, or when a task notification arrives from task-orchestrator:implement-wave. NOT for a single Direct-tier fix (use /status-progression or a direct dispatch) and NOT for headless unattended queue draining (use /ralph). It takes a queue item whether or not its notes are filled: the item's queue seats run before its build seat."
 argument-hint: "[ancestorId | itemIds] [--method A|B] [--mode shared|per-item] [--worktree <path> --branch <name>] [--resume <runId>] [--altitude-safe]"
 ---
 
@@ -13,6 +13,8 @@ a deterministic set of per-item seat stages derived from each item's resolved sc
 unavailable or the server doesn't yet serve enough capability data for Method A). Both methods
 execute the **same** run plan and the same seat prompts — Method B reuses the Method A core
 byte-for-byte (see `references/method-b.md`).
+
+**Notes not filled.** A queue item enters a run whether or not its [notes are filled](../_shared/notes-filled.md): its queue seats run first, writing the notes that are missing and adopting pre-filled ones (`adopt-notes`).
 
 The run helper's `step` subcommand owns the whole sequence: the planning half (Steps 0-5a), the
 launch, Method B's dispatch loop, post-run, the phases and turns, and resume. It performs no side
