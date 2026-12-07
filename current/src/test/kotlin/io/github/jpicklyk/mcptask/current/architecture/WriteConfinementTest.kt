@@ -3,11 +3,10 @@ package io.github.jpicklyk.mcptask.current.architecture
 import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Write-confinement guard (item 0f3eec2d, task-scope Build 1-6 and AC1-AC4, test-plan S1-S11). It replaces the receiver-name
+ * Write-confinement guard (introduced by item 0f3eec2d, test-plan S1-S11; path rules from item b8c590f9). It replaces the receiver-name
  * regex guards ClaimWriteConfinementTest and StoreWriteConfinementTest, which a scope function, an extension receiver, a
  * store-returning call, a delegation or a callable reference could bypass.
  *
@@ -15,23 +14,26 @@ import kotlin.test.assertTrue
  * marker (`StoreWrite` for the item, note, dependency, config, document and link stores; `ClaimWrite` for the
  * claim and lease stores), so a call, override or callable reference through ANY receiver form fails to compile unless the
  * caller opts in. This guard confines where the marker may be named, opted into or suppressed, so the compiler guarantee
- * cannot be quietly widened:
- *  - the marker names (USE as an annotation) appear only in their allow-lists (the service dir and owner files, the port dir, the
- *    SQLite impl dirs (and a slice's `internal/sqlite/`) for StoreWrite; ClaimService.kt, the port dir, `claim/ClaimStore.kt`, `claim/LeaseStore.kt`
- *    and three SQLite impl files for ClaimWrite; both also
- *    in `platform/port/WriteConfinement.kt`, the file that declares them);
- *  - an OPT-IN of a marker (`@OptIn`, `@file:OptIn`, `@kotlin.OptIn`, any argument layout) is narrower: StoreWrite only in the
- *    service dir and owner files, ClaimWrite only in ClaimService.kt, so a port or SQLite store file can never opt in to its
- *    own marker and unlock an unmarked default or helper method;
- *  - exactly the listed port methods carry their marker (every overload), and no other port method does;
- *  - every production override of a marked method carries the marker itself, never an `@OptIn`;
+ * cannot be quietly widened. Every allowance comes from the path, so a new slice, service, port or store implementation
+ * needs no edit here. A slice's public surface is `<s>/F.kt`; `<s>/internal/sqlite/..` holds its store implementations:
+ *  - the marker names appear only in `platform/port/WriteConfinement.kt` (which declares them), a public surface and a
+ *    slice's `internal/sqlite/`;
+ *  - an OPT-IN of a marker is narrower: StoreWrite only in a public-surface `*Service.kt`, ClaimWrite only in
+ *    `claim/ClaimService.kt` (the single claim writer). Outside its owner a file names a marker only in an `import` or as a
+ *    bare `@M` on a function, so every opt-in spelling (use-site target, bracket form, an aliased OptIn) is refused;
+ *  - no file aliases a marker (`typealias` or `import .. as`), and no file puts a marker it opts in to on a declaration, so
+ *    a port or store never unlocks its own marker;
+ *  - a confined port is an interface declared in a public surface with a member carrying a marker; [CONFINED] is the minimum the
+ *    tree must still declare, with every overload of each listed method carrying exactly its marker;
+ *  - every production override of a confined method carries the marker itself, never an `@OptIn`;
  *  - no production source suppresses the opt-in diagnostics;
- *  - no production class or object implements a confined port outside the SQLite impl dirs;
+ *  - no production class or object implements a confined port outside a slice's `internal/sqlite/`;
  *  - build.gradle.kts opts in to the markers for test compilation only.
  *
- * Zero tolerance, no baseline (AC4): a violation is a finding to route through the owning service, never an allow-list change.
+ * Zero tolerance, no baseline (item 0f3eec2d AC4): a violation is a finding to route through the owning service, never an allowance change.
  *
- * Oracle: task-scope Build 1-6 and AC1-AC4 (the Kotlin opt-in rules). The matchers are proven on synthetic sources, each
+ * Oracle: item b8c590f9 task-scope (Build 1-5, Red-proofs) and AC 1-4, with review finding B1 for the opt-in spellings
+ * (the Kotlin opt-in rules). The matchers are proven on synthetic sources, each
  * with a positive and a negative control, and the scans on the real tree are proven non-vacuous.
  */
 internal class WriteConfinementTest {
@@ -69,49 +71,14 @@ internal class WriteConfinementTest {
     companion object {
         const val STORE_WRITE = "StoreWrite"
         const val CLAIM_WRITE = "ClaimWrite"
-        const val PORT_DIR = "application/port/"
 
-        /** The file declaring both marker annotations; it lives in the shared platform port folder, outside [PORT_DIR]. */
+        /** The file declaring both marker annotations, in the platform port folder. */
         const val MARKER_FILE = "platform/port/WriteConfinement.kt"
 
+        /** The one file that may opt in to ClaimWrite. */
         const val CLAIM_SERVICE = "claim/ClaimService.kt"
 
-        /** Port files that sit in a slice's top package instead of [PORT_DIR] (a port leaves `application/port/` with its slice). */
-        val SLICE_PORT_FILES =
-            setOf(
-                "claim/ClaimStore.kt",
-                "claim/LeaseStore.kt",
-                "dependency/DependencyStore.kt",
-                "item/ItemStore.kt",
-                "item/WorkItemRepository.kt",
-                "knowledge/DocumentStore.kt",
-                "knowledge/LinkStore.kt",
-                "knowledge/PlanDocumentStore.kt",
-                "config/ConfigStore.kt",
-                "note/NoteStore.kt"
-            )
-
-        /** Single files that own StoreWrite: the command services, each in its slice. */
-        private val STORE_OWNER_FILES =
-            setOf(
-                CLAIM_SERVICE,
-                "dependency/DependencyCommandService.kt",
-                "knowledge/DocumentService.kt",
-                "knowledge/LinkService.kt",
-                "config/ConfigService.kt",
-                "lifecycle/AdvanceService.kt",
-                "note/NoteCommandService.kt",
-                "itemwrite/ItemCommandService.kt"
-            )
-
-        private val IMPL_DIRS = listOf("infrastructure/sqlite/repository/")
-        private val CLAIM_IMPL_FILES =
-            setOf(
-                "item/internal/sqlite/SQLiteWorkItemRepository.kt",
-                "claim/internal/sqlite/SQLiteResourceLeaseRepository.kt",
-                "claim/internal/sqlite/SqliteClaimStore.kt"
-            )
-
+        /** The write contract by port name: the minimum the confined ports found in the tree must still meet. */
         val CONFINED =
             listOf(
                 Confined("ItemStore", STORE_WRITE, setOf("create", "update", "delete", "deleteAll", "writePins")),
@@ -128,37 +95,27 @@ internal class WriteConfinementTest {
                 Confined("LeaseStore", CLAIM_WRITE, setOf("acquireAll", "releaseAllForItem", "releaseAllForItems", "forceReleaseByKey"))
             )
 
-        private val CONFINED_PORTS: Set<String> = CONFINED.map { it.port }.toSet()
-
         // ---------------------------------------------------------------------------------------------------------
         // Path predicates (S11)
         // ---------------------------------------------------------------------------------------------------------
 
         private fun norm(path: String): String = GuardSupport.normalizedPath(path)
 
-        /** True when [p] is `<s>/internal/sqlite/..` of a slice (a first folder that is not a legacy layer or shared area). */
+        /** True when [p] is `<s>/F.kt` of a slice, its public surface. */
+        private fun isSliceTop(p: String): Boolean = GuardSupport.sliceOf(p) != null && p.split('/').size == 2
+
+        /** True when [p] is `<s>/internal/sqlite/..` of a slice. */
         private fun isSliceSqlite(p: String): Boolean {
             val parts = p.split('/')
             return GuardSupport.sliceOf(p) != null && parts.size >= 4 && parts[1] == "internal" && parts[2] == "sqlite"
         }
 
-        /** A port path: the port dir, or one of the [SLICE_PORT_FILES]. */
-        private fun isPort(p: String): Boolean = p.startsWith(PORT_DIR) || p in SLICE_PORT_FILES
+        fun isImplDir(path: String): Boolean = isSliceSqlite(norm(path))
 
-        fun isImplDir(path: String): Boolean = norm(path).let { p -> IMPL_DIRS.any { p.startsWith(it) } || isSliceSqlite(p) }
-
-        /** Marker USE (a bare annotation on a declaration) and mentions: ports, impl dirs and owner files. Opt-ins are narrower. */
-        fun storeWriteAllowed(path: String): Boolean {
+        /** Marker USE (a bare annotation on a declaration) and mentions, for either marker. Opt-ins are narrower. */
+        fun markerAllowed(path: String): Boolean {
             val p = norm(path)
-            return p in STORE_OWNER_FILES ||
-                isPort(p) ||
-                p == MARKER_FILE ||
-                isImplDir(p)
-        }
-
-        fun claimWriteAllowed(path: String): Boolean {
-            val p = norm(path)
-            return p == CLAIM_SERVICE || isPort(p) || p == MARKER_FILE || p in CLAIM_IMPL_FILES
+            return p == MARKER_FILE || isSliceTop(p) || isSliceSqlite(p)
         }
 
         // ---------------------------------------------------------------------------------------------------------
@@ -408,8 +365,11 @@ internal class WriteConfinementTest {
             return Model(norm(source.path), code, declarations(code))
         }
 
-        /** For a type name, the confined ports among itself and all its transitive supertypes (simple-name resolution). */
-        private fun ancestorsResolver(models: List<Model>): (String) -> Set<String> {
+        /** For a type name, the [confined] ports among itself and all its transitive supertypes (simple-name resolution). */
+        private fun ancestorsResolver(
+            models: List<Model>,
+            confined: Set<String>
+        ): (String) -> Set<String> {
             val supers = HashMap<String, MutableSet<String>>()
             models.forEach { m ->
                 m.decls.forEach { d -> if (d.name.isNotEmpty()) supers.getOrPut(d.name) { mutableSetOf() }.addAll(d.supertypes) }
@@ -422,7 +382,7 @@ internal class WriteConfinementTest {
                 acc: MutableSet<String>
             ) {
                 if (!seen.add(name)) return
-                if (name in CONFINED_PORTS) acc += name
+                if (name in confined) acc += name
                 supers[name]?.forEach { visit(it, seen, acc) }
             }
             return { name -> cache.getOrPut(name) { mutableSetOf<String>().also { visit(name, mutableSetOf(), it) } } }
@@ -469,16 +429,46 @@ internal class WriteConfinementTest {
             marker: String
         ): Int = Regex("""\b$marker\b""").findAll(code).count()
 
-        /** Marker-name mentions in [text] (any spelling) that sit outside the marker's allow-list for [path]. */
+        private val IMPORT_LINE = Regex("""(?m)^[ \t]*import[ \t]+[\w.`]+(?:[ \t]+as[ \t]+\S+)?[ \t]*$""")
+        private const val MODIFIERS =
+            "override|suspend|public|internal|private|protected|open|final|abstract|operator|inline|infix|tailrec|external|actual|expect"
+        private val UNTIL_FUN = Regex("""^(?:\s|@[\w.]+(?:\([^)]*\))?|(?:$MODIFIERS)\b)*fun\b""")
+
+        /**
+         * Mentions of [marker] in cleaned [code] that are neither in an `import` line nor a bare `@M` / `@pkg.M` annotation on
+         * a function: an opt-in in any spelling (use-site target, bracket form, an aliased OptIn) or any other use of the name.
+         */
+        fun nonUseMentions(
+            code: String,
+            marker: String
+        ): Int {
+            val imports = IMPORT_LINE.findAll(code).map { it.range }.toList()
+            val bareOnFun =
+                markerAnnotation(marker)
+                    .findAll(code)
+                    .filter { UNTIL_FUN.containsMatchIn(code.substring(it.range.last + 1)) }
+                    .map { it.range.last + 1 - marker.length }
+                    .toSet()
+            return Regex("""\b$marker\b""")
+                .findAll(code)
+                .count { m -> m.range.first !in bareOnFun && imports.none { m.range.first in it } }
+        }
+
+        /**
+         * Marker-name mentions in [text] that the path rules refuse: every mention in a file whose [path] may not name a
+         * marker; elsewhere, outside [MARKER_FILE], each mention of a marker the file is no opt-in owner of that is not an
+         * import or a bare annotation on a function. The second rule refuses every opt-in spelling Kotlin accepts.
+         */
         fun markerViolations(
             path: String,
             text: String
         ): Int {
             val code = clean(text, keepStrings = false)
-            var n = 0
-            if (!storeWriteAllowed(path)) n += mentions(code, STORE_WRITE)
-            if (!claimWriteAllowed(path)) n += mentions(code, CLAIM_WRITE)
-            return n
+            if (!markerAllowed(path)) return mentions(code, STORE_WRITE) + mentions(code, CLAIM_WRITE)
+            if (norm(path) == MARKER_FILE) return 0
+            val store = if (storeWriteOptInAllowed(path)) 0 else nonUseMentions(code, STORE_WRITE)
+            val claim = if (claimWriteOptInAllowed(path)) 0 else nonUseMentions(code, CLAIM_WRITE)
+            return store + claim
         }
 
         // ---------------------------------------------------------------------------------------------------------
@@ -487,19 +477,16 @@ internal class WriteConfinementTest {
 
         private val OPT_IN = Regex("""@(?:file:)?(?:[\w.]*\.)?OptIn\s*\(([^)]*)\)""")
 
-        /** An OPT-IN of StoreWrite is allowed only in the owner files (marker USE: see [storeWriteAllowed]). */
-        fun storeWriteOptInAllowed(path: String): Boolean =
-            norm(path).let { p ->
-                p in STORE_OWNER_FILES
-            }
+        /** An OPT-IN of StoreWrite is allowed only in a public-surface `*Service.kt` (marker USE: see [markerAllowed]). */
+        fun storeWriteOptInAllowed(path: String): Boolean = norm(path).let { p -> isSliceTop(p) && p.endsWith("Service.kt") }
 
-        /** An OPT-IN of ClaimWrite is allowed only in ClaimService.kt (marker USE: see [claimWriteAllowed]). */
+        /** An OPT-IN of ClaimWrite is allowed only in [CLAIM_SERVICE]. */
         fun claimWriteOptInAllowed(path: String): Boolean = norm(path) == CLAIM_SERVICE
 
         /**
-         * Marker names inside an `@OptIn(...)`, `@file:OptIn(...)` or `@kotlin.OptIn(...)` argument list (any spelling, any line
-         * layout) in [text] whose file is not a sanctioned owner of that marker. A bare marker annotation on a declaration is
-         * marker USE, judged by [markerViolations] against the wider allow-list, and is not counted here.
+         * Marker names inside an `@OptIn(...)`, `@file:OptIn(...)` or `@kotlin.OptIn(...)` argument list (any line layout) in
+         * [text] whose file is not a sanctioned owner of that marker. Other opt-in spellings (a use-site target, the bracket
+         * form, an aliased OptIn) are refused by [markerViolations], which admits only an import or a bare use outside an owner.
          */
         fun optInViolations(
             path: String,
@@ -513,6 +500,33 @@ internal class WriteConfinementTest {
                 if (!claimWriteOptInAllowed(path)) n += mentions(args, CLAIM_WRITE)
             }
             return n
+        }
+
+        /** True when cleaned [code] opts in to [marker] in any spelling: it names it other than in an import or a bare use. */
+        fun optsIn(
+            code: String,
+            marker: String
+        ): Boolean = nonUseMentions(code, marker) > 0
+
+        // ---------------------------------------------------------------------------------------------------------
+        // Aliases and own-marker use (W-alias, W-own)
+        // ---------------------------------------------------------------------------------------------------------
+
+        private val MARKER_ALIAS =
+            Regex(
+                """\btypealias\s+(?:`[^`]*`|\w+)\s*=\s*(?:[\w.]*\.)?(?:StoreWrite|ClaimWrite)\b""" +
+                    """|\bimport\s+(?:[\w.]*\.)?(?:StoreWrite|ClaimWrite)\s+as\b"""
+            )
+
+        /** `typealias` and `import .. as` renames of a marker in [text]: an alias hides the name every other check reads. */
+        fun aliasViolations(text: String): Int = MARKER_ALIAS.findAll(clean(text, keepStrings = false)).count()
+
+        /** Bare `@M` annotations in a [text] that also opts in to M, which would unlock the declaration's own marker. */
+        fun ownMarkerViolations(text: String): Int {
+            val code = clean(text, keepStrings = false)
+            return listOf(STORE_WRITE, CLAIM_WRITE)
+                .filter { optsIn(code, it) }
+                .sumOf { markerAnnotation(it).findAll(code).count() }
         }
 
         // ---------------------------------------------------------------------------------------------------------
@@ -536,7 +550,7 @@ internal class WriteConfinementTest {
         /** Every class or object (named or anonymous) whose supertypes reach a confined port, as (path, description). */
         fun confinedImplementors(sources: List<GuardSupport.Source>): List<Pair<String, String>> {
             val models = sources.map { model(it) }
-            val ancestors = ancestorsResolver(models)
+            val ancestors = ancestorsResolver(models, confinedPorts(models).keys)
             return models.flatMap { m ->
                 m.decls
                     .filter { it.kind != "interface" && it.supertypes.flatMap(ancestors).isNotEmpty() }
@@ -571,10 +585,27 @@ internal class WriteConfinementTest {
             marker: String
         ): Boolean = markerAnnotation(marker).containsMatchIn(pre)
 
-        private fun carriesAny(pre: String): Boolean = carries(pre, STORE_WRITE) || carries(pre, CLAIM_WRITE)
+        /**
+         * The confined ports, read from the tree: each interface declared in a public surface with a member carrying a marker,
+         * as port name to (member name to the markers its overloads carry).
+         */
+        fun confinedPorts(models: List<Model>): Map<String, Map<String, Set<String>>> {
+            val ports = mutableMapOf<String, MutableMap<String, MutableSet<String>>>()
+            for (m in models.filter { isSliceTop(it.path) }) {
+                for (d in m.decls.filter { it.kind == "interface" && it.bodyStart >= 0 }) {
+                    for (member in membersOf(m, d)) {
+                        listOf(STORE_WRITE, CLAIM_WRITE).filter { carries(member.pre, it) }.forEach { marker ->
+                            ports.getOrPut(d.name) { mutableMapOf() }.getOrPut(member.name) { mutableSetOf() } += marker
+                        }
+                    }
+                }
+            }
+            return ports
+        }
 
+        /** What the [CONFINED] minimum finds wrong: a listed port not declared once, or a listed method not marked. */
         fun portProblems(sources: List<GuardSupport.Source>): List<String> {
-            val portModels = sources.map { model(it) }.filter { isPort(norm(it.path)) }
+            val portModels = sources.map { model(it) }.filter { isSliceTop(it.path) }
             val problems = mutableListOf<String>()
             for (c in CONFINED) {
                 val other = if (c.marker == STORE_WRITE) CLAIM_WRITE else STORE_WRITE
@@ -583,7 +614,7 @@ internal class WriteConfinementTest {
                         m.decls.filter { it.kind == "interface" && it.name == c.port && it.bodyStart >= 0 }.map { m to it }
                     }
                 if (found.size != 1) {
-                    problems += "${c.port}: expected exactly one declaration under $PORT_DIR, found ${found.size}"
+                    problems += "${c.port}: expected exactly one declaration in a public surface, found ${found.size}"
                     continue
                 }
                 val (m, d) = found.single()
@@ -600,18 +631,6 @@ internal class WriteConfinementTest {
                         }
                     }
                 }
-                byName.filterKeys { it !in c.methods }.forEach { (name, overloads) ->
-                    overloads.filter { carriesAny(it.pre) }.forEach { _ ->
-                        problems += "${c.port}.$name: unlisted method carries a write marker"
-                    }
-                }
-            }
-            for (m in portModels) {
-                for (d in m.decls.filter { it.kind == "interface" && it.name !in CONFINED_PORTS && it.bodyStart >= 0 }) {
-                    membersOf(m, d).filter { !it.isOverride && carriesAny(it.pre) }.forEach {
-                        problems += "${d.name}.${it.name}: method of an unlisted port carries a write marker"
-                    }
-                }
             }
             return problems
         }
@@ -622,7 +641,8 @@ internal class WriteConfinementTest {
 
         fun overrideReport(sources: List<GuardSupport.Source>): OverrideReport {
             val models = sources.map { model(it) }
-            val ancestors = ancestorsResolver(models)
+            val ports = confinedPorts(models)
+            val ancestors = ancestorsResolver(models, ports.keys)
             val problems = mutableListOf<String>()
             var examined = 0
             for (m in models) {
@@ -634,14 +654,16 @@ internal class WriteConfinementTest {
                     val reached = owner.supertypes.flatMap(ancestors).toSet()
                     if (reached.isEmpty()) continue
                     val name = f.groupValues[1]
-                    val entry = CONFINED.firstOrNull { it.port in reached && name in it.methods } ?: continue
+                    val markers = reached.flatMap { ports[it]?.get(name).orEmpty() }.toSortedSet()
+                    if (markers.isEmpty()) continue
                     examined++
                     val pre = preamble(m.code, pos)
                     val site = "${m.path}: ${owner.name.ifEmpty { "<anonymous>" }}.$name"
+                    val missing = markers.filterNot { carries(pre, it) }
                     if (OPT_IN_NAMING_MARKER.containsMatchIn(pre)) {
-                        problems += "$site: override uses @OptIn instead of carrying @${entry.marker}"
-                    } else if (!carries(pre, entry.marker)) {
-                        problems += "$site: override is missing @${entry.marker}"
+                        problems += "$site: override uses @OptIn instead of carrying ${markers.map { "@$it" }}"
+                    } else if (missing.isNotEmpty()) {
+                        problems += "$site: override is missing ${missing.map { "@$it" }}"
                     }
                 }
             }
@@ -706,23 +728,23 @@ internal class WriteConfinementTest {
                     .sorted()
                     .mapNotNull { member(c, it) }
                     .joinToString("\n") { "    $it" }
-            src("application/port/${c.port}.kt", "package x\n\ninterface ${c.port} {\n$body\n}\n")
+            src("zq/${c.port}.kt", "package x\n\ninterface ${c.port} {\n$body\n}\n")
         }
 
     private val compositePort =
-        src("application/port/WorkItemRepository.kt", "package x\n\ninterface WorkItemRepository : ItemStore, HierarchyStore, ClaimStore\n")
+        src("zq/WorkItemRepository.kt", "package x\n\ninterface WorkItemRepository : ItemStore, HierarchyStore, ClaimStore\n")
 
-    private val noteRepositoryPort = src("application/port/NoteRepository.kt", "package x\n\ninterface NoteRepository : NoteStore\n")
+    private val noteRepositoryPort = src("zq/NoteRepository.kt", "package x\n\ninterface NoteRepository : NoteStore\n")
 
     private val createOverride = "override suspend fun create(x: Int): Int = x"
 
     private fun implOf(vararg members: String) = "class Impl : ItemStore {\n" + members.joinToString("\n") { "    $it" } + "\n}"
 
-    private val implPath = "infrastructure/sqlite/repository/SqliteX.kt"
+    private val implPath = "zq/internal/sqlite/SqliteX.kt"
 
-    private val storePortPath = "application/port/ItemStore.kt"
-    private val storeImplPath = "infrastructure/sqlite/repository/SqliteItemStore.kt"
-    private val claimImplPath = "claim/internal/sqlite/SqliteClaimStore.kt"
+    private val storePortPath = "zq/ItemStore.kt"
+    private val storeImplPath = "zq/internal/sqlite/SqliteItemStore.kt"
+    private val claimImplPath = "zq/internal/sqlite/SqliteClaimStore.kt"
     private val portPackage = "io.github.jpicklyk.mcptask.current.platform.port"
 
     // =========================================================================================================
@@ -730,15 +752,27 @@ internal class WriteConfinementTest {
     // =========================================================================================================
 
     @Test
-    fun `S1 no production file names a write marker outside the allow-lists`() {
+    fun `S1 no production file names a write marker outside the paths that may`() {
         val actual = GuardSupport.countByFile(GuardSupport.productionSources()) { markerViolations(it.path, it.text) }
-        assertEquals(emptyMap(), actual, "write marker named outside its allow-list (file to mentions): $actual")
+        assertEquals(emptyMap(), actual, "write marker named where the path rules refuse it (file to mentions): $actual")
     }
 
     @Test
-    fun `S12 no production file opts in to a write marker outside its owner files`() {
+    fun `S12 no production file opts in to a write marker outside its owner paths`() {
         val actual = GuardSupport.countByFile(GuardSupport.productionSources()) { optInViolations(it.path, it.text) }
-        assertEquals(emptyMap(), actual, "write marker opted into outside its owner files (file to opt-ins): $actual")
+        assertEquals(emptyMap(), actual, "write marker opted into outside its owner paths (file to opt-ins): $actual")
+    }
+
+    @Test
+    fun `W-alias no production file aliases a write marker`() {
+        val actual = GuardSupport.countByFile(GuardSupport.productionSources()) { aliasViolations(it.text) }
+        assertEquals(emptyMap(), actual, "write marker aliased (file to aliases): $actual")
+    }
+
+    @Test
+    fun `W-own no production file puts a marker it opts in to on a declaration`() {
+        val actual = GuardSupport.countByFile(GuardSupport.productionSources()) { ownMarkerViolations(it.text) }
+        assertEquals(emptyMap(), actual, "own marker used under an opt-in (file to uses): $actual")
     }
 
     @Test
@@ -754,7 +788,7 @@ internal class WriteConfinementTest {
     }
 
     @Test
-    fun `S2 every confined port method carries its marker and no other port method does`() {
+    fun `S2 every listed port method is declared and carries its marker`() {
         val problems = portProblems(GuardSupport.productionSources())
         assertEquals(emptyList(), problems, "port marker placement")
     }
@@ -775,13 +809,17 @@ internal class WriteConfinementTest {
         assertTrue(declaresAnnotation(STORE_WRITE), "control: the StoreWrite annotation class is declared in $MARKER_FILE")
         assertTrue(declaresAnnotation(CLAIM_WRITE), "control: the ClaimWrite annotation class is declared in $MARKER_FILE")
 
-        val storeUsers =
-            cleaned.filter { (p, c) ->
-                p in STORE_OWNER_FILES && mentions(c, STORE_WRITE) > 0
-            }
-        assertTrue(storeUsers.size >= 2, "control: service files opt in to StoreWrite; saw ${storeUsers.keys}")
+        val storeOwners = cleaned.filter { (p, c) -> storeWriteOptInAllowed(p) && optsIn(c, STORE_WRITE) }
+        assertTrue(storeOwners.size >= 2, "control: service files opt in to StoreWrite; saw ${storeOwners.keys}")
         val claimService = cleaned[CLAIM_SERVICE] ?: error("$CLAIM_SERVICE must exist")
         assertTrue(mentions(claimService, CLAIM_WRITE) > 0, "control: ClaimService.kt names ClaimWrite")
+
+        val derived = confinedPorts(sources.map { model(it) })
+        CONFINED.forEach { c ->
+            c.methods.forEach { name ->
+                assertEquals(setOf(c.marker), derived[c.port]?.get(name), "control: ${c.port}.$name is found in the tree")
+            }
+        }
 
         val report = overrideReport(sources)
         assertTrue(report.examined >= 20, "control: the override scan examined real overrides, saw ${report.examined}")
@@ -807,8 +845,8 @@ internal class WriteConfinementTest {
     // =========================================================================================================
 
     @Test
-    fun `S6 the marker matcher flags every spelling of a marker mention outside the allow-list`() {
-        val denied = "application/tools/X.kt"
+    fun `S6 the marker matcher flags every spelling of a marker mention in a refused path`() {
+        val denied = "zq/internal/wire/X.kt"
         val port = "io.github.jpicklyk.mcptask.current.platform.port"
         listOf(
             "@OptIn(StoreWrite::class)\nclass A",
@@ -830,7 +868,7 @@ internal class WriteConfinementTest {
 
     @Test
     fun `S10 the marker matcher ignores look-alikes comments and strings`() {
-        val denied = "application/tools/X.kt"
+        val denied = "zq/internal/wire/X.kt"
         listOf(
             "val a = StoreWriter()",
             "val b = ClaimWriteResult.Ok",
@@ -847,91 +885,37 @@ internal class WriteConfinementTest {
     }
 
     @Test
-    fun `S11 the allow-list predicates match directory and file boundaries`() {
+    fun `S11 the marker path rules match directory and file boundaries`() {
+        val uses = listOf("@StoreWrite fun f() {}", "@ClaimWrite fun f() {}")
         listOf(
-            "itemwrite/ItemCommandService.kt",
-            "note/NoteCommandService.kt",
-            "knowledge/DocumentService.kt",
-            "application/port/ItemStore.kt",
-            "infrastructure/sqlite/repository/SqliteItemStore.kt",
-            "infrastructure/sqlite/repository/nested/Deep.kt",
-            "knowledge/internal/sqlite/document/SqliteDocumentStore.kt",
-            "knowledge/internal/sqlite/nested/Deep.kt",
-            "claim/ClaimStore.kt",
-            "claim/internal/sqlite/SqliteClaimStore.kt",
-            "claim/internal/sqlite/nested/Deep.kt",
-            "dependency/DependencyStore.kt",
-            "dependency/DependencyCommandService.kt",
-            "dependency/internal/sqlite/SQLiteDependencyRepository.kt",
-            "itemwrite\\ItemCommandService.kt"
-        ).forEach { assertTrue(storeWriteAllowed(it), "StoreWrite must be allowed in: $it") }
+            "zq/ZqStore.kt",
+            "zq/ZqService.kt",
+            "zq/internal/sqlite/a/B.kt",
+            MARKER_FILE,
+            "zq\\ZqService.kt"
+        ).forEach { path ->
+            uses.forEach { assertEquals(0, markerViolations(path, it), "must be allowed in $path: $it") }
+        }
         listOf(
-            "application/service/X.kt",
-            "application/tools/items/CreateItemHandler.kt",
-            "interfaces/api/v1/routes/NoteWriteRoutes.kt",
-            "config/internal/app/PerRootConfigService.kt",
-            "infrastructure/sqlite/Other.kt",
-            "application/servicex/A.kt",
-            "application/portal/A.kt",
-            "application/knowledgebase/A.kt",
-            "infrastructure/sqlite/repositoryx/A.kt",
-            "claim/Other.kt",
-            "dependency/Other.kt",
-            "dependency/internal/wire/DepsCreateOps.kt",
-            "knowledge/internal/wire/X.kt",
-            "knowledge/Other.kt",
-            "dependency/DependencyCommandServiceHelper.kt",
-            "claim/internal/app/A.kt",
-            "claim/internal/wire/A.kt",
-            "claim/internal/sqlitex/A.kt",
-            "claim/sqlite/A.kt",
+            "zq/internal/app/A.kt",
+            "zq/internal/wire/A.kt",
+            "zq/internal/domain/A.kt",
+            "zq/internal/sqlitex/A.kt",
+            "zq/sqlite/A.kt",
+            "zq/nested/A.kt",
+            "platform/aa/A.kt",
             "platform/internal/sqlite/A.kt",
+            "model/x/A.kt",
+            "server/A.kt",
             "CurrentMain.kt",
-            "application\\tools\\X.kt"
-        ).forEach { assertFalse(storeWriteAllowed(it), "StoreWrite must be denied in: $it") }
+            "zq\\internal\\wire\\A.kt"
+        ).forEach { path ->
+            uses.forEach { assertEquals(1, markerViolations(path, it), "must be denied in $path: $it") }
+        }
 
-        listOf(
-            CLAIM_SERVICE,
-            "claim/ClaimStore.kt",
-            "claim/LeaseStore.kt",
-            "item/internal/sqlite/SQLiteWorkItemRepository.kt",
-            "claim/internal/sqlite/SQLiteResourceLeaseRepository.kt",
-            "claim/internal/sqlite/SqliteClaimStore.kt",
-            "claim\\ClaimService.kt"
-        ).forEach { assertTrue(claimWriteAllowed(it), "ClaimWrite must be allowed in: $it") }
-        listOf(
-            "lifecycle/AdvanceService.kt",
-            "application/service/ClaimService.kt",
-            "claim/ClaimServiceHelper.kt",
-            "claim/nested/ClaimService.kt",
-            "claim/Other.kt",
-            "claim/internal/app/SqliteClaimStore.kt",
-            "claim/internal/sqlite/nested/SqliteClaimStore.kt",
-            "infrastructure/sqlite/repository/SqliteClaimStore.kt",
-            "knowledge/DocumentService.kt",
-            "infrastructure/sqlite/repository/SqliteItemStore.kt",
-            "knowledge/internal/sqlite/document/SqliteDocumentStore.kt",
-            "claim/internal/wire/ResourceLeaseRoutes.kt",
-            "infrastructure/sqlite/repository/SQLiteResourceLeaseRepository.kt",
-            "claim/internal/app/SQLiteResourceLeaseRepository.kt",
-            "CurrentMain.kt"
-        ).forEach { assertFalse(claimWriteAllowed(it), "ClaimWrite must be denied in: $it") }
-
-        val claimOptIn = "@OptIn(ClaimWrite::class)\nclass A"
-        assertEquals(1, markerViolations("lifecycle/AdvanceService.kt", claimOptIn), "ClaimWrite outside ClaimService")
-        assertEquals(0, markerViolations(CLAIM_SERVICE, "@OptIn(ClaimWrite::class, StoreWrite::class)\nclass A"), "ClaimService owns both")
-        assertEquals(
-            0,
-            markerViolations("itemwrite/ItemCommandService.kt", "@OptIn(StoreWrite::class)\nclass A"),
-            "services own StoreWrite"
-        )
-        val storeOptIn = "@OptIn(StoreWrite::class)\nclass A"
-        assertEquals(
-            0,
-            markerViolations("dependency/DependencyCommandService.kt", storeOptIn),
-            "the dependency command service owns StoreWrite"
-        )
-        assertEquals(1, markerViolations("dependency/Other.kt", storeOptIn), "StoreWrite opt-in elsewhere in the dependency slice")
+        assertEquals(1, optInViolations("zq/ZqService.kt", "@OptIn(ClaimWrite::class)\nclass A"), "ClaimWrite outside ClaimService")
+        assertEquals(1, optInViolations("zq/Other.kt", "@OptIn(StoreWrite::class)\nclass A"), "StoreWrite outside a service")
+        assertEquals(0, optInViolations("claim\\ClaimService.kt", "@OptIn(ClaimWrite::class)\nclass A"), "the backslash form")
     }
 
     @Test
@@ -981,14 +965,14 @@ internal class WriteConfinementTest {
             "@OptIn(ExperimentalStdlibApi::class, StoreWrite::class)\nclass A",
             "@OptIn(markerClass = [StoreWrite::class])\nclass A"
         ).forEach {
-            assertEquals(1, optInViolations("application/tools/X.kt", it), "StoreWrite opt-in not flagged: $it")
+            assertEquals(1, optInViolations("zq/internal/wire/X.kt", it), "StoreWrite opt-in not flagged: $it")
             assertEquals(1, optInViolations(storePort, it), "StoreWrite opt-in not flagged in a port: $it")
         }
         val claimOptIn = "@OptIn(ClaimWrite::class)\nclass A"
         val bothOptIn = "@OptIn(ClaimWrite::class, StoreWrite::class)\nclass A"
         assertEquals(1, optInViolations("lifecycle/AdvanceService.kt", claimOptIn), "ClaimWrite in a service")
         assertEquals(1, optInViolations("itemwrite/ItemCommandService.kt", bothOptIn), "only ClaimWrite is denied in a service")
-        assertEquals(2, optInViolations("application/tools/X.kt", bothOptIn), "both counted")
+        assertEquals(2, optInViolations("zq/internal/wire/X.kt", bothOptIn), "both counted")
 
         // owner files stay green
         listOf(
@@ -1051,7 +1035,7 @@ internal class WriteConfinementTest {
 
     @Test
     fun `S8 the implementor matcher flags every way to implement a confined port outside the impl dirs`() {
-        val outside = "application/tools/X.kt"
+        val outside = "zq/internal/wire/X.kt"
         listOf(
             "class X(i: NoteStore) : NoteStore by i",
             "class X(i: NoteStore) : NoteStore by i {\n}",
@@ -1062,7 +1046,7 @@ internal class WriteConfinementTest {
             "class V :\n    ClaimStore {\n}",
             "class U(val r: NoteRepository) : NoteRepository by r"
         ).forEach {
-            val problems = implementorProblems(listOf(compositePort, noteRepositoryPort, src(outside, it)))
+            val problems = implementorProblems(portFixture() + compositePort + noteRepositoryPort + src(outside, it))
             assertEquals(1, problems.size, "not flagged: $it")
         }
         listOf(
@@ -1074,17 +1058,17 @@ internal class WriteConfinementTest {
             "val k = NoteStore::class",
             "val s = \"class X : NoteStore\""
         ).forEach {
-            assertEquals(emptyList(), implementorProblems(listOf(compositePort, src(outside, it))), "wrongly flagged: $it")
+            assertEquals(emptyList(), implementorProblems(portFixture() + compositePort + src(outside, it)), "wrongly flagged: $it")
         }
-        listOf("infrastructure/sqlite/repository/SqliteX.kt", "knowledge/internal/sqlite/nested/SqliteY.kt").forEach {
+        listOf("zq/internal/sqlite/SqliteX.kt", "zq/internal/sqlite/nested/SqliteY.kt").forEach {
             val text = "class Impl : NoteStore {\n}\nclass R : WorkItemRepository {\n}"
-            val problems = implementorProblems(listOf(compositePort, src(it, text)))
+            val problems = implementorProblems(portFixture() + compositePort + src(it, text))
             assertEquals(emptyList(), problems, "impl dirs may implement confined ports: $it")
         }
     }
 
     @Test
-    fun `S2 the port matcher requires every overload of every listed method and no marker elsewhere`() {
+    fun `S2 the port matcher requires every overload of every listed method`() {
         assertEquals(emptyList(), portProblems(portFixture()), "control: a correct tree has no problems")
         assertEquals(
             emptyList(),
@@ -1119,18 +1103,18 @@ internal class WriteConfinementTest {
                     if (c.port == "LinkStore" && n == "resolve") "${marked(c, n)}\n    ${marked(c, "findFrom")}" else marked(c, n)
                 }
             )
-        assertEquals(1, extra.size, "marker on an unlisted method of a listed port: $extra")
+        assertEquals(emptyList(), extra, "a marker on an unlisted method only over-confines")
 
         val absent = portProblems(portFixture { c, n -> if (c.port == "LinkStore" && n == "resolve") null else marked(c, n) })
         assertEquals(1, absent.size, "a listed method that is not declared: $absent")
 
-        val otherPort = src("application/port/Other.kt", "interface Other {\n    @StoreWrite suspend fun get(id: Int): Int\n}\n")
-        assertEquals(1, portProblems(portFixture() + otherPort).size, "marker on a method of an unlisted port")
+        val otherPort = src("zq/Other.kt", "interface Other {\n    @StoreWrite suspend fun get(id: Int): Int\n}\n")
+        assertEquals(emptyList(), portProblems(portFixture() + otherPort), "a marked unlisted port is no problem")
 
         val noInterface = portProblems(portFixture().filterNot { it.path.endsWith("/DocumentStore.kt") })
         assertEquals(1, noInterface.size, "a listed port that is not declared: $noInterface")
 
-        val plainPort = src("application/port/Other.kt", "interface Other {\n    suspend fun get(id: Int): Int\n}\n")
+        val plainPort = src("zq/Other.kt", "interface Other {\n    suspend fun get(id: Int): Int\n}\n")
         assertEquals(emptyList(), portProblems(portFixture() + plainPort), "an unmarked method of an unlisted port is fine")
     }
 
@@ -1183,7 +1167,7 @@ internal class WriteConfinementTest {
 
         val anonymousText =
             "class Host {\n    fun f() = object : LinkStore {\n        override suspend fun insert(x: Int): Int = x\n    }\n}"
-        val anonymous = overrideReport(ports + src("application/tools/Y.kt", anonymousText))
+        val anonymous = overrideReport(ports + src("zq/internal/wire/Y.kt", anonymousText))
         assertEquals(1, anonymous.problems.size, "an anonymous object implementing a confined port: ${anonymous.problems}")
 
         val chainedText = "class N : NoteRepository {\n    override suspend fun upsert(x: Int): Int = x\n}"
@@ -1220,6 +1204,197 @@ internal class WriteConfinementTest {
         assertEquals(0, buildScriptViolations(commented), "a comment mention")
         assertEquals(0, buildScriptViolations("tasks.test { jvmArgs(\"-Dx=StoreWriter\") }\n"), "a look-alike identifier")
         assertEquals(emptySet(), buildScriptTestOptIns(mainStore), "no test block, no test opt-ins")
+    }
+
+    // =========================================================================================================
+    // The synthetic slice zq: the path rules and the ports found from the tree
+    // =========================================================================================================
+
+    private val zqStore = src("zq/ZqStore.kt", "interface ZqStore {\n    @StoreWrite suspend fun put(x: Int): Int\n}\n")
+
+    private val zqSlice =
+        listOf(
+            zqStore,
+            src(
+                "zq/ZqService.kt",
+                "@file:OptIn(StoreWrite::class)\n\nimport $portPackage.StoreWrite\n\n" +
+                    "class ZqService(private val store: ZqStore) {\n    suspend fun save(x: Int): Int = store.put(x)\n}\n"
+            ),
+            src(
+                "zq/internal/sqlite/SqliteZqStore.kt",
+                "import $portPackage.StoreWrite\n\n" +
+                    "class SqliteZqStore : ZqStore {\n    @StoreWrite override suspend fun put(x: Int): Int = x\n}\n"
+            ),
+            src("zq/internal/app/ZqPlan.kt", "class ZqPlan(private val service: ZqService)\n"),
+            src("zq/internal/wire/ZqOp.kt", "class ZqOp(private val service: ZqService)\n")
+        )
+
+    /** Every text check on one file, summed: what the guard as a whole says about it. */
+    private fun fileViolations(
+        path: String,
+        text: String
+    ): Int =
+        markerViolations(path, text) +
+            optInViolations(path, text) +
+            suppressionViolations(text) +
+            aliasViolations(text) +
+            ownMarkerViolations(text)
+
+    @Test
+    fun `the synthetic slice is absent from the tree`() {
+        val slices = GuardSupport.productionSources().mapNotNull { GuardSupport.sliceOf(it.path) }.toSet()
+        assertTrue(slices.isNotEmpty())
+        assertTrue("zq" !in slices, "rename the synthetic slice: $slices")
+    }
+
+    @Test
+    fun `W-alias an import alias of a marker cannot hide an opt-in in a port`() {
+        val text = "@file:OptIn(W::class)\n\npackage x\n\nimport $portPackage.StoreWrite as W\n"
+        assertEquals(1, fileViolations("item/ItemStore.kt", text), "an aliased opt-in passed every check")
+    }
+
+    @Test
+    fun `W-alias flags a typealias and an import alias of either marker and nothing else`() {
+        listOf(
+            "typealias W = StoreWrite",
+            "typealias W = $portPackage.ClaimWrite",
+            "private typealias `W x` =\n    StoreWrite",
+            "import $portPackage.StoreWrite as W",
+            "import $portPackage.ClaimWrite as W"
+        ).forEach { assertEquals(1, aliasViolations(it), "not flagged: $it") }
+        listOf(
+            "import $portPackage.StoreWrite",
+            "import $portPackage.ClaimWrite",
+            "import a.b.StoreWriter as W",
+            "typealias W = StoreWriteResult",
+            "typealias W = List<String>",
+            "// typealias W = StoreWrite",
+            "val s = \"import a.StoreWrite as W\""
+        ).forEach { assertEquals(0, aliasViolations(it), "wrongly flagged: $it") }
+    }
+
+    @Test
+    fun `W-own a file cannot opt in to a marker it also puts on a declaration`() {
+        val own =
+            "@file:OptIn(StoreWrite::class)\n\npackage x\n\n" +
+                "interface ZqStore {\n    @StoreWrite suspend fun put(x: Int): Int\n}\n"
+        assertEquals(1, fileViolations("itemwrite/ItemCommandService.kt", own), "a service unlocked its own marker")
+        assertEquals(1, ownMarkerViolations(own))
+        assertEquals(1, ownMarkerViolations("@OptIn(ClaimWrite::class)\nclass A {\n    @$portPackage.ClaimWrite fun f() {}\n}"))
+        assertEquals(0, ownMarkerViolations("@file:OptIn(StoreWrite::class)\npackage x"), "an opt-in alone")
+        assertEquals(0, ownMarkerViolations("interface A {\n    @StoreWrite fun f()\n}"), "a marker use alone")
+        assertEquals(0, ownMarkerViolations("@file:OptIn(ClaimWrite::class)\nclass A { @StoreWrite fun f() {} }"), "another marker")
+    }
+
+    @Test
+    fun `only a slice-top service of a new slice may opt in to StoreWrite and never to ClaimWrite`() {
+        val store = "@file:OptIn(StoreWrite::class)\npackage x"
+        listOf(
+            "zq/internal/app/ZqService.kt",
+            "zq/internal/wire/ZqOp.kt",
+            "zq/internal/sqlite/SqliteZq.kt",
+            "zq/ZqStore.kt",
+            "zq/nested/ZqService.kt",
+            "platform/aa/AService.kt",
+            "model/x/XService.kt",
+            "server/XService.kt"
+        ).forEach { assertEquals(1, optInViolations(it, store), "not flagged: $it") }
+        assertEquals(1, optInViolations("zq/ZqService.kt", "@file:OptIn(ClaimWrite::class)\npackage x"), "ClaimWrite")
+        assertEquals(0, optInViolations("zq/ZqService.kt", store), "control: a new service owns StoreWrite")
+    }
+
+    /** Opt-in spellings the compiler accepts beyond `@OptIn` and `@file:OptIn`, plus a plain class reference; `%s` is the marker. */
+    private val unusualOptIns =
+        listOf(
+            "@get:OptIn(%s::class)\nval a = 1",
+            "@set:OptIn(%s::class)\nvar a = 1",
+            "@property:OptIn(%s::class)\nval a = 1",
+            "class A(@param:OptIn(%s::class) val a: Int)",
+            "@[OptIn(%s::class)]\nclass A",
+            "@file:[OptIn(%s::class)]\npackage x",
+            "import kotlin.OptIn as O\n\n@O(%s::class)\nclass A",
+            "typealias O = OptIn\n\n@O(%s::class)\nclass A",
+            "val k = %s::class"
+        )
+
+    @Test
+    fun `B1 a file that is not a marker's opt-in owner names it only in an import or a bare annotation on a function`() {
+        val store = unusualOptIns.map { it.format(STORE_WRITE) }
+        val claim = unusualOptIns.map { it.format(CLAIM_WRITE) }
+        listOf("zq/Other.kt", "zq/ZqStore.kt", "zq/internal/sqlite/SqliteZq.kt").forEach { path ->
+            store.forEach { assertEquals(1, fileViolations(path, it), "StoreWrite not refused in $path: $it") }
+        }
+        listOf("zq/ZqService.kt", "zq/ZqStore.kt", "zq/internal/sqlite/SqliteZq.kt").forEach { path ->
+            claim.forEach { assertEquals(1, fileViolations(path, it), "ClaimWrite not refused in $path: $it") }
+        }
+
+        // controls: the owners keep every spelling, and a non-owner keeps the import and the bare use on a function
+        store.forEach { assertEquals(0, fileViolations("zq/ZqService.kt", it), "StoreWrite owner: $it") }
+        claim.forEach { assertEquals(0, fileViolations(CLAIM_SERVICE, it), "ClaimWrite owner: $it") }
+        listOf(
+            "import $portPackage.StoreWrite\n\ninterface A {\n    @StoreWrite\n    suspend fun f(x: Int): Int\n}",
+            "class A : B {\n    @StoreWrite override suspend fun f(x: Int): Int = x\n}",
+            "class A : B {\n    @StoreWrite\n    @Throws(E::class)\n    internal override suspend fun f(x: Int): Int = x\n}",
+            "interface A {\n    @$portPackage.StoreWrite fun f()\n}"
+        ).forEach { assertEquals(0, fileViolations("zq/ZqStore.kt", it), "a bare use on a function: $it") }
+    }
+
+    @Test
+    fun `B1 a file cannot opt in to a marker in any spelling and also put it on a declaration`() {
+        val member = "\n\ninterface ZqStore {\n    @StoreWrite suspend fun put(x: Int): Int\n}\n"
+        listOf(
+            "@file:[OptIn(StoreWrite::class)]\npackage x",
+            "import kotlin.OptIn as O\n\n@O(StoreWrite::class)\nclass A",
+            "@get:OptIn(StoreWrite::class)\nval a = 1"
+        ).forEach {
+            assertEquals(1, fileViolations("zq/ZqService.kt", it + member), "a service unlocked its own marker: $it")
+        }
+    }
+
+    @Test
+    fun `S8 a confined port found from the tree is checked without a listing`() {
+        val zqImpl = "class X : ZqStore"
+        assertEquals(1, implementorProblems(listOf(zqStore, src("zq/internal/app/X.kt", zqImpl))).size, "derived port")
+        val itemStore = src("zq/ItemStore.kt", "interface ItemStore {\n    @StoreWrite suspend fun update(x: Int): Int\n}\n")
+        val platformImpl = src("platform/sqlite/Y.kt", "class Y : ItemStore")
+        assertEquals(1, implementorProblems(listOf(itemStore, platformImpl)).size, "platform implementor")
+        assertEquals(
+            emptyList(),
+            implementorProblems(listOf(zqStore, itemStore, src("zq/internal/sqlite/X.kt", "$zqImpl\nclass Y : ItemStore"))),
+            "control: the impl dir"
+        )
+    }
+
+    @Test
+    fun `S3 an unmarked override of a derived port method is flagged`() {
+        val impl = src("zq/internal/sqlite/X.kt", "class X : ZqStore {\n    override suspend fun put(x: Int): Int = x\n}")
+        val report = overrideReport(listOf(zqStore, impl))
+        assertEquals(1, report.examined)
+        assertEquals(1, report.problems.size, "derived port override: ${report.problems}")
+    }
+
+    @Test
+    fun `S2 the floor flags an unmarked listed method and ignores an unlisted marked port`() {
+        assertEquals(emptyList(), portProblems(portFixture() + zqStore), "an unlisted marked port")
+        val problems =
+            portProblems(portFixture { c, n -> if (c.port == "ItemStore" && n == "update") unmarked(n) else marked(c, n) })
+        assertEquals(1, problems.size, "unmarked ItemStore.update: $problems")
+    }
+
+    @Test
+    fun `a new slice added to the real sources passes every check with no edit to the guard`() {
+        val production = GuardSupport.productionSources()
+        val tree = production + zqSlice
+        assertEquals(emptyMap(), GuardSupport.countByFile(tree) { fileViolations(it.path, it.text) })
+        assertEquals(emptyList(), implementorProblems(tree))
+        assertEquals(emptyList(), portProblems(tree))
+        val report = overrideReport(tree)
+        assertEquals(emptyList(), report.problems)
+        assertEquals(overrideReport(production).examined + 1, report.examined, "control: the zq override is examined")
+        assertTrue(
+            confinedImplementors(tree).any { it.first == "zq/internal/sqlite/SqliteZqStore.kt" },
+            "control: the zq store is a confined implementor"
+        )
     }
 
     @Test

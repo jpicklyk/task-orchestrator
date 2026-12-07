@@ -38,6 +38,8 @@ class SliceRulesTest {
             "import $root.zq.R",
             "import $root.platform.port.Clock",
             "import kotlinx.serialization.json.JsonObject",
+            "import java.sql.Connection",
+            "import java.util.concurrent.ConcurrentHashMap",
             "val x: $root.server.Host? = null"
         )) {
             assertEquals(listOf(path), rules(file(path, line)).m1().paths(), line)
@@ -46,6 +48,7 @@ class SliceRulesTest {
             file(
                 path,
                 "import java.util.UUID",
+                "import java.time.*",
                 "import kotlin.reflect.KClass",
                 "import $root.model.note.Note",
                 "/** See [$root.zq.R]. */",
