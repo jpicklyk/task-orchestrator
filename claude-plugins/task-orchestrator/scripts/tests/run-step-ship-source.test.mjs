@@ -70,6 +70,9 @@ function fakeServer(f, over = {}) {
     items: { [A]: { ...READY }, [B]: { ...READY } },
     decision: { status: 'open' },
     failRead: null,
+    // the other runs of the root: pages by status, and each run's frontier
+    runPages: {},
+    frontiers: {},
     ...over,
   }
   s.answer = (a) => {
@@ -92,6 +95,14 @@ function fakeServer(f, over = {}) {
       })
     }
     if (a.tool === 'runs_read' && args.select === 'get') return ok(s.run)
+    if (a.tool === 'runs_read' && args.select === 'list') {
+      const pages = s.runPages[args.status] || [[]]
+      if (pages === 'fail') return { ok: false, error: { code: 'internal', message: 'no' } }
+      const n = args.cursor ? Number(args.cursor) : 0
+      const more = n + 1 < pages.length
+      return ok({ items: pages[n].map((runId) => ({ runId, status: args.status, hints: {} })), page: more ? { truncated: true, next: String(n + 1) } : { truncated: false } })
+    }
+    if (a.tool === 'runs_read' && args.select === 'frontier') return ok({ runId: args.runId, ready: [], inFlight: [], waiting: [], ...s.frontiers[args.runId] })
     if (a.tool === 'runs_read') return ok({ runId: SERVER_RUN, seats: args.ended === true ? s.seats : [] })
     if (a.tool === 'config' && op.op === 'effective') return ok({ results: [{ ok: true, rootId: op.rootId, ...(s.runSteps ? { runSteps: s.runSteps } : {}) }] })
     if (a.tool === 'config') return ok({ results: [{ ok: true, key: op.key, body: 'a rule' }] })
@@ -184,6 +195,7 @@ test('b8a9b6e0 S1: with no served run_steps the rebuilt steps are empty, and a d
   build(f, fakeServer(f))
   assert.deepEqual(shipDoc(f).meta.postRun, [])
   assert.equal(shipDoc(f).items[0].branch, null)
+  assert.match(shipDoc(f).meta.shipRefused, /detached HEAD/)
 })
 
 test('b8a9b6e0 S2 (AC1, AC3): each unusable source is a done with a decision report and no ship.json; a later request starts over', () => {
@@ -266,7 +278,7 @@ test('b8a9b6e0 S4 (AC2): with no run the same entry ships; the record says no ru
   const f = repo()
   const server = fakeServer(f, { runSteps: LIVE, items: { [A]: { ...READY, record: true, missing: ['ship'] } } })
   const r = build(f, server, { run: undefined, worktree: f.wt })
-  assert.deepEqual(calls(r.actions, 'runs_read'), [])
+  assert.deepEqual(calls(r.actions, 'runs_read').map((a) => `${a.args.select} ${a.args.status}`), ['list open', 'list paused'])
   const doc = shipDoc(f)
   assert.equal(doc.args.runId, null)
   assert.equal(doc.args.serverRunId, null)
@@ -363,13 +375,13 @@ test('b8a9b6e0 (AC1, AC3): a shared worktree that is gone still rebuilds; ship a
     remove(f)
     build(f, server)
     const doc = shipDoc(f)
-    assert.equal(doc.meta.worktreeGone, f.wt, how)
+    assert.match(doc.meta.shipRefused, /worktree is gone/, how)
     assert.deepEqual([doc.items[0].worktree, doc.items[0].branch], [f.wt, 'feat/x'], how)
     same(doc.args.repoRoot, f.main)
 
     const refusedShip = send(f, server, SHIP)
     assert.equal(stepDecides(refusedShip.actions).length, 0, how)
-    assert.match(reports(refusedShip.actions).join('|'), /worktree is gone.*--ship.*`worktree`/, how)
+    assert.match(reports(refusedShip.actions).join('|'), /--ship again with `worktree` on the PR branch, then ship: the worktree is gone/, how)
 
     const done = send(f, server, { event: 'merged', sha })
     const inputs = stepDecides(done.actions)[0].inputs
@@ -385,19 +397,21 @@ test('b8a9b6e0 (AC1, AC3): a shared worktree that is gone still rebuilds; ship a
   }
 })
 
-test('b8a9b6e0: with the shared worktree gone, a named worktree must be listed and is never the main checkout; a listed one rebuilds', () => {
+test('b8a9b6e0: with the shared worktree gone, a named worktree must be listed and the main checkout takes no ship; a listed one rebuilds', () => {
   const f = repo()
   const server = fakeServer(f, { runSteps: FOLD })
   git(f.main, 'worktree', 'remove', f.wt)
   build(f, server)
-  for (const [worktree, reason] of [['/no/such/tree', /not listed/], [slash(f.main), /main checkout/]]) {
-    const r = build(f, server, { worktree })
-    assert.match(r.done, reason)
-  }
+  assert.match(build(f, server, { worktree: '/no/such/tree' }).done, /not listed/)
+  // on a branch of its own the main checkout is still not the tree the run names
+  git(f.main, 'checkout', '-q', '-b', 'other')
+  build(f, server, { worktree: slash(f.main) })
+  assert.match(shipDoc(f).meta.shipRefused, /main checkout/)
+  assert.equal(stepDecides(send(f, server, SHIP).actions).length, 0)
   const again = slash(join(f.dir, 'again'))
   git(f.main, 'worktree', 'add', '-q', again, 'feat/x')
   build(f, server, { worktree: again })
-  assert.equal(shipDoc(f).meta.worktreeGone, undefined)
+  assert.equal(shipDoc(f).meta.shipRefused, undefined)
   assert.equal(shipDoc(f).items[0].worktree, again)
   assert.deepEqual(stepDecides(send(f, server, SHIP).actions).map((a) => a.inputs.worktrees[0].path), [again])
 })
@@ -414,4 +428,93 @@ test('b8a9b6e0: a gone worktree is rebuilt only from inside the repository that 
     assert.ok(/ decision/.test(r.done) && /repository|base/.test(r.done), r.done)
     assert.equal(existsSync(`${f.folder}/ship.json`), false)
   }
+})
+
+const refusal = (f, server) => {
+  const r = send(f, server, SHIP)
+  assert.equal(stepDecides(r.actions).length, 0, 'an accept step was asked')
+  return reports(r.actions).join('|')
+}
+const asked = (f, server) => stepDecides(send(f, server, SHIP).actions).map((a) => a.inputs.worktrees[0].path)
+
+test('b8a9b6e0: ship is refused on a tree that cannot be the pull request branch; merged still runs', () => {
+  const perItem = (s) => { s.run.hints = { plan: PLAN_ID, worktreeMode: 'per-item' } }
+  const cases = [
+    ['no run, the main checkout on main', () => {}, (f) => slash(f.main), { run: undefined }, /default branch main/],
+    ['no run, a tree on master', (f) => git(f.wt, 'checkout', '-q', '-b', 'master'), (f) => f.wt, { run: undefined }, /default branch master/],
+    ['no run, a detached tree', (f) => git(f.wt, 'checkout', '-q', '--detach'), (f) => f.wt, { run: undefined }, /detached HEAD/],
+    ['per-item run, the main checkout on a branch', (f) => git(f.main, 'checkout', '-q', '-b', 'other'), (f) => slash(f.main), {}, /main checkout/],
+  ]
+  for (const [name, arrange, tree, over, reason] of cases) {
+    const f = repo()
+    const server = fakeServer(f, { runSteps: [...FOLD, ...LIVE], items: { [A]: { ...READY, record: true, missing: ['ship'] } } })
+    if (!('run' in over)) perItem(server)
+    arrange(f)
+    build(f, server, { ...over, worktree: tree(f) })
+    assert.match(shipDoc(f).meta.shipRefused, reason, name)
+    const text = refusal(f, server)
+    assert.match(text, reason, name)
+    // what to pass is not clipped off the needs line
+    assert.match(text, /needs: send step --ship again with `worktree` on the PR branch, then ship: /, name)
+    assert.equal(advances(send(f, server, MERGED).actions).length, 1, name)
+  }
+})
+
+test('b8a9b6e0: the default branch is the one origin/HEAD names', () => {
+  const f = repo()
+  const server = fakeServer(f, { runSteps: FOLD })
+  git(f.wt, 'checkout', '-q', '-b', 'trunk')
+  git(f.main, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD')
+  git(f.main, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
+  build(f, server, { run: undefined, worktree: f.wt })
+  assert.match(refusal(f, server), /default branch trunk/)
+  // the same request again, from the main checkout: origin/HEAD makes `main` an ordinary branch
+  rmSync(f.folder, { recursive: true, force: true })
+  build(f, server, { run: undefined, worktree: slash(f.main) })
+  assert.deepEqual(asked(f, server), [slash(f.main)])
+})
+
+test('b8a9b6e0: the main checkout takes ship with no run on a branch, and with a run that names it', () => {
+  for (const [name, over] of [['no run', { run: undefined }], ['a run that names it', {}]]) {
+    const f = repo()
+    const server = fakeServer(f, { runSteps: FOLD })
+    server.run.hints.worktree = slash(f.main)
+    git(f.main, 'checkout', '-q', '-b', 'other')
+    build(f, server, { ...over, worktree: slash(f.main) })
+    assert.deepEqual(asked(f, server), [slash(f.main)], name)
+  }
+})
+
+test('b8a9b6e0: with no run, an item an open or paused run holds is not rebuilt; every page of runs is read', () => {
+  const OTHER = '11111111-1111-4111-8111-111111111111'
+  const HOLDER = '22222222-2222-4222-8222-222222222222'
+  const cases = [
+    ['open, second page, in flight', { runPages: { open: [[OTHER], [HOLDER]] }, frontiers: { [HOLDER]: { inFlight: [{ id: 'aaaaaaaa' }] } } }, /run 22222222 is open and holds aaaaaaaa/],
+    ['paused, waiting', { runPages: { paused: [[HOLDER]] }, frontiers: { [HOLDER]: { waiting: [{ id: 'aaaaaaaa' }] } } }, /run 22222222 is paused and holds aaaaaaaa/],
+    ['open, ready', { runPages: { open: [[HOLDER]] }, frontiers: { [HOLDER]: { ready: [{ id: 'aaaaaaaa' }] } } }, /holds aaaaaaaa/],
+    ['runs unreadable', { runPages: { open: 'fail' } }, /open runs failed: internal/],
+  ]
+  for (const [name, over, reason] of cases) {
+    const f = repo()
+    const r = build(f, fakeServer(f, over), { run: undefined, worktree: f.wt })
+    assert.match(r.done, reason, name)
+    assert.equal(existsSync(`${f.folder}/ship.json`), false, name)
+  }
+  const f = repo()
+  build(f, fakeServer(f, { runPages: { open: [[OTHER]] }, frontiers: { [OTHER]: { ready: [{ id: 'bbbbbbbb' }] } } }), { run: undefined, worktree: f.wt })
+  assert.ok(existsSync(`${f.folder}/ship.json`), 'a run holding another item does not refuse')
+})
+
+test('b8a9b6e0: a refused request over a rebuilt folder leaves its document and Ship state as they were', () => {
+  const f = repo()
+  const server = fakeServer(f, { runSteps: [...FOLD, ...LIVE], items: { [A]: { ...READY, record: true, missing: ['ship'] } } })
+  git(f.main, 'worktree', 'remove', f.wt)
+  build(f, server)
+  const failing = (a) => ({ step: a.inputs.step, outcome: 'failed', reason: 'no host' })
+  send(f, server, MERGED, failing)
+  const before = [readFileSync(`${f.folder}/ship.json`, 'utf8'), state(f)]
+  assert.match(build(f, server, { worktree: '/no/such/tree' }).done, /not listed/)
+  assert.deepEqual([readFileSync(`${f.folder}/ship.json`, 'utf8'), state(f)], before)
+  server.decision = { status: 'answered', answer: { option: 'skip' } }
+  assert.equal(advances(send(f, server, MERGED, failing).actions).length, 1)
 })
