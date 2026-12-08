@@ -1,10 +1,11 @@
 // post-merge-cleanup.mjs - removes what a shipped run created: its worktrees, their local and remote branches
 // and its recovery refs, each only when its work is in the merged result. It owns that judgement. Every fact is
 // read before the first deletion (the one earlier write is a fetch of a merge commit that is not local yet),
-// nothing is forced, and whatever stays is named with the reason. Git is reached through the injected `git`.
+// nothing is forced (each ref goes by compare-and-delete), and whatever stays is named with the reason. Ignored
+// files go with their worktree and are listed. Git is reached through the injected `git`.
 
-import { existsSync, realpathSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, lstatSync, realpathSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { worktreeKey } from '../run-planner-lib.mjs'
 
 export class CleanupError extends Error {
@@ -17,6 +18,7 @@ export class CleanupError extends Error {
 const NOT_MERGED = 'work not in the merged result'
 // Keeps one diff command under the Windows command line limit.
 const PATHS_PER_CALL = 4000
+const IGNORED_LISTED = 50
 
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
 const id8 = (x) => String(x).replace(/-/g, '').slice(0, 8).toLowerCase()
@@ -69,6 +71,17 @@ function upstreamOf(git, root, branch) {
   }
 }
 
+function* chunks(paths) {
+  for (let i = 0; i < paths.length;) {
+    const chunk = []
+    for (let size = 0; i < paths.length && size < PATHS_PER_CALL; i += 1) {
+      chunk.push(paths[i])
+      size += paths[i].length + 1
+    }
+    yield chunk
+  }
+}
+
 /** The merge commit must be here to judge against: fetched once from a shipped branch's remote when it is not. */
 function ensureCommit(git, root, sha, worktrees) {
   const here = () => git(root, ['cat-file', '-e', `${sha}^{commit}`]).status === 0
@@ -94,12 +107,7 @@ function inMerged(git, root, sha, commit) {
   const paths = changed.stdout.split('\0').filter(Boolean)
   // a name that is not UTF-8 cannot be handed back to git intact
   if (paths.some((p) => p.includes('\uFFFD'))) return false
-  for (let i = 0; i < paths.length;) {
-    const chunk = []
-    for (let size = 0; i < paths.length && size < PATHS_PER_CALL; i += 1) {
-      chunk.push(paths[i])
-      size += paths[i].length + 1
-    }
+  for (const chunk of chunks(paths)) {
     const same = git(root, ['--literal-pathspecs', 'diff', '--quiet', '--no-ext-diff', '--no-textconv', '--ignore-submodules=none', commit, sha, '--', ...chunk])
     if (same.status !== 0) return false
   }
@@ -116,6 +124,50 @@ function otherRun(runs, entry) {
   return run ? `open run ${id8(run.runId)} uses it` : null
 }
 
+/**
+ * `status` does not look at a file marked assume-unchanged or skip-worktree, so each one is compared here. Returns
+ * why the worktree stays, or null. What cannot be compared stays; an absent skip-worktree file (a sparse checkout)
+ * holds nothing to lose.
+ */
+function hiddenChange(git, tree) {
+  const listing = git(tree, ['ls-files', '-v', '--stage', '-z'])
+  if (listing.status !== 0) return `cannot read its index: ${message(listing)}`
+  const held = (file) => `a change hidden from status (assume-unchanged or skip-worktree): ${file}`
+  const present = new Map()
+  for (const row of listing.stdout.split('\0').filter(Boolean)) {
+    // "<tag> <mode> <oid> <stage>\t<path>": a lower-case tag is assume-unchanged, S or s is skip-worktree
+    const [tag, mode, oid] = row.split(' ', 3)
+    const skip = tag.toUpperCase() === 'S'
+    if (!skip && tag === tag.toUpperCase()) continue
+    const file = row.slice(row.indexOf('\t') + 1)
+    if (file.includes('�')) return held(file)
+    let stat = null
+    try {
+      stat = lstatSync(join(tree, file))
+    } catch (e) {
+      if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') return held(file)
+    }
+    if (!stat && skip) continue
+    if (!stat || !stat.isFile() || !mode.startsWith('100')) return held(file)
+    present.set(file, oid)
+  }
+  for (const chunk of chunks([...present.keys()])) {
+    const hashed = git(tree, ['hash-object', '--', ...chunk])
+    if (hashed.status !== 0) return `cannot compare a file hidden from status: ${message(hashed)}`
+    const oids = hashed.stdout.split('\n')
+    const changed = chunk.find((file, i) => String(oids[i]).trim() !== present.get(file))
+    if (changed) return held(changed)
+  }
+  return null
+}
+
+/** What `git worktree remove` deletes without a word: the ignored paths, a wholly ignored directory once. */
+function ignoredIn(git, tree) {
+  const r = git(tree, ['status', '--porcelain', '-z', '--ignored', '--untracked-files=normal', '--ignore-submodules=none'])
+  if (r.status !== 0) return { reason: `cannot list its ignored files: ${message(r)}` }
+  return { paths: r.stdout.split('\0').filter((row) => row.startsWith('!! ')).map((row) => row.slice(3)) }
+}
+
 function worktreeReason({ git, root, sha, cwd, found, isMain, entry }) {
   if (isMain) return 'the main worktree'
   if (found.locked) return 'locked'
@@ -124,6 +176,8 @@ function worktreeReason({ git, root, sha, cwd, found, isMain, entry }) {
   const status = git(found.path, ['status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none'])
   if (status.status !== 0) return `cannot read its status: ${message(status)}`
   if (status.stdout.trim()) return 'uncommitted or untracked changes'
+  const hidden = hiddenChange(git, found.path)
+  if (hidden) return hidden
   if (!inMerged(git, root, sha, found.head)) return NOT_MERGED
   const here = canonical(cwd)
   const there = canonical(found.path)
@@ -156,6 +210,8 @@ function judgeWorktree({ git, root, sha, cwd, listed, runs, scopeRole, shipped, 
   const elsewhere = branch ? listed.find((l, i) => i !== at && l.branch === branch) : null
   if (!hold && elsewhere) hold = `${branch} is checked out in ${elsewhere.path}`
   if (!hold && tip && !inMerged(git, root, sha, tip)) hold = NOT_MERGED
+  const ignored = !hold && found ? ignoredIn(git, found.path) : { paths: [] }
+  if (ignored.reason) hold = ignored.reason
   if (hold) {
     if (found) out.left.push({ thing: tree, reason: hold })
     const reason = found ? 'its worktree is left' : hold
@@ -165,54 +221,73 @@ function judgeWorktree({ git, root, sha, cwd, listed, runs, scopeRole, shipped, 
     return
   }
 
-  if (found) {
-    acts.worktrees.push(() => {
-      const r = git(root, ['worktree', 'remove', found.path])
-      if (r.status === 0) out.removed.push(tree)
-      else out.left.push({ thing: tree, reason: message(r) })
-    })
-  } else out.absent.push(tree)
-  if (!branch) return
+  if (!found) out.absent.push(tree)
+  const removeTree = () => {
+    if (!found) return true
+    const r = git(root, ['worktree', 'remove', found.path])
+    // a removal that failed part-way has deleted some of them too
+    const gone = ignored.paths.filter((p) => !existsSync(join(found.path, p)))
+    out.deletedIgnored.push(...gone.slice(0, IGNORED_LISTED).map((p) => `${entry.path}/${p}`))
+    if (gone.length > IGNORED_LISTED) out.deletedIgnored.push(`${entry.path}: ${gone.length - IGNORED_LISTED} more`)
+    if (r.status === 0) out.removed.push(tree)
+    else out.left.push({ thing: tree, reason: message(r) })
+    return r.status === 0
+  }
+  if (!branch) return void acts.push(removeTree)
   if (!tip) {
     out.absent.push(`branch ${branch}`)
     if (upstream.remote) out.left.push({ thing: remoteThing, reason: 'no local branch to verify it against' })
-    return
+    return void acts.push(removeTree)
   }
-  acts.branches.push(() => {
+  const removeBranch = () => {
     const thing = `branch ${branch}`
-    const user = listWorktrees(git, root).find((l) => l.branch === branch)
-    if (user) {
-      out.left.push({ thing, reason: `checked out in ${user.path}` })
-      return
+    const leave = (reason) => {
+      out.left.push({ thing, reason })
+      return false
     }
+    const user = listWorktrees(git, root).find((l) => l.branch === branch)
+    if (user) return leave(`checked out in ${user.path}`)
     // compare-and-delete: refused when the tip is no longer the one judged
     const r = git(root, ['update-ref', '--no-deref', '-d', `refs/heads/${branch}`, tip])
-    if (r.status !== 0) {
-      out.left.push({ thing, reason: message(r) })
-      return
-    }
+    if (r.status !== 0) return leave(message(r))
     git(root, ['config', '--remove-section', `branch.${branch}`]) // no section is fine
     out.removed.push(thing)
+    return true
+  }
+  const removeRemote = judgeRemote({ git, root, branch, tip, upstream, thing: remoteThing, out })
+  const keepRemote = (reason) => {
+    if (removeRemote) out.left.push({ thing: remoteThing, reason })
+  }
+  // the worktree, then the local branch, then the remote one: a step that fails keeps what comes after it
+  acts.push(() => {
+    if (!removeTree()) {
+      out.left.push({ thing: `branch ${branch}`, reason: 'its worktree is left' })
+      keepRemote('its worktree is left')
+    } else if (!removeBranch()) keepRemote('its local branch is left')
+    else if (removeRemote) removeRemote()
   })
-  judgeRemote({ git, root, branch, tip, upstream, thing: remoteThing, out, acts })
 }
 
-/** The remote branch is the local branch's own upstream, at the tip just verified; any other ref is never touched. */
-function judgeRemote({ git, root, branch, tip, upstream, thing, out, acts }) {
-  const leave = (reason) => out.left.push({ thing, reason })
+/**
+ * The remote branch is the local branch's own upstream, at the tip just verified; any other ref is never touched.
+ * Returns its deletion, or nothing when it is absent or stays.
+ */
+function judgeRemote({ git, root, branch, tip, upstream, thing, out }) {
+  const leave = (reason) => void out.left.push({ thing, reason })
   const ref = `refs/heads/${branch}`
   if (!upstream.remote || upstream.remote === '.' || !upstream.merge) return leave('no upstream')
   if (upstream.merge !== ref) return leave(`its upstream has another name (${upstream.merge})`)
   const ls = git(root, ['ls-remote', '--', upstream.remote, ref])
   if (ls.status !== 0) return leave(`cannot read the remote: ${message(ls)}`)
   const row = ls.stdout.split('\n').map((l) => l.trim().split('\t')).find((l) => l[1] === ref)
-  if (!row) return out.absent.push(thing)
+  if (!row) return void out.absent.push(thing)
   if (row[0] !== tip) return leave('moved since the local tip')
-  acts.remotes.push(() => {
-    const r = git(root, ['push', '--delete', '--', upstream.remote, ref])
+  return () => {
+    // compare-and-delete: the lease refuses the deletion when the branch is no longer at the tip judged
+    const r = git(root, ['push', `--force-with-lease=${ref}:${tip}`, '--', upstream.remote, `:${ref}`])
     if (r.status === 0) out.removed.push(thing)
     else leave(message(r))
-  })
+  }
 }
 
 /** The recovery refs of one shipped item, by exact name. */
@@ -226,7 +301,7 @@ function judgeRefs({ git, root, sha, runs, item, out, acts }) {
     if (run) out.left.push({ thing, reason: `open run ${id8(run.runId)} uses it` })
     else if (!inMerged(git, root, sha, value)) out.left.push({ thing, reason: NOT_MERGED })
     else {
-      acts.refs.push(() => {
+      acts.push(() => {
         const r = git(root, ['update-ref', '--no-deref', '-d', ref, value])
         if (r.status === 0) out.removed.push(thing)
         else out.left.push({ thing, reason: message(r) })
@@ -236,7 +311,7 @@ function judgeRefs({ git, root, sha, runs, item, out, acts }) {
 }
 
 /**
- * cleanup({inputs, runs, cwd, git}) -> {removed:[], left:[{thing, reason}], absent:[]}.
+ * cleanup({inputs, runs, cwd, git}) -> {removed:[], left:[{thing, reason}], absent:[], deletedIgnored:[]}.
  * inputs: the post-merge step inputs ({sha, shipped}); runs: {runs:[{runId, worktree, branch, members}], scopeRole?},
  * every other open or paused run of the root; git(cwd, args) -> {status, stdout, stderr}.
  * Throws CleanupError (1: nothing can be judged; 2: wrong argument shape).
@@ -248,12 +323,12 @@ export function cleanup({ inputs, runs, cwd, git }) {
   if (!root || git(root, ['rev-parse', '--git-dir']).status !== 0) throw new CleanupError(1, `no repository at ${root || '(no repoRoot)'}`)
   ensureCommit(git, root, sha, shipped.worktrees)
   const listed = listWorktrees(git, root)
-  const out = { removed: [], left: [], absent: [] }
-  const acts = { remotes: [], worktrees: [], branches: [], refs: [] }
+  const out = { removed: [], left: [], absent: [], deletedIgnored: [] }
+  const acts = []
   for (const entry of shipped.worktrees) {
     judgeWorktree({ git, root, sha, cwd, listed, runs: runs.runs, scopeRole: runs.scopeRole, shipped, entry, out, acts })
     for (const item of entry.items) judgeRefs({ git, root, sha, runs: runs.runs, item, out, acts })
   }
-  for (const act of [...acts.remotes, ...acts.worktrees, ...acts.branches, ...acts.refs]) act()
+  for (const act of acts) act()
   return out
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // post-merge-cleanup.mjs --inputs <step inputs json> --runs <other runs json>
 // Removes what a shipped run created; the judgement is lib/post-merge-cleanup.mjs. Prints
-// {removed, left:[{thing, reason}], absent}. Exit 0: judged, even when things are left. Exit 1: nothing could be
+// {removed, left:[{thing, reason}], absent, deletedIgnored}. Exit 0: judged, even when things are left. Exit 1: nothing could be
 // judged (no repository, or the merge commit is not available). Exit 2: wrong arguments.
 
 import { spawnSync } from 'node:child_process'

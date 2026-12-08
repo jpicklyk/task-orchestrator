@@ -44,11 +44,11 @@ Write the step's inputs, as given, to an inputs file. Keep both files outside th
 node "<plugin root>/scripts/post-merge-cleanup.mjs" --inputs <inputs file> --runs <runs file>
 ```
 
-It prints `{removed, left: [{thing, reason}], absent}`. It deletes a thing only when its work is in the merged commit and nothing uncommitted would be lost, never with force. Running it again is safe.
+It prints `{removed, left: [{thing, reason}], absent, deletedIgnored}`. It deletes a thing only when its work is in the merged commit, never with force. A worktree with an uncommitted or untracked change, an edited assume-unchanged or skip-worktree file included, is left. Ignored files are deleted with their worktree and listed in `deletedIgnored`. A shared worktree stays while its feature item (`shipped.scopeId`) is not terminal. Running it again is safe.
 
 ## 4. Answer
 
-- Exit 0: `done`, also when things were left. Put every `left` entry in `reason` and in your report, so a person can finish them.
+- Exit 0: `done`, also when things were left. Put every `left` entry in `reason` and in your report, so a person can finish them, and every `deletedIgnored` entry too, so a person knows what went.
 - Exit 1 or 2: `failed`, with the script's message.
 
 The step's meters line goes on the closure record (the note with `purpose: closure-record`) of `shipped.scopeId`, or of the first item `shipped.worktrees` lists when there is no scope item.
