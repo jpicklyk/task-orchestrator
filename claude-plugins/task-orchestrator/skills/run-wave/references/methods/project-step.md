@@ -35,7 +35,7 @@ Never improvise a missing procedure. A step's `command`, when declared, is the c
 
 ## A post-merge step
 
-`inputs.when` `post-merge` also carries `inputs.sha`, the merged commit, and `inputs.shipped`, what the run made for the items that merge ships: `{runId, rootId, repoRoot, mode, scopeId, worktrees}`, each worktree as `{path, branch, created, unshipped, items: [{short, id, seats}]}`. `created` is true only for a worktree this run added; `unshipped` names the plan items in it that are not shipping.
+`inputs.when` `post-merge` also carries `inputs.sha`, the merged commit, and `inputs.shipped`, what the run made for the items that merge ships and for the event's items already terminal: `{runId, rootId, repoRoot, mode, scopeId, worktrees}`, each worktree as `{path, branch, created, unshipped, items: [{short, id, seats}]}`. `created` is true only for a worktree this run added; `unshipped` names the plan items in it that are neither.
 
 ## Output
 

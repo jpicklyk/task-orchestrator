@@ -51,4 +51,4 @@ It prints `{removed, left: [{thing, reason}], absent}`. It deletes a thing only 
 - Exit 0: `done`, also when things were left. Put every `left` entry in `reason` and in your report, so a person can finish them.
 - Exit 1 or 2: `failed`, with the script's message.
 
-The step's meters line goes on the closure record (the note with `purpose: closure-record`) of `shipped.scopeId`, or of the first shipped item when there is no scope item.
+The step's meters line goes on the closure record (the note with `purpose: closure-record`) of `shipped.scopeId`, or of the first item `shipped.worktrees` lists when there is no scope item.
