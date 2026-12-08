@@ -1528,7 +1528,7 @@ export function missingNoteDeferrals(snap) {
   };
 }
 
-const worktreeKey = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+export const worktreeKey = (p) => String(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 
 /**
  * worktreeConflicts(items, otherRuns) -> string[]: one refusal per planned worktree path (normalized,

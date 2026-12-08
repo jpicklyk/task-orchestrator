@@ -2945,3 +2945,89 @@ test('adb6cc21 RS-S10 (AC5): feature closure reads the parent and its children a
   assert.equal(reviewers(shipFlow(ex, MERGED)).length, 1)
 })
 
+
+// =============================================================================================
+// Item 77a1348d: the post-merge inputs carry the merge and the shipped run's record, for the cleanup step.
+// =============================================================================================
+
+test('77a1348d: the post-merge decide inputs carry sha and shipped, with created true only for an add this run made', () => {
+  const record = (b) => {
+    b.meta.postRun = LIVE
+    b.args.items[0].worktree = '/repo/trees/a'
+    b.args.items[1].worktree = '/repo/trees/b'
+    b.meta.worktreesToCreate = [{ path: '/repo/Trees/a/', branch: b.args.items[0].branch }, { path: '/repo/trees/b', branch: b.args.items[1].branch }]
+  }
+  const ex = shipRun(LIVE, { items: { bbbbbbbb: { ...READY } } }, { mutatePlan: record })
+  mkdirSync(join(ex.runDir, 'step', 'plan'), { recursive: true })
+  writeFileSync(join(ex.runDir, 'step', 'plan', 'worktree-0.json'), JSON.stringify({ status: 0, stdout: '' }))
+  writeFileSync(join(ex.runDir, 'step', 'plan', 'worktree-1.json'), JSON.stringify({ status: 128, stdout: '' }))
+  shipFlow(ex, { event: 'ship' })
+  const inputs = stepDecides(shipFlow(ex, { event: 'merged', sha: MERGE_SHA }))[0].inputs
+  const args = ex.bound.args
+  assert.equal(inputs.sha, MERGE_SHA)
+  const { worktrees, ...shipped } = inputs.shipped
+  assert.deepEqual(shipped, { runId: args.runId, rootId: args.rootId, repoRoot: args.repoRoot, mode: args.worktreeMode, scopeId: ex.bound.meta.scopeId || null })
+  assert.deepEqual(worktrees.map((w) => ({ path: w.path, branch: w.branch, created: w.created, unshipped: w.unshipped })), [
+    { path: '/repo/trees/a', branch: args.items[0].branch, created: true, unshipped: [] },
+    { path: '/repo/trees/b', branch: args.items[1].branch, created: false, unshipped: [] },
+  ])
+  assert.deepEqual(worktrees[0].items, [{ short: args.items[0].short, id: args.items[0].id, seats: [...new Set(args.items[0].stages.map((s) => s.seat))] }])
+})
+
+test('77a1348d: shipped lists only the shipping items, and names the others of a shared worktree as unshipped', () => {
+  const ex = shipRun(LIVE, {}, { mutatePlan: (b) => { b.meta.postRun = LIVE; b.args.items.forEach((it) => { it.worktree = '/repo/trees/shared' }) } })
+  shipFlow(ex, SHIP)
+  const { worktrees } = stepDecides(shipFlow(ex, MERGED))[0].inputs.shipped
+  assert.equal(worktrees.length, 1)
+  assert.deepEqual(worktrees[0].items.map((i) => i.short), [SHIP_A])
+  assert.deepEqual(worktrees[0].unshipped, ['bbbbbbbb'])
+  assert.equal(worktrees[0].created, false)
+})
+
+test('77a1348d: a merged event sent after the worktrees are gone still selects an appliesTo step, from the repository root', () => {
+  const repo = tmpDir('merged-repo-')
+  gitIn(repo, ['init', '-q'])
+  gitIn(repo, ['commit', '--allow-empty', '-q', '-m', 'base'])
+  mkdirSync(join(repo, 'docs'))
+  writeFileSync(join(repo, 'docs', 'a.md'), 'a\n')
+  gitIn(repo, ['add', '-A'])
+  const sha = gitIn(repo, ['commit', '-q', '-m', 'change'])
+  const steps = [{ step: 'live', when: 'post-merge', appliesTo: ['docs/**'] }]
+  const ex = shipRun(steps, {}, {
+    headRepo: false, baseFromRepo: false,
+    mutatePlan: (b) => { b.meta.postRun = steps; b.args.repoRoot = repo; b.args.items.forEach((it) => { it.worktree = join(repo, 'removed') }) },
+  })
+  assert.equal(stepDecides(shipFlow(ex, { event: 'merged', sha, items: [SHIP_A] })).length, 1)
+})
+
+test('77a1348d: a merged event whose items all finished before the merge still runs the step, and shipped covers their worktrees', () => {
+  const ex = shipRun(LIVE, { items: { aaaaaaaa: { role: 'terminal' }, bbbbbbbb: { role: 'terminal' } } }, {
+    mutatePlan: (b) => {
+      b.meta.postRun = LIVE
+      b.args.items.forEach((it) => { it.worktree = `/repo/trees/${it.short}` })
+      b.meta.worktreesToCreate = b.args.items.map((it) => ({ path: it.worktree, branch: it.branch }))
+    },
+  })
+  mkdirSync(join(ex.runDir, 'step', 'plan'), { recursive: true })
+  for (const i of [0, 1]) writeFileSync(join(ex.runDir, 'step', 'plan', `worktree-${i}.json`), JSON.stringify({ status: 0, stdout: '' }))
+  const flat = shipFlow(ex, { event: 'merged', sha: MERGE_SHA })
+  const decides = stepDecides(flat)
+  assert.equal(decides.length, 1)
+  const { worktrees } = decides[0].inputs.shipped
+  assert.deepEqual(worktrees.map((w) => [w.path, w.created, w.unshipped, w.items.map((i) => i.short)]),
+    ex.bound.args.items.map((it) => [`/repo/trees/${it.short}`, true, [], [it.short]]))
+  assert.equal(upserts(flat).length + advances(flat).length, 0, 'a finished item is not shipped again')
+})
+
+test('77a1348d: in a shared worktree a terminal target is finished, and a target neither shipping nor terminal is unshipped', () => {
+  const shared = (b) => { b.meta.postRun = LIVE; b.args.items.forEach((it) => { it.worktree = '/repo/trees/shared' }) }
+  const recordOf = (bbbbbbbb) => {
+    const ex = shipRun(LIVE, bbbbbbbb ? { items: { bbbbbbbb } } : {}, { mutatePlan: shared })
+    shipFlow(ex, SHIP)
+    return stepDecides(shipFlow(ex, { event: 'merged', sha: MERGE_SHA }))[0].inputs.shipped.worktrees[0]
+  }
+  const done = recordOf()
+  assert.deepEqual([done.items.map((i) => i.short).sort(), done.unshipped], [[SHIP_A, 'bbbbbbbb'], []])
+  const open = recordOf({ role: 'work', start: 'review', missing: [] })
+  assert.deepEqual([open.items.map((i) => i.short), open.unshipped], [[SHIP_A], ['bbbbbbbb']])
+})

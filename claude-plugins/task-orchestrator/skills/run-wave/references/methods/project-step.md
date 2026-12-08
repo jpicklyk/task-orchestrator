@@ -33,6 +33,10 @@ Never improvise a missing procedure. A step's `command`, when declared, is the c
 
 `inputs.when` `accept` also carries `inputs.worktrees` (`[{path, shorts}]`), `inputs.commitRule` (the file that holds the commit protocol) and `inputs.trailer`. Its runner is one foreground Agent per listed worktree, with `description` `<step>:<first short>` and an explicit `model` and `effort`. It works in that worktree and commits any change under the commit protocol: a subject ending with the `[<short>]` tag of one of that worktree's shorts, and `inputs.trailer` in the trailer block. `step` verifies those commits after the answer.
 
+## A post-merge step
+
+`inputs.when` `post-merge` also carries `inputs.sha`, the merged commit, and `inputs.shipped`, what the run made for the items that merge ships and for the event's items already terminal: `{runId, rootId, repoRoot, mode, scopeId, worktrees}`, each worktree as `{path, branch, created, unshipped, items: [{short, id, seats}]}`. `created` is true only for a worktree this run added; `unshipped` names the plan items in it that are neither.
+
 ## Output
 
 Answer with `outputSchema`: `{step, outcome, reason?}`. `step` is `inputs.step`; `outcome` is `done`, `not-run` with a `reason` (a `not_found` rule, a skill that cannot be invoked, a hand-off that did not return), or `failed` with a `reason` (the step ran and did not pass).

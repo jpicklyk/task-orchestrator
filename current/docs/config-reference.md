@@ -244,13 +244,39 @@ per-root list replaces the server's whole, an empty one included; a per-root doc
 | `applies_to` | Optional repo-relative file patterns that select the step. Served as `appliesTo`. |
 
 An entry has no `command`: the document is shared by every client of the root, so a command stays in each checkout, in
-what the skill or rule names.
+what the skill or rule names. Settings of a checkout, such as its verify commands and worktree root, stay in
+`.taskorchestrator/run-profile.json` ([fields](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/run-wave/references/snapshot.md#fields-not-spelled-out-by-name-above)).
+Nothing creates that file: write it by hand if the defaults do not fit.
+
+The `accept` and `post-merge` steps are what ships a run's work. Steps with the same `when` run in listed order, so put
+a cleanup after any step that still needs a worktree.
 
 ```yaml
 run_steps:
-  - step: live-acceptance
+  - step: spec-fold-back
+    when: accept          # before the merge, so its commits are in the pull request
+    rule: spec-fold-back
+  - step: cleanup
     when: post-merge
-    rule: live-checks
+    skill: task-orchestrator:post-merge-cleanup
+```
+
+`task-orchestrator:post-merge-cleanup` comes with the plugin. It removes what the run made (worktrees, their local and
+remote branches, recovery refs) once that work is in the merge, and reports what it leaves and why. A worktree with an
+uncommitted or untracked change, an edited assume-unchanged or skip-worktree file included, is left, as is one holding
+another worktree, an ignored repository, or a link that leads to a directory outside it or fails to resolve for a reason
+other than a missing target; other ignored files are deleted with their worktree and listed. A shared worktree stays
+while its feature item is not terminal.
+
+`spec-fold-back` is a rule the project writes ([rule text](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#rule-text));
+no spec framework is required or built in. For example, `.taskorchestrator/rules/spec-fold-back.md`:
+
+```markdown
+# spec-fold-back
+
+Update the project's spec for what the accepted items changed, wherever it lives: a document in the repository, or a
+spec framework's own archive step (OpenSpec's, for example). Commit the change. With no spec to update, change nothing
+and answer done.
 ```
 
 ## Decision classes (`decision_classes:`)

@@ -9,7 +9,7 @@
 // post-merge step's own answers keep the merge sha in their names, so a later entry for the same merge replays them.
 
 import { advanceFollowUps } from '../run-exec-lib.mjs'
-import { selectPostRunSteps } from '../run-planner-lib.mjs'
+import { selectPostRunSteps, worktreeKey } from '../run-planner-lib.mjs'
 import {
   PLUGIN_ROOT, PENDING, BAD, callError, dataOf, elementError, elementsOf, firstError, reportText, runTokenCall,
 } from './run-step-ctx.mjs'
@@ -287,16 +287,57 @@ function shipSet(ctx, event, tag) {
 }
 
 /**
+ * The event's items outside the ship set that are already terminal: nothing ships for them, but the run is done
+ * with what it made for them. A failed read leaves its item unfinished. -> items, or PENDING.
+ */
+function finishedItems(ctx, event, tag, set) {
+  const others = targetsOf(ctx, event).filter((it) => !set.some((entry) => entry.item.short === it.short))
+  const reads = others.map((item) => [item, itemRead(ctx, tag, item, 'context')])
+  if (reads.some(([, context]) => context === PENDING)) return PENDING
+  return reads.filter(([, context]) => !callError(context) && (dataOf(context).item || {}).role === 'terminal').map(([item]) => item)
+}
+
+/**
+ * What this run made for the shipping and finished items, so a post-merge step can act on it without reading the
+ * plan. `created` is true only for a path whose `worktree add` this run ran and saw succeed; `unshipped` names the
+ * plan items that share a worktree and are neither.
+ */
+function shippedRecord(ctx, set, finished) {
+  const wanted = (ctx.doc.meta && ctx.doc.meta.worktreesToCreate) || []
+  const added = (path) => wanted.some((w, i) => worktreeKey(w.path) === worktreeKey(path) && (ctx.read(ctx.file(`plan/worktree-${i}`)) || {}).status === 0)
+  const shorts = new Set([...set.map((entry) => entry.item), ...finished].map((it) => it.short))
+  const covered = ctx.plan.items.filter((it) => shorts.has(it.short))
+  return {
+    runId: ctx.doc.args.runId,
+    rootId: ctx.plan.rootId,
+    repoRoot: ctx.doc.args.repoRoot || null,
+    mode: ctx.doc.args.worktreeMode,
+    scopeId: (ctx.doc.meta && ctx.doc.meta.scopeId) || null,
+    worktrees: [...new Set(covered.map((it) => it.worktree))].map((path) => {
+      const items = covered.filter((it) => it.worktree === path)
+      return {
+        path,
+        branch: items[0].branch || null,
+        created: added(path),
+        unshipped: ctx.plan.items.filter((it) => it.worktree === path && !shorts.has(it.short)).map((it) => it.short),
+        items: items.map((it) => ({ short: it.short, id: it.id, seats: [...new Set((it.stages || []).map((st) => st.seat))] })),
+      }
+    }),
+  }
+}
+
+/**
  * One post-merge step: asked, asked once more, and after a second failure left to a decision (retry or skip) that a
  * later merged event for the same merge reads. -> {step, decisionId?}, HELD, BAD or PENDING.
  */
-function postMergeStep(ctx, step, event, tag, held) {
+function postMergeStep(ctx, step, event, tag, held, finished) {
   const ship = ctx.pr.ship
   const sha12 = event.sha.slice(0, 12)
   const name = `post-merge-${sha12}-${step.step}`
   const rule = stepRule(ctx, step, name)
   if (rule === PENDING) return PENDING
-  const ask = (n) => ctx.decide(n, 'project-step', stepInputs(step, 'post-merge', rule))
+  const inputs = { ...stepInputs(step, 'post-merge', rule), sha: event.sha, shipped: shippedRecord(ctx, held, finished) }
+  const ask = (n) => ctx.decide(n, 'project-step', inputs)
   let out = ask(name)
   if (out !== PENDING && out !== BAD && out.outcome !== 'done') out = ask(`${name}-retry`)
   if (out === PENDING || out === BAD) return out
@@ -408,11 +449,16 @@ export function shipAfterMerge(ctx, event) {
   const tag = `merged-t${event.turn}`
   const set = shipSet(ctx, event, tag)
   if (set === PENDING) return waiting
-  const { steps } = selectPostRunSteps(ctx.doc, 'post-merge', changedFiles(ctx, `${event.sha}^1..${event.sha}`))
+  // read at the repository root when known: a step may have removed the item worktrees before this event is sent again
+  const root = ctx.doc.args.repoRoot
+  const files = changedFiles(ctx, `${event.sha}^1..${event.sha}`, root ? [{ worktree: root }] : ctx.plan.items)
+  const { steps } = selectPostRunSteps(ctx.doc, 'post-merge', files)
+  const finished = steps.length > 0 ? finishedItems(ctx, event, tag, set) : []
+  if (finished === PENDING) return waiting
   const ran = []
   const invalid = []
   for (const step of steps) {
-    const out = postMergeStep(ctx, step, event, tag, set)
+    const out = postMergeStep(ctx, step, event, tag, set, finished)
     if (out === PENDING) return waiting
     if (out === HELD) return { settled: true, held: true }
     if (out !== BAD) ran.push(out)
