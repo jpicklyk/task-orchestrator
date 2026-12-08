@@ -55,6 +55,27 @@ function defaultBranches(ctx, dir) {
   return r.status === 0 ? [r.stdout.trim().replace('refs/remotes/origin/', '')] : ['main', 'master']
 }
 
+/** The branch checked out in `dir`, or null with a detached HEAD or no tree. */
+function branchOf(ctx, dir) {
+  const head = ctx.io.git(dir, ['symbolic-ref', '--short', '-q', 'HEAD'])
+  return head.status === 0 ? head.stdout.trim() || null : null
+}
+
+/**
+ * Why a rebuilt folder's tree takes no `ship`, or null. Accept steps commit into the pull request, so the tree must be
+ * able to be its branch; it is read from git each time, because the checkout can change.
+ */
+export function shipRefusal(ctx, doc) {
+  const { worktree } = doc.items[0]
+  const listed = worktreesOf(ctx, worktree)
+  if (!lists(listed, worktree)) return 'the worktree is gone'
+  const branch = branchOf(ctx, worktree)
+  if (!branch) return 'it has a detached HEAD'
+  if (defaultBranches(ctx, worktree).includes(branch)) return `it has the default branch ${branch}`
+  const unnamedMain = !!doc.args.serverRunId && worktreeKey(worktree) === worktreeKey(listed[0]) && worktreeKey(doc.meta.runWorktree || '') !== worktreeKey(worktree)
+  return unnamedMain ? "it is the main checkout, not the run's worktree" : null
+}
+
 /** The frontier members of a run, as the short ids it serves. */
 const membersOf = (frontier) => ['ready', 'inFlight', 'waiting'].flatMap((list) => frontier[list] || []).map((m) => idKey(m.id))
 
@@ -141,14 +162,7 @@ export function rebuild(ctx, request) {
   if (!gone && !lists(listed, worktree)) return { refused: `worktree not listed by git: ${worktree}` }
   const repo = gone ? listed[0] : worktree
   if (ctx.io.git(repo, ['cat-file', '-e', `${request.base}^{commit}`]).status !== 0) return { refused: `base ${request.base.slice(0, 12)} is not a commit` }
-  const head = gone ? null : ctx.io.git(worktree, ['symbolic-ref', '--short', '-q', 'HEAD'])
-  const branch = gone ? hints.branch || null : head.status === 0 ? head.stdout.trim() || null : null
-  // accept steps commit into the pull request, so a tree that cannot be its branch takes `merged` only
-  const unnamedMain = !!view && worktreeKey(worktree) === worktreeKey(listed[0]) && worktreeKey(hints.worktree || '') !== worktreeKey(worktree)
-  const shipRefused = gone ? 'the worktree is gone'
-    : !branch ? 'it has a detached HEAD'
-      : defaultBranches(ctx, worktree).includes(branch) ? `it has the default branch ${branch}`
-        : unnamedMain ? "it is the main checkout, not the run's worktree" : null
+  const branch = gone ? hints.branch || null : branchOf(ctx, worktree)
 
   const config = ctx.call('ship-source/config', { tool: 'config', ops: [{ op: 'effective', rootId }] })
   if (config === PENDING) return PENDING
@@ -163,8 +177,11 @@ export function rebuild(ctx, request) {
       runId: view ? hints.plan || view.runId : null, serverRunId: view ? view.runId : null,
       rootId, repoRoot: listed[0], worktreeMode: mode, baseSha: request.base,
     },
-    meta: { postRun: served.steps, ...(shipRefused ? { shipRefused } : {}) },
+    meta: { postRun: served.steps, ...(view && hints.worktree ? { runWorktree: hints.worktree } : {}) },
     items: rows.map((row) => ({ id: row.id, short: id8(row.id), worktree, branch, stages: seatsOf(row).map((seat) => ({ seat })) })),
   }
+  // recorded as built: a folder that takes no `ship` yet is rebuilt for a request that names a worktree
+  const shipRefused = shipRefusal(ctx, doc)
+  if (shipRefused) doc.meta.shipRefused = shipRefused
   return { doc, closeReason: view ? view.terminalReason || 'completed' : 'no run' }
 }

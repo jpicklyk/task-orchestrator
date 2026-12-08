@@ -70,13 +70,13 @@ import {
   dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt, ownedDiffCommand,
   reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem, redProofHasWork,
 } from '../run-exec-lib.mjs'
-import { resolveDispatch, deriveStages } from '../run-planner-lib.mjs'
+import { resolveDispatch, deriveStages, worktreeKey } from '../run-planner-lib.mjs'
 import {
   StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, waitWord, readJsonFile, reportText, PENDING, BAD, makeCtx, TokenLost, checkResults,
   TERMINAL_KINDS, runTokenCall, updatePhaseOps, SHIP_DOC_CONTRACT,
 } from './run-step-ctx.mjs'
-import { validateShipRequest, shipFolder, otherShip, rebuild } from './run-step-ship-source.mjs'
+import { validateShipRequest, shipFolder, otherShip, shipRefusal, rebuild } from './run-step-ship-source.mjs'
 import { formatCoordinatorReport } from './coordinator-report.mjs'
 import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
 import { changedFiles, projectSteps, followUpNeeds, shipAccept, shipAfterMerge } from './run-step-ship.mjs'
@@ -1644,8 +1644,10 @@ function startShipSource(io, executor, path) {
   if (doc && state && state.phase === 'closed') {
     const other = otherShip(doc, request)
     if (other) throw refused(`step: ${dir} ${other}; remove it to rebuild`)
-    // a folder that takes no `ship` is rebuilt again for a request that now names a worktree
-    if (!(doc.meta.shipRefused && request.worktree)) {
+    // rebuilt again for a request that names a worktree when the folder took no `ship` as built, or when it names
+    // another tree and the folder's takes none now
+    const elsewhere = () => worktreeKey(normDir(request.worktree)) !== worktreeKey(doc.items[0].worktree) && shipRefusal({ io }, doc)
+    if (!(request.worktree && (doc.meta.shipRefused || elsewhere()))) {
       return { out: { contract: STEP_CONTRACT, run: dir, actions: [{ id: '0.0', kind: 'done', report: shipReadyText(dir) }] }, state: null }
     }
   }

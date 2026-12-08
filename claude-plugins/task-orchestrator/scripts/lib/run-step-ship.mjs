@@ -14,6 +14,7 @@ import {
   PLUGIN_ROOT, PENDING, BAD, SHIP_DOC_CONTRACT, callError, dataOf, elementError, elementsOf, firstError, reportText, runTokenCall,
 } from './run-step-ctx.mjs'
 import { hasSeatLine } from '../../hooks/lib/parsed-formats.mjs'
+import { shipRefusal } from './run-step-ship-source.mjs'
 
 const id8 = (x) => String(x).replace(/-/g, '').slice(0, 8)
 
@@ -209,10 +210,11 @@ function acceptSteps(ctx, pass, ready) {
 export function shipAccept(ctx, event) {
   const ship = ctx.pr.ship
   const tag = `ship${event.pass}`
-  // the accept steps commit in the item's worktree, and a rebuilt folder may hold none that can take them
-  if (ctx.doc.meta && ctx.doc.meta.shipRefused) {
+  // the accept steps commit in the item's worktree, and a rebuilt folder's may no longer be able to take them
+  const refusal = ctx.doc.contract === SHIP_DOC_CONTRACT ? shipRefusal(ctx, ctx.doc) : null
+  if (refusal) {
     // the instruction leads: the needs line is clipped
-    tell(ctx, `${tag}/report-refused`, `send step --ship again with \`worktree\` on the PR branch, then ship: ${ctx.doc.meta.shipRefused}`)
+    tell(ctx, `${tag}/report-refused`, `send step --ship again with \`worktree\` on the PR branch, then ship: ${refusal}`)
     return true
   }
   const reads = targetsOf(ctx, event).map((item) => [item, itemRead(ctx, tag, item, 'schema'), itemRead(ctx, tag, item, 'context')])
