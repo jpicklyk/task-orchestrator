@@ -20,7 +20,7 @@ function readJson(flag) {
   const path = i === -1 ? undefined : process.argv[i + 1]
   if (!path) throw new CleanupError(2, 'usage: post-merge-cleanup.mjs --inputs <file> --runs <file>')
   try {
-    return JSON.parse(readFileSync(path, 'utf8').replace(/^﻿/, ''))
+    return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''))
   } catch (e) {
     throw new CleanupError(2, `${flag} ${path}: ${e.message}`)
   }

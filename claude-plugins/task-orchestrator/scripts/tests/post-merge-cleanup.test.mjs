@@ -134,7 +134,7 @@ test('a squash over a base that changed the same file leaves everything, with th
 })
 
 test('a file name git would quote is still compared: unmerged work in it is kept', () => {
-  const f = fixture({ file: 'café [1].txt' })
+  const f = fixture({ file: 'caf\u00E9 [1].txt' })
   const sha = commit(f.main, 'unrelated.txt', 'the branch was never merged\n')
   const out = ok(run(f, sha))
   assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))

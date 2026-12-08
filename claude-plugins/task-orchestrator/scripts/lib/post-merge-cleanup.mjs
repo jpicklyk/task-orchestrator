@@ -93,7 +93,7 @@ function inMerged(git, root, sha, commit) {
   if (changed.status !== 0) return false
   const paths = changed.stdout.split('\0').filter(Boolean)
   // a name that is not UTF-8 cannot be handed back to git intact
-  if (paths.some((p) => p.includes('�'))) return false
+  if (paths.some((p) => p.includes('\uFFFD'))) return false
   for (let i = 0; i < paths.length;) {
     const chunk = []
     for (let size = 0; i < paths.length && size < PATHS_PER_CALL; i += 1) {
