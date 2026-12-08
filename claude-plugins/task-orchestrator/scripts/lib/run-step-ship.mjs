@@ -209,6 +209,11 @@ function acceptSteps(ctx, pass, ready) {
 export function shipAccept(ctx, event) {
   const ship = ctx.pr.ship
   const tag = `ship${event.pass}`
+  // the accept steps run in the item's worktree, and a rebuilt folder may have none
+  if (ctx.doc.meta && ctx.doc.meta.worktreeGone) {
+    tell(ctx, `${tag}/report-gone`, 'the worktree is gone: send step --ship again with `worktree`, then ship')
+    return true
+  }
   const reads = targetsOf(ctx, event).map((item) => [item, itemRead(ctx, tag, item, 'schema'), itemRead(ctx, tag, item, 'context')])
   if (reads.some(([, schema, context]) => schema === PENDING || context === PENDING)) return false
   const ready = []

@@ -46,6 +46,8 @@ function worktreesOf(ctx, dir) {
   return r.stdout.split('\n').map((l) => l.replace(/\r$/, '')).filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9))
 }
 
+const lists = (paths, dir) => paths.some((path) => worktreeKey(path) === worktreeKey(dir))
+
 /**
  * rebuild(ctx, request) -> PENDING while a read is unanswered, {refused: reason}, {folder} when the run's own folder
  * exists, or {doc, closeReason}: the run-wave/ship-v1 document Ship runs over.
@@ -80,16 +82,26 @@ export function rebuild(ctx, request) {
 
   const mode = hints.worktreeMode || 'shared'
   if (mode === 'per-item' && rows.length > 1) return { refused: 'per-item mode takes one item per request, with its worktree' }
-  if (mode === 'shared' && request.worktree && hints.worktree && worktreeKey(request.worktree) !== worktreeKey(hints.worktree)) {
-    return { refused: `worktree is not the run's shared one: ${hints.worktree}` }
-  }
-  const worktree = request.worktree ? normDir(request.worktree) : hints.worktree
+  const shared = mode === 'shared' ? hints.worktree : undefined
+  const named = request.worktree && normDir(request.worktree)
+  const sharedListed = !!shared && lists(worktreesOf(ctx, shared), shared)
+  if (named && sharedListed && worktreeKey(named) !== worktreeKey(shared)) return { refused: `worktree is not the run's shared one: ${shared}` }
+  // removed since the run: the folder still takes `merged`, which reads at the repository root
+  const gone = !named && !!shared && !sharedListed
+  const worktree = named || hints.worktree
   if (!worktree) return { refused: 'no worktree recorded: name one in the request' }
-  const listed = worktreesOf(ctx, worktree)
-  if (!listed.some((path) => worktreeKey(path) === worktreeKey(worktree))) return { refused: `worktree not listed by git: ${worktree}` }
-  if (ctx.io.git(worktree, ['cat-file', '-e', `${request.base}^{commit}`]).status !== 0) return { refused: `base ${request.base.slice(0, 12)} is not a commit` }
-  const head = ctx.io.git(worktree, ['symbolic-ref', '--short', '-q', 'HEAD'])
-  const branch = head.status === 0 ? head.stdout.trim() || null : null
+  // with the recorded tree gone, the repository is the one the helper runs in, as when a run is planned
+  const listed = worktreesOf(ctx, gone ? '.' : worktree)
+  if (gone && listed.length === 0) return { refused: 'worktree is gone: run step --ship from its repository' }
+  if (!gone && !lists(listed, worktree)) return { refused: `worktree not listed by git: ${worktree}` }
+  // accept steps never run in the main checkout in place of a removed shared worktree
+  if (named && shared && !sharedListed && worktreeKey(named) === worktreeKey(listed[0])) {
+    return { refused: 'the main checkout cannot stand in for the gone shared worktree' }
+  }
+  const repo = gone ? listed[0] : worktree
+  if (ctx.io.git(repo, ['cat-file', '-e', `${request.base}^{commit}`]).status !== 0) return { refused: `base ${request.base.slice(0, 12)} is not a commit` }
+  const head = gone ? null : ctx.io.git(worktree, ['symbolic-ref', '--short', '-q', 'HEAD'])
+  const branch = gone ? hints.branch || null : head.status === 0 ? head.stdout.trim() || null : null
 
   const config = ctx.call('ship-source/config', { tool: 'config', ops: [{ op: 'effective', rootId }] })
   if (config === PENDING) return PENDING
@@ -104,7 +116,7 @@ export function rebuild(ctx, request) {
       runId: view ? hints.plan || view.runId : null, serverRunId: view ? view.runId : null,
       rootId, repoRoot: listed[0], worktreeMode: mode, baseSha: request.base,
     },
-    meta: { postRun: served.steps },
+    meta: { postRun: served.steps, ...(gone ? { worktreeGone: worktree } : {}) },
     items: rows.map((row) => ({ id: row.id, short: id8(row.id), worktree, branch, stages: seatsOf(row).map((seat) => ({ seat })) })),
   }
   return { doc, closeReason: view ? view.terminalReason || 'completed' : 'no run' }

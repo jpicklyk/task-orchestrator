@@ -1644,7 +1644,10 @@ function startShipSource(io, executor, path) {
   if (doc && state && state.phase === 'closed') {
     const other = otherShip(doc, request)
     if (other) throw refused(`step: ${dir} ${other}; remove it to rebuild`)
-    return { out: { contract: STEP_CONTRACT, run: dir, actions: [{ id: '0.0', kind: 'done', report: shipReadyText(dir) }] }, state: null }
+    // a folder rebuilt with its worktree gone is rebuilt again for a request that now names one
+    if (!(doc.meta.worktreeGone && request.worktree)) {
+      return { out: { contract: STEP_CONTRACT, run: dir, actions: [{ id: '0.0', kind: 'done', report: shipReadyText(dir) }] }, state: null }
+    }
   }
   // answers saved by an earlier attempt are stale: they are not read now, and are removed before this batch is written
   const unsaved = { ...io, readText: (p) => (p.startsWith(`${dir}/step/`) ? null : io.readText(p)) }
