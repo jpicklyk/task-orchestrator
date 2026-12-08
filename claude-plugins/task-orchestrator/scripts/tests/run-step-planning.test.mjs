@@ -386,7 +386,7 @@ test('S7 (background-agent): a Seat skills miss ends done with no open and no wa
   assert.ok(r.out.actions.some((a) => a.kind === 'done'))
   assert.equal(p.hasOpen(), false)
   assert.ok(!p.all.some((a) => a.kind === 'wait'))
-  assert.match(p.doneText(), /task-orchestrator:/, 'the done report names the missing skills')
+  assert.match(p.doneText(), /task-orchestrator-engineering:/, 'the done report names the missing skills')
 })
 
 test('S8 (AC5): the open names tokenOut to tokens/coordinator.token; a saved answer holding a token key (depth or in an array) exits 3; no token value reaches an output or state', () => {
