@@ -158,7 +158,7 @@ orchestrator:
 run_steps:                                 # the Ship steps (S31, 0026)
   - { step: changelog, when: accept, skill: update-changelog }     # S30; project's: before the merge, may change files in the PR
   - { step: notes, when: post-merge, skill: release-notes }        # S30; project's: after the merge
-  - { step: cleanup, when: post-merge, rule: branch-cleanup }      # project's: worktrees, branches and temporary refs
+  - { step: cleanup, when: post-merge, skill: task-orchestrator:post-merge-cleanup }  # shipped: the run's worktrees, branches and temporary refs
 
 # run profile (client file)
 verify:
