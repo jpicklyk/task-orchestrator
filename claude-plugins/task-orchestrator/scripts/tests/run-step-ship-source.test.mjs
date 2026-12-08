@@ -153,7 +153,7 @@ const stepDecides = (flat) => flat.filter((a) => a.kind === 'decide' && a.decide
 const reports = (flat) => flat.filter((a) => a.kind === 'report').map((a) => a.text)
 const upserts = (flat) => calls(flat, 'notes_write')
 const advances = (flat) => calls(flat, 'advance')
-const LIVE = [{ step: 'live', when: 'post-merge' }]
+const LIVE = [{ step: 'live', when: 'post-merge', skill: 'live-check' }]
 const FOLD = [{ step: 'fold', when: 'accept', rule: 'fold-rule' }]
 const SHA = 'c'.repeat(40)
 const SHIP = { event: 'ship' }
@@ -288,7 +288,7 @@ test('b8a9b6e0 S4 (AC2): with no run the same entry ships; the record says no ru
 
 test('b8a9b6e0 S5 (AC1): ship then merged on a rebuilt folder: accept step, post-merge retry, decision, record, start', () => {
   const f = repo()
-  const server = fakeServer(f, { runSteps: [...FOLD.map((s) => ({ ...s })), ...LIVE], items: { [A]: { ...READY, record: true, missing: ['ship'] } } })
+  const server = fakeServer(f, { runSteps: [...FOLD, ...LIVE], items: { [A]: { ...READY, record: true, missing: ['ship'] } } })
   build(f, server)
   const shipped = send(f, server, SHIP)
   assert.deepEqual(stepDecides(shipped.actions).map((a) => a.inputs.step), ['fold'])
