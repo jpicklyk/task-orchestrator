@@ -56,6 +56,12 @@ delegation and the `/task-orchestrator:*` commands.
 /plugin install task-orchestrator@task-orchestrator-marketplace
 ```
 
+The engineering method skills that the recommended seat lists name are a second, optional plugin:
+
+```
+/plugin install task-orchestrator-engineering@task-orchestrator-marketplace
+```
+
 Restart Claude Code, then run `/task-orchestrator:init` in your project. It creates the project's root item, writes
 `.taskorchestrator/config.yaml` and registers the director entry used to answer decisions. Run
 `/task-orchestrator:init --user` once for a personal root that serves every directory with no project config. The

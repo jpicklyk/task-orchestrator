@@ -101,11 +101,11 @@ work_item_schemas:
     default_traits: [delegated, session-tracked, reviewed]
     seats:                                 # 0025: the one review of the story's tasks
       - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: <review model>, effort: <review effort>,
-          skills: [task-orchestrator:review-method, task-orchestrator:feature-review, review-quality],   # review-quality is project's
+          skills: [task-orchestrator-engineering:review-method, task-orchestrator-engineering:feature-review, review-quality],   # review-quality is project's
           rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
       - { key: charter, role: queue, required: true, seat: orchestrator, purpose: goal, skill: spec-quality }   # project's
-      - { key: work-breakdown, role: queue, required: true, seat: orchestrator, skill: task-orchestrator:decomposing-work }
+      - { key: work-breakdown, role: queue, required: true, seat: orchestrator, skill: task-orchestrator-engineering:decomposing-work }
       - key: acceptance
         role: review
         required: true
@@ -122,7 +122,7 @@ work_item_schemas:
     seats:                                 # 0025: one seat builds, tests and self-reviews
       - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer,
           model: <implementation model>, effort: <implementation effort>,
-          skills: [task-orchestrator:implementation-standards, repo-architecture, task-orchestrator:self-review],   # repo-architecture is project's
+          skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review],   # repo-architecture is project's
           rules: [closure-notes, commit-message, seat-conduct] }
     notes:
       - { key: acceptance-criteria, role: queue, required: true, seat: orchestrator }   # written at breakdown
@@ -132,12 +132,12 @@ traits:
   task-review:                             # opt-in: a reviewer before a dependent task builds
     seats:
       - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: <review model>, effort: <review effort>,
-          skills: [task-orchestrator:review-method, review-quality], rules: [review-scoping, review-cited-claims, seat-conduct] }
+          skills: [task-orchestrator-engineering:review-method, review-quality], rules: [review-scoping, review-cited-claims, seat-conduct] }
     # notes: the reviewed trait's review notes
   planned:                                 # opt-in: the criteria need the code read first
     seats:
       - { name: planner, phase: queue, agent: task-orchestrator:planner, model: <planning model>, effort: <planning effort>,
-          skills: [task-orchestrator:planning-standards], rules: [planning-sweeps, seat-conduct] }
+          skills: [task-orchestrator-engineering:planning-standards], rules: [planning-sweeps, seat-conduct] }
     notes:
       - { key: task-scope, role: queue, required: true, seat: planner }
   # needs-test-author (0023) adds a test-author seat and brings planned and task-review

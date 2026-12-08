@@ -134,7 +134,7 @@ Distinct from: a core skill, which the agent type preloads and no project replac
 Generic policy the tool author ships for a project to take up or replace: an engineering skill or conduct rule a setup template writes into a seat's or the orchestrator's list, a mechanism trait in the server config, a setup template. It reaches a project as explicit config, never by a seat's name ([0024](design/decisions/0024-seats-are-explicit.md)), and it never carries a format Task Orchestrator parses.
 
 Distinct from: the project's own process and skills; and Task Orchestrator's mechanics, protocol rules and purpose grammars, which no project replaces.
-In code: the `skills/` of the `task-orchestrator-engineering` plugin, the `task-orchestrator` plugin's `bundled-rules/`, and the setup templates; the server config under `deploy/global-config/`.
+In code: the `skills/` of the `task-orchestrator-engineering` plugin and the two audit skills of the `task-orchestrator` plugin, the `task-orchestrator` plugin's `bundled-rules/`, and the setup templates; the server config under `deploy/global-config/`.
 
 ## Session layers
 

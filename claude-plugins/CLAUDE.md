@@ -39,7 +39,7 @@ Version bumps happen only in the release procedure (`/prepare-release`).
   "task-orchestrator-engineering@task-orchestrator-marketplace": true } }
 ```
 - Marketplace name: `task-orchestrator-marketplace` (from `.claude-plugin/marketplace.json` → `name`)
-- If plugin stops loading: `/plugin marketplace add <repository root>` (the folder holding `.claude-plugin/marketplace.json`, against which its `source` paths resolve) then `/plugin enable task-orchestrator@task-orchestrator-marketplace`
+- If plugin stops loading: `/plugin marketplace add <repository root>` (the folder holding `.claude-plugin/marketplace.json`, against which its `source` paths resolve) then `/plugin enable task-orchestrator@task-orchestrator-marketplace` (and the same for `task-orchestrator-engineering`)
 - After editing plugin files: the plugin cache is **version-keyed** — while the plugin version is
   unchanged, `claude plugin marketplace update` AND full remove/re-add both silently reuse the stale
   cached copy at `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`. Force a refresh:
