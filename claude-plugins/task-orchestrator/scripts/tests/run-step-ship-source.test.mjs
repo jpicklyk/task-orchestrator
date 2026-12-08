@@ -180,7 +180,7 @@ test('b8a9b6e0 S1 (AC1, AC3): a closed shared run rebuilds into ship.json from s
   const { repoRoot, ...args } = doc.args
   same(repoRoot, f.main)
   assert.deepEqual(args, { runId: PLAN_ID, serverRunId: SERVER_RUN, rootId: ROOT, worktreeMode: 'shared', baseSha: f.base })
-  assert.deepEqual(doc.meta, { postRun: server.runSteps })
+  assert.deepEqual(doc.meta, { postRun: server.runSteps, runWorktree: f.wt })
   assert.deepEqual(doc.items, [{ id: A, short: 'aaaaaaaa', worktree: f.wt, branch: 'feat/x', stages: [{ seat: 'implementer' }, { seat: 'reviewer' }] }])
   assert.deepEqual(json(`${f.folder}/result.json`), { items: [] })
   assert.equal(state(f).phase, 'closed')
@@ -517,4 +517,58 @@ test('b8a9b6e0: a refused request over a rebuilt folder leaves its document and 
   assert.deepEqual([readFileSync(`${f.folder}/ship.json`, 'utf8'), state(f)], before)
   server.decision = { status: 'answered', answer: { option: 'skip' } }
   assert.equal(advances(send(f, server, MERGED, failing).actions).length, 1)
+})
+
+test('b8a9b6e0: a rebuilt folder reads its tree at each ship, not only when it was built', () => {
+  const changes = [
+    ['detached', (f) => git(f.wt, 'checkout', '-q', '--detach'), /detached HEAD/],
+    ['default branch', (f) => git(f.wt, 'checkout', '-q', '-b', 'master'), /default branch master/],
+    ['removed', (f) => git(f.main, 'worktree', 'remove', f.wt), /worktree is gone/],
+    ['deleted, not pruned', (f) => rmSync(f.wt, { recursive: true, force: true }), /worktree is gone/],
+  ]
+  for (const [name, change, reason] of changes) {
+    const f = repo()
+    const server = fakeServer(f, { runSteps: FOLD })
+    build(f, server)
+    change(f)
+    assert.match(refusal(f, server), reason, name)
+  }
+  // and the other way: a tree refused when built takes ship once the branch is checked out
+  const f = repo()
+  const server = fakeServer(f, { runSteps: FOLD })
+  git(f.wt, 'checkout', '-q', '--detach')
+  build(f, server)
+  assert.match(refusal(f, server), /detached HEAD/)
+  git(f.wt, 'checkout', '-q', 'feat/x')
+  assert.deepEqual(asked(f, server), [f.wt])
+})
+
+test('b8a9b6e0: the main-checkout condition is read at ship too', () => {
+  for (const [name, over, reason] of [['no run', { run: undefined }, null], ['a per-item run', {}, /main checkout/]]) {
+    const f = repo()
+    const server = fakeServer(f, { runSteps: FOLD })
+    server.run.hints = { plan: PLAN_ID, worktreeMode: 'per-item' }
+    build(f, server, { ...over, worktree: slash(f.main) })
+    git(f.main, 'checkout', '-q', '-b', 'other')
+    if (reason) assert.match(refusal(f, server), reason, name)
+    else assert.deepEqual(asked(f, server), [slash(f.main)], name)
+  }
+})
+
+test('b8a9b6e0: reusing a folder whose tree no longer takes ship keeps it for the same tree and rebuilds it for another', () => {
+  const f = repo()
+  const server = fakeServer(f, { runSteps: FOLD })
+  const over = { run: undefined, worktree: f.wt }
+  build(f, server, over)
+  send(f, server, SHIP)
+  const before = readFileSync(`${f.folder}/state.json`, 'utf8')
+  git(f.wt, 'checkout', '-q', '--detach')
+  assert.deepEqual(calls(build(f, server, over).actions, 'items_read'), [])
+  assert.equal(readFileSync(`${f.folder}/state.json`, 'utf8'), before)
+  assert.match(refusal(f, server), /detached HEAD/)
+  const again = slash(join(f.dir, 'again'))
+  git(f.main, 'worktree', 'add', '-q', again, 'feat/x')
+  build(f, server, { run: undefined, worktree: again })
+  assert.equal(shipDoc(f).items[0].worktree, again)
+  assert.deepEqual(asked(f, server), [again])
 })
