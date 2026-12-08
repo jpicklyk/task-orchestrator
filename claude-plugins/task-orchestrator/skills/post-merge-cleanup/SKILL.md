@@ -44,7 +44,7 @@ Write the step's inputs, as given, to an inputs file. Keep both files outside th
 node "<plugin root>/scripts/post-merge-cleanup.mjs" --inputs <inputs file> --runs <runs file>
 ```
 
-It prints `{removed, left: [{thing, reason}], absent, deletedIgnored}`. It deletes a thing only when its work is in the merged commit, never with force. A worktree with an uncommitted or untracked change, an edited assume-unchanged or skip-worktree file included, is left, as is one holding another worktree or an ignored repository. Ignored files are deleted with their worktree and listed in `deletedIgnored`. A shared worktree stays while its feature item (`shipped.scopeId`) is not terminal. Running it again is safe.
+It prints `{removed, left: [{thing, reason}], absent, deletedIgnored}`. It deletes a thing only when its work is in the merged commit, never with force. A worktree with an uncommitted or untracked change, an edited assume-unchanged or skip-worktree file included, is left, as is one holding another worktree, an ignored repository, or a link that leads outside it or cannot be resolved. Ignored files are deleted with their worktree and listed in `deletedIgnored`. A shared worktree stays while its feature item (`shipped.scopeId`) is not terminal. Running it again is safe.
 
 ## 4. Answer
 

@@ -4,8 +4,8 @@
 // nothing is forced (each ref goes by compare-and-delete), and whatever stays is named with the reason. Ignored
 // files go with their worktree and are listed. Git is reached through the injected `git`.
 
-import { existsSync, lstatSync, realpathSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { worktreeKey } from '../run-planner-lib.mjs'
 
 export class CleanupError extends Error {
@@ -125,6 +125,41 @@ function otherRun(runs, entry) {
 }
 
 /**
+ * `git worktree remove` can follow a junction or symlink and delete what it points at. Walks the tree without
+ * following links and returns why the worktree stays: one leads out of it or cannot be resolved, or the walk failed.
+ */
+function linkOut(tree) {
+  try {
+    const top = realpathSync.native(tree)
+    const pending = [top]
+    while (pending.length > 0) {
+      const dir = pending.pop()
+      for (const found of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, found.name)
+        // on Windows every reparse point is listed as a link, junctions included
+        if (!found.isSymbolicLink()) {
+          if (found.isDirectory()) pending.push(path)
+          continue
+        }
+        let target
+        try {
+          target = realpathSync.native(path)
+        } catch {
+          return `holds a link that cannot be resolved: ${path}`
+        }
+        const within = relative(top, target)
+        if (within === '..' || within.startsWith(`..${sep}`) || isAbsolute(within)) return `holds a link that leads outside it: ${path}`
+        // a reparse point that is no link (a cloud file placeholder) resolves to itself, and is walked
+        if (relative(path, target) === '' && lstatSync(path).isDirectory()) pending.push(path)
+      }
+    }
+  } catch (e) {
+    return `cannot check its links: ${e.message}`
+  }
+  return null
+}
+
+/**
  * `status` does not look at a file marked assume-unchanged or skip-worktree, so each one is compared here. Returns
  * why the worktree stays, or null. What cannot be compared stays; an absent skip-worktree file (a sparse checkout)
  * holds nothing to lose.
@@ -182,6 +217,8 @@ function worktreeReason({ git, root, sha, cwd, listed, found, isMain, entry }) {
   // its removal would delete another worktree along with it, wherever it is ignored
   const nested = listed.find((other) => canonical(other.path).startsWith(`${there}/`))
   if (nested) return `holds another worktree: ${nested.path}`
+  const link = linkOut(found.path)
+  if (link) return link
   const status = git(found.path, ['status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none'])
   if (status.status !== 0) return `cannot read its status: ${message(status)}`
   if (status.stdout.trim()) return 'uncommitted or untracked changes'
