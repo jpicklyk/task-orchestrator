@@ -171,7 +171,6 @@ The `reviewed` and `session-tracked` traits, and `needs-test-author` on a task t
 
 - How this template declares the merge itself. The whiteboard bound a `merge-pr` skill as a `when: accept` step, but under [0026](decisions/0026-ship-is-a-composable-stage.md) those steps run before the merge; the merge is the project's merge step, armed by acceptance on a gated type.
 - Whether the template requires a ship record (S80) on `story`, on `epic`, or on neither; it is opt-in per type.
-- [0026](decisions/0026-ship-is-a-composable-stage.md) is Proposed; section 4 follows it as the target.
 - Whether the `goal` purpose value should be renamed (for example to `outcome`) so it never reads as a host's goal command; [0015](decisions/0015-note-purpose.md) can still be amended.
 - The open questions in [0021](decisions/0021-parsed-formats.md). The add form of [0022](decisions/0022-additive-binding-lists.md) is withdrawn by [0024](decisions/0024-seats-are-explicit.md).
 - The light-touch and knowledge-base journeys were walked against 0021 on 2026-11-30; the findings are in [0021](decisions/0021-parsed-formats.md), "Journeys walked".
