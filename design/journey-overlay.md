@@ -121,7 +121,7 @@ A server fact the journeys depend on, checked against the code.
 | 22 | fits | Decisions surface on every profile, `decide` capability ([0003](decisions/0003-role-neutral-decisions-surface.md); P2) |
 | 23 | fits | Run token; fix cycle from seat facts, the Fail's class, reason and ruler recorded in dispatch provenance (P7, P9; [0025](decisions/0025-feature-review-and-self-reviewed-stories.md)) |
 | 24 | fits | Acceptance gate (P4) |
-| 25 | fits | `postRun[].when: accept` (P4) and `postRun[].skill` (P4) |
+| 25 | fits | `run_steps[].when: accept` (P4) and `run_steps[].skill` (P4) |
 
 ## Journey 2: light touch
 

@@ -84,7 +84,7 @@ flowchart TB
   Proto -->|served: chosen from enters and writes| Mech
   ProjRules -->|declared: on seat lists and the orchestrator binding| ProjCfg
   Defaults -->|override: bundled rule sync, sole source| Server
-  RunProf -->|declared: documented fields verify, review.skill, postRun rule and skill| Mech
+  RunProf -->|declared: documented fields verify, review.skill| Mech
   Mech -->|declared: hands off to the bound skill| ProjSkills
   Mech -->|resolved RULES and SKILLS line of the orchestrator binding| Orch
   Mech -->|dispatch: protocol from enters and writes, effective transitions| Seats
@@ -97,7 +97,7 @@ flowchart TB
 
 ## What moves
 
-- **The plugin stops reading the project.** Every dotted edge from plugin mechanics becomes a served fact or a declared list: note jobs come from note `purpose` (S05), note owners from the served owner (S64), seat capability from `writes` (S09), stage order from `after` (S08), post-run procedures from `postRun[].skill` (S30), a rule's hold list from `ruleOutputs.hold` (S41), what plan approval sets in motion from approval routing (S22).
+- **The plugin stops reading the project.** Every dotted edge from plugin mechanics becomes a served fact or a declared list: note jobs come from note `purpose` (S05), note owners from the served owner (S64), seat capability from `writes` (S09), stage order from `after` (S08), post-run procedures from `run_steps[].skill` (S30), a rule's hold list from `ruleOutputs.hold` (S41), what plan approval sets in motion from approval routing (S22).
 - **Decision ops leave the director profile.** `answer`, `ack` and `escalate` are still served on the director profile only; the target serves `decisions_*` on every profile that needs them. Authority from the decision class and the credential is built ([0003](decisions/0003-role-neutral-decisions-surface.md)).
 - **The server config gains the mechanism traits**, and the bundled rules become the only source of their own text: dogfood copies go ([config-layering.md](config-layering.md)).
 - **The instruction file keeps facts and pointers.** Design records and process move to decision records, project rules and the skills that own them ([0018](decisions/0018-content-placement.md)).

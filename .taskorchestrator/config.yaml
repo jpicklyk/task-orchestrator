@@ -28,6 +28,12 @@ orchestrator:
   rules: [orchestration-discipline, closure-notes, feature-closure, trait-selection, live-checks, contract-change-sweep, test-file-ownership]
   skills: [contract-change-sweep]
 
+# Run-profile postRun repeats this step for the one release that still reads it.
+run_steps:
+  - step: live-acceptance
+    when: post-merge
+    rule: live-checks
+
 work_item_schemas:
 
   feature-implementation:

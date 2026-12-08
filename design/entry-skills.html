@@ -210,7 +210,7 @@ td.tool{font-family:var(--mono);font-size:12.5px}
     <tr><td class="tool">2</td><td><b>The director loop and hand-off</b></td><td><code>delegate</code> and <code>escalate</code> set who the decision waits on. Standing instructions are <code>autonomy: answer | ask</code> on the decision class. A background evidence agent writes a page document and returns a fixed block, so the director never reads evidence bodies. The answer records <code>decidedBy</code>, its basis and evidence links. An orchestrator resumes the item afterwards.</td><td>M + M</td></tr>
     <tr><td class="tool">3</td><td><b>The work-item model for shape</b></td><td>Node shapes come from the schema. In the incremental-delivery pattern (a manage-schemas library example, not tool behaviour) the goal note is a required queue note. Notes filled, meaning all required queue-phase notes are filled, is computed by the server and filterable, and <code>next</code> filters on it. A schema or trait property <code>builds: false</code> keeps questions and containers away from build seats. Rank is a sparse integer. <code>create_tree</code> deps accept existing ids. Provenance uses <code>derived_from</code> links. There is no deferred reason: deferring moves the node to a later container, a pattern choice.</td><td>L</td></tr>
     <tr><td class="tool">4</td><td><b>The board read and run control</b></td><td>A new <code>report board</code> select, with all <code>report</code> selects served on both profiles. It returns facts plus a closed list of attention kinds, with no score. One board skill holds the one layout. <code>runs_write reissue</code> rotates a lost run token for the root's orchestrator.</td><td>M-L</td></tr>
-    <tr><td class="tool">5</td><td><b>Accept and the ship seam</b></td><td>A mechanics skill builds one card and takes your verbal yes or send-back. The ship step is a run-profile <code>postRun</code> entry with <code>when: accept</code>, which runs a project rule that reports shipped, pending or failed. Send-back reuses the post-run fix cycle. An optional <code>acceptance</code> note lets a pending ship survive compaction.</td><td>M</td></tr>
+    <tr><td class="tool">5</td><td><b>Accept and the ship seam</b></td><td>A mechanics skill builds one card and takes your verbal yes or send-back. The ship step is a <code>run_steps</code> config entry with <code>when: accept</code>, which runs a project rule that reports shipped, pending or failed. Send-back reuses the post-run fix cycle. An optional <code>acceptance</code> note lets a pending ship survive compaction.</td><td>M</td></tr>
     <tr><td class="tool">6</td><td><b>Skills and helper scripts</b></td><td>One plugin CLI, <code>scripts/entry.mjs</code>, on pure libraries. It provides scope, board, node-state, order, audit-preview, dispatch, route-decision, close-preview and config-change. It is read-only and renders ops for the model to send. Entry skills shrink to about 100 lines, and duplicated prose comes out of today's skills.</td><td>M</td></tr>
   </tbody></table></div></div>
 
@@ -327,7 +327,7 @@ flowchart TD
   G --> B
   E -->|yes| H[Accepted line on the acceptance note, gate satisfied]
   D -.->|conditional grant in your own words, checks pass| H
-  H --> I[postRun steps when accept]
+  H --> I[run_steps when accept]
   I --> J{Ship rule result}
   J -->|pending| K[Stay in review until you return]
   J -->|failed| L[Report to you]

@@ -37,7 +37,7 @@ update the marketplace, per `claude-plugins/CLAUDE.md` "Plugin Discovery and Cac
 once the next session starts, grep the cached files for one string the change added, and name that
 string in the specification.
 
-The same holder is this project's post-merge step `live-acceptance` (`run-profile.json` `postRun`,
+The same holder is this project's post-merge step `live-acceptance` (`config.yaml` `run_steps`,
 `when` `post-merge`). After the feature PR has merged (under review handoff the project's finalization
 carries the same step), if the only non-terminal children are live checks that need a refreshed plugin
 cache or a user opt-in:

@@ -757,6 +757,7 @@ same level.
 | `independence` | the root's block wins whole (`mode` and `require_verified` together), else the server's |
 | `runs` | per field: root value, else server, else default |
 | `decision_classes` | per class name: a root entry replaces the server entry of that name |
+| `run_steps` | the root's list replaces the server's whole, an empty one included; a root silent on it inherits |
 | `status_labels` | per trigger: the root's value (an explicit `null` included) wins, else the server's |
 | `orchestrator` | per field (`rules`, `skills`): a root that declares the list gets exactly that list; a root silent on it inherits the server's list whole |
 
@@ -856,6 +857,26 @@ The top-level `runs:` block (server file or per-root document, resolved per fiel
 | `budgets.max_active_seats` | integer, 1 or more | Ceiling on seats active at once |
 
 An absent ceiling means unlimited; a run's own budget may only lower a ceiling. The run token and cost ceilings were removed in 4.0.1; a config that still sets them loads with a warning and the keys have no effect.
+
+## Run Steps (`run_steps:`)
+
+A top-level list (server file or per-root document) of the project's steps around a run's end. The server validates it and serves it (`config` `effective`, member `runSteps`) and runs nothing; a run takes its steps from it when planned ([post-run.md](../../run-wave/references/post-run.md)).
+
+| Key | Meaning |
+|---|---|
+| `step` | The step's name, unique in the list, in the rule-key form |
+| `when` | `post-run`, `accept` (before the merge) or `post-merge` |
+| `skill`, `rule` | The step's procedure (a skill name) and its must-dos (a rule key); at least one |
+| `applies_to` | Optional repo-relative file patterns that select the step |
+
+An entry has no `command`: every client of the root shares the document, so a command stays in the checkout, in what the skill or rule names. `run-profile.json` `postRun` is deprecated and read for one release, when config declares no `run_steps` or the server does not serve them.
+
+```yaml
+run_steps:
+  - step: publish-docs
+    when: post-merge
+    rule: publish-checks
+```
 
 ## Decision Classes (`decision_classes:`)
 

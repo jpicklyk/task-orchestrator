@@ -9,6 +9,7 @@ import io.github.jpicklyk.mcptask.current.config.GlobalConfigSource
 import io.github.jpicklyk.mcptask.current.config.LayerBackedGlobalLookup
 import io.github.jpicklyk.mcptask.current.config.ParseMode
 import io.github.jpicklyk.mcptask.current.config.PerRootConfigSource
+import io.github.jpicklyk.mcptask.current.config.RunStep
 import io.github.jpicklyk.mcptask.current.config.internal.app.LayeredConfig
 import io.github.jpicklyk.mcptask.current.config.internal.app.TraitResolver
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
@@ -47,7 +48,7 @@ import java.util.UUID
  * `project` and `retrospective-trend` process types (S7), the floor-4.0 fixture mirrors them (S8), and a resolver
  * over the live floor offers both on a fresh server (S9) and, with the dogfood config pushed per-root, offers the
  * sorted distinct union of both layers (S10). The 4.0 fixtures under src/test/resources/config/ are read in
- * [ParseMode.STRICT] and must have zero errors and zero warnings.
+ * [ParseMode.STRICT] and must have zero errors and zero warnings. R5 pins the run step the dogfood file declares.
  *
  * S11-S18 (item c3c578da) pin the mechanism traits: the floor ships them, seat-less and inert, with note purposes and a
  * permanent container, and validates clean at SERVER scope; the dogfood file inherits `container` and `has-carry-ins`,
@@ -83,6 +84,16 @@ class LiveConfigFilesParseTest {
         assertEquals(emptyList<Any>(), parsed.document.warnings, "live dogfood STRICT warnings")
         assertEquals(emptyList<Any>(), parsed.document.warningViolations, "live dogfood STRICT warning violations")
         assertTrue(parsed.document.workItemSchemas.isNotEmpty(), "live dogfood config must declare schemas")
+    }
+
+    @Test
+    fun `R5 live dogfood config declares the live-acceptance run step`() {
+        val live = readUtf8(repoRoot().resolve(".taskorchestrator/config.yaml"))
+
+        val parsed = parseStrict(live, "live dogfood config")
+
+        val expected = RunStep(step = "live-acceptance", runWhen = "post-merge", rule = "live-checks")
+        assertEquals(listOf(expected), parsed.document.runSteps, "live dogfood run_steps")
     }
 
     @Test
