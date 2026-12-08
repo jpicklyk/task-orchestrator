@@ -2999,3 +2999,35 @@ test('77a1348d: a merged event sent after the worktrees are gone still selects a
   })
   assert.equal(stepDecides(shipFlow(ex, { event: 'merged', sha, items: [SHIP_A] })).length, 1)
 })
+
+test('77a1348d: a merged event whose items all finished before the merge still runs the step, and shipped covers their worktrees', () => {
+  const ex = shipRun(LIVE, { items: { aaaaaaaa: { role: 'terminal' }, bbbbbbbb: { role: 'terminal' } } }, {
+    mutatePlan: (b) => {
+      b.meta.postRun = LIVE
+      b.args.items.forEach((it) => { it.worktree = `/repo/trees/${it.short}` })
+      b.meta.worktreesToCreate = b.args.items.map((it) => ({ path: it.worktree, branch: it.branch }))
+    },
+  })
+  mkdirSync(join(ex.runDir, 'step', 'plan'), { recursive: true })
+  for (const i of [0, 1]) writeFileSync(join(ex.runDir, 'step', 'plan', `worktree-${i}.json`), JSON.stringify({ status: 0, stdout: '' }))
+  const flat = shipFlow(ex, { event: 'merged', sha: MERGE_SHA })
+  const decides = stepDecides(flat)
+  assert.equal(decides.length, 1)
+  const { worktrees } = decides[0].inputs.shipped
+  assert.deepEqual(worktrees.map((w) => [w.path, w.created, w.unshipped, w.items.map((i) => i.short)]),
+    ex.bound.args.items.map((it) => [`/repo/trees/${it.short}`, true, [], [it.short]]))
+  assert.equal(upserts(flat).length + advances(flat).length, 0, 'a finished item is not shipped again')
+})
+
+test('77a1348d: in a shared worktree a terminal target is finished, and a target neither shipping nor terminal is unshipped', () => {
+  const shared = (b) => { b.meta.postRun = LIVE; b.args.items.forEach((it) => { it.worktree = '/repo/trees/shared' }) }
+  const recordOf = (bbbbbbbb) => {
+    const ex = shipRun(LIVE, bbbbbbbb ? { items: { bbbbbbbb } } : {}, { mutatePlan: shared })
+    shipFlow(ex, SHIP)
+    return stepDecides(shipFlow(ex, { event: 'merged', sha: MERGE_SHA }))[0].inputs.shipped.worktrees[0]
+  }
+  const done = recordOf()
+  assert.deepEqual([done.items.map((i) => i.short).sort(), done.unshipped], [[SHIP_A, 'bbbbbbbb'], []])
+  const open = recordOf({ role: 'work', start: 'review', missing: [] })
+  assert.deepEqual([open.items.map((i) => i.short), open.unshipped], [[SHIP_A], ['bbbbbbbb']])
+})
