@@ -2971,7 +2971,7 @@ test('77a1348d: the post-merge decide inputs carry sha and shipped, with created
     { path: '/repo/trees/a', branch: args.items[0].branch, created: true, unshipped: [] },
     { path: '/repo/trees/b', branch: args.items[1].branch, created: false, unshipped: [] },
   ])
-  assert.deepEqual(worktrees[0].items, [{ short: SHIP_A, id: args.items[0].id, seats: [...new Set(args.items[0].stages.map((s) => s.seat))] }])
+  assert.deepEqual(worktrees[0].items, [{ short: args.items[0].short, id: args.items[0].id, seats: [...new Set(args.items[0].stages.map((s) => s.seat))] }])
 })
 
 test('77a1348d: shipped lists only the shipping items, and names the others of a shared worktree as unshipped', () => {
