@@ -426,7 +426,7 @@ test('S18: gitignored files are not scanned, tracked files under an ignored-look
 // class), so core text may say them bare. Qualified, or in skill form, they are still skill names.
 const ALSO_CONCEPTS = ['self-review', 'feature-review', 'test-authoring'];
 // Where core text may name an engineering skill: the config recommendations, and dev tooling that is not shipped text.
-const MAY_NAME = ['skills/manage-schemas/', 'evals/'];
+const MAY_NAME = ['skills/manage-schemas/', 'evals/engineering/', 'evals/manage-schemas/'];
 
 function engineeringMentions(root) {
   const names = pluginShippedSkillNames(ENGINEERING_PLUGIN);
