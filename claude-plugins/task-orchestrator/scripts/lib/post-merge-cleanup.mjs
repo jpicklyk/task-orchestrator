@@ -4,7 +4,7 @@
 // nothing is forced (each ref goes by compare-and-delete), and whatever stays is named with the reason. Ignored
 // files go with their worktree and are listed. Git is reached through the injected `git`.
 
-import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { worktreeKey } from '../run-planner-lib.mjs'
 
@@ -125,8 +125,9 @@ function otherRun(runs, entry) {
 }
 
 /**
- * `git worktree remove` can follow a junction or symlink and delete what it points at. Walks the tree without
- * following links and returns why the worktree stays: one leads out of it or cannot be resolved, or the walk failed.
+ * `git worktree remove` can follow a link to a directory (a junction) and delete what it holds. Walks the tree
+ * without following links and returns why the worktree stays: such a link leads out of it, a link fails to resolve
+ * for a reason other than a missing target, or the walk failed. A link to a file or to nothing holds nothing to lose.
  */
 function linkOut(tree) {
   try {
@@ -143,8 +144,10 @@ function linkOut(tree) {
         }
         let target
         try {
+          if (!statSync(path).isDirectory()) continue
           target = realpathSync.native(path)
-        } catch {
+        } catch (e) {
+          if (e.code === 'ENOENT' || e.code === 'ENOTDIR') continue
           return `holds a link that cannot be resolved: ${path}`
         }
         const within = relative(top, target)

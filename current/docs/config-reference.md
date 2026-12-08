@@ -264,8 +264,9 @@ run_steps:
 `task-orchestrator:post-merge-cleanup` comes with the plugin. It removes what the run made (worktrees, their local and
 remote branches, recovery refs) once that work is in the merge, and reports what it leaves and why. A worktree with an
 uncommitted or untracked change, an edited assume-unchanged or skip-worktree file included, is left, as is one holding
-another worktree, an ignored repository, or a link that leads outside it or cannot be resolved; other ignored files are
-deleted with their worktree and listed. A shared worktree stays while its feature item is not terminal.
+another worktree, an ignored repository, or a link that leads to a directory outside it or fails to resolve for a reason
+other than a missing target; other ignored files are deleted with their worktree and listed. A shared worktree stays
+while its feature item is not terminal.
 
 `spec-fold-back` is a rule the project writes ([rule text](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#rule-text));
 no spec framework is required or built in. For example, `.taskorchestrator/rules/spec-fold-back.md`:
