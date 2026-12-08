@@ -72,6 +72,11 @@
       "description": "The rule keys and skill names that bind the orchestrator, each list the whole binding. Resolved per field: a per-root list replaces the server's, a per-root config silent on a list inherits the server's. A trait may declare its own lists.",
       "$ref": "#/$defs/orchestratorBinding"
     },
+    "run_steps": {
+      "description": "Steps a client runs around a run's end, allowed in the server and per-root documents. A per-root list replaces the server list whole. Served by config effective, never enforced.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/runStep" }
+    },
     "extensions": {
       "description": "Opaque, namespaced settings owned by other tools (for example extensions.claude-code). The server stores them and never reads them.",
       "type": "object"
@@ -100,6 +105,19 @@
       }
     },
     "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] },
+    "runStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "when"],
+      "anyOf": [{ "required": ["skill"] }, { "required": ["rule"] }],
+      "properties": {
+        "step": { "description": "The step's name, unique in the list.", "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
+        "when": { "description": "When the step runs: at the run's end, after the merge, or on acceptance before the merge.", "enum": ["post-run", "post-merge", "accept"] },
+        "skill": { "description": "The skill that holds the step's procedure.", "type": "string", "minLength": 1 },
+        "rule": { "description": "The rule key that holds the step's must-dos.", "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" },
+        "applies_to": { "description": "Repo-relative file patterns that select the step; absent: it always applies.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      }
+    },
     "resourceKey": {
       "type": "string",
       "minLength": 1,

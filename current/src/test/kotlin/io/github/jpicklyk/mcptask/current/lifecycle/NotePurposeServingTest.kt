@@ -41,7 +41,7 @@ import kotlin.test.assertTrue
  * Oracle: `purpose` is the entry's wire value, present on a served note entry only where the config declares one, in
  * `items_read` `schema` (type and item paths, with and without `fields: ["guidance"]`) and in `config` `effective` (schema
  * and trait notes), and in no other response: `context` and an `advance` gate failure carry no `purpose`. The feature
- * list holds `notePurpose` once and ends with `acceptanceGate`. Every call goes through the real tool dispatcher ([EventLogRig]).
+ * list holds `notePurpose` once and ends with `runSteps`. Every call goes through the real tool dispatcher ([EventLogRig]).
  */
 @Timeout(value = 300, unit = TimeUnit.SECONDS)
 class NotePurposeServingTest {
@@ -179,7 +179,7 @@ class NotePurposeServingTest {
         }
 
     @Test
-    fun `S10 the feature list ends with acceptanceGate and holds notePurpose once`(): Unit =
+    fun `S10 the feature list ends with runSteps and holds notePurpose once`(): Unit =
         runBlocking {
             val f = fixture()
             val features =
@@ -189,7 +189,7 @@ class NotePurposeServingTest {
                     .jsonArray
                     .map { it.jsonPrimitive.content }
 
-            assertEquals("acceptanceGate", features.last(), "$features")
+            assertEquals("runSteps", features.last(), "$features")
             assertEquals(1, features.count { it == "notePurpose" }, "$features")
             assertEquals(ServerFeatures.ADVERTISED, features, "the schema read and the advertised list are one list")
         }

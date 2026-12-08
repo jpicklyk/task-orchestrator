@@ -529,7 +529,7 @@ per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSki
 the served `seats` and the `callerSeat` member of `context` and `transition`. `seatWrites` advertises the `writes` member
 every served seat carries (always present: the declared value, else true in the work phase; never enforced).
 `orchestratorNotes` advertises that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry
-carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)). `acceptanceGate` advertises how a gated item's decisions and children are held ([config-reference.md](config-reference.md#note-entry-satisfied_by)).
+carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)). `acceptanceGate` advertises how a gated item's decisions and children are held ([config-reference.md](config-reference.md#note-entry-satisfied_by)). `runSteps` advertises the `runSteps` member of `config` `effective` ([config-reference.md](config-reference.md#run-steps-run_steps)).
 
 **`search`.** Ranked full-text hits through the shared search service. `kinds` picks the content: `item`
 (title, summary, description), `note` (bodies) and/or `document` (title and body of plan, rule and page
@@ -1455,7 +1455,7 @@ caller's scope is `forbidden`, never `not_found`.
 | `validate` | `{rootId, valid, errors: [{path, reason}], warnings: [{path, reason}], lint: [{path, reason}], diff?, affectedInFlight?}` |
 | `rollback` | `{rootId, version, fingerprint, source, appended, createdAt}` |
 | `reset` | `{rootId, appended}` |
-| `effective` | `{rootId?, schemas, traits, types, statusGraph, defaultSchema?, globalFingerprint?, perRootFingerprint?, orchestrator?}` |
+| `effective` | `{rootId?, schemas, traits, types, statusGraph, defaultSchema?, globalFingerprint?, perRootFingerprint?, orchestrator?, runSteps?: [{step, when, skill?, rule?, appliesTo?}]}` |
 | `rules` | a list `{rootId, rules: [{key, rulesVersion, updatedAt}]}` or one rule `{rootId, key, slug, rulesVersion, body, resolvedFrom?}` |
 
 **Versions.** The store is append-only. `push` appends a version and moves the head; a byte-identical re-push appends
@@ -1475,7 +1475,9 @@ quality findings. For a valid document, `diff` is the change against the head (`
 once repinned. Validate before you push.
 
 **`effective`** is the layered view: with `rootId`, that root's config over the server's; without it, the server
-config alone. `statusGraph` shows which triggers are valid per role, not whether an item's gates would pass.
+config alone. `statusGraph` shows which triggers are valid per role, not whether an item's gates would pass. `runSteps`
+is omitted when no layer declares [`run_steps`](config-reference.md#run-steps-run_steps), and empty when the layer in
+force declares an empty list.
 
 **`rules`** reads rule text (documents of kind `rule`, written with [`docs_write`](#docs_write)). `rootId` alone lists
 keys; `rootId` with `key` returns one body and its `rulesVersion`; `itemId` with `noteKey` follows that note's first
@@ -1491,6 +1493,7 @@ skill as the rule key and echoes `resolvedFrom`. An absent rule is `not_found`.
 | `independence` | Yes | Replaces the server block whole |
 | `runs` | Yes | Per field, then the server's, then the default |
 | `decision_classes` | Yes | Per class name |
+| `run_steps` | Yes | Replaces the server list whole |
 | `extensions` | Stored, never read | |
 | `resources` | No | Server file only |
 | any other key | No (rejected) | |

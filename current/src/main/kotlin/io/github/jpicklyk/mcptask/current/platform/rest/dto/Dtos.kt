@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.platform.rest.dto
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** DTO for actor attribution on a note or role-transition. */
@@ -160,7 +161,8 @@ data class EffectiveSchemaDto(
  * against [rootId]'s per-root config over the server config, in one result. [rootId] is omitted for the server-only view.
  *
  * [globalFingerprint]/[perRootFingerprint] are omitted when null (no server config loaded / no per-root config pushed
- * for this root, respectively).
+ * for this root, respectively). [runSteps] is omitted when no layer declares `run_steps`, and empty when one declares
+ * an empty list.
  */
 @Serializable
 data class EffectiveConfigDto(
@@ -173,4 +175,15 @@ data class EffectiveConfigDto(
     val globalFingerprint: String? = null,
     val perRootFingerprint: String? = null,
     val orchestrator: OrchestratorBindingDto? = null,
+    val runSteps: List<RunStepDto>? = null,
+)
+
+/** One served `run_steps` entry; `skill`, `rule` and `appliesTo` are omitted when the entry does not declare them. */
+@Serializable
+data class RunStepDto(
+    val step: String,
+    @SerialName("when") val runWhen: String,
+    val skill: String? = null,
+    val rule: String? = null,
+    val appliesTo: List<String>? = null,
 )

@@ -2,6 +2,7 @@ package io.github.jpicklyk.mcptask.current.config.internal.app
 
 import io.github.jpicklyk.mcptask.current.config.DecisionClassConfig
 import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
+import io.github.jpicklyk.mcptask.current.config.RunStep
 import io.github.jpicklyk.mcptask.current.config.RunsConfig
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
 import io.github.jpicklyk.mcptask.current.model.item.Role
@@ -68,6 +69,9 @@ interface GlobalConfigLookup {
 
     /** The server document's own `decision_classes:` block, or null when it has none (no built-ins merged here). */
     fun decisionClasses(): Map<String, DecisionClassConfig>? = null
+
+    /** The server document's own `run_steps:` list, or null when it does not declare the key. */
+    fun runSteps(): List<RunStep>? = null
 
     /** Fingerprint of the server config, or null when none is loaded. */
     fun fingerprint(): String?

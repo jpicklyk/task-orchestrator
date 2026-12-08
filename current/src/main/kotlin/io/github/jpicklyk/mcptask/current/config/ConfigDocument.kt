@@ -91,6 +91,7 @@ data class ConfigDocument(
     val traitBuilds: Map<String, Boolean> = emptyMap(),
     val orchestrator: OrchestratorBinding? = null,
     val traitOrchestrator: Map<String, OrchestratorBinding> = emptyMap(),
+    val runSteps: List<RunStep>? = null,
 ) {
     companion object {
         /** The empty document: no schemas, no traits, no opinion on any other facet. */
@@ -118,6 +119,20 @@ data class OrchestratorBinding(
 data class EffectiveOrchestratorBinding(
     val root: OrchestratorBinding,
     val traits: Map<String, OrchestratorBinding>,
+)
+
+/**
+ * One entry of the top-level `run_steps:` list ([ConfigDocument.runSteps], null when the document declares no such key,
+ * empty when it declares none): a step a client runs around a run's end. [runWhen] is the `when` value (`post-run`,
+ * `post-merge` or `accept`). At least one of [skill] and [rule] is set. [appliesTo] holds repo-relative file patterns,
+ * null when the step always applies. The server validates and serves the list and never runs or enforces it.
+ */
+data class RunStep(
+    val step: String,
+    val runWhen: String,
+    val skill: String? = null,
+    val rule: String? = null,
+    val appliesTo: List<String>? = null,
 )
 
 /**

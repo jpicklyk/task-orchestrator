@@ -5,6 +5,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigLayer
 import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.DecisionClassConfig
 import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
+import io.github.jpicklyk.mcptask.current.config.RunStep
 import io.github.jpicklyk.mcptask.current.config.RunsConfig
 import io.github.jpicklyk.mcptask.current.config.SchemaMatch
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
@@ -47,6 +48,7 @@ import java.util.concurrent.ConcurrentHashMap
  * | independence (A2) | per-root block wins WHOLESALE (both `mode` and `require_verified` together), else server |
  * | runs | per FIELD (`stall_after` and each budget ceiling): per-root value, else server, else default (600 / unlimited) |
  * | decision_classes | per KEY: a per-root entry replaces the server entry of the same class name (the built-ins are merged per field later, by `DecisionClasses`) |
+ * | run_steps | a per-root list (an empty one included) replaces the server's whole, else the server's, else none |
  * | Status labels | per-root map wins per trigger by key presence (an explicit null included), else server |
  * | Trait names | per-root keys first, then server, distinct |
  * | Type keys | union of both layers' schema keys, sorted |
@@ -179,6 +181,12 @@ class LayeredConfig(
      */
     fun decisionClasses(): Map<String, DecisionClassConfig> =
         global.decisionClasses().orEmpty() + perRootDocument?.decisionClasses.orEmpty()
+
+    /**
+     * The effective `run_steps:` list: the per-root list when the key is declared there (empty included), else the
+     * server's. Null when no layer declares the key.
+     */
+    fun runSteps(): List<RunStep>? = perRootDocument?.runSteps ?: global.runSteps()
 
     /**
      * Status label for [trigger]: the per-root `status_labels` map wins only when it contains

@@ -260,7 +260,7 @@ class ItemsReadSchemaTest {
         }
 
     @Test
-    fun `DT7 declared-types lists declaredTypes once, orchestratorBinding, seatDispatch, notePurpose, acceptanceGate`(): Unit =
+    fun `DT7 declared-types lists declaredTypes once, orchestratorBinding, seatDispatch, notePurpose, acceptanceGate, runSteps`(): Unit =
         irApp(db.db, dir, yaml = yaml) { _ ->
             val features =
                 select(schema(""))
@@ -269,8 +269,8 @@ class ItemsReadSchemaTest {
                     .jsonArray
                     .map { it.jsonPrimitive.content }
             assertEquals(
-                listOf("orchestratorBinding", "seatDispatch", "notePurpose", "acceptanceGate"),
-                features.takeLast(4),
+                listOf("orchestratorBinding", "seatDispatch", "notePurpose", "acceptanceGate", "runSteps"),
+                features.takeLast(5),
                 "$features"
             )
             assertEquals(1, features.count { it == "declaredTypes" }, "$features")

@@ -100,7 +100,8 @@ class SeatSkillsServingTest {
             "orchestratorBinding",
             "seatDispatch",
             "notePurpose",
-            "acceptanceGate"
+            "acceptanceGate",
+            "runSteps"
         )
 
     private fun world(block: suspend (SeatWorld) -> Unit) =

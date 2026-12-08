@@ -59,6 +59,8 @@ class LayerBackedGlobalLookup(
 
     override fun decisionClasses(): Map<String, DecisionClassConfig>? = document.decisionClasses
 
+    override fun runSteps(): List<RunStep>? = document.runSteps
+
     override fun fingerprint(): String? = layer?.fingerprint
 
     override fun versionId(): java.util.UUID? = layer?.versionId
