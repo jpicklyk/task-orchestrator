@@ -234,6 +234,43 @@ test('a worktree that is left lists no ignored file as deleted', () => {
   assert.ok(existsSync(join(f.wt, 'local.env')))
 })
 
+for (const [state, nested] of [
+  ['clean', () => {}],
+  ['holding uncommitted work', (path) => writeFileSync(join(path, 'work.txt'), 'uncommitted\n')],
+  ['registered with its directory gone', (path) => rmSync(path, { recursive: true })],
+]) {
+  test(`another worktree inside it, ${state}, keeps the worktree and both branches`, () => {
+    const f = fixture()
+    const sha = merged(f)
+    ignore(f, 'nest/')
+    const inner = join(f.wt, 'nest', 'inner')
+    git(f.main, 'worktree', 'add', '-q', inner, '-b', 'inner')
+    nested(inner)
+    const before = existsSync(inner)
+    const out = ok(run(f, sha))
+    assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))
+    assert.match(reasons(out), /holds another worktree.*nest\/inner/)
+    assert.equal(existsSync(inner), before)
+    assert.deepEqual(out.removed, [])
+    assert.deepEqual(out.deletedIgnored, [])
+  })
+}
+
+for (const at of ['vendor', 'build/deps/lib']) {
+  test(`a repository of its own at ${at}, among the ignored files, keeps the worktree`, () => {
+    const f = fixture()
+    const sha = merged(f)
+    ignore(f, 'vendor/', 'build/')
+    put(f, 'build/a.o')
+    put(f, `${at}/code.txt`)
+    git(join(f.wt, at), 'init', '-q')
+    const out = ok(run(f, sha))
+    assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))
+    assert.match(reasons(out), new RegExp(`holds an ignored repository: ${at}/`))
+    assert.ok(existsSync(join(f.wt, at, '.git')))
+  })
+}
+
 /** cleanup() with a git that runs `before(args)` ahead of each real command, to act between the reads and a deletion. */
 function runWith(f, sha, before) {
   const spy = (cwd, args) => {
