@@ -140,7 +140,7 @@ function hiddenChange(git, tree) {
     const skip = tag.toUpperCase() === 'S'
     if (!skip && tag === tag.toUpperCase()) continue
     const file = row.slice(row.indexOf('\t') + 1)
-    if (file.includes('�')) return held(file)
+    if (file.includes('\uFFFD')) return held(file)
     let stat = null
     try {
       stat = lstatSync(join(tree, file))
