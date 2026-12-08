@@ -129,3 +129,11 @@ test('AS11: accept carries a Director mode section before its steps, and the gui
   const guide = read('../../../../current/docs/integration-guides/plugin-skills-hooks.md');
   assert.ok(guide.split('\n').some((l) => l.startsWith('|') && l.includes('/task-orchestrator:accept')), 'a guide row');
 });
+
+test('AS12: a lost run folder is rebuilt for Ship, from accept and from the Ship section', () => {
+  const after = section(skill(), '## Step 5 - Hand to Ship');
+  assert.ok(after.includes('step --ship'), 'Step 5 names step --ship');
+  assert.ok(section(skill(), '## Open run').includes('`ended: true`'), 'membership without a folder is read from the seats');
+  const ship = section(read('../../skills/run-wave/references/post-run.md'), '## Ship');
+  for (const needle of ['Without the run folder', 'step --ship', 'run-wave/ship-request-v1', 'created', 'Step 7b']) assert.ok(ship.includes(needle), needle);
+});

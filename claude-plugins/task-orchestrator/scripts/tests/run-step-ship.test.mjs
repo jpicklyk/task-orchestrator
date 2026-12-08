@@ -65,6 +65,7 @@ test('SR6 (AC5): the ship record names the merge, the run and each post-merge st
     shipRecordBody({ sha, runId: 'r-1', steps: [{ step: 'live' }, { step: 'meter', decisionId: 'dddddddd-1111-4111-8111-111111111111' }] }),
     'Shipped: merge 0123456789ab, run r-1\nPost-merge: live done; meter skipped by decision dddddddd',
   )
+  assert.equal(shipRecordBody({ sha, runId: null, steps: [] }), 'Shipped: merge 0123456789ab, no run\nPost-merge: none', 'b8a9b6e0: work done without a run')
   assert.equal(shipRecordKey(WITH_RECORD.notes), 'ship')
   assert.equal(shipRecordKey(UNGATED.notes), null)
   assert.equal(shipRecordKey(undefined), null)
