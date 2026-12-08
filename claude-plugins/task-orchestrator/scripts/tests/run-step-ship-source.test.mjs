@@ -109,7 +109,7 @@ function cli(f, args, payload) {
     writeFileSync(file, JSON.stringify(payload))
     extra.push('--result', file)
   }
-  const r = spawnSync(process.execPath, [CLI, 'step', ...args, '--executor', f.executor, ...extra], { encoding: 'utf8', env: ENV })
+  const r = spawnSync(process.execPath, [CLI, 'step', ...args, '--executor', f.executor, ...extra], { encoding: 'utf8', env: ENV, cwd: f.cwd || f.main })
   let out = null
   try { out = JSON.parse(r.stdout) } catch { /* not JSON */ }
   return { code: r.status, out, stdout: r.stdout, stderr: r.stderr }
@@ -352,4 +352,66 @@ test('b8a9b6e0 S8: --run with no --result on a folder still reading its sources 
   assert.deepEqual(again.out.actions, first.out.actions)
   drive(f, again, server)
   assert.equal(state(f).phase, 'closed')
+})
+
+test('b8a9b6e0 (AC1, AC3): a shared worktree that is gone still rebuilds; ship asks for a worktree and merged runs', () => {
+  for (const [how, remove] of [['removed', (f) => git(f.main, 'worktree', 'remove', f.wt)], ['deleted, not pruned', (f) => rmSync(f.wt, { recursive: true, force: true })]]) {
+    const f = repo()
+    const server = fakeServer(f, { runSteps: [...FOLD, ...LIVE], items: { [A]: { ...READY, record: true, missing: ['ship'] } } })
+    git(f.main, 'merge', '-q', '--no-ff', '-m', 'merge feat/x', 'feat/x')
+    const sha = git(f.main, 'rev-parse', 'HEAD')
+    remove(f)
+    build(f, server)
+    const doc = shipDoc(f)
+    assert.equal(doc.meta.worktreeGone, f.wt, how)
+    assert.deepEqual([doc.items[0].worktree, doc.items[0].branch], [f.wt, 'feat/x'], how)
+    same(doc.args.repoRoot, f.main)
+
+    const refusedShip = send(f, server, SHIP)
+    assert.equal(stepDecides(refusedShip.actions).length, 0, how)
+    assert.match(reports(refusedShip.actions).join('|'), /worktree is gone.*--ship.*`worktree`/, how)
+
+    const done = send(f, server, { event: 'merged', sha })
+    const inputs = stepDecides(done.actions)[0].inputs
+    assert.equal(advances(done.actions).length, 1, how)
+    assert.equal(inputs.shipped.worktrees[0].created, false, how)
+    const out = cleanup({
+      inputs, runs: { runs: [] }, cwd: f.main,
+      git: (cwd, args) => { const x = gitRaw(cwd, args); return { status: x.status, stdout: x.stdout || '', stderr: x.stderr || '' } },
+    })
+    assert.deepEqual(out.removed, [], how)
+    if (how === 'removed') assert.deepEqual(out.absent, [`worktree ${f.wt}`])
+    git(f.main, 'rev-parse', '--verify', 'refs/heads/feat/x')
+  }
+})
+
+test('b8a9b6e0: with the shared worktree gone, a named worktree must be listed and is never the main checkout; a listed one rebuilds', () => {
+  const f = repo()
+  const server = fakeServer(f, { runSteps: FOLD })
+  git(f.main, 'worktree', 'remove', f.wt)
+  build(f, server)
+  for (const [worktree, reason] of [['/no/such/tree', /not listed/], [slash(f.main), /main checkout/]]) {
+    const r = build(f, server, { worktree })
+    assert.match(r.done, reason)
+  }
+  const again = slash(join(f.dir, 'again'))
+  git(f.main, 'worktree', 'add', '-q', again, 'feat/x')
+  build(f, server, { worktree: again })
+  assert.equal(shipDoc(f).meta.worktreeGone, undefined)
+  assert.equal(shipDoc(f).items[0].worktree, again)
+  assert.deepEqual(stepDecides(send(f, server, SHIP).actions).map((a) => a.inputs.worktrees[0].path), [again])
+})
+
+test('b8a9b6e0: a gone worktree is rebuilt only from inside the repository that holds the base', () => {
+  const f = repo()
+  git(f.main, 'worktree', 'remove', f.wt)
+  const other = tmpDir()
+  git(other, 'init', '-q')
+  git(other, 'commit', '-q', '--allow-empty', '-m', 'unrelated')
+  for (const cwd of [f.dir, other]) {
+    f.cwd = cwd
+    const r = build(f, fakeServer(f))
+    assert.ok(/ decision/.test(r.done) && /repository|base/.test(r.done), r.done)
+    assert.equal(existsSync(`${f.folder}/ship.json`), false)
+  }
 })
