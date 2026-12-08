@@ -3,7 +3,7 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -270,6 +270,70 @@ for (const at of ['vendor', 'build/deps/lib']) {
     assert.ok(existsSync(join(f.wt, at, '.git')))
   })
 }
+
+/** A junction on Windows, a symlink elsewhere, at `at` in the worktree. */
+const link = (f, at, target) => {
+  mkdirSync(dirname(join(f.wt, at)), { recursive: true })
+  symlinkSync(target, join(f.wt, at), 'junction')
+}
+const outsideDir = (f) => {
+  const dir = join(f.root, 'outside')
+  mkdirSync(dir)
+  writeFileSync(join(dir, 'keep.txt'), 'keep\n')
+  return dir
+}
+
+for (const at of ['linked', 'build/deps/linked']) {
+  test(`a link at ${at} that leads outside keeps the worktree, and the files outside survive`, () => {
+    const f = fixture()
+    const sha = merged(f)
+    ignore(f, 'linked', 'build/')
+    const outside = outsideDir(f)
+    link(f, at, outside)
+    const out = ok(run(f, sha))
+    assert.ok(existsSync(join(outside, 'keep.txt')), JSON.stringify(out))
+    assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))
+    assert.match(reasons(out), /link that leads outside.*linked/)
+    assert.deepEqual(out.removed, [])
+  })
+}
+
+test('a link that cannot be resolved keeps the worktree', () => {
+  const f = fixture()
+  const sha = merged(f)
+  ignore(f, 'linked')
+  link(f, 'linked', join(f.root, 'nowhere'))
+  const out = ok(run(f, sha))
+  assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))
+  assert.match(reasons(out), /link that cannot be resolved.*linked/)
+})
+
+test('a link that stays inside the worktree does not keep it', () => {
+  const f = fixture()
+  const sha = merged(f)
+  ignore(f, 'build/')
+  put(f, 'build/real/a.o')
+  link(f, 'build/linked', join(f.wt, 'build', 'real'))
+  const out = ok(run(f, sha))
+  assert.deepEqual(kept(f), ALL_GONE, JSON.stringify(out))
+})
+
+// Windows has no mode that makes a directory unlistable, and root ignores it
+const unlistable = process.platform !== 'win32' && process.getuid() !== 0
+test('a directory the link walk cannot read keeps the worktree', { skip: !unlistable }, () => {
+  const f = fixture()
+  const sha = merged(f)
+  ignore(f, 'build/')
+  put(f, 'build/shut/a.o')
+  chmodSync(join(f.wt, 'build', 'shut'), 0)
+  try {
+    const out = ok(run(f, sha))
+    assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))
+    assert.match(reasons(out), /cannot check its links/)
+  } finally {
+    chmodSync(join(f.wt, 'build', 'shut'), 0o755)
+  }
+})
 
 /** cleanup() with a git that runs `before(args)` ahead of each real command, to act between the reads and a deletion. */
 function runWith(f, sha, before) {
