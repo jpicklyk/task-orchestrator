@@ -24,6 +24,7 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
  noteOwners:{<itemId>: [{key, seat}]},                 // only for role=work candidates (S4 resume)
  parents:{<id>: {role, canAdvance, missing[]}},         // S11
  profile:{…parsed run-profile.json, or {} when absent},
+ runSteps?:[{step, when, rule?, skill?, appliesTo?}],     // only when features lists runSteps and config declares run_steps
  probe:{…verbatim output of the `probe` subcommand},
  git:{repoRoot, originMain, worktrees:{<path>: {branch, head}}}}
 ```
@@ -69,12 +70,18 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
   `verify` matches each item's shape against it (`methods/red-proof.md`). The planner writes the shape as free
   text, so a project that lists shapes must tell its planner, in its own rules, to write one as exactly `<entry>` or
   `<entry>: <detail>`; any other wording takes an orchestrator turn.
-- `profile.postRun` - optional array of `{step, when, rule?, skill?, command?, appliesTo?}`: the project's
-  declared post-run, post-merge and accept steps. Each entry names a `skill` (a skill name, a non-empty string)
+- `runSteps` - optional, the `runSteps` member of the `config` `effective` answer for `rootId`, read only when
+  `features` lists `runSteps` and left out when the answer has no such member: the project's declared post-run,
+  post-merge and accept steps. Its entries have the `profile.postRun` shape without `command`, which stays in the
+  checkout. When present, an empty list included, `plan` takes `meta.postRun` from it and ignores `profile.postRun`.
+- `profile.postRun` - deprecated, honoured for one release: optional array of `{step, when, rule?, skill?, command?, appliesTo?}`, the
+  declared steps when there is no `runSteps`. Each entry names a `skill` (a skill name, a non-empty string)
   for its procedure, a `rule` for its must-dos, or both. `step` and `rule` are rule keys (lowercase letters,
   digits, dot, underscore, hyphen; start alphanumeric; 1-100 characters), `when` is `post-run`, `post-merge` or
   `accept`, `command` a non-empty string, `appliesTo` the same pattern list as `profile.verify[].appliesTo`; unknown entry keys are ignored.
-  `plan` copies the entries in order to `meta.postRun` (`[]` when absent); `post-run-steps` selects them.
+  `plan` copies the entries of the list in force in order to `meta.postRun` (`[]` when neither declares one); `post-run-steps` selects them.
+  When `profile.postRun` is in force and holds entries, `meta.warnings` says why: the server does not serve
+  `run_steps`, or config declares none.
 - `profile.review` - optional: `"handoff"`, `"generic"` or `{mode, skill?, step?, onFail?}` (`mode` handoff or
   generic; `skill` required for handoff; `onFail` `stop` or `fix-cycle`, default `fix-cycle`; unknown keys
   ignored). `plan` copies the normalized value to `meta.review`: absent or `"generic"` is
@@ -144,6 +151,9 @@ Structural checks beyond the ones already documented in the helper's own doc com
 - `profile.postRun[<i>].appliesTo must be an array of repo-relative patterns` - the same predicate as
   `profile.verify[<i>].appliesTo`.
 - `profile.postRun[<i>].step "<step>" repeats an earlier step` - an equal `step` at a later index.
+- `runSteps ...` - a present `runSteps` is held to the `profile.postRun` checks above, with `runSteps` in place of
+  `profile.postRun` in each message.
+- `runSteps[<i>].command is refused: a step's command stays in the checkout` - a served entry has `command`.
 - `profile.review must be "handoff", "generic" or an object` - any other string, number, boolean, `null` or array.
 - `profile.review.mode must be handoff or generic` - the object's `mode` is absent or another value.
 - `profile.review.skill must be a non-empty string` - `mode` handoff with no `skill`, or a `skill` that is not
@@ -238,6 +248,7 @@ of `TASK_ORCHESTRATOR_API_TOKEN` (no token for an unauthenticated server), one r
 - `blocked`: as the field list says, with `reason`, `decisionId` and `resumable` when present. With `--items` the read is scoped to `rootId` and only the given ids' entries are kept.
 - `schemas`: the `schema` answer, without `description` or `guidance`; its `orchestrator` member is kept. A `schemaFree` answer and a `not_found` error give `not-found`, any other failure `unavailable` (the one read that is not fatal).
 - `features`: the first schema answer that carries them, else the well-known document, else exit 3. `rulesServed` is the `config` `rules` list for `rootId`.
+- `runSteps`: when `features` lists `runSteps`, the member of that name in the `config` `effective` answer for `rootId`; a failure is exit 3.
 - `parents`: one `context` read per distinct candidate `parentId`; a failure is exit 3.
 - `noteOwners`: work candidates only, one list read keyed by the schema's note keys.
 - `carryIns`: per candidate, the carry-in keys of its full note list; `dispositions` is the body of the item's carry-in record note (the note marked `purpose: carry-in-dispositions`, else `carry-in-dispositions`), else the `## Carry-in dispositions` section (up to the next `#` or `##` heading) of the first existing planner or unseated queue note, else `null`. These bodies are read in memory and only the record or section text enters the file.

@@ -18,7 +18,7 @@
 // Result: {ok:true, snapshot, summary:{candidates, needs:{scopes}, skipped, warnings}}
 //      or {ok:false, exit:2|3, error, detail}   (nothing is written by this module either way)
 
-import { carryInKeys, validateSnapshot } from '../run-planner-lib.mjs';
+import { RUN_STEPS_FEATURE, carryInKeys, validateSnapshot } from '../run-planner-lib.mjs';
 import { carryInRecordKeys, noteOwner, purposeKey, resolveNotePurposes } from '../../hooks/lib/note-purpose.mjs';
 
 const CONTRACT = 'run-wave/snapshot-v1';
@@ -431,6 +431,17 @@ async function build(input, io) {
     else throw stop(3, 'refused', { reason: 'no features source: no schema answer carried features and the well-known document is unavailable' });
   }
 
+  // The steps declared in config. The member is absent when no layer declares them, and then stays off the snapshot.
+  let runSteps;
+  if (features.includes(RUN_STEPS_FEATURE)) {
+    const answer = await read(io, 'config', { ops: [{ op: 'effective', rootId }] });
+    const res = answer.data && answer.data.results && answer.data.results[0];
+    if (!res || res.ok === false) {
+      throw stop(3, 'refused', { read: 'config effective', code: (res && res.error && res.error.code) || 'bad_answer' });
+    }
+    runSteps = res.runSteps;
+  }
+
   // The scope parent's schema (decision 0024): plan checks its review seat's dispatch before a run that ends in its
   // feature review. A failed read leaves the member out; plan then checks nothing up front and Step 7b reports it.
   let ancestorSchema;
@@ -525,6 +536,7 @@ async function build(input, io) {
     blocked,
     schemas
   };
+  if (runSteps !== undefined) snapshot.runSteps = runSteps;
   if (ancestorSchema && ancestorSchema.status === 'ok') snapshot.ancestorSchema = ancestorSchema;
   if (scopes !== undefined) snapshot.scopes = scopes;
   if (Object.keys(carryIns).length > 0) snapshot.carryIns = carryIns;

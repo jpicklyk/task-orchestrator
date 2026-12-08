@@ -28,6 +28,8 @@ export const SEAT_WRITES_FEATURE = 'seatWrites';
 export const ORCHESTRATOR_NOTES_FEATURE = 'orchestratorNotes';
 /** The server feature that serves a seat's own agent, model and effort and a seat-less item's defaultSeats (0024). */
 export const SEAT_DISPATCH_FEATURE = 'seatDispatch';
+/** The server feature whose `config` `effective` answer carries `runSteps`, the steps declared in config. */
+export const RUN_STEPS_FEATURE = 'runSteps';
 /** The server features a Method A run requires. */
 export const REQUIRED_FEATURES = Object.freeze(['seats', 'dispatchBySeat', 'rules', SEAT_DISPATCH_FEATURE]);
 /** The exclusion reason of an item whose type declares no seats: the orchestrator works it inline, never in a run. */
@@ -147,12 +149,12 @@ function canonAppendOnly(raw) {
 // Rule-key format (the config rule-key shape): lowercase letters, digits, dot, underscore, hyphen;
 // starts alphanumeric; 1-100 characters.
 const RULE_KEY_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
-/** When a profile.postRun step runs: at the run's end, after the merge, or on acceptance before the merge. */
+/** When a declared step runs: at the run's end, after the merge, or on acceptance before the merge. */
 export const POST_RUN_WHEN = Object.freeze(['post-run', 'post-merge', 'accept']);
 const REVIEW_MODES = ['handoff', 'generic'];
 const REVIEW_ON_FAIL = ['stop', 'fix-cycle'];
 const isNonEmptyString = (v) => typeof v === 'string' && v.trim() !== '';
-// The one predicate for a repo-relative appliesTo pattern list (profile.verify[] and profile.postRun[]).
+// The one predicate for a repo-relative appliesTo pattern list (profile.verify[] and the declared steps).
 function badAppliesTo(ap) {
   let bad = !Array.isArray(ap) || ap.length === 0 || ap.some((e) => typeof e !== 'string' || e === '');
   if (!bad) {
@@ -163,6 +165,41 @@ function badAppliesTo(ap) {
     });
   }
   return bad;
+}
+// The one check of a declared step list: profile.postRun, where an entry may carry a command, and the served
+// runSteps, where it may not (config is shared by every client of a root; a command stays in the checkout).
+function stepListErrors(list, label, { commandAllowed }) {
+  if (!Array.isArray(list)) return [`${label} must be an array`];
+  const errors = [];
+  const seen = new Set();
+  list.forEach((e, i) => {
+    const at = `${label}[${i}]`;
+    const isObj = e && typeof e === 'object' && !Array.isArray(e);
+    const stepOk = isObj && typeof e.step === 'string' && RULE_KEY_RE.test(e.step);
+    if (!isObj || !stepOk || !POST_RUN_WHEN.includes(e.when)) {
+      errors.push(`${at} must have step and when (post-run, post-merge or accept)`);
+    }
+    if (!isObj) return;
+    // A step names a skill for its procedure, a rule for its must-dos, or both. A skill may be
+    // plugin-qualified (`plugin:skill`), so it is not held to the rule-key format.
+    if (e.skill === undefined && e.rule === undefined) errors.push(`${at} must name a skill, a rule or both`);
+    if (e.rule !== undefined && !(typeof e.rule === 'string' && RULE_KEY_RE.test(e.rule))) {
+      errors.push(`${at}.rule must be a rule key`);
+    }
+    if (e.skill !== undefined && !isNonEmptyString(e.skill)) errors.push(`${at}.skill must be a non-empty string`);
+    if ('command' in e) {
+      if (!commandAllowed) errors.push(`${at}.command is refused: a step's command stays in the checkout`);
+      else if (!isNonEmptyString(e.command)) errors.push(`${at}.command must be a non-empty string`);
+    }
+    if ('appliesTo' in e && badAppliesTo(e.appliesTo)) {
+      errors.push(`${at}.appliesTo must be an array of repo-relative patterns`);
+    }
+    if (typeof e.step === 'string') {
+      if (seen.has(e.step)) errors.push(`${at}.step "${e.step}" repeats an earlier step`);
+      seen.add(e.step);
+    }
+  });
+  return errors;
 }
 const genericReview = () => ({ mode: 'generic', onFail: 'fix-cycle' });
 
@@ -194,6 +231,24 @@ function normalizePostRun(postRun) {
     if (e.appliesTo !== undefined) out.appliesTo = e.appliesTo;
     return out;
   });
+}
+
+/**
+ * selectRunSteps(snap) -> {steps, warning?}: the list meta.postRun is built from. The served runSteps when the
+ * server advertises the feature and config declares the key (an empty list included), else profile.postRun, which
+ * is deprecated and warned about when it holds entries.
+ */
+function selectRunSteps(snap) {
+  const served = Array.isArray(snap.features) && snap.features.includes(RUN_STEPS_FEATURE);
+  if (served && snap.runSteps !== undefined) return { steps: snap.runSteps };
+  const steps = snap.profile && snap.profile.postRun;
+  if (!Array.isArray(steps) || steps.length === 0) return { steps };
+  return {
+    steps,
+    warning: served
+      ? 'run-profile.json postRun is deprecated, honoured this release only; declare run_steps in config.yaml'
+      : 'the server does not serve run_steps; using run-profile.json postRun'
+  };
 }
 
 // Segment glob match for appliesTo: the appendOnlyFiles semantics (backslash to '/', leading './'
@@ -469,41 +524,7 @@ export function validateSnapshot(snap) {
       });
     }
     if ('postRun' in snap.profile) {
-      const pr = snap.profile.postRun;
-      if (!Array.isArray(pr)) {
-        errors.push('profile.postRun must be an array');
-      } else {
-        const seen = new Set();
-        pr.forEach((e, i) => {
-          const isObj = e && typeof e === 'object' && !Array.isArray(e);
-          const stepOk = isObj && typeof e.step === 'string' && RULE_KEY_RE.test(e.step);
-          if (!isObj || !stepOk || !POST_RUN_WHEN.includes(e.when)) {
-            errors.push(`profile.postRun[${i}] must have step and when (post-run, post-merge or accept)`);
-          }
-          if (!isObj) return;
-          // A step names a skill for its procedure, a rule for its must-dos, or both. A skill may be
-          // plugin-qualified (`plugin:skill`), so it is not held to the rule-key format.
-          if (e.skill === undefined && e.rule === undefined) {
-            errors.push(`profile.postRun[${i}] must name a skill, a rule or both`);
-          }
-          if (e.rule !== undefined && !(typeof e.rule === 'string' && RULE_KEY_RE.test(e.rule))) {
-            errors.push(`profile.postRun[${i}].rule must be a rule key`);
-          }
-          if (e.skill !== undefined && !isNonEmptyString(e.skill)) {
-            errors.push(`profile.postRun[${i}].skill must be a non-empty string`);
-          }
-          if ('command' in e && !isNonEmptyString(e.command)) {
-            errors.push(`profile.postRun[${i}].command must be a non-empty string`);
-          }
-          if ('appliesTo' in e && badAppliesTo(e.appliesTo)) {
-            errors.push(`profile.postRun[${i}].appliesTo must be an array of repo-relative patterns`);
-          }
-          if (typeof e.step === 'string') {
-            if (seen.has(e.step)) errors.push(`profile.postRun[${i}].step "${e.step}" repeats an earlier step`);
-            seen.add(e.step);
-          }
-        });
-      }
+      errors.push(...stepListErrors(snap.profile.postRun, 'profile.postRun', { commandAllowed: true }));
     }
     if ('review' in snap.profile) {
       const rv = snap.profile.review;
@@ -553,6 +574,7 @@ export function validateSnapshot(snap) {
       }
     }
   }
+  if ('runSteps' in snap) errors.push(...stepListErrors(snap.runSteps, 'runSteps', { commandAllowed: false }));
   // probe is load-bearing for chooseEntry (entry mode) and assembleArgs' capabilities
   // (pluginVersion, phase0Hooks) — a snapshot silently missing it planned pre-entered
   // without any signal (observation a0d31e5b). Required, unlike profile.
@@ -2057,6 +2079,8 @@ export function buildPlanDoc(snap, opts = {}) {
     }
   }
   for (const e of liveKnownRed(profile, now).expired) warnings.push(`knownRed ${e.test} expired ${e.expires}`);
+  const runSteps = selectRunSteps(snap);
+  if (runSteps.warning) warnings.push(runSteps.warning);
 
   const estAgents = finalIds.reduce((sum, id) => sum + ((derivedById[id].stages || []).length), 0);
   const worktreesToCreate = buildWorktreesToCreate(snap, args, mode);
@@ -2094,9 +2118,9 @@ export function buildPlanDoc(snap, opts = {}) {
       inRunEdges,
       advisoryResources: resourceResult.advisory,
       lateCarryIns: args.items.flatMap((it) => (it.lateCarryIns || []).map((key) => ({ id: it.id, short: it.short, key }))),
-      // The profile's review handoff target and Fail policy, and its declared post-run and post-merge steps.
+      // The profile's review handoff target and Fail policy, and the declared steps, frozen here for the run.
       review: normalizeReview(profile.review),
-      postRun: normalizePostRun(profile.postRun),
+      postRun: normalizePostRun(runSteps.steps),
       // runs_write open inputs: the snapshot's target scope and the profile's opt-in run budget.
       scopeId: snap.ancestorId || null,
       // Note purposes (0015) of the scope parent, and one fallback line per type read under its legacy keys.

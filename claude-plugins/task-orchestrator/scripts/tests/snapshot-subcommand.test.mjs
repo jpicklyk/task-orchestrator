@@ -108,6 +108,7 @@ function fakeCall(w) {
         return w.contexts[body.itemId] || { ok: true, data: { item: { role: 'work' }, gateStatus: { canAdvance: true, missing: [] } } };
       }
     }
+    if (tool === 'config' && sel === 'effective') return { ok: true, data: { results: [w.effective || { ok: true, schemas: [] }] } };
     if (tool === 'config') return { ok: true, data: { results: [{ ok: true, rules: w.rules }] } };
     if (tool === 'notes_read') {
       const rows = w.notes[body.itemId] || [];
@@ -881,4 +882,50 @@ test('[899] a queue candidate lacking a required orchestrator-owned queue note i
   const r = await run(w, { ancestor: P });
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.snapshot.missingNotes, { [A]: ['acceptance-criteria'] });
+});
+
+// a5ecf650: the steps declared in config reach the snapshot through `config` `effective`, only when advertised.
+const effectiveCalls = (w) => w.calls.filter((c) => c.tool === 'config' && c.body.ops[0].op === 'effective');
+function runStepsWorld(effective) {
+  const w = parentWorld({ effective });
+  const schema = defaultSchema();
+  schema.data.features.push('runSteps');
+  w.schemas[A] = schema;
+  w.schemas[B] = schema;
+  return w;
+}
+
+test('[a5ecf650] without the runSteps feature the snapshot never reads config effective and carries no runSteps', async () => {
+  const w = parentWorld({ effective: { ok: true, runSteps: [{ step: 'a', when: 'accept', rule: 'r' }] } });
+  const r = await run(w, { ancestor: P });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(effectiveCalls(w), []);
+  assert.equal('runSteps' in r.snapshot, false);
+});
+
+test('[a5ecf650] with the feature the snapshot reads config effective once and carries the served list, an empty one included', async () => {
+  for (const served of [[{ step: 'a', when: 'accept', rule: 'r', appliesTo: ['src/**'] }], []]) {
+    const w = runStepsWorld({ ok: true, schemas: [], runSteps: served });
+    const r = await run(w, { ancestor: P });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.deepEqual(effectiveCalls(w).map((c) => c.body), [{ ops: [{ op: 'effective', rootId: ROOT }] }]);
+    assert.deepEqual(r.snapshot.runSteps, served);
+  }
+});
+
+test('[a5ecf650] with the feature and no runSteps member the snapshot carries none', async () => {
+  const w = runStepsWorld({ ok: true, schemas: [] });
+  const r = await run(w, { ancestor: P });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(effectiveCalls(w).length, 1);
+  assert.equal('runSteps' in r.snapshot, false);
+});
+
+test('[a5ecf650] a failed effective read and a served entry with a command are each refused with exit 3', async () => {
+  const failed = await run(runStepsWorld({ ok: false, error: { code: 'forbidden' } }), { ancestor: P });
+  assert.deepEqual([failed.ok, failed.exit, failed.detail], [false, 3, { read: 'config effective', code: 'forbidden' }]);
+
+  const withCommand = await run(runStepsWorld({ ok: true, runSteps: [{ step: 'a', when: 'accept', rule: 'r', command: 'x' }] }), { ancestor: P });
+  assert.deepEqual([withCommand.ok, withCommand.exit], [false, 3]);
+  assert.deepEqual(withCommand.detail, ["runSteps[0].command is refused: a step's command stays in the checkout"]);
 });
