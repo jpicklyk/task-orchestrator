@@ -87,13 +87,17 @@ class LiveConfigFilesParseTest {
     }
 
     @Test
-    fun `R5 live dogfood config declares the live-acceptance run step`() {
+    fun `R5 live dogfood config declares live-acceptance then cleanup`() {
         val live = readUtf8(repoRoot().resolve(".taskorchestrator/config.yaml"))
 
         val parsed = parseStrict(live, "live dogfood config")
 
-        val expected = RunStep(step = "live-acceptance", runWhen = "post-merge", rule = "live-checks")
-        assertEquals(listOf(expected), parsed.document.runSteps, "live dogfood run_steps")
+        val expected =
+            listOf(
+                RunStep(step = "live-acceptance", runWhen = "post-merge", rule = "live-checks"),
+                RunStep(step = "cleanup", runWhen = "post-merge", skill = "task-orchestrator:post-merge-cleanup")
+            )
+        assertEquals(expected, parsed.document.runSteps, "live dogfood run_steps")
     }
 
     @Test
