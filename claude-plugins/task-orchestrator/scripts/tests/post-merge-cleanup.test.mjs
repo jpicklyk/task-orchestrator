@@ -271,11 +271,21 @@ for (const at of ['vendor', 'build/deps/lib']) {
   })
 }
 
-/** A junction on Windows, a symlink elsewhere, at `at` in the worktree. */
-const link = (f, at, target) => {
+/** A link at `at` in the worktree: by default a junction on Windows, a symlink elsewhere. */
+const link = (f, at, target, type = 'junction') => {
   mkdirSync(dirname(join(f.wt, at)), { recursive: true })
-  symlinkSync(target, join(f.wt, at), 'junction')
+  symlinkSync(target, join(f.wt, at), type)
 }
+// a file symlink needs Developer Mode or an elevated shell on Windows
+const noFileLinks = (() => {
+  const dir = tmpDir()
+  try {
+    symlinkSync(join(dir, 'target'), join(dir, 'link'), 'file')
+    return false
+  } catch (e) {
+    return `cannot create a file symlink here (${e.code})`
+  }
+})()
 const outsideDir = (f) => {
   const dir = join(f.root, 'outside')
   mkdirSync(dir)
@@ -298,11 +308,39 @@ for (const at of ['linked', 'build/deps/linked']) {
   })
 }
 
-test('a link that cannot be resolved keeps the worktree', () => {
+test('a link to a file outside does not keep the worktree, and the file survives', { skip: noFileLinks }, () => {
   const f = fixture()
   const sha = merged(f)
-  ignore(f, 'linked')
-  link(f, 'linked', join(f.root, 'nowhere'))
+  ignore(f, '.venv/')
+  const outside = join(outsideDir(f), 'keep.txt')
+  link(f, '.venv/bin/python', outside, 'file')
+  const out = ok(run(f, sha))
+  assert.deepEqual(kept(f), ALL_GONE, JSON.stringify(out))
+  assert.ok(existsSync(outside))
+})
+
+for (const [name, target] of [
+  ['to nothing', (f) => join(f.root, 'nowhere')],
+  ['through a file', (f) => join(outsideDir(f), 'keep.txt', 'child')],
+]) {
+  test(`a dangling link ${name} is no reason to keep the worktree`, () => {
+    const f = fixture()
+    const sha = merged(f)
+    ignore(f, 'linked')
+    link(f, 'linked', target(f))
+    const out = ok(run(f, sha))
+    assert.doesNotMatch(reasons(out), /holds a link|cannot check its links/)
+    // git for Windows cannot remove a dangling junction, so only the verdict is asserted there
+    if (process.platform !== 'win32') assert.deepEqual(kept(f), ALL_GONE, JSON.stringify(out))
+  })
+}
+
+test('a link whose target cannot be told keeps the worktree', () => {
+  const f = fixture()
+  const sha = merged(f)
+  ignore(f, 'linked', 'linked-back')
+  link(f, 'linked', join(f.wt, 'linked-back'))
+  link(f, 'linked-back', join(f.wt, 'linked'))
   const out = ok(run(f, sha))
   assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))
   assert.match(reasons(out), /link that cannot be resolved.*linked/)
