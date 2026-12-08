@@ -123,6 +123,9 @@ export function reportText(ctx, event, extra = {}) {
   return reportBlock(ctx.doc, { event, result: ctx.result, ...extra })
 }
 
+/** The document of a Ship folder rebuilt without its run folder; it stands where a run folder has plan.json. */
+export const SHIP_DOC_CONTRACT = 'run-wave/ship-v1'
+
 export const PENDING = Symbol('pending')
 export const BAD = Symbol('bad')
 /** The action kinds that end a batch: at most one, always last. */

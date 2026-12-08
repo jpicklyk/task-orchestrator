@@ -102,13 +102,13 @@ After a yes, write the acceptance note, under the served key and role of the `sa
 
 ## Step 5 - Hand to Ship
 
-A yes flows on with no separate entry. Find which of these the item is, from the run folder ([Open run](#open-run) says how):
+A yes flows on with no separate entry. Find which of these the item is, from the run folder or, with none, from the server ([Open run](#open-run) says how):
 
 | The item | What to do |
 |---|---|
-| A plan item of a closed run | Send the `ship` event, `{"event": "ship", "items": ["<short>"]}`, as [Ship](../run-wave/references/post-run.md#ship) describes. Ship completes it after the merge, ship record or not. |
+| A plan item of a closed run | Send the `ship` event, `{"event": "ship", "items": ["<short>"]}`, as [Ship](../run-wave/references/post-run.md#ship) describes, to the run folder or, when it is gone, to one `step --ship` rebuilds. Ship completes it after the merge, ship record or not. |
 | A member of an open run | The run's orchestrator sends `ship` after the close. Tell it. |
-| No run folder, or not a plan item of one (a run's parent is not), and the type has a note with `purpose: ship-record` | Leave it accepted and report that it is accepted and not shipped. |
+| Not a plan item of any run (a run's parent is not), and the type has a note with `purpose: ship-record` | Rebuild a folder with `step --ship` and no `run`, then send `ship` to it, as [Ship](../run-wave/references/post-run.md#ship) describes. |
 | The same with no ship-record note | Complete it with the call below. |
 
 ```to-call
@@ -134,7 +134,7 @@ The run folder is `<scratchpad>/run-wave/<runId>`. Its id comes from the pointer
 {"tool": "runs_read", "select": "get", "args": {"runId": "8e0b7a11"}}
 ```
 
-With no folder here, a write refused `note_owned_by_other` names the run.
+With no folder here, the item is a plan item of the run when `runs_read` `seats` with `ended: true` lists a seat on it, and a write refused `note_owned_by_other` names an open run.
 
 For a member of an open run, a readable `tokens/coordinator.token` in the run folder is the `seatToken` of the withdraw, the raise, the note and the `advance`. With no readable token, hand those steps to the run's orchestrator. The answer is still given here, token-less. Never print the token.
 

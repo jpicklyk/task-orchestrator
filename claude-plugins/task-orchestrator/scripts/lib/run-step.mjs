@@ -5,6 +5,7 @@
 //
 //   step --start <request.json> --executor <capabilities file> [--now <iso>]
 //   step --run <folder> --executor <capabilities file> [--result <file>] [--prior-result <file>]
+//   step --ship <request.json> --executor <capabilities file>
 //
 // Every output carries `run`: the folder the next --run takes. A run folder at phase planned, with an
 // unfinished planning record, or a Method B run whose `next` is not complete goes to the planning half.
@@ -59,6 +60,9 @@
 //   steps), [{"event":"merged","sha","items"?}] (post-merge steps, ship record, `start`, then Step 7b) or
 //   [{"event":"closure"}]; `items` narrows to those plan shorts. project-step may answer `failed`. State gains
 //   postRun.ship.
+// - Item b8a9b6e0: --ship rebuilds a Ship folder for a lost run folder or for work done without a run
+//   (lib/run-step-ship-source.mjs). Its state is phase ship-source until the reads are answered, then closed, with
+//   ship.json in place of plan.json.
 
 import { resolve as resolvePath } from 'node:path'
 import {
@@ -66,12 +70,14 @@ import {
   dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt, ownedDiffCommand,
   reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem, redProofHasWork,
 } from '../run-exec-lib.mjs'
-import { resolveDispatch, deriveStages } from '../run-planner-lib.mjs'
+import { resolveDispatch, deriveStages, worktreeKey } from '../run-planner-lib.mjs'
 import {
   StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
   elementError, firstError, waitWord, readJsonFile, reportText, PENDING, BAD, makeCtx, TokenLost, checkResults,
-  TERMINAL_KINDS, runTokenCall, updatePhaseOps,
+  TERMINAL_KINDS, runTokenCall, updatePhaseOps, SHIP_DOC_CONTRACT,
 } from './run-step-ctx.mjs'
+import { validateShipRequest, shipFolder, otherShip, shipRefusal, rebuild } from './run-step-ship-source.mjs'
+import { formatCoordinatorReport } from './coordinator-report.mjs'
 import { startPlanning, continuePlanning, REQUEST_CONTRACT, validateRequest } from './run-step-plan.mjs'
 import { changedFiles, projectSteps, followUpNeeds, shipAccept, shipAfterMerge } from './run-step-ship.mjs'
 import { REVIEW_FAIL_CLASSES, REVIEW_FAIL_RE, STRUCTURED_RE, formatReviewFail } from '../provenance-lib.mjs'
@@ -1621,6 +1627,92 @@ function resultFromNotification(io, n) {
   return null
 }
 
+// ---------------------------------------------------------------------------------------
+// A Ship folder rebuilt without its run folder
+// ---------------------------------------------------------------------------------------
+
+const shipReadyText = (folder) => `ship: send ship or merged with step --run ${folder}`
+
+/** `--ship`: a folder already rebuilt for the request is named as it is; else the reads start over. */
+function startShipSource(io, executor, path) {
+  const request = readJsonFile(io, path, '--ship')
+  const problem = validateShipRequest(request)
+  if (problem) throw invalid(`step: ship request ${problem}`)
+  const dir = shipFolder(request)
+  const doc = readJsonFile(io, `${dir}/ship.json`, 'ship')
+  const state = readJsonFile(io, `${dir}/state.json`, 'state')
+  if (doc && state && state.phase === 'closed') {
+    const other = otherShip(doc, request)
+    if (other) throw refused(`step: ${dir} ${other}; remove it to rebuild`)
+    // rebuilt again for a request that names a worktree when the folder took no `ship` as built, or when it names
+    // another tree and the folder's takes none now
+    const elsewhere = () => worktreeKey(normDir(request.worktree)) !== worktreeKey(doc.items[0].worktree) && shipRefusal({ io }, doc)
+    if (!(request.worktree && (doc.meta.shipRefused || elsewhere()))) {
+      return { out: { contract: STEP_CONTRACT, run: dir, actions: [{ id: '0.0', kind: 'done', report: shipReadyText(dir) }] }, state: null }
+    }
+  }
+  // answers saved by an earlier attempt are stale: they are not read now, and are removed before this batch is written
+  const unsaved = { ...io, readText: (p) => (p.startsWith(`${dir}/step/`) ? null : io.readText(p)) }
+  // the folder's earlier state, which a request that builds nothing puts back
+  const prior = state && (state.phase === 'closed' ? state : (state.shipSource || {}).prior)
+  const fresh = { contract: STATE_CONTRACT, phase: 'ship-source', shipSource: { request, prior, seq: 0, pending: [], retries: {}, failed: {} } }
+  return { ...shipSourceStep(unsaved, executor, { dir, state: fresh, results: undefined }), preRemoveDirs: [`${dir}/step/ship-source`] }
+}
+
+/** One entry of a folder at phase ship-source: its reads, then a refusal, the run's own folder, or ship.json. */
+function shipSourceStep(io, executor, { dir, state, results }) {
+  const st = JSON.parse(JSON.stringify(state))
+  const source = st.shipSource
+  const batch = (actions, extra = {}) => ({ out: { contract: STEP_CONTRACT, run: dir, actions }, stateDir: dir, state: st, ...extra })
+  if (results !== undefined) {
+    checkResults(results, source.pending)
+    results.forEach((r, i) => {
+      const a = source.pending[i]
+      if (!r.ok && a.saveAs && typeof io.readText(a.saveAs) !== 'string') source.failed[a.saveAs] = r.error || { code: 'action_failed' }
+    })
+  } else {
+    const absent = source.pending.filter((a) => a.saveAs && typeof io.readText(a.saveAs) !== 'string')
+    if (absent.length > 0) return batch(absent)
+  }
+  const ctx = makeCtx({ io, runDir: dir, doc: null, core: null, plan: null, state: st, executor, justAnswered: [], seq: source, decide: null })
+  const built = rebuild(ctx, source.request)
+  source.seq += 1
+  const numbered = (actions) => actions.map((a, i) => ({ id: `${source.seq}.${i}`, ...a }))
+  if (built === PENDING) {
+    source.pending = numbered(ctx.actions)
+    return batch(source.pending)
+  }
+  source.pending = []
+  const unbuilt = (r) => (source.prior ? { ...r, state: source.prior } : r)
+  if (built.refused) {
+    const text = formatCoordinatorReport({
+      event: 'decision', label: 'ship', runId: source.request.run, headline: 'ship folder not rebuilt', needs: built.refused,
+    })
+    return unbuilt(batch(numbered([
+      { kind: 'report', event: 'decision', text, to: ctx.to, saveAs: ctx.file('ship-source/report') },
+      { kind: 'done', report: text },
+    ])))
+  }
+  if (built.folder) {
+    const done = batch(numbered([{ kind: 'done', report: shipReadyText(built.folder) }]))
+    done.out.run = built.folder
+    return unbuilt(done)
+  }
+  const { doc, closeReason } = built
+  const closedReport = reportBlock(doc, { event: 'closed', result: { items: [], started: true }, close: { reason: closeReason } })
+  const done = batch(numbered([{ kind: 'done', report: shipReadyText(dir) }]), {
+    result: { items: [] },
+    files: [{ path: `${dir}/ship.json`, text: JSON.stringify(doc) }],
+    // the answers of an earlier build's Ship are not read by this one
+    preRemoveDirs: [`${dir}/step`],
+  })
+  done.state = {
+    contract: STATE_CONTRACT, runId: doc.args.runId, phase: 'closed', turns: 0,
+    postRun: { seq: source.seq, pending: [], done: [], items: {}, retries: {}, failed: {}, closedReport },
+  }
+  return done
+}
+
 /**
  * step(argv, io) -> {code, out, writes:[{path, text}]} - computes the next batch without side effects;
  * execStep performs the writes and prints. Throws StepExit for exit 2 and 3.
@@ -1628,8 +1720,9 @@ function resultFromNotification(io, n) {
 export function step(argv, io) {
   const runFlag = flagValue(argv, '--run')
   const startFlag = flagValue(argv, '--start')
+  const shipFlag = flagValue(argv, '--ship')
   const exFlag = flagValue(argv, '--executor')
-  if (!exFlag || !(runFlag || startFlag) || (runFlag && startFlag)) throw invalid('step: --executor and one of --start or --run are required')
+  if (!exFlag || [runFlag, startFlag, shipFlag].filter(Boolean).length !== 1) throw invalid('step: --executor and one of --start, --run or --ship are required')
   const executor = readJsonFile(io, exFlag, '--executor')
   const exProblem = validateExecutor(executor)
   if (exProblem) throw invalid(`step: executor ${exProblem}`)
@@ -1637,6 +1730,10 @@ export function step(argv, io) {
   const results = resultFlag !== undefined ? readJsonFile(io, resultFlag, '--result') : undefined
   if (resultFlag !== undefined && results === undefined) throw invalid(`--result ${resultFlag} could not be read`)
   const deps = { decide: { schemas: DECIDE_SCHEMAS, check: checkDecide } }
+  if (shipFlag) {
+    if (resultFlag !== undefined) throw invalid('step: --ship takes no --result')
+    return startShipSource(io, executor, shipFlag)
+  }
   let planned
   if (startFlag) {
     if (resultFlag !== undefined) throw invalid('step: --start takes no --result')
@@ -1647,10 +1744,12 @@ export function step(argv, io) {
     const state = readJsonFile(io, `${runDir}/state.json`, 'state')
     if (!state || typeof state !== 'object') throw refused('step: no state.json: the run was never launched')
     if (state.contract !== undefined && state.contract !== STATE_CONTRACT) throw invalid(`step: state contract ${state.contract}`)
+    if (state.phase === 'ship-source') return shipSourceStep(io, executor, { dir: runDir, state, results })
     if (state.phase === 'planning' || state.phase === 'moved') {
       planned = continuePlanning({ argv, io, executor, deps, dir: runDir, state, doc: null, results })
     } else {
-      const doc = readJsonFile(io, `${runDir}/plan.json`, 'plan')
+      // a rebuilt folder holds ship.json instead of a plan, and is always closed
+      const doc = readJsonFile(io, `${runDir}/plan.json`, 'plan') || readJsonFile(io, `${runDir}/ship.json`, 'ship')
       if (!doc || !doc.args) throw refused('step: no plan.json in the run folder')
       if (state.runId !== undefined && state.runId !== doc.args.runId) throw invalid('step: state runId mismatch')
       const phase = state.phase || 'planned'
@@ -1658,7 +1757,7 @@ export function step(argv, io) {
       // the planning half owns planned, an unfinished planning record, and Method B's dispatch loop
       const open = state.planning && !state.planning.finished
       const bLoop = phase === 'launched' && method === 'B' && !next(io.loadCore(), doc, state).complete
-      if (phase === 'planned' || open || bLoop) planned = continuePlanning({ argv, io, executor, deps, dir: runDir, state, doc, results })
+      if (doc.contract !== SHIP_DOC_CONTRACT && (phase === 'planned' || open || bLoop)) planned = continuePlanning({ argv, io, executor, deps, dir: runDir, state, doc, results })
       else return postRunStep(argv, io, { runDir, executor, doc, state, results })
     }
   }
@@ -1678,8 +1777,12 @@ function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff 
   const phase = state.phase || 'planned'
   if (!['launched', 'notified', 'post-run', 'review', 'closed'].includes(phase)) throw refused(`step: phase ${phase}`)
   const core = io.loadCore()
-  const { plan } = resolvePlan(core, doc)
-  if (!plan.serverRunId) throw refused('step: the plan is not bound to a server run')
+  // a rebuilt folder carries only what Ship reads, and work done without a run has no server run
+  const rebuilt = doc.contract === SHIP_DOC_CONTRACT
+  const plan = rebuilt
+    ? { items: doc.items, rootId: doc.args.rootId, baseSha: doc.args.baseSha, serverRunId: doc.args.serverRunId }
+    : resolvePlan(core, doc).plan
+  if (!rebuilt && !plan.serverRunId) throw refused('step: the plan is not bound to a server run')
 
   const st = JSON.parse(JSON.stringify(state))
   st.contract = STATE_CONTRACT
