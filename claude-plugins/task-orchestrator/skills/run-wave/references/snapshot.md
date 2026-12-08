@@ -73,7 +73,8 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
 - `runSteps` - optional, the `runSteps` member of the `config` `effective` answer for `rootId`, read only when
   `features` lists `runSteps` and left out when the answer has no such member: the project's declared post-run,
   post-merge and accept steps. Its entries have the `profile.postRun` shape without `command`, which stays in the
-  checkout. When present, an empty list included, `plan` takes `meta.postRun` from it and ignores `profile.postRun`.
+  checkout. When present and `features` lists `runSteps`, an empty list included, `plan` takes `meta.postRun` from it
+  and ignores `profile.postRun`.
 - `profile.postRun` - deprecated, honoured for one release: optional array of `{step, when, rule?, skill?, command?, appliesTo?}`, the
   declared steps when there is no `runSteps`. Each entry names a `skill` (a skill name, a non-empty string)
   for its procedure, a `rule` for its must-dos, or both. `step` and `rule` are rule keys (lowercase letters,
@@ -151,9 +152,11 @@ Structural checks beyond the ones already documented in the helper's own doc com
 - `profile.postRun[<i>].appliesTo must be an array of repo-relative patterns` - the same predicate as
   `profile.verify[<i>].appliesTo`.
 - `profile.postRun[<i>].step "<step>" repeats an earlier step` - an equal `step` at a later index.
-- `runSteps ...` - a present `runSteps` is held to the `profile.postRun` checks above, with `runSteps` in place of
+- `runSteps ...` - a present `runSteps` is held to every `profile.postRun` check above except the `command` one: array,
+  `step` and `when`, a skill or a rule, `rule`, `skill`, `appliesTo` and a repeated `step`, with `runSteps` in place of
   `profile.postRun` in each message.
-- `runSteps[<i>].command is refused: a step's command stays in the checkout` - a served entry has `command`.
+- `runSteps[<i>].command is refused: a step's command stays in the checkout` - a served entry has `command`, whatever
+  its value.
 - `profile.review must be "handoff", "generic" or an object` - any other string, number, boolean, `null` or array.
 - `profile.review.mode must be handoff or generic` - the object's `mode` is absent or another value.
 - `profile.review.skill must be a non-empty string` - `mode` handoff with no `skill`, or a `skill` that is not

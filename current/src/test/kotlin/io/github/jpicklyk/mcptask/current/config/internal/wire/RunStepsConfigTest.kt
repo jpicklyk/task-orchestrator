@@ -100,7 +100,8 @@ class RunStepsConfigTest {
                 assertTrue(strict.any { it.path == path }, "expected $path in parser errors $strict")
                 for (scope in listOf(ConfigScope.ROOT, ConfigScope.SERVER)) {
                     val errors = validate(yaml(case), scope).errors
-                    assertTrue(errors.any { it.path == path }, "expected $path in $scope errors $errors")
+                    // Once: the parser and the value rules word a violation alike, so the two merge.
+                    assertEquals(1, errors.count { it.path == path }, "expected $path once in $scope errors $errors")
                 }
             }
         }
