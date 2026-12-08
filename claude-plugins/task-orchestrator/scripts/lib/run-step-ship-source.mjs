@@ -1,6 +1,7 @@
 // run-step-ship-source.mjs - Ship without a run folder (`step --ship`). It owns which facts a rebuilt Ship folder
-// holds and when none may be made: every one comes from the server's records or from git, none is guessed. Nothing
-// records which worktrees a run created, so a rebuilt folder claims none. Pure except through the step context.
+// holds, when none may be made and when it may take no `ship`: every fact comes from the server's records or from git,
+// none is guessed. Nothing records which worktrees a run created, so a rebuilt folder claims none. Pure except through
+// the step context.
 
 import { servedRunSteps, worktreeKey } from '../run-planner-lib.mjs'
 import { PENDING, SHIP_DOC_CONTRACT, dataOf, elementsOf, firstError, isAbsolute, normDir } from './run-step-ctx.mjs'
@@ -48,6 +49,46 @@ function worktreesOf(ctx, dir) {
 
 const lists = (paths, dir) => paths.some((path) => worktreeKey(path) === worktreeKey(dir))
 
+/** The default branch origin/HEAD names, else the usual local names. */
+function defaultBranches(ctx, dir) {
+  const r = ctx.io.git(dir, ['symbolic-ref', '-q', 'refs/remotes/origin/HEAD'])
+  return r.status === 0 ? [r.stdout.trim().replace('refs/remotes/origin/', '')] : ['main', 'master']
+}
+
+/** The frontier members of a run, as the short ids it serves. */
+const membersOf = (frontier) => ['ready', 'inFlight', 'waiting'].flatMap((list) => frontier[list] || []).map((m) => idKey(m.id))
+
+/** Why an open or paused run of the root keeps one of `rows` to itself, PENDING while a read is unanswered, else null. */
+function heldByRun(ctx, rootId, rows) {
+  const runs = []
+  let waiting = false
+  for (const status of ['open', 'paused']) {
+    let cursor
+    let page = 0
+    do {
+      const args = { select: 'list', rootId, status, ...(cursor ? { cursor } : {}) }
+      const ans = ctx.call(`ship-source/runs-${status}-${(page += 1)}`, { tool: 'runs_read', args })
+      if (ans === PENDING) {
+        waiting = true
+        break
+      }
+      if (firstError(ans)) return `read of ${status} runs failed: ${firstError(ans).code}`
+      runs.push(...(dataOf(ans).items || []))
+      cursor = (dataOf(ans).page || {}).next
+    } while (cursor)
+  }
+  if (waiting) return PENDING
+  const frontiers = runs.map((run) => [run, ctx.call(`ship-source/frontier-${id8(run.runId)}`, { tool: 'runs_read', args: { select: 'frontier', runId: run.runId } })])
+  if (frontiers.some(([, ans]) => ans === PENDING)) return PENDING
+  for (const [run, ans] of frontiers) {
+    if (firstError(ans)) return `read of run ${id8(run.runId)} failed: ${firstError(ans).code}`
+    const members = membersOf(dataOf(ans))
+    const held = rows.find((row) => members.some((m) => idKey(row.id).startsWith(m)))
+    if (held) return `run ${id8(run.runId)} is ${run.status} and holds ${id8(held.id)}: its orchestrator ships it`
+  }
+  return null
+}
+
 /**
  * rebuild(ctx, request) -> PENDING while a read is unanswered, {refused: reason}, {folder} when the run's own folder
  * exists, or {doc, closeReason}: the run-wave/ship-v1 document Ship runs over.
@@ -80,6 +121,10 @@ export function rebuild(ctx, request) {
   const outside = view && rows.find((row) => seatsOf(row).length === 0)
   if (outside) return { refused: `${id8(outside.id)} has no seat in run ${id8(view.runId)}: it is not a plan item` }
 
+  const held = view ? null : heldByRun(ctx, rootId, rows)
+  if (held === PENDING) return PENDING
+  if (held) return { refused: held }
+
   const mode = hints.worktreeMode || 'shared'
   if (mode === 'per-item' && rows.length > 1) return { refused: 'per-item mode takes one item per request, with its worktree' }
   const shared = mode === 'shared' ? hints.worktree : undefined
@@ -94,14 +139,16 @@ export function rebuild(ctx, request) {
   const listed = worktreesOf(ctx, gone ? '.' : worktree)
   if (gone && listed.length === 0) return { refused: 'worktree is gone: run step --ship from its repository' }
   if (!gone && !lists(listed, worktree)) return { refused: `worktree not listed by git: ${worktree}` }
-  // accept steps never run in the main checkout in place of a removed shared worktree
-  if (named && shared && !sharedListed && worktreeKey(named) === worktreeKey(listed[0])) {
-    return { refused: 'the main checkout cannot stand in for the gone shared worktree' }
-  }
   const repo = gone ? listed[0] : worktree
   if (ctx.io.git(repo, ['cat-file', '-e', `${request.base}^{commit}`]).status !== 0) return { refused: `base ${request.base.slice(0, 12)} is not a commit` }
   const head = gone ? null : ctx.io.git(worktree, ['symbolic-ref', '--short', '-q', 'HEAD'])
   const branch = gone ? hints.branch || null : head.status === 0 ? head.stdout.trim() || null : null
+  // accept steps commit into the pull request, so a tree that cannot be its branch takes `merged` only
+  const unnamedMain = !!view && worktreeKey(worktree) === worktreeKey(listed[0]) && worktreeKey(hints.worktree || '') !== worktreeKey(worktree)
+  const shipRefused = gone ? 'the worktree is gone'
+    : !branch ? 'it has a detached HEAD'
+      : defaultBranches(ctx, worktree).includes(branch) ? `it has the default branch ${branch}`
+        : unnamedMain ? "it is the main checkout, not the run's worktree" : null
 
   const config = ctx.call('ship-source/config', { tool: 'config', ops: [{ op: 'effective', rootId }] })
   if (config === PENDING) return PENDING
@@ -116,7 +163,7 @@ export function rebuild(ctx, request) {
       runId: view ? hints.plan || view.runId : null, serverRunId: view ? view.runId : null,
       rootId, repoRoot: listed[0], worktreeMode: mode, baseSha: request.base,
     },
-    meta: { postRun: served.steps, ...(gone ? { worktreeGone: worktree } : {}) },
+    meta: { postRun: served.steps, ...(shipRefused ? { shipRefused } : {}) },
     items: rows.map((row) => ({ id: row.id, short: id8(row.id), worktree, branch, stages: seatsOf(row).map((seat) => ({ seat })) })),
   }
   return { doc, closeReason: view ? view.terminalReason || 'completed' : 'no run' }

@@ -1644,15 +1644,17 @@ function startShipSource(io, executor, path) {
   if (doc && state && state.phase === 'closed') {
     const other = otherShip(doc, request)
     if (other) throw refused(`step: ${dir} ${other}; remove it to rebuild`)
-    // a folder rebuilt with its worktree gone is rebuilt again for a request that now names one
-    if (!(doc.meta.worktreeGone && request.worktree)) {
+    // a folder that takes no `ship` is rebuilt again for a request that now names a worktree
+    if (!(doc.meta.shipRefused && request.worktree)) {
       return { out: { contract: STEP_CONTRACT, run: dir, actions: [{ id: '0.0', kind: 'done', report: shipReadyText(dir) }] }, state: null }
     }
   }
   // answers saved by an earlier attempt are stale: they are not read now, and are removed before this batch is written
   const unsaved = { ...io, readText: (p) => (p.startsWith(`${dir}/step/`) ? null : io.readText(p)) }
-  const fresh = { contract: STATE_CONTRACT, phase: 'ship-source', shipSource: { request, seq: 0, pending: [], retries: {}, failed: {} } }
-  return { ...shipSourceStep(unsaved, executor, { dir, state: fresh, results: undefined }), preRemoveDirs: [`${dir}/step`] }
+  // the folder's earlier state, which a request that builds nothing puts back
+  const prior = state && (state.phase === 'closed' ? state : (state.shipSource || {}).prior)
+  const fresh = { contract: STATE_CONTRACT, phase: 'ship-source', shipSource: { request, prior, seq: 0, pending: [], retries: {}, failed: {} } }
+  return { ...shipSourceStep(unsaved, executor, { dir, state: fresh, results: undefined }), preRemoveDirs: [`${dir}/step/ship-source`] }
 }
 
 /** One entry of a folder at phase ship-source: its reads, then a refusal, the run's own folder, or ship.json. */
@@ -1679,25 +1681,28 @@ function shipSourceStep(io, executor, { dir, state, results }) {
     return batch(source.pending)
   }
   source.pending = []
+  const unbuilt = (r) => (source.prior ? { ...r, state: source.prior } : r)
   if (built.refused) {
     const text = formatCoordinatorReport({
       event: 'decision', label: 'ship', runId: source.request.run, headline: 'ship folder not rebuilt', needs: built.refused,
     })
-    return batch(numbered([
+    return unbuilt(batch(numbered([
       { kind: 'report', event: 'decision', text, to: ctx.to, saveAs: ctx.file('ship-source/report') },
       { kind: 'done', report: text },
-    ]))
+    ])))
   }
   if (built.folder) {
     const done = batch(numbered([{ kind: 'done', report: shipReadyText(built.folder) }]))
     done.out.run = built.folder
-    return done
+    return unbuilt(done)
   }
   const { doc, closeReason } = built
   const closedReport = reportBlock(doc, { event: 'closed', result: { items: [], started: true }, close: { reason: closeReason } })
   const done = batch(numbered([{ kind: 'done', report: shipReadyText(dir) }]), {
     result: { items: [] },
     files: [{ path: `${dir}/ship.json`, text: JSON.stringify(doc) }],
+    // the answers of an earlier build's Ship are not read by this one
+    preRemoveDirs: [`${dir}/step`],
   })
   done.state = {
     contract: STATE_CONTRACT, runId: doc.args.runId, phase: 'closed', turns: 0,
