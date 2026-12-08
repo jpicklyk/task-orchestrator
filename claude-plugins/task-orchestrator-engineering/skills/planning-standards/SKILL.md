@@ -114,7 +114,8 @@ that found it?
 - [ ] Sized to the change kind; sections the size row drops are absent, not padded
 - [ ] Acceptance criteria are numbered and each is checkable
 - [ ] Two real alternatives, doing nothing counted as one (full bar only)
-- [ ] Assumptions and what must not change are stated; no open decision remains; any deferred choice is a stage boundary
+- [ ] No open decision remains; any deferred choice is a stage boundary
+- [ ] Assumptions and what must not change are stated (full bar only)
 - [ ] At least one non-goal named
 - [ ] Downstream consumers of every changed interface found by a named search (full bar only)
 - [ ] Budget or ceiling headroom measured, if the change touches one

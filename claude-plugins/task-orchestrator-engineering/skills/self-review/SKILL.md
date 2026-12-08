@@ -68,6 +68,6 @@ Where the project or your task gives the record a shape, use it. Its content:
 - for each criterion, the test that shows it, or `not tested` with the reason;
 - the depth you reviewed at and what that covered;
 - the verify command and the commit it was green at;
-- anything not done, and anything that departs from the plan.
+- anything not done, anything that departs from the plan, and problems you noticed nearby.
 
 Keep it to what a reviewer needs to check you: the diff already shows what changed.
