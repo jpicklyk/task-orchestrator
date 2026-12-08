@@ -165,14 +165,23 @@ function hiddenChange(git, tree) {
 function ignoredIn(git, tree) {
   const r = git(tree, ['status', '--porcelain', '-z', '--ignored', '--untracked-files=normal', '--ignore-submodules=none'])
   if (r.status !== 0) return { reason: `cannot list its ignored files: ${message(r)}` }
+  // git does not walk into another repository, so a directory in this file list is one, at any depth
+  const files = git(tree, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard'])
+  if (files.status !== 0) return { reason: `cannot list its ignored files: ${message(files)}` }
+  const repository = files.stdout.split('\0').find((file) => file.endsWith('/'))
+  if (repository) return { reason: `holds an ignored repository: ${repository}` }
   return { paths: r.stdout.split('\0').filter((row) => row.startsWith('!! ')).map((row) => row.slice(3)) }
 }
 
-function worktreeReason({ git, root, sha, cwd, found, isMain, entry }) {
+function worktreeReason({ git, root, sha, cwd, listed, found, isMain, entry }) {
   if (isMain) return 'the main worktree'
   if (found.locked) return 'locked'
   if (!existsSync(found.path)) return 'listed by git, but its directory is missing'
   if (found.branch !== entry.branch) return `does not check out ${entry.branch}`
+  const there = canonical(found.path)
+  // its removal would delete another worktree along with it, wherever it is ignored
+  const nested = listed.find((other) => canonical(other.path).startsWith(`${there}/`))
+  if (nested) return `holds another worktree: ${nested.path}`
   const status = git(found.path, ['status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none'])
   if (status.status !== 0) return `cannot read its status: ${message(status)}`
   if (status.stdout.trim()) return 'uncommitted or untracked changes'
@@ -180,7 +189,6 @@ function worktreeReason({ git, root, sha, cwd, found, isMain, entry }) {
   if (hidden) return hidden
   if (!inMerged(git, root, sha, found.head)) return NOT_MERGED
   const here = canonical(cwd)
-  const there = canonical(found.path)
   if (here === there || here.startsWith(`${there}/`)) return 'holds the current directory'
   return null
 }
@@ -206,7 +214,7 @@ function judgeWorktree({ git, root, sha, cwd, listed, runs, scopeRole, shipped, 
     // the feature's closing work still runs from a shared worktree after the merge
     else if (shipped.scopeId && scopeRole !== 'terminal') hold = `scope item ${id8(shipped.scopeId)} is not terminal`
   }
-  if (!hold && found) hold = worktreeReason({ git, root, sha, cwd, found, isMain: at === 0, entry })
+  if (!hold && found) hold = worktreeReason({ git, root, sha, cwd, listed, found, isMain: at === 0, entry })
   const elsewhere = branch ? listed.find((l, i) => i !== at && l.branch === branch) : null
   if (!hold && elsewhere) hold = `${branch} is checked out in ${elsewhere.path}`
   if (!hold && tip && !inMerged(git, root, sha, tip)) hold = NOT_MERGED
