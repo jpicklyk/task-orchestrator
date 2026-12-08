@@ -62,7 +62,7 @@ Who runs gradle, and when: rule `test-author` section 5 point 1; the table keeps
 | Own test classes, red then green (`-TestFiles`) | while writing them | test author |
 | Changed packages' test classes (`-TestFiles`), at most once (a bug fix adds its red-first runs) | before committing | implementer |
 | Orchestrator `verify` entries (front door "Verification command") | once, after the last writer commits, before the reviewer | orchestrator |
-| Bug-fix regression test, red then green (test first, per `task-orchestrator:implementation-standards`) | before the fix, then after it | implementer |
+| Bug-fix regression test, red then green (test first, per `task-orchestrator-engineering:implementation-standards`) | before the fix, then after it | implementer |
 | Reviewer | reads the recorded `Verified:` line; runs nothing | - |
 
 Use `items_read` `schema` (`itemId`) with `fields: ["guidance"]` for the work-phase notes. Follow

@@ -6,7 +6,7 @@ did not run and why.
 ## A bug fix's regression test
 
 When the regression test for a bug fix is yours to write, follow the bug-fix part of
-`task-orchestrator:test-authoring`'s red evidence: write it from the reproduction, see it fail
+`task-orchestrator-engineering:test-authoring`'s red evidence: write it from the reproduction, see it fail
 before the fix and pass after it. Two points it leaves to you:
 
 - It must fail on the assertion that states the bug; a compile or setup failure is not that. When

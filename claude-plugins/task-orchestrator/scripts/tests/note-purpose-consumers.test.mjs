@@ -289,7 +289,7 @@ class Plan {
   snapshot() {
     const s = JSON.parse(readFileSync(path.join(FIXTURES, 'independent-two.json'), 'utf8'));
     s.rulesServed = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent', 'commit-discipline', 'protocol.commit'].map((key) => ({ key, rulesVersion: '1' }));
-    const LISTS = { planner: ['task-orchestrator:planning-standards', 'task-orchestrator:designing-modules'], implementer: ['task-orchestrator:implementation-standards'] };
+    const LISTS = { planner: ['task-orchestrator-engineering:planning-standards', 'task-orchestrator-engineering:designing-modules'], implementer: ['task-orchestrator-engineering:implementation-standards'] };
     for (const schema of Object.values(s.schemas || {})) {
       for (const seat of schema.seats || []) if (LISTS[seat.name] && seat.skills === undefined) seat.skills = LISTS[seat.name];
     }

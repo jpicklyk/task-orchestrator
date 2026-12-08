@@ -446,7 +446,7 @@ async function toCheckpoint({ label, skills, checkpoint = 'collaborative', answe
   const repo = gitRepo(dir);
   const snap = JSON.parse(readFileSync(join(FIXTURES, 'run-planner', 'independent-two.json'), 'utf8').replace(/^\uFEFF/, ''));
   snap.rulesServed = PROTOCOL_RULES;
-  const LISTS = { planner: ['task-orchestrator:planning-standards', 'task-orchestrator:designing-modules'], implementer: ['task-orchestrator:implementation-standards'] };
+  const LISTS = { planner: ['task-orchestrator-engineering:planning-standards', 'task-orchestrator-engineering:designing-modules'], implementer: ['task-orchestrator-engineering:implementation-standards'] };
   for (const schema of Object.values(snap.schemas || {})) for (const seat of schema.seats || []) if (LISTS[seat.name] && seat.skills === undefined) seat.skills = LISTS[seat.name];
   if (Array.isArray(snap.features) && !snap.features.includes('seatSkills')) snap.features.push('seatSkills');
   const home = fwd(mkdtempSync(join(tmpdir(), 'cm-home-')));
@@ -505,7 +505,7 @@ test('L9 (B1): a loop with a coordinator label declares repl; Checkpoint 1 has n
   assert.equal(r.opened.length, 0);
 });
 
-const SEAT_SKILLS = ['task-orchestrator:planning-standards', 'task-orchestrator:designing-modules', 'task-orchestrator:implementation-standards'];
+const SEAT_SKILLS = ['task-orchestrator-engineering:planning-standards', 'task-orchestrator-engineering:designing-modules', 'task-orchestrator-engineering:implementation-standards'];
 
 test('L10 (B1): with every seat skill loaded a user-session loop reports the explain table and waits for approve or stop; the repl loop of a tier-2b orchestrator does not wait', async () => {
   const user = await toCheckpoint({ skills: SEAT_SKILLS });

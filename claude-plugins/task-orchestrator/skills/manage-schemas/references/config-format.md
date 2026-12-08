@@ -110,6 +110,7 @@ slash command):
 
 - **Plugin-shipped skills** (this plugin's `claude-plugins/task-orchestrator/skills/`) are
   **qualified**: `task-orchestrator:session-retrospective`, `task-orchestrator:work-summary`, etc.
+  A skill of another plugin takes that plugin's name, as `task-orchestrator-engineering:review-method`.
 - **Project-level skills** (`.claude/skills/`) and **Claude Code built-in skills** are **bare**:
   the names of project-level or built-in skills, such as `plan` or `review`.
 

@@ -45,7 +45,7 @@ followed.
 8. **Update what describes the change.** When the change alters behaviour that a document, a
    comment or an example describes, update it in the same change, or say in the change's report
    that it was not done and why. Detail: [documentation](references/documentation.md). When the
-   change writes, reworks or cuts a document, follow `task-orchestrator:writing-documentation`
+   change writes, reworks or cuts a document, follow `task-orchestrator-engineering:writing-documentation`
    for what the document holds and what it leaves to the code.
 9. **Verify and report.** Verify your own change before calling it done, and say what you ran,
    what it showed, and what you did not run and why. Detail:

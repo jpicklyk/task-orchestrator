@@ -98,7 +98,7 @@ trimming a field to fit a target length is the failure this seat exists to preve
 | `test-plan-status` | Whether `test-plan` is filled and frozen (`filled (<n> chars)`) or still open, and why. |
 | `main-files` | The stream's production files (`src/main`), comma-separated. |
 | `test-files` | The stream's NEW test files, comma-separated: the test author's on an item carrying `needs-test-author`, otherwise the implementer's (rule `test-file-ownership`). |
-| `red-proof-shape` | `red-first` for a bug fix: its implementer writes the regression test and sees it red before the fix (test first, per `task-orchestrator:implementation-standards`). Every other item is `skip: <category>`; both are listed in `run-profile.json` `redProofShapesWithoutOrchestrator`, so the orchestrator runs no red-proof. |
+| `red-proof-shape` | `red-first` for a bug fix: its implementer writes the regression test and sees it red before the fix (test first, per `task-orchestrator-engineering:implementation-standards`). Every other item is `skip: <category>`; both are listed in `run-profile.json` `redProofShapesWithoutOrchestrator`, so the orchestrator runs no red-proof. |
 
 ## Commit discipline
 

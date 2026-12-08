@@ -280,6 +280,18 @@ test('makeSkillPlugin builds a plugin that holds one skill and nothing else', ()
   }
 });
 
+test('makeSkillPlugin finds a skill in either plugin', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'eng-eval-both-'));
+  try {
+    for (const skill of ['auditing-codebase', 'designing-modules']) {
+      const built = makeSkillPlugin(skill, dir);
+      assert.ok(existsSync(join(built, 'skills', skill, 'SKILL.md')), skill);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('parseArgs reads --with-skill, --run-id and --collect and rejects a bad mix', () => {
   const a = parseArgs(['--with-skill', 'designing-modules', '--run-id', 'rerun-1']);
   assert.deepEqual([a.withSkill, a.runId], ['designing-modules', 'rerun-1']);

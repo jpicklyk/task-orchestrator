@@ -15,6 +15,7 @@ const lf = (s) => s.replaceAll('\r\n', '\n');
 const read = (...p) => lf(readFileSync(join(PLUGIN, ...p), 'utf8'));
 const rule = (key) => read('bundled-rules', key + '.md');
 const skill = (...p) => read('skills', ...p);
+const engineeringSkill = (...p) => read('..', 'task-orchestrator-engineering', 'skills', ...p);
 const method = (file) => skill('run-wave', 'references', 'methods', file);
 
 /** The text from the heading line that starts with `heading` to the next `## ` heading. */
@@ -38,7 +39,7 @@ const FETCH = '`config` `rules` when the dispatch did not give it';
 const oneLine = (text) => text.replace(/\s+/g, ' ');
 
 test('S1: review-method closes with a per-axis judgement and one overall verdict, with no line form', () => {
-  const s = skill('review-method', 'SKILL.md');
+  const s = engineeringSkill('review-method', 'SKILL.md');
   lacks(s, ['Spec: Pass', 'Standards: Pass', 'one verdict per axis', 'one verdict line per axis'], 'review-method');
   holds(section(s, '## Verdict'), ['axis', 'overall verdict'], 'review-method Verdict');
 });
@@ -94,12 +95,12 @@ test('S5: the four rules point at the grammar rules and keep their point numberi
 });
 
 test('S6: the engineering references number scenarios without a literal id form', () => {
-  lacks(skill('test-authoring', 'references', 'scenarios-and-oracles.md'), ['S1, S2'], 'scenarios-and-oracles');
-  lacks(skill('planning-standards', 'references', 'test-strategy.md'), ['S1, S2'], 'test-strategy');
+  lacks(engineeringSkill('test-authoring', 'references', 'scenarios-and-oracles.md'), ['S1, S2'], 'scenarios-and-oracles');
+  lacks(engineeringSkill('planning-standards', 'references', 'test-strategy.md'), ['S1, S2'], 'test-strategy');
 });
 
 test('S7: implementation-standards says what happens to code built to answer a question', () => {
-  const s = section(skill('implementation-standards', 'SKILL.md'), '## Code built to answer a question');
+  const s = section(engineeringSkill('implementation-standards', 'SKILL.md'), '## Code built to answer a question');
   holds(oneLine(s), ['probe', 'these standards', 'agreed plan', "change's report"], 'the section');
   lacks(s, ['grammar.', '`implementation-notes`', '`session-tracking`', '`closure-notes`', 'purpose'], 'the section');
 });

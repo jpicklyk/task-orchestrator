@@ -1,4 +1,4 @@
-// skills/README.md is the index of the plugin's skills by class. Every skill folder appears in exactly one group,
+// Each plugin's skills/README.md is the index of its skills by class. Every skill folder appears in exactly one group,
 // every listed name is a real skill folder, and the model-only groups carry `user-invocable: false`.
 
 import { test } from 'node:test';
@@ -7,18 +7,23 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SKILLS = fileURLToPath(new URL('../../skills/', import.meta.url));
-const INDEX = readFileSync(join(SKILLS, 'README.md'), 'utf8');
+const PLUGINS = {
+  'task-orchestrator': { dir: fileURLToPath(new URL('../../skills/', import.meta.url)), modelOnlyGroup: 'Mechanics skills' },
+  'task-orchestrator-engineering': {
+    dir: fileURLToPath(new URL('../../../task-orchestrator-engineering/skills/', import.meta.url)),
+    modelOnlyGroup: 'Engineering skills',
+  },
+};
 
-const skillDirs = readdirSync(SKILLS, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && existsSync(join(SKILLS, d.name, 'SKILL.md')))
+const skillDirs = (dir) => readdirSync(dir, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && existsSync(join(dir, d.name, 'SKILL.md')))
   .map((d) => d.name)
   .sort();
 
-function groups() {
+function groups(dir) {
   const out = new Map();
   let current = null;
-  for (const line of INDEX.split(/\r?\n/)) {
+  for (const line of readFileSync(join(dir, 'README.md'), 'utf8').split(/\r?\n/)) {
     const h = /^## (.+)$/.exec(line);
     if (h) { current = h[1].trim(); out.set(current, []); continue; }
     const item = /^- `([^`]+)`\s*$/.exec(line);
@@ -27,37 +32,40 @@ function groups() {
   return out;
 }
 
-const frontmatter = (name) => {
-  const text = readFileSync(join(SKILLS, name, 'SKILL.md'), 'utf8');
+const frontmatter = (dir, name) => {
+  const text = readFileSync(join(dir, name, 'SKILL.md'), 'utf8');
   const end = text.indexOf('\n---', 3);
   return text.slice(0, end);
 };
 
-test('every skill folder is listed in exactly one group, and every listed name is a skill folder', () => {
-  const listed = [...groups().values()].flat();
-  for (const name of skillDirs) {
-    assert.equal(listed.filter((n) => n === name).length, 1, `${name} is listed once in skills/README.md`);
-  }
-  for (const name of listed) assert.ok(skillDirs.includes(name), `${name} in skills/README.md is a skill folder`);
-});
+for (const [plugin, { dir }] of Object.entries(PLUGINS)) {
+  test(`${plugin}: every skill folder is listed in exactly one group, and every listed name is a skill folder`, () => {
+    const listed = [...groups(dir).values()].flat();
+    const dirs = skillDirs(dir);
+    for (const name of dirs) {
+      assert.equal(listed.filter((n) => n === name).length, 1, `${name} is listed once in skills/README.md`);
+    }
+    for (const name of listed) assert.ok(dirs.includes(name), `${name} in skills/README.md is a skill folder`);
+  });
+}
 
 // Mechanics skills the entry-skills design makes model-only once their replacement lands:
 // create-item when shape exists, session-retrospective when its hook nudge stops addressing the user.
 const MODEL_ONLY_PENDING = new Set(['create-item', 'session-retrospective']);
 
 test('mechanics and engineering skills are model-only', () => {
-  const g = groups();
-  for (const group of ['Mechanics skills', 'Engineering skills']) {
-    assert.ok(g.has(group), `skills/README.md has a "${group}" group`);
-    for (const name of g.get(group)) {
+  for (const [plugin, { dir, modelOnlyGroup }] of Object.entries(PLUGINS)) {
+    const g = groups(dir);
+    assert.ok(g.has(modelOnlyGroup), `${plugin} skills/README.md has a "${modelOnlyGroup}" group`);
+    for (const name of g.get(modelOnlyGroup)) {
       if (MODEL_ONLY_PENDING.has(name)) continue;
-      assert.match(frontmatter(name), /^user-invocable: false$/m, `${name} carries user-invocable: false`);
+      assert.match(frontmatter(dir, name), /^user-invocable: false$/m, `${name} carries user-invocable: false`);
     }
   }
 });
 
 test('the pending model-only list names only skills that are still user-invocable', () => {
   for (const name of MODEL_ONLY_PENDING) {
-    assert.doesNotMatch(frontmatter(name), /^user-invocable: false$/m, `${name} is model-only now: drop it from MODEL_ONLY_PENDING`);
+    assert.doesNotMatch(frontmatter(PLUGINS['task-orchestrator'].dir, name), /^user-invocable: false$/m, `${name} is model-only now: drop it from MODEL_ONLY_PENDING`);
   }
 });

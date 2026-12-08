@@ -3,7 +3,7 @@ work_item_schemas:
   bug-fix:
     lifecycle: auto
     seats:
-      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards], rules: [closure-notes, commit-message] }
     notes:
       - key: diagnosis
         role: queue
@@ -20,7 +20,7 @@ work_item_schemas:
   improvement:
     lifecycle: auto
     seats:
-      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message] }
+      - { name: implementer, phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards], rules: [closure-notes, commit-message] }
     notes:
       - key: rationale
         role: queue

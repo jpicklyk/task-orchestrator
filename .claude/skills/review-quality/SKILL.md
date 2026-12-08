@@ -63,7 +63,7 @@ until its source is opened.
 
 ## Feature review: inputs and lanes
 
-The method is the shipped `task-orchestrator:feature-review`; this section only says where its
+The method is the shipped `task-orchestrator-engineering:feature-review`; this section only says where its
 inputs live in this project's schema.
 
 - **Goal and breakdown.** The parent's `feature-summary` and `work-breakdown`. Each child's

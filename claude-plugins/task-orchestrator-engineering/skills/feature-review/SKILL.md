@@ -8,7 +8,7 @@ user-invocable: false
 
 You review the merged result of a feature's stories, once, as a whole. A story that was built,
 tested and self-reviewed by its builder, with no independent check of its own, gets its first
-independent check here. `task-orchestrator:review-method` says how to judge a change and how to
+independent check here. `task-orchestrator-engineering:review-method` says how to judge a change and how to
 write findings and verdicts; this skill says what to check at feature level, in this order.
 
 ## 1. The goal
@@ -58,5 +58,5 @@ one reviewer reads the lanes, one of them owns section 3 and the verdict.
 
 A finding inside a story that had no independent review of its own is recorded on the feature,
 naming the story and the criterion it concerns. A story with its own review keeps its findings on
-the story; the feature review records only how it fits with the rest. The record's shape is its
-note's guidance.
+the story; the feature review records only how it fits with the rest. Where the project or your
+task gives that record a shape, use it.
