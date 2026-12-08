@@ -233,6 +233,12 @@ function normalizePostRun(postRun) {
   });
 }
 
+/** servedRunSteps(runSteps) -> {errors, steps}: a config answer's runSteps (absent is none), checked and normalized. */
+export function servedRunSteps(runSteps) {
+  const errors = runSteps === undefined ? [] : stepListErrors(runSteps, 'runSteps', { commandAllowed: false });
+  return { errors, steps: errors.length > 0 ? [] : normalizePostRun(runSteps) };
+}
+
 /**
  * selectRunSteps(snap) -> {steps, warning?}: the list meta.postRun is built from. The served runSteps when the
  * server advertises the feature and config declares the key (an empty list included), else profile.postRun, which

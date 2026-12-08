@@ -1,0 +1,111 @@
+// run-step-ship-source.mjs - Ship without a run folder (`step --ship`). It owns which facts a rebuilt Ship folder
+// holds and when none may be made: every one comes from the server's records or from git, none is guessed. Nothing
+// records which worktrees a run created, so a rebuilt folder claims none. Pure except through the step context.
+
+import { servedRunSteps, worktreeKey } from '../run-planner-lib.mjs'
+import { PENDING, SHIP_DOC_CONTRACT, dataOf, elementsOf, firstError, isAbsolute, normDir } from './run-step-ctx.mjs'
+
+export const SHIP_REQUEST_CONTRACT = 'run-wave/ship-request-v1'
+
+const idKey = (v) => String(v).replace(/-/g, '').toLowerCase()
+const id8 = (v) => idKey(v).slice(0, 8)
+const isId = (v) => typeof v === 'string' && /^[0-9a-f-]{8,36}$/i.test(v) && /^[0-9a-f]{8,32}$/.test(idKey(v))
+const isPath = (v) => typeof v === 'string' && isAbsolute(normDir(v))
+
+/** validateShipRequest(request) -> null when it is a ship request, else the problem. */
+export function validateShipRequest(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return 'not an object'
+  if (r.contract !== SHIP_REQUEST_CONTRACT) return `contract must be ${SHIP_REQUEST_CONTRACT}`
+  if (!isPath(r.scratchpad)) return 'scratchpad must be an absolute path'
+  if (!Array.isArray(r.items) || r.items.length === 0 || !r.items.every(isId)) return 'items must be a non-empty array of item ids'
+  if (r.run !== undefined && !isId(r.run)) return 'run must be a server run id'
+  if (r.worktree !== undefined && !isPath(r.worktree)) return 'worktree must be an absolute path'
+  if (typeof r.base !== 'string' || !/^[0-9a-f]{7,64}$/i.test(r.base)) return 'base must be a commit sha'
+  return null
+}
+
+const runWaveDir = (request, name) => `${normDir(request.scratchpad)}/run-wave/${name}`
+
+/** The folder a request rebuilds into. */
+export const shipFolder = (request) => runWaveDir(request, `ship-${id8(request.items[0])}`)
+
+/** Why an earlier ship.json does not answer this request, or null: the same items and the same run, or none. */
+export function otherShip(doc, request) {
+  const items = (doc && doc.items) || []
+  const covered = items.length === request.items.length && request.items.every((ref) => items.some((it) => idKey(it.id).startsWith(idKey(ref))))
+  if (!covered) return 'holds a ship.json for other items'
+  const run = (doc.args || {}).serverRunId
+  const same = request.run === undefined ? !run : !!run && idKey(run).startsWith(idKey(request.run))
+  return same ? null : 'holds a ship.json for another run'
+}
+
+/** The paths git lists as worktrees of `dir`'s repository, the main one first; none when `dir` is not in one. */
+function worktreesOf(ctx, dir) {
+  const r = ctx.io.git(dir, ['worktree', 'list', '--porcelain'])
+  if (!r || r.status !== 0) return []
+  return r.stdout.split('\n').map((l) => l.replace(/\r$/, '')).filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9))
+}
+
+/**
+ * rebuild(ctx, request) -> PENDING while a read is unanswered, {refused: reason}, {folder} when the run's own folder
+ * exists, or {doc, closeReason}: the run-wave/ship-v1 document Ship runs over.
+ */
+export function rebuild(ctx, request) {
+  const items = request.items.map((itemId, i) => ctx.call(`ship-source/item-${i}`, { tool: 'items_read', args: { select: 'get', itemId } }))
+  const read = (name, args) => (request.run === undefined ? null : ctx.call(`ship-source/${name}`, { tool: 'runs_read', args }))
+  const run = read('run', { select: 'get', runId: request.run })
+  const seats = read('seats', { select: 'seats', runId: request.run, ended: true })
+  if ([...items, run, seats].includes(PENDING)) return PENDING
+
+  const failed = [...items.map((ans, i) => [`item ${id8(request.items[i])}`, ans]), ['run', run], ['seats', seats]]
+    .find(([, ans]) => ans && firstError(ans))
+  if (failed) return { refused: `read of ${failed[0]} failed: ${firstError(failed[1]).code}` }
+  const rows = items.map(dataOf)
+  const rootId = rows[0].rootId
+  if (!rootId || rows.some((row) => row.rootId !== rootId)) return { refused: 'the items are not under one root' }
+
+  const view = run && (dataOf(run).run || dataOf(run))
+  if (view && view.status !== 'closed') return { refused: `run ${id8(view.runId)} is ${view.status}: its orchestrator ships it` }
+  const hints = (view && view.hints) || {}
+  // the label names a folder, so only a plain file name is looked for
+  if (typeof hints.plan === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(hints.plan)) {
+    const folder = runWaveDir(request, hints.plan)
+    if (typeof ctx.io.readText(`${folder}/plan.json`) === 'string') return { folder }
+  }
+
+  const seatRows = view ? dataOf(seats).seats || [] : []
+  const seatsOf = (row) => [...new Set(seatRows.filter((s) => s.itemId === row.id).map((s) => s.seat))]
+  const outside = view && rows.find((row) => seatsOf(row).length === 0)
+  if (outside) return { refused: `${id8(outside.id)} has no seat in run ${id8(view.runId)}: it is not a plan item` }
+
+  const mode = hints.worktreeMode || 'shared'
+  if (mode === 'per-item' && rows.length > 1) return { refused: 'per-item mode takes one item per request, with its worktree' }
+  if (mode === 'shared' && request.worktree && hints.worktree && worktreeKey(request.worktree) !== worktreeKey(hints.worktree)) {
+    return { refused: `worktree is not the run's shared one: ${hints.worktree}` }
+  }
+  const worktree = request.worktree ? normDir(request.worktree) : hints.worktree
+  if (!worktree) return { refused: 'no worktree recorded: name one in the request' }
+  const listed = worktreesOf(ctx, worktree)
+  if (!listed.some((path) => worktreeKey(path) === worktreeKey(worktree))) return { refused: `worktree not listed by git: ${worktree}` }
+  if (ctx.io.git(worktree, ['cat-file', '-e', `${request.base}^{commit}`]).status !== 0) return { refused: `base ${request.base.slice(0, 12)} is not a commit` }
+  const head = ctx.io.git(worktree, ['symbolic-ref', '--short', '-q', 'HEAD'])
+  const branch = head.status === 0 ? head.stdout.trim() || null : null
+
+  const config = ctx.call('ship-source/config', { tool: 'config', ops: [{ op: 'effective', rootId }] })
+  if (config === PENDING) return PENDING
+  const error = firstError(config)
+  if (error) return { refused: `read of config failed: ${error.code}` }
+  const served = servedRunSteps((elementsOf(config)[0] || {}).runSteps)
+  if (served.errors.length > 0) return { refused: served.errors[0] }
+
+  const doc = {
+    contract: SHIP_DOC_CONTRACT,
+    args: {
+      runId: view ? hints.plan || view.runId : null, serverRunId: view ? view.runId : null,
+      rootId, repoRoot: listed[0], worktreeMode: mode, baseSha: request.base,
+    },
+    meta: { postRun: served.steps },
+    items: rows.map((row) => ({ id: row.id, short: id8(row.id), worktree, branch, stages: seatsOf(row).map((seat) => ({ seat })) })),
+  }
+  return { doc, closeReason: view ? view.terminalReason || 'completed' : 'no run' }
+}

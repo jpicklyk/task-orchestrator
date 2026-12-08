@@ -11,7 +11,7 @@
 import { advanceFollowUps } from '../run-exec-lib.mjs'
 import { selectPostRunSteps, worktreeKey } from '../run-planner-lib.mjs'
 import {
-  PLUGIN_ROOT, PENDING, BAD, callError, dataOf, elementError, elementsOf, firstError, reportText, runTokenCall,
+  PLUGIN_ROOT, PENDING, BAD, SHIP_DOC_CONTRACT, callError, dataOf, elementError, elementsOf, firstError, reportText, runTokenCall,
 } from './run-step-ctx.mjs'
 import { hasSeatLine } from '../../hooks/lib/parsed-formats.mjs'
 
@@ -65,10 +65,10 @@ export function stepCommitFindings(commits, { step, shorts }) {
   return out
 }
 
-/** The ship record: the merge and run that shipped, and how each post-merge step ended. */
+/** The ship record: the merge and run (if any) that shipped, and how each post-merge step ended. */
 export function shipRecordBody({ sha, runId, steps }) {
   const ran = steps.map((s) => (s.decisionId ? `${s.step} skipped by decision ${id8(s.decisionId)}` : `${s.step} done`))
-  return `Shipped: merge ${sha.slice(0, 12)}, run ${runId}\nPost-merge: ${ran.join('; ') || 'none'}`
+  return `Shipped: merge ${sha.slice(0, 12)}, ${runId ? `run ${runId}` : 'no run'}\nPost-merge: ${ran.join('; ') || 'none'}`
 }
 
 // ---------------------------------------------------------------------------------------
@@ -246,18 +246,20 @@ export function shipAccept(ctx, event) {
 
 /**
  * The items a `merged` event ships: the merge-ready ones, and any other whose type declares a ship record that is
- * still missing while the item is otherwise ready (so a later session resumes from server state).
+ * still missing while the item is otherwise ready (so a later session resumes from server state). A rebuilt folder
+ * holds no earlier merge-ready mark, so it also names an item with no record that this leaves unshipped.
  * -> [{item, key, role}] (key null with no record), or PENDING.
  */
 function shipSet(ctx, event, tag) {
   const ship = ctx.pr.ship
+  const rebuilt = ctx.doc.contract === SHIP_DOC_CONTRACT
   const schemas = targetsOf(ctx, event).map((item) => [item, itemRead(ctx, tag, item, 'schema')])
   if (schemas.some(([, schema]) => schema === PENDING)) return PENDING
   const rows = schemas.map(([item, schema]) => {
     const notes = callError(schema) ? [] : dataOf(schema).notes || []
     const key = shipRecordKey(notes)
     const mergeReady = !!ship.items[item.short] && ship.items[item.short].status === 'merge-ready'
-    const context = mergeReady || key ? itemRead(ctx, tag, item, 'context') : null
+    const context = mergeReady || key || rebuilt ? itemRead(ctx, tag, item, 'context') : null
     return { item, schema, notes, key, mergeReady, context }
   })
   if (rows.some((row) => row.context === PENDING)) return PENDING
@@ -275,7 +277,7 @@ function shipSet(ctx, event, tag) {
       continue
     }
     if (!mergeReady && !((dataOf(context).gateStatus || {}).missing || []).includes(key)) {
-      if (accepted) left.push(`${item.short} accept steps not done`)
+      if (accepted || (rebuilt && !key)) left.push(`${item.short} accept steps not done`)
       continue
     }
     // kept merge-ready, so a refused write or advance is tried again by the next merged event
@@ -356,7 +358,7 @@ function postMergeStep(ctx, step, event, tag, held, finished) {
           rootId: ctx.plan.rootId,
           ...(held.length > 0 ? { itemId: held[0].item.id } : {}),
           class: 'deviation',
-          dedupeKey: `ship-${runId}-${key.replace(/\//g, '-')}`,
+          dedupeKey: `ship-${runId || 'none'}-${key.replace(/\//g, '-')}`,
           block: false,
           question: `Post-merge step ${step.step} failed twice after merge ${sha12}. Run it again, or ship without it?`.slice(0, 500),
           options: [
@@ -364,7 +366,7 @@ function postMergeStep(ctx, step, event, tag, held, finished) {
             { key: 'skip', label: 'Ship without the step', consequence: 'The ship record says the step was skipped.' },
           ],
           recommended: 'retry',
-          context: `Last result: ${reason}. Held items: ${shorts}. Plan run ${runId}.`.slice(0, 1000),
+          context: `Last result: ${reason}. Held items: ${shorts}. ${runId ? `Plan run ${runId}.` : 'No run.'}`.slice(0, 1000),
           links: [{ kind: 'commit', ref: event.sha }],
         }],
       })

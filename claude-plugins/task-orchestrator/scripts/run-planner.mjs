@@ -13,7 +13,7 @@
 // run-exec-lib.mjs adds rows to the subcommand table below: next, prompt, stage-result,
 // scan-declarations, verify, notes-audit, dispatch-meta, provenance, session-meters, review-prompt, reseat, run-ops, follow-ups, report, review-args, post-run-steps.
 // lib/run-step.mjs adds the row `step` (the whole run sequence as step-v1 action batches: `step --start
-// <request.json>` plans, `step --run <folder>` goes on); it writes the pre folder's and the run folder's
+// <request.json>` plans, `step --run <folder>` goes on, `step --ship <request.json>` rebuilds a Ship folder); it writes the pre folder's and the run folder's
 // files through EXEC_IO.writeFile, never through --out.
 // provenance also takes the per-run layer flags --coordinator <label> (with --session-dir |
 // --projects-dir), --session-transcript <path>, --session-since <t> and --session-until <t>, which add
