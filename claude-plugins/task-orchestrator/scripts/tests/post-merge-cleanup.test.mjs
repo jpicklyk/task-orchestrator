@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cleanup } from '../lib/post-merge-cleanup.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const CLI = join(HERE, '..', 'post-merge-cleanup.mjs')
@@ -157,6 +158,114 @@ for (const [name, spoil, reason] of [
     assert.deepEqual(out.removed, [])
   })
 }
+
+const flag = (f, bit, file = 'feature.txt') => git(f.wt, 'update-index', bit, file)
+
+for (const [name, spoil] of [
+  ['an assume-unchanged edit', (f) => { flag(f, '--assume-unchanged'); writeFileSync(join(f.wt, 'feature.txt'), 'edited\n') }],
+  ['a skip-worktree edit', (f) => { flag(f, '--skip-worktree'); writeFileSync(join(f.wt, 'feature.txt'), 'edited\n') }],
+  ['an assume-unchanged deletion', (f) => { flag(f, '--assume-unchanged'); rmSync(join(f.wt, 'feature.txt')) }],
+]) {
+  test(`${name}, which status does not show, keeps the worktree and both branches`, () => {
+    const f = fixture()
+    const sha = merged(f)
+    spoil(f)
+    assert.equal(git(f.wt, 'status', '--porcelain'), '')
+    const out = ok(run(f, sha))
+    assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))
+    assert.match(reasons(out), /hidden from status.*feature\.txt/)
+    assert.deepEqual(out.removed, [])
+  })
+}
+
+for (const [name, spoil] of [
+  ['an unedited assume-unchanged file', (f) => flag(f, '--assume-unchanged')],
+  ['an unedited skip-worktree file', (f) => flag(f, '--skip-worktree')],
+  ['an absent skip-worktree file (a sparse checkout)', (f) => { flag(f, '--skip-worktree'); rmSync(join(f.wt, 'feature.txt')) }],
+]) {
+  test(`${name} does not keep the worktree`, () => {
+    const f = fixture()
+    const sha = merged(f)
+    spoil(f)
+    const out = ok(run(f, sha))
+    assert.deepEqual(kept(f), ALL_GONE, JSON.stringify(out))
+  })
+}
+
+/** Ignore rules in the common git directory, so every worktree of the fixture reads them. */
+const ignore = (f, ...patterns) => {
+  mkdirSync(join(f.main, '.git', 'info'), { recursive: true })
+  writeFileSync(join(f.main, '.git', 'info', 'exclude'), `${patterns.join('\n')}\n`)
+}
+const put = (f, file) => {
+  mkdirSync(dirname(join(f.wt, file)), { recursive: true })
+  writeFileSync(join(f.wt, file), 'local\n')
+}
+
+test('ignored files go with the worktree and are listed, a directory once', () => {
+  const f = fixture()
+  const sha = merged(f)
+  ignore(f, '*.env', 'build/')
+  for (const file of ['local.env', 'build/a.o', 'build/deep/b.o']) put(f, file)
+  const out = ok(run(f, sha))
+  assert.deepEqual(kept(f), ALL_GONE, JSON.stringify(out))
+  const path = entry(f).path
+  assert.deepEqual([...(out.deletedIgnored || [])].sort(), [`${path}/build/`, `${path}/local.env`])
+})
+
+test('the ignored list is bounded and says how many more there were', () => {
+  const f = fixture()
+  const sha = merged(f)
+  ignore(f, '*.log')
+  for (let i = 0; i < 60; i += 1) put(f, `x${i}.log`)
+  const out = ok(run(f, sha))
+  assert.equal(out.deletedIgnored?.length, 51, JSON.stringify(out))
+  assert.equal(out.deletedIgnored[50], `${entry(f).path}: 10 more`)
+})
+
+test('a worktree that is left lists no ignored file as deleted', () => {
+  const f = fixture()
+  const sha = merged(f)
+  ignore(f, '*.env')
+  put(f, 'local.env')
+  put(f, 'new.txt')
+  const out = ok(run(f, sha))
+  assert.deepEqual(out.deletedIgnored, [])
+  assert.ok(existsSync(join(f.wt, 'local.env')))
+})
+
+/** cleanup() with a git that runs `before(args)` ahead of each real command, to act between the reads and a deletion. */
+function runWith(f, sha, before) {
+  const spy = (cwd, args) => {
+    before(args)
+    const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: ENV })
+    return { status: r.status, stdout: r.stdout, stderr: r.stderr }
+  }
+  const shipped = { rootId: 'cccccccc', repoRoot: f.main, mode: 'per-item', scopeId: null, worktrees: [entry(f)] }
+  return cleanup({ inputs: { sha, shipped }, runs: { runs: [] }, cwd: f.main, git: spy })
+}
+
+test('a push that lands after the remote was read is not deleted', () => {
+  const f = fixture()
+  const sha = merged(f)
+  const other = join(f.root, 'other')
+  git(f.root, 'clone', '-q', '-b', f.branch, f.origin, other)
+  const moved = commit(other, 'theirs.txt', 'theirs\n')
+  const out = runWith(f, sha, (args) => { if (args[0] === 'push') git(other, 'push', '-q', 'origin', f.branch) })
+  assert.ok(has(f.origin, `refs/heads/${f.branch}`), JSON.stringify(out))
+  assert.equal(git(f.origin, 'rev-parse', `refs/heads/${f.branch}`), moved)
+  assert.match(reasons(out), /remote branch origin\/feat\/x: .*(stale|reject|fail)/i)
+})
+
+test('a worktree removal that fails keeps the local and remote branch', () => {
+  const f = fixture()
+  const sha = merged(f)
+  // written after the judgement, so git itself refuses the removal
+  const out = runWith(f, sha, (args) => { if (args[0] === 'worktree' && args[1] === 'remove') put(f, 'late.txt') })
+  assert.deepEqual(kept(f), ALL_KEPT, JSON.stringify(out))
+  assert.deepEqual(out.removed, [])
+  assert.deepEqual(out.left.map((l) => l.thing), [`worktree ${entry(f).path}`, 'branch feat/x', 'remote branch origin/feat/x'])
+})
 
 test('a cwd equal to or inside the worktree keeps it; the main checkout around it does not', () => {
   const f = fixture()
