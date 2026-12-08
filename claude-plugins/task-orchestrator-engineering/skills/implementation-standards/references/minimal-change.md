@@ -10,6 +10,8 @@ the requirement; a line that is not makes the change harder to read and riskier 
   separately instead of folding it in.
 - Leave the public surface (exported names, signatures, wire formats, stored formats, messages
   other code parses) unchanged unless the requirement changes it.
+- Before handing over, simplify your own diff: take out what the requirement turned out not to
+  need, such as a branch, option or helper left from an earlier attempt, even where it works.
 
 ## No speculative abstraction
 

@@ -36,7 +36,9 @@ A depth smaller than the change is the first thing a later reviewer will questio
    A test that would pass on the code without your change proves nothing; where you can, run it
    there and see it fail.
 3. **The diff is the scope and nothing else.** No unrelated edits, no leftover debugging, no
-   commented-out code, no file outside the scope you were given.
+   commented-out code, no file outside the scope you were given. Simplify what is left: take out
+   what the requirement turned out not to need, even where it works. A problem you noticed nearby
+   goes in your record, not in the diff.
 4. **Errors and edges.** Each new failure path is handled or reported with context, inputs at the
    edges (empty, absent, at the limit, repeated) behave as the criteria say, and nothing is
    silently swallowed.

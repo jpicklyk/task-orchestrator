@@ -29,7 +29,8 @@ followed.
    [reuse and local patterns](references/reuse-and-local-patterns.md).
 3. **On a bug fix, reproduce it in a test first.** When the regression test is yours to write,
    write it from the bug's reproduction and see it fail against the unfixed code before the
-   fix, then fix and see it pass. Detail: [verification](references/verification.md).
+   fix, then fix and see it pass. Detail: [verification](references/verification.md). Fix only
+   a cause you have shown: [finding the cause](references/finding-the-cause.md).
 4. **Make the smallest change that meets the requirement.** Change only what the requirement
    needs: no unrelated cleanup, no speculative abstraction, no dead code, and no silent departure
    from the agreed design. Detail: [minimal change](references/minimal-change.md).

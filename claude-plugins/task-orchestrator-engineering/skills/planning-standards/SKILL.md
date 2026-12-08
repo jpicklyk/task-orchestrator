@@ -31,6 +31,14 @@ Number them so later work can point at one.
 Self-check: pick any criterion and ask what command or observation turns it into pass or fail. If
 you cannot name one, rewrite it.
 
+## Assumptions and what must not change
+
+Before the decisions that rest on them, state what the plan takes as true without proof, such as
+what a requirement meant or how an outside system behaves. Then name what must not change: the
+behaviour, interfaces and data that others rely on.
+
+Self-check: if an assumption turns out false, can you name the decision that falls with it?
+
 ## Alternatives considered
 
 Evaluate two real approaches. Doing nothing counts as one. For each, say what it looks like and
@@ -110,6 +118,7 @@ that found it?
 
 - [ ] Sized to the change kind; sections the size row drops are absent, not padded
 - [ ] Acceptance criteria are numbered and each is checkable
+- [ ] Assumptions stated ahead of the decisions; what must not change named (full bar only)
 - [ ] Two real alternatives, doing nothing counted as one (full bar only)
 - [ ] No open decision remains; any deferred choice is a stage boundary
 - [ ] At least one non-goal named
