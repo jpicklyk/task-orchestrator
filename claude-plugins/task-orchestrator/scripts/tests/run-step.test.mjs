@@ -2773,6 +2773,12 @@ test('adb6cc21 RS-S2 (AC1): a gated item that is not accepted runs no accept ste
   noToken(flat)
 })
 
+test('703514b4: a Ship report says the run is closed, never open', () => {
+  const reports = reportsOf(shipFlow(shipRun(FOLD), SHIP))
+  assert.ok(reports.length > 0)
+  for (const text of reports) assert.match(text, /^run: status closed /m)
+})
+
 test('adb6cc21 RS-S3 (AC2): on an ungated type the ship event runs the accept steps, then reports the arm; items not ready are listed', () => {
   const ex = shipRun(FOLD, { items: { bbbbbbbb: { role: 'work', start: 'review', missing: [] } } })
   const flat = shipFlow(ex, { event: 'ship' })
