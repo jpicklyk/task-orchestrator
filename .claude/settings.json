@@ -1,6 +1,7 @@
 {
   "enabledPlugins": {
-    "task-orchestrator@task-orchestrator-marketplace": true
+    "task-orchestrator@task-orchestrator-marketplace": true,
+    "task-orchestrator-engineering@task-orchestrator-marketplace": true
   },
   "workflowSizeGuideline": "large"
 }

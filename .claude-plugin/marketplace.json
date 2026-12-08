@@ -42,6 +42,34 @@
       "strict": true
     },
     {
+      "name": "task-orchestrator-engineering",
+      "version": "0.1.0",
+      "description": "Engineering method skills for planning, building, testing, reviewing and documenting a change. Optional: leave it out if you have your own method.",
+      "author": {
+        "name": "Jeff Picklyk",
+        "url": "https://github.com/jpicklyk"
+      },
+      "homepage": "https://github.com/jpicklyk/task-orchestrator",
+      "repository": "https://github.com/jpicklyk/task-orchestrator",
+      "license": "MIT",
+      "keywords": [
+        "engineering-practice",
+        "code-review",
+        "testing",
+        "planning",
+        "claude-code",
+        "ai-agents"
+      ],
+      "category": "productivity",
+      "tags": [
+        "engineering",
+        "skills",
+        "ai-coding"
+      ],
+      "source": "./claude-plugins/task-orchestrator-engineering",
+      "strict": true
+    },
+    {
       "name": "orchestration-mode",
       "version": "0.1.1",
       "description": "Opt-in Claude Code mod that shows which Task Orchestrator orchestration mode a session is in (today: director): a footer label, a live run board above the prompt, a tinted desktop backdrop and enter/exit toasts (early-access function-hooks API)",

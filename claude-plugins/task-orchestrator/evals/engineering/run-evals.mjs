@@ -8,7 +8,7 @@
 // --list         print the scenario ids with their skill, pattern and models
 // --scenario     run only this id (repeatable; an id prefix such as a skill name selects every scenario of that skill)
 // --model        run on this model alias instead of the scenario's own list (repeatable)
-// --with-skill   a rerun WITH one skill: a throwaway plugin that holds only skills/<name> of this plugin, so nothing
+// --with-skill   a rerun WITH one skill: a throwaway plugin that holds only skills/<name> of the plugin that has it, so nothing
 //                else (other skills, hooks, agents) loads. Without --with-skill and --plugin-dir every skill is
 //                disabled: that is the baseline.
 // --plugin-dir   load a whole plugin folder (every skill and hook in it); not a one-skill rerun, see README.md
@@ -37,6 +37,8 @@ const PARENT_ENV = { ...process.env };
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PLUGIN = resolve(HERE, '..', '..');
 const REPO = resolve(PLUGIN, '..', '..');
+// The plugins whose skills a run can load: this one (the audit skills) and the engineering plugin beside it.
+const SKILL_PLUGINS = [PLUGIN, join(PLUGIN, '..', 'task-orchestrator-engineering')];
 const SCENARIOS = join(HERE, 'scenarios');
 const FIXTURES = join(HERE, 'fixtures');
 const RESULTS = join(HERE, 'results.md');
@@ -48,9 +50,10 @@ const SNAPSHOT_TIMEOUT_MS = 20 * 60 * 1000;
 const SNAPSHOT_MAX_TURNS = 60;
 // Scenario families: the `skill` field of a scenario and the prefix of its id. Two families have no skill directory of
 // their own: spotting-code-slop's catalog lives under skills/auditing-codebase, and organizing-codebases was cancelled.
-// Their scenarios stay as baselines; --with-skill takes only a family whose skills/<name>/SKILL.md exists.
+// Their scenarios stay as baselines; --with-skill takes only a family whose skills/<name>/SKILL.md exists in a
+// skill plugin.
 const SKILLS = ['spotting-code-slop', 'designing-modules', 'organizing-codebases', 'defining-project-terms', 'auditing-codebase', 'writing-documentation', 'auditing-documentation'];
-const hasSkillDir = (name, pluginRoot = PLUGIN) => existsSync(join(pluginRoot, 'skills', name, 'SKILL.md'));
+const pluginOfSkill = (name) => SKILL_PLUGINS.find((root) => existsSync(join(root, 'skills', name, 'SKILL.md')));
 const KINDS = ['build', 'review', 'audit'];
 
 // ---- arguments --------------------------------------------------------------------------------------------------
@@ -77,8 +80,8 @@ export function parseArgs(argv) {
     } else throw new Error(`unknown argument ${f}`);
   }
   if (a.pluginDir && a.withSkill) throw new Error('--plugin-dir and --with-skill are exclusive');
-  if (a.withSkill && !(SKILLS.includes(a.withSkill) && hasSkillDir(a.withSkill))) {
-    throw new Error(`--with-skill must be one of ${SKILLS.filter((n) => hasSkillDir(n)).join(', ')}`);
+  if (a.withSkill && !(SKILLS.includes(a.withSkill) && pluginOfSkill(a.withSkill))) {
+    throw new Error(`--with-skill must be one of ${SKILLS.filter((n) => pluginOfSkill(n)).join(', ')}`);
   }
   if (a.runId && !/^[\w.-]+$/.test(a.runId)) throw new Error('--run-id may hold letters, digits, dot, underscore and hyphen only');
   if (a.collect && !/^[\w.-]+$/.test(a.collect)) throw new Error('--collect needs a run id of letters, digits, dot, underscore and hyphen');
@@ -179,10 +182,10 @@ export function preflightEnv(env) {
   return problems;
 }
 
-/** A throwaway plugin that holds exactly one skill of this plugin, so a rerun loads that skill and nothing else. */
-export function makeSkillPlugin(skill, root = tmpdir(), pluginRoot = PLUGIN) {
+/** A throwaway plugin that holds exactly one skill of a skill plugin, so a rerun loads that skill and nothing else. */
+export function makeSkillPlugin(skill, root = tmpdir(), pluginRoot = pluginOfSkill(skill) ?? PLUGIN) {
   const src = join(pluginRoot, 'skills', skill);
-  if (!existsSync(join(src, 'SKILL.md'))) throw new Error(`skills/${skill}/SKILL.md does not exist in this plugin yet: nothing to rerun with`);
+  if (!existsSync(join(src, 'SKILL.md'))) throw new Error(`skills/${skill}/SKILL.md does not exist in a skill plugin yet: nothing to rerun with`);
   const dir = mkdtempSync(join(root, 'eng-eval-skill-'));
   mkdirSync(join(dir, '.claude-plugin'), { recursive: true });
   writeFileSync(join(dir, '.claude-plugin', 'plugin.json'), `${JSON.stringify({ name: 'eng-eval-skill', version: '0.0.0', description: `only the ${skill} skill`, skills: './skills' }, null, 2)}\n`);

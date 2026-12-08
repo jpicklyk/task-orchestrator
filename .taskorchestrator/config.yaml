@@ -45,7 +45,7 @@ work_item_schemas:
     # Planned once by the orchestrator with the user; reviewed once, as a whole, by the feature
     # review before its pull request (decision 0025).
     seats:
-      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method, repo-architecture, task-orchestrator:feature-review], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture, task-orchestrator-engineering:feature-review], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes:
       - key: feature-summary
         role: queue
@@ -59,7 +59,7 @@ work_item_schemas:
         required: true
         seat: orchestrator
         description: "The cut of the planned scope into PRs and child items, with each child's opt-in traits."
-        skill: "task-orchestrator:decomposing-work"
+        skill: "task-orchestrator-engineering:decomposing-work"
         maxLength: 4000
         guidance: "Record the cut, not how it was made. Sections in this order: `PRs:` each PR with its scope, plus the reason that justifies the split at each boundary between PRs, or the one line `One PR` when nothing splits; `Items:` one line per child item - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults (story-review, planned, needs-test-author, ...) each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`; `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`; `Waves:` the dependency layers the edges produce, for example `{A, C} then {B}`; `Shared files:` each file more than one item edits, with the edge or wave split that keeps them apart, or that the project's tooling serializes its edits in one wave, or `none`. In a plan split into several parents the first parent (the one that adopts the plan document) holds the whole cut; each later parent opens with `PRs: see <first-parent-short> work-breakdown (PR n of m)` and records only its own Items, Edges, Waves and Shared files. Acceptance criteria never go here: each child's are in its own acceptance-criteria note. Never restate a child's file list. Target under 2500 characters; the 4000 maxLength is a backstop, not a goal."
       - key: implementation-notes
@@ -85,7 +85,7 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked]
     seats:
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards, repo-architecture, task-orchestrator:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
     notes:
       - key: acceptance-criteria
         role: queue
@@ -106,9 +106,9 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked, reviewed]
     seats:
-      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards, repo-architecture], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
-      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
+      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes:
       - key: diagnosis
         role: queue
@@ -130,9 +130,9 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [session-tracked, reviewed]
     seats:
-      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
-      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
+      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
+      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
     notes:
       - key: specification
         role: queue
@@ -285,7 +285,7 @@ traits:
     description: "Adds a separate reviewer seat and the review record to a feature-task, so the story is checked independently before the feature review."
     applies_when: "a feature-task that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review)."
     seats:
-      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
     notes: *reviewed-notes
 
   # Decision 0025: a story is planned by an agent only when it carries planned.
@@ -293,7 +293,7 @@ traits:
     description: "Adds a planner seat and its task-scope note to a feature-task: the technical plan, written after reading the code, against the story's acceptance-criteria."
     applies_when: "a feature-task whose acceptance criteria cannot be written well without reading the code. needs-test-author brings it, and so does a trait that adds a planner-owned note to a feature-task (needs-migration-review, needs-perf-review, has-carry-ins). Other types declare their own planner."
     seats:
-      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
     notes:
       - key: task-scope
         role: queue
@@ -308,7 +308,7 @@ traits:
     description: "Adds the test-author seat with test-plan, test-manifest and test-independence-audit notes, so tests are written blind to the implementation."
     applies_when: "on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. It brings planned, whose planner seat owns test-plan, and story-review, whose reviewer seat owns test-independence-audit: apply all three together."
     seats:
-      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], model: sonnet, effort: medium, skills: [task-orchestrator:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns] }
+      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], model: sonnet, effort: medium, skills: [task-orchestrator-engineering:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns] }
     orchestrator: { rules: [arbitration, declarations-extractor] }
     notes:
       - key: test-plan

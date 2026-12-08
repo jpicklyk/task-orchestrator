@@ -47,7 +47,7 @@ A depth smaller than the change is the first thing a later reviewer will questio
 7. **Documents move with behaviour.** A document that states the behaviour you changed is updated
    in the same change, or named as owed.
 
-These checks look back at a change built to `task-orchestrator:implementation-standards`; that
+These checks look back at a change built to `task-orchestrator-engineering:implementation-standards`; that
 skill holds the method, this one checks its result.
 
 ## Stop and report instead of finishing
@@ -61,7 +61,7 @@ to finish.
 
 ## What to record
 
-The record's shape is the guidance of the note your work fills. Its content:
+Where the project or your task gives the record a shape, use it. Its content:
 
 - for each criterion, the test that shows it, or `not tested` with the reason;
 - the depth you reviewed at and what that covered;

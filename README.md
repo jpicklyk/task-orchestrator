@@ -164,6 +164,12 @@ The plugin adds workflow automation on top of the MCP server: skills, hooks, and
 /plugin install task-orchestrator@task-orchestrator-marketplace
 ```
 
+The engineering method skills that the recommended seat lists name are a second, optional plugin:
+
+```
+/plugin install task-orchestrator-engineering@task-orchestrator-marketplace
+```
+
 The MCP server works without the plugin. The plugin makes it seamless with Claude Code.
 
 **Optional mod (early access):** [orchestration-mode](claude-plugins/orchestration-mode/README.md) shows on each session which work it drives and in which mode, so several open sessions stay easy to tell apart.

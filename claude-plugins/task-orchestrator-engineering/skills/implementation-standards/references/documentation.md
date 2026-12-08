@@ -12,7 +12,7 @@ because the next reader trusts it.
 - **Ask first whether it still earns its place.** Before refreshing a description of the changed
   behaviour, check whether the document should hold it at all: a description that restates the
   code, or copies a value another file defines, is cut or replaced by a pointer, not refreshed.
-  The criteria are in `task-orchestrator:writing-documentation`.
+  The criteria are in `task-orchestrator-engineering:writing-documentation`.
 - **Update what remains in the same change.** A description of the old behaviour that stays is
   corrected alongside the code that changed it, so the two never disagree in any revision.
 - **Say only what is true.** A changed sentence describes what the code now does, checked against

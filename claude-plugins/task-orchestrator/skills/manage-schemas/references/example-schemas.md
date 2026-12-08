@@ -23,7 +23,7 @@ work_item_schemas:
         required: true
         seat: orchestrator
         description: "The cut of the planned scope into PRs and child items, with each child's opt-in traits."
-        skill: "task-orchestrator:decomposing-work"
+        skill: "task-orchestrator-engineering:decomposing-work"
         guidance: "Record the cut, not how it was made. `PRs:` each PR with its scope, or `One PR`. `Items:` one line per child - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`. `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`. `Waves:` the dependency layers the edges produce. Acceptance criteria never go here: each child's are in its own acceptance-criteria note."
       - key: implementation-notes
         role: work
@@ -95,63 +95,63 @@ Root cause analysis before code, verification after.
 
 `session-tracking` comes from the `session-tracked` default trait, not an inline base note (same pattern as `feature-implementation` and `feature-task` above).
 
-**Who writes the regression test.** The implementer, test first, as the schema above shows: the implementer writes a test that fails on the bug, then the fix, and the same test passing shows the fix works (`task-orchestrator:implementation-standards`, "On a bug fix, reproduce it in a test first"). The test needs the same context as the fix, so one agent writing both costs no extra seat and no hand-off. The implementer owns the test files its planner names, new or existing, in a seat-aware schema as in a seat-less one. To record the red and green runs, or have review check them, add that to the `implementation-notes` and `review-checklist` guidance.
+**Who writes the regression test.** The implementer, test first, as the schema above shows: the implementer writes a test that fails on the bug, then the fix, and the same test passing shows the fix works (`task-orchestrator-engineering:implementation-standards`, "On a bug fix, reproduce it in a test first"). The test needs the same context as the fix, so one agent writing both costs no extra seat and no hand-off. The implementer owns the test files its planner names, new or existing, in a seat-aware schema as in a seat-less one. To record the red and green runs, or have review check them, add that to the `implementation-notes` and `review-checklist` guidance.
 
 A separate test author is opt-in, for a bug whose risk justifies tests written apart from the fix: add `needs-test-author` to the item's `traits` (or to `default_traits`). It adds a `test-plan` before work starts, a `test-manifest` at work and a `test-independence-audit` at review (see the Traits Example below), and a seat of its own only when the trait declares a `test-author` seat (`config-format.md`, Seats, Declaration form). That seat makes the schema seat-aware, so declare its planner, implementer and reviewer seats too and give every note a `seat`, as that Declaration form does. It costs a seat and three notes per bug; without the seat, the implementer fills all three notes.
 
 ## Seats: the recommended lists
 
-A seat's `skills` and `rules` lists and its `model` and `effort` state everything the seat is bound to and runs at; a seat that declares no list is bound to nothing, and the run planner refuses a run seat without a model or an effort. These are the plugin's recommended lists, to copy into a seat-aware schema such as `bug-fix` (the setup templates write the same lists). Fill each `<class model>` and `<class effort>` with the values of that class in `task-orchestrator:model-effort`; nothing fills them in for you:
+A seat's `skills` and `rules` lists and its `model` and `effort` state everything the seat is bound to and runs at; a seat that declares no list is bound to nothing, and the run planner refuses a run seat without a model or an effort. These are the recommended lists. The `task-orchestrator-engineering:` skills they name ship in the optional `task-orchestrator-engineering` plugin: install it, or name your own skills instead. Copy the lists into a seat-aware schema such as `bug-fix` (the setup templates write the same lists). Fill each `<class model>` and `<class effort>` with the values of that class in `task-orchestrator:model-effort`; nothing fills them in for you:
 
 ```yaml
   bug-fix:
     seats:
       - { name: planner,     phase: queue, model: <planning model>, effort: <planning effort>,
-          skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules],
+          skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules],
           rules: [planning-sweeps, review-cited-claims, seat-conduct] }
       - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
-          skills: [task-orchestrator:implementation-standards],
+          skills: [task-orchestrator-engineering:implementation-standards],
           rules: [closure-notes, commit-message, seat-conduct] }
       - { name: reviewer,    phase: review, model: <review model>, effort: <review effort>,
-          skills: [task-orchestrator:review-method],
+          skills: [task-orchestrator-engineering:review-method],
           rules: [review-scoping, review-cited-claims, seat-conduct] }
 
   feature-implementation:
     seats:
       - { name: reviewer,    phase: review, model: <review model>, effort: <review effort>,
-          skills: [task-orchestrator:review-method, task-orchestrator:feature-review],
+          skills: [task-orchestrator-engineering:review-method, task-orchestrator-engineering:feature-review],
           rules: [review-scoping, review-cited-claims, seat-conduct] }
 
   feature-task:
     seats:
       - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
-          skills: [task-orchestrator:implementation-standards, task-orchestrator:self-review],
+          skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review],
           rules: [closure-notes, commit-message, seat-conduct] }
 
 traits:
   story-review:
     seats:
       - { name: reviewer,    phase: review, model: <review model>, effort: <review effort>,
-          skills: [task-orchestrator:review-method],
+          skills: [task-orchestrator-engineering:review-method],
           rules: [review-scoping, review-cited-claims, seat-conduct] }
 
   planned:
     seats:
       - { name: planner,     phase: queue, model: <planning model>, effort: <planning effort>,
-          skills: [task-orchestrator:planning-standards, task-orchestrator:designing-modules],
+          skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules],
           rules: [planning-sweeps, review-cited-claims, seat-conduct] }
 
   needs-test-author:
     seats:
       - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes],
           model: <test-authoring model>, effort: <test-authoring effort>,
-          skills: [task-orchestrator:test-authoring], rules: [commit-message, seat-conduct] }
+          skills: [task-orchestrator-engineering:test-authoring], rules: [commit-message, seat-conduct] }
 
 orchestrator:
   rules: [orchestration-discipline, closure-notes, feature-closure]
 ```
 
-A story that one agent builds, tests and checks binds `task-orchestrator:self-review` on its implementer, as `feature-task` does here; its parent's reviewer binds `task-orchestrator:feature-review` beside the review method, for the one review of the stories' merged result. A type with a reviewer of its own, such as `bug-fix`, leaves self-review out of its recommended list; a project may add it. On a story, the `story-review` and `planned` traits bring the reviewer and planner seats a `feature-task` does not declare.
+A story that one agent builds, tests and checks binds `task-orchestrator-engineering:self-review` on its implementer, as `feature-task` does here; its parent's reviewer binds `task-orchestrator-engineering:feature-review` beside the review method, for the one review of the stories' merged result. A type with a reviewer of its own, such as `bug-fix`, leaves self-review out of its recommended list; a project may add it. On a story, the `story-review` and `planned` traits bring the reviewer and planner seats a `feature-task` does not declare.
 
 Declaring seats makes the schema seat-aware: give every required note a `seat` (the base notes and the trait notes alike, `seat: orchestrator` for the orchestrator's records), or the run planner excludes the item for an unowned required note. A type that declares no seats is worked by the orchestrator inline and never planned into a run (`no declared seats`). The test author is an independent author because the trait's `test-manifest` note declares `independent_of: [implementer]` with `seat: test-author`, not because of its name.
 
@@ -296,7 +296,7 @@ traits:
         required: true
         seat: planner
         description: "Numbered scenarios with frozen oracles, written before implementation starts."
-        skill: "task-orchestrator:test-authoring"
+        skill: "task-orchestrator-engineering:test-authoring"
         maxLength: 3000
         guidance: "Numbered scenarios (S1...) derived from acceptance criteria, each with input, expected result, and oracle source (spec clause / algorithm / external reference — never 'what the code returns'). Include an adversarial probe list, the public signature contract tests will compile against, and a separation declaration. Queue placement freezes the oracle by gate before implementation exists."
       - key: test-manifest
@@ -350,11 +350,11 @@ work_item_schemas:
   feature-task:
     seats:
       - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
-          skills: [task-orchestrator:implementation-standards, task-orchestrator:self-review, ledger-standards],
+          skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review, ledger-standards],
           rules: [closure-notes, commit-message, seat-conduct] }
 ```
 
-The list is the seat's whole binding: a recommended skill stays only by being listed, as the implementer entry keeps `task-orchestrator:implementation-standards` beside `ledger-standards`, and a seat with no `skills` list invokes none. The plugin reads the list only when the server lists the `seatSkills` feature. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
+The list is the seat's whole binding: a recommended skill stays only by being listed, as the implementer entry keeps `task-orchestrator-engineering:implementation-standards` beside `ledger-standards`, and a seat with no `skills` list invokes none. The plugin reads the list only when the server lists the `seatSkills` feature. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
 
 **On a note.** A note's `skill:` binds the skill to whoever fills that note, here a review note added by a trait:
 
@@ -369,7 +369,7 @@ traits:
         skill: "ledger-standards"
 ```
 
-A project skill is named bare; a plugin skill is qualified with the plugin's name, as `task-orchestrator:test-authoring` is on the `test-plan` note above (see "`skill` - exact-name rule" in `config-format.md`).
+A project skill is named bare; a plugin skill is qualified with the plugin's name, as `task-orchestrator-engineering:test-authoring` is on the `test-plan` note above (see "`skill` - exact-name rule" in `config-format.md`).
 
 ## Resources Example — trait `resources:` + registry
 

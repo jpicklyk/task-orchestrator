@@ -2,7 +2,7 @@
 // declaredSkills, pluginShippedNames, scanDomainBoundary) and its two data files
 // (domain-boundary-allowlist.json, domain-boundary-baseline.json). Scenarios S1-S15 match the item's
 // frozen `test-plan` note (5243923d). Oracles: task-scope 'Library contract', 'Data files' and
-// 'The two scans', acceptance criteria AC1-AC7. S16-S17 oracle: task-scope of item 63ea8f0c; S18: task-scope of item c9d842a9.
+// 'The two scans', acceptance criteria AC1-AC7. S16-S17 oracle: task-scope of item 63ea8f0c; S18: task-scope of item c9d842a9; S19-S22: specification of item 8eab177c.
 // Node 22, node:test, no dependencies.
 
 import { test, after } from 'node:test';
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -23,6 +23,7 @@ import {
 
 const PLUGIN = fileURLToPath(new URL('../../', import.meta.url)).replace(/[/\\]$/, '');
 const REPO = join(PLUGIN, '..', '..');
+const ENGINEERING_PLUGIN = join(PLUGIN, '..', 'task-orchestrator-engineering');
 const ALLOWLIST = JSON.parse(readFileSync(join(PLUGIN, 'scripts', 'lib', 'domain-boundary-allowlist.json'), 'utf8'));
 const BASELINE = JSON.parse(readFileSync(join(PLUGIN, 'scripts', 'lib', 'domain-boundary-baseline.json'), 'utf8'));
 const CR = String.fromCharCode(13);
@@ -61,6 +62,8 @@ function foreignNames() {
     .map((n) => n.slice(0, -3));
   return [...new Set([...HOST_SKILLS, ...projectSkillDirs, ...projectCommands])];
 }
+
+const shippedByEitherPlugin = (...roots) => roots.flatMap((r) => pluginShippedSkillNames(r));
 
 function pluginScan(allow, baseline, pluginRoot = PLUGIN) {
   const shipped = new Set(pluginShippedSkillNames(pluginRoot));
@@ -378,7 +381,7 @@ test('S15: the repo-architecture skill names the guard test as an existing file 
 
 test('S16: the only plugin skill sharing a name with a host skill, project skill or project command is init', () => {
   const foreign = new Set(foreignNames());
-  assert.deepEqual(pluginShippedSkillNames(PLUGIN).filter((n) => foreign.has(n)), ['init']);
+  assert.deepEqual(shippedByEitherPlugin(PLUGIN, ENGINEERING_PLUGIN).filter((n) => foreign.has(n)), ['init']);
 });
 
 test('S17: a plugin engineering skill and its references are scanned like any other plugin file', () => {
@@ -415,6 +418,68 @@ test('S18: gitignored files are not scanned, tracked files under an ignored-look
   assert.equal(git('add', '-f', 'runs/t.md').status, 0);
   const r = scanDomainBoundary({ root, scopes: [{ dir: '.' }], names: [], phrases: ['this repo'] });
   assert.deepEqual(r.violations.map((v) => v.file).sort(), ['runs/t.md', 'skills/x/SKILL.md']);
+});
+
+// ---- S19-S22: the engineering plugin ----------------------------------------------------
+
+// Names that are also Task Orchestrator words (the concepts self-review and feature review, the test-authoring dispatch
+// class), so core text may say them bare. Qualified, or in skill form, they are still skill names.
+const ALSO_CONCEPTS = ['self-review', 'feature-review', 'test-authoring'];
+// Where core text may name an engineering skill: the config recommendations, and dev tooling that is not shipped text.
+const MAY_NAME = ['skills/manage-schemas/', 'evals/engineering/', 'evals/manage-schemas/'];
+
+function engineeringMentions(root) {
+  const names = pluginShippedSkillNames(ENGINEERING_PLUGIN);
+  const phrases = names.flatMap((n) => [`task-orchestrator-engineering:${n}`, `task-orchestrator:${n}`]);
+  phrases.push(...names.filter((n) => !ALSO_CONCEPTS.includes(n)));
+  const r = scanDomainBoundary({ root, scopes: [{ dir: '.', recursive: true }], names, phrases });
+  return r.violations.filter((v) => !MAY_NAME.some((prefix) => v.file.startsWith(prefix)));
+}
+
+test('S19: the domain-boundary scan of the real engineering plugin reports nothing', () => {
+  const r = pluginScan([], [], ENGINEERING_PLUGIN);
+  assert.deepEqual(r.violations, []);
+});
+
+test('S20: core mechanics text names no engineering skill', () => {
+  assert.equal(pluginShippedSkillNames(ENGINEERING_PLUGIN).length > 0, true);
+  assert.deepEqual(engineeringMentions(PLUGIN), []);
+});
+
+test('S21: the naming check flags a skill name in core text and excuses the config recommendations', () => {
+  const lines = [
+    'invoke task-orchestrator-engineering:self-review first',
+    ['invoke task-orchestrator', 'review-method first'].join(':'),
+    'follow implementation-standards here',
+    'the self-review skill',
+    'the implementer self-reviews; self-review is its own check',
+  ];
+  const root = fixtureRoot({
+    'skills/x/SKILL.md': lines.join('\n'),
+    'skills/manage-schemas/references/r.md': lines.join('\n'),
+  });
+  const found = engineeringMentions(root);
+  assert.deepEqual([...new Set(found.map((v) => `${v.file}:${v.line}`))], [1, 2, 3, 4].map((l) => `skills/x/SKILL.md:${l}`));
+});
+
+test('S22: the engineering plugin refers to no file or skill outside itself', () => {
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+  const root = resolve(ENGINEERING_PLUGIN);
+  const files = walk(root).filter((f) => f.endsWith('.md'));
+  assert.ok(files.length > 0);
+  const problems = [];
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, (span) => (span.includes('](') ? '' : span));
+    const at = relative(root, file).split(sep).join('/');
+    for (const m of text.matchAll(/(?<![A-Za-z0-9_-])task-orchestrator[:/][A-Za-z0-9_-]*/g)) problems.push(`${at}: ${m[0]}`);
+    for (const m of text.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)) {
+      if (/^[a-z]+:/i.test(m[1])) { problems.push(`${at}: outside link ${m[1]}`); continue; }
+      const target = resolve(dirname(file), m[1]);
+      if (!target.startsWith(root + sep) || !existsSync(target)) problems.push(`${at}: broken or outside link ${m[1]}`);
+    }
+  }
+  assert.deepEqual(problems, []);
 });
 
 // ---- Probes --------------------------------------------------------------------------------

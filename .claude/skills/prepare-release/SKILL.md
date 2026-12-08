@@ -119,7 +119,7 @@ Classify the release type:
 git tag. The version in the repository files may have been bumped in a previous release:
 
 ```bash
-cat claude-plugins/task-orchestrator/.claude-plugin/plugin.json | grep '"version"'
+grep '"version"' claude-plugins/<plugin>/.claude-plugin/plugin.json
 ```
 
 Determine the plugin bump level using the same semver rules as the server version, but scoped
@@ -240,24 +240,22 @@ The skill lives only at `.claude/skills/prepare-release/SKILL.md`; do not create
 
 Skip this step if no plugin files changed in Step 4d (`claude-plugins/`).
 
-This repository ships two plugins, each versioned on its own: `task-orchestrator` and
-`task-orchestrator-mod`. Bump only the plugin whose directory changed. Read each plugin's current
-version from its `plugin.json` (`claude-plugins/task-orchestrator/.claude-plugin/plugin.json` and
-`claude-plugins/task-orchestrator-mod/.claude-plugin/plugin.json`) and calculate the new version using
-the plugin bump level from Step 4d.
+The plugins listed in `.claude-plugin/marketplace.json`, and the unlisted `task-orchestrator-mod`
+(its `plugin.json` only), are each versioned on their own. Bump only a
+plugin whose directory under `claude-plugins/` changed. Read each one's current version from
+`claude-plugins/<plugin>/.claude-plugin/plugin.json` and calculate the new version using the plugin
+bump level from Step 4d.
 
 For each plugin being bumped, update **both** files with the new version:
 
 1. `claude-plugins/<plugin>/.claude-plugin/plugin.json` - update the `version` field
 2. `.claude-plugin/marketplace.json` - update `plugins[name="<plugin>"].version`
 
-Neither plugin has a `package.json`; the two files above are its only version fields.
+The two files above are a plugin's only version fields.
 
-Stage every file you changed (in addition to version.properties), for example when both plugins move:
+Stage every file you changed (in addition to version.properties), once per bumped plugin:
 ```bash
-git add claude-plugins/task-orchestrator/.claude-plugin/plugin.json \
-        claude-plugins/task-orchestrator-mod/.claude-plugin/plugin.json \
-        .claude-plugin/marketplace.json
+git add claude-plugins/<plugin>/.claude-plugin/plugin.json .claude-plugin/marketplace.json
 ```
 
 ### 8c. Insert new section into `CHANGELOG.md`

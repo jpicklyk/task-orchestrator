@@ -13,7 +13,7 @@ Evaluate which plugin components need updating after changes to MCP tools, confi
 The plugin-impact guidance (`items_read` `schema`, `fields` `["guidance"]`; checks (1)-(4)) lists what to
 check. This skill adds only where to look in this repo:
 
-1. Skills and docs: grep `claude-plugins/task-orchestrator/skills/`, `.claude/skills/`, `current/docs/` and `design/` for the affected tool names, config keys, concepts and any statement of the behaviour being removed or changed; every hit gets an owner or a stated reason.
+1. Skills and docs: grep `claude-plugins/task-orchestrator/skills/`, `claude-plugins/task-orchestrator-engineering/skills/`, `.claude/skills/`, `current/docs/` and `design/` for the affected tool names, config keys, concepts and any statement of the behaviour being removed or changed; every hit gets an owner or a stated reason.
 2. Hooks: `claude-plugins/task-orchestrator/hooks/`.
 3. Config format: `claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md`.
 4. Orchestration context: `hooks/orchestration-context.mjs` (the `workflow` and `schema` variants) and `skills/orchestrate/SKILL.md`.
@@ -36,4 +36,4 @@ Compose the `plugin-impact` note listing specific files and sections that need c
 
 Before asserting any skill/hook/doc file is missing, verify with a direct existence check
 (Read the exact expected path, or an exact-path Glob) in both
-`claude-plugins/task-orchestrator/skills/` and project-level `.claude/skills/`.
+`claude-plugins/task-orchestrator/skills/`, `claude-plugins/task-orchestrator-engineering/skills/` and project-level `.claude/skills/`.

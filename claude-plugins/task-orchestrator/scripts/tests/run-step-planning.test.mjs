@@ -48,7 +48,7 @@ function snapshotFrom(fixture, mutate) {
   const s = JSON.parse(readFileSync(join(FIXTURES, fixture), 'utf8'))
   s.rulesServed = ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent', 'commit-discipline', 'protocol.commit'].map((key) => ({ key, rulesVersion: '1' }))
   // 0024: seat skills come only from a seat's declared list, so the seats declare the lists a setup template writes.
-  const LISTS = { planner: ['task-orchestrator:planning-standards', 'task-orchestrator:designing-modules'], implementer: ['task-orchestrator:implementation-standards'] }
+  const LISTS = { planner: ['task-orchestrator-engineering:planning-standards', 'task-orchestrator-engineering:designing-modules'], implementer: ['task-orchestrator-engineering:implementation-standards'] }
   for (const schema of Object.values(s.schemas || {})) {
     for (const seat of schema.seats || []) if (LISTS[seat.name] && seat.skills === undefined) seat.skills = LISTS[seat.name]
   }
@@ -386,7 +386,7 @@ test('S7 (background-agent): a Seat skills miss ends done with no open and no wa
   assert.ok(r.out.actions.some((a) => a.kind === 'done'))
   assert.equal(p.hasOpen(), false)
   assert.ok(!p.all.some((a) => a.kind === 'wait'))
-  assert.match(p.doneText(), /task-orchestrator:/, 'the done report names the missing skills')
+  assert.match(p.doneText(), /task-orchestrator-engineering:/, 'the done report names the missing skills')
 })
 
 test('S8 (AC5): the open names tokenOut to tokens/coordinator.token; a saved answer holding a token key (depth or in an array) exits 3; no token value reaches an output or state', () => {

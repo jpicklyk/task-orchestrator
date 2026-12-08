@@ -32,7 +32,8 @@ scenario now named `auditing-codebase-<n>-...`.
 
 Two scenario families have no skill directory of their own: the slop catalog that `spotting-code-slop` probes now sits
 under `skills/auditing-codebase`, and `organizing-codebases` was cancelled. Their scenarios stay as baselines;
-`--with-skill` accepts only a family whose `skills/<name>/SKILL.md` exists.
+`--with-skill` accepts only a family whose `skills/<name>/SKILL.md` exists, in this plugin or in
+`task-orchestrator-engineering` beside it.
 The two documentation families now have skills of their own (`writing-documentation`, `auditing-documentation`), so `--with-skill` takes both; their with-skill reruns are in results.md.
 
 ### Realistic tier
@@ -219,7 +220,7 @@ To rerun WITH a skill, load that skill alone:
 node claude-plugins/task-orchestrator/evals/engineering/run-evals.mjs --scenario auditing-codebase --with-skill auditing-codebase --label "with auditing-codebase" --run-id with-audit-1 --record
 ```
 
-`--with-skill` copies `skills/<name>` of this plugin into a throwaway plugin of its own (a `plugin.json` that points at
+`--with-skill` copies `skills/<name>` of the plugin that has it into a throwaway plugin of its own (a `plugin.json` that points at
 `./skills`, no hooks, no agents, no other skill) and passes that folder with `--plugin-dir`; the folder is removed when
 the runs end. A rerun therefore differs from the baseline by that one skill, and the repository snapshots do not load
 the repository's own project skills beside it. `--plugin-dir` instead loads a whole plugin folder, every skill and hook
