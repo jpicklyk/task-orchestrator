@@ -331,7 +331,7 @@ flowchart TD
   I --> J{Ship rule result}
   J -->|pending| K[Stay in review until you return]
   J -->|failed| L[Report to you]
-  J -->|shipped| M[Cleanup, then post-merge steps]
+  J -->|shipped| M[Post-merge steps, cleanup among them]
   M --> N[Complete, children first, root last]
 </pre></div>
     <div class="card"><h3>Judgement or script, in shape</h3><span class="count">investigation 6</span>
