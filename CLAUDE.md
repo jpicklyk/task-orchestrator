@@ -15,7 +15,7 @@ A Kotlin MCP server for hierarchical work items with dependencies, note schemas 
 
 ## Vocabulary
 
-Domain terms are in [GLOSSARY.md](GLOSSARY.md). Use its term; never use a word an entry lists under Don't call it, and name existing code that still carries one in the report, leaving it alone unless the change already touches it. Propose an entry only for a concept that passes "Does it earn an entry" in [defining-project-terms](claude-plugins/task-orchestrator/skills/defining-project-terms/SKILL.md) (a plain word needs none), never coin a name silently, and update the glossary in the same commit as the code that adds or renames it.
+Domain terms are in [GLOSSARY.md](GLOSSARY.md). Use its term; never use a word an entry lists under Don't call it, and name existing code that still carries one in the report, leaving it alone unless the change already touches it. Propose an entry only for a concept that passes "Does it earn an entry" in [defining-project-terms](claude-plugins/task-orchestrator-engineering/skills/defining-project-terms/SKILL.md) (a plain word needs none), never coin a name silently, and update the glossary in the same commit as the code that adds or renames it.
 
 ## Traps on any change
 

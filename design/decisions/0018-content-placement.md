@@ -8,6 +8,8 @@
 
 **Amended 2026-12-02 ([0024](0024-seats-are-explicit.md)):** a skill reaches an agent by two routes: a core skill (a mechanics skill) preloaded by the agent type, and a method skill (an engineering skill) bound by a seat or note. Why: 0024 added the preload route, and this record still named binding as the only one.
 
+**Amended 2026-12-08:** the engineering method skills ship in a separate, optional plugin, `task-orchestrator-engineering`; the two audit skills stay in the core plugin as the method of its audit workflow. Why: a user with their own method leaves the plugin out, so no unwanted skill triggers.
+
 ## Decision
 
 Task Orchestrator mechanics and a project's process are separate domains. The plugin encodes how Task Orchestrator works and ships generic engineering skills and conduct rules that a project binds; a project's process lives in config it can override (note schemas with `guidance` and `skill:`/`skillPointer`, seat `skills:`, traits, the orchestrator binding, served rules, run-profile, `dispatch-policy.json`). Only the schema defines the workflow's structure: which types, phases, notes and seats exist and in what order. A rule governs a seat's or the orchestrator's conduct inside that workflow.
@@ -19,12 +21,12 @@ Each piece of text lives in exactly one layer, and each sentence makes the kind 
 | Layer | Holds | Never holds |
 |-------|-------|-------------|
 | Plugin mechanics: skills, agents, workflows and hook text (`claude-plugins/task-orchestrator/`), engineering skills excepted | Task Orchestrator mechanics (tools, phases, gates, runs, seats, dispatch, hooks); host integration (Agent `model`/`effort`, ToolSearch, plan mode, `AskUserQuestion`); pointers to rules and schema fields | A named Claude Code or Anthropic skill; a project's paths, commands or conventions; process steps a project could choose differently |
-| Plugin engineering skills (the `claude-plugins/task-orchestrator/skills/` directories that carry generic engineering practice rather than Task Orchestrator mechanics) | Generic engineering practice for a seat's work (planning, implementing, reviewing, test authoring) or for an engineering task a user runs (auditing code, keeping a glossary), overridable per project through a binding | Anything specific to one repo; a named Claude Code or Anthropic skill |
+| Plugin engineering skills (`claude-plugins/task-orchestrator-engineering/skills/`, an optional plugin, and the two audit skills of `claude-plugins/task-orchestrator/skills/`) | Generic engineering practice for a seat's work (planning, implementing, reviewing, test authoring) or for an engineering task a user runs (auditing code, keeping a glossary), overridable per project through a binding | Anything specific to one repo; a named Claude Code or Anthropic skill |
 | Bundled rules (`claude-plugins/task-orchestrator/bundled-rules/`) | The protocol rules' text, and generic conduct rules a binding names (for seats and the orchestrator), overridable per project | Anything specific to one repo |
 | Project config and rules (`.taskorchestrator/`) | This project's process: schemas, traits, the orchestrator binding, rules, run-profile, and the Claude Code skills a binding points to | - |
 | Project skills (`.claude/skills/`) | Repo mechanics (release, Gradle lock, migrations, deploy), and the skills a binding points to | Copies of rules or schema guidance; decisions the schema makes (which notes exist, which phases are reviewed) |
 
-A Claude Code or project skill is reached only through a binding (a seat's `skills:`, a note's `skill:` or `skillPointer`, the orchestrator binding's `skills`), or through the frontmatter `skills:` of a project agent file generated from a seat's list ([0024](0024-seats-are-explicit.md)), never named in plugin or orchestration-skill prose; the plugin's own engineering skills reach a seat the same way, through a binding a setup template writes. [target-architecture.md](../target-architecture.md) applies the same split to the whole system as zones; this table is the part an author of plugin, config or skill text meets.
+A Claude Code or project skill is reached only through a binding (a seat's `skills:`, a note's `skill:` or `skillPointer`, the orchestrator binding's `skills`), or through the frontmatter `skills:` of a project agent file generated from a seat's list ([0024](0024-seats-are-explicit.md)), never named in plugin or orchestration-skill prose; the shipped engineering skills reach a seat the same way, through a binding a setup template writes. [target-architecture.md](../target-architecture.md) applies the same split to the whole system as zones; this table is the part an author of plugin, config or skill text meets.
 
 ### Concepts: what kind of statement
 

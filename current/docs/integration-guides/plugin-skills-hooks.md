@@ -9,7 +9,11 @@ The Claude Code plugin drives the server for you through hooks and `/task-orches
 ```
 /plugin marketplace add https://github.com/jpicklyk/task-orchestrator
 /plugin install task-orchestrator@task-orchestrator-marketplace
+/plugin install task-orchestrator-engineering@task-orchestrator-marketplace
 ```
+
+The second plugin is optional: it holds the engineering method skills that the recommended seat lists name. Leave it
+out if you have your own method.
 
 Restart Claude Code, then run `/task-orchestrator:init` in your project.
 

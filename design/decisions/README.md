@@ -1,6 +1,6 @@
 # Decision records
 
-One short record per architectural decision, so a later reader does not undo a choice without its reasoning. The format and the test for when a decision earns a record come from the plugin's [decision-records reference](../../claude-plugins/task-orchestrator/skills/defining-project-terms/references/decision-records.md): record a choice when a reader without the reasoning would likely undo it.
+One short record per architectural decision, so a later reader does not undo a choice without its reasoning. The format and the test for when a decision earns a record come from the plugin's [decision-records reference](../../claude-plugins/task-orchestrator-engineering/skills/defining-project-terms/references/decision-records.md): record a choice when a reader without the reasoning would likely undo it.
 
 ## Rules
 

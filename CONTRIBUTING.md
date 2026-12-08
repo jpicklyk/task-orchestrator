@@ -172,7 +172,7 @@ See the `add-component` skill (`.claude/skills/add-component/SKILL.md`) for the 
 
 Skills are lightweight AI behaviors that coordinate 2-5 tool calls efficiently (300-600 tokens vs 1500-3000 for subagents).
 
-Skills live in the plugin at `claude-plugins/task-orchestrator/skills/`.
+Skills live in the plugin at `claude-plugins/task-orchestrator/skills/`; the engineering method skills live in `claude-plugins/task-orchestrator-engineering/skills/`.
 
 **Creation Methods**:
 
@@ -383,7 +383,7 @@ When adding features, update:
 - **`current/docs/api-reference.md`** - Behavior prose and examples (the field tables and error catalog are generated: run `./gradlew :current:regenerateApiReference`)
 - **`.claude/skills/repo-architecture/SKILL.md`** - Guard rules and config traps (if architectural changes); `CLAUDE.md` only for what every agent session needs
 - **README.md** - Only for major feature additions
-- **`claude-plugins/task-orchestrator/skills/`** - If Skills change
+- **`claude-plugins/task-orchestrator/skills/`** or **`claude-plugins/task-orchestrator-engineering/skills/`** - If Skills change
 - **`claude-plugins/task-orchestrator/hooks/`** - If Hooks change
 
 ### Documentation Style
