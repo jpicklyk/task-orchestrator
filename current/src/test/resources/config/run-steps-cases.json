@@ -1,0 +1,42 @@
+{
+  "about": "Good and bad run_steps values, in the config document's key form (applies_to). A bad case names the offending entry (index) and key (field); no field means the entry itself, no index means the whole list. serverOnly marks a check only the server makes. A consumer of the served form renames applies_to to appliesTo.",
+  "valid": [
+    {
+      "name": "two full entries",
+      "steps": [
+        { "step": "live-acceptance", "when": "post-merge", "skill": "plugin:verify", "rule": "live-checks", "applies_to": ["current/**", "./claude-plugins/**"] },
+        { "step": "docs.sweep_1", "when": "accept", "rule": "docs-sweep" }
+      ]
+    },
+    { "name": "a skill alone at the run's end", "steps": [{ "step": "retro", "when": "post-run", "skill": "retro" }] },
+    { "name": "backslash patterns", "steps": [{ "step": "a", "when": "post-run", "rule": "a", "applies_to": ["src\\main\\*.kt"] }] },
+    { "name": "an empty list", "steps": [] }
+  ],
+  "invalid": [
+    { "name": "not a list", "steps": { "step": "a", "when": "accept", "rule": "r" } },
+    { "name": "null value", "steps": null },
+    { "name": "entry not a mapping", "steps": ["live-acceptance"], "index": 0 },
+    { "name": "step missing", "steps": [{ "when": "accept", "rule": "r" }], "index": 0, "field": "step" },
+    { "name": "step upper case", "steps": [{ "step": "Live", "when": "accept", "rule": "r" }], "index": 0, "field": "step" },
+    { "name": "step not a string", "steps": [{ "step": 5, "when": "accept", "rule": "r" }], "index": 0, "field": "step" },
+    { "name": "duplicate step", "steps": [{ "step": "a", "when": "accept", "rule": "r" }, { "step": "a", "when": "post-run", "rule": "r" }], "index": 1, "field": "step" },
+    { "name": "when missing", "steps": [{ "step": "a", "rule": "r" }], "index": 0, "field": "when" },
+    { "name": "when unknown", "steps": [{ "step": "a", "when": "pre-merge", "rule": "r" }], "index": 0, "field": "when" },
+    { "name": "neither skill nor rule", "steps": [{ "step": "a", "when": "accept" }], "index": 0 },
+    { "name": "skill empty", "steps": [{ "step": "a", "when": "accept", "skill": "" }], "index": 0, "field": "skill" },
+    { "name": "skill blank", "steps": [{ "step": "a", "when": "accept", "skill": "  " }], "index": 0, "field": "skill" },
+    { "name": "skill null beside a rule", "steps": [{ "step": "a", "when": "accept", "rule": "r", "skill": null }], "index": 0, "field": "skill" },
+    { "name": "rule not a key", "steps": [{ "step": "a", "when": "accept", "rule": "plugin:r" }], "index": 0, "field": "rule" },
+    { "name": "rule not a string", "steps": [{ "step": "a", "when": "accept", "rule": 5 }], "index": 0, "field": "rule" },
+    { "name": "applies_to empty", "steps": [{ "step": "a", "when": "accept", "rule": "r", "applies_to": [] }], "index": 0, "field": "applies_to" },
+    { "name": "applies_to not a list", "steps": [{ "step": "a", "when": "accept", "rule": "r", "applies_to": "src/**" }], "index": 0, "field": "applies_to" },
+    { "name": "applies_to empty pattern", "steps": [{ "step": "a", "when": "accept", "rule": "r", "applies_to": [""] }], "index": 0, "field": "applies_to" },
+    { "name": "applies_to number", "steps": [{ "step": "a", "when": "accept", "rule": "r", "applies_to": [5] }], "index": 0, "field": "applies_to" },
+    { "name": "applies_to dot", "steps": [{ "step": "a", "when": "accept", "rule": "r", "applies_to": ["./."] }], "index": 0, "field": "applies_to" },
+    { "name": "applies_to absolute", "steps": [{ "step": "a", "when": "accept", "rule": "r", "applies_to": ["/etc/*"] }], "index": 0, "field": "applies_to" },
+    { "name": "applies_to drive", "steps": [{ "step": "a", "when": "accept", "rule": "r", "applies_to": ["C:\\repo\\*"] }], "index": 0, "field": "applies_to" },
+    { "name": "applies_to parent segment", "steps": [{ "step": "a", "when": "accept", "rule": "r", "applies_to": ["src/ok", "src/../.."] }], "index": 0, "field": "applies_to" },
+    { "name": "command", "steps": [{ "step": "a", "when": "accept", "rule": "r", "command": "make ship" }], "index": 0, "field": "command" },
+    { "name": "unknown key", "steps": [{ "step": "a", "when": "accept", "rule": "r", "shell": "bash" }], "index": 0, "field": "shell", "serverOnly": true }
+  ]
+}

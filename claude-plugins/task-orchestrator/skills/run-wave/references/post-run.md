@@ -666,8 +666,8 @@ Step 7a is Ship's after-merge half: a step that is not done is retried once, the
 
 Runs once the PR that holds the wave's work has merged (per-item mode: each item's PR; shared mode: the feature
 PR, so for a shared wave this step follows the project's finalization) - never before a merge,
-and never as a gate on one. The steps are the project's: `plan.json` `meta.postRun` holds the entries its
-`run-profile.json` `postRun` declared, and this step runs those whose `when` is `post-merge`. Launch each
+and never as a gate on one. The steps are the project's: `plan.json` `meta.postRun` holds the entries declared when
+the run was planned (`references/snapshot.md`, `runSteps`), and this step runs those whose `when` is `post-merge`. Launch each
 in the background and go on to `SKILL.md` Step 9; the next wave's planners do not wait for it.
 
 1. **Select.** Write `git diff --name-only <merged SHA>^1..<merged SHA>` (the PR's own change, for a merge or a squash commit; per-item mode with several PRs writes the union over each PR's merged SHA) to

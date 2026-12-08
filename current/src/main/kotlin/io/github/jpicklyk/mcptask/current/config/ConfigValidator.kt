@@ -51,7 +51,8 @@ fun interface ConfigStructuralValidator {
  * trait defined in the document or in the server layer; every trait `resources[].key` must be declared in the server
  * resource registry; a `lifecycle: none` schema declares no `seats` of its own and no `required: true` note (a
  * lifecycle-free item has no phase, so no gate could ever enforce either); the `runs:` block (allowed in either scope)
- * follows [runsValueViolations] and the `decision_classes:` block (either scope) [decisionClassesValueViolations]; a
+ * follows [runsValueViolations], the `decision_classes:` block (either scope) [decisionClassesValueViolations] and
+ * the `run_steps:` list (either scope) [runStepsValueViolations]; a
  * schema merged with its default traits, and a trait on its own, holds at most one `satisfied_by` entry. For
  * a [ConfigScope.SERVER] document the
  * document is the server layer, so it is checked against
@@ -837,6 +838,7 @@ class ConfigValidator(
 
         if (root.containsKey("runs")) out.addAll(runsValueViolations(root["runs"]))
         if (root.containsKey("decision_classes")) out.addAll(decisionClassesValueViolations(root["decision_classes"]))
+        if (root.containsKey("run_steps")) out.addAll(runStepsValueViolations(root["run_steps"]))
 
         val traits = root["traits"] as? Map<*, *>
         traits?.forEach { (traitName, traitValue) ->
@@ -930,6 +932,75 @@ class ConfigValidator(
                 }
             }
             return out
+        }
+
+        /** The `when` values of a run step. */
+        private val RUN_STEP_WHEN = listOf("post-run", "post-merge", "accept")
+
+        /**
+         * The value rules of the top-level `run_steps:` list [raw] (allowed in either scope): it is a list of mappings;
+         * `step` is a rule-key-shaped name ([RuleService.KEY_PATTERN]) not used by an earlier entry; `when` is post-run,
+         * post-merge or accept; the entry names a `skill` (non-blank), a `rule` (a rule key) or both; `applies_to` is a
+         * non-empty list of repo-relative patterns. `command` is refused: a config document is shared by every client
+         * of a root, so a shell string in it would run on all of them. Other unknown keys are not reported here (the
+         * parser and the structural schema report them). The parser reports the same findings with the same paths and
+         * reasons, so a strict validation lists each once.
+         */
+        fun runStepsValueViolations(raw: Any?): List<ConfigViolation> {
+            val entries = raw as? List<*> ?: return listOf(ConfigViolation(pointer("run_steps"), "run_steps must be a list"))
+            val out = mutableListOf<ConfigViolation>()
+            val seen = mutableSetOf<String>()
+            entries.forEachIndexed { index, rawEntry ->
+                fun refuse(
+                    reason: String,
+                    vararg field: String,
+                ) {
+                    out.add(ConfigViolation(pointer("run_steps", index.toString(), *field), reason))
+                }
+
+                val entry = rawEntry as? Map<*, *>
+                if (entry == null) {
+                    refuse("a run step must be a mapping")
+                    return@forEachIndexed
+                }
+                val step = entry["step"]
+                if (!isRuleKey(step)) {
+                    refuse("step must be a name matching ${RuleService.KEY_PATTERN.pattern}", "step")
+                } else if (!seen.add(step.toString())) {
+                    refuse("step '$step' repeats an earlier step", "step")
+                }
+                if (entry["when"] !in RUN_STEP_WHEN) refuse("when must be post-run, post-merge or accept", "when")
+                if (!entry.containsKey("skill") && !entry.containsKey("rule")) refuse("a run step must name a skill, a rule or both")
+                if (entry.containsKey("skill") && (entry["skill"] as? String).isNullOrBlank()) {
+                    refuse("skill must be a non-empty string", "skill")
+                }
+                if (entry.containsKey("rule") && !isRuleKey(entry["rule"])) refuse("rule must be a rule key", "rule")
+                if (entry.containsKey("applies_to") && !isRepoRelativePatternList(entry["applies_to"])) {
+                    refuse("applies_to must be a non-empty list of repo-relative patterns", "applies_to")
+                }
+                if (entry.containsKey("command")) refuse("a step's command stays in the checkout", "command")
+            }
+            return out
+        }
+
+        private fun isRuleKey(value: Any?): Boolean = value is String && RuleService.KEY_PATTERN.matches(value)
+
+        private val REPEATED_SLASHES = Regex("/{2,}")
+        private val DRIVE_PREFIX = Regex("^[a-zA-Z]:")
+
+        /** The plugin's `appliesTo` rule: not absolute, not drive-qualified, no `..` segment, not empty or `.`. */
+        private fun isRepoRelativePatternList(value: Any?): Boolean {
+            val patterns = value as? List<*> ?: return false
+            return patterns.isNotEmpty() &&
+                patterns.all { raw ->
+                    if (raw !is String) return@all false
+                    val path = raw.replace('\\', '/').removePrefix("./").replace(REPEATED_SLASHES, "/")
+                    path.isNotEmpty() &&
+                        path != "." &&
+                        !path.startsWith("/") &&
+                        !DRIVE_PREFIX.containsMatchIn(path) &&
+                        ".." !in path.split('/')
+                }
         }
 
         /** The `answerers` values of a decision class. */

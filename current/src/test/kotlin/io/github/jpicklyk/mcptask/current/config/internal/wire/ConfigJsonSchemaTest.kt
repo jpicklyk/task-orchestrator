@@ -180,6 +180,14 @@ class ConfigJsonSchemaTest {
     }
 
     @Test
+    fun `S14 run-step properties equal the parser RUN_STEP_ENTRY catalog both ways`() {
+        val entry = levelWithProperties(itemSchema(alternatives(properties(rootNodes).getValue("run_steps"))))
+
+        assertEquals(ConfigKeyCatalog.RUN_STEP_ENTRY, properties(entry).keys)
+        assertEquals(false, (entry.single()["additionalProperties"] as? JsonPrimitive)?.booleanOrNull)
+    }
+
+    @Test
     fun `S14 every modeled level forbids additional properties`() {
         val levels =
             mapOf(

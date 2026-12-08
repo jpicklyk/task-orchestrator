@@ -92,7 +92,7 @@ One row per system concept. **Owning zone** is the target. **Seam** names the pl
 | M24 | Orchestrator placement | Z2 | S34 class | Director, run-wave | None | clean; the dispatch class is `orchestrator`, with `coordinator` an alias for one release (S34) |
 | M25 | Run plan stage order | Z2, from served facts | S07 `enters`, S08 `after` | run-wave | Planner refusals | leak: the first queue seat is picked by position |
 | M26 | Verify checks | Z2, keyed to stage rules | S08, S41, S11 | Run executor | Script | leak: fixed planner-sweep and scenario checks, closed by S41; order follows the plan (#812) |
-| M27 | Post-run steps | Z4 run profile | S29, S30, S31 | Post-run | Planner validation | leak: a step's procedure must be a rule (`scripts/run-planner-lib.mjs:367` requires `rule`); closed by S30 |
+| M27 | Post-run steps | Z4 project config (`run_steps`) | S29, S30, S31 | Post-run | Server and planner validation | none |
 | M28 | Live-checks hold | Z4 project rule | S41 (`ruleOutputs.hold`), S13 | Post-run | None | leak: post-run parses a `Live-owed` line out of a note itself; closed by S41 |
 | M29 | Red-proof policy | Z4 project rule; Z3 method | S29, S30, S41, S43 | Post-run, meters | None | the post-merge red-proof step and rule were removed in #842 and bug fixes go red-first; the reserved `red-proofs` label class remains in code (S43) |
 | M30 | Review phase and review kinds | Z4 | S01, S15 review traits | Planner, review-wave | Server gates, including the review requirement (#867) | clean ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)) |

@@ -7,6 +7,7 @@ import io.github.jpicklyk.mcptask.current.config.DecisionClassConfig
 import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
 import io.github.jpicklyk.mcptask.current.config.ParseMode
 import io.github.jpicklyk.mcptask.current.config.RuleService
+import io.github.jpicklyk.mcptask.current.config.RunStep
 import io.github.jpicklyk.mcptask.current.config.RunsConfig
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
@@ -77,6 +78,7 @@ internal object ConfigKeyCatalog {
             "runs",
             "decision_classes",
             "orchestrator",
+            "run_steps",
         )
 
     /**
@@ -119,6 +121,7 @@ internal object ConfigKeyCatalog {
     val INDEPENDENCE: Set<String> = setOf("mode", "require_verified")
     val NOTE_LIMITS: Set<String> = setOf("mode")
     val RUNS: Set<String> = setOf("stall_after", "budgets")
+    val RUN_STEP_ENTRY: Set<String> = setOf("step", "when", "skill", "rule", "applies_to")
     val RUN_BUDGETS: Set<String> = setOf("tokens", "cost_usd", "attempts_per_seat", "max_active_seats")
     val DECISION_CLASS: Set<String> = setOf("answerers", "severity", "expires_after", "on_expiry", "freeform", "autonomy")
     val RESOURCE_DEFINITION: Set<String> = setOf("description", "maxHolders", "defaultTtlSeconds")
@@ -360,6 +363,7 @@ internal object YamlSchemaParser {
         val independence = parseIndependencePolicy(root, warnings)
         val runs = parseRunsConfig(root, warnings)
         val decisionClasses = parseDecisionClasses(root, warnings)
+        val runSteps = parseRunSteps(root, warnings)
         val parsedStatusLabels = parseStatusLabels(root, warnings)
         val resourceRegistry = parseResourceRegistry(root, warnings)
         val traitResources = parseTraitResources(root, resourceRegistry, warnings)
@@ -405,6 +409,7 @@ internal object YamlSchemaParser {
             independence = independence,
             runs = runs,
             decisionClasses = decisionClasses,
+            runSteps = runSteps,
             statusLabels = parsedStatusLabels,
             traitResources = traitResources,
             resourceRegistry = resourceRegistry,
@@ -2159,6 +2164,44 @@ internal object YamlSchemaParser {
                 )
         }
         return out
+    }
+
+    /**
+     * Parses the top-level `run_steps:` list, or null when the key is absent or its value is not a list. Every invalid
+     * value ([ConfigValidator.runStepsValueViolations], same paths and reasons) and every unknown key is a soft finding.
+     * An entry with an invalid value is left out whole (keeping it without, say, its `applies_to` would widen it); an
+     * unknown key, `command` included, is ignored and the entry kept.
+     */
+    private fun parseRunSteps(
+        root: Map<String, Any>,
+        warnings: ParseFindings
+    ): List<RunStep>? {
+        if (!root.containsKey("run_steps")) return null
+        val violations = ConfigValidator.runStepsValueViolations(root["run_steps"])
+        violations.forEach { warnings.soft(it.path, it.reason) }
+        val bad = violations.mapTo(HashSet()) { it.path }
+        val entries = root["run_steps"] as? List<*> ?: return null
+
+        return entries.mapIndexedNotNull { index, raw ->
+            val entry = raw as? Map<*, *> ?: return@mapIndexedNotNull null
+            for (key in entry.keys) {
+                if (key.toString() !in ConfigKeyCatalog.RUN_STEP_ENTRY && key != "command") {
+                    warnings.soft(ptr("run_steps", index, key.toString()), "Unknown key 'run_steps[$index].$key'; ignoring")
+                }
+            }
+            val invalid = ptr("run_steps", index) in bad || ConfigKeyCatalog.RUN_STEP_ENTRY.any { ptr("run_steps", index, it) in bad }
+            if (invalid) {
+                null
+            } else {
+                RunStep(
+                    step = entry["step"] as String,
+                    runWhen = entry["when"] as String,
+                    skill = entry["skill"] as? String,
+                    rule = entry["rule"] as? String,
+                    appliesTo = (entry["applies_to"] as? List<*>)?.map { it.toString() },
+                )
+            }
+        }
     }
 
     /**

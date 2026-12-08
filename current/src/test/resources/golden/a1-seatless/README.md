@@ -29,6 +29,9 @@ byte-identical, per `task-scope` §6.1 rule 1 / DEC-1 — this is the byte-ident
 > server's default seats, each `declared: false`) and `seatDispatch` in place of `bindingListAdd` in `features`. The
 > seat-less invariant is unchanged: still no `seat`, `seats` or `missingBySeat`.
 
+> **Run steps re-record.** The three `query_items_schema_*.json` captures gained `runSteps` last in `features`. The
+> seat-less invariant is unchanged.
+
 ## Fixtures (checked in, deliberately pinned seat-less snapshots)
 
 - `fixtures/repo-config.yaml` - seat-less snapshot of this repo's tracked `.taskorchestrator/config.yaml`

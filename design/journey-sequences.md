@@ -97,7 +97,7 @@ sequenceDiagram
 | 12-14 | Seat agent | schema, server | post-plan routes to run-wave or hand-dispatch (`PLUG/skills/post-plan-workflow/SKILL.md:63-101`) | each story self-reviewed by its implementer, one feature review held in the review phase by the server ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)) |
 | 15-17 | Entry skill | mechanics skill | No accept skill | the accept card and its checks (`design/entry-skills.html:464`; architecture P4) |
 | 18, 23-24 | Server | server | On an open-run member, a token-less accept is refused (J-F1, `StandardGates.SEAT`) | a required note filled only by an answered decision carrying the claims as evidence (0012); the accept skill acts with the run token on a run member (0016) |
-| 25 | Entry skill | open | `postRun` `when` is `post-run` or `post-merge` only (`PLUG/scripts/run-planner-lib.mjs:104`) | `when: accept` (architecture P4); the hand-off is open |
+| 25 | Entry skill | open | Steps are declared in config `run_steps` | `when: accept` (architecture P4); the hand-off is open |
 
 ---
 

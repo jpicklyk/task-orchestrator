@@ -2,7 +2,7 @@
 
 **Status:** Accepted | **Date:** 2026-11-24, amended 2026-11-26 | **Source:** [journey-config-fit.html](../journey-config-fit.html) (gap 1, R8); Entry Skills Design calls 11 and 12. Amendment: Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decision 17, and pass 10 decision G1 (same file).
 
-**Amended 2026-11-26:** "merge is armed only on acceptance" is narrowed to gated types; on an ungated type merge is armed by the project's own merge step, as today; the run profile's post-merge steps run after that merge. Why: the gate is opt-in per type, so on an ungated type there is no acceptance record to wait for, and the sentence read as if every merge waited on one. Also amended 2026-11-26 (pass 10, decision G1): a grant given before the work counts only when the user's own words say so, on every host; it is no longer read from Claude Code's permission mode, and plan approval alone is not a grant. Why: reading a host mode gave two behaviours by host, against "every surface satisfies it the same way", and had a hook judge a user's decision from a fact that is not the user's words ([0007](0007-certainty-is-judgement.md)).
+**Amended 2026-11-26:** "merge is armed only on acceptance" is narrowed to gated types; on an ungated type merge is armed by the project's own merge step, as today; the declared post-merge steps run after that merge. Why: the gate is opt-in per type, so on an ungated type there is no acceptance record to wait for, and the sentence read as if every merge waited on one. Also amended 2026-11-26 (pass 10, decision G1): a grant given before the work counts only when the user's own words say so, on every host; it is no longer read from Claude Code's permission mode, and plan approval alone is not a grant. Why: reading a host mode gave two behaviours by host, against "every surface satisfies it the same way", and had a hook judge a user's decision from a fact that is not the user's words ([0007](0007-certainty-is-judgement.md)).
 
 ## Decision
 
@@ -22,7 +22,7 @@ In Claude acceptance happens today through conversation or plan-mode approval, a
 
 ## Consequences
 
-- On a gated type, merge is armed only on acceptance. On an ungated type, merge is armed by the project's own merge step, as today; the run profile's `postRun` steps with `when: post-merge` run after that merge and are never a merge gate.
+- On a gated type, merge is armed only on acceptance. On an ungated type, merge is armed by the project's own merge step, as today; the `run_steps` with `when: post-merge` run after that merge and are never a merge gate.
 - A plan proposal on a gated type offers the grant as one plain choice (for example "yes" or "yes, and accept on green"), and the orchestrator records the user's words as the answer ([0012](0012-acceptance-gate-note-form.md)). In Claude Code the permission mode may at most pick which choice is offered first. A project that wants no advance grants declares a `human-only` acceptance class.
 - Over stdio a `human-only` decision cannot be answered, a limitation already accepted.
 - Without authentication the server records who said they accepted, not proof that a person did: provenance, not security.

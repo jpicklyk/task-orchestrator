@@ -86,7 +86,8 @@
             "orchestratorBinding",
             "seatDispatch",
             "notePurpose",
-            "acceptanceGate"
+            "acceptanceGate",
+            "runSteps"
         ]
     },
     "metadata": {

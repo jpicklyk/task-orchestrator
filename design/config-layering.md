@@ -8,7 +8,7 @@ How configuration reaches Task Orchestrator: the server config (global floor) an
 - **One precedence rule.** A specific declaration beats a generic one, and the root beats the server at the same level. The per-facet table is in [config-format.md, "How the layers combine"](../claude-plugins/task-orchestrator/skills/manage-schemas/references/config-format.md#how-the-layers-combine); this document does not copy it.
 - **Every field is inherited whole or replaced whole.** A root inherits a field from the server config or replaces it whole; no list composes across layers, and a seat's or the orchestrator binding's list states the whole binding ([0024](decisions/0024-seats-are-explicit.md)).
 - **A trait is replaced whole.** When a root's `traits:` map names a trait, every dimension of it (notes, seats, resources, dispatch, `builds`) comes from the root's entry, and a dimension it omits is empty. So a project that overrides a server-config trait to add one line must restate the rest. This is what lets the server config ship mechanism traits safely: a project replaces one by name and never merges into it.
-- **The server stores what it does not act on.** `skill`, `skill_mode`, seat `rules`, `skills`, `agent`, `model` and `effort`, `extensions`, seat `writes` and the orchestrator binding (and, in the target, note `purpose`) are parsed, validated and served, never enforced by the server. The plugin is their reader.
+- **The server stores what it does not act on.** `skill`, `skill_mode`, seat `rules`, `skills`, `agent`, `model` and `effort`, `extensions`, seat `writes`, the orchestrator binding and `run_steps` (and, in the target, note `purpose`) are parsed, validated and served, never enforced by the server. The plugin is their reader.
 - **Client files never reach the server.** `run-profile.json`, `tier-policy.json` and the project dispatch overlay hold local paths and client choices; the plugin reads them from the checkout.
 
 ## The two server-side layers
@@ -38,6 +38,7 @@ One root's `.taskorchestrator/config.yaml`, pushed per root and layered over the
 | `writes` on a seat entry (optional; default from phase; built) | Schema and trait seats | [0016](decisions/0016-seat-capability-and-orchestrator-notes.md), [seat-model.md](seat-model.md) |
 | `agent`, `model`, `effort` on a seat entry (built, feature `seatDispatch`; a trait's `dispatch` overrides them field by field) | Schema and trait seats | [0024](decisions/0024-seats-are-explicit.md) |
 | The orchestrator binding (`orchestrator:` with `rules`, `skills`; built) | Config root and traits only; a schema reaches a trait's binding through `default_traits` | [0017](decisions/0017-orchestrator-binding.md) |
+| `run_steps` (built, feature `runSteps`; a root's list replaces the server's whole) | Config root | [run-execution.md](run-execution.md), "Post-run steps" |
 | Approval routing: what plan approval sets in motion | An `extensions.claude-code` key (name set when it lands); default today's behaviour; each setup template sets it | [run-execution.md](run-execution.md), "Front door" (boundary decision 16) |
 
 A seat named `orchestrator` or `coordinator` already warns and is refused one release later; `seat: orchestrator` on a note entry is unchanged and marks an orchestrator note ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)).
@@ -71,7 +72,7 @@ One file with one reader (the run-wave snapshot), so it is split by section, not
 | `redProofShapesWithoutOrchestrator` | Z4 Project process | Which red-proof shapes the project's process leaves the orchestrator nothing to run for |
 | `branchPrefix`, `maxItems` | Z4 Project process | |
 | `review.{mode, skill, onFail}` | Z4 Project process | **Target**: `review.step` is removed. Today it names a heading in project prose (`"wave.md Step 5"` in this repository), which breaks on any edit and no check sees; the named skill declares its own hand-off entry. See [run-execution.md](run-execution.md), "Review hand-off" |
-| `postRun[].{step, when, rule, command, appliesTo}` | Z4 Project process | **Target** adds `skill` (the step's procedure) beside `rule` (its must-dos), at least one of the two; `step` names also become meter label classes. See [run-execution.md](run-execution.md), "Post-run steps" |
+| `postRun[]` | Z4 Project process | Deprecated, read for one release: declare `run_steps` in the project config |
 
 ### Project dispatch overlay and `tier-policy.json`
 

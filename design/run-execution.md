@@ -1,6 +1,6 @@
 # Run execution
 
-How a run goes from plan approval to the retrospective: approval routing, the run plan and its stages, dispatch, verify, the review hand-off, the post-run steps, the rule outputs (`ruleOutputs`, including `hold`), declared post-merge steps with `postRun[].skill`, meter label classes, and the retrospective trigger. It is for contributors changing `run-wave`, its scripts or its workflow, and for agents running a wave who need to know which part of a run is mechanics and which part is the project's process. It describes origin/main at `ce75ca2a8` on 2026-11-26, except the `step` contract, the hosts of the loop and the post-run order, which describe `1db291636` on 2026-11-30, and the seat, dispatch, verify and review rows updated on 2026-12-02 for [0024](decisions/0024-seats-are-explicit.md) and [0025](decisions/0025-feature-review-and-self-reviewed-stories.md); each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked). Config fields named here are placed in [config-layering.md](config-layering.md); seat facts in [seat-model.md](seat-model.md); the checks in [enforcement-map.md](enforcement-map.md).
+How a run goes from plan approval to the retrospective: approval routing, the run plan and its stages, dispatch, verify, the review hand-off, the post-run steps, the rule outputs (`ruleOutputs`, including `hold`), declared post-merge steps with `run_steps[].skill`, meter label classes, and the retrospective trigger. It is for contributors changing `run-wave`, its scripts or its workflow, and for agents running a wave who need to know which part of a run is mechanics and which part is the project's process. It describes origin/main at `ce75ca2a8` on 2026-11-26, except the `step` contract, the hosts of the loop and the post-run order, which describe `1db291636` on 2026-11-30, and the seat, dispatch, verify and review rows updated on 2026-12-02 for [0024](decisions/0024-seats-are-explicit.md) and [0025](decisions/0025-feature-review-and-self-reviewed-stories.md); each section marks what is true **today** and what is **target**. Owner decisions cited as "boundary decision N" come from the boundary analysis owner answers of 2026-11-26 (`plans/boundaries/README.md`, not tracked). Config fields named here are placed in [config-layering.md](config-layering.md); seat facts in [seat-model.md](seat-model.md); the checks in [enforcement-map.md](enforcement-map.md).
 
 ## The rule this document holds to
 
@@ -16,7 +16,7 @@ What plan approval sets in motion is a process choice. **Today** plugin text mak
 
 ## Plan and stages
 
-The `run-planner` helper turns a snapshot of server state into `plan.json`: the run's items, each item's stages, the dispatch for every stage and the run's `meta` (method, review, post-run steps).
+The `run-planner` helper turns a snapshot of server state into `plan.json`: the run's items, each item's stages, the dispatch for every stage and the run's `meta` (method, review, post-run steps from config `run_steps`).
 
 | Concern | Today | Target |
 |---|---|---|
@@ -95,7 +95,7 @@ Post-run runs after the seats return. **Today** `step` owns its order, its phase
 | 4 Batched advance | The advance call | Live-owed parsing (above) | `ruleOutputs.hold` |
 | 5 Review hand-off | Lanes, assignment | `review.step` | Declared skill entry |
 | 7 Close and loop | All | | |
-| 7a Declared post-merge steps | Selecting steps by `when` and `appliesTo`, the background runner, metering | Each step must name a `rule`, and the step fetches only that rule and follows its body, so a procedure has to be written as a rule (`run-planner-lib.mjs:367`; `post-run.md`, Step 7a item 2) | `postRun[].skill` names the step's procedure and `rule` its must-dos, at least one of the two; these steps and the `when: accept` steps become the Ship stage ([0026](decisions/0026-ship-is-a-composable-stage.md)) |
+| 7a Declared post-merge steps | Selecting steps by `when` and `appliesTo`, the background runner, metering |  | Done: `run_steps[].skill` names the step's procedure and `rule` its must-dos, at least one of the two; these steps and the `when: accept` steps are the Ship stage ([0026](decisions/0026-ship-is-a-composable-stage.md)) |
 | 7b Feature closure | The parent's type's declared reviewer seat, the merged range, explicit `complete`; the server holds a parent with a review phase in review (#867) | | Done: the policy is the bound rule `feature-closure` on the orchestrator binding, and Step 7b points at it ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)) |
 
 A red-proof budget stated in post-run Step 1 is a project's policy; **target** it lives in the project's rules, and the skill keeps only "run what the stage rules and their outputs name".
@@ -105,7 +105,7 @@ A red-proof budget stated in post-run Step 1 is a project's policy; **target** i
 Token cost is read from Claude Code transcripts after a run by label ([0001](decisions/0001-two-session-layers.md), "Cost is measured, not self-reported"). `classifyAgentLabel` sorts a label into a seat, a lane or a class.
 
 - **Today** the classes are a fixed list, `RESERVED_CLASSES` (`run-exec-lib.mjs:2781`, mirrored in `claude-plugins/task-orchestrator/scripts/lib/retro-metrics.mjs:17`): `red-proofs`, `retrospective`, `coordinator`, `research`. Another project's post-merge runner is metered as a seat.
-- **Target**: the plugin's own classes (`retrospective`, `research`, `orchestrator`) plus the run profile's `postRun[].step` names. Readers accept `coordinator` permanently, since stored notes keep the old word.
+- **Target**: the plugin's own classes (`retrospective`, `research`, `orchestrator`) plus the `run_steps[].step` names. Readers accept `coordinator` permanently, since stored notes keep the old word.
 
 ## Retrospective
 
@@ -158,5 +158,5 @@ sequenceDiagram
   Note over Orch,Ship: Ship starts from the answered acceptance decision, or where the project's merge step arms the merge on an ungated type; found from server state, so it can run in a later session
   Orch->>Ship: when: accept steps (may change files in the PR), the merge, then when: post-merge steps (skill for the procedure, rule for the must-dos)
   Ship->>Server: ship record, where the type requires one
-  Ship-->>Orch: meters under the postRun step label class; a step that fails after the merge is retried once, then raises a decision
+  Ship-->>Orch: meters under the step's label class; a step that fails after the merge is retried once, then raises a decision
 ```

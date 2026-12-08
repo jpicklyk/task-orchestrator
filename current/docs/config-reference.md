@@ -230,6 +230,29 @@ runs:
     max_active_seats: 4
 ```
 
+## Run steps (`run_steps:`)
+
+The `run_steps:` list names the steps a client runs around a run's end. The server validates and serves it
+(`config` `effective`, member `runSteps`) and never runs a step or checks that the named skill or rule exists. A
+per-root list replaces the server's whole, an empty one included; a per-root document without the key inherits it.
+
+| Key | Meaning |
+|-----|---------|
+| `step` | The step's name, unique in the list. |
+| `when` | `post-run` (the run's end), `post-merge` (after the merge) or `accept` (on acceptance, before the merge). |
+| `skill`, `rule` | The step's procedure (a skill) and its must-dos (a rule key); at least one. |
+| `applies_to` | Optional repo-relative file patterns that select the step. Served as `appliesTo`. |
+
+An entry has no `command`: the document is shared by every client of the root, so a command stays in each checkout, in
+what the skill or rule names.
+
+```yaml
+run_steps:
+  - step: live-acceptance
+    when: post-merge
+    rule: live-checks
+```
+
 ## Decision classes (`decision_classes:`)
 
 A decision is raised under a class, which sets who may answer it, its default severity and when it becomes overdue.

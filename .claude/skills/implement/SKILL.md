@@ -277,7 +277,7 @@ PR title, so the PR title is the conventional-commit subject that lands on `main
 - **Final `complete`.** An item with its own PR (Direct, Delegated, a per-item wave item, a
   shared-mode parent) completes only after the `MERGED` check above. The closure notes are not
   rewritten to record the merge; the merged PR is the record. One post-merge write still happens:
-  the step this repo's `run-profile.json` `postRun` declares with `when` `post-merge`, the live acceptance
+  the step this repo's `config.yaml` `run_steps` declares with `when` `post-merge`, the live acceptance
   line (rule `live-checks` "Post-merge holder", step (d)), per `post-run.md` Step 7a. Exceptions: a shared-mode child (`wave.md` Step 6) and
   a review-less run member (`post-run.md` Step 4).
 

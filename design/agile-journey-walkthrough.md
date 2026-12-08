@@ -14,7 +14,7 @@ Each step is drawn in three lanes, and each lane speaks one vocabulary:
 | Agent and seats | Task Orchestrator: item, child item, goal note, question item | what the tool knows |
 | Your process | the template's schema | the only place where `story` is declared as a type with a `purpose: goal` note |
 
-In the process lane a skill is set apart from config: a skill (a note's `skill:`, a seat's `skills:`, a trait, the orchestrator binding, a Ship step's `skill`) is method the project supplies; config (types, decision classes, run profile) is data the project declares.
+In the process lane a skill is set apart from config: a skill (a note's `skill:`, a seat's `skills:`, a trait, the orchestrator binding, a Ship step's `skill`) is method the project supplies; config (types, decision classes, run steps) and the run profile are data the project declares.
 
 ## 1. Intend on the epic
 
@@ -57,7 +57,7 @@ In the process lane a skill is set apart from config: a skill (a note's `skill:`
 | User | Agent | Process |
 |---|---|---|
 | Evaluate: accepts the story or sends it back (a fix cycle, or `shape` if scope changed) | the PR is open and green; the `accept` card raises the acceptance decision with its claims; the acceptance gate passes | the acceptance class; the acceptance note on gated types; the PR skill bound to the orchestrator |
-| Ship: the accepted story is released; the user is asked only if a step fails twice | the orchestrator runs the `when: accept` steps, which may change files in the pull request; the merge; the `when: post-merge` steps; it fills the ship record where the type requires one; the item goes terminal | the Ship steps in the run profile (S31), each naming a skill, a rule or both (S30); the ship record, opt-in per type (S80) |
+| Ship: the accepted story is released; the user is asked only if a step fails twice | the orchestrator runs the `when: accept` steps, which may change files in the pull request; the merge; the `when: post-merge` steps; it fills the ship record where the type requires one; the item goes terminal | the Ship steps in `run_steps` (S31), each naming a skill, a rule or both (S30); the ship record, opt-in per type (S80) |
 | Evaluate: accepts the epic against its charter, ship or not. Ship: the release. Adapt: `tune` from the retro | the top item gets its own review and acceptance; its Ship stage runs the release steps; the run closes; a retrospective per accepted item | `release-gate` is `human-only`; the release steps; retrospective settings |
 
 - **Acceptance decides, Ship carries it out.** On a gated type Ship starts from the answered acceptance decision, with no separate entry; on an ungated type it starts where the project's own merge step arms the merge ([0026](decisions/0026-ship-is-a-composable-stage.md)). The epic's acceptance note is satisfied by the `release-gate` class with the option `ship`, so accepting the epic is the decision to release and its Ship stage is the release.
@@ -155,11 +155,12 @@ orchestrator:
   skills: [pr-conventions]                 # S13, 0017; project's
   rules: [orchestration-discipline, closure-notes, feature-closure]   # 0024: the whole binding
 
+run_steps:                                 # the Ship steps (S31, 0026)
+  - { step: changelog, when: accept, skill: update-changelog }     # S30; project's: before the merge, may change files in the PR
+  - { step: notes, when: post-merge, skill: release-notes }        # S30; project's: after the merge
+  - { step: cleanup, when: post-merge, rule: branch-cleanup }      # project's: worktrees, branches and temporary refs
+
 # run profile (client file)
-postRun:                                   # the Ship steps (S31, 0026)
-  - { when: accept, skill: update-changelog }     # S30; project's: before the merge, may change files in the PR
-  - { when: post-merge, skill: release-notes }    # S30; project's: after the merge
-  - { when: post-merge, rule: branch-cleanup }    # project's: worktrees, branches and temporary refs
 verify:
   - { name: check, command: ./gradlew check }   # project's
 ```

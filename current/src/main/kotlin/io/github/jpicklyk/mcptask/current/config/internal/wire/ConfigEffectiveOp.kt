@@ -4,6 +4,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.ConfigStoreProvider
 import io.github.jpicklyk.mcptask.current.config.ConfigToolServices
 import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
+import io.github.jpicklyk.mcptask.current.config.RunStep
 import io.github.jpicklyk.mcptask.current.config.SchemaMatch
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -21,6 +22,7 @@ import io.github.jpicklyk.mcptask.current.platform.rest.dto.EffectiveSchemaDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.NoteSchemaEntryDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.OrchestratorBindingDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.ResourceRequirementDto
+import io.github.jpicklyk.mcptask.current.platform.rest.dto.RunStepDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.SatisfiedByDto
 import io.github.jpicklyk.mcptask.current.platform.rest.dto.TraitDto
 import io.github.jpicklyk.mcptask.current.platform.support.IdRef
@@ -95,7 +97,8 @@ internal val configEffectiveOp =
                         defaultSchema = entries.firstOrNull { (key, _) -> key == "default" }?.second?.toDto("default"),
                         globalFingerprint = layered.global.fingerprint(),
                         perRootFingerprint = layered.perRoot?.fingerprint,
-                        orchestrator = layered.orchestratorBinding().toDto()
+                        orchestrator = layered.orchestratorBinding().toDto(),
+                        runSteps = layered.runSteps()?.map { it.toDto() }
                     )
                 Outcome.Ok(effectiveJson.encodeToJsonElement(EffectiveConfigDto.serializer(), dto))
             }
@@ -120,6 +123,8 @@ private fun NoteSchemaEntry.toDto(): NoteSchemaEntryDto =
                 SatisfiedByDto(it.decisionClass, it.options, it.conditionalOptions.takeIf { keys -> keys.isNotEmpty() })
             }
     )
+
+private fun RunStep.toDto(): RunStepDto = RunStepDto(step = step, runWhen = runWhen, skill = skill, rule = rule, appliesTo = appliesTo)
 
 private fun DispatchProfile.toDto(): DispatchProfileDto = DispatchProfileDto(agent = agent, model = model, effort = effort)
 

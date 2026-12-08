@@ -18,7 +18,7 @@ Parsed formats attach by presence: a type with no note of a purpose gets no purp
 
 A bound skill or rule never carries a parsed format, and a parsed format never carries taste. Engineering skills hold method, bound conduct rules hold style, note guidance holds the project's own shape on top of the parsed format, and each may point at a parsed format but never restates it.
 
-**Timing stays with Task Orchestrator.** A step's skill says how; a `when:` trigger or a gate says when. On a gated type merge follows acceptance ([0008](0008-acceptance-is-a-server-gate.md)): a skill bound to a `postRun` step or to the orchestrator binding never arms a merge on a trigger of its own.
+**Timing stays with Task Orchestrator.** A step's skill says how; a `when:` trigger or a gate says when. On a gated type merge follows acceptance ([0008](0008-acceptance-is-a-server-gate.md)): a skill bound to a `run_steps` step or to the orchestrator binding never arms a merge on a trigger of its own.
 
 ### The parsed formats and their homes
 

@@ -36,7 +36,8 @@ package io.github.jpicklyk.mcptask.current.config
  * (`items_read` `schema`, `config` `effective`) carries its `purpose` when declared (decision 0015). `"acceptanceGate"`
  * advertises how an item's acceptance decisions follow it (decision 0012): its own `cancel` withdraws the pending ones, a
  * cancel-origin cascade still checks the gated note, an explicit `complete` with open children is refused on a gated
- * type, and a raise matching an answer from before the item last left terminal is refused.
+ * type, and a raise matching an answer from before the item last left terminal is refused. `"runSteps"` advertises the
+ * top-level `run_steps:` config list and the `runSteps` member of `config` `effective`.
  */
 object ServerFeatures {
     val ADVERTISED: List<String> =
@@ -61,6 +62,7 @@ object ServerFeatures {
             "orchestratorBinding",
             "seatDispatch",
             "notePurpose",
-            "acceptanceGate"
+            "acceptanceGate",
+            "runSteps"
         )
 }
