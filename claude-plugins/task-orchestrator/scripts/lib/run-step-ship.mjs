@@ -146,7 +146,8 @@ function readiness(schema, context) {
   return error ? { ready: false, reason: `read ${error.code || 'failed'}` } : shipReady(dataOf(context), dataOf(schema))
 }
 
-const tell = (ctx, name, needs) => ctx.report(name, 'decision', reportText(ctx, 'decision', { needs }))
+// Ship runs only on a closed run; without its status a decision report reads as open.
+const tell = (ctx, name, needs) => ctx.report(name, 'decision', reportText(ctx, 'decision', { needs, run: { status: 'closed' } }))
 
 // ---------------------------------------------------------------------------------------
 // Before the merge: the accept steps
