@@ -17,14 +17,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** The setup templates `init` applies are clean per-root documents against the shipped server config. */
+/** The setup templates `init` applies are clean per-root documents, with the shipped server config and without one. */
 @Tag("repo-read")
 class SetupTemplatesTest {
     private val root = repoRoot()
     private val floor =
         GlobalConfigFile(root.resolve("deploy/global-config/.taskorchestrator/config.yaml")).layer()
             ?: throw AssertionError("the shipped server config must load")
-    private val validator = ConfigValidator(NetworkntConfigStructuralValidator(), GlobalConfigSource { floor })
+    private val validator = ConfigValidator(NetworkntConfigStructuralValidator(), GlobalConfigSource { null })
 
     // The manifest is a flat object: each key maps to its list of hashes.
     private val servedRuleKeys =
@@ -56,10 +56,33 @@ class SetupTemplatesTest {
         assertTrue("seat-conduct" in servedRuleKeys, "the manifest keys must have been read")
         for (template in templates) {
             val p = parsed(template.readText())
-            val result = validator.validate(p, ConfigScope.ROOT, floor)
-            assertEquals(emptyList(), result.errors, "${template.name} errors")
-            assertEquals(emptyList(), result.warnings, "${template.name} warnings")
-            assertEquals(emptyList(), validator.lint(p, floor, servedRuleKeys), "${template.name} lint")
+            for (server in listOf(floor, null)) {
+                val on = "${template.name}, ${if (server == null) "no server config" else "shipped server config"}"
+                // The validator's own server layer is empty, so a null argument means no server config at all.
+                val result = validator.validate(p, ConfigScope.ROOT, server)
+                assertEquals(emptyList(), result.errors, "$on: errors")
+                assertEquals(emptyList(), result.warnings, "$on: warnings")
+            }
+            assertEquals(emptyList(), validator.lint(p, null, servedRuleKeys), "${template.name} lint")
+            // Against the shipped server config the only findings are the restated traits, which must stay identical.
+            val restated = if (template.name == "light-tracking.yaml") emptyList() else listOf("delegated", "reviewed", "session-tracked")
+            assertEquals(
+                restated.map { "per-root trait '$it' shadows an identical server trait" },
+                validator.lint(p, floor, servedRuleKeys).map { it.reason },
+                "${template.name} lint against the shipped server config",
+            )
+        }
+    }
+
+    @Test
+    fun `lint reports a template rule the root does not serve`() {
+        val template = templates.single { it.name == "software-delivery.yaml" }
+
+        val findings = validator.lint(parsed(template.readText()), null, servedRuleKeys - "seat-conduct")
+
+        assertTrue(findings.isNotEmpty(), "lint must fire")
+        for (finding in findings) {
+            assertTrue(finding.reason.contains("names rule 'seat-conduct', which this root does not serve"), finding.reason)
         }
     }
 
