@@ -37,7 +37,7 @@ class BearerTokenStore(
      * Loads and validates the token file, returning the entry map keyed by token digest.
      *
      * @throws IllegalArgumentException on any validation failure (missing file, malformed YAML, bad hash, duplicate
-     *   ids, unknown key, capability, kind or profile, unsupported version, etc.).
+     *   ids or token hashes, unknown key, capability, kind or profile, unsupported version, etc.).
      */
     @Suppress("UNCHECKED_CAST")
     fun loadWithEntries(): Map<HashBytes, TokenEntry> {
@@ -94,6 +94,7 @@ class BearerTokenStore(
 
         val seenIds = mutableSetOf<String>()
         val result = mutableMapOf<HashBytes, TokenEntry>()
+        val idByHash = mutableMapOf<HashBytes, String>()
 
         rawTokens.forEachIndexed { index, rawToken ->
             val tokenMap =
@@ -133,7 +134,13 @@ class BearerTokenStore(
                         "API token file: token '$tokenId' is missing required field 'token_sha256'.",
                     )
             validateHashHex(tokenId, hashHex)
-            val hashBytes = hexToBytes(hashHex)
+            val hashKey = HashBytes(hexToBytes(hashHex))
+            idByHash[hashKey]?.let { firstId ->
+                // Names both entries, never the digest: a duplicate would let one token authenticate as the other entry.
+                throw IllegalArgumentException(
+                    "API token file: tokens '$firstId' and '$tokenId' (index $index) share the same token_sha256.",
+                )
+            }
 
             val principal =
                 Principal(
@@ -143,7 +150,8 @@ class BearerTokenStore(
                     scope = parseScope(tokenId, tokenMap),
                     capabilities = parseCapabilities(tokenId, tokenMap["capabilities"]),
                 )
-            result[HashBytes(hashBytes)] =
+            idByHash[hashKey] = tokenId
+            result[hashKey] =
                 TokenEntry(
                     principal = principal,
                     expiresAt = parseExpiresAt(tokenId, tokenMap),
