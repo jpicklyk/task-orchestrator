@@ -26,8 +26,8 @@ import java.util.UUID
  *
  * Policy, in this order: normalization ([Dependency.normalized]: IS_BLOCKED_BY is stored as BLOCKS with its
  * ends swapped), duplicates within the request, a BLOCKS edge with a lifecycle-free end or between an item and its own
- * ancestor or descendant, duplicates against stored rows, then cycles over the normalized blocking edges. Two edges are duplicates when they share the same normalized
- * (from, to, type), whatever their `unblockAt`; a restatement (BLOCKS b to a plus IS_BLOCKED_BY a to b)
+ * ancestor or descendant, duplicates against stored rows, then cycles over the normalized blocking edges. Two edges are
+ * duplicates when they share the same normalized (from, to, type), whatever their `unblockAt`; a restatement (BLOCKS b to a plus IS_BLOCKED_BY a to b)
  * is therefore a duplicate, never a cycle. A duplicate or a cycle rejects the whole request and stores
  * nothing. RELATES_TO never forms a cycle.
  *

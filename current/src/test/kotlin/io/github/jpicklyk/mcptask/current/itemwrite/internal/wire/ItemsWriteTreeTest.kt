@@ -310,7 +310,7 @@ class ItemsWriteTreeTest {
                     ToolProfile.ORCHESTRATION,
                     twTree(
                         twRoot("Root"),
-                        listOf(twChild("c1"), twChild("c2", "c1")),
+                        listOf(twChild("c1"), twChild("c2")),
                         listOf(twDep("c1", "c2")),
                         listOf(twNote("c1", "k1", "work", "hello"))
                     )
@@ -322,7 +322,7 @@ class ItemsWriteTreeTest {
 
             val items = ok.treeItems()
             assertEquals(listOf("root", "c1", "c2"), items.map { it.str("ref") }, "root first, then children in insertion order")
-            assertEquals(listOf("0", "1", "2"), items.map { it.str("depth") })
+            assertEquals(listOf("0", "1", "1"), items.map { it.str("depth") })
             val root = ok.refId("root")
             val a = ok.refId("c1")
             val b = ok.refId("c2")
@@ -336,7 +336,7 @@ class ItemsWriteTreeTest {
             val aRow = assertNotNull(k.item(a))
             val bRow = assertNotNull(k.item(b))
             assertEquals(Triple(root, 1, root), Triple(aRow.parentId, aRow.depth, aRow.rootId))
-            assertEquals(Triple(a, 2, root), Triple(bRow.parentId, bRow.depth, bRow.rootId))
+            assertEquals(Triple(root, 1, root), Triple(bRow.parentId, bRow.depth, bRow.rootId))
             assertEquals(listOf("Root", "Title c1", "Title c2"), listOf(rootRow.title, aRow.title, bRow.title))
             assertEquals(Role.QUEUE, aRow.role)
 
@@ -975,10 +975,10 @@ class ItemsWriteTreeTest {
             k
                 .callIn(
                     ToolProfile.ORCHESTRATION,
-                    twTree(twRoot("R"), kids, listOf(twDep("a", "root")), listOf(twNote("root", "k", "work", "x")))
+                    twTree(twRoot("R"), kids, listOf(twDep("a", "root", type = "relates_to")), listOf(twNote("root", "k", "work", "x")))
                 ).envelope.body
                 .okResult()
-            assertEquals(3, k.all().size, "control: the reserved ref root is a valid dependency end and note target")
+            assertEquals(3, k.all().size, "control: the reserved ref root is a valid relates_to dependency end and note target")
         }
 
     @Test
@@ -1522,7 +1522,7 @@ class ItemsWriteTreeTest {
                                             "noteAnchors" to JsonArray(listOf(twAnchor("requirements", "queue", "overview")))
                                         )
                                 ),
-                                listOf(twChild("c1"), twChild("c2", "c1")),
+                                listOf(twChild("c1"), twChild("c2")),
                                 listOf(twDep("c1", "c2")),
                                 listOf(twNote("c1", "k1", "work", "hello")),
                                 extra =
