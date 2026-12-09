@@ -15,7 +15,7 @@ import kotlin.test.assertSame
  * Review follow-up B3 (item 9343ad8d): production wiring. The composition root must wire the real SQLite-backed
  * unit of work (a transaction boundary), not the no-transaction [UnscopedUnitOfWork] default of ToolExecutionContext.
  * Oracle: the P5a declarations, ServerComposition.build(): `unitOfWork = SqliteUnitOfWork(databaseManager,
- * effectiveProvider, SystemClock)` handed to both CompositionResult and ToolExecutionContext.
+ * repositoryProvider, clock, apiWiring.eventRecorder)` handed to both CompositionResult and ToolExecutionContext.
  */
 class ServerCompositionUnitOfWorkTest {
     @RegisterExtension

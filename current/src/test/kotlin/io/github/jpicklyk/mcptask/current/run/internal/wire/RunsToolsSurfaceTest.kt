@@ -456,6 +456,36 @@ class RunsToolsSurfaceTest {
     }
 
     @Test
+    fun `the removed decision members are unknown - runs_write raise at the op selector, runs_read decisions at the select`() {
+        val rig = rig(seeded)
+        val before = snapshot()
+        val raise =
+            """{"ops":[{"op":"raise","class":"question","question":"Which one?",""" +
+                """"options":[{"key":"a","label":"A"},{"key":"b","label":"B"}],"dedupeKey":"k","rootId":"${RunsParityScenarios.r1}"}]}"""
+        for (profile in listOf(ToolProfile.ORCHESTRATION, ToolProfile.DIRECTOR)) {
+            val raised = mcp(rig, coord, "runs_write", raise, profile)
+            assertTrue(raised.isError, "${profile.wire} raise: ${raised.structured}")
+            assertEquals("partial_failure", errorCode(raised), "${profile.wire} raise: ${raised.structured}")
+            assertTrue(
+                "\"code\":\"invalid_request\"" in raised.structured.toString() && "/ops/0/op" in raised.structured.toString(),
+                "${profile.wire} raise: the element is invalid_request at the op selector: ${raised.structured}"
+            )
+            val listed = mcp(rig, coord, "runs_read", """{"select":"decisions"}""", profile)
+            assertTrue(listed.isError, "${profile.wire} decisions: ${listed.structured}")
+            assertEquals("invalid_request", errorCode(listed), "${profile.wire} decisions: ${listed.structured}")
+            assertTrue("/select" in listed.structured.toString(), "${profile.wire} decisions: names the select: ${listed.structured}")
+        }
+        assertEquals(before, snapshot(), "the refused calls wrote nothing")
+
+        // control: the same raise and a list on the decisions tools succeed
+        val control = mcp(rig, coord, "decisions_write", raise, ToolProfile.ORCHESTRATION)
+        assertFalse(control.isError, control.structured.toString())
+        val list = mcp(rig, coord, "decisions_read", """{"select":"list"}""", ToolProfile.ORCHESTRATION)
+        assertFalse(list.isError, list.structured.toString())
+        assertTrue("\"dedupeKey\":\"k\"" in list.structured.toString(), list.structured.toString())
+    }
+
+    @Test
     fun `D-kind a supplied principal is recorded as an agent whatever kind it declares and no principal records the local opener`() {
         val rig = rig(seeded)
         val withActor =

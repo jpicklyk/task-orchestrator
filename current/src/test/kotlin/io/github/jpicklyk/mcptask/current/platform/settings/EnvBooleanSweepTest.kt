@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
  * read off the call sites' implementations to decide correctness.
  *
  * Covers test-plan scenarios S1 (USE_FLYWAY no longer parsed; rewritten for the Flyway-only switch), S4 (failure:
- * API_ENABLED fail-fast), S7 (edge: all 8 vars default correctly, silently, when unset), S9
+ * API_ENABLED fail-fast), S7 (edge: every boolean var defaults correctly, silently, when unset), S9
  * (RESOURCE_LEASES_ENFORCED's widened 0/no contract), S10 (RESOURCE_LEASES_ENFORCED stays
  * per-call, never hoisted into AppConfig), and S11 (the single-parser invariant, to the extent
  * testable from this item's owned files -- see that test's own scope note). S2/S3/S5/S8 and the
@@ -99,7 +99,7 @@ class EnvBooleanSweepTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `S7 unset yields the documented default for all 6 boolean env vars, with no WARN`() {
+    fun `S7 unset yields the documented default for every boolean env var, with no WARN`() {
         val warnings =
             captureWarnLogs {
                 val c = AppConfig.fromEnv { null }
