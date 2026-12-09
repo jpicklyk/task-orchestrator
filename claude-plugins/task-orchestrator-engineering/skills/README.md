@@ -16,3 +16,4 @@ Generic engineering method a seat or note binds; a project may replace it. Model
 - `feature-review`
 - `writing-documentation`
 - `defining-project-terms`
+- `writing-pull-requests`
