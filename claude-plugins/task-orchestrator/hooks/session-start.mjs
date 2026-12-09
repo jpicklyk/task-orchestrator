@@ -13,7 +13,7 @@ import { fileURLToPath } from 'url';
 import { createHash } from 'crypto';
 import { isOrchestratorServerKey, SERVER_SEGMENT_TOKEN } from './registration.mjs';
 import { locateConfig, userConfigPath, activeProjectLine } from './config-locator.mjs';
-import { readSection } from './yaml-lite.mjs';
+import { readSection } from './lib/config-reader.mjs';
 import { readHookInput } from './lib/stdin.mjs';
 import { suppressionReason, codeModeMarkerPath } from './execution-mode.mjs';
 import { apiBaseUrl, apiBaseUrlInfo } from './lib/api-client.mjs';

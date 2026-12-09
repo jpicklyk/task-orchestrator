@@ -14,7 +14,7 @@
 import { next, prompt, stageResult, runOps, reportBlock, reportFields, scanReport } from '../run-exec-lib.mjs'
 import { STATE_CONTRACT, resolvePlan, findItem } from './run-kernel.mjs'
 import { buildPlanDoc, explainPlan, bindRun, validatePlanDoc, validateSnapshot } from '../run-planner-lib.mjs'
-import { readSection, scalar } from '../../hooks/yaml-lite.mjs'
+import { projectFacts } from '../../hooks/lib/config-reader.mjs'
 import { fallbackLine, purposeKey, resolveNotePurposes } from '../../hooks/lib/note-purpose.mjs'
 import {
   invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,
@@ -106,9 +106,7 @@ function stageRoot(ctx) {
   const fromFile = (path) => {
     const text = ctx.io.readText(path)
     if (typeof text !== 'string' || !text) return null
-    const sec = readSection(text.replace(/^\uFEFF/, ''), 'project', { blockOnly: true })
-    const v = sec ? scalar(sec.lines, 'rootId') : null
-    return typeof v === 'string' && v.trim() ? v.trim().replace(/^["']|["']$/g, '') : null
+    return projectFacts(text).rootId
   }
   if (!rootId && P.request.configPath) rootId = fromFile(P.request.configPath)
   if (!rootId) {

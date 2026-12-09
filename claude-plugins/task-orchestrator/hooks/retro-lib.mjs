@@ -13,7 +13,7 @@
 import { writeFileSync, mkdirSync, openSync, readSync, closeSync } from 'fs';
 import { join } from 'path';
 import os from 'os';
-import { readSection, scalar, inlineScalar } from './yaml-lite.mjs';
+import { parseRetrospectiveConfig } from './lib/config-reader.mjs';
 import { sessionMarkerPath, readMarker, writeMarker, withMarkerLock } from './lib/markers.mjs';
 import { callOp, apiBaseUrl } from './lib/api-client.mjs';
 import { parseEnvelopeText } from './lib/envelope.mjs';
@@ -22,102 +22,13 @@ import { resolveNotePurposes, purposeKey } from './lib/note-purpose.mjs';
 import { forClass } from '../scripts/lib/dispatch-policy.mjs';
 import { projectForClass } from '../scripts/lib/dispatch-overlay.mjs';
 
-const VALID_MODES = ['nudge', 'dispatch', 'off'];
-const DEFAULT_MODE = 'nudge';
-const DEFAULT_MIN_ITEMS = 3;
-const VALID_BOUNDARIES = ['scope', 'run'];
-const DEFAULT_BOUNDARY = 'scope';
-
 const LIST_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LIST_LIMIT = 20;
 const MAX_FRONTIER_RUNS = 5;
 const CALL_TIMEOUT_MS = 1500;
 
-function indentOf(line) {
-  return line.length - line.trimStart().length;
-}
-
-function isContent(line) {
-  const t = line.trim();
-  return t !== '' && !t.startsWith('#');
-}
-
-// Finds the direct child `key:` of a block (the lines readSection or a previous childBlock returned).
-// Returns { inline, lines } like readSection: `inline` is the interior of a `{ ... }` form (lines is
-// then empty), `lines` the nested block lines otherwise; null when the key is absent.
-function childBlock(lines, key) {
-  let firstLevel = Infinity;
-  for (const line of lines) {
-    if (isContent(line)) firstLevel = Math.min(firstLevel, indentOf(line));
-  }
-  if (firstLevel === Infinity) return null;
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp('^' + escaped + '\\s*:\\s*(?:\\{(.*)\\}.*|(?:#.*)?)$');
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].replace(/\r$/, '');
-    if (!isContent(line) || indentOf(line) !== firstLevel) continue;
-    const m = line.trim().match(re);
-    if (!m) continue;
-    if (m[1] !== undefined) return { inline: m[1], lines: [] };
-    const out = [];
-    for (let j = i + 1; j < lines.length; j++) {
-      const next = lines[j];
-      if (isContent(next) && indentOf(next) <= firstLevel) break;
-      out.push(next);
-    }
-    return { inline: null, lines: out };
-  }
-  return null;
-}
-
-// Parses `extensions.claude-code.retrospective` (block form, or the inline `{ mode: dispatch }` form
-// at the leaf):
-//   extensions:
-//     claude-code:
-//       retrospective:
-//         mode: dispatch
-//         minItems: 3
-//         boundary: scope
-// `dispatchThreshold` is the older name of `minItems` and is read when `minItems` is absent; `minItems`
-// wins when both are present. A top-level `retrospective:` block is not read. Absent keys, an absent
-// block, or an invalid value fall back to the documented default for that key; this never throws.
-// Returns { mode, minItems, boundary }.
-export function parseRetrospectiveConfig(configContent) {
-  const result = { mode: DEFAULT_MODE, minItems: DEFAULT_MIN_ITEMS, boundary: DEFAULT_BOUNDARY };
-  try {
-    if (!configContent) return result;
-    const ext = readSection(configContent, 'extensions', { blockOnly: true });
-    if (!ext) return result;
-    const cc = childBlock(ext.lines, 'claude-code');
-    if (!cc || cc.inline !== null) return result;
-    const section = childBlock(cc.lines, 'retrospective');
-    if (!section) return result;
-
-    const read = (key) => (section.inline !== null ? inlineScalar(section.inline, key) : scalar(section.lines, key));
-
-    const rawMode = read('mode');
-    if (rawMode !== null) {
-      const val = rawMode.toLowerCase();
-      if (VALID_MODES.includes(val)) result.mode = val;
-    }
-
-    const rawMin = read('minItems');
-    const rawThreshold = rawMin !== null ? rawMin : read('dispatchThreshold');
-    if (rawThreshold !== null) {
-      const n = Number(rawThreshold);
-      if (Number.isInteger(n) && n >= 0) result.minItems = n;
-    }
-
-    const rawBoundary = read('boundary');
-    if (rawBoundary !== null) {
-      const val = rawBoundary.toLowerCase();
-      if (VALID_BOUNDARIES.includes(val)) result.boundary = val;
-    }
-  } catch {
-    // defaults
-  }
-  return result;
-}
+// The retrospective config is read by lib/config-reader.mjs; re-exported for the retro hooks.
+export { parseRetrospectiveConfig };
 
 // Thin wrapper for any caller that only wants the mode.
 export function parseRetrospectiveMode(configContent) {

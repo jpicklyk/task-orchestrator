@@ -17,6 +17,10 @@
 // (the minimum indent of its content lines) and `inlineScalar` only matches keys at brace depth
 // 0 of the inline interior, at a token boundary — nested keys can never shadow siblings.
 
+// A key may be written bare or in single or double quotes (`"claude-code":`); every lookup below accepts both.
+const KEY_OPEN = `["']?`;
+const KEY_CLOSE = `["']?`;
+
 /**
  * Locate a top-level `name:` block or inline `name: { ... }` form.
  *
@@ -36,13 +40,13 @@ export function readSection(content, name, opts = {}) {
   if (!content) return null;
   const blockOnly = !!opts.blockOnly;
 
-  const blockHeaderRe = new RegExp(`^${name}\\s*:\\s*(#.*)?$`);
+  const blockHeaderRe = new RegExp(`^${KEY_OPEN}${name}${KEY_CLOSE}\\s*:\\s*(#.*)?$`);
   // Deliberately unanchored at the end (no trailing `\s*$`) — the six original per-hook
   // parsers this module replaced were unanchored too, so an inline `{ ... }` form followed by
   // a trailing `# comment` (or any other trailing content) still matches; only the leading
   // `{...}` span is captured and anything after the closing brace is ignored.
-  const inlineHeaderRe = new RegExp(`^${name}\\s*:\\s*\\{(.*)\\}`);
-  const anyHeaderRe = new RegExp(`^${name}\\s*:`);
+  const inlineHeaderRe = new RegExp(`^${KEY_OPEN}${name}${KEY_CLOSE}\\s*:\\s*\\{(.*)\\}`);
+  const anyHeaderRe = new RegExp(`^${KEY_OPEN}${name}${KEY_CLOSE}\\s*:`);
 
   const lines = content.split('\n');
   for (let i = 0; i < lines.length; i++) {
@@ -89,7 +93,7 @@ function collectBlockLines(lines, startIdx) {
 // lines (as returned by readSection). Comment-only lines are skipped entirely — never treated
 // as a candidate match. Returns null if the key isn't present in the block.
 export function scalar(lines, key) {
-  const re = new RegExp(`^${key}\\s*:\\s*["']?([^"'#]+?)["']?\\s*(#.*)?$`);
+  const re = new RegExp(`^${KEY_OPEN}${key}${KEY_CLOSE}\\s*:\\s*["']?([^"'#]+?)["']?\\s*(#.*)?$`);
   const indentOf = (l) => l.length - l.trimStart().length;
   let firstLevel = Infinity;
   for (const line of lines) {
@@ -125,7 +129,7 @@ export function inlineScalar(inline, key) {
     }
   }
   segments.push(inline.slice(start));
-  const re = new RegExp(`^${key}\\s*:\\s*["']?([^"',{}#]+?)["']?\\s*(#.*)?$`);
+  const re = new RegExp(`^${KEY_OPEN}${key}${KEY_CLOSE}\\s*:\\s*["']?([^"',{}#]+?)["']?\\s*(#.*)?$`);
   for (const seg of segments) {
     const m = seg.trim().match(re);
     if (m) return m[1].trim();
@@ -154,8 +158,8 @@ export function childBlock(lines, key) {
     if (isContent(line)) firstLevel = Math.min(firstLevel, indentOf(line));
   }
   if (firstLevel === Infinity) return null;
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp('^' + escaped + '\\s*:\\s*(?:\\{(.*)\\}.*|(?:#.*)?)$');
+  const escaped = key.replace(/^["']|["']$/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('^' + KEY_OPEN + escaped + KEY_CLOSE + '\\s*:\\s*(?:\\{(.*)\\}.*|(?:#.*)?)$');
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].replace(/\r$/, '');
     if (!isContent(line) || indentOf(line) !== firstLevel) continue;
