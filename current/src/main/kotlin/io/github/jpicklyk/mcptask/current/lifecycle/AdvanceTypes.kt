@@ -137,11 +137,11 @@ const val REVIEW_PENDING_REASON: String = "review-pending"
  *   blocking dependency (the same check a direct advance on the parent runs); [applied] is false
  *   and [blockers] is populated.
  * @property blockers the unmet blocking dependencies on the parent (only when [dependencyBlocked]).
- * @property violations A2 independence-attestation findings for the cascaded parent — null iff the
+ * @property violations A2 independence-attestation findings for the cascaded parent - null iff the
  *   cascade's note gate checked no independence (cancel-origin or reopen cascade, schema-free parent), independence
  *   mode is OFF, or the parent's schema declares no `independent_of`; otherwise a (possibly empty) list.
  * @property ownershipBlocked true when the cascade was suppressed because the parent has an active claim held by a
- *   principal other than the write's caller ([FenceGuard]; a write with no caller is fenced by any active claim).
+ *   principal other than the write's caller (FenceGuard; a write with no caller is fenced by any active claim).
  *   [applied] is false and the parent keeps its role and claim. Checked before every other cascade gate. Never carries
  *   the holder.
  * @property seatBlocked true when the cascade was suppressed because the parent is a seat-enforced member of an open run
@@ -207,7 +207,7 @@ data class AdvanceResult(
     /** Resolved (trait-merged) schema for the item, or null in schema-free mode. */
     val resolvedSchema: WorkItemSchema?,
     /**
-     * A2 independence-attestation findings for the PRIMARY transition — null iff the note gate did not
+     * A2 independence-attestation findings for the PRIMARY transition - null iff the note gate did not
      * run for the trigger, independence mode is OFF, or the schema declares no `independent_of` in any
      * phase; otherwise a (possibly empty) list, populated in warn mode too.
      */
