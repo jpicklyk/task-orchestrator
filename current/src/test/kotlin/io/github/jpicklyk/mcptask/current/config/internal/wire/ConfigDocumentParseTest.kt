@@ -200,7 +200,7 @@ class ConfigDocumentParseTest {
     private val legacyOnly = "note_schemas:\n  feature-task:\n    - key: spec\n      role: queue\n      required: true\n"
 
     @Test
-    fun `a note_schemas section is refused on a strict parse and ignored with the same message when reading, alone or beside work_item_schemas`() {
+    fun `a note_schemas section is refused on a strict parse and ignored with the same message when reading`() {
         for ((label, yaml) in mapOf("alone" to legacyOnly, "beside work_item_schemas" to noSchemaSection + legacyOnly)) {
             val strict =
                 assertIs<ConfigDocumentParser.Outcome.Parsed>(

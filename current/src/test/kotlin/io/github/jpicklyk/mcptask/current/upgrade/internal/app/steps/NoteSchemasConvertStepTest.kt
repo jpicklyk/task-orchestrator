@@ -101,7 +101,7 @@ class NoteSchemasConvertStepTest {
     }
 
     @Test
-    fun `a stored root version in the note_schemas form becomes work_item_schemas, keeps its yaml and fingerprint, and is served as the same schema`(): Unit =
+    fun `a stored root version in the note_schemas form becomes work_item_schemas and keeps its yaml and fingerprint`(): Unit =
         runBlocking {
             val root = newRoot()
             val legacy = seed(root, legacyYaml, legacyCanonical)
@@ -135,7 +135,7 @@ class NoteSchemasConvertStepTest {
         }
 
     @Test
-    fun `both forms present keep work_item_schemas and drop note_schemas, a non-list type value means no notes, a non-map section means no types`(): Unit =
+    fun `both forms present keep work_item_schemas and drop note_schemas, odd values mean no notes or no types`(): Unit =
         runBlocking {
             val root = newRoot()
             val both =
