@@ -38,7 +38,7 @@ In code: `WorkItem.rank` (column `work_items.rank`).
 A named position in an item's workflow, declared in a schema for one phase, that one dispatched agent fills. The orchestrator is not a seat: it writes its own notes as the reserved note owner `orchestrator`. A seat may not be named after the director, which never writes notes.
 
 Distinct from: role. A role is the phase a note belongs to; a seat is the position whose agent fills it.
-In code: `SeatDefinition`. The reserved names are `unowned` and `director` (refused); a seat named `orchestrator` or `coordinator` still loads this release, with an advisory that the name will be refused.
+In code: `SeatDefinition`. The reserved names are `unowned` and `director` (refused); a seat named `orchestrator` loads with an advisory, and `assign` refuses it because it is the run token's seat value.
 
 ### Writing seat
 
@@ -99,7 +99,7 @@ The credential `runs_write` `open` returns and `reissue` replaces: the server's 
 
 Distinct from: seat token, which a member seat of one item holds and which `assign` returns.
 Don't call it: coordinator pseudo-seat.
-In code: `orchestratorToken`, `RunSeat.ORCHESTRATOR` (its stored value is still `coordinator`), `RunPermissions`.
+In code: `orchestratorToken`, `RunSeat.ORCHESTRATOR`, `RunPermissions`.
 
 ### Feature review
 
@@ -150,7 +150,7 @@ The layer that drives work forward. It plans and sizes work, dispatches seats, a
 
 Distinct from: director, which decides and never drives. The user's session is an orchestrator in orchestration mode, but a background agent handed a run is also an orchestrator, of that run.
 Don't call it: coordinator, run coordinator, lead. ("Coordinator" was the name for an orchestrator scoped to one run.)
-In code: `RunSeat.ORCHESTRATOR` (its stored value is still `coordinator`), `RunPermissions`, the `orchestratorToken` field, and the `coordinator_seen_at` column, which keeps the old name.
+In code: `RunSeat.ORCHESTRATOR`, `RunPermissions`, the `orchestratorToken` field, and the `coordinator_seen_at` column, which keeps the old name.
 Example: run-wave hands a wave to a background agent. That agent is the run's orchestrator: it assigns seats, advances members and resumes items. The user's own session stays the orchestrator of everything outside that run.
 
 ### Director

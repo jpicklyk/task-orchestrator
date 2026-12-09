@@ -2084,8 +2084,8 @@ then id), `seats` (orchestration only) and `frontier` (below). Decisions are rea
 **The run view** (every `runs_read` and `runs_write` result): `{runId, rootId, scopeId?, label?, title?, status,
 pauseReason?, terminalReason?, openedBy?, openedByKind?, openedAt, closedBy?, closedAt?, orchestratorSeenAt?,
 orchestratorStalled, stallAfterSeconds, budget?: {attemptsPerSeat?, maxActiveSeats?}, usage: {observedTokens},
-hints, marks, members, activeSeats, stalledSeats, version}`. Absent members are omitted, never `null`. The seat value
-`coordinator` and the `forbidden` `required` values keep their names.
+hints, marks, members, activeSeats, stalledSeats, version}`. Absent members are omitted, never `null`. The run token's
+seat value is `orchestrator`, and a `forbidden` `required` value names the run token `orchestrator`.
 `usage.observedTokens` is the server's own estimate of the run's call-log response tokens and enforces nothing (the
 4.0.0 token and cost budgets and the agent-reported usage were removed in 4.0.1). `activeSeats` counts the active
 member seats (never the run token's row) and `stalledSeats` those of them that are stalled. Under a restricted scope,
@@ -2144,7 +2144,7 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`,
 
 Errors: `ambiguous_id`, `internal`, `invalid_cursor`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
 
-**`runs_read` select `seats`** (orchestration profile only; capability `read`): List the seat assignments of one run, oldest first: active ones, or every one with ended:true, optionally only those on one item. The run token's seat, coordinator, has no itemId. Tokens are never shown.
+**`runs_read` select `seats`** (orchestration profile only; capability `read`): List the seat assignments of one run, oldest first: active ones, or every one with ended:true, optionally only those on one item. The run token's seat, orchestrator, has no itemId. Tokens are never shown.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2178,7 +2178,7 @@ caller that presents that token as the top-level `seatToken`. `assign` returns a
 and one seat; re-assigning the seat supersedes the old token. A token that is unknown, ended, superseded or another
 principal's is `unauthenticated` with no detail. When a run closes, its tokens die with it: a run token of a
 closed run is `unauthenticated` (for example on `update`), while a director or human `close` still works. A lost
-run token is replaced with `reissue`: the old `coordinator` row ends `superseded` (its claims are released), the new token
+run token is replaced with `reissue`: the old run-token row ends `superseded` (its claims are released), the new token
 is bound to that row's principal, and the answer carries `orchestratorToken` plus `supersededSeenAt` when the
 old token was ever seen. Each reissue records a `run.orchestrator_reissued` event; neither token is ever in it.
 

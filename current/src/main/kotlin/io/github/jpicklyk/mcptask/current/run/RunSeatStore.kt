@@ -81,7 +81,7 @@ interface RunSeatStore : RunSeatPort {
     ): List<RunSeat>
 
     /**
-     * The run-token rows of [runId] (stored seat value [RunSeat.ORCHESTRATOR], `coordinator`), oldest first
+     * The run-token rows of [runId] (stored seat value [RunSeat.ORCHESTRATOR]), oldest first
      * (`assigned_at`, then id), and only active ones unless [includeEnded].
      */
     suspend fun runTokens(

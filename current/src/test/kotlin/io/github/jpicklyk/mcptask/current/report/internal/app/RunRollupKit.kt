@@ -323,7 +323,7 @@ internal object RunWorld {
                 endedAt = ago(3_600),
                 outcome = "superseded"
             )
-            seat(RunKit.id("f6600000", 5), Q, null, "coordinator", 1, ago(7_200), ago(99_999))
+            seat(RunKit.id("f6600000", 5), Q, null, "orchestrator", 1, ago(7_200), ago(99_999))
             seat(RunKit.id("f6600000", 6), Q2, J1, "implementer", 1, ago(7_200), ago(9_999))
 
             val noteA = RunKit.id("f6700000", 1)

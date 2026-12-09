@@ -207,13 +207,13 @@ class ParseModeTest {
         }
 
     // ---------------------------------------------------------------------------------------------
-    // A seat named coordinator is an advisory in both modes; the neighbouring names draw nothing
+    // A seat named orchestrator is an advisory in both modes; coordinator and the neighbouring names draw nothing
     // ---------------------------------------------------------------------------------------------
 
     private fun seatNameWarnings(doc: ConfigDocument) = doc.warningViolations.filter { it.path.endsWith("/name") }
 
     @Test
-    fun `a schema seat named coordinator loads with a warning at its name path in both modes`() {
+    fun `a schema seat named coordinator loads like any other seat, with no warning, in both modes`() {
         val yaml =
             """
             work_item_schemas:
@@ -225,23 +225,21 @@ class ParseModeTest {
             val doc = parsed(yaml, mode)
 
             assertEquals(emptyList(), doc.errors, "$mode must record no error")
-            val found = seatNameWarnings(doc)
-            assertEquals(listOf("/work_item_schemas/bug-fix/seats/0/name"), found.map { it.path }, "$mode: ${doc.warningViolations}")
-            assertTrue(found.single().reason.contains("'coordinator', a retired name"), found.single().reason)
-            assertTrue(found.single().reason.contains("will be refused"), found.single().reason)
+            assertEquals(emptyList(), seatNameWarnings(doc), "$mode: ${doc.warningViolations}")
+            assertEquals(emptyList(), doc.warningViolations.filter { "coordinator" in it.reason }, "$mode: ${doc.warningViolations}")
             assertEquals(
                 listOf("coordinator"),
                 doc.workItemSchemas
                     .getValue("bug-fix")
                     .seats
                     .map { it.name },
-                "the seat is still extracted"
+                "the seat is extracted"
             )
         }
     }
 
     @Test
-    fun `a trait seat named coordinator warns at the trait seat name path`() {
+    fun `a trait seat named coordinator draws no warning at the trait seat name path`() {
         val yaml =
             """
             traits:
@@ -254,20 +252,20 @@ class ParseModeTest {
             val doc = parsed(yaml, mode)
 
             assertEquals(emptyList(), doc.errors)
-            assertEquals(listOf("/traits/t1/seats/1/name"), seatNameWarnings(doc).map { it.path }, "$mode")
+            assertEquals(emptyList(), seatNameWarnings(doc).map { it.path }, "$mode")
             assertEquals(listOf("planner", "coordinator"), doc.traitSeats.getValue("t1").map { it.name })
         }
     }
 
     @Test
-    fun `the seat name orchestrator warns that it will be refused while Coordinator and planner draw no warning`() {
+    fun `the seat name orchestrator warns while coordinator and planner draw no warning`() {
         val yaml =
             """
             work_item_schemas:
               bug-fix:
                 seats:
                   - { name: orchestrator, phase: work }
-                  - { name: Coordinator, phase: work }
+                  - { name: coordinator, phase: work }
                   - { name: planner, phase: queue }
             """.trimIndent()
         for (mode in ParseMode.values()) {
@@ -276,7 +274,7 @@ class ParseModeTest {
             assertEquals(emptyList(), doc.errors, "$mode")
             val found = seatNameWarnings(doc)
             assertEquals(listOf("/work_item_schemas/bug-fix/seats/0/name"), found.map { it.path }, "$mode: ${doc.warningViolations}")
-            assertTrue(found.single().reason.contains("will be refused"), found.single().reason)
+            assertTrue(found.single().reason.contains("`assign` refuses this name"), found.single().reason)
             assertTrue(found.single().reason.contains("reserved note owner"), found.single().reason)
             assertEquals(
                 3,

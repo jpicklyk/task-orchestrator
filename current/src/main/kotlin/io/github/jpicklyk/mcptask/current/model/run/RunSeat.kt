@@ -76,18 +76,18 @@ data class RunSeat(
         require(links.size <= MAX_LINKS) { "at most $MAX_LINKS links" }
     }
 
-    /** True for the run-token row (`coordinator`). */
+    /** True for the run-token row. */
     val isOrchestrator: Boolean get() = seat == ORCHESTRATOR
 
     val isActive: Boolean get() = status == RunSeatStatus.ACTIVE
 
     companion object {
         /**
-         * The run-token row `open` creates, held by the run's orchestrator; it is never a seat of an item's schema.
-         * Its stored value stays `coordinator`: `run_seats.seat` is indexed data a rename would migrate, and `orchestrator`
-         * is the reserved note owner ([io.github.jpicklyk.mcptask.current.model.note.OwningSeat.ORCHESTRATOR]).
+         * The run-token row `open` creates, held by the run's orchestrator; it is never a seat of an item's schema. The value
+         * equals the reserved note owner ([io.github.jpicklyk.mcptask.current.model.note.OwningSeat.ORCHESTRATOR]) by design:
+         * the run token writes the orchestrator's notes.
          */
-        const val ORCHESTRATOR = "coordinator"
+        const val ORCHESTRATOR = "orchestrator"
 
         /** The review seat a seat-less item may be assigned when its schema has a review phase. */
         const val REVIEWER = "reviewer"

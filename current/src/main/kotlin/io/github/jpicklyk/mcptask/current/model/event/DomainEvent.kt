@@ -597,7 +597,7 @@ sealed class DomainEvent {
     }
 
     /**
-     * A new run token was issued for the run (`runs_write reissue`): the `coordinator` row of attempt [attempt] replaced
+     * A new run token was issued for the run (`runs_write reissue`): the run-token row of attempt [attempt] replaced
      * [supersededAssignmentId] (null when none was active), whose token was last seen at [supersededSeenAt] (null when
      * never). Neither token nor its hash is ever part of the event.
      */

@@ -24,7 +24,7 @@ The orchestrator is never a seat in the target. What today is called the orchest
 
 | Attribute | Today | Target |
 |---|---|---|
-| `name`, `phase` | Declared, required; a seat without a valid phase is skipped with a warning (`SeatParser.parseSeatEntries`); served | Unchanged. Seat names `orchestrator` and `coordinator` already warn; they are refused one release later, like `unowned` and `director` |
+| `name`, `phase` | Declared, required; a seat without a valid phase is skipped with a warning (`SeatParser.parseSeatEntries`); served | Unchanged. The seat name `orchestrator` loads with a warning, and `assign` refuses it because it is the run token's seat value; `unowned` and `director` are refused at load |
 | `enters` | Declared, served; the server lets the entering seat `start` into its phase (`seatMayRun`); the plugin's protocol choice reads it for every seat (`PLUG/hooks/lib/seat-rules.mjs:122-127`) | Unchanged |
 | `transitions` | Declared, served, enforced by the server (`seatMayRun`); the dispatch lists the seat's effective triggers (`PLUG/workflows/implement-wave.js:1417`) | Unchanged |
 | `after` | Declared, served; the run planner orders stages by it, and verify checks every pair of writing stages' commits in that plan order (`PLUG/scripts/lib/run-verify.mjs`, #812) | Unchanged |
@@ -85,7 +85,7 @@ A fix cycle reseats a base seat under the plugin-only name `<seat>-a<n>`; the se
 
 The run token is the credential `runs_write` `open` returns and `reissue` replaces: the server's only proof that a caller is a run's orchestrator (`RunPermissions.isOrchestrator`). It may send any trigger on any member of its run (`seatAllows`), write orchestrator notes, assign seats and close the run. It fills no seat.
 
-It is stored as the one `run_seats` row with no item, whose `seat` value is `coordinator` (`RunSeat.ORCHESTRATOR`). The wire key is `orchestratorToken`; the stored value and the `coordinator_seen_at` column are unchanged under [0005](decisions/0005-renames-with-deprecated-aliases.md); the store reads member seats and the run token separately (`KT/run/RunSeatStore.kt`), and `allowedSeats` lists no `coordinator`. An entry skill acting on an open-run member uses the run token from the run files or hands the step to that run's orchestrator; there is no new server rule ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)). Where the token is checked is in [enforcement-map.md](enforcement-map.md).
+It is stored as the one `run_seats` row with no item, whose `seat` value is `orchestrator` (`RunSeat.ORCHESTRATOR`, since migration V42). The wire key is `orchestratorToken`; the `coordinator_seen_at` column keeps its name under [0005](decisions/0005-renames-with-deprecated-aliases.md); the store reads member seats and the run token separately (`KT/run/RunSeatStore.kt`), and `allowedSeats` lists no `orchestrator`. An entry skill acting on an open-run member uses the run token from the run files or hands the step to that run's orchestrator; there is no new server rule ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)). Where the token is checked is in [enforcement-map.md](enforcement-map.md).
 
 ## The orchestrator binding
 

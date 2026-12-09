@@ -7,7 +7,7 @@ import org.jetbrains.exposed.v1.core.Table
  * V35: one row per seat assignment. Query mapping only; Flyway (`V35__Run_Seats.sql`) is the only schema path (its two
  * partial unique indexes and its CHECKs live there).
  *
- * [itemId] is null only for the run-scoped `coordinator` row. [status] and [outcome] hold the wire strings of the seat
+ * [itemId] is null only for the run-scoped run-token row (seat `orchestrator`). [status] and [outcome] hold the wire strings of the seat
  * enums; [links] and [hints] are JSON text. [tokenHash] is the lowercase hex SHA-256 of the seat token.
  */
 object RunSeatsTable : Table("run_seats") {

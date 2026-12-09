@@ -121,7 +121,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Records:** [0016](decisions/0016-seat-capability-and-orchestrator-notes.md); the design is [seat-model.md](seat-model.md).
 - **Layer:** server (seat contract, note ownership, run-token reads, refusal details), plugin (seat resolver, run planner and executor), dogfood config.
 - **Contents:**
-  - Server (open): seat names `orchestrator` and `coordinator` already warn; they are refused one release later. The required-kind value `coordinator` in `RunPermissions.kt` becomes `orchestrator` in the 5.0 sweep, not in this package.
+  - Server (open): the seat name `orchestrator` already warns, and `assign` refuses it because it is the run token's seat value. The required-kind value in `RunPermissions.kt` and the run token's stored seat value are `orchestrator` since 5.0 (migration V42).
 - **Depends on:** P0.
 - **Size:** L. **Risk:** a config-contract change (refused seat names) and a behaviour change for `seat: orchestrator` notes in a seat-aware schema with no declared entry, each behind its own feature string.
 

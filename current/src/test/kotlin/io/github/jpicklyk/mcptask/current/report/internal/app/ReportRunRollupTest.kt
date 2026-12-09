@@ -412,7 +412,7 @@ class ReportRunRollupTest {
                 }
                 seat(RunKit.id("f6830002", 1), run, items[2], "beta", 1, assigned, silent(650))
                 seat(RunKit.id("f6830002", 2), run, items[2], "alpha", 1, assigned, silent(650))
-                seat(RunKit.id("f6830003"), run, null, "coordinator", 1, assigned, silent(99_999))
+                seat(RunKit.id("f6830003"), run, null, "orchestrator", 1, assigned, silent(99_999))
             }
 
             val seats = ok(f, run).seats!!

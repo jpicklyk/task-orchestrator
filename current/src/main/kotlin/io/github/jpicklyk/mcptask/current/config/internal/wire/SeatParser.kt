@@ -27,9 +27,6 @@ internal object SeatParser {
     /** Reserved seat name: the director never fills a seat or writes notes (F3). Exact match only. */
     private const val DIRECTOR_RESERVED_SEAT_NAME = "director"
 
-    /** Retired seat name for a run's orchestrator: loads, with an advisory. Exact match only. */
-    private const val RETIRED_COORDINATOR_SEAT_NAME = "coordinator"
-
     private const val RESERVED_ORCHESTRATOR_NAME = "orchestrator"
 
     /**
@@ -80,20 +77,12 @@ internal object SeatParser {
                 continue
             }
 
-            if (name == RETIRED_COORDINATOR_SEAT_NAME) {
-                warnings.advisory(
-                    "$entryPath/name",
-                    "$context seats[$index] is named '$RETIRED_COORDINATOR_SEAT_NAME', a retired name for a run's " +
-                        "orchestrator, and this name will be refused in a later release; rename the seat (notes " +
-                        "labelled `seat: orchestrator` are orchestrator notes in every schema)"
-                )
-            }
             if (name == RESERVED_ORCHESTRATOR_NAME) {
                 warnings.advisory(
                     "$entryPath/name",
-                    "$context seats[$index] is named '$RESERVED_ORCHESTRATOR_NAME', a reserved note owner; the " +
-                        "orchestrator is not a seat and this name will be refused in a later release: remove the " +
-                        "seat entry (notes labelled `seat: orchestrator` are orchestrator notes in every schema)"
+                    "$context seats[$index] is named '$RESERVED_ORCHESTRATOR_NAME', a reserved note owner and the " +
+                        "run token's seat value; the orchestrator is not a seat and `assign` refuses this name: remove " +
+                        "the seat entry (notes labelled `seat: orchestrator` are orchestrator notes in every schema)"
                 )
             }
 

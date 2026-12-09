@@ -6,11 +6,13 @@
 
 **Amended 2026-12-01 ([0024](0024-seats-are-explicit.md)):** rule and skill defaults are no longer keyed by seat name, a seat's dispatch no longer falls back to its name or phase, and the held `kind` field is retired. Why: a seat's bindings and dispatch are declared on the seat, so nothing is keyed by its name and `kind` has nothing left to key.
 
+**Amended 2026-12-09:** the run token's stored seat value is `orchestrator` (item 18adfa9e, migration V42), so `assign` refuses `orchestrator`, and a seat named `coordinator` is an ordinary seat with no advisory. Why: the run token's value now names the reserved owner it writes for, and `coordinator` no longer names anything the server reserves.
+
 ## Decision
 
 A seat entry gains an optional `writes` (default true in the work phase, false elsewhere), and the plugin chooses a seat's protocol rule from the served `enters` and `writes` only: `protocol.entry-seat` when it enters, else `protocol.in-phase-seat` when it writes, else `protocol.read-only-agent`. The dispatch lists the seat's effective triggers and every protocol rule says to send only those. A seat's rules, skills and dispatch are declared on the seat; nothing is keyed by its name ([0024](0024-seats-are-explicit.md)).
 
-The orchestrator is never a seat. `orchestrator` is a reserved note owner valid in every schema (a note naming it is an orchestrator note); a seat named `orchestrator` or `coordinator` warns for one release and is then refused; the server serves each note entry's computed owner in `items_read` `schema`. The run token is the server's only orchestrator identity and is described as a token, never a seat.
+The orchestrator is never a seat. `orchestrator` is a reserved note owner valid in every schema (a note naming it is an orchestrator note); a seat named `orchestrator` warns for one release and is then refused; the server serves each note entry's computed owner in `items_read` `schema`. The run token is the server's only orchestrator identity and is described as a token, never a seat.
 
 ## Context
 
@@ -33,9 +35,9 @@ The 2026-11-23 glossary-alignment ruling kept the `orchestrator` seat because it
 
 - The planner seat, which declares no `writes`, moves from `protocol.in-phase-seat` to `protocol.read-only-agent` (decision 4). Every writing seat also gets `protocol.commit`; the two rule classes that leaves are recorded in [0018](0018-content-placement.md).
 - A seat binds exactly the rules and skills it declares, and its agent, model and effort come from its own entry or a trait's `dispatch`, with no fallback by name or phase ([0024](0024-seats-are-explicit.md)). Review lanes and ralph take seat names from the declared seats.
-- `assign` needs no new refusal for `orchestrator` (decision 8): only declared names, or the default seats on a seat-less item, are assignable, and no seat of that name can be declared. The existing refusal of the stored `coordinator` value stays.
+- `assign` needs no refusal of its own for a schema seat named `orchestrator` (decision 8): only declared names, or the default seats on a seat-less item, are assignable, and no seat of that name can be declared. Since V42 that name is also the run token's stored value, which `assign` refuses.
 - The accept skill acting on an open-run member uses the run token from the run files or hands the step to that run's orchestrator; `seat_forbidden` and `note_owned_by_other` name the run (decision 7). Who may answer the acceptance decision still follows [0003](0003-role-neutral-decisions-surface.md).
-- Behaviour change, advertised by one feature string per facet, `seatWrites` and `orchestratorNotes` (P9 in [architecture-breakdown.md](../architecture-breakdown.md)): in a seat-aware schema with no declared `orchestrator` entry, `seat: orchestrator` notes go from unowned to run-token-only inside open runs. No migration. The wire `seat: orchestrator` on note entries, `orchestratorToken` and the stored `coordinator` value are unchanged ([0005](0005-renames-with-deprecated-aliases.md)).
+- Behaviour change, advertised by one feature string per facet, `seatWrites` and `orchestratorNotes` (P9 in [architecture-breakdown.md](../architecture-breakdown.md)): in a seat-aware schema with no declared `orchestrator` entry, `seat: orchestrator` notes go from unowned to run-token-only inside open runs. No migration. The wire `seat: orchestrator` on note entries and `orchestratorToken` are unchanged ([0005](0005-renames-with-deprecated-aliases.md)); the run token's stored seat value was unchanged by this decision and is renamed `orchestrator` by migration V42 (Amended 2026-12-09).
 - The dogfood config drops its two phased `orchestrator` seat entries. The glossary replaces "Orchestrator seat" with "Orchestrator note", adds "Run token" and "Writing seat", and drops the Seat entry's exception, when the code lands. [0001](0001-two-session-layers.md)'s reserved-name statement stays true; [0012](0012-acceptance-gate-note-form.md)'s "who writes it" reads as an orchestrator note.
 - The design is in [seat-model.md](../seat-model.md).
 

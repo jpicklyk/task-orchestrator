@@ -151,8 +151,7 @@ E /work_item_schemas/s/seats/3/skills/1 | Schema 's' seats (name='c') has invali
 E /work_item_schemas/s/seats/3/transitions/0 | Schema 's' seats (name='c') has invalid transition 'start' (valid: [complete, block, hold, resume, cancel, reopen]; 'start' is governed by 'enters')
 E /work_item_schemas/s/seats/3/transitions/2 | Schema 's' seats (name='c') has invalid transition '4' (valid: [complete, block, hold, resume, cancel, reopen]; 'start' is governed by 'enters')
 E /work_item_schemas/s/seats/3/writes | Schema 's' seats (name='c') has non-boolean 'writes' value '1'
-W /work_item_schemas/s/seats/4/name | Schema 's' seats[4] is named 'coordinator', a retired name for a run's orchestrator, and this name will be refused in a later release; rename the seat (notes labelled `seat: orchestrator` are orchestrator notes in every schema)
-W /work_item_schemas/s/seats/5/name | Schema 's' seats[5] is named 'orchestrator', a reserved note owner; the orchestrator is not a seat and this name will be refused in a later release: remove the seat entry (notes labelled `seat: orchestrator` are orchestrator notes in every schema)
+W /work_item_schemas/s/seats/5/name | Schema 's' seats[5] is named 'orchestrator', a reserved note owner and the run token's seat value; the orchestrator is not a seat and `assign` refuses this name: remove the seat entry (notes labelled `seat: orchestrator` are orchestrator notes in every schema)
 == note entry defects [root]
 E /work_item_schemas/s/notes/0/independent_of | Schema 's' entry (key='a') has non-list 'independent_of' value 'q'
 E /work_item_schemas/s/notes/0/lane | Note entry (key='a') has 'lane' on a non-review note

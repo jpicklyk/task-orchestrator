@@ -261,6 +261,7 @@ class SeatConfigLoadFailClosedTest {
                 seat: director
         """.trimIndent()
 
+    /** `coordinator`, the run token's seat value before V42, is an ordinary seat name. */
     private val retiredCoordinatorName =
         """
         work_item_schemas:
@@ -309,35 +310,28 @@ class SeatConfigLoadFailClosedTest {
     }
 
     @Test
-    fun `a seat named coordinator push succeeds with the warning and is stored`() {
+    fun `a seat named coordinator push succeeds with no seat-name warning and is stored`() {
         val (context, rootId) = buildContext()
         val result = push(context, rootId.toString(), retiredCoordinatorName)
 
-        assertTrue(isSuccess(result), "a retired seat name only warns: $result")
-        val warnings = dataOf(result)["warnings"]!!.jsonArray.map { it.jsonPrimitive.content }
-        assertTrue(
-            warnings.any { it.contains("seats[0] is named 'coordinator', a retired name for a run's orchestrator") },
-            "the warning must carry its own location text: $warnings",
-        )
+        assertTrue(isSuccess(result), "a seat named coordinator is an ordinary seat: $result")
+        val warnings = dataOf(result)["warnings"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        assertTrue(warnings.none { "coordinator" in it }, "no warning names the seat: $warnings")
         assertTrue(isSuccess(get(context, rootId.toString())), "the version must be stored")
     }
 
     @Test
-    fun `a seat named coordinator validates ok with the warning at the seat name path`() {
+    fun `a seat named coordinator validates ok with no warning at the seat name path`() {
         val (context, rootId) = buildContext()
         val result = validate(context, rootId.toString(), retiredCoordinatorName)
 
         assertTrue(isSuccess(result), "validate reports problems in the result, not as an error: $result")
         val data = dataOf(result)
-        assertEquals("true", data["valid"]!!.jsonPrimitive.content, "a retired seat name only warns: $data")
-        val warnings = data["warnings"]!!.jsonArray.map { it.jsonObject }
+        assertEquals("true", data["valid"]!!.jsonPrimitive.content, "a seat named coordinator is an ordinary seat: $data")
+        val warnings = data["warnings"]?.jsonArray?.map { it.jsonObject }.orEmpty()
         val atName =
             warnings.filter { it["path"]!!.jsonPrimitive.content == "/work_item_schemas/retired-coordinator/seats/0/name" }
-        assertTrue(atName.isNotEmpty(), "the warning must carry the seat name path: $warnings")
-        assertTrue(
-            atName.any { it["reason"]!!.jsonPrimitive.content.contains("a retired name for a run's orchestrator") },
-            "the warning reason must say the name is retired: $atName",
-        )
+        assertEquals(emptyList(), atName, "no warning at the seat name path: $warnings")
     }
 
     @Test
@@ -348,7 +342,7 @@ class SeatConfigLoadFailClosedTest {
 
         val composition = ServerComposition(agentConfigDirAppConfig(tempDir), db.databaseManager, ShutdownCoordinator()).build()
 
-        assertNotNull(composition.serverConfig, "a retired seat name only warns, the config must load")
+        assertNotNull(composition.serverConfig, "a seat named coordinator is an ordinary seat, the config must load")
     }
 
     private val afterCycle =

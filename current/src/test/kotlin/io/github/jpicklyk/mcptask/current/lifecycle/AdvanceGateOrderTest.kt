@@ -60,7 +60,7 @@ work_item_schemas:
       - { name: planner, phase: queue, enters: true }
       - { name: builder, phase: work, enters: true }
       - { name: checker, phase: work, transitions: [complete] }
-      - { name: orchestrator, phase: work }
+      - { name: watcher, phase: work }
       - { name: silent, phase: work, transitions: [] }
     notes:
       - key: build-notes
@@ -526,7 +526,7 @@ class AdvanceGateOrderTest {
         item: WorkItem?
     ) = SeatCaller(seat = seat, runId = run, itemId = item?.id, human = false)
 
-    private fun coordinatorOf(run: UUID) = SeatCaller(seat = "coordinator", runId = run, itemId = null, human = false)
+    private fun runTokenOf(run: UUID) = SeatCaller(seat = "orchestrator", runId = run, itemId = null, human = false)
 
     private val humanCaller = SeatCaller(seat = null, runId = null, itemId = null, human = true)
 
@@ -605,15 +605,15 @@ class AdvanceGateOrderTest {
             d.refused(work, "block", memberSeat("checker", run, work), "checker block (a declared list replaces the default)")
             d.refused(work, "hold", memberSeat("silent", run, work), "a declared empty list allows nothing")
             d.refused(queued, "start", memberSeat("planner", run, queued), "planner start (it enters queue, not work)")
-            d.refused(queued, "start", memberSeat("orchestrator", run, queued), "a seat that enters nothing starts nothing")
+            d.refused(queued, "start", memberSeat("watcher", run, queued), "a seat that enters nothing starts nothing")
             d.refused(blocked, "resume", memberSeat("builder", run, blocked), "builder resume")
             d.refused(done, "reopen", memberSeat("builder", run, done), "builder reopen")
 
             // controls: the coordinator of the run does each of them, so every refusal above is the seat rule
-            d.applied(work, "complete", coordinatorOf(run), Role.TERMINAL, "coordinator complete")
-            d.applied(queued, "cancel", coordinatorOf(run), Role.TERMINAL, "coordinator cancel")
-            d.applied(blocked, "resume", coordinatorOf(run), Role.WORK, "coordinator resume")
-            d.applied(done, "reopen", coordinatorOf(run), Role.QUEUE, "coordinator reopen")
+            d.applied(work, "complete", runTokenOf(run), Role.TERMINAL, "coordinator complete")
+            d.applied(queued, "cancel", runTokenOf(run), Role.TERMINAL, "coordinator cancel")
+            d.applied(blocked, "resume", runTokenOf(run), Role.WORK, "coordinator resume")
+            d.applied(done, "reopen", runTokenOf(run), Role.QUEUE, "coordinator reopen")
         }
 
     @Test
@@ -629,10 +629,10 @@ class AdvanceGateOrderTest {
             val e = d.item("e", Role.TERMINAL, type = "seat-task", parent = root)
             val run = seedRun(root, listOf(a, b, c, e))
 
-            d.applied(a, "start", coordinatorOf(run), Role.WORK, "coordinator start")
-            d.applied(b, "complete", coordinatorOf(run), Role.TERMINAL, "coordinator complete")
-            d.applied(c, "cancel", coordinatorOf(run), Role.TERMINAL, "coordinator cancel")
-            d.applied(e, "reopen", coordinatorOf(run), Role.QUEUE, "coordinator reopen")
+            d.applied(a, "start", runTokenOf(run), Role.WORK, "coordinator start")
+            d.applied(b, "complete", runTokenOf(run), Role.TERMINAL, "coordinator complete")
+            d.applied(c, "cancel", runTokenOf(run), Role.TERMINAL, "coordinator cancel")
+            d.applied(e, "reopen", runTokenOf(run), Role.QUEUE, "coordinator reopen")
         }
 
     @Test
@@ -752,8 +752,8 @@ class AdvanceGateOrderTest {
                 d.refused(working, "cancel", memberSeat("builder", run, working), "builder cancel"),
             )
             assertEquals(
-                ErrorDetail.SeatForbidden(mine.id, "coordinator", "start", listOf("builder"), run),
-                d.refused(mine, "start", coordinatorOf(foreignRun), "the coordinator token of another run"),
+                ErrorDetail.SeatForbidden(mine.id, "orchestrator", "start", listOf("builder"), run),
+                d.refused(mine, "start", runTokenOf(foreignRun), "the coordinator token of another run"),
             )
             assertEquals(
                 ErrorDetail.SeatForbidden(mine.id, "builder", "start", listOf("builder"), run),
@@ -816,7 +816,7 @@ class AdvanceGateOrderTest {
             // a seat violation on a terminal item answers before invalid_transition
             d.refused(terminal, "start", SeatCaller.NONE, "seat violation on a terminal item")
             assertIs<AdvanceFailure.ResolutionFailed>(
-                d.advanceService(terminal, "start", seatCaller = coordinatorOf(run)).failure(),
+                d.advanceService(terminal, "start", seatCaller = runTokenOf(run)).failure(),
                 "control: the coordinator reaches the table",
             )
 
@@ -1205,7 +1205,7 @@ class SeatEnforcementTokenPathTest {
             assertEquals("api:seat-human", afterCoordinator["owner_id"], "the coordinator admission never moves the owner")
             assertNull(afterCoordinator["owner_seat"])
             assertEquals(w.orchId, afterCoordinator["actor_id"], "attribution changes to the coordinator principal")
-            assertEquals("coordinator", afterCoordinator["seat"])
+            assertEquals("orchestrator", afterCoordinator["seat"])
             // control: the coordinator is not admitted on the builder's key
             assertEquals("note_owned_by_other", w.noteUpsert(item, "build-notes", coordinator).code())
 

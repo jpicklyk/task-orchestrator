@@ -651,15 +651,17 @@ class RunsSeatOpsTest {
 
     private val registry = ToolRegistry(buildToolSpecs())
 
-    private fun world(block: suspend (SeatWorld) -> Unit) =
-        runBlocking {
-            val w = SeatWorld.create(db.db, dir, clock)
-            try {
-                block(w)
-            } finally {
-                w.shutdown()
-            }
+    private fun world(
+        config: String = SEAT_WORLD_CONFIG,
+        block: suspend (SeatWorld) -> Unit
+    ) = runBlocking {
+        val w = SeatWorld.create(db.db, dir, clock, config)
+        try {
+            block(w)
+        } finally {
+            w.shutdown()
         }
+    }
 
     private val token43 = Regex("^[A-Za-z0-9_-]{43}$")
     private val tokenKeys = setOf("token", "seatToken", "orchestratorToken", "coordinatorToken", "tokenHash", "token_hash")
@@ -841,7 +843,7 @@ class RunsSeatOpsTest {
 
             assertTrue(token43.matches(token), "43 base64url characters: [$token]")
             val row = w.seatsOfRun(opened.runId).single()
-            assertEquals("coordinator", row["seat"])
+            assertEquals("orchestrator", row["seat"])
             assertNull(row["item_id"], "the pseudo-seat has no item")
             assertEquals(1L, row["attempt"])
             assertEquals("active", row["status"])
@@ -1019,7 +1021,7 @@ class RunsSeatOpsTest {
                     "a human credential" to w.assign(run, w.m2, "implementer", token = null, by = w.human),
                     "a member seat token" to w.assign(run, w.m2, "implementer", token = member.token)
                 )
-            for ((label, attempt) in attempts) assertForbiddenKind(attempt.reply, "coordinator", label)
+            for ((label, attempt) in attempts) assertForbiddenKind(attempt.reply, "orchestrator", label)
             assertEquals(2, seatCount(w, run), "no refused attempt wrote a seat")
 
             assertTrue(w.assign(run, w.m2, "implementer").reply.ok(), "control: the coordinator token assigns the same call")
@@ -1037,10 +1039,10 @@ class RunsSeatOpsTest {
             assertEquals("forbidden", scoped.reply.code(), scoped.reply.toString())
             assertEquals("root", scoped.reply.find("scope", scoped.reply.error()), scoped.reply.toString())
             // control: the same call by an unrestricted caller without a token is refused on the kind instead
-            assertForbiddenKind(w.assign(run2, w.e, "builder", token = null, by = w.other).reply, "coordinator", "unrestricted, no token")
+            assertForbiddenKind(w.assign(run2, w.e, "builder", token = null, by = w.other).reply, "orchestrator", "unrestricted, no token")
 
             // run1's coordinator token on run2
-            assertForbiddenKind(w.assign(run2, w.e, "builder", token = run1.coordinatorToken).reply, "coordinator", "another run's token")
+            assertForbiddenKind(w.assign(run2, w.e, "builder", token = run1.coordinatorToken).reply, "orchestrator", "another run's token")
             assertEquals(1, seatCount(w, run2), "run2 still holds only its coordinator row")
             assertTrue(w.assign(run2, w.e, "builder", token = run2.coordinatorToken).reply.ok(), "control: run2's own token assigns")
         }
@@ -1111,11 +1113,11 @@ class RunsSeatOpsTest {
         }
 
     @Test
-    fun `S16 the seat name coordinator is invalid_request on the seat pointer, a non-member item on the item pointer`(): Unit =
+    fun `S16 the seat name orchestrator is invalid_request on the seat pointer, a non-member item on the item pointer`(): Unit =
         world { w ->
             val run = w.open()
             for (item in listOf(w.m1, w.m2, w.m3)) {
-                val reply = w.assign(run, item, "coordinator").reply
+                val reply = w.assign(run, item, "orchestrator").reply
                 assertEquals("invalid_request", reply.code(), "${item.title}: $reply")
                 assertTrue(reply.pointers().any { it.endsWith("/seat") }, "pointer: ${reply.pointers()}")
             }
@@ -1127,6 +1129,23 @@ class RunsSeatOpsTest {
             }
             assertEquals(1, seatCount(w, run))
             assertTrue(w.assign(run, w.m1, "builder").reply.ok(), "control")
+        }
+
+    @Test
+    fun `S16 a schema seat named coordinator is an ordinary item seat and assign issues its token`(): Unit =
+        world(
+            SEAT_WORLD_CONFIG.replace(
+                "      - { name: checker, phase: work }\n",
+                "      - { name: checker, phase: work }\n      - { name: coordinator, phase: work }\n"
+            )
+        ) { w ->
+            val run = w.open()
+            val assigned = w.assign(run, w.m1, "coordinator")
+            assertTrue(assigned.reply.ok(), "the retired run-token value is a plain seat name: ${assigned.reply}")
+            assertNotNull(assigned.token, "assign returns the seat token: ${assigned.reply}")
+            val row = w.seatsOfRun(run.runId).single { it["seat"] == "coordinator" }
+            assertEquals(w.m1.id, w.uuidOf(row["item_id"]), "the seat is bound to its item: $row")
+            assertEquals(1, w.seatsOfRun(run.runId).count { it["seat"] == "orchestrator" }, "the run token keeps its own row")
         }
 
     @Test
@@ -1267,7 +1286,7 @@ class RunsSeatOpsTest {
             assertForbiddenKind(w.endSeat(null), "seat", "no token")
             assertForbiddenKind(w.endSeat(run.coordinatorToken), "seat", "the coordinator token")
             assertEquals("active", w.seatById(assertNotNull(a.assignmentId))["status"], "neither refusal ended the seat")
-            assertEquals("active", w.seatsOfRun(run.runId).single { it["seat"] == "coordinator" }["status"], "nor the coordinator row")
+            assertEquals("active", w.seatsOfRun(run.runId).single { it["seat"] == "orchestrator" }["status"], "nor the run-token row")
 
             assertTrue(w.endSeat(a.token).ok(), "control: the seat's own token ends it")
         }
@@ -1370,7 +1389,7 @@ class RunsSeatOpsTest {
             assertTrue(active.ok(), active.toString())
             val activeRows = active.seatRows()
             assertEquals(
-                listOf("coordinator" to 1, "implementer" to 1, "builder" to 2),
+                listOf("orchestrator" to 1, "implementer" to 1, "builder" to 2),
                 activeRows.map {
                     it.getValue("seat").jsonPrimitive.content to
                         it
@@ -1394,7 +1413,7 @@ class RunsSeatOpsTest {
 
             val all = w.seats(run, ""","ended":true""")
             assertEquals(
-                listOf("coordinator" to 1, "builder" to 1, "implementer" to 1, "builder" to 2),
+                listOf("orchestrator" to 1, "builder" to 1, "implementer" to 1, "builder" to 2),
                 all.seatRows().map {
                     it.getValue("seat").jsonPrimitive.content to
                         it
@@ -1541,8 +1560,8 @@ class RunsSeatOpsTest {
     fun `D3 close is for the coordinator token, the director or a human - the opener without a token is refused and the run stays open`(): Unit =
         world { w ->
             val run = w.open()
-            assertForbiddenKind(w.close(run, "cancelled", null), "coordinator,director,human", "the opener without a token")
-            assertForbiddenKind(w.close(run, "cancelled", null, by = w.other), "coordinator,director,human", "another principal")
+            assertForbiddenKind(w.close(run, "cancelled", null), "orchestrator,director,human", "the opener without a token")
+            assertForbiddenKind(w.close(run, "cancelled", null, by = w.other), "orchestrator,director,human", "another principal")
             assertEquals("open", runRow(w, run)["status"])
 
             // a human closes without any token
@@ -1565,8 +1584,8 @@ class RunsSeatOpsTest {
             val run = w.open()
             val update = """{"op":"update","runId":"${run.runId}","hints":{"phase":"two"}}"""
 
-            assertForbiddenKind(w.ops("runs_write", update), "coordinator", "the opener without a token")
-            assertForbiddenKind(w.ops("runs_write", update, by = w.human), "coordinator", "a human without a token")
+            assertForbiddenKind(w.ops("runs_write", update), "orchestrator", "the opener without a token")
+            assertForbiddenKind(w.ops("runs_write", update, by = w.human), "orchestrator", "a human without a token")
             assertEquals(1L, runRow(w, run)["version"], "nothing was updated")
 
             val ok = w.ops("runs_write", update, token = run.coordinatorToken)
@@ -1680,7 +1699,7 @@ class RunsSeatOpsTest {
             val now = clock.now()
             assertTrue(w.assign(run, w.m1, "builder").reply.ok())
 
-            val coordinator = w.seatsOfRun(run.runId).single { it["seat"] == "coordinator" }
+            val coordinator = w.seatsOfRun(run.runId).single { it["seat"] == "orchestrator" }
             assertEquals(now, w.stamp(coordinator["last_seen_at"]), "the coordinator row is touched")
             assertEquals(now, w.stamp(runRow(w, run)["coordinator_seen_at"]), "and so is the run's sign of life")
         }
@@ -1730,8 +1749,8 @@ class RunsSeatOpsTest {
             val rows = w.rig.rowsAfter(mark).filter { it.type == "seat.assigned" }
             assertEquals(1, rows.size)
             assertEquals(UUID.fromString(run.runId), rows.single().runId)
-            assertEquals("coordinator", rows.single().seat)
-            assertEquals("coordinator", w.callLogRowOf(assigned.reply)["seat"])
+            assertEquals("orchestrator", rows.single().seat)
+            assertEquals("orchestrator", w.callLogRowOf(assigned.reply)["seat"])
         }
 
     // ------------------------------------------------------------------ S5 and S21 the holder pair

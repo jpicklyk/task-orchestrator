@@ -236,7 +236,7 @@ work_item_schemas:
             assertTrue(BASE64URL.matches(token), "43 base64url characters, no padding: [$token]")
             assertEquals(32, Base64.getUrlDecoder().decode(token).size, "the token is 32 bytes")
             val seat = issued.seat
-            assertEquals("coordinator", seat.seat)
+            assertEquals("orchestrator", seat.seat)
             assertNull(seat.itemId, "the coordinator pseudo-seat has no item")
             assertEquals(f.run.id, seat.runId)
             assertEquals(1, seat.attempt)
@@ -375,7 +375,7 @@ work_item_schemas:
 
             assertEquals(2, second.issued.seat.attempt)
             assertEquals(3, third.issued.seat.attempt)
-            val rows = allSeatRows(f.run.id).filter { it["seat"] == "coordinator" }
+            val rows = allSeatRows(f.run.id).filter { it["seat"] == "orchestrator" }
             assertEquals(listOf(1L, 2L, 3L), rows.map { it["attempt"] })
             assertEquals(listOf("superseded", "superseded", null), rows.map { it["outcome"] })
             assertEquals(1, rows.count { it["status"] == "active" }, "one active coordinator row")
@@ -398,7 +398,7 @@ work_item_schemas:
             assertNull(issued.supersededSeenAt)
             val row = allSeatRows(f.run.id).single()
             assertEquals("active", row["status"])
-            assertEquals("coordinator", row["seat"])
+            assertEquals("orchestrator", row["seat"])
             assertEquals(issued.issued.seat.id, f.seats.resolve(issued.issued.token, ORCH)?.id)
         }
 
@@ -824,11 +824,11 @@ work_item_schemas:
         }
 
     @Test
-    fun `S16 the seat name coordinator is invalid_request on the seat pointer, and never a not_found`(): Unit =
+    fun `S16 the seat name orchestrator is invalid_request on the seat pointer, and never a not_found`(): Unit =
         runBlocking {
             val f = fixture()
             for (item in listOf(f.seated, f.plain, f.free)) {
-                val error = f.assign(item, "coordinator").err()
+                val error = f.assign(item, "orchestrator").err()
                 assertEquals(ErrorCode.INVALID_REQUEST, error.code, item.title)
                 val fields = assertIs<ErrorDetail.InvalidRequest>(error.detail).fields
                 assertTrue(fields.any { it.field.endsWith("/seat") }, "pointer: $fields")

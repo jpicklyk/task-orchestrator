@@ -84,7 +84,7 @@ class RunsReissueOpTest {
     private fun coordinatorRows(
         w: SeatWorld,
         run: Opened
-    ) = w.seatsOfRun(run.runId).filter { it["seat"] == "coordinator" }
+    ) = w.seatsOfRun(run.runId).filter { it["seat"] == "orchestrator" }
 
     private suspend fun reissuedEvents(w: SeatWorld) = w.rig.rows().filter { it.type == DomainEvent.RUN_ORCHESTRATOR_REISSUED }
 

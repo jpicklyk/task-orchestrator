@@ -44,7 +44,7 @@ data class IssuedSeat(
     val token: String
 )
 
-/** A reissued run token: the new `coordinator` row and its token, and when the superseded token was last seen (null when never). */
+/** A reissued run token: the new run-token row and its token, and when the superseded token was last seen (null when never). */
 data class ReissuedOrchestrator(
     val issued: IssuedSeat,
     val supersededSeenAt: Instant?
@@ -68,7 +68,7 @@ data class SeatEndResult(
  *
  * ## Run token
  *
- * `open` creates the run-token row (`coordinator`) ([openOrchestrator]); its token is the run token, the only
+ * `open` creates the run-token row (`orchestrator`) ([openOrchestrator]); its token is the run token, the only
  * credential of its kind. It is not a member seat: [activeCount] does not count it and a close's in-flight list never names it.
  * [reissueOrchestrator] replaces a lost one: the old row ends `superseded`, so its token is refused from then on.
  *
@@ -100,7 +100,7 @@ class SeatService(
     // run token
     // -------------------------------------------------------------------------
 
-    /** Creates the `coordinator` run-token row of the just-opened [run] for [principalId] (the opener) and returns its token. */
+    /** Creates the run-token row of the just-opened [run] for [principalId] (the opener) and returns its token. */
     suspend fun openOrchestrator(
         run: Run,
         principalId: String
@@ -124,9 +124,9 @@ class SeatService(
 
     /**
      * Issues a new run token for [runId], open or paused (closed: `run_closed`), after the caller checked the run's scope
-     * and its permission. In one unit: the active `coordinator` row, when there is one, ends `superseded` and its holder's
+     * and its permission. In one unit: the active run-token row, when there is one, ends `superseded` and its holder's
      * claims are released (reason `superseded`); the new row's attempt is one more than the highest over every
-     * `coordinator` row of the run; it is bound to the superseded row's principal, else the run's opener, else
+     * run-token row of the run; it is bound to the superseded row's principal, else the run's opener, else
      * [fallbackPrincipal]. The run's own `coordinator_seen_at` is untouched. Records `run.orchestrator_reissued`. Two
      * concurrent reissues serialize: the first caller's token is superseded by the second.
      */
@@ -167,7 +167,7 @@ class SeatService(
 
     /**
      * Assigns a seat (task-scope D5, D6), after the caller checked the run's scope and the run token. In order:
-     * the run is not closed (`run_closed`) or paused (`run_paused`); [SeatAssignCommand.seat] is not `coordinator`
+     * the run is not closed (`run_closed`) or paused (`run_paused`); [SeatAssignCommand.seat] is not `orchestrator`
      * (`invalid_request /seat`); the item is a member of the run (`invalid_request /itemId`); the seat is one of the
      * item's schema seats, or `implementer`/`planner` for a seat-less or schema-free item, plus `reviewer` when the
      * seat-less item's schema has a review-role note (`not_found` kind `seat`).
@@ -189,7 +189,7 @@ class SeatService(
             if (run.status == RunStatus.CLOSED) return@write err(RunService.runClosed(run))
             if (run.status == RunStatus.PAUSED) return@write err(run.pausedError())
             if (command.seat == RunSeat.ORCHESTRATOR) {
-                return@write err(invalid(FIELD_SEAT, "coordinator is not an item seat", command.seat))
+                return@write err(invalid(FIELD_SEAT, "orchestrator is not an item seat", command.seat))
             }
             if (command.itemId !in runs.members(run.id)) {
                 return@write err(invalid(FIELD_ITEM_ID, "is not a member of the run", command.itemId.toString()))
@@ -292,7 +292,7 @@ class SeatService(
     }
 
     /**
-     * Marks [seat] as seen now (task-scope D9), in its own small unit: `last_seen_at`, and for the `coordinator` run-token row also the
+     * Marks [seat] as seen now (task-scope D9), in its own small unit: `last_seen_at`, and for the run-token row also the
      * run's `coordinator_seen_at`. Skipped while the stored `last_seen_at` is less than [TOUCH_INTERVAL] old.
      */
     suspend fun touch(seat: RunSeat) {

@@ -1130,7 +1130,7 @@ internal object RunsParityScenarios {
                 "update",
                 human,
                 ops(update(ra, ""","hints":{"x":"y"}""")),
-                principalKind("coordinator"),
+                principalKind("orchestrator"),
                 seed = seedOpenA
             ),
             failed(
@@ -1138,7 +1138,7 @@ internal object RunsParityScenarios {
                 "update",
                 other,
                 ops(update(ra, ""","hints":{"x":"y"}""")),
-                principalKind("coordinator"),
+                principalKind("orchestrator"),
                 seed = seedOpenA
             ),
             failed(
@@ -1257,7 +1257,7 @@ internal object RunsParityScenarios {
                 "close",
                 other,
                 ops(close(ra, "cancelled")),
-                principalKind("coordinator,director,human"),
+                principalKind("orchestrator,director,human"),
                 seed = seedOpenA
             ),
             failed(
@@ -1265,7 +1265,7 @@ internal object RunsParityScenarios {
                 "close",
                 agent,
                 ops(close(ra, "cancelled")),
-                principalKind("coordinator,director,human"),
+                principalKind("orchestrator,director,human"),
                 seed = seedOpenA
             ),
             sc(
@@ -1286,7 +1286,7 @@ internal object RunsParityScenarios {
                 "close",
                 other,
                 ops(close(k2, "cancelled")),
-                principalKind("coordinator,director,human"),
+                principalKind("orchestrator,director,human"),
                 absent = listOf("run_closed"),
                 seed = seedClosed
             ),
@@ -1552,7 +1552,7 @@ internal object RunsParityScenarios {
     /**
      * The seat members' scenarios. Oracles: task-scope D1 (a top-level `seatToken` that no live assignment issued is the fixed 401
      * `unauthenticated` before anything else is read), D2 (message `The seat token is not accepted.`), D3 (`assign` is the
-     * coordinator TOKEN only, the refusal is `forbidden{principal_kind, required: "coordinator"}`; `end_seat` needs the seat's own
+     * coordinator TOKEN only, the refusal is `forbidden{principal_kind, required: "orchestrator"}`; `end_seat` needs the seat's own
      * token, `required: "seat"`), D5 (the run is loaded in scope first, so a scope refusal and an unknown run precede the token
      * check) and the envelope statuses.
      *
@@ -1595,10 +1595,10 @@ internal object RunsParityScenarios {
                 seed = seedOpenA
             ),
             failed(
-                "assign of the coordinator seat is invalid_request on the seat",
+                "assign of the run token's seat orchestrator is invalid_request on the seat",
                 "assign",
                 coord,
-                ops(assign(ra, c1, "coordinator"), top = coordTop(ra)),
+                ops(assign(ra, c1, "orchestrator"), top = coordTop(ra)),
                 listOf("\"code\":\"invalid_request\"", "/seat"),
                 seed = seedOpenA
             ),
@@ -1662,7 +1662,7 @@ internal object RunsParityScenarios {
                 ParityKind.OTHER,
                 reader,
                 seats(ra),
-                contains = listOf("\"seat\":\"coordinator\"", "\"seat\":\"implementer\"", "\"status\":\"active\""),
+                contains = listOf("\"seat\":\"orchestrator\"", "\"seat\":\"implementer\"", "\"status\":\"active\""),
                 absent =
                     listOf(
                         seatTokenC1,
@@ -1682,7 +1682,7 @@ internal object RunsParityScenarios {
                 ParityKind.OTHER,
                 reader,
                 seats(k2, ""","ended":true"""),
-                contains = listOf("\"seat\":\"coordinator\"", "\"status\":\"ended\"", "\"outcome\":\"run_closed\""),
+                contains = listOf("\"seat\":\"orchestrator\"", "\"status\":\"ended\"", "\"outcome\":\"run_closed\""),
                 absent = listOf(coordToken(k2), "tokenHash", "token_hash"),
                 seed = seedClosed
             ),
@@ -1693,7 +1693,7 @@ internal object RunsParityScenarios {
                 reader,
                 seats(k2),
                 contains = listOf("\"seats\":[]"),
-                absent = listOf("\"coordinator\""),
+                absent = listOf("\"orchestrator\""),
                 seed = seedClosed
             ),
             read(
@@ -1842,7 +1842,7 @@ internal object RunsParityScenarios {
                 "assign",
                 coord,
                 ops(assign(ra, c1, "implementer")),
-                principalKind("coordinator"),
+                principalKind("orchestrator"),
                 seed = seedOpenA
             ),
             failed(
@@ -1850,7 +1850,7 @@ internal object RunsParityScenarios {
                 "assign",
                 human,
                 ops(assign(ra, c1, "implementer")),
-                principalKind("coordinator"),
+                principalKind("orchestrator"),
                 seed = seedOpenA
             ),
             failed(
@@ -2110,7 +2110,7 @@ class RunsParityTest {
         val seats = o.snapshot.getValue("run_seats")
         assertEquals(1, seats.size, "one coordinator seat row: $seats")
         with(seats.single()) {
-            assertEquals("coordinator", this["seat"])
+            assertEquals("orchestrator", this["seat"])
             assertEquals("api:rw-coord", this["principal_id"])
             assertEquals(1L, this["attempt"])
             assertEquals("active", this["status"])
