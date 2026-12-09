@@ -6,7 +6,6 @@ import io.github.jpicklyk.mcptask.current.knowledge.PlanDocumentStore
 import io.github.jpicklyk.mcptask.current.knowledge.PlanSlugs
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.knowledge.PlanDocument
-import io.github.jpicklyk.mcptask.current.platform.support.LegacyFaults
 import io.github.jpicklyk.mcptask.current.platform.support.legacyReadFault
 import java.time.Instant
 import java.util.UUID
@@ -142,10 +141,7 @@ sealed class RuleGetResult {
     /** The repository call itself failed. */
     data class RepositoryError(
         val error: DomainError,
-    ) : RuleGetResult() {
-        /** The 3.x store message (the innermost SQL text), unchanged on the wire. */
-        val message: String get() = LegacyFaults.message(error)
-    }
+    ) : RuleGetResult()
 }
 
 /** Outcome of [RuleService.list]. */
@@ -169,8 +165,5 @@ sealed class RuleListResult {
     /** The repository call itself failed. */
     data class RepositoryError(
         val error: DomainError,
-    ) : RuleListResult() {
-        /** The 3.x store message (the innermost SQL text), unchanged on the wire. */
-        val message: String get() = LegacyFaults.message(error)
-    }
+    ) : RuleListResult()
 }
