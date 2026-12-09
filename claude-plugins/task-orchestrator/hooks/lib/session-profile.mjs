@@ -8,7 +8,7 @@
 // failure answers false, which is the hooks' behaviour before this module existed.
 
 import { isOrchestratorServerKey } from '../registration.mjs';
-import { readSection, childBlock, scalar } from '../yaml-lite.mjs';
+import { readSection, childBlock, scalar } from './config-reader.mjs';
 import { collectOrchestratorRegistrations } from './mcp-registrations.mjs';
 
 /**

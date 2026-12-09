@@ -37,8 +37,8 @@
 // Time budget: one deadline, 4000 ms minus process.uptime(); each REST call gets min(its own timeout,
 // remaining - 250 ms), and under 100 ms left it is skipped as failed.
 
-import { locateConfig, isValidRootId } from './config-locator.mjs';
-import { readSection, scalar } from './yaml-lite.mjs';
+import { locateConfig } from './config-locator.mjs';
+import { parseRootId } from './lib/config-reader.mjs';
 import { apiBaseUrl, callOp } from './lib/api-client.mjs';
 import { readHookInput } from './lib/stdin.mjs';
 import { emit, emitEmpty, emitDeny, emitSystemMessage } from './lib/emit.mjs';
@@ -98,17 +98,6 @@ function mapsFromNotes(lists) {
   return { skillMap, maxLengthMap };
 }
 
-function projectRootId(text) {
-  try {
-    const section = readSection(text, 'project', { blockOnly: true });
-    if (!section) return null;
-    const id = scalar(section.lines, 'rootId');
-    return isValidRootId(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
-
 /** The session's schema facts: the cached marker, else one `config` `effective` read. Null when unavailable. */
 async function loadFacts(sessionId, rootId) {
   const path = sessionMarkerPath(sessionId, 'schema-facts');
@@ -151,7 +140,7 @@ if (!apiBaseUrl()) {
   process.exit(0);
 }
 
-const sessionFacts = await loadFacts(hookInput.session_id, projectRootId(configContent));
+const sessionFacts = await loadFacts(hookInput.session_id, parseRootId(configContent));
 if (!sessionFacts) process.exit(0);
 
 // --- Once-per-(session, item, key) marker -----------------------------------------------
@@ -265,7 +254,7 @@ if (candidates.length === 0 && pointerOps.length === 0) {
 }
 
 // Served rule keys, read once and only now that advice or the loaded-skill check would name a pointer.
-const rootId = projectRootId(configContent);
+const rootId = parseRootId(configContent);
 const rulesTimeoutMs = budgetFor(RULES_TIMEOUT_MS);
 const servedKeys =
   rootId && rulesTimeoutMs !== null ? await loadServedRuleKeys(hookInput.session_id, rootId, { timeoutMs: rulesTimeoutMs }) : null;

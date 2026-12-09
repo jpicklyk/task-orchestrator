@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import { parseProvenance, parseExtraSeats, parseLayerMeters, parseReviewFails, STRUCTURED_RE, FIX_CYCLE_SEAT_RE, REVIEW_FAIL_RE, REVIEW_FAIL_CLASSES } from '../provenance-lib.mjs';
 import { TOOLS } from '../../hooks/lib/tool-names.mjs';
-import { readSection, childBlock } from '../../hooks/yaml-lite.mjs';
+import { readClaudeCodeSection, childBlock } from '../../hooks/lib/config-reader.mjs';
 import { parseDefects } from '../../hooks/lib/parsed-formats.mjs';
 import { LEGACY_PURPOSE_KEYS, purposeKey, fallbackLine } from '../../hooks/lib/note-purpose.mjs';
 
@@ -82,7 +82,7 @@ function pairsOf(text) {
   }
   segs.push(text.slice(start));
   for (const seg of segs) {
-    const m = seg.trim().match(/^([A-Za-z0-9_.-]+)\s*:\s*(.*?)\s*$/);
+    const m = seg.trim().match(/^["']?([A-Za-z0-9_.-]+)["']?\s*:\s*(.*?)\s*$/);
     if (!m) continue;
     const raw = m[2].replace(/\s+#.*$/, '').replace(/^["']|["']$/g, '');
     out[m[1]] = raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : raw;
@@ -96,16 +96,13 @@ function pairsOf(text) {
  * path is absent. A numeric value is a Number, anything else its text.
  */
 export function parseBaselines(configText) {
-  const ext = readSection(lf(configText), 'extensions', { blockOnly: true });
-  if (!ext) return null;
-  const cc = childBlock(ext.lines, 'claude-code');
-  const retro = cc && childBlock(cc.lines, 'retrospective');
+  const retro = readClaudeCodeSection(lf(configText), 'retrospective');
   const base = retro && childBlock(retro.lines, 'baselines');
   if (!base) return null;
   const out = {};
   const names = new Set();
   for (const line of base.inline !== null ? [] : base.lines) {
-    const m = line.match(/^\s*([A-Za-z0-9_.-]+)\s*:/);
+    const m = line.match(/^\s*["']?([A-Za-z0-9_.-]+)["']?\s*:/);
     if (m) names.add(m[1]);
   }
   for (const name of names) {

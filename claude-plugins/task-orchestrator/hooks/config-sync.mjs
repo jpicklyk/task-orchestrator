@@ -39,14 +39,16 @@ import { readFileSync, readdirSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { createHash } from 'crypto';
-import { readSection, scalar } from './yaml-lite.mjs';
 import { apiBaseUrl } from './lib/api-client.mjs';
 import { makeDeadline } from './lib/deadline.mjs';
 // readHookInput is fail-open: an unreadable or unparseable stdin (including no stdin at all, as when
 // this script is run manually) yields null, treated exactly like a SessionStart invocation.
 import { readHookInput } from './lib/stdin.mjs';
 import { emitContext, emitSystemMessage } from './lib/emit.mjs';
-import { locateConfig, isValidRootId } from './config-locator.mjs';
+import { locateConfig } from './config-locator.mjs';
+import { parseRootId } from './lib/config-reader.mjs';
+
+export { parseRootId };
 import { isLifecycleFreeConfig } from './lib/session-profile.mjs';
 
 export { makeDeadline };
@@ -89,14 +91,6 @@ export function normalizeForFingerprint(buf) {
 /** Config-fingerprint hash: lowercase-hex SHA-256 of `normalizeForFingerprint(buf)`. */
 export function configFingerprint(buf) {
   return createHash('sha256').update(normalizeForFingerprint(buf)).digest('hex');
-}
-
-/** Extract project.rootId from the config text; null when absent or not a plain token (isValidRootId). */
-export function parseRootId(text) {
-  const section = readSection(text, 'project', { blockOnly: true });
-  if (!section) return null;
-  const id = scalar(section.lines, 'rootId');
-  return isValidRootId(id) ? id : null;
 }
 
 /**

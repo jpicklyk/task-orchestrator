@@ -38,7 +38,7 @@ import { locateConfig, userHome } from '../hooks/config-locator.mjs';
 import { runBugReport, readGate, fingerprintOf } from './lib/bug-report.mjs';
 import { buildSnapshot, snapshotArgErrors } from './lib/snapshot-builder.mjs';
 import { resolveOrchestratorEntryKey } from '../hooks/lib/mcp-registrations.mjs';
-import { readSection, scalar } from '../hooks/yaml-lite.mjs';
+import { projectFacts } from '../hooks/lib/config-reader.mjs';
 import { resolveNotePurposes, purposeKey } from '../hooks/lib/note-purpose.mjs';
 import { projectClasses } from './lib/dispatch-overlay.mjs';
 import { retroMetrics, parseBaselines, CONTRACT as RETRO_METRICS_CONTRACT } from './lib/retro-metrics.mjs';
@@ -625,8 +625,7 @@ async function runRetroMetrics(args) {
       const now = Date.now();
       let since = a.since;
       if (!since) {
-        const nameSection = configText ? readSection(configText, 'project', { blockOnly: true }) : null;
-        const name = nameSection ? scalar(nameSection.lines, 'name') : null;
+        const name = configText ? projectFacts(configText).name : null;
         const listed = await readRetro(
           'items_read',
           { select: 'list', tags: ['session-retrospective'], sort: 'createdAt', order: 'desc', limit: 20, fields: ['createdAt'] },
@@ -755,9 +754,8 @@ async function runBugReportCmd(args) {
   const located = locateConfig({ cwd });
   const projectText = located && typeof located.text === 'string' ? located.text : '';
   const statePath = join(userHome(), '.taskorchestrator', 'github-feedback-state.json');
-  const nameSection = projectText ? readSection(projectText, 'project', { blockOnly: true }) : null;
   const denyNames = [...a.deny];
-  const projectName = nameSection ? scalar(nameSection.lines, 'name') : null;
+  const projectName = projectText ? projectFacts(projectText).name : null;
   if (projectName) denyNames.push(projectName);
   try {
     denyNames.push(userInfo().username);

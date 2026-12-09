@@ -31,7 +31,9 @@
 import { readFileSync, statSync } from 'fs';
 import os from 'os';
 import { join, resolve, dirname, isAbsolute, basename } from 'path';
-import { readSection, scalar } from './yaml-lite.mjs';
+import { isValidRootId, projectFacts } from './lib/config-reader.mjs';
+
+export { isValidRootId };
 
 const CONFIG_REL = join('.taskorchestrator', 'config.yaml');
 
@@ -134,30 +136,6 @@ function atOrAboveCeiling(main, ceiling) {
   }
 }
 
-/**
- * True only for a plain-token root id: 1-64 ASCII letters, digits or hyphens, the first not a hyphen.
- * Anything else (separators, dots, escapes, query/fragment characters, whitespace, non-strings) is
- * rejected, so a config-supplied value can never reshape a request path. Never throws.
- */
-export function isValidRootId(value) {
-  try {
-    return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(value);
-  } catch {
-    return false;
-  }
-}
-
-function parseProject(text) {
-  try {
-    const section = readSection(text, 'project', { blockOnly: true });
-    if (!section) return { rootId: null, name: null };
-    const rawRootId = scalar(section.lines, 'rootId');
-    return { rootId: isValidRootId(rawRootId) ? rawRootId : null, name: scalar(section.lines, 'name') || null };
-  } catch {
-    return { rootId: null, name: null };
-  }
-}
-
 function* candidates(cwd, env, userPath, homePaths, ceiling) {
   let ceilingMet = false;
   if (env.AGENT_CONFIG_DIR) yield resolve(cwd, env.AGENT_CONFIG_DIR, CONFIG_REL);
@@ -206,7 +184,7 @@ export function locateConfig({ cwd = process.cwd(), env = process.env } = {}) {
         continue;
       }
       const text = bytes.toString('utf8');
-      const { rootId, name } = parseProject(text);
+      const { rootId, name } = projectFacts(text);
       const abs = resolve(p);
       return { scope: userPath && norm(abs) === norm(userPath) ? 'user' : 'project', path: abs, bytes, text, rootId, name };
     }
