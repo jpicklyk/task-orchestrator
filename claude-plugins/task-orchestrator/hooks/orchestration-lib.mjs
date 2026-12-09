@@ -5,14 +5,11 @@
 //     claude-code:
 //       steering: workflow   # workflow (default) | schema | off
 //
-// Deprecated alias: `orchestration: { mode: ... }` under `claude-code` (block or inline form) is read
-// only when `steering` is absent or invalid; `steering` wins when both are set. The result reports
-// `deprecatedKeyPresent` whenever the old key carries a value, so a caller can emit one notice.
 // A top-level `orchestration:` block is NOT read: a 4.0 server rejects it on push, so honouring it
 // here would diverge from what the server accepts. Fail-open: any absent block, absent key, invalid
 // value, non-string input, or parse error yields the default. Never throws.
 
-import { readSection, scalar, inlineScalar } from './yaml-lite.mjs';
+import { readSection, scalar } from './yaml-lite.mjs';
 
 export const ORCHESTRATION_MODES = Object.freeze(['workflow', 'schema', 'off']);
 export const DEFAULT_ORCHESTRATION_MODE = 'workflow';
@@ -76,36 +73,22 @@ const asMode = (raw) => {
   return ORCHESTRATION_MODES.includes(val) ? val : null;
 };
 
-// Returns a fresh `{ mode, source, deprecatedKeyPresent }` object on every call. `source` is
-// 'steering', 'orchestration.mode' (the deprecated alias) or 'default'.
+// Returns a fresh `{ mode, source }` object on every call. `source` is 'steering' or 'default'.
 export function parseOrchestrationConfig(configText) {
-  const result = { mode: DEFAULT_ORCHESTRATION_MODE, source: 'default', deprecatedKeyPresent: false };
+  const result = { mode: DEFAULT_ORCHESTRATION_MODE, source: 'default' };
   try {
     const cc = claudeCodeLines(configText);
     if (!cc) return result;
     const steering = asMode(scalar(cc, 'steering'));
-    const section = childSection(cc, `["']?orchestration["']?`);
-    let oldRaw = null;
-    if (section) oldRaw = section.inline !== null ? inlineScalar(section.inline, 'mode') : scalar(section.lines, 'mode');
-    result.deprecatedKeyPresent = oldRaw !== null && oldRaw !== undefined;
     if (steering !== null) {
       result.mode = steering;
       result.source = 'steering';
-    } else {
-      const old = asMode(oldRaw);
-      if (old !== null) {
-        result.mode = old;
-        result.source = 'orchestration.mode';
-      }
     }
   } catch {
     // fail open to the default
   }
   return result;
 }
-
-export const STEERING_DEPRECATION_NOTICE =
-  'Task Orchestrator: `extensions.claude-code.orchestration.mode` is deprecated; rename it to `extensions.claude-code.steering` (same values) in .taskorchestrator/config.yaml.';
 
 // Thin wrapper for callers that only want the mode string.
 export function parseOrchestrationMode(configText) {

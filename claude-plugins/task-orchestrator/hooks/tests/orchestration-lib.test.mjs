@@ -1,7 +1,7 @@
 // Tests for hooks/orchestration-lib.mjs (item 8cd79bc0, scenarios S1 and S2 of the frozen test-plan).
 //
 // Oracles (never "what the parser returns today"):
-//   - task-scope AC1: plugin keys are read ONLY from extensions -> claude-code -> orchestration; a
+//   - task-scope AC1: plugin keys are read ONLY from extensions -> claude-code -> steering; a
 //     top-level `orchestration:` block is ignored; default is `workflow`; the parser never throws.
 //   - current/docs/config-reference.md 'extensions': nested YAML block structure, 4.0 strict push
 //     rejects a top-level `orchestration:`.
@@ -35,68 +35,66 @@ const nestedMode = (inner, width) => modeOf(nest(inner, width));
 
 // ---- S1: mode resolution -------------------------------------------------------------------
 
-test('S1: each valid mode under extensions.claude-code.orchestration is read, off stays off', () => {
+test('S1: each valid mode under extensions.claude-code.steering is read, off stays off', () => {
   for (const m of ORCHESTRATION_MODES) {
-    assert.equal(nestedMode(`orchestration:\n  mode: ${m}\n`), m);
+    assert.equal(nestedMode(`steering: ${m}\n`), m);
   }
-  assert.equal(nestedMode('orchestration:\n  mode: off\n'), 'off');
-  assert.equal(nestedMode('orchestration:\n  mode: schema\n'), 'schema');
+  assert.equal(nestedMode('steering: off\n'), 'off');
+  assert.equal(nestedMode('steering: schema\n'), 'schema');
 });
 
-test('S1: inline `orchestration: { mode: ... }` forms under claude-code', () => {
-  assert.equal(nestedMode('orchestration: { mode: off }\n'), 'off');
-  assert.equal(nestedMode('orchestration: {mode: schema}\n'), 'schema');
-  assert.equal(nestedMode('orchestration: { mode: schema } # why\n'), 'schema');
+test('S1: the removed `orchestration: { mode }` key under claude-code is not read (block or inline)', () => {
+  assert.equal(nestedMode('orchestration:\n  mode: off\n'), 'workflow');
+  assert.equal(nestedMode('orchestration: { mode: schema }\n'), 'workflow');
+  assert.equal(nestedMode('steering: bogus\norchestration:\n  mode: off\n'), 'workflow');
 });
 
 test('S1: absent input, wrong-type input and empty text fall back to workflow without throwing', () => {
-  for (const v of [null, undefined, '', 42, {}, [], true, Buffer.from('extensions:\n  claude-code:\n    orchestration:\n      mode: off\n')]) {
+  for (const v of [null, undefined, '', 42, {}, [], true, Buffer.from('extensions:\n  claude-code:\n    steering: off\n')]) {
     assert.equal(modeOf(v), 'workflow');
   }
 });
 
-test('S1: block absent, mode key absent, or empty block -> workflow', () => {
+test('S1: block absent, steering key absent, or empty block -> workflow', () => {
   assert.equal(nestedMode('retrospective:\n  mode: off\n'), 'workflow');
-  assert.equal(nestedMode('orchestration:\n  other: x\n'), 'workflow');
-  assert.equal(nestedMode('orchestration:\n'), 'workflow');
+  assert.equal(nestedMode('other: x\n'), 'workflow');
   assert.equal(modeOf('extensions:\n  claude-code:\n'), 'workflow');
   assert.equal(modeOf('extensions:\n'), 'workflow');
 });
 
 test('S1: invalid values fall back to workflow (empty vs absent vs wrong value are the same default)', () => {
   for (const v of ['turbo', 'true', 'workflows', 'offf', '""', "''", '~', 'null']) {
-    assert.equal(nestedMode(`orchestration:\n  mode: ${v}\n`), 'workflow', v);
+    assert.equal(nestedMode(`steering: ${v}\n`), 'workflow', v);
   }
-  assert.equal(nestedMode('orchestration:\n  mode:\n'), 'workflow');
+  assert.equal(nestedMode('steering:\n'), 'workflow');
 });
 
 test('S1: case, whitespace, quotes and trailing comments are normalized', () => {
   for (const [inner, want] of [
-    ['orchestration:\n  mode: Schema\n', 'schema'],
-    ['orchestration:\n  mode: SCHEMA\n', 'schema'],
-    ['orchestration:\n  mode: OFF\n', 'off'],
-    ['orchestration:\n  mode:   schema  \n', 'schema'],
-    ['orchestration:\n  mode: "schema"\n', 'schema'],
-    ["orchestration:\n  mode: 'off'\n", 'off'],
-    ['orchestration:\n  mode: off # why\n', 'off'],
+    ['steering: Schema\n', 'schema'],
+    ['steering: SCHEMA\n', 'schema'],
+    ['steering: OFF\n', 'off'],
+    ['steering:   schema  \n', 'schema'],
+    ['steering: "schema"\n', 'schema'],
+    ["steering: 'off'\n", 'off'],
+    ['steering: off # why\n', 'off'],
   ]) {
     assert.equal(nestedMode(inner), want, inner);
   }
 });
 
 test('S1 probe: indent widths 2 and 4 both resolve', () => {
-  assert.equal(nestedMode('orchestration:\n  mode: schema\n', 2), 'schema');
-  assert.equal(nestedMode('orchestration:\n    mode: off\n', 4), 'off');
-  assert.equal(nestedMode('orchestration: { mode: off }\n', 4), 'off');
+  assert.equal(nestedMode('steering: schema\n', 2), 'schema');
+  assert.equal(nestedMode('steering: off\n', 4), 'off');
 });
 
 test('S1 probe: CRLF and a leading BOM do not hide the nested mode', () => {
-  assert.equal(modeOf('extensions:\r\n  claude-code:\r\n    orchestration:\r\n      mode: schema\r\n'), 'schema');
-  assert.equal(modeOf('\uFEFFextensions:\n  claude-code:\n    orchestration:\n      mode: off\n'), 'off');
+  assert.equal(modeOf('extensions:\r\n  claude-code:\r\n    steering: schema\r\n'), 'schema');
+  assert.equal(modeOf('\uFEFFextensions:\n  claude-code:\n    steering: off\n'), 'off');
 });
 
-test('S1 probe: a column-0 comment and blank lines between the headers and the mode line are tolerated', () => {
-  assert.equal(modeOf('extensions:\n# a comment\n  claude-code:\n\n    orchestration:\n# c\n\n      mode: schema\n'), 'schema');
+test('S1 probe: a column-0 comment and blank lines between the headers and the steering line are tolerated', () => {
+  assert.equal(modeOf('extensions:\n# a comment\n  claude-code:\n\n# c\n\n    steering: schema\n'), 'schema');
 });
 
 test('S1: a top-level orchestration block alone is ignored (4.0 strict push rejects it) -> workflow', () => {
@@ -107,36 +105,36 @@ test('S1: a top-level orchestration block alone is ignored (4.0 strict push reje
 });
 
 test('S1: when both placements are present the extensions value wins, in either order', () => {
-  const ext = (m) => `extensions:\n  claude-code:\n    orchestration:\n      mode: ${m}\n`;
+  const ext = (m) => `extensions:\n  claude-code:\n    steering: ${m}\n`;
   const top = (m) => `orchestration:\n  mode: ${m}\n`;
   assert.equal(modeOf(top('off') + ext('schema')), 'schema');
   assert.equal(modeOf(ext('schema') + top('off')), 'schema');
   assert.equal(modeOf(top('schema') + ext('off')), 'off');
   assert.equal(modeOf(ext('off') + top('schema')), 'off');
-  // The top-level value is not a fallback for an extensions block that lacks mode.
-  assert.equal(modeOf(top('off') + 'extensions:\n  claude-code:\n    orchestration:\n      other: x\n'), 'workflow');
+  // The top-level value is not a fallback for an extensions block that lacks steering.
+  assert.equal(modeOf(top('off') + 'extensions:\n  claude-code:\n    other: x\n'), 'workflow');
 });
 
-test('S1: orchestration under another tool, directly under extensions, or deeper does not count', () => {
-  assert.equal(modeOf('extensions:\n  other-tool:\n    orchestration:\n      mode: off\n'), 'workflow');
-  assert.equal(modeOf('extensions:\n  orchestration:\n    mode: off\n'), 'workflow');
-  assert.equal(modeOf('extensions:\n  claude-code:\n    foo:\n      orchestration:\n        mode: off\n'), 'workflow');
-  assert.equal(modeOf('extensions:\n  x:\n    claude-code:\n      orchestration:\n        mode: off\n'), 'workflow');
+test('S1: steering under another tool, directly under extensions, or deeper does not count', () => {
+  assert.equal(modeOf('extensions:\n  other-tool:\n    steering: off\n'), 'workflow');
+  assert.equal(modeOf('extensions:\n  steering: off\n'), 'workflow');
+  assert.equal(modeOf('extensions:\n  claude-code:\n    foo:\n      steering: off\n'), 'workflow');
+  assert.equal(modeOf('extensions:\n  x:\n    claude-code:\n      steering: off\n'), 'workflow');
 });
 
-test('S1: no leak across sibling blocks inside claude-code, and a later orchestration block is still found', () => {
-  assert.equal(nestedMode('orchestration:\nretrospective:\n  mode: off\n'), 'workflow');
-  assert.equal(nestedMode('retrospective:\n  mode: dispatch\norchestration:\n  mode: schema\n'), 'schema');
-  assert.equal(nestedMode('orchestration:\n  mode: schema\nretrospective:\n  mode: off\n'), 'schema');
+test('S1: no leak across sibling blocks inside claude-code, and a later steering key is still found', () => {
+  assert.equal(nestedMode('retrospective:\n  steering: off\n'), 'workflow');
+  assert.equal(nestedMode('retrospective:\n  mode: dispatch\nsteering: schema\n'), 'schema');
+  assert.equal(nestedMode('steering: schema\nretrospective:\n  mode: off\n'), 'schema');
 });
 
-test('S1: a sibling top-level block after extensions does not leak its mode into the section', () => {
-  const text = 'extensions:\n  claude-code:\n    orchestration:\n      other: x\nretrospective:\n  mode: off\n';
+test('S1: a sibling top-level block after extensions does not leak its value into the section', () => {
+  const text = 'extensions:\n  claude-code:\n    other: x\nsteering: off\n';
   assert.equal(modeOf(text), 'workflow');
 });
 
 test('S1: garbled text never throws and yields workflow', () => {
-  for (const t of ['{{{', 'extensions: {', '\u0000\u0001\ufffd\u00ff', 'extensions:\n  claude-code:\n    orchestration:\n      mode', 'extensions:\n  claude-code:\n    orchestration: {']) {
+  for (const t of ['{{{', 'extensions: {', '\u0000\u0001\ufffd\u00ff', 'extensions:\n  claude-code:\n    steering', 'extensions:\n  claude-code:\n    steering: {']) {
     assert.equal(modeOf(t), 'workflow', JSON.stringify(t));
   }
 });
@@ -149,8 +147,7 @@ test('S1: realistic multi-block config reads the nested mode', () => {
     '  claude-code:',
     '    retrospective:',
     '      mode: dispatch',
-    '    orchestration:',
-    '      mode: schema',
+    '    steering: schema',
     'work_item_schemas:',
     '  default:',
     '    notes: []',
@@ -160,15 +157,15 @@ test('S1: realistic multi-block config reads the nested mode', () => {
 });
 
 test('S1: replay is idempotent; each call returns a fresh object; the wrapper agrees', () => {
-  const text = nest('orchestration:\n  mode: off\n');
+  const text = nest('steering: off\n');
   const a = parseOrchestrationConfig(text);
   a.mode = 'schema';
   const b = parseOrchestrationConfig(text);
   assert.notEqual(a, b);
   assert.equal(b.mode, 'off');
   assert.equal(parseOrchestrationConfig(text).mode, 'off');
-  assert.equal(parseOrchestrationMode(nest('orchestration:\n  mode: schema\n')), 'schema');
-  assert.equal(parseOrchestrationMode('orchestration:\n  mode: schema\n'), 'workflow');
+  assert.equal(parseOrchestrationMode(nest('steering: schema\n')), 'schema');
+  assert.equal(parseOrchestrationMode('steering: schema\n'), 'workflow');
 });
 
 test('S1: constants', () => {
@@ -280,32 +277,18 @@ test('S2: a second top-level block after extensions ends the section (no read pa
   assert.ok(s);
   assert.equal(scalar(s.lines, 'mode'), null);
 });
-// ---- steering key and the deprecated alias (item 00f1dd53) ----------------------------------------
+// ---- steering key (item 00f1dd53) -------------------------------------------------------------
 
 test('00f1dd53: steering is read under extensions.claude-code; each value, any case', () => {
   for (const m of ORCHESTRATION_MODES) {
     const r = parseOrchestrationConfig(nest(`steering: ${m.toUpperCase()}\n`));
-    assert.deepEqual(r, { mode: m, source: 'steering', deprecatedKeyPresent: false });
+    assert.deepEqual(r, { mode: m, source: 'steering' });
   }
 });
 
-test('00f1dd53: alias only - read, source and deprecated flag reported (block and inline forms)', () => {
-  assert.deepEqual(parseOrchestrationConfig(nest('orchestration:\n  mode: off\n')), { mode: 'off', source: 'orchestration.mode', deprecatedKeyPresent: true });
-  assert.deepEqual(parseOrchestrationConfig(nest('orchestration: { mode: schema }\n')), { mode: 'schema', source: 'orchestration.mode', deprecatedKeyPresent: true });
-});
-
-test('00f1dd53: both set - steering wins in either order, deprecated flag still true', () => {
-  const a = parseOrchestrationConfig(nest('steering: schema\norchestration:\n  mode: off\n'));
-  const b = parseOrchestrationConfig(nest('orchestration:\n  mode: off\nsteering: schema\n'));
-  assert.deepEqual(a, { mode: 'schema', source: 'steering', deprecatedKeyPresent: true });
-  assert.deepEqual(b, a);
-});
-
 test('00f1dd53: neither set, or invalid values - workflow default', () => {
-  assert.deepEqual(parseOrchestrationConfig(nest('retrospective:\n  mode: off\n')), { mode: 'workflow', source: 'default', deprecatedKeyPresent: false });
+  assert.deepEqual(parseOrchestrationConfig(nest('retrospective:\n  mode: off\n')), { mode: 'workflow', source: 'default' });
   assert.equal(parseOrchestrationConfig(nest('steering: bogus\n')).mode, 'workflow');
-  // invalid steering does not mask a valid alias
-  assert.equal(parseOrchestrationConfig(nest('steering: bogus\norchestration:\n  mode: off\n')).mode, 'off');
 });
 
 test('00f1dd53: steering outside claude-code (top level, other tool, nested deeper) is not read', () => {

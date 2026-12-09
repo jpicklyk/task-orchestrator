@@ -1,6 +1,6 @@
 // Tests for hooks/dispatch-model-guard.mjs. Existing-surface cases keep their oracle (the guard denies an
 // Agent dispatch without a model (and, since the model-effort policy, without an effort) unless the mode is off / headless / no config). Item 8cd79bc0 scenario S9
-// adds, from task-scope AC1 and AC7: the mode is read from extensions.claude-code.orchestration (a
+// adds, from task-scope AC1 and AC7: the mode is read from extensions.claude-code.steering (a
 // top-level `orchestration:` block is ignored); the deny reasons name 4.0 tools instead of 3.x ones (no
 // bare RETIRED_3X_TOOLS name); gating and deny shape are otherwise unchanged - in particular a director
 // session is still guarded (it must pass `model` too).
@@ -87,7 +87,7 @@ function run(config, stdin, extraEnv) {
 }
 
 const BASE = 'project:\n  rootId: 11111111-1111-1111-1111-111111111111\n';
-const ext = (mode) => `${BASE}extensions:\n  claude-code:\n    orchestration:\n      mode: ${mode}\n`;
+const ext = (mode) => `${BASE}extensions:\n  claude-code:\n    steering: ${mode}\n`;
 const agentCall = (toolInput = {}, extra = {}) => ({
   tool_name: 'Agent',
   tool_input: { subagent_type: 'task-orchestrator:implementer', description: 'd', prompt: 'p', ...toolInput },
@@ -145,15 +145,14 @@ test('AC4: the effort requirement has the same exemptions as model (off, headles
   reasonOf(run(ext('schema'), call));
 });
 
-test('S9: schema mode (extensions.claude-code.orchestration), no model -> deny mentioning dispatch profile, no table', () => {
+test('S9: schema mode (extensions.claude-code.steering), no model -> deny mentioning dispatch profile, no table', () => {
   const r = reasonOf(run(ext('schema'), agentCall()));
   assert.match(r, /dispatch/);
   assert.ok(!r.includes('model-effort'));
 });
 
-test('S9: mode off (block, inline, any case) under extensions.claude-code -> {}', () => {
+test('S9: steering off (any case) under extensions.claude-code -> {}', () => {
   assert.deepEqual(run(ext('off'), agentCall()), {});
-  assert.deepEqual(run(`${BASE}extensions:\n  claude-code:\n    orchestration: { mode: off }\n`, agentCall()), {});
   assert.deepEqual(run(ext('OFF'), agentCall()), {});
 });
 

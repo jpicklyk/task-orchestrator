@@ -182,7 +182,7 @@ The files are in [the templates directory](../manage-schemas/references/template
 
 Applying Knowledge base also copies `knowledge-base/maturity.md` from that directory to `<main>/.taskorchestrator/rules/maturity.md`, creating the folder, unless that file already exists. It is the body of the root's `maturity` rule, which session start reads for the tags that hide and archive items. Rule seeding publishes it.
 
-Append the file's text below the `project:` block, as written. When the config already has an `extensions:` block, do not add a second one: add under its `claude-code:` only the template's keys that are absent, in block form, and keep the user's values (`orchestration.mode` counts as a set `steering`).
+Append the file's text below the `project:` block, as written. When the config already has an `extensions:` block, do not add a second one: add under its `claude-code:` only the template's keys that are absent, in block form, and keep the user's values.
 
 Under `--no-director`, a software delivery choice gets one line: accepting a feature needs the director entry.
 
@@ -289,7 +289,7 @@ Write the `project:` block (same surgical rule as P4) into `userConfigPath()`, t
 
 A user-level config counts as "config located" for every directory that has no project config of its own. The orchestration hooks therefore apply **everywhere** once this file exists: the orchestration core is injected at session start, an `Agent` dispatch without `model` is denied, and `advance` gains a dispatch hint, in unrelated repositories too. A project-level config only reaches its own checkout, so this is the one place the reach has to be chosen deliberately.
 
-If the user-level config already sets `extensions.claude-code.steering` (or the deprecated `orchestration.mode`), keep it and state its mode in one line. Otherwise ask:
+If the user-level config already sets `extensions.claude-code.steering`, keep it and state its mode in one line. Otherwise ask:
 
 ```
 AskUserQuestion(questions: [{

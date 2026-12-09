@@ -627,7 +627,7 @@ extensions:
 
 | Key | Values | Default | Read by |
 |-----|--------|---------|---------|
-| `steering` | `workflow`, `schema`, `off` | `workflow` | the orchestration hooks (see "Steering"); `orchestration.mode` is the deprecated alias |
+| `steering` | `workflow`, `schema`, `off` | `workflow` | the orchestration hooks (see "Steering") |
 | `retrospective.mode` | `nudge`, `dispatch`, `off` | `nudge` | the retrospective hooks (see "Retrospective") |
 | `retrospective.minItems` | integer >= 0: terminal items that make a group worth a retrospective (`dispatchThreshold` is the older name, read when `minItems` is absent) | `3` | the retrospective hooks |
 | `retrospective.boundary` | `scope`, `run` | `scope` | the retrospective hooks |
@@ -704,8 +704,6 @@ extensions:
 ```
 
 Default: `workflow` - applied when the key is absent, or the value is unrecognized.
-
-**Deprecated alias.** `extensions.claude-code.orchestration.mode` (block or inline form) is read only when `steering` is absent or unrecognized; `steering` wins when both are set. While the old key is present, `orchestration-context.mjs` prints one deprecation line per session. Rename it to `steering`.
 
 ### Values
 
