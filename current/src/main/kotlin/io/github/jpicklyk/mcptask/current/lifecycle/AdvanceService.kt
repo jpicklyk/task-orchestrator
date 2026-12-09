@@ -538,7 +538,10 @@ class AdvanceService(
 
         val caller = request.ownership.callerId?.let { ClaimHolder(it, request.ownership.callerAssignmentId) }
         val cascadeEvents = runCascades(view, allow.followUps, request.leaseGateActive, caller, request.seat, now)
-        val unblocked = findUnblocked(item.id)
+        val unblocked =
+            (listOf(item.id) + cascadeEvents.filter { it.applied }.map { it.itemId })
+                .flatMap { findUnblocked(it) }
+                .distinctBy { it.itemId }
 
         return AdvanceOutcome.Success(
             AdvanceResult(
@@ -694,20 +697,6 @@ class AdvanceService(
         block: BlockInput? = null
     ): ApplyResult {
         val leaseRepo = resourceLeaseRepository
-        if (decision.acquireLeases.isNotEmpty() && leaseRepo != null) {
-            val resolvedRegistry = registry ?: resourceRegistryResolver(item.rootId)
-            val requests =
-                requirements
-                    .filter { it.mode == ResourceMode.EXCLUSIVE && it.key in decision.acquireLeases }
-                    .distinctBy { it.key }
-                    .map { it.key to resolveTtlSeconds(it, resolvedRegistry) }
-            // Actor id is audit metadata only: exclusivity is keyed on the holder ITEM.
-            when (val acquired = claims.acquireLeases(item.id, actorClaim?.id, requests).orAbort()) {
-                is LeaseAcquireResult.Success -> {}
-                is LeaseAcquireResult.Contended -> return ApplyResult.Contended(acquired.contendedKeys, acquired.retryAfterMs)
-            }
-        }
-
         val previousRole = decision.lifecycleFrom()
         val targetRole = decision.lifecycleTarget()
         val touchesTerminal = targetRole == Role.TERMINAL || previousRole == Role.TERMINAL
@@ -765,6 +754,22 @@ class AdvanceService(
                     now
                 )?.takeUnless { LifecycleClass.crosses(targetRole, it) }
         val toStore = if (reopenPin != null) updatedItem.copy(pin = reopenPin) else updatedItem
+
+        // Leases are acquired only after the re-pin read above: a config fault there must abort this apply before any
+        // lease exists, or a cascade that skips on the fault would commit a lease on a parent it did not move.
+        if (decision.acquireLeases.isNotEmpty() && leaseRepo != null) {
+            val resolvedRegistry = registry ?: resourceRegistryResolver(item.rootId)
+            val requests =
+                requirements
+                    .filter { it.mode == ResourceMode.EXCLUSIVE && it.key in decision.acquireLeases }
+                    .distinctBy { it.key }
+                    .map { it.key to resolveTtlSeconds(it, resolvedRegistry) }
+            // Actor id is audit metadata only: exclusivity is keyed on the holder ITEM.
+            when (val acquired = claims.acquireLeases(item.id, actorClaim?.id, requests).orAbort()) {
+                is LeaseAcquireResult.Success -> {}
+                is LeaseAcquireResult.Contended -> return ApplyResult.Contended(acquired.contendedKeys, acquired.retryAfterMs)
+            }
+        }
 
         val updated =
             workItemRepository.update(toStore)
