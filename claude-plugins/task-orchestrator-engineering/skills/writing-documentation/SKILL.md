@@ -1,6 +1,6 @@
 ---
 name: writing-documentation
-description: "Decides what a document holds and what it leaves to the code: names the audience first, keeps the why, the invariants, the traps and the knowledge that lives outside the code, points at the defining file instead of copying values, and cuts what no reader needs. Use when writing, rewriting or cutting a README, an architecture or contributor guide, user documentation, or an agent instruction file such as CLAUDE.md or AGENTS.md, and when a change makes a document's subject obsolete."
+description: "What a document holds and what it leaves to the code. Use when writing, rewriting or cutting a README, an architecture or contributor guide, user documentation or an agent instruction file (CLAUDE.md, AGENTS.md), and when a change makes a document's subject obsolete."
 user-invocable: false
 ---
 

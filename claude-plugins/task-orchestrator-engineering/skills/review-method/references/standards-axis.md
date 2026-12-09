@@ -47,11 +47,3 @@ Judge the test code the change adds or edits by the same list: duplication, comp
 and naming apply to tests as much as to production code. Whether the tests actually verify the
 behaviour they claim to (their substance, independence and oracles) belongs to the craft of
 writing tests, and is judged by that subject's own criteria rather than here.
-
-## Severity on this axis
-
-- **Blocking**: construction that will cause wrong behaviour, or makes the code unsafe to change: a
-  broken dependency direction, a swallowed error that hides a failure, duplicated logic that must
-  stay in step, a breach of a written project standard the project treats as mandatory.
-- **Observation**: anything that only makes the code harder to read or extend: a naming
-  inconsistency, a small speculative abstraction, leftover debug output, a missed chance to reuse.

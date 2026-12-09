@@ -41,10 +41,3 @@ requirement wanted, and check the change against that:
   reported, data is not lost).
 
 A change that meets the letter of a criterion and breaks its intent fails it.
-
-## Severity on this axis
-
-- **Blocking**: a stated criterion is not met; a criterion was dropped without a stated reason; a
-  non-goal was crossed; the change produces wrong behaviour a user or caller can reach.
-- **Observation**: the behaviour is right but its evidence is thin; an unexplained change that does
-  no harm; a gap in implied behaviour that is minor or unlikely to be reached.

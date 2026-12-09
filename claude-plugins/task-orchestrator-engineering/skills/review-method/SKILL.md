@@ -1,6 +1,6 @@
 ---
 name: review-method
-description: "Method for reviewing a code change: a spec axis (does it do the right thing), a standards axis (is it built well) and a defect search beyond the stated criteria. Every finding names its axis and carries location, expected and source, found, severity and confidence; the review closes with a verdict per axis and one overall verdict. Use when reviewing a diff, branch or pull request someone else wrote, or when writing up review findings and a verdict for a change."
+description: "Method for reviewing a code change, its findings and verdict. Use when reviewing a diff, branch or pull request someone else wrote, or when writing up review findings and a verdict."
 user-invocable: false
 ---
 
@@ -32,7 +32,7 @@ found, precisely enough that someone else can act on it.
 1. [Spec axis](references/spec-axis.md): does the change do what was asked.
 2. [Standards axis](references/standards-axis.md): is it built well.
 3. [Defect search](references/defect-search.md): what breaks it that the stated criteria never
-   mention. It includes the [security baseline](references/security.md).
+   mention. It includes the Security baseline below.
 
 Work the spec axis first: a change that does the wrong thing does not become right by being well
 built, and knowing what it must do tells you where to look for defects.
@@ -54,8 +54,7 @@ defect takes.
 - **Expected, and its source**: what should be there, and where that expectation comes from (the
   criterion, the standard, or the correct behaviour the change must have).
 - **Found**: what is actually there.
-- **Severity**: blocking or observation, by the "Severity on this axis" rules of the finding's
-  axis ([spec](references/spec-axis.md), [standards](references/standards-axis.md)).
+- **Severity**: blocking or observation, by the Severity rules below for the finding's axis.
 - **Confidence**: how sure you are that this is a real problem and not a misreading, with what
   would settle it when you are not sure.
 
@@ -65,6 +64,41 @@ Specific: "spec, the header parser, at the line that splits each header line on 
 expected a blank header line to give an empty result (criterion 3, 'blank input is accepted');
 found it reads the second part of the split, which does not exist, and fails with an out-of-range
 index error. Blocking. High confidence: reproduced with an input of a single newline."
+
+## Severity
+
+**Spec axis**
+
+- **Blocking**: a stated criterion is not met; a criterion was dropped without a stated reason; a
+  non-goal was crossed; the change produces wrong behaviour a user or caller can reach.
+- **Observation**: the behaviour is right but its evidence is thin; an unexplained change that does
+  no harm; a gap in implied behaviour that is minor or unlikely to be reached.
+
+**Standards axis**
+
+- **Blocking**: construction that will cause wrong behaviour, or makes the code unsafe to change: a
+  broken dependency direction, a swallowed error that hides a failure, duplicated logic that must
+  stay in step, a breach of a written project standard the project treats as mandatory.
+- **Observation**: anything that only makes the code harder to read or extend: a naming
+  inconsistency, a small speculative abstraction, leftover debug output, a missed chance to reuse.
+
+## Security baseline
+
+Check these on any change. This is a floor, not a security audit. A finding takes its axis by the
+rule in [defect search](references/defect-search.md).
+
+- **Untrusted input reaching a sink.** A value from outside reaches a query, shell command, file
+  path, fetched URL, markup, template or deserializer without being passed as data, encoded for
+  that sink or checked against what is allowed.
+- **Authorization.** Each new or changed entry point checks, where the caller cannot bypass it,
+  that this caller may do this action on this object. Being signed in is not enough.
+- **Secrets.** No real credential, key or token in code, configuration or test data. None, and no
+  personal data, in a log, error message or response.
+- **Unsafe defaults.** With nothing configured, nothing is open: no access without a check, no
+  verification turned off, no debug surface on, no permission wider than needed. A check that
+  fails refuses.
+- **New dependencies.** It is needed, it is the intended package from a maintained source, its
+  version is fixed the way the project fixes versions, and what it can reach is acceptable.
 
 ## Report everything
 

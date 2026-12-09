@@ -1,6 +1,6 @@
 ---
 name: decomposing-work
-description: "Decides how a planned scope is cut into pull requests and work items: where a PR boundary goes, how big one item is, which dependency edges are real, and what a breakdown records. Use when cutting an approved scope into PRs and items, when judging a proposed cut, or when asked whether work should ship as one PR or several."
+description: "Cutting a planned scope into pull requests and work items. Use when cutting an approved scope into PRs and items, when judging a proposed cut, or when asked whether work should ship as one PR or several."
 user-invocable: false
 ---
 
@@ -51,7 +51,6 @@ Prefer thin end-to-end slices that each leave something working over one item pe
 
 - Add an edge only for a real dependency: B needs something A produces, or B cannot be reviewed until A exists. Ordering for taste is not a dependency.
 - A wave is a dependency layer: the items with no unmet edge. List the items, add the edges, then read the waves off.
-- Items that share files in one wave are merged, ordered with an edge, or kept in the wave when the project's tooling serializes edits to the shared file.
 - More layers do not mean more PRs. Waves run inside one PR unless section 2 applies.
 
 ## 5. What a breakdown records
@@ -60,23 +59,4 @@ Prefer thin end-to-end slices that each leave something working over one item pe
 - Items: type and a one-line scope each.
 - Edges, each with the reason it exists.
 - Waves, written as the derived layers.
-- Files shared by more than one item, and how each is resolved (merged, ordered, or serialized by tooling).
-
-## Checklist
-
-- [ ] Default is one PR; every boundary names a reason from section 2.
-- [ ] No boundary rests on the scope's overall size, wave count or wanting a checkpoint.
-- [ ] Each item is one context, one acceptance set, one verdict, one green commit.
-- [ ] No item is too small to carry its own fixed cost.
-- [ ] Every edge is a real dependency; waves are derived from them.
-- [ ] No two items in one wave edit the same file, unless the project's tooling serializes edits to it.
-- [ ] The cut is recorded in the shape of section 5.
-
-## Worked example
-
-A refactor moves a body of code into a new package layout and then tightens the rules around it. The move is a scripted rename of files and imports, a diff the reader of the PR can follow in one sitting.
-
-- **Items:** (A) one mechanical-move item, scripted across the files and judged by "the tree still builds and behaviour is unchanged"; (B1..Bn) one semantic item per package, each making that package's own changes; (C) one rules-and-guards item that adds the checks which keep the new layout in place.
-- **Edges:** A before every B, because the semantic work edits the moved files; every B before C, because the guards would fail until each package is done. The B items touch different packages, so no edge among them.
-- **Waves (derived):** {A}, then {B1..Bn}, then {C}.
-- **PR boundaries:** One PR. Reason 4 was considered and rejected: the moves and the semantics are separate items, and the move's diff is small enough that it does not bury the semantic changes for the reader of the PR. Nothing else on the list applies. Had the move's diff been too large to review beside the behaviour change, reason 4 would have made it its own PR.
+- Files shared by more than one item, and how each is resolved.

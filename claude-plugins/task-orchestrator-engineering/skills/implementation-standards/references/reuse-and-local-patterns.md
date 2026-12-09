@@ -10,6 +10,7 @@
   changing).
 - When something close exists, extend it rather than adding a near-duplicate next to it. Two
   functions that do almost the same thing drift apart, and the next fix lands in only one of them.
+- Name in the change's report what you searched for and what you reused or extended.
 
 ## Changing shared code
 
@@ -29,13 +30,3 @@
 - The exception is a pattern that is itself a defect: it is unsafe, it loses or hides an error, or
   it produces a wrong result. Do not copy it into new code: write the new code correctly, and
   report the existing occurrences instead of rewriting them in the same change.
-
-## Signs it was followed
-
-- The change's report names what was searched for and what existing code was reused or extended.
-- No new function duplicates the logic of an existing one in the shared modules or nearby.
-- Every caller of changed shared code still works or is updated in the same diff.
-- New code uses the same naming, error style, logging style and test style as its neighbours.
-- No dependency is added where an existing one covers the need, or the report says why one was.
-- Local patterns are followed, except a defective one: it is absent from the new code, and its
-  existing occurrences are reported, not rewritten in this change.
