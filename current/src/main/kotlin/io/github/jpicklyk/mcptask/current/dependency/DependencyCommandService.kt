@@ -28,7 +28,8 @@ import java.util.UUID
  * ends swapped), duplicates within the request, duplicates against stored rows, then cycles over the
  * normalized blocking edges. Two edges are duplicates when they share the same normalized
  * (from, to, type), whatever their `unblockAt`; a restatement (BLOCKS b to a plus IS_BLOCKED_BY a to b)
- * is therefore a duplicate, never a cycle. A duplicate or a cycle rejects the whole request and stores
+ * is therefore a duplicate, never a cycle. RELATES_TO endpoints are unordered for duplicate identity: a RELATES_TO
+ * edge and its reverse are duplicates. A duplicate or a cycle rejects the whole request and stores
  * nothing. RELATES_TO never forms a cycle.
  *
  * Cycle detection loads the stored blocking edges reachable downstream of the request's blocked items
@@ -138,10 +139,10 @@ class DependencyCommandService(
         val storedKeys = HashMap<Triple<UUID, UUID, DependencyType>, Dependency>()
         for (row in stored.values.flatten()) {
             val n = row.normalized()
-            storedKeys.putIfAbsent(Triple(n.fromItemId, n.toItemId, n.type), row)
+            storedKeys.putIfAbsent(duplicateKey(n), row)
         }
         for (dep in normalized) {
-            val existing = storedKeys[Triple(dep.fromItemId, dep.toItemId, dep.type)] ?: continue
+            val existing = storedKeys[duplicateKey(dep)] ?: continue
             return duplicate(
                 "A dependency of type ${dep.type} already exists between items ${dep.fromItemId} and ${dep.toItemId}",
                 existing.id.toString()
@@ -280,12 +281,23 @@ class DependencyCommandService(
         return null
     }
 
+    /**
+     * The identity two edges are duplicates by: the normalized (from, to, type). RELATES_TO is symmetric, so its
+     * endpoints are ordered and the reverse edge is the same key.
+     */
+    private fun duplicateKey(dep: Dependency): Triple<UUID, UUID, DependencyType> =
+        if (dep.type == DependencyType.RELATES_TO && dep.fromItemId > dep.toItemId) {
+            Triple(dep.toItemId, dep.fromItemId, dep.type)
+        } else {
+            Triple(dep.fromItemId, dep.toItemId, dep.type)
+        }
+
     /** Normalizes [deps] and rejects a duplicate within the request. */
     private fun checkRequest(deps: List<Dependency>): Outcome<List<Dependency>> {
         val normalized = deps.map { it.normalized() }
         val seen = HashSet<Triple<UUID, UUID, DependencyType>>()
         for (dep in normalized) {
-            if (!seen.add(Triple(dep.fromItemId, dep.toItemId, dep.type))) {
+            if (!seen.add(duplicateKey(dep))) {
                 return Outcome.Err(
                     duplicate("Duplicate dependency within batch: ${dep.fromItemId} -> ${dep.toItemId} (${dep.type})", null)
                 )

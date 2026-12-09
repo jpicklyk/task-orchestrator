@@ -88,6 +88,7 @@ class AdvanceServiceFactory(
             resourceLeasesEnforced = resourceLeasesEnforced(),
             independencePolicyResolver = { workItem: WorkItem -> configResolver.resolveIndependencePolicy(workItem.rootId) },
             clock = clock,
+            policy = TransitionPolicy(),
             claimService = claimService,
             schemaPinService = schemaPinService,
             openRunResolver = openRunResolver,

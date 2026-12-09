@@ -13,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.str
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -95,7 +96,7 @@ class ClaimServiceExpiryTest {
     }
 
     private fun advanceService(rig: ClaimRig) =
-        AdvanceService(
+        testAdvanceService(
             workItemRepository = rig.provider.workItemRepository(),
             dependencyRepository = rig.provider.dependencyRepository(),
             noteRepository = rig.provider.noteRepository(),

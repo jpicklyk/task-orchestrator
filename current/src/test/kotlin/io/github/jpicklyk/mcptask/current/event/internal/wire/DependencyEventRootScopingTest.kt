@@ -363,11 +363,16 @@ class DependencyEventRootScopingTest {
             val bus = ApiEventBus()
             val provider = eventWiredContext(db.databaseManager, delegate, bus)
 
-            val (_, itemA, itemB) = createRootAndChildren(provider, "ProbeC")
+            val (root, itemA, itemB) = createRootAndChildren(provider, "ProbeC")
+            val itemC =
+                provider
+                    .workItemRepository()
+                    .create(WorkItem(title = "ProbeC C", parentId = root.id, depth = 1))
             val baselineCount = bus.projectedEvents().size
 
-            // A -> B and B -> A would be a rejected cycle for BLOCKS; RELATES_TO is exempt from
-            // cycle detection, so both creates must succeed and both must publish.
+            // RELATES_TO is exempt from cycle detection, so two RELATES_TO creates between different
+            // pairs both succeed and both publish. (The reverse of an existing RELATES_TO edge is a
+            // duplicate, so the second create uses a distinct pair.)
             provider.dependencyCommandService
                 .create(
                     listOf(Dependency(fromItemId = itemA.id, toItemId = itemB.id, type = DependencyType.RELATES_TO)),
@@ -376,13 +381,13 @@ class DependencyEventRootScopingTest {
                 .single()
             provider.dependencyCommandService
                 .create(
-                    listOf(Dependency(fromItemId = itemB.id, toItemId = itemA.id, type = DependencyType.RELATES_TO)),
+                    listOf(Dependency(fromItemId = itemB.id, toItemId = itemC.id, type = DependencyType.RELATES_TO)),
                     caller = null,
                 ).orThrow()
                 .single()
 
             val events = bus.projectedEvents().drop(baselineCount)
-            assertEquals(2, events.size, "both RELATES_TO creates must publish; neither is rejected as a cycle")
+            assertEquals(2, events.size, "both RELATES_TO creates must publish")
             assertTrue(events.all { it.event == ApiEventType.DEPENDENCY_ADDED })
         }
 

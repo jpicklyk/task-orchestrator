@@ -8,7 +8,6 @@ import io.github.jpicklyk.mcptask.current.claim.ReleaseResult
 import io.github.jpicklyk.mcptask.current.item.internal.sqlite.countByFilters
 import io.github.jpicklyk.mcptask.current.item.internal.sqlite.findByFilters
 import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceOutcome
-import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceService
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimStatus
@@ -19,6 +18,7 @@ import io.github.jpicklyk.mcptask.current.model.proof.VerificationStatus
 import io.github.jpicklyk.mcptask.current.test.P7Raw
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -329,7 +329,7 @@ class P7ClaimClockStoreTest {
             assertIs<ClaimResult.Success>(claims.claim(item.id, "agent-a", 600))
             val claimed = assertNotNull(items.getById(item.id))
             val service =
-                AdvanceService(
+                testAdvanceService(
                     workItemRepository = provider.workItemRepository(),
                     dependencyRepository = provider.dependencyRepository(),
                     noteRepository = provider.noteRepository(),
