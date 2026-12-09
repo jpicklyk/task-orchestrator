@@ -1,0 +1,242 @@
+== strict-case: note missing role [root]
+E /work_item_schemas/feature-task/notes/0 | Schema 'feature-task' entry[0] (key='spec') is missing required field 'role'; skipping
+== strict-case: note role Work (wrong case) [root]
+E /work_item_schemas/feature-task/notes/0/role | Schema 'feature-task' entry[0] (key='spec') has invalid role 'Work' (valid: [queue, work, review]); skipping
+== strict-case: unknown note-entry key [root]
+E /work_item_schemas/feature-task/notes/0/foo | Schema 'feature-task' entry (key='spec') has unknown key 'foo'
+== strict-case: unknown schema-level key [root]
+E /work_item_schemas/feature-task/bogus | Schema 'feature-task' has unknown key 'bogus'
+== strict-case: lifecycle bogus [root]
+E /work_item_schemas/feature-task/lifecycle | Schema 'feature-task' has invalid lifecycle value 'bogus'; defaulting to AUTO
+== strict-case: lifecycle auto-reopen (removed) [root]
+E /work_item_schemas/feature-task/lifecycle | Schema 'feature-task': lifecycle 'auto-reopen' was removed (it behaved exactly like 'auto'); treating as 'auto'
+== strict-case: seat without a name [root]
+E /work_item_schemas/feature-task/seats/1 | Schema 'feature-task' seats[1] is missing required field 'name'; skipping
+== strict-case: dispatch effort HIGH (wrong case) [root]
+E /traits/delegated/dispatch/work/effort | Trait 'delegated' dispatch.work.effort has invalid value 'HIGH' (valid: [low, medium, high, xhigh, max]); dropping
+== strict-case: schema_resolution (removed top-level key) [root]
+E /schema_resolution | schema_resolution was removed in 4.0 and has no effect; schemas resolve by one fixed precedence rule (per-root type, server type, per-root default, server default)
+== strict-case: top-level orchestration (plugin key moved under extensions) [root]
+E /orchestration | Unknown top-level section 'orchestration'
+== strict-case: top-level retrospective (plugin key moved under extensions) [root]
+E /retrospective | Unknown top-level section 'retrospective'
+== strict-case: top-level actor_attribution (plugin key moved under extensions) [root]
+E /actor_attribution | Unknown top-level section 'actor_attribution'
+== runs-invalid fixture [root]
+E /runs/budgets/attempts_per_seat | attempts_per_seat must be an integer greater than 0
+E /runs/budgets/max_active_seats | max_active_seats must be an integer greater than 0
+E /runs/foo | Unknown key 'runs.foo'
+E /runs/stall_after | stall_after must be an integer greater than 0 (seconds)
+== runs not a mapping [root]
+E /runs | runs must be a mapping
+== runs budgets not a mapping [root]
+E /runs/budgets | budgets must be a mapping
+== runs removed and unknown budget keys [root]
+E /runs/budgets/attempts_per_seat | attempts_per_seat must be an integer greater than 0
+E /runs/budgets/bogus | Unknown key 'runs.budgets.bogus'
+E /runs/budgets/cost_usd | runs.budgets.cost_usd was removed in 5.0 (run token and cost budgets stopped applying in 4.0.1); delete it. The run ceilings are runs.budgets.attempts_per_seat and runs.budgets.max_active_seats
+E /runs/budgets/tokens | runs.budgets.tokens was removed in 5.0 (run token and cost budgets stopped applying in 4.0.1); delete it. The run ceilings are runs.budgets.attempts_per_seat and runs.budgets.max_active_seats
+E /runs/stall_after | stall_after must be an integer greater than 0 (seconds)
+== runs valid [root]
+== decision_classes not a mapping [root]
+E /decision_classes | decision_classes must be a mapping
+== decision_classes every defect [root]
+E /decision_classes | property 'Bad_Name' name is not valid: does not match the regex pattern ^[a-z][a-z0-9_-]{0,63}$
+E /decision_classes/Bad_Name | a decision class name must match ^[a-z][a-z0-9_-]{0,63}$
+E /decision_classes/attempt-cap/answerers | cannot be lowered below director-or-human
+E /decision_classes/attempt-cap/autonomy | autonomy must be one of: answer, ask
+E /decision_classes/attempt-cap/expires_after | expires_after must be an integer greater than 0 (seconds)
+E /decision_classes/attempt-cap/freeform | freeform must be true or false
+E /decision_classes/attempt-cap/on_expiry | on_expiry must be escalate
+E /decision_classes/attempt-cap/severity | severity must be one of: high, normal, low
+E /decision_classes/humans/autonomy | a human-only class is always ask
+E /decision_classes/not-a-map | a decision class must be a mapping
+E /decision_classes/odd/answerers | answerers must be one of: human-only, director-or-human, any-actor
+E /decision_classes/odd/expires_after | expires_after must be an integer greater than 0 (seconds)
+E /decision_classes/odd/mystery | Unknown key 'decision_classes.odd.mystery'
+== run_steps not a list [root]
+E /run_steps | run_steps must be a list
+== run_steps null [root]
+E /run_steps | run_steps must be a list
+== run_steps every defect [root]
+E /run_steps/0 | a run step must be a mapping
+E /run_steps/1 | required property 'step' not found
+E /run_steps/1/step | step must be a name matching ^[a-z0-9][a-z0-9._-]{0,99}$
+E /run_steps/2/step | step must be a name matching ^[a-z0-9][a-z0-9._-]{0,99}$
+E /run_steps/2/when | when must be post-run, post-merge or accept
+E /run_steps/3 | a run step must name a skill, a rule or both
+E /run_steps/4/applies_to | applies_to must be a non-empty list of repo-relative patterns
+E /run_steps/4/rule | rule must be a rule key
+E /run_steps/4/skill | skill must be a non-empty string
+E /run_steps/5/applies_to | applies_to must be a non-empty list of repo-relative patterns
+E /run_steps/5/applies_to/3 | integer found, string expected
+E /run_steps/5/command | a step's command stays in the checkout
+E /run_steps/5/extra | Unknown key 'run_steps[5].extra'
+E /run_steps/5/step | step 'a' repeats an earlier step
+== both schema styles [root]
+E /note_schemas | 'note_schemas' cannot be combined with 'work_item_schemas'; use 'work_item_schemas' only
+== server-only key in a root document [root]
+E /resources | 'resources' is server-only and cannot be set in a per-root config
+== lifecycle none declares seats and a required note [root]
+E /work_item_schemas/log/notes/0/required | a 'lifecycle: none' schema cannot declare a required note (no gate runs on a lifecycle-free item)
+E /work_item_schemas/log/seats | a 'lifecycle: none' schema cannot declare seats (a lifecycle-free item has no phases)
+W /work_item_schemas/log | Schema 'log': required note 'n' (role 'work') is not owned by any declared seat; listed under 'unowned' in missingBySeat
+== unknown default trait [root]
+E /work_item_schemas/t/default_traits/0 | default trait 'ghost' is not defined in this document or in the server config
+E /work_item_schemas/t/default_traits/1 | default trait 'ghost' is not defined in this document or in the server config
+== undeclared trait resource, no server layer [root]
+E /traits/locked/resources/0 | resource 'db-cred' is not declared in the server resource registry
+E /traits/locked/resources/1 | must be valid to one and only one schema, but 0 are valid
+E /traits/locked/resources/1 | object found, string expected
+E /traits/locked/resources/1/key | resource 'other-cred' is not declared in the server resource registry
+E /traits/locked/resources/1/mode | Trait 'locked' resources[1] (key='other-cred') has unknown mode 'weird'; defaulting to exclusive
+E /traits/locked/resources/1/ttlSeconds | Trait 'locked' resources[1] (key='other-cred') has non-numeric 'ttlSeconds' value 'x'
+E /traits/locked/resources/2 | Trait 'locked' resources[2] is neither a string nor a map; skipping
+E /traits/locked/resources/3 | Trait 'locked' resources[3] is missing required field 'key'; skipping
+E /traits/locked/resources/4 | Trait 'locked' resources[4] has invalid key 'BAD'; skipping
+E /traits/locked/resources/4 | resource 'BAD' is not declared in the server resource registry
+== trait resource against a server registry [root]
+E /traits/locked/resources/1 | resource 'nope-cred' is not declared in the server resource registry
+== server registry defects [server]
+E /resources | property 'Bad Key' name is not valid: does not match the regex pattern ^[a-z0-9][a-z0-9\-_./]*$
+E /resources/Bad Key | Resource registry key 'Bad Key' is invalid (must match '^[a-z0-9][a-z0-9\-_./]*$', max 128 chars); skipping
+E /resources/not-a-map | Resource registry entry 'not-a-map' is not a map; skipping
+E /resources/text/defaultTtlSeconds | Resource registry entry 'text' has non-numeric 'defaultTtlSeconds' value 'y'; defaulting to 3600s
+E /resources/text/maxHolders | Resource registry entry 'text' has non-numeric 'maxHolders' value 'x'; defaulting to 1
+E /resources/two/maxHolders | Resource registry entry 'two': maxHolders > 1 not yet supported; skipping entry
+E /resources/zero/budgetLimit | Resource registry entry 'zero' uses 'budgetLimit', which is reserved for future use
+E /resources/zero/defaultTtlSeconds | Resource registry entry 'zero' has defaultTtlSeconds '999999' out of bounds (1..86400); defaulting to 3600s
+E /resources/zero/maxHolders | Resource registry entry 'zero' has maxHolders '0' below 1; defaulting to 1
+== server document with runs and decision_classes defects [server]
+E /decision_classes | property 'Bad' name is not valid: does not match the regex pattern ^[a-z][a-z0-9_-]{0,63}$
+E /decision_classes/Bad | a decision class name must match ^[a-z][a-z0-9_-]{0,63}$
+E /run_steps | run_steps must be a list
+E /runs/stall_after | stall_after must be an integer greater than 0 (seconds)
+== dispatch defects [root]
+E /traits/t/dispatch/bogus | Trait 't' dispatch has invalid phase 'bogus' (valid: [queue, work, review]); skipping
+E /traits/t/dispatch/queue/seats/s2 | Trait 't' dispatch.queue.seats.s2 is not a map; skipping
+E /traits/t/dispatch/queue/seats/s3 | Trait 't' dispatch.queue.seats.s3 has no valid fields; skipping
+E /traits/t/dispatch/queue/seats/s4 | Trait 't' dispatch.queue.seats.s4 has no valid fields; skipping
+E /traits/t/dispatch/queue/seats/s4/extra | Trait 't' dispatch.queue.seats.s4 has unknown field 'extra'
+E /traits/t/dispatch/review | Trait 't' dispatch.review is not a map; skipping
+E /traits/t/dispatch/work | Trait 't' dispatch.work has no valid fields; skipping
+E /traits/t/dispatch/work/agent | Trait 't' dispatch.work.agent has non-string value '5'; dropping
+E /traits/t/dispatch/work/effort | Trait 't' dispatch.work.effort has invalid value 'HIGH' (valid: [low, medium, high, xhigh, max]); dropping
+E /traits/t/dispatch/work/extra | Trait 't' dispatch.work has unknown field 'extra'
+E /traits/t/dispatch/work/model | Trait 't' dispatch.work.model is blank; dropping
+E /traits/t/dispatch/work2 | Trait 't' dispatch has invalid phase 'work2' (valid: [queue, work, review]); skipping
+== trait and schema block defects [root]
+E /traits/t/applies_when | Trait 't' 'applies_when' must be a string
+E /traits/t/builds | Trait 't' 'builds' must be a boolean
+E /traits/t/description | Trait 't' 'description' must be a string
+E /traits/t/extra | Trait 't' has unknown key 'extra'
+E /traits/t/orchestrator/extra | Trait 't' orchestrator block has unknown key 'extra'
+E /traits/t/orchestrator/rules/0 | Trait 't' orchestrator has invalid rule key 'Bad Rule' (expected lowercase letters, digits, '.', '_' or '-', starting alphanumeric, at most 100 characters)
+E /traits/t/orchestrator/skills/0 | Trait 't' orchestrator has invalid skill name '' (expected a non-blank string)
+E /traits/t/orchestrator/skills/1 | Trait 't' orchestrator has invalid skill name '5' (expected a non-blank string)
+E /work_item_schemas/s/builds | Schema 's' 'builds' must be a boolean
+E /work_item_schemas/s/extra | Schema 's' has unknown key 'extra'
+E /work_item_schemas/s/notes/0 | Schema 's' entry[0] is missing required field 'key'; skipping
+E /work_item_schemas/s/notes/1 | Schema 's' entry[1] (key='k') is missing required field 'role'; skipping
+E /work_item_schemas/s/notes/2/role | Schema 's' entry[2] (key='k2') has invalid role 'nope' (valid: [queue, work, review]); skipping
+E /work_item_schemas/s/seats/0/phase | Schema 's' seats[0] (name='a') has invalid or missing 'phase' value 'bogus' (valid: [queue, work, review]); skipping
+E /work_item_schemas/s/seats/1 | Schema 's' seats[1] is missing required field 'name'; skipping
+E /work_item_schemas/s/seats/2 | Schema 's' seats[2] is not a map; skipping
+E /work_item_schemas/s/seats/3/after | Schema 's' seats (name='c') has non-list 'after' value 'x'
+E /work_item_schemas/s/seats/3/effort | Schema 's' seats (name='c') has invalid 'effort' value 'ultra' (valid: [low, medium, high, xhigh, max]); dropping
+E /work_item_schemas/s/seats/3/enters | Schema 's' seats[3] (name='c') has non-boolean 'enters' value 'maybe'; defaulting to false
+E /work_item_schemas/s/seats/3/reads_exclude | Schema 's' seats (name='c') has non-list 'reads_exclude' value '3'
+E /work_item_schemas/s/seats/3/rules | Schema 's' seats (name='c') 'rules' uses the '{ add: [..] }' form, which was removed (decision 0024): state the whole list as a plain list (a stored document still reads its entries as the whole list); ignoring key(s) 'other'
+E /work_item_schemas/s/seats/3/skills/1 | Schema 's' seats (name='c') has invalid skill name '' (expected a non-blank string)
+E /work_item_schemas/s/seats/3/transitions/0 | Schema 's' seats (name='c') has invalid transition 'start' (valid: [complete, block, hold, resume, cancel, reopen]; 'start' is governed by 'enters')
+E /work_item_schemas/s/seats/3/transitions/2 | Schema 's' seats (name='c') has invalid transition '4' (valid: [complete, block, hold, resume, cancel, reopen]; 'start' is governed by 'enters')
+E /work_item_schemas/s/seats/3/writes | Schema 's' seats (name='c') has non-boolean 'writes' value '1'
+W /work_item_schemas/s/seats/4/name | Schema 's' seats[4] is named 'coordinator', a retired name for a run's orchestrator, and this name will be refused in a later release; rename the seat (notes labelled `seat: orchestrator` are orchestrator notes in every schema)
+W /work_item_schemas/s/seats/5/name | Schema 's' seats[5] is named 'orchestrator', a reserved note owner; the orchestrator is not a seat and this name will be refused in a later release: remove the seat entry (notes labelled `seat: orchestrator` are orchestrator notes in every schema)
+== note entry defects [root]
+E /work_item_schemas/s/notes/0/independent_of | Schema 's' entry (key='a') has non-list 'independent_of' value 'q'
+E /work_item_schemas/s/notes/0/lane | Note entry (key='a') has 'lane' on a non-review note
+E /work_item_schemas/s/notes/0/lane/output | does not have a value in the enumeration ["verdict", "findings"]
+E /work_item_schemas/s/notes/0/maxLength | Schema 's' entry (key='a') has non-numeric 'maxLength' value 'y'
+E /work_item_schemas/s/notes/0/purpose | Note entry (key='a') 'purpose' 'nope' is not one of [closure-record, dispatch-provenance, findings-register, finding-dispositions, fix-cycle-rulings, test-plan, carry-in-dispositions, run-pointer, ship-record, goal, finding, ruling]
+E /work_item_schemas/s/notes/0/required | Schema 's' entry (key='a') has non-boolean 'required' value 'x'; defaulting to false
+E /work_item_schemas/s/notes/0/shared | Schema 's' entry (key='a') has non-boolean 'shared' value 'z'; defaulting to false
+E /work_item_schemas/s/notes/0/skill_mode | Note entry 'skill_mode' 'bogus' is not one of [invoke, method-on-diff]; using invoke
+E /work_item_schemas/s/notes/1/lane/after | array found, string expected
+E /work_item_schemas/s/notes/1/lane/after | must be valid to one and only one schema, but 0 are valid
+E /work_item_schemas/s/notes/1/lane/after | must have only unique items in the array
+E /work_item_schemas/s/notes/1/lane/after/0 | Note entry 'lane.after' names the entry's own key 'b'; ignoring that element
+E /work_item_schemas/s/notes/1/lane/after/2 | Note entry 'lane.after' names 'c' twice; ignoring the later copy
+E /work_item_schemas/s/notes/1/lane/after/3 | Note entry 'lane.after' element 3 is not a non-blank string; ignoring the whole after
+E /work_item_schemas/s/notes/1/lane/output | Note entry 'lane.output' 'bad' is not one of [verdict, findings]; using verdict
+E /work_item_schemas/s/notes/1/lane/zz | Note entry 'lane' has unknown key 'zz'
+E /work_item_schemas/s/notes/1/skill | array found, string expected
+E /work_item_schemas/s/notes/1/skill | must be valid to one and only one schema, but 0 are valid
+E /work_item_schemas/s/notes/1/skill | must have only unique items in the array
+E /work_item_schemas/s/notes/1/skill/1 | Note entry 'skill' names 'x' twice; ignoring the later copy
+E /work_item_schemas/s/notes/1/skill/2 | Note entry 'skill' element 2 is not a non-blank string; ignoring the whole skill
+E /work_item_schemas/s/notes/1/skill_mode | Note entry 'skill_mode' has no 'skill' to apply to; using invoke
+E /work_item_schemas/s/notes/10/satisfied_by | Note entry (key='k') 'satisfied_by' must be a map
+E /work_item_schemas/s/notes/11/lane | Note entry (key='l') has 'lane' on a non-review note
+E /work_item_schemas/s/notes/2/lane | Note entry (key='c') 'lane' must be a map
+E /work_item_schemas/s/notes/2/skill | Note entry 'skill' is an empty list
+E /work_item_schemas/s/notes/3/lane/after | Note entry 'lane.after' must be a note key or a list of note keys
+E /work_item_schemas/s/notes/3/skill | Note entry 'skill' must be a string or a list of strings
+E /work_item_schemas/s/notes/4/satisfied_by/options | must have only unique items in the array
+E /work_item_schemas/s/notes/4/satisfied_by/options/1 | Note entry (key='e') 'satisfied_by' lists the option key 'a' twice
+E /work_item_schemas/s/notes/4/skill_mode | Note entry 'skill_mode' has no 'skill' to apply to; using invoke
+E /work_item_schemas/s/notes/5/satisfied_by | Note entry (key='f') 'satisfied_by' needs 'required: true'
+E /work_item_schemas/s/notes/6/satisfied_by/decision_class | Note entry (key='g') 'satisfied_by' needs a decision_class matching ^[a-z][a-z0-9_-]{0,63}$
+E /work_item_schemas/s/notes/7/satisfied_by/options/0 | Note entry (key='h') 'satisfied_by' option key 'A' does not match ^[a-z][a-z0-9_-]{0,31}$
+E /work_item_schemas/s/notes/8/satisfied_by/conditional_options | Note entry (key='i') 'satisfied_by' needs 'conditional_options' to be a non-empty list of option keys
+E /work_item_schemas/s/notes/9/satisfied_by/zz | Note entry (key='j') 'satisfied_by' has unknown key 'zz'
+== policy blocks defects [root]
+E /independence/mode | Invalid independence.mode value 'false' (not a string); defaulting to 'warn' (valid: off, warn, reject -- quote "off": unquoted off is a YAML boolean)
+E /independence/zz | Unknown key 'independence.zz'
+E /note_limits/mode | Invalid note_limits.mode value 'loud'; defaulting to 'warn' (valid: [warn, reject])
+E /status_labels | status_labels section is not a map
+== independence not a mapping [root]
+E /independence | Top-level 'independence' section is not a map; treating as present with defaults
+E /note_limits | integer found, object expected
+== orchestrator block not a mapping [root]
+E /orchestrator | orchestrator block must be a mapping
+== unknown top-level sections [root]
+E /bogus | Unknown top-level section 'bogus'
+E /retrospective | Unknown top-level section 'retrospective'
+== several blocks at once [root]
+E /bogus | Unknown top-level section 'bogus'
+E /decision_classes | property 'Bad' name is not valid: does not match the regex pattern ^[a-z][a-z0-9_-]{0,63}$
+E /decision_classes/Bad | a decision class name must match ^[a-z][a-z0-9_-]{0,63}$
+E /run_steps/0 | a run step must name a skill, a rule or both
+E /run_steps/0/when | when must be post-run, post-merge or accept
+E /runs/stall_after | stall_after must be an integer greater than 0 (seconds)
+E /work_item_schemas/feature-task/lifecycle | Schema 'feature-task' has invalid lifecycle value 'bogus'; defaulting to AUTO
+E /work_item_schemas/feature-task/notes/0 | Schema 'feature-task' entry[0] (key='spec') is missing required field 'role'; skipping
+== satisfied_by two notes and an undeclared class [root]
+E /work_item_schemas/s | only one note may declare satisfied_by, found 'x', 'y'
+W /work_item_schemas/s | note 'x' is satisfied by decision class 'ghost', which is not declared
+== unowned required note and a purpose duplicate [root]
+W /work_item_schemas/s | Schema 's': notes 'y', 'z' share the purpose 'test-plan' and the owning seat 'a'
+W /work_item_schemas/s | Schema 's': required note 'x' (role 'work') is not owned by any declared seat; listed under 'unowned' in missingBySeat
+== default trait order [root]
+W /work_item_schemas/s/default_traits/1 | trait 'second' selects a model for work seat 'a' but follows 'first' in default_traits; the model-selecting trait now wins regardless of order, so this order is deprecated (migration aid)
+== fan-out and no schemas [root]
+E /traits/a/resources/0 | resource 'r' is not declared in the server resource registry
+E /traits/b/resources/0 | resource 'r' is not declared in the server resource registry
+E /traits/c/resources/0 | resource 'r' is not declared in the server resource registry
+W /traits | Resource 'r' is declared by 3 traits (fan-out); contention is likely
+== lint findings [root, lint]
+L /traits/t | trait 't' has no applies_when; say when the trait should be applied
+L /traits/t/notes/0/skill | note 'n' names skill 'some-rule', which is a served rule; consider a rule pointer instead
+L /work_item_schemas/s/notes/0 | optional note 'x' has no seat although schema 's' declares seats; no seat owns it
+L /work_item_schemas/s/notes/0/guidance | guidance of 's/x' is identical to that of: t/n
+L /work_item_schemas/s/notes/0/independent_of/0 | note 'x' is independent_of seat 'zed', which schema 's' does not declare; the independence check skips it
+L /work_item_schemas/s/notes/1 | optional note 'y' has no seat although schema 's' declares seats; no seat owns it
+L /work_item_schemas/s/seats/0 | seat 'a' (work) of type 's' resolves its dispatch without model or effort; declare it on the seat entry or in a trait's dispatch, or the run planner refuses the seat (decision 0024)
+L /work_item_schemas/s/seats/0 | seat 'a' (work) owns no work-phase note in schema 's'
+L /work_item_schemas/s/seats/0/after/0 | seat 'a' lists 'ghost' under after, which schema 's' does not declare
+L /work_item_schemas/s/seats/0/rules/0 | seat 'a' names rule 'missing-rule', which this root does not serve
+L /work_item_schemas/s/seats/0/skills/0 | seat 'a' lists 'some-rule' under skills, but it is a served rule; consider listing it under rules
+L /work_item_schemas/s/seats/1 | seat 'b' (review) of type 's' resolves its dispatch without model or effort; declare it on the seat entry or in a trait's dispatch, or the run planner refuses the seat (decision 0024)
+L /work_item_schemas/s/seats/1 | seat 'b' (review) owns no review-phase note in schema 's'
+L /work_item_schemas/s/seats/1 | seat 'b' declares no skills, so it is bound to no skill (decision 0024); list the skills it works under, or declare skills: [] to bind none
