@@ -1,25 +1,22 @@
 package io.github.jpicklyk.mcptask.current.identity.internal.wire.rest
 
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
+import io.github.jpicklyk.mcptask.current.identity.BearerAuthenticator
+import io.github.jpicklyk.mcptask.current.identity.BearerOutcome
+import io.github.jpicklyk.mcptask.current.identity.BearerSurface
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
 import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
-import io.github.jpicklyk.mcptask.current.identity.TrustDecision
 import io.github.jpicklyk.mcptask.current.identity.credentialResolverFor
-import io.github.jpicklyk.mcptask.current.identity.directorOnlyForbidden
-import io.github.jpicklyk.mcptask.current.identity.extractBearerToken
-import io.github.jpicklyk.mcptask.current.identity.isDirectorOnly
-import io.github.jpicklyk.mcptask.current.identity.keySetUnavailable
-import io.github.jpicklyk.mcptask.current.identity.unauthenticated
 import io.github.jpicklyk.mcptask.current.platform.call.LOCAL_PRINCIPAL
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.rest.AppContribution
 import io.github.jpicklyk.mcptask.current.platform.rest.auth.ApiPrincipalKey
 import io.github.jpicklyk.mcptask.current.platform.rest.auth.withHostOf
 import io.github.jpicklyk.mcptask.current.platform.rest.envelope.respondEnvelopeError
+import io.ktor.http.HttpHeaders
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
-import io.ktor.server.request.header
 import io.ktor.server.request.path
 import io.ktor.server.response.header
 import org.slf4j.LoggerFactory
@@ -75,9 +72,9 @@ class ApiAuthPluginConfig {
  * Ktor application plugin that enforces bearer-token or JWT authentication on every request.
  *
  * **Behavior:**
- * - Extracts `Authorization: Bearer <token>` header.
- * - Resolves the credential through the one bearer pipeline, `CredentialResolver`: bearer mode against the token
- *   entries (SHA-256, constant-time lookup, expiry), JWKS mode through [JwksApiVerifier].
+ * - Authenticates through the one [BearerAuthenticator] (header parsing, `CredentialResolver` lookup, director-path
+ *   predicate): bearer mode against the token entries (SHA-256, constant-time lookup, expiry), JWKS mode through
+ *   [JwksApiVerifier].
  * - On success: attaches the [Principal] (with [Principal.host] from `X-Client-Host`, else the `User-Agent`
  *   product) to `call.attributes[ApiPrincipalKey]`.
  * - A credential whose profile is `director` is confined to `POST /api/v1/ops/director/{tool}`: on any other path
@@ -103,8 +100,12 @@ val ApiBearerAuth =
     ) {
         val logger = LoggerFactory.getLogger("ApiBearerAuth")
         val config = pluginConfig
-        val resolver =
-            credentialResolverFor(config.authConfig, config.tokenEntries, config.jwksVerifier, config.nonRootAnchors, config.clock)
+        val authenticator =
+            BearerAuthenticator(
+                credentialResolverFor(config.authConfig, config.tokenEntries, config.jwksVerifier, config.nonRootAnchors, config.clock),
+                BearerSurface.Rest,
+                logger
+            )
 
         onCall { call ->
             val authConfig = config.authConfig
@@ -132,44 +133,20 @@ val ApiBearerAuth =
                 return@onCall
             }
 
-            val authHeader = call.request.headers["Authorization"]
-            val token = authHeader?.let { extractBearerToken(it) }
-            if (token == null) {
-                logger.debug("Missing or malformed Authorization header")
-                call.response.header("WWW-Authenticate", "Bearer error=\"invalid_request\"")
-                call.respondEnvelopeError(unauthenticated("Missing Authorization header."))
-                return@onCall
-            }
-
-            if (token.isEmpty()) {
-                call.response.header("WWW-Authenticate", "Bearer error=\"invalid_request\"")
-                call.respondEnvelopeError(unauthenticated("Empty token."))
-                return@onCall
-            }
-
-            val resolved =
-                when (val decision = resolver?.resolve(token) ?: TrustDecision.Unauthenticated) {
-                    is TrustDecision.Trusted -> decision.resolved
-                    is TrustDecision.Unavailable -> {
-                        call.respondEnvelopeError(keySetUnavailable(decision, logger))
-                        return@onCall
-                    }
-                    is TrustDecision.Unauthenticated -> {
-                        if (resolver == null) logger.error("JWKS auth mode configured but no JwksApiVerifier provided")
-                        logger.debug("Authentication failed for request to {}", call.request.local.uri)
-                        call.response.header("WWW-Authenticate", "Bearer error=\"invalid_token\"")
-                        call.respondEnvelopeError(unauthenticated("Invalid or expired token."))
-                        return@onCall
-                    }
+            when (
+                val outcome =
+                    authenticator.authenticate(
+                        call.request.headers[HttpHeaders.Authorization],
+                        null,
+                        path
+                    ) { it.withHostOf(call) }
+            ) {
+                is BearerOutcome.Authenticated -> call.attributes.put(ApiPrincipalKey, outcome.principal)
+                is BearerOutcome.Refused -> {
+                    outcome.challenge?.let { call.response.header(HttpHeaders.WWWAuthenticate, it) }
+                    call.respondEnvelopeError(outcome.error)
                 }
-
-            if (resolved.isDirectorOnly() && !isDirectorOpsPath(path)) {
-                logger.debug("Director-profile credential '{}' refused outside the director path", resolved.principal.id)
-                call.respondEnvelopeError(directorOnlyForbidden())
-                return@onCall
             }
-
-            call.attributes.put(ApiPrincipalKey, resolved.principal.withHostOf(call))
         }
     }
 
@@ -192,12 +169,3 @@ internal fun apiBearerAuth(
             publicPaths = publicPaths + extraPublicPaths
         }
     }
-
-/**
- * True for exactly `/api/v1/ops/director/<tool>` with a lowercase snake_case tool name: no trailing slash, no
- * percent-encoding, no dot segment, no other casing. The raw request path is checked, so anything a router might
- * normalize differently is refused rather than admitted.
- */
-internal fun isDirectorOpsPath(path: String): Boolean = DIRECTOR_OPS_PATH.matches(path)
-
-private val DIRECTOR_OPS_PATH = Regex("^/api/v1/ops/director/[a-z0-9_]+$")

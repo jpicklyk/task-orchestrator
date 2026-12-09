@@ -1,16 +1,13 @@
 package io.github.jpicklyk.mcptask.current.event.internal.wire
 
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
+import io.github.jpicklyk.mcptask.current.identity.BearerAuthenticator
+import io.github.jpicklyk.mcptask.current.identity.BearerOutcome
+import io.github.jpicklyk.mcptask.current.identity.BearerSurface
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
 import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
-import io.github.jpicklyk.mcptask.current.identity.TrustDecision
 import io.github.jpicklyk.mcptask.current.identity.credentialResolverFor
-import io.github.jpicklyk.mcptask.current.identity.directorOnlyForbidden
-import io.github.jpicklyk.mcptask.current.identity.extractBearerToken
-import io.github.jpicklyk.mcptask.current.identity.isDirectorOnly
-import io.github.jpicklyk.mcptask.current.identity.keySetUnavailable
-import io.github.jpicklyk.mcptask.current.identity.unauthenticated
 import io.github.jpicklyk.mcptask.current.item.WorkItemRepository
 import io.github.jpicklyk.mcptask.current.model.error.ForbiddenScope
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
@@ -24,11 +21,13 @@ import io.github.jpicklyk.mcptask.current.platform.rest.auth.withHostOf
 import io.github.jpicklyk.mcptask.current.platform.rest.envelope.respondEnvelopeError
 import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
 import io.github.jpicklyk.mcptask.current.platform.tool.invalidField
+import io.ktor.http.HttpHeaders
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.http.HttpRequestLifecycle
+import io.ktor.server.request.path
 import io.ktor.server.response.header
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.route
@@ -197,8 +196,8 @@ private class SseInlineAuthConfig {
  * committed. An auth check inside `sse { }` could therefore no longer send a 401. By running here
  * (an `onCall` handler), the 401/403 is sent before the SSE response is ever constructed.
  *
- * The credential is resolved through the one bearer pipeline (`CredentialResolver`), like [ApiBearerAuth]; a
- * director-profile credential is refused here (the stream is not the director path).
+ * The credential is authenticated by the one [BearerAuthenticator], like [ApiBearerAuth]; a director-profile
+ * credential is refused here (the stream is not the director path).
  *
  * On success it stashes the resolved [Principal] (and token expiry) into `call.attributes` for
  * the SSE handler to read.
@@ -211,13 +210,17 @@ private val sseInlineAuthPlugin =
         val allowQueryToken = pluginConfig.allowQueryToken
         val authConfig = pluginConfig.authConfig
         val workItemRepository = pluginConfig.workItemRepository
-        val resolver =
-            credentialResolverFor(
-                authConfig,
-                pluginConfig.tokenEntries,
-                pluginConfig.jwksVerifier,
-                pluginConfig.nonRootAnchors
-            ) { Instant.now() }
+        val authenticator =
+            BearerAuthenticator(
+                credentialResolverFor(
+                    authConfig,
+                    pluginConfig.tokenEntries,
+                    pluginConfig.jwksVerifier,
+                    pluginConfig.nonRootAnchors
+                ) { Instant.now() },
+                BearerSurface.Sse,
+                sseLogger
+            )
 
         onCall { call ->
             // Opt-in unauthenticated mode (API_AUTH_MODE=none + API_ALLOW_UNAUTHENTICATED=true):
@@ -230,54 +233,24 @@ private val sseInlineAuthPlugin =
                 return@onCall
             }
 
-            // Resolution order: Authorization header → (opt-in) ?token= query param → 401.
-            //
-            // extractBearerToken returns null when the header is absent OR does not use the
-            // Bearer scheme at all (wrong scheme, missing separator) — that case falls through to
-            // the opt-in ?token= path below. A present-but-empty Bearer credential ("Bearer   ")
-            // returns "" (not null), which is NOT treated as "no header" — it proceeds to the
-            // digest/JWKS checks below and fails there with 401 invalid_token, same as before this
-            // fix.
-            val authHeader = call.request.headers["Authorization"]
-            val bearerToken = authHeader?.let { extractBearerToken(it) }
-            val rawToken: String? =
-                when {
-                    bearerToken != null -> bearerToken
-                    allowQueryToken ->
-                        call.request.queryParameters["token"]
-                            ?.trim()
-                            ?.takeIf { it.isNotEmpty() }
-                    else -> null
-                }
-
-            if (rawToken == null) {
-                call.response.header("WWW-Authenticate", "Bearer error=\"invalid_request\"")
-                call.respondEnvelopeError(unauthenticated("Missing bearer token."))
-                return@onCall
-            }
-
-            // Resolve through the one bearer pipeline. A token-file entry carries its own expiry (null: none); a
-            // JWT always carries its `exp`. The check happens ONCE, at connect; an SSE stream outlives it, so the
-            // expiry is carried through to the periodic watchdog below.
-            val resolved =
-                when (val decision = resolver?.resolve(rawToken) ?: TrustDecision.Unauthenticated) {
-                    is TrustDecision.Trusted -> decision.resolved
-                    is TrustDecision.Unavailable -> {
-                        call.respondEnvelopeError(keySetUnavailable(decision, sseLogger))
-                        return@onCall
-                    }
-                    is TrustDecision.Unauthenticated -> {
-                        call.response.header("WWW-Authenticate", "Bearer error=\"invalid_token\"")
-                        call.respondEnvelopeError(unauthenticated("Invalid or expired token."))
+            // The one BearerAuthenticator: the Authorization header first, then (opt-in) the ?token= query param.
+            // A director-profile credential is refused here: the stream is not a director path. The check happens
+            // ONCE, at connect; an SSE stream outlives it, so the expiry is carried through to the watchdog below.
+            val outcome =
+                authenticator.authenticate(
+                    call.request.headers[HttpHeaders.Authorization],
+                    if (allowQueryToken) call.request.queryParameters["token"] else null,
+                    call.request.path()
+                ) { it.withHostOf(call) }
+            val (principal, expiry) =
+                when (outcome) {
+                    is BearerOutcome.Authenticated -> outcome.principal to outcome.expiresAt
+                    is BearerOutcome.Refused -> {
+                        outcome.challenge?.let { call.response.header(HttpHeaders.WWWAuthenticate, it) }
+                        call.respondEnvelopeError(outcome.error)
                         return@onCall
                     }
                 }
-            if (resolved.isDirectorOnly()) {
-                call.respondEnvelopeError(directorOnlyForbidden())
-                return@onCall
-            }
-            val principal = resolved.principal.withHostOf(call)
-            val expiry = resolved.expiresAt
 
             if (!principal.capabilities.grants(ApiCapability.READ)) {
                 call.respondEnvelopeError(ScopeGuard.forbidden(ForbiddenScope.CAPABILITY, ApiCapability.READ.configName()))
