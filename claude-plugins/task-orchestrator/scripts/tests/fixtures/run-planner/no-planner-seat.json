@@ -13,13 +13,13 @@
   "schemas": {
     "aaaaaaaa-1111-4111-8111-111111111111": {
       "status": "ok", "type": "scratch-b", "configFingerprint": "fp1", "configSource": "per-root",
-      "seats": [{ "name": "implementer", "phase": "work", "enters": true, "model": "sonnet", "effort": "medium" }],
-      "notes": [{ "key": "session-tracking", "role": "work", "required": true, "seat": "implementer" }]
+      "seats": [{ "name": "implementer", "phase": "work", "enters": true, "model": "sonnet", "effort": "medium" }, { "name": "reviewer", "phase": "review", "model": "opus", "effort": "high" }],
+      "notes": [{ "key": "session-tracking", "role": "work", "required": true, "seat": "implementer" }, { "key": "review-checklist", "role": "review", "required": true, "seat": "reviewer" }]
     },
     "bbbbbbbb-2222-4222-8222-222222222222": {
       "status": "ok", "type": "scratch-b", "configFingerprint": "fp1", "configSource": "per-root",
-      "seats": [{ "name": "implementer", "phase": "work", "enters": true, "model": "sonnet", "effort": "medium" }],
-      "notes": [{ "key": "session-tracking", "role": "work", "required": true, "seat": "implementer" }]
+      "seats": [{ "name": "implementer", "phase": "work", "enters": true, "model": "sonnet", "effort": "medium" }, { "name": "reviewer", "phase": "review", "model": "opus", "effort": "high" }],
+      "notes": [{ "key": "session-tracking", "role": "work", "required": true, "seat": "implementer" }, { "key": "review-checklist", "role": "review", "required": true, "seat": "reviewer" }]
     }
   },
   "noteOwners": {},

@@ -1412,16 +1412,18 @@ test('[899] an item with no planner stage takes its declared files from an earli
   assert.match(JSON.stringify(two.readState().postRun.items.bbbbbbbb), /verify: /, 'two different earlier answers: the committed file stays unowned')
 })
 
-test('[21608a30] an item of a type with no planner seat passes verify and is advanced', () => {
+test('[21608a30] an item of a type with implementer and reviewer seats only passes verify, is reviewed and is not stopped', () => {
   const commitB = (repo) => {
     writeFileSync(join(repo, 'b.js'), 'x')
     gitIn(repo, ['add', 'b.js'])
     return gitIn(repo, ['commit', '-q', '-m', 'feat: b [bbbbbbbb]', '-m', 'Seat: implementer'])
   }
-  const ex = new Executor({ fixture: 'no-planner-seat.json', headRepo: true, baseFromRepo: true, commitB })
-  assert.equal(ex.run().code, 0)
-  assert.ok(!/verify: /.test(JSON.stringify(ex.readState().postRun.items.bbbbbbbb)), 'no ownership finding')
-  assert.ok(advanceIds(ex).includes(B), 'and the item is advanced')
+  const ex = runToDone({ fixture: 'no-planner-seat.json', noPlannerSeat: true, reviewItems: ['bbbbbbbb'], headRepo: true, baseFromRepo: true, commitB })
+  const row = ex.readState().postRun.items.bbbbbbbb
+  assert.ok(!/verify: /.test(JSON.stringify(row)), 'no ownership finding')
+  assert.ok(advanceIds(ex).includes(B), 'the item is advanced')
+  assert.equal(dispatches(ex, 'reviewer:bbbbbbbb').length, 1, 'and reviewed')
+  assert.notEqual(row.status, 'stopped', JSON.stringify(row))
 })
 
 test('AC2: run_paused on the notified update and, separately, on the advance element copies the answer to paused.json and sends one paused report; no assign or dispatch follows', () => {
