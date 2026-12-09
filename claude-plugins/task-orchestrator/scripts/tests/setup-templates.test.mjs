@@ -46,3 +46,17 @@ test('each template carries its own record', () => {
     assert.deepEqual(lines(file).filter((line) => /^\s*template:/.test(line)), [`    template: ${record}`], file)
   }
 })
+
+test('each template seat runs at its dispatch class', () => {
+  const { classes } = JSON.parse(readFileSync(join(PLUGIN, 'dispatch-policy.json'), 'utf8'))
+  const classOf = { planner: 'planning', implementer: 'implementation', reviewer: 'review' }
+  for (const file of [BASE, ENGINEERING]) {
+    const text = lines(file).join('\n')
+    const seats = [...text.matchAll(/- name: (\S+)\n(?: {8}.*\n)*? {8}model: (\S+)\n {8}effort: (\S+)/g)]
+    assert.deepEqual(seats.map((m) => m[1]), ['reviewer', 'implementer', 'planner', 'implementer'], file)
+    for (const [, name, model, effort] of seats) {
+      const expected = classes[classOf[name]]
+      assert.deepEqual([model, effort], [expected.model, expected.effort], `${file} ${name}`)
+    }
+  }
+})
