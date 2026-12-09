@@ -33,6 +33,7 @@ import io.github.jpicklyk.mcptask.current.test.itemsWrite
 import io.github.jpicklyk.mcptask.current.test.okId
 import io.github.jpicklyk.mcptask.current.test.okResult
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import io.github.jpicklyk.mcptask.current.test.transitionOp
 import io.github.jpicklyk.mcptask.current.test.treeItemId
@@ -246,7 +247,7 @@ class EventActorRootIdTest {
             // event it records itself); that event projects as item.advanced.
             val (wired, unitOfWork) = eventWiredUnit(db.databaseManager, repositoryProvider, bus)
             val outcome =
-                AdvanceService(
+                testAdvanceService(
                     workItemRepository = wired.workItemRepository(),
                     dependencyRepository = wired.dependencyRepository(),
                     noteRepository = wired.noteRepository(),
