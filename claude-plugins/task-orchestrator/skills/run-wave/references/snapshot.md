@@ -76,7 +76,7 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
   skill name, a non-empty string) for its procedure, a `rule` for its must-dos, or both. `step` and `rule` are rule
   keys (lowercase letters, digits, dot, underscore, hyphen; start alphanumeric; 1-100 characters), `when` is
   `post-run`, `post-merge` or `accept`, `appliesTo` the same pattern list as `profile.verify[].appliesTo`; unknown
-  entry keys are ignored, and a `command` stays in the checkout. `plan` copies the entries in order to
+  entry keys are ignored, and a `command` is refused. `plan` copies the entries in order to
   `meta.postRun` (`[]` when `runSteps` is absent or `features` does not list it); `post-run-steps` selects them. A
   `profile.postRun` key is not read: `meta.warnings` says it is ignored.
 - `profile.review` - optional: `"handoff"`, `"generic"` or `{mode, skill?, step?, onFail?}` (`mode` handoff or

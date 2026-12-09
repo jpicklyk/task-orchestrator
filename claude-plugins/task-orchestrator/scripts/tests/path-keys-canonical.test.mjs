@@ -17,6 +17,8 @@ import { dirname, join } from 'node:path'
 
 import { loadCore, fakeAgent, fakeParallel, planFixture, itemFixture, stages } from './workflow-harness.mjs'
 import * as rel from '../run-exec-lib.mjs'
+import * as verifyLib from '../lib/run-verify.mjs'
+import * as waveCore from '../lib/wave-core.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ROOT = join(HERE, '..', '..')
@@ -110,7 +112,7 @@ function implKeys(files, { worktree = WT, repoRoot = REPO } = {}) {
   return core.lockKeysFor(item, item.stages[1], { planner: { mainFiles: files, docFiles: [] } }, plan)
 }
 
-// ── S3: relativizePath canonicalization table, core and run-exec-lib in parity ─────────────────
+// ── S3: relativizePath canonicalization table, the harness core and wave-core in parity ─────────────────
 
 const CANON_CASES = [
   // [p, roots, expected] — from the relativizePath doc comment (Canonicalization + Root stripping)
@@ -135,13 +137,13 @@ const CANON_CASES = [
   ['D:\\Repo\\.\\src\\x.js', ['d:/repo'], 'src/x.js'],
 ]
 
-test('S3: core and run-exec-lib relativizePath canonicalize every spelling to the documented result', () => {
+test('S3: the harness core and wave-core relativizePath canonicalize every spelling to the documented result', () => {
   const core = loadCore(SCRIPT_PATH)
   for (const [p, roots, want] of CANON_CASES) {
     const a = core.relativizePath(p, roots)
-    const b = rel.relativizePath(p, roots)
+    const b = waveCore.relativizePath(p, roots)
     assert.equal(a, want, `core.relativizePath(${JSON.stringify(p)}, ${JSON.stringify(roots)})`)
-    assert.equal(b, want, `rel.relativizePath(${JSON.stringify(p)}, ${JSON.stringify(roots)})`)
+    assert.equal(b, want, `waveCore.relativizePath(${JSON.stringify(p)}, ${JSON.stringify(roots)})`)
     assert.equal(b, a, `parity for ${JSON.stringify(p)}`)
   }
 })
@@ -313,7 +315,7 @@ function crossVerify(declA, aFiles, declB, bFiles) {
       { sha: 'cccc222', subject: 'feat: b [bbbbbbbb]', body: 'why\n\nSeat: implementer', files: bFiles },
     ],
   }
-  const out = rel.verify(doc, result, gitFacts)
+  const out = verifyLib.verify(doc, result, gitFacts)
   return out.items.find((i) => i.short === 'aaaaaaaa').findings
 }
 
@@ -368,14 +370,14 @@ test('probe: SRC/./X.js keys canonically and conflicts with file:src/x.js (case-
 })
 
 test('probe: a bare drive root C:\\ stays unrooted and takes the worktree key', () => {
-  assert.equal(rel.relativizePath('C:\\', [WT, REPO]), 'c:/')
+  assert.equal(waveCore.relativizePath('C:\\', [WT, REPO]), 'c:/')
   assert.deepEqual(implKeys(['C:\\']), [`worktree:${WT}`])
 })
 
 test('probe: src/*/. canonicalizes to src/*', () => {
   const core = loadCore(SCRIPT_PATH)
   assert.equal(core.relativizePath('src/*/.', [WT, REPO]), 'src/*')
-  assert.equal(rel.relativizePath('src/*/.', [WT, REPO]), 'src/*')
+  assert.equal(waveCore.relativizePath('src/*/.', [WT, REPO]), 'src/*')
 })
 
 test('probe: duplicate whole-tree spellings dedupe to one worktree key', () => {

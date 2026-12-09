@@ -22,6 +22,8 @@ import { planFixture, itemFixture } from './workflow-harness.mjs'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import { buildPlanDoc } from '../run-planner-lib.mjs'
 import * as rel from '../run-exec-lib.mjs'
+import * as verifyLib from '../lib/run-verify.mjs'
+import * as runExec from '../run-exec.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SERVER_RUN_ID = '8f14e45f-ceea-4672-8a3e-5e8f4a9b7c10'
@@ -121,7 +123,7 @@ function runVerify({
   for (const c of commits) exists[c.sha] = true
   const gitFacts = { exists, commits }
   const priorDoc = typeof prior === 'function' ? prior(item) : undefined
-  const out = priorDoc === undefined ? rel.verify(doc, result, gitFacts) : rel.verify(doc, result, gitFacts, priorDoc)
+  const out = priorDoc === undefined ? verifyLib.verify(doc, result, gitFacts) : verifyLib.verify(doc, result, gitFacts, priorDoc)
   return { out, row: out.items.find((i) => i.short === SHORT), doc, result, gitFacts, item }
 }
 
@@ -187,11 +189,11 @@ test('S4: a prior\'s files count in cross-item ownership: another item writing t
     ],
   }
   const prior = plannerPrior(R, plannerOut({ mainFiles: ['src/r.js'] }))
-  const out = rel.verify(doc, result, gitFacts, prior)
+  const out = verifyLib.verify(doc, result, gitFacts, prior)
   const p = out.items.find((i) => i.short === 'cccccccc')
   assert.ok(p.findings.includes('implementer wrote src/r.js owned by item bbbbbbbb'), JSON.stringify(p.findings))
   assert.equal(out.items.find((i) => i.short === 'bbbbbbbb').ok, true)
-  const bare = rel.verify(doc, result, gitFacts)
+  const bare = verifyLib.verify(doc, result, gitFacts)
   assert.ok(bare.items.find((i) => i.short === 'cccccccc').findings.includes('implementer wrote unowned src/r.js'), 'fixture: no prior, nothing is owned')
 })
 
@@ -365,7 +367,7 @@ function cliIo({ files, log, writes }) {
   return {
     readInput: (p) => (Object.hasOwn(files, p) ? files[p] : null),
     loadCore: () => loadWaveCore(),
-    git: (cwd, a) => (a[0] === 'log' ? { status: 0, stdout: log } : { status: 0, stdout: '' }),
+    git: (cwd, a) => (a.includes('log') ? { status: 0, stdout: log } : { status: 0, stdout: '' }),
     gitBytes: () => ({ status: 128, stdout: new Uint8Array(0) }),
     writeOut: (t) => { writes.out = t },
     exit: (c) => { writes.code = c },
@@ -381,7 +383,7 @@ function verifyCli(priorDoc, argvExtra = ['--prior-result', 'prior']) {
   const writes = {}
   const files = { plan: r.doc, result: r.result }
   if (priorDoc !== undefined) files.prior = priorDoc
-  rel.EXEC_COMMANDS.verify(['--plan', 'plan', '--result', 'result', ...argvExtra], cliIo({ files, log: gitLog(r.gitFacts.commits), writes }))
+  runExec.EXEC_COMMANDS.verify(['--plan', 'plan', '--result', 'result', ...argvExtra], cliIo({ files, log: gitLog(r.gitFacts.commits), writes }))
   return { writes, out: JSON.parse(writes.out), item: r.item }
 }
 
@@ -424,12 +426,12 @@ test('S13: the contract check applies to review-prompt and review-args too', () 
   const writes = {}
   const files = { plan: r.doc, result: r.result, prior: { contract: 'x/other-v1' } }
   assert.throws(
-    () => rel.EXEC_COMMANDS['review-prompt'](['--plan', 'plan', '--item', SHORT, '--result', 'result', '--prior-result', 'prior'], cliIo({ files, log: '', writes })),
+    () => runExec.EXEC_COMMANDS['review-prompt'](['--plan', 'plan', '--item', SHORT, '--result', 'result', '--prior-result', 'prior'], cliIo({ files, log: '', writes })),
     (err) => err.message === message,
   )
   const a = argsFixture()
   assert.throws(
-    () => rel.EXEC_COMMANDS['review-args'](['--plan', 'plan', '--snapshot', 'snap', '--result', 'result', '--items', SHORT, '--prior-result', 'prior'],
+    () => runExec.EXEC_COMMANDS['review-args'](['--plan', 'plan', '--snapshot', 'snap', '--result', 'result', '--items', SHORT, '--prior-result', 'prior'],
       cliIo({ files: { plan: a.doc, snap: a.snap, result: a.result, prior: { contract: 'x/other-v1' } }, log: '', writes })),
     (err) => err.message === message,
   )
@@ -446,14 +448,14 @@ test('S23: EXEC_COMMANDS review-prompt and review-args take --prior-result and c
     refused: [], deferred: [],
   }
   const w1 = {}
-  rel.EXEC_COMMANDS['review-prompt'](['--plan', 'plan', '--item', SHORT, '--result', 'result', '--prior-result', 'prior'],
+  runExec.EXEC_COMMANDS['review-prompt'](['--plan', 'plan', '--item', SHORT, '--result', 'result', '--prior-result', 'prior'],
     cliIo({ files: { plan: doc, result, prior: plannerPrior(item, plannerOut(A_PLAN)) }, log: '', writes: w1 }))
   assert.ok(w1.out.includes('":(literal)src/a.js"'), w1.out)
   assert.ok(w1.out.includes('":(literal)tests/a.test.mjs"'), w1.out)
 
   const a = argsFixture()
   const w2 = {}
-  rel.EXEC_COMMANDS['review-args'](['--plan', 'plan', '--snapshot', 'snap', '--result', 'result', '--items', SHORT, '--prior-result', 'prior'],
+  runExec.EXEC_COMMANDS['review-args'](['--plan', 'plan', '--snapshot', 'snap', '--result', 'result', '--items', SHORT, '--prior-result', 'prior'],
     cliIo({ files: { plan: a.doc, snap: a.snap, result: a.result, prior: plannerPrior(a.item, plannerOut(A_PLAN)) }, log: '', writes: w2 }))
   assert.deepEqual(JSON.parse(w2.out).items.find((i) => i.short === SHORT).review.ownedFiles, OWNED_A)
 })

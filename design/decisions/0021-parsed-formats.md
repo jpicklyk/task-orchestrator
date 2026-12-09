@@ -24,13 +24,13 @@ A bound skill or rule never carries a parsed format, and a parsed format never c
 
 | # | Parsed format | Read by | Lives only in today | Home |
 |---|---|---|---|---|
-| 1 | Commit form: the `Seat:` trailer, the `[short-id]` subject tag, commits by owned path | verify (`hasSeatLine`, `scripts/run-exec-lib.mjs:1204`) | the `commit-discipline` default | `protocol.commit` (already planned in 0018) |
+| 1 | Commit form: the `Seat:` trailer, the `[short-id]` subject tag, commits by owned path | verify (`hasSeatLine`, `scripts/lib/run-verify.mjs`) | the `commit-discipline` default | `protocol.commit` (already planned in 0018) |
 | 2 | Closure record: `Outcome:`, `Friction:`, `Deviations:`, with `none` meaning clean | retrospective triage (`hooks/retro-lib.mjs:347`) | the `closure-notes` default | the `closure-record` purpose grammar |
 | 3 | Findings register: finding ids, two severities, the verdict | the review-outcome and dispositions judgements, schema-checked in `scripts/lib/run-step.mjs` (the `review-outcome` schema at :173, `DISPOSITION_RE` at :204) | `review-method` and the `reviewed` trait's guidance; finding ids are defined in no shipped text | the `findings-register` purpose grammar |
 | 4 | Disposition lines `<id>: fixed \| follow-up \| accepted`, `N of N disposed`; the orchestrator's notes found by purpose, not key; decision evidence limits | the dispositions check (`DISPOSITION_RE`, `scripts/lib/run-step.mjs:204`), the run planner (`ORCHESTRATOR_OWNED_NOTES`, `scripts/run-planner-lib.mjs:640`) | the `orchestration-discipline` default, repeated in the three seat protocols | `protocol.orchestrator` and the `finding-dispositions` purpose grammar |
 | 5 | Scenario ids mapped to tests or "not covered"; a blindness breach disclosed in one line | the run planner, verify, review | `test-authoring`; the test-author seat has no default rule | the `test-plan` purpose grammar; blindness itself through `reads_exclude` |
 | 6 | The planner's `sweep` answer and the SEARCH SCOPE line | run scripts | the `planning-sweeps` default | planner mechanics |
-| 7 | The extractor's `output.modules`, refused as `missingDeclaration` (`scripts/run-exec-lib.mjs:709`) | the dispatcher | `.taskorchestrator/rules/declarations-extractor.md`, which ships nowhere | extractor mechanics plus a shipped generic rule |
+| 7 | The extractor's `output.modules`, refused as `missingDeclaration` (`scripts/run-exec-lib.mjs`) | the dispatcher | `.taskorchestrator/rules/declarations-extractor.md`, which ships nowhere | extractor mechanics plus a shipped generic rule |
 
 Red proof is not a parsed format: the orchestrator runs it from the project's policy (the `red-proofs` rule, the run profile's `redProof` budget), which stays the project's (M29 in [target-architecture.md](../target-architecture.md)). The `oracle-degraded` marker and the surface labels are read by people and judgements, not scripts, and stay method in `test-authoring`.
 

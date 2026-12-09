@@ -51,7 +51,7 @@ const CORE_EXPORT_NAMES = [
   'makeMilestones', 'makeLocks', 'lockKeysFor', 'overlapDeferral', 'envelopeSchema',
   'mapEntry', 'mapStageResult', 'seatTokenFile', 'seatPrompt', 'handoff', 'runItem', 'runPlan',
   'scanDeclarations', 'relativizePath', 'lockKeysConflict',
-  'declarationGap', 'stripTokens',
+  'declarationGap', 'stripTokens', 'SCAN_WORDS',
 ]
 
 export function loadCore(path) {

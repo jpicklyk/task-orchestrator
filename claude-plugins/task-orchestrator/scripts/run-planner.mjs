@@ -10,7 +10,7 @@
 // the filesystem, the network (probe's server check) and environment variables; run-planner-lib.mjs reads files only through
 // default lookups of the plugin's bundled data files and the project dispatch overlay (see its header).
 //
-// run-exec-lib.mjs adds rows to the subcommand table below: next, prompt, stage-result,
+// run-exec.mjs adds rows to the subcommand table below: next, prompt, stage-result,
 // scan-declarations, verify, notes-audit, dispatch-meta, provenance, session-meters, review-prompt, reseat, run-ops, follow-ups, report, review-args, post-run-steps.
 // lib/run-step.mjs adds the row `step` (the whole run sequence as step-v1 action batches: `step --start
 // <request.json>` plans, `step --run <folder>` goes on, `step --ship <request.json>` rebuilds a Ship folder); it writes the pre folder's and the run folder's
@@ -28,7 +28,8 @@ import { spawnSync } from 'node:child_process';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as lib from './run-planner-lib.mjs';
-import * as exec from './run-exec-lib.mjs';
+import { EXEC_COMMANDS } from './run-exec.mjs';
+import { stripDisplayTag, sessionMeters } from './lib/session-meters.mjs';
 import { loadWaveCore } from './lib/wave-core.mjs';
 import { execStep } from './lib/run-step.mjs';
 import { checkServer } from '../hooks/lib/server-compat.mjs';
@@ -347,7 +348,7 @@ function walkFiles(dir, nameTest) {
 }
 
 // ---------------------------------------------------------------------------------------
-// EXEC_IO — the injected io object run-exec-lib.mjs's EXEC_COMMANDS handlers call instead of
+// EXEC_IO - the injected io object run-exec.mjs's EXEC_COMMANDS handlers call instead of
 // referencing fs/process/git directly. Built from this file's own existing helpers
 // (readFileSync-backed readInput/safeRead/fail, stdout, spawnSync git).
 // ---------------------------------------------------------------------------------------
@@ -520,7 +521,7 @@ function retroWallMs(sessionDir, label) {
   const dir = String(sessionDir).replace(/[\\/]+$/, '');
   for (const entry of EXEC_IO.walkTranscripts(dir) || []) {
     const meta = EXEC_IO.readInput(entry.path.replace(/\.jsonl$/, '.meta.json'));
-    if (!meta || typeof meta.description !== 'string' || exec.stripDisplayTag(meta.description) !== label) continue;
+    if (!meta || typeof meta.description !== 'string' || stripDisplayTag(meta.description) !== label) continue;
     const text = EXEC_IO.readText(entry.path) || '';
     for (const line of text.split('\n')) {
       if (!line.includes('"usage"') || !line.includes('"timestamp"')) continue;
@@ -598,7 +599,7 @@ async function runRetroMetrics(args) {
     if (!EXEC_IO.isDir(a.sessionDir)) self = { measured: false, reason: 'session dir not found' };
     else {
       try {
-        meters = exec.sessionMeters({ io: EXEC_IO, sessionDir: a.sessionDir, warnings: [] });
+        meters = sessionMeters({ io: EXEC_IO, sessionDir: a.sessionDir, warnings: [] });
         const label = `retrospective:${a.runs.length > 0 ? a.runs[0].slice(0, 8) : 'unknown'}`;
         const row = meters.agents.find((r) => r.label === label) || null;
         self = { label, row, wallMs: row ? retroWallMs(a.sessionDir, label) : null, reason: 'no transcript carries the label' };
@@ -878,7 +879,7 @@ function runDispatchClasses(args) {
 }
 
 // ---------------------------------------------------------------------------------------
-// Subcommand table. snapshot is built here; run-exec-lib.mjs supplies: next, prompt, stage-result, scan-declarations,
+// Subcommand table. snapshot is built here; run-exec.mjs supplies: next, prompt, stage-result, scan-declarations,
 // verify, notes-audit, dispatch-meta, provenance, session-meters, review-prompt, reseat, run-ops,
 // follow-ups, report, review-args, post-run-steps. lib/run-step.mjs supplies: step.
 // ---------------------------------------------------------------------------------------
@@ -892,22 +893,22 @@ const SUBCOMMANDS = {
   'retro-metrics': runRetroMetrics,
   'bug-report': runBugReportCmd,
   'dispatch-classes': runDispatchClasses,
-  next: (args) => exec.EXEC_COMMANDS.next(args, EXEC_IO),
-  prompt: (args) => exec.EXEC_COMMANDS.prompt(args, EXEC_IO),
-  'stage-result': (args) => exec.EXEC_COMMANDS['stage-result'](args, EXEC_IO),
-  'scan-declarations': (args) => exec.EXEC_COMMANDS['scan-declarations'](args, EXEC_IO),
-  verify: (args) => exec.EXEC_COMMANDS.verify(args, EXEC_IO),
-  'notes-audit': (args) => exec.EXEC_COMMANDS['notes-audit'](args, EXEC_IO),
-  'dispatch-meta': (args) => exec.EXEC_COMMANDS['dispatch-meta'](args, EXEC_IO),
-  provenance: (args) => exec.EXEC_COMMANDS.provenance(args, EXEC_IO),
-  'session-meters': (args) => exec.EXEC_COMMANDS['session-meters'](args, EXEC_IO),
-  'review-prompt': (args) => exec.EXEC_COMMANDS['review-prompt'](args, EXEC_IO),
-  reseat: (args) => exec.EXEC_COMMANDS.reseat(args, EXEC_IO),
-  'run-ops': (args) => exec.EXEC_COMMANDS['run-ops'](args, EXEC_IO),
-  'follow-ups': (args) => exec.EXEC_COMMANDS['follow-ups'](args, EXEC_IO),
-  report: (args) => exec.EXEC_COMMANDS.report(args, EXEC_IO),
-  'review-args': (args) => exec.EXEC_COMMANDS['review-args'](args, EXEC_IO),
-  'post-run-steps': (args) => exec.EXEC_COMMANDS['post-run-steps'](args, EXEC_IO),
+  next: (args) => EXEC_COMMANDS.next(args, EXEC_IO),
+  prompt: (args) => EXEC_COMMANDS.prompt(args, EXEC_IO),
+  'stage-result': (args) => EXEC_COMMANDS['stage-result'](args, EXEC_IO),
+  'scan-declarations': (args) => EXEC_COMMANDS['scan-declarations'](args, EXEC_IO),
+  verify: (args) => EXEC_COMMANDS.verify(args, EXEC_IO),
+  'notes-audit': (args) => EXEC_COMMANDS['notes-audit'](args, EXEC_IO),
+  'dispatch-meta': (args) => EXEC_COMMANDS['dispatch-meta'](args, EXEC_IO),
+  provenance: (args) => EXEC_COMMANDS.provenance(args, EXEC_IO),
+  'session-meters': (args) => EXEC_COMMANDS['session-meters'](args, EXEC_IO),
+  'review-prompt': (args) => EXEC_COMMANDS['review-prompt'](args, EXEC_IO),
+  reseat: (args) => EXEC_COMMANDS.reseat(args, EXEC_IO),
+  'run-ops': (args) => EXEC_COMMANDS['run-ops'](args, EXEC_IO),
+  'follow-ups': (args) => EXEC_COMMANDS['follow-ups'](args, EXEC_IO),
+  report: (args) => EXEC_COMMANDS.report(args, EXEC_IO),
+  'review-args': (args) => EXEC_COMMANDS['review-args'](args, EXEC_IO),
+  'post-run-steps': (args) => EXEC_COMMANDS['post-run-steps'](args, EXEC_IO),
   step: (args) => execStep(args, EXEC_IO)
 };
 

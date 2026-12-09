@@ -20,8 +20,9 @@ import { fileURLToPath } from 'node:url'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import { formatCoordinatorReport } from '../lib/coordinator-report.mjs'
 import {
-  CLOSE_REASONS, closeReason, advanceFollowUps, initState, next, stageResult, resultFromState, provenance,
+  CLOSE_REASONS, closeReason, advanceFollowUps, initState, next, stageResult, resultFromState,
 } from '../run-exec-lib.mjs'
+import { provenance } from '../lib/run-verify.mjs'
 import { SNAPSHOT_CONTRACT } from '../run-planner-lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -537,7 +538,7 @@ test('AC12 walk: open -> bind-run -> assign (four) -> stage results -> end-seats
 test('S17: the contract-names baseline lists no row owned by cac1bffa and none of this item\'s files, and adds no proseExceptions', () => {
   const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'))
   assert.deepEqual(baseline.proseExceptions, [])
-  const mine = ['scripts/run-exec-lib.mjs', 'scripts/run-planner-lib.mjs', 'scripts/run-planner.mjs', 'scripts/lib/wave-core.mjs']
+  const mine = ['scripts/run-exec-lib.mjs', 'scripts/run-exec.mjs', 'scripts/lib/run-verify.mjs', 'scripts/lib/session-meters.mjs', 'scripts/lib/run-kernel.mjs', 'scripts/run-planner-lib.mjs', 'scripts/run-planner.mjs', 'scripts/lib/wave-core.mjs']
   const owned = (row) =>
     row.owner === 'cac1bffa' || row.file.startsWith('workflows/') || row.file.startsWith('skills/run-wave/') || mine.includes(row.file)
   const stale = baseline.pendingPort.filter(owned)

@@ -68,8 +68,8 @@ Dispatch runs as Method A (the `implement-wave` Workflow) or Method B (direct Ag
 
 | Check | Today | Target |
 |---|---|---|
-| Seat order | Every pair of writing stages compared in the plan's stage order (`claude-plugins/task-orchestrator/scripts/run-exec-lib.mjs`, #812) | Unchanged |
-| Planner sweep and test-plan scenario coverage | Always, on any item with planner output (`run-exec-lib.mjs:1466-1495`), even when the project dropped the rule that asks for the sweep | Only when the stage's resolved rules include the rule that asks for that output |
+| Seat order | Every pair of writing stages compared in the plan's stage order (`claude-plugins/task-orchestrator/scripts/lib/run-verify.mjs`, #812) | Unchanged |
+| Planner sweep and test-plan scenario coverage | Always, on any item with planner output (`scripts/lib/run-verify.mjs` `verify`), even when the project dropped the rule that asks for the sweep | Only when the stage's resolved rules include the rule that asks for that output |
 | A rule's declared output (a red-proof shape, a hold list) | One fixed envelope field, `redProofShape`, required of every planner (`claude-plugins/task-orchestrator/workflows/implement-wave.js:203`) | `ruleOutputs` (next section) |
 
 ## Rule outputs (`ruleOutputs`)
@@ -104,7 +104,7 @@ A red-proof budget stated in post-run Step 1 is a project's policy; **target** i
 
 Token cost is read from Claude Code transcripts after a run by label ([0001](decisions/0001-two-session-layers.md), "Cost is measured, not self-reported"). `classifyAgentLabel` sorts a label into a seat, a lane or a class.
 
-- **Today** the classes are a fixed list, `RESERVED_CLASSES` (`run-exec-lib.mjs:2781`, mirrored in `claude-plugins/task-orchestrator/scripts/lib/retro-metrics.mjs:17`): `red-proofs`, `retrospective`, `coordinator`, `research`. Another project's post-merge runner is metered as a seat.
+- **Today** the classes are a fixed list, `RESERVED_CLASSES` (`claude-plugins/task-orchestrator/scripts/lib/session-meters.mjs`, mirrored in `claude-plugins/task-orchestrator/scripts/lib/retro-metrics.mjs:17`): `red-proofs`, `retrospective`, `coordinator`, `research`. Another project's post-merge runner is metered as a seat.
 - **Target**: the plugin's own classes (`retrospective`, `research`, `orchestrator`) plus the `run_steps[].step` names. Readers accept `coordinator` permanently, since stored notes keep the old word.
 
 ## Retrospective

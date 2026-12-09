@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 import { validateSnapshot, buildPlanDoc } from '../run-planner-lib.mjs'
-import { redProofBudget, redProofHasWork } from '../run-exec-lib.mjs'
+import { redProofBudget, redProofHasWork } from '../lib/run-verify.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const NOW = '2026-09-28T12:00:00Z'

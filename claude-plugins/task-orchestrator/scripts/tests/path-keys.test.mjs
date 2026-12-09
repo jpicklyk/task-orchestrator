@@ -11,8 +11,8 @@
 // shared mode. "serialize" = item B's implementer agent call is not made while item A's
 // implementer call is still pending (B's impl waits on A's lock).
 //
-// Loading notes: the core is reached through the harness loadCore; run-exec-lib.mjs is imported as
-// a namespace so that a missing relativizePath export (pre-fix) fails only S17, not the file.
+// Loading notes: the core is reached through the harness loadCore; run-exec-lib.mjs and
+// lib/wave-core.mjs are imported as namespaces so that a missing export fails only its tests, not the file.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -23,6 +23,8 @@ import { dirname, join } from 'node:path'
 
 import { loadCore, fakeAgent, fakeParallel, planFixture, itemFixture, stages } from './workflow-harness.mjs'
 import * as rel from '../run-exec-lib.mjs'
+import * as verifyLib from '../lib/run-verify.mjs'
+import * as waveCore from '../lib/wave-core.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ROOT = join(HERE, '..', '..')
@@ -343,7 +345,7 @@ function crossVerify(declA, aFiles, declB, bFiles) {
       { sha: 'cccc222', subject: 'feat: b [bbbbbbbb]', body: 'why\n\nSeat: implementer', files: bFiles },
     ],
   }
-  const out = rel.verify(doc, result, gitFacts)
+  const out = verifyLib.verify(doc, result, gitFacts)
   return out.items.find((i) => i.short === 'aaaaaaaa').findings
 }
 
@@ -411,12 +413,12 @@ const REL_CASES = [
   ['/', [WT, REPO], '/'],
 ]
 
-test('S17: run-exec-lib relativizePath equals core.relativizePath on every input, and both match the documented results', () => {
+test('S17: wave-core relativizePath equals core.relativizePath on every input, and both match the documented results', () => {
   const core = loadCore(SCRIPT_PATH)
-  assert.equal(typeof rel.relativizePath, 'function', 'run-exec-lib must export relativizePath')
+  assert.equal(typeof waveCore.relativizePath, 'function', 'wave-core must export relativizePath')
   for (const [p, roots, want] of REL_CASES) {
     const a = core.relativizePath(p, roots)
-    const b = rel.relativizePath(p, roots)
+    const b = waveCore.relativizePath(p, roots)
     assert.equal(b, a, `parity for ${p} ${JSON.stringify(roots)}`)
     assert.equal(a, want, `core.relativizePath(${p}, ${JSON.stringify(roots)})`)
   }

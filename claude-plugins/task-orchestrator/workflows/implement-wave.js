@@ -392,7 +392,7 @@ function isAbsolutePath(p) {
  * path under a root ('<root>/...') returns the remainder after '<root>/'. The first match wins.
  * A path under no root is returned in canonical form (an absolute path stays absolute, so callers
  * treat it as unrooted — see isUnrootedPath).
- * Kept byte-for-byte in parity with scripts/run-exec-lib.mjs's relativizePath (verify has no core).
+ * The one copy: Method B reaches it through scripts/lib/wave-core.mjs.
  */
 function relativizePath(p, roots) {
   const canon = (x) => {
@@ -1152,6 +1152,9 @@ function stripTokens(value, knownTokens = []) {
   return walk(value)
 }
 
+/** The behaviour words scanDeclarations strips a declaration line for; Method B's scan report reads the same list. */
+const SCAN_WORDS = ['returns', 'throws', 'falls back', 'catches', 'calls', 'if', 'when', 'otherwise', 'instead']
+
 /**
  * scanDeclarations(text) -> {text, stripped:string[]}
  * Splits text into lines and removes every line containing a behaviour word as a
@@ -1161,7 +1164,6 @@ function stripTokens(value, knownTokens = []) {
  * with "\n"; `stripped` is the removed lines in order.
  */
 function scanDeclarations(text) {
-  const BEHAVIOUR_WORDS = ['returns', 'throws', 'falls back', 'catches', 'calls', 'if', 'when', 'otherwise', 'instead']
   const lines = String(text).split('\n')
   const kept = []
   const stripped = []
@@ -1171,7 +1173,7 @@ function scanDeclarations(text) {
       continue
     }
     let hit = false
-    for (const w of BEHAVIOUR_WORDS) {
+    for (const w of SCAN_WORDS) {
       const re = new RegExp(`\\b${w.replace(/ /g, '\\s+')}\\b`, 'i')
       if (re.test(line)) {
         hit = true

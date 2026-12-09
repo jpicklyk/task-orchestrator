@@ -12,7 +12,6 @@ import {
   hasSeatLine, sessionTrackingClean, parseDefects, parseFindingsRegister, parseTestPlan, REVIEW_VERDICTS, DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE,
   subjectTag, RULING_LINE_RE,
 } from '../lib/parsed-formats.mjs';
-import { hasSeatLine as execHasSeatLine } from '../../scripts/run-exec-lib.mjs';
 import { parseDefects as metricsParseDefects } from '../../scripts/lib/retro-metrics.mjs';
 
 const PLUGIN = fileURLToPath(new URL('../../', import.meta.url));
@@ -70,9 +69,8 @@ test('T6 parseDefects splits entries on "; " with CRLF and skips short entries',
 });
 
 test('T7 one definition: callers import, none keeps a copy', () => {
-  assert.equal(execHasSeatLine, hasSeatLine);
   assert.equal(metricsParseDefects, parseDefects);
-  const callers = ['scripts/lib/run-step.mjs', 'scripts/lib/run-step-ship.mjs','scripts/run-exec-lib.mjs', 'hooks/retro-lib.mjs', 'scripts/lib/retro-metrics.mjs'];
+  const callers = ['scripts/lib/run-step.mjs', 'scripts/lib/run-step-ship.mjs', 'scripts/lib/run-verify.mjs', 'hooks/retro-lib.mjs', 'scripts/lib/retro-metrics.mjs'];
   for (const rel of callers) {
     const src = read(rel);
     assert.match(src, /parsed-formats\.mjs/, `${rel} imports parsed-formats`);

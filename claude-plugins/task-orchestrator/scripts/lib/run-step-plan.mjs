@@ -11,9 +11,8 @@
 // folder the next --run takes. Pure except through the injected io; it never reads a file under tokens/
 // (io.exists only tests that a seat's token file is there).
 
-import {
-  STATE_CONTRACT, resolvePlan, findItem, next, prompt, stageResult, runOps, reportBlock, reportFields, scanReport,
-} from '../run-exec-lib.mjs'
+import { next, prompt, stageResult, runOps, reportBlock, reportFields, scanReport } from '../run-exec-lib.mjs'
+import { STATE_CONTRACT, resolvePlan, findItem } from './run-kernel.mjs'
 import { buildPlanDoc, explainPlan, bindRun, validatePlanDoc, validateSnapshot } from '../run-planner-lib.mjs'
 import { readSection, scalar } from '../../hooks/yaml-lite.mjs'
 import { fallbackLine, purposeKey, resolveNotePurposes } from '../../hooks/lib/note-purpose.mjs'
