@@ -218,6 +218,11 @@ W /work_item_schemas/s | note 'x' is satisfied by decision class 'ghost', which 
 == unowned required note and a purpose duplicate [root]
 W /work_item_schemas/s | Schema 's': notes 'y', 'z' share the purpose 'test-plan' and the owning seat 'a'
 W /work_item_schemas/s | Schema 's': required note 'x' (role 'work') is not owned by any declared seat; listed under 'unowned' in missingBySeat
+== duplicated note entry with an unowned required note [root]
+W /work_item_schemas/s | Schema 's': required note 'x' (role 'work') is not owned by any declared seat; listed under 'unowned' in missingBySeat
+== duplicated satisfied_by entry on an undeclared class [root]
+E /work_item_schemas/s | only one note may declare satisfied_by, found 'x', 'x'
+W /work_item_schemas/s | note 'x' is satisfied by decision class 'ghost', which is not declared
 == default trait order [root]
 W /work_item_schemas/s/default_traits/1 | trait 'second' selects a model for work seat 'a' but follows 'first' in default_traits; the model-selecting trait now wins regardless of order, so this order is deprecated (migration aid)
 == fan-out and no schemas [root]

@@ -172,6 +172,19 @@ class ConfigFindingsGoldenTest {
                         "      - { key: z, role: work, required: true, seat: a, purpose: test-plan }\n"
                 ),
                 Case(
+                    "duplicated note entry with an unowned required note",
+                    "work_item_schemas:\n  s:\n    seats:\n      - { name: a, phase: work, enters: true, skills: [], " +
+                        "agent: x, model: m, effort: low }\n" +
+                        "    notes:\n      - { key: x, role: work, required: true, seat: nobody }\n" +
+                        "      - { key: x, role: work, required: true, seat: nobody }\n"
+                ),
+                Case(
+                    "duplicated satisfied_by entry on an undeclared class",
+                    "work_item_schemas:\n  s:\n    notes:\n" +
+                        "      - { key: x, role: work, required: true, satisfied_by: { decision_class: ghost, options: [go] } }\n" +
+                        "      - { key: x, role: work, required: true, satisfied_by: { decision_class: ghost, options: [go] } }\n"
+                ),
+                Case(
                     "default trait order",
                     "traits:\n  first:\n    dispatch: { work: { seats: { a: { agent: x } } } }\n  second:\n    " +
                         "dispatch: { work: { seats: { a: { model: m } } } }\n" +
