@@ -357,34 +357,10 @@ merge, step 8):
    ```bash
    git -C <feature-worktree-path> push -u origin feat/<feature-slug>
    ```
-6. Create **one** PR for the whole feature:
+6. Write the body as front door "Merge gate" (PR body) says, then create **one** PR for the whole
+   feature:
    ```bash
-   gh pr create --base main --title "feat(<scope>): <feature description>" --body "$(cat <<'EOF'
-   ## Summary
-   <feature-level summary aggregating all children>
-
-   ## Children completed
-   - <child-1 title> (<MCP UUID>)
-   - <child-2 title> (<MCP UUID>)
-   ...
-
-   ## Test Results
-   <total test count, new tests added across feature>
-
-   ## Review
-   <feature reviewer verdict; N of N dispositions>
-
-   ## Docs
-   <every changed doc path from `git diff --name-only origin/main...HEAD`>
-
-   ## Changelog
-   <the changelog fragment's bullet text, or none (<why>)>
-
-   ## MCP
-   Parent: <parent UUID>
-   Children: <list of child UUIDs>
-   EOF
-   )"
+   gh pr create --base main --title "feat(<scope>): <feature description>" --body-file <body-file>
    ```
 7. **Merge gate** - run front door "Merge gate" (merge method, green checks, fallback merge,
    state `MERGED` confirmed) first. The method is `--merge` when every first-parent commit subject
@@ -406,8 +382,7 @@ merge, step 8):
 
 For each item, once its review passes, or once `post-run.md` Step 4 has completed it (a
 review-less item): its own PR from its own branch, per front door "Merge gate" (Commit form,
-CHANGELOG check and Docs line, the gate), with a single-item PR body (Summary, Test Results,
-Review, Docs, Changelog, MCP item id). While the run is open, the item's
+CHANGELOG check and Docs line, PR body, the gate). While the run is open, the item's
 `orchestrator-confirmation` goes under the coordinator token. A reviewed item's advance to
 terminal (`trigger: "complete"`) follows its PR's `MERGED` (front door "Merge gate", Final
 `complete`); a review-less item is already terminal and takes no further advance. That advance runs
