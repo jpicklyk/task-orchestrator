@@ -1,0 +1,125 @@
+package io.github.jpicklyk.mcptask.current.dependency
+
+import io.github.jpicklyk.mcptask.current.model.dependency.Dependency
+import io.github.jpicklyk.mcptask.current.model.dependency.DependencyType
+import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.UpgradeHarness
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.RegisterExtension
+import java.sql.DriverManager
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+
+/**
+ * V43 leaves one row per RELATES_TO pair (item f7a826dd). Databases written before the service rejected a reverse duplicate may hold
+ * both `a -> b` and `b -> a`; V43 keeps the row with the earliest `created_at` (a tie goes to the smaller id) and deletes its reverse
+ * twin. A lone RELATES_TO row, a mutual BLOCKS pair, a RELATES_TO beside a BLOCKS between the same items, and a self-edge stay.
+ *
+ * Method: the rows are written through the production stores into a migrated file, V43 is unrecorded, and plain Flyway migrates the
+ * file again, applying V43 to it. The seed dataset of the upgrade harness holds no reverse pair (the harness fails any vanished
+ * seeded row), so the pair cases live here.
+ */
+@Timeout(value = 600, unit = TimeUnit.SECONDS)
+class RelatesToPairsAcrossV43Test {
+    @RegisterExtension
+    @JvmField
+    val db = SqliteTestDatabase.perMethod()
+
+    private val early = Instant.parse("2026-01-01T00:00:00Z")
+    private val late = Instant.parse("2026-02-01T00:00:00Z")
+
+    private fun uid(n: Int) = UUID.fromString("00000000-0000-0000-0000-%012d".format(n))
+
+    private val created = mutableListOf<UUID>()
+
+    private suspend fun item(title: String): UUID =
+        db
+            .repositoryProvider()
+            .workItemRepository()
+            .create(WorkItem(title = title))
+            .id
+            .also { created += it }
+
+    private suspend fun row(
+        id: UUID,
+        from: UUID,
+        to: UUID,
+        type: DependencyType,
+        at: Instant
+    ) {
+        db.repositoryProvider().dependencyRepository().create(
+            Dependency(id = id, fromItemId = from, toItemId = to, type = type, createdAt = at)
+        )
+    }
+
+    private fun applyV43() {
+        DriverManager.getConnection(db.db.jdbcUrl).use { c ->
+            c.createStatement().use { it.executeUpdate("DELETE FROM flyway_schema_history WHERE version = '43'") }
+        }
+        UpgradeHarness.migrate(db.db.jdbcUrl)
+    }
+
+    private suspend fun ids(): Set<UUID> {
+        val repo = db.repositoryProvider().dependencyRepository()
+        return created.flatMap { repo.findByItemId(it) }.map { it.id }.toSet()
+    }
+
+    @Test
+    fun `a reverse RELATES_TO pair keeps the earlier row and an equal created_at keeps the smaller id`(): Unit =
+        runBlocking {
+            val a = item("A")
+            val b = item("B")
+            val c = item("C")
+            val d = item("D")
+            row(uid(5), a, b, DependencyType.RELATES_TO, late)
+            row(uid(1), b, a, DependencyType.RELATES_TO, early) // the earlier row survives whatever its id
+            row(uid(9), c, d, DependencyType.RELATES_TO, early)
+            row(uid(3), d, c, DependencyType.RELATES_TO, early) // equal created_at: the smaller id survives
+
+            applyV43()
+
+            assertEquals(setOf(uid(1), uid(3)), ids())
+        }
+
+    @Test
+    fun `rows that are not a reverse RELATES_TO pair survive and a rerun deletes nothing`(): Unit =
+        runBlocking {
+            val a = item("A")
+            val b = item("B")
+            val c = item("C")
+            val d = item("D")
+            val e = item("E")
+            row(uid(1), a, c, DependencyType.RELATES_TO, early) // lone
+            row(uid(2), d, e, DependencyType.BLOCKS, early) // mutual blocks, kept by V22
+            row(uid(3), e, d, DependencyType.BLOCKS, late)
+            row(uid(4), b, e, DependencyType.RELATES_TO, early) // relates beside blocks on the same ends
+            row(uid(5), b, e, DependencyType.BLOCKS, early)
+            val all = setOf(uid(1), uid(2), uid(3), uid(4), uid(5))
+
+            applyV43()
+            assertEquals(all, ids())
+
+            applyV43()
+            assertEquals(all, ids(), "a second application deletes nothing")
+        }
+
+    @Test
+    fun `a stored pair reads as one relationship after V43`(): Unit =
+        runBlocking {
+            val a = item("A")
+            val b = item("B")
+            row(uid(1), a, b, DependencyType.RELATES_TO, early)
+            row(uid(2), b, a, DependencyType.RELATES_TO, late)
+            assertEquals(2, db.repositoryProvider().dependencyRepository().findByItemId(a).size, "control: the legacy pair lists twice")
+
+            applyV43()
+
+            assertEquals(listOf(uid(1)), db.repositoryProvider().dependencyRepository().findByItemId(a).map { it.id })
+            assertEquals(listOf(uid(1)), db.repositoryProvider().dependencyRepository().findByItemId(b).map { it.id })
+        }
+}
