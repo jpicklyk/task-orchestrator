@@ -37,6 +37,7 @@ the order to do it in and how to go back.
    change. The 5.0 server no longer reads `note_schemas:`: a push or a server config file that carries it is refused
    with the fix (move each type's list under that type's `notes:` key in `work_item_schemas:`), and a server config file
    in that form stops the startup until you change it.
+   Upgrade a volume a 3.x server wrote to 4.0.x first: the 5.0 start does not read the 3.x form when it pins items.
 2. **Move the plugins to 5.x.** If you added the marketplace at a 4.x ref, remove it and add the stable channel again:
 
    ```

@@ -4,6 +4,7 @@ package io.github.jpicklyk.mcptask.current.config
 
 import io.github.jpicklyk.mcptask.current.config.internal.app.CanonicalConfigJson
 import io.github.jpicklyk.mcptask.current.config.internal.app.ConfigDiff
+import io.github.jpicklyk.mcptask.current.config.internal.app.NoteSchemasConversion
 import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersion
@@ -538,6 +539,27 @@ class ConfigService(
             if (filledInBatch == 0) break
         }
         return filled
+    }
+
+    /**
+     * Converts every stored version whose canonical form still holds the `note_schemas` section, removed in 5.0, to
+     * `work_item_schemas` (the body of the `note-schemas-convert` data step; see [NoteSchemasConversion]). Runs INSIDE the
+     * ambient write unit, like [canonicalizeMissing]. A version's `yaml` and fingerprint are not touched. Returns the
+     * number of versions rewritten; a canonical form that does not decode is left as stored (WARN).
+     */
+    suspend fun convertLegacyNoteSchemas(): Int {
+        val store = repositoryProvider.configStore()
+        var converted = 0
+        for (row in store.versionsWithCanonicalContaining("\"${NoteSchemasConversion.LEGACY_KEY}\"")) {
+            val root = row.canonicalJson?.let { CanonicalConfigJson.decode(it) }
+            if (root == null) {
+                logger.warn("note-schemas-convert: config version {} has an undecodable canonical form; left as stored", row.id)
+                continue
+            }
+            val rewritten = NoteSchemasConversion.convert(root) ?: continue
+            if (store.replaceCanonical(row.id, CanonicalConfigJson.encode(rewritten))) converted++
+        }
+        return converted
     }
 
     /**

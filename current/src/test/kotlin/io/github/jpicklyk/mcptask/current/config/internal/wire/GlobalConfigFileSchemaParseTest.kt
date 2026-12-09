@@ -773,32 +773,7 @@ work_item_schemas:
     }
 
     @Test
-    fun `a note_schemas document without work_item_schemas fails closed naming the conversion`() {
-        val tempDir = createTempConfigDir()
-        writeConfig(
-            tempDir,
-            """
-note_schemas:
-  feature-task:
-    - key: acceptance-criteria
-      role: queue
-      required: true
-      description: "Acceptance criteria"
-            """.trimIndent()
-        )
-
-        val configPath = tempDir.toPath().resolve(".taskorchestrator/config.yaml")
-        val service = GlobalConfigFile(configPath)
-
-        // 5.0 removed the legacy form: loading it must fail, never load the file with no schemas.
-        val ex = assertFailsWith<IllegalArgumentException> { service.getLoadWarnings() }
-        val message = ex.message.orEmpty()
-        assertTrue(message.contains(configPath.toString()), "names the config path: $message")
-        assertTrue(message.contains("note_schemas") && message.contains("work_item_schemas"), "names the conversion: $message")
-    }
-
-    @Test
-    fun `work_item_schemas wins when both keys are present`() {
+    fun `a note_schemas section beside work_item_schemas is ignored with a warning`() {
         val tempDir = createTempConfigDir()
         writeConfig(
             tempDir,
@@ -826,7 +801,8 @@ note_schemas:
         val schema = service.getSchemaForTags(listOf("feature-task"))
         assertNotNull(schema)
         assertEquals(1, schema.size)
-        assertEquals("from-new-format", schema[0].key, "work_item_schemas should win over note_schemas")
+        assertEquals("from-new-format", schema[0].key, "work_item_schemas is the only schema source")
+        assertTrue(service.getLoadWarnings().any { "note_schemas" in it && "work_item_schemas" in it }, "the ignored section is reported")
 
         val typeSchema = service.getSchemaForType("feature-task")
         assertNotNull(typeSchema)

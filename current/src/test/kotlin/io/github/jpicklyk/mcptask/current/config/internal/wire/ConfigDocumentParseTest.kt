@@ -208,15 +208,22 @@ class ConfigDocumentParseTest {
                     label
                 )
             assertEquals(listOf("/note_schemas"), strict.document.errors.map { it.path }, "$label: ${strict.document.errors}")
-            val reason = strict.document.errors.single().reason
+            val reason =
+                strict.document.errors
+                    .single()
+                    .reason
             assertTrue(
                 "work_item_schemas" in reason && "notes:" in reason && "removed" in reason && "ignoring" !in reason,
                 "$label: the error names the fix: $reason"
             )
 
-            val read = assertIs<ConfigDocumentParser.Outcome.Parsed>(YamlConfigDocumentParser.parse(yaml, warnOnMissingSchemas = false), label)
+            val read =
+                assertIs<ConfigDocumentParser.Outcome.Parsed>(YamlConfigDocumentParser.parse(yaml, warnOnMissingSchemas = false), label)
             assertTrue(read.document.errors.isEmpty(), "$label: reading never rejects")
-            assertTrue(read.document.warnings.any { "note_schemas" in it && "work_item_schemas" in it }, "$label: ${read.document.warnings}")
+            assertTrue(
+                read.document.warnings.any { "note_schemas" in it && "work_item_schemas" in it },
+                "$label: ${read.document.warnings}"
+            )
             assertTrue("feature-task" !in read.document.workItemSchemas, "$label: the section builds no schema")
         }
     }

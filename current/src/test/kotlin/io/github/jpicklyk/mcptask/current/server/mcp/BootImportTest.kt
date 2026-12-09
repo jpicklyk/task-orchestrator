@@ -602,13 +602,13 @@ class BootImportTest {
     }
 
     @Test
-    fun `S4 a root-targeted file combining note_schemas with work_item_schemas is rejected`() {
+    fun `S4 a root-targeted file carrying the removed note_schemas section is rejected naming the fix`() {
         seedRoot(dogfoodRoot)
         val both = "project:\n  rootId: \"$dogfoodRoot\"\nwork_item_schemas: {}\nnote_schemas: {}\n"
 
         val message = importFails(agent("a"), both)
 
-        assertTrue("/note_schemas" in message || "/work_item_schemas" in message, message)
+        assertTrue("/note_schemas" in message && "work_item_schemas" in message, message)
         assertEquals(emptyList(), versionRows())
     }
 

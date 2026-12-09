@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite
+package io.github.jpicklyk.mcptask.current.upgrade.internal.app.steps
 
 import io.github.jpicklyk.mcptask.current.config.ConfigAppend
 import io.github.jpicklyk.mcptask.current.config.ConfigService
@@ -82,7 +82,7 @@ class NoteSchemasConvertStepTest {
         var affected = -1
         val outcome =
             sqlite.unitOfWork().write("NoteSchemasConvertStepTest.step") {
-                affected = NoteSchemasConvertStep().run(this)
+                affected = NoteSchemasConvertStep(service).run(this)
                 Outcome.Ok(Unit)
             }
         assertIs<Outcome.Ok<Unit>>(outcome)
@@ -93,7 +93,7 @@ class NoteSchemasConvertStepTest {
 
     @Test
     fun `the step is a once step in the canonicalize phase, after config-canonicalize`() {
-        val step = NoteSchemasConvertStep()
+        val step = NoteSchemasConvertStep(service)
         assertEquals("note-schemas-convert", step.name)
         assertEquals(DataStepPhase.CONFIG_CANONICALIZE, step.phase)
         assertEquals(DataStepKind.ONCE, step.kind)
@@ -167,7 +167,14 @@ class NoteSchemasConvertStepTest {
             assertEquals(1, runStep())
 
             assertEquals(convertedCanonical, canonicalOf(pending))
-            assertEquals(listOf("legacy"), PerRootConfigService(store).layerAt(pending.id)?.document?.workItemSchemas?.get("bug-fix")?.notes?.map { it.key })
+            assertEquals(
+                listOf(
+                    "legacy"
+                ),
+                PerRootConfigService(store).layerAt(pending.id)?.document?.workItemSchemas?.get("bug-fix")?.notes?.map {
+                    it.key
+                }
+            )
         }
 
     @Test

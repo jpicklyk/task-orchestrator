@@ -6,8 +6,8 @@ import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.upgrade.internal.app.steps.ConfigCanonicalizeStep
+import io.github.jpicklyk.mcptask.current.upgrade.internal.app.steps.NoteSchemasConvertStep
 import io.github.jpicklyk.mcptask.current.upgrade.internal.app.steps.ServerConfigImportStep
-import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.NoteSchemasConvertStep
 import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.PinBackfillStep
 import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.SqliteDataStepStore
 import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.TraitsFromPropertiesStep
@@ -28,7 +28,7 @@ object UpgradeSteps {
     ): List<DataStep> =
         listOf(
             ConfigCanonicalizeStep(configService),
-            NoteSchemasConvertStep(),
+            NoteSchemasConvertStep(configService),
             ServerConfigImportStep(configService, globalConfig),
             TypeBackfillStep(globalConfigPath),
             TraitsFromPropertiesStep(),

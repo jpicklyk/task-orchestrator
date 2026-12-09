@@ -3,7 +3,6 @@ package io.github.jpicklyk.mcptask.current.config.internal.wire
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigViolation
 import io.github.jpicklyk.mcptask.current.config.ParseMode
-import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 
 /**
  * Parses a already-YAML-deserialized config root map (`work_item_schemas:` / `traits:` /
