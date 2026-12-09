@@ -17,7 +17,7 @@ const HOOK = fileURLToPath(new URL('../decision-guard.mjs', import.meta.url));
 const HOOKS_CONFIG = JSON.parse(readFileSync(fileURLToPath(new URL('../hooks-config.json', import.meta.url)), 'utf-8'));
 
 const MSG =
-  'A subagent never answers, acknowledges, pauses, resumes or reissues. Raise the decision (runs_write raise) or report it in your return; the director or the user answers.';
+  'A subagent never answers, acknowledges, pauses, resumes or reissues. Raise the decision (decisions_write raise) or report it in your return; the director or the user answers.';
 const DENY = denyOutput(MSG);
 const TOOL = 'mcp__mcp-task-orchestrator__runs_write';
 const DIRECTOR_TOOL = 'mcp__mcp-task-orchestrator-director__runs_write';

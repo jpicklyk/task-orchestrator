@@ -100,7 +100,7 @@ test('S12 O4: dashboard content', () => {
   has(SKILL, 'orchestratorSilent');
   has(SKILL, 'silentSeats');
   has(SKILL, 'decisions');
-  has(SKILL, 'status filter');
+  has(SKILL, '`status` `["open", "acknowledged"]`');
   has(SKILL, 'resumable');
   has(SKILL, 'pauseReason');
   has(SKILL, 'needs resume');

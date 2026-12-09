@@ -332,9 +332,9 @@ test('W3: decisions_read with another select gives {}', async () => {
   assert.deepEqual(await run(input, {}, opts()), {})
 })
 
-test('W4: a runs_read decisions result still names runs_write (answer)', async () => {
+test('W4: a runs_read decisions result also names decisions_write (answer), never runs_write', async () => {
   const text = ctxOf(await run(decisionsInput(sid('w4'), [d('dec-w4')]), {}, opts()))
-  assert.ok(text.includes('runs_write (answer)'), text)
-  assert.ok(buildPush(['x']).includes('runs_write (answer)'))
-  assert.ok(buildPush(['x'], 'decisions_write').includes('decisions_write (answer)'))
+  assert.ok(text.includes('decisions_write (answer)'), text)
+  assert.ok(!text.includes('runs_write'), text)
+  assert.ok(buildPush(['x']).includes('decisions_write (answer)'))
 })

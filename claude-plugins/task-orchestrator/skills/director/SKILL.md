@@ -83,8 +83,6 @@ seat is still active, and a close leaves open decisions open (its snapshot's `op
 the orchestration one. Its tools appear as `mcp__mcp-task-orchestrator-director__runs_read` and so
 on. Confirm they are in your tool list; do not edit `.mcp.json` from here.
 
-This skill uses `decisions_read` and `decisions_write` when the director connection lists `decisions_read`. When it does not (an older server), use the equivalents: `runs_read` `decisions` (no status filter: keep `open` and `acknowledged` yourself) and `decision`; `runs_write` `answer`, `ack` and `withdraw`.
-
 That connection uses the server's director profile (`/mcp/director` over HTTP, or
 `MCP_TOOL_PROFILE=director` on stdio), which has no body read, so the server enforces the rule there.
 On the orchestration connection the guard enforces the same read rule (the altitude rule above).

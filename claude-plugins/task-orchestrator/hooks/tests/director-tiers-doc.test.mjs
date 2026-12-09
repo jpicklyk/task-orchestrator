@@ -45,7 +45,7 @@ test('S5: the run-wave SKILL.md carries the tier-2 hand-off paragraph with --alt
 
 test('S5: the implementer agent documents the deviation raise protocol', () => {
   const t = read('agents', 'implementer.md')
-  for (const needle of ['runs_write', 'raise', 'deviation', 'block: true', 'dedupeKey', 'awaiting_decision', '## Deviations requested']) {
+  for (const needle of ['decisions_write', 'raise', 'deviation', 'block: true', 'dedupeKey', 'awaiting_decision', '## Deviations requested']) {
     assert.ok(t.includes(needle), `implementer.md mentions ${needle}`)
   }
 })

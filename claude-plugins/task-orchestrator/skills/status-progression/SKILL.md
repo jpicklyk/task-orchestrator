@@ -106,8 +106,8 @@ Omit a line when its field is empty.
 - `items_read` `get` and `context` show `blockedReason` and `decisionId` for a blocked item.
 - `items_read` `blocked` lists blocked items: each entry has `blockType` (`explicit` or `dependency`) and `blockers[]` (`threshold`, `satisfied`); an explicit entry also has `reason`, and an `awaiting_decision` entry adds `decisionId` and `resumable` (true once the decision is answered, withdrawn or missing).
 - **Answering a decision never resumes the item.** Resume only when the entry is `resumable: true` (or `context` `decisions[]` shows the `decisionId` answered, or no longer lists it: withdrawn decisions are left out); while the decision is open or acknowledged, the next step is to have it answered (the board's decision inbox), not a `resume`. `resume` clears the reason. The full rule, and how to carry the ruling to the next dispatch, is in [decisions.md](../_shared/decisions.md).
-- Decisions are listed on the item in `context` `decisions[]`; `decisions_read` `list` reads them (`runs_read` `decisions` where `decisionTools` is not advertised).
-- Errors to recognize (on `data.results[0].error`): `invalid_request` with `detail.fields[].field` `/decisionId` (required with `awaiting_decision`, names no decision, belongs to another item, or is already answered or withdrawn). `decision_closed` is a `decisions_write` `ack`/`answer`/`withdraw` error (`runs_write` where `decisionTools` is not advertised), never an `advance` error. `invalid_transition` with `detail.fromRole: none` (a lifecycle-free item takes no trigger).
+- Decisions are listed on the item in `context` `decisions[]`; `decisions_read` `list` reads them.
+- Errors to recognize (on `data.results[0].error`): `invalid_request` with `detail.fields[].field` `/decisionId` (required with `awaiting_decision`, names no decision, belongs to another item, or is already answered or withdrawn). `decision_closed` is a `decisions_write` `ack`/`answer`/`withdraw` error, never an `advance` error. `invalid_transition` with `detail.fromRole: none` (a lifecycle-free item takes no trigger).
 
 ## Troubleshooting
 

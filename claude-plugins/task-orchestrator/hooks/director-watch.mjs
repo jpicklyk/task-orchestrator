@@ -6,8 +6,8 @@
 //    `open` that this session has not pushed yet yields one directive: `Decision waiting:` naming
 //    each new id once and telling the director to call PushNotification once. The server records
 //    a decision but fires nothing, so this is the only push. Pushed ids are kept in the state file and
-//    shared by both tools, so an id is pushed once whichever tool read it. The directive names the write
-//    tool of the family that read it (runs_write or decisions_write).
+//    shared by both tools, so an id is pushed once whichever tool read it. The directive names
+//    decisions_write (answer), whichever tool read it.
 // 2. Run-ended retrospective. A `runs_read` `get` result (the run view) for a run whose status is
 //    `closed` (idle or paused is not done) and that carries no `retro` mark yields the
 //    retrospective dispatch directive from retro-lib, once per run per session, for a run this session
@@ -60,15 +60,15 @@ function writeState(path, state) {
 }
 
 /** The push directive for `ids` (each named once). */
-export function buildPush(ids, writeTool = 'runs_write') {
+export function buildPush(ids) {
   return (
     `${PUSH_PREFIX} ${ids.join(', ')}. ` +
     `A run is waiting on a decision. Call PushNotification once now so the user sees it, then answer or ` +
-    `route it with ${writeTool} (answer) when you can; do not push these ids again.`
+    `route it with decisions_write (answer) when you can; do not push these ids again.`
   );
 }
 
-function decisionsOutput(data, state, statePath, writeTool) {
+function decisionsOutput(data, state, statePath) {
   const items = isPlainObject(data) && Array.isArray(data.items) ? data.items : [];
   const fresh = [];
   for (const d of items) {
@@ -80,7 +80,7 @@ function decisionsOutput(data, state, statePath, writeTool) {
   if (fresh.length === 0) return {};
   state.pushed.push(...fresh);
   writeState(statePath, state);
-  return contextOutput('PostToolUse', buildPush(fresh, writeTool));
+  return contextOutput('PostToolUse', buildPush(fresh));
 }
 
 function runEndedOutput(data, toolInput, state, statePath, opts) {
@@ -133,8 +133,8 @@ export function run(input, env = process.env, opts = {}) {
     if (decisionsTool ? select !== 'list' : select !== 'decisions' && select !== 'get') return {};
     const statePath = typeof o.statePath === 'string' && o.statePath !== '' ? o.statePath : sessionMarkerPath(input.session_id, WATCH_STATE_NAME);
     const state = readState(statePath);
-    if (decisionsTool) return decisionsOutput(parsed.data, state, statePath, 'decisions_write');
-    return select === 'decisions' ? decisionsOutput(parsed.data, state, statePath, 'runs_write') : runEndedOutput(parsed.data, toolInput, state, statePath, { ...o, transcriptPath: input.transcript_path, sessionId: input.session_id });
+    if (decisionsTool) return decisionsOutput(parsed.data, state, statePath);
+    return select === 'decisions' ? decisionsOutput(parsed.data, state, statePath) : runEndedOutput(parsed.data, toolInput, state, statePath, { ...o, transcriptPath: input.transcript_path, sessionId: input.session_id });
   } catch {
     return {};
   }

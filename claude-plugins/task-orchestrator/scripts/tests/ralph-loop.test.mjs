@@ -305,8 +305,8 @@ describe('S7 token hygiene', () => {
     assert.deepEqual(filesContaining([s.cwd, s.scratch], secrets), [], 'a credential value was persisted to disk')
   })
 
-  for (const runTokenKeys of ['old', 'both']) {
-    test(`AC5 (4.1 rename): open answering the run token under ${runTokenKeys === 'old' ? 'coordinatorToken only (a 4.0.x server)' : 'orchestratorToken and coordinatorToken'}: the driver finds it and prints neither key word`, async () => {
+  for (const runTokenKeys of ['new', 'both']) {
+    test(`AC5 (4.1 rename): open answering the run token under ${runTokenKeys === 'new' ? 'orchestratorToken only' : 'orchestratorToken and coordinatorToken'}: the driver finds it and prints neither key word`, async () => {
       const s = await scenario({ items: [A], apiOpts: { runTokenKeys } })
       assert.equal(s.res.timedOut, false, tail(s))
       assert.equal(s.res.code, 0, 'exit code' + tail(s))

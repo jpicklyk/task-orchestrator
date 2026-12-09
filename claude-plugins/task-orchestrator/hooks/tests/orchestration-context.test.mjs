@@ -9,7 +9,7 @@
 //   - S5 content, task-scope AC5/AC9 and the carry-ins: no bare 3.x tool names; advance `transition`
 //     `start` by the entry seat only; `seatToken` top-level; `resource_unavailable` transient with
 //     `retryAfterMs`; blocked items carry `blockedReason` (`awaiting_decision` + `decisionId`, decisions
-//     via `runs_write` `raise`); `items_write` `create_tree`; `items_read` `context`; cascade lifecycle
+//     via `decisions_write` `raise`); `items_write` `create_tree`; `items_read` `context`; cascade lifecycle
 //     rules (auto parents only; a parent in review is never cascaded, reported `review-pending`; blocked
 //     items never move); last numbered principle is the one-line pointer to the rule `feature-closure`; at least one fenced
 //     to-call block and every block passes checkToCall against the tool catalog; each variant < 9000 chars.
@@ -260,7 +260,7 @@ test('S5: both variants carry the core rules and omit excluded sections', () => 
 });
 
 test('7fe1ba71 D4: principle 2 points at orchestration-discipline instead of restating its clauses, and keeps the resume and resource_unavailable text', () => {
-  const BASE = "**A queue->work `advance` can fail transiently** with `resource_unavailable` (a resource-bearing trait's lease is held elsewhere; `retryAfterMs`, when set, says when) - distinct from a gate block; do not fill more notes or retry immediately, work a different item and retry later. **A blocked item carries `blockedReason`**: `awaiting_decision` with a `decisionId` means a decision is open (raise one with `runs_write` `raise`). An answer never resumes the item: once `items_read` `context` shows the decision no longer pending, the orchestrator resumes it with one `advance` `transition` with `trigger: \"resume\"`; never while it is pending, and a seat never resumes it.";
+  const BASE = "**A queue->work `advance` can fail transiently** with `resource_unavailable` (a resource-bearing trait's lease is held elsewhere; `retryAfterMs`, when set, says when) - distinct from a gate block; do not fill more notes or retry immediately, work a different item and retry later. **A blocked item carries `blockedReason`**: `awaiting_decision` with a `decisionId` means a decision is open (raise one with `decisions_write` `raise`). An answer never resumes the item: once `items_read` `context` shows the decision no longer pending, the orchestrator resumes it with one `advance` `transition` with `trigger: \"resume\"`; never while it is pending, and a seat never resumes it.";
   for (const [name, cfg] of VARIANTS) {
     const c = textOf(cfg);
     const at = c.indexOf('**Agent-owned phases**');
@@ -302,7 +302,7 @@ test('S5: 4.0 vocabulary - advance transition start, items_read context, create_
   }
 });
 
-test('S5: resource_unavailable is transient with retryAfterMs; blocked items carry blockedReason awaiting_decision + decisionId; decisions via runs_write raise', () => {
+test('S5: resource_unavailable is transient with retryAfterMs; blocked items carry blockedReason awaiting_decision + decisionId; decisions via decisions_write raise', () => {
   for (const [name, cfg] of VARIANTS) {
     const c = textOf(cfg);
     assert.match(c, /resource_unavailable/, name);
@@ -311,7 +311,7 @@ test('S5: resource_unavailable is transient with retryAfterMs; blocked items car
     assert.match(c, /blockedReason/, name);
     assert.match(c, /awaiting_decision/, name);
     assert.match(c, /decisionId/, name);
-    assert.match(c, /`runs_write`/, name);
+    assert.match(c, /`decisions_write`/, name);
     assert.match(c, /`raise`/, name);
   }
 });

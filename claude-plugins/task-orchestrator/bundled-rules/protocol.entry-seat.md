@@ -64,7 +64,7 @@ you owe once you do.
   key `gateStatus.missingBySeat` lists under another seat is filled by that seat after you return:
   do not fill it, load its note's skill or write that seat's output. If a stop guard names another
   seat's note, say so in one line and stop.
-- **A raise carries its evidence.** When you raise a decision with `runs_write` `raise`, fill
+- **A raise carries its evidence.** When you raise a decision with `decisions_write` `raise`, fill
   `context` with what the answer needs (what you found, where, and why the options differ), within
   1000 characters, and `links` with the notes or commits it came from (`{kind: "note", ref:
   "item:<item-id>#<note-key>"}`). The answerer decides from the request alone and does not read your notes.

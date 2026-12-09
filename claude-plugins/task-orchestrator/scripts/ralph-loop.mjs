@@ -341,8 +341,7 @@ await warnOpenRalphRuns();
         process.exit(2);
     }
     run.runId = r.value?.runId;
-    // orchestratorToken since 4.1; a 4.0.x server answers only its deprecated alias coordinatorToken.
-    run.coordinatorToken = r.value?.orchestratorToken ?? r.value?.coordinatorToken;
+    run.coordinatorToken = r.value?.orchestratorToken;
     if (typeof run.coordinatorToken === "string") knownTokens.push(run.coordinatorToken);
     if (!run.runId || !run.coordinatorToken) {
         warn("error: runs_write open answered without a run id or a run token");

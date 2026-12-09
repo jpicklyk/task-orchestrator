@@ -1222,14 +1222,17 @@ function promptScope(plan, item) {
 }
 
 /**
- * Part 3: tool selection. Pre-entered mode never advances, so advance is withheld; runs_write is
- * named only for a seat that holds a seat token (end_seat, raise).
+ * Part 3: tool selection. Pre-entered mode never advances, so advance is withheld; runs_write (end_seat) is
+ * named only for a seat that holds a seat token, and decisions_write (raise) only for such a seat that is not read-only.
  */
 function promptTools(plan, item, stage) {
   const names = [TOOL_NAMES.ITEMS_READ, TOOL_NAMES.NOTES_READ, TOOL_NAMES.DEPS_READ, TOOL_NAMES.CONFIG]
   if (!isReadOnlyStage(stage)) names.push(TOOL_NAMES.NOTES_WRITE)
   if (stage.enters && plan.entryMode !== 'pre-entered') names.push(TOOL_NAMES.ADVANCE)
-  if (seatTokenFile(plan, item, stage)) names.push(TOOL_NAMES.RUNS_WRITE)
+  if (seatTokenFile(plan, item, stage)) {
+    names.push(TOOL_NAMES.RUNS_WRITE)
+    if (!isReadOnlyStage(stage)) names.push(TOOL_NAMES.DECISIONS_WRITE)
+  }
   const prefix = `mcp__${mcpServerKey(plan)}__`
   return (
     `TOOLS: load with ToolSearch select:${names.map((n) => prefix + n).join(',')}. ` +
@@ -1772,7 +1775,7 @@ function promptDeviation(plan, item, stage) {
   }
   return [
     head,
-    `Then raise it with your seat token: runs_write(ops:[{op:"raise", class:"deviation", block:true, dedupeKey:"${item.short}:${stage.seat}:dev-<n>", ` +
+    `Then raise it with your seat token: decisions_write(ops:[{op:"raise", class:"deviation", block:true, dedupeKey:"${item.short}:${stage.seat}:dev-<n>", ` +
       `question, options:[{key, label, consequence}], recommended, context, links:[{kind:"note", ref:"item:${item.id}#<note-key>"}], itemId:"${item.id}"}]) where n counts your raises on this item from 1, ` +
       `context holds the evidence the answer needs (what you found, where, why the options differ; at most 1000 characters) and links point at the notes it came from.`,
     'Return status "stopped", reason "awaiting_decision", decisionId = the raised decision\'s id. A stall is never a reason to raise.',

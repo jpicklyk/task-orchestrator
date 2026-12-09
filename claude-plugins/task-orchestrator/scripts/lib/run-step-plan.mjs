@@ -531,8 +531,7 @@ function stageOpen(ctx) {
   const token = r.tokenFile || ctx.runToken
   const ans = ctx.call('plan/open', {
     tool: r.tool, ops: r.ops,
-    // a pre-4.1 server answers coordinatorToken; the executor skips a field the answer lacks
-    tokenOut: [{ path: token, field: 'data.results.0.orchestratorToken' }, { path: token, field: 'data.results.0.coordinatorToken' }],
+    tokenOut: [{ path: token, field: 'data.results.0.orchestratorToken' }],
   })
   if (ans === PENDING) return false
   const err = firstError(ans)
@@ -1172,7 +1171,7 @@ function stageResume(ctx) {
       if (!ctx.executor.reissue) return stopWith(ctx, `reissue run token ${String(ctx.doc.args.serverRunId).slice(0, 8)}, then re-enter`)
       const ans = ctx.call('plan/reissue', {
         tool: 'runs_write', ops: [{ op: 'reissue', runId: ctx.doc.args.serverRunId }], profile: 'director',
-        tokenOut: [{ path: ctx.runToken, field: 'data.results.0.orchestratorToken' }, { path: ctx.runToken, field: 'data.results.0.coordinatorToken' }],
+        tokenOut: [{ path: ctx.runToken, field: 'data.results.0.orchestratorToken' }],
       })
       if (ans === PENDING) return false
       if (firstError(ans)) return stopWith(ctx, `the run token reissue failed ${firstError(ans).code || 'failed'}`)
