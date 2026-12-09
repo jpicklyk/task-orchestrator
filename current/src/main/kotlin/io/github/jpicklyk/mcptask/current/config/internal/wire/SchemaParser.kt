@@ -6,7 +6,7 @@ import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 
-/** Parses the `work_item_schemas:` block and the legacy `note_schemas:` form. */
+/** Parses the `work_item_schemas:` block. */
 internal object SchemaParser {
     /** Known keys on a `work_item_schemas.<name>:` map (A1a W3). */
     private val KNOWN_SCHEMA_LEVEL_KEYS = ConfigKeyCatalog.SCHEMA_LEVEL
@@ -101,35 +101,6 @@ internal object SchemaParser {
                     defaultTraits = defaultTraits,
                     seats = seats,
                     builds = builds
-                )
-        }
-
-        return ConfigDocument(workItemSchemas = workItemSchemasMap, traits = emptyMap())
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    internal fun parseLegacyNoteSchemas(
-        root: Map<String, Any>,
-        warnings: ParseFindings
-    ): ConfigDocument {
-        val noteSchemas =
-            root["note_schemas"] as? Map<String, Any>
-                ?: return ConfigDocument(workItemSchemas = emptyMap(), traits = emptyMap())
-
-        val workItemSchemasMap = mutableMapOf<String, WorkItemSchema>()
-
-        for ((schemaName, rawEntries) in noteSchemas) {
-            val entryList = rawEntries as? List<Map<String, Any>> ?: emptyList()
-            val entries =
-                entryList.mapIndexedNotNull { index, raw ->
-                    NoteEntryParser.parseEntry(raw, schemaName, index, ptr("note_schemas", schemaName, index), warnings)
-                }
-            // Wrap into WorkItemSchema with AUTO lifecycle for backward compat
-            workItemSchemasMap[schemaName] =
-                WorkItemSchema(
-                    type = schemaName,
-                    lifecycleMode = LifecycleMode.AUTO,
-                    notes = entries
                 )
         }
 

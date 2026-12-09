@@ -625,6 +625,19 @@ class BootImportTest {
     }
 
     @Test
+    fun `S4 a server file whose schemas are only in the removed note_schemas form stops startup naming the fix`() {
+        val agent = agent("ns")
+        writeConfig(agent, "note_schemas:\n  feature-task:\n    - key: spec\n      role: queue\n      required: true\n")
+
+        // The server file is parsed when the composition is built, so startup stops there, before any data step.
+        val failure = assertNotNull(runCatching { compose(agent) }.exceptionOrNull(), "startup must fail for this file")
+        val message = generateSequence(failure) { it.cause }.mapNotNull { it.message }.joinToString(" | ")
+
+        assertTrue("note_schemas" in message && "work_item_schemas" in message, message)
+        assertEquals(emptyList(), versionRows())
+    }
+
+    @Test
     fun `S4 a project rootId naming a depth-1 item is rejected and stores nothing`() {
         val root = seedRoot(dogfoodRoot)
         val child =
