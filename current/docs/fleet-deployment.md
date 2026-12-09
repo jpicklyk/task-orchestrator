@@ -380,7 +380,7 @@ Under `API_AUTH_MODE=jwks` every credential on `/api/v1/*` and `/mcp*` is a JWT:
 | `nbf`, `iat` | No | Enforced when present; a future-dated `iat` or an over-long `exp - iat` is rejected |
 | `to_kind` | No | `human`, `agent` or `service` |
 | `to_scope` | No | `root_ids` and `tags_include`; absent is unrestricted, malformed is rejected |
-| `to_capabilities` | No | Capability list; absent is read-only |
+| `to_capabilities` | No | Capability list; absent is read-only, present but empty, not a list of strings or with no known capability is rejected |
 
 The algorithm must be on `API_JWKS_ALGORITHMS`; `none` and symmetric algorithms are not supported. Tokens minted with
 a lifetime over 24 hours are rejected unless `API_JWKS_MAX_TOKEN_LIFETIME_SECONDS` is raised.
