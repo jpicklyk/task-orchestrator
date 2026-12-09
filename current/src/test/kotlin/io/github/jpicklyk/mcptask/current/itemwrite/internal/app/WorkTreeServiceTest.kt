@@ -615,15 +615,16 @@ class WorkTreeServiceTest {
             val project = rig.seed("Project")
             val other = rig.seed("Other")
             val service = workTreeService(ToolServiceRegistry(rig.ctx).get(ItemWriteToolServices::class))
-            fun under(vararg deps: TreeDepInput) = request(children = listOf(item("c1")), parentId = project.id, deps = deps.toList())
+            val parent = existing(project.id)
+            val via = existing(other.id)
+            val child = ref("c1")
 
-            assertAncestorRejected(
-                service.plan(under(TreeDepInput(existing(project.id), existing(other.id)), TreeDepInput(existing(other.id), ref("c1")))).err()
-            )
-            assertAncestorRejected(
-                service.plan(under(TreeDepInput(existing(other.id), ref("c1")), TreeDepInput(existing(project.id), existing(other.id)))).err()
-            )
-            service.plan(under(TreeDepInput(existing(other.id), existing(project.id)), TreeDepInput(existing(other.id), ref("c1")))).ok()
+            suspend fun plan(vararg deps: TreeDepInput) =
+                service.plan(request(children = listOf(item("c1")), parentId = project.id, deps = deps.toList()))
+
+            assertAncestorRejected(plan(TreeDepInput(parent, via), TreeDepInput(via, child)).err())
+            assertAncestorRejected(plan(TreeDepInput(via, child), TreeDepInput(parent, via)).err())
+            plan(TreeDepInput(via, parent), TreeDepInput(via, child)).ok()
             assertEquals(0, count("dependencies"))
         }
 }

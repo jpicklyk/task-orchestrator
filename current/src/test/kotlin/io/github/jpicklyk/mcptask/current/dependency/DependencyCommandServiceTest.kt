@@ -601,12 +601,8 @@ class DependencyCommandServiceTest {
 
             assertChainRejected(service.create(listOf(dep(a, b), dep(b, child)), caller = null).err(), a, b, child)
             assertChainRejected(service.create(listOf(dep(b, child), dep(a, b)), caller = null).err(), a, b, child)
-            assertChainRejected(
-                service.create(listOf(dep(child, b, DependencyType.IS_BLOCKED_BY), dep(b, a, DependencyType.IS_BLOCKED_BY)), caller = null).err(),
-                a,
-                b,
-                child
-            )
+            val restated = listOf(dep(child, b, DependencyType.IS_BLOCKED_BY), dep(b, a, DependencyType.IS_BLOCKED_BY))
+            assertChainRejected(service.create(restated, caller = null).err(), a, b, child)
             assertEquals(0, stored(a, b, child).size)
         }
 

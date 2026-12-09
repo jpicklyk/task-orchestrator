@@ -429,7 +429,8 @@ class DependencyCommandService(
             for ((id, chain) in chains) {
                 if (chain.truncated) {
                     val reason = "its ancestor chain is truncated (${chain.truncationReason})"
-                    return Downstream(emptyList(), emptyMap(), DomainError(ErrorCode.INTERNAL, "failed to verify hierarchy for item '$id': $reason"))
+                    val fault = DomainError(ErrorCode.INTERNAL, "failed to verify hierarchy for item '$id': $reason")
+                    return Downstream(emptyList(), emptyMap(), fault)
                 }
             }
             val next = LinkedHashSet<UUID>()
