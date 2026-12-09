@@ -42,7 +42,7 @@ Every module names its secret (the decision it keeps from the others), its surfa
 | M7 | run-wave skill | Z2, C3 | How to do each judgement the helper hands out (the methods), and the front door for a user's own session | A thin `SKILL.md` front door, plus one reference file per judgement kind that the executor opens by path when a `decide` action names it | M2 | F-tokens |
 | M8 | Director placement reference (`skills/_shared/coordinator-tiers.md`) | Z2, C3 | How a director picks a tier and talks to the orchestrator it launched | Read by the director only | M3 | F-tokens |
 | M9 | Hooks | Z2, C4 and C5 | When context is delivered and what is refused | SubagentStart delivers the RULES and SKILLS line to the orchestrator type; the guards are unchanged | M5 | F-identity |
-| M10 | Dispatch policy (`dispatch-policy.json`) | Z3 | Model and effort per class of work that is not a seat ([0024](decisions/0024-seats-are-explicit.md)) | The `orchestrator` class (`coordinator` an alias for one release) | nothing | (exists) |
+| M10 | Dispatch policy (`dispatch-policy.json`) | Z3 | Model and effort per class of work that is not a seat ([0024](decisions/0024-seats-are-explicit.md)) | The `orchestrator` class | nothing | (exists) |
 | M11 | Workflows (`implement-wave`, `review-wave`) | Z2, C7 | Method A's parallel seat execution | `result-v1` | M2's plan | (exists) |
 
 ### Dependency direction

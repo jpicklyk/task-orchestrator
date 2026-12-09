@@ -89,7 +89,7 @@ One row per system concept. **Owning zone** is the target. **Seam** names the pl
 | M21 | Orchestrator protocol | Z2 (`protocol.orchestrator`) | none | Orchestrator | Server, decision guard | clean (`protocol.orchestrator`, #837) |
 | M22 | Feature closure policy | Z3 (the bound rule `feature-closure`, named by the orchestrator binding's list) | S13 | Orchestrator | Server holds the parent in review (#867) | clean: the core hook and run-wave Step 7b point at the rule |
 | M23 | Runs and the run token | Z1 | S19 `runs`, S39 | Orchestrator, director | Server | clean (#813, #812) |
-| M24 | Orchestrator placement | Z2 | S34 class | Director, run-wave | None | clean; the dispatch class is `orchestrator`, with `coordinator` an alias for one release (S34) |
+| M24 | Orchestrator placement | Z2 | S34 class | Director, run-wave | None | clean; the dispatch class is `orchestrator` (S34) |
 | M25 | Run plan stage order | Z2, from served facts | S07 `enters`, S08 `after` | run-wave | Planner refusals | leak: the first queue seat is picked by position |
 | M26 | Verify checks | Z2, keyed to stage rules | S08, S41, S11 | Run executor | Script | leak: fixed planner-sweep and scenario checks, closed by S41; order follows the plan (#812) |
 | M27 | Post-run steps | Z4 project config (`run_steps`) | S29, S30, S31 | Post-run | Server and planner validation | none |
