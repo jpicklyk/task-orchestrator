@@ -83,7 +83,7 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Layer:** plugin (`init`, the library, CI), with config read by the plugin.
 - **Contents:**
   - `init`: check the connected profile, list the templates with a recommendation, apply the one picked including steering, record the template and version, register only the endpoints the domain needs.
-  - The library: pre-built templates validated in CI, starting with light tracking and software delivery, the latter with an engineering-skills variant; a knowledge-base template follows. Built on the ten manage-schemas profiles.
+  - The library: pre-built templates validated in CI, starting with light tracking and software delivery, the latter with an engineering-skills variant; a knowledge-base template (topics, entries, sources; steering off). Built on the ten manage-schemas profiles.
   - Upgrades: compare the recorded template and version, replace what matches a known old version, leave customised parts and report them (the bundled-rules policy).
   - Approval routing: an `extensions.claude-code` key saying what plan approval sets in motion (materialize only, materialize and build inline, or materialize and dispatch), defaulting to today's behaviour and set by each template. The post-plan skill and hook read it instead of deciding it in their own text.
   - Templates mark their notes with note purposes (P10).
