@@ -455,4 +455,100 @@ class WorkTreeServiceTest {
             assertEquals(ErrorCode.DUPLICATE, error.code)
             assertEquals(1, count("dependencies"))
         }
+
+    // ------------------------------------------------------------------ BLOCKS between an ancestor and its descendant (bug 11)
+
+    private fun assertAncestorRejected(error: DomainError) {
+        assertEquals(ErrorCode.INVALID_REQUEST, error.code)
+        assertTrue(error.message.contains("ancestor") && error.message.contains("descendant"), error.message)
+    }
+
+    @Test
+    fun `plan refuses a BLOCKS edge between a new item and its new ancestor in either direction and writes nothing`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val rig = rig(dir)
+            val service = workTreeService(ToolServiceRegistry(rig.ctx).get(ItemWriteToolServices::class))
+            val children = listOf(item("c1"), item("gc", parentRef = "c1"))
+            val root = ref(WorkTreeService.ROOT_REF)
+
+            for (dep in listOf(
+                TreeDepInput(root, ref("c1")),
+                TreeDepInput(ref("gc"), root),
+                TreeDepInput(ref("c1"), ref("gc")),
+                TreeDepInput(ref("gc"), ref("c1"))
+            )) {
+                assertAncestorRejected(service.plan(request(children = children, deps = listOf(dep))).err())
+                assertAncestorRejected(service.create(request(children = children, deps = listOf(dep))).err())
+            }
+            assertEquals(0, count("work_items"))
+            assertEquals(0, count("dependencies"))
+        }
+
+    @Test
+    fun `plan accepts RELATES_TO between a new item and its ancestor and BLOCKS between a new item and a non-ancestor`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val rig = rig(dir)
+            val service = workTreeService(ToolServiceRegistry(rig.ctx).get(ItemWriteToolServices::class))
+            val children = listOf(item("c1"), item("c2"), item("gc", parentRef = "c1"))
+
+            val tree =
+                service
+                    .create(
+                        request(
+                            children = children,
+                            deps =
+                                listOf(
+                                    TreeDepInput(ref("gc"), ref(WorkTreeService.ROOT_REF), DependencyType.RELATES_TO),
+                                    TreeDepInput(ref("gc"), ref("c2"))
+                                )
+                        )
+                    ).ok()
+
+            assertEquals(2, tree.deps.size)
+        }
+
+    @Test
+    fun `plan refuses a BLOCKS edge to or from a stored ancestor of the tree and from an attached root to its stored descendant`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val rig = rig(dir)
+            val project = rig.seed("Project")
+            val x = rig.seed("X", project)
+            val stored = rig.seed("Stored child of X", x)
+            val service = workTreeService(ToolServiceRegistry(rig.ctx).get(ItemWriteToolServices::class))
+
+            // A new tree under Project: Project is an ancestor of every new item.
+            assertAncestorRejected(
+                service
+                    .plan(
+                        request(
+                            children = listOf(item("c1")),
+                            parentId = project.id,
+                            deps = listOf(TreeDepInput(existing(project.id), ref("c1")))
+                        )
+                    ).err()
+            )
+            assertAncestorRejected(
+                service
+                    .plan(
+                        request(
+                            children = listOf(item("c1")),
+                            parentId = x.id,
+                            deps = listOf(TreeDepInput(ref("c1"), existing(project.id)))
+                        )
+                    ).err()
+            )
+
+            // A tree attached to X: its stored descendant and its stored ancestor are on the other end of an ancestry line.
+            fun attach(dep: TreeDepInput) =
+                WorkTreeRequest(root = TreeRootInput.Attach(x.id), children = listOf(item("c1")), deps = listOf(dep), caller = null)
+            assertAncestorRejected(service.plan(attach(TreeDepInput(ref(WorkTreeService.ROOT_REF), existing(stored.id)))).err())
+            assertAncestorRejected(service.plan(attach(TreeDepInput(existing(project.id), ref("c1")))).err())
+            assertEquals(0, count("dependencies"))
+        }
 }

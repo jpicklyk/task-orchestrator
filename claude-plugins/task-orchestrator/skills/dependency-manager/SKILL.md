@@ -10,7 +10,7 @@ Manage `blocks` and `relates_to` edges between work items: view them, create the
 
 ## Director mode
 
-Director mode is the session state entered by `/task-orchestrator:director` (or by running as the hardened `director` agent). Director-safe here: VIEW by id (`deps_read` plus `items_read` `get`), a broad DIAGNOSE with `items_read` `blocked`, and resolving a title with `items_read` `list` (not `search`, which the guard denies). An `awaiting_decision` entry in the blocked list belongs to the board: answer it through `/task-orchestrator:director`. A single-item `context` diagnosis and every CREATE or DELETE are delegated, because an edge on a run member changes that run's frontier: `SendMessage` the run's orchestrator for a member, otherwise dispatch ONE background `Agent` (`run_in_background: true`, `model` set). The agent reports edge counts and item ids, one line per edge changed, never note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
+Director-safe here: VIEW by id (`deps_read` plus `items_read` `get`), a broad DIAGNOSE with `items_read` `blocked`, and resolving a title with `items_read` `list` (not `search`, which the guard denies). An `awaiting_decision` entry in the blocked list belongs to the board: answer it through `/task-orchestrator:director`. A single-item `context` diagnosis and every CREATE or DELETE are delegated, because an edge on a run member changes that run's frontier: `SendMessage` the run's orchestrator for a member, otherwise dispatch ONE background `Agent` (`run_in_background: true`, `model` set). The agent reports edge counts and item ids, one line per edge changed, never note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
 
 ## Lifecycle-free items
 
@@ -29,6 +29,8 @@ An item is lifecycle-free when `items_read` `get` returns no `role` for it. When
 - VIEW uses `deps_read` `list` only; `graph` walks `blocks` edges and leaves related items out.
 - DIAGNOSE is not offered: a lifecycle-free item has no phase to wait for.
 - Call such edges and items "related" in every answer.
+
+A `blocks` edge between an item and its own ancestor or descendant is `invalid_request` too, lifecycle or not: use `relates_to` between them.
 
 ## Step 1: Determine intent
 

@@ -1488,7 +1488,7 @@ class ItemCommandServiceTest {
                 d.rig.written {
                     d.rig
                         .itemsWrite(
-                            createTreeOp(*treeParams(project, buildJsonArray { add(dep("root", "t1")) }))
+                            createTreeOp(*treeParams(project, buildJsonArray { add(dep("t1", "t2")) }))
                         ).okResult(0)
                 }
 

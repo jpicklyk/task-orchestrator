@@ -12,6 +12,7 @@ import io.github.jpicklyk.mcptask.current.model.proof.VerificationResult
 import io.github.jpicklyk.mcptask.current.model.proof.VerificationStatus
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -45,7 +46,7 @@ class AdvanceFailureClassificationTest {
     private val items get() = provider.workItemRepository()
 
     private fun service(schema: WorkItemSchema? = null): AdvanceService =
-        AdvanceService(
+        testAdvanceService(
             workItemRepository = provider.workItemRepository(),
             dependencyRepository = provider.dependencyRepository(),
             noteRepository = provider.noteRepository(),

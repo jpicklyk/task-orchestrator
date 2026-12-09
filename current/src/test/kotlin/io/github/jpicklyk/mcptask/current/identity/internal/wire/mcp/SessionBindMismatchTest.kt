@@ -154,11 +154,12 @@ class SessionBindMismatchTest {
     }
 
     @Test
-    fun `a second credential of the same principal id leaves the binding on that principal`() {
+    fun `a second credential of the same principal id with other capabilities is refused and the binding stays as it was`() {
         val sessions = McpSessionPrincipals(redactNoteAttribution = true, sdkSessions = fakeSdkSessions("s1"))
-        assertEquals(BindOutcome.BOUND, runBlocking { sessions.bind("s1", principal("alice")) })
-        assertEquals(BindOutcome.BOUND, runBlocking { sessions.bind("s1", principal("alice", setOf(ApiCapability.READ))) })
-        assertEquals("alice", sessions.principalOf("s1")?.id)
+        val first = principal("alice")
+        assertEquals(BindOutcome.BOUND, runBlocking { sessions.bind("s1", first) })
+        assertEquals(BindOutcome.OTHER_PRINCIPAL, runBlocking { sessions.bind("s1", principal("alice", setOf(ApiCapability.READ))) })
+        assertEquals(first, sessions.principalOf("s1"))
         assertNotNull(sessions.access("s1").principal)
     }
 

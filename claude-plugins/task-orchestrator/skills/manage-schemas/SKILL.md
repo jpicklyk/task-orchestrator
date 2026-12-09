@@ -1,6 +1,6 @@
 ---
 name: manage-schemas
-description: "Creates, views, edits, deletes, validates, and audits note schemas for the MCP Task Orchestrator in .taskorchestrator/config.yaml — the templates that define which notes agents must fill at each workflow phase. Also recommends schema designs from a library of workflow patterns (autonomous coding loops, spec-driven teams, research pipelines, content production, support triage, data pipelines, incident response, document review) — use this skill whenever the user describes a workflow they want tracked or gated, even without the word 'schema': what schema should I use, help me design schemas, recommend gates for X, set up schemas for my team/workflow/pipeline. Use when user says: create schema, show schemas, edit schema, delete schema, validate config, audit schemas, is my schema current, stale guidance, what schemas exist, add a note to schema, remove note from schema, configure gates, roll back schema, undo schema change, run budget, decision class, human-only approval, or stall."
+description: "Creates, views, edits, deletes, validates and audits the note schemas in .taskorchestrator/config.yaml, the templates that say which notes agents fill at each phase, and recommends schema designs from workflow patterns (coding loops, spec-driven teams, research pipelines, support triage, incident response, document review). Use whenever the user describes a workflow to track or gate, even without the word schema: what schema should I use, help me design schemas, recommend gates for X, create, show, edit, delete or validate schema, audit schemas, is my schema current, stale guidance, what schemas exist, add a note to a schema, roll back or undo a schema change, configure gates, run budget, decision class, human-only approval, stall."
 argument-hint: "[optional: action + schema name or workflow description, e.g. 'view bug-fix', 'create research-spike', 'recommend schemas for support triage', 'validate', 'audit']"
 ---
 
@@ -12,7 +12,7 @@ Every tool call below is a `to-call` block, `{tool, select|op, args}`, in the sh
 
 ## Director mode
 
-Director mode is the session state entered by `/task-orchestrator:director` (or by running as the hardened `director` agent). Nothing in this skill runs inline there: the config file cannot be read or written (Read and Write are denied) and the `config` tool is orchestration-only. Dispatch ONE background `Agent` (`run_in_background: true`, `model` set) that runs the steps below with the user's request. It reports one line: the pushed version, any warnings and `affectedInFlight.count`, never YAML or note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
+In director mode nothing in this skill runs inline: the config file cannot be read or written (Read and Write are denied) and the `config` tool is orchestration-only. Dispatch ONE background `Agent` (`run_in_background: true`, `model` set) that runs the steps below with the user's request. It reports one line: the pushed version, any warnings and `affectedInFlight.count`, never YAML or note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
 
 ---
 

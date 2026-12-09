@@ -99,9 +99,8 @@ class GlobalConfigStartupFailClosedTest {
         val env =
             mapOf(
                 "DATABASE_PATH" to dbPath,
-                // Deliberately also invalid, to prove composition failure is reached and thrown
-                // BEFORE transport dispatch would otherwise turn this into Failed(UNKNOWN_TRANSPORT).
-                "MCP_TRANSPORT" to "sse",
+                // A valid transport: an unknown one is now refused before composition is built.
+                "MCP_TRANSPORT" to "stdio",
                 "AGENT_CONFIG_DIR" to configDir.toString(),
                 "READINESS_FILE" to readinessFile.toString()
             )

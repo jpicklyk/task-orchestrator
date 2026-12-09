@@ -218,11 +218,9 @@ You are reviewing MCP item <full UUID> (<short>) on its working branch.
 Run ALL commands from that checkout.
 
 Before your first review-note write, load the reviewer seat's skills as `items_read`
-`schema` gives them (`seats[]`), or, when it declares none, the plugin defaults its hook
-names on your first `items_read` `context` read of the item.
+`schema` gives them (`seats[]`); a seat that declares none binds none.
 Fetch rule `protocol.read-only-agent`, plus the reviewer seat's `rules` from `items_read`
-`schema` (`seats[]`), or `review-scoping`, `review-cited-claims` and `seat-conduct` when it has no `rules`
-field, with `config` op `rules`, and follow them. For each
+`schema` (`seats[]`), with `config` op `rules`, and follow them. For each
 review-phase note the item's schema requires, read its `skillPointer` (`items_read`
 `schema`, `itemId`): a pointer that is a served rule key is fetched as a rule (`config`
 op `rules`), any other pointer is invoked as a skill. Follow it, then fill those notes.

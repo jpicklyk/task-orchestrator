@@ -6,6 +6,7 @@ import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -36,7 +37,7 @@ class TerminalEntryClearsClaimTest {
             assertIs<ClaimResult.Success>(repository.claim(snapshot.id, "late-claimer", ttlSeconds = 900))
 
             val service =
-                AdvanceService(
+                testAdvanceService(
                     workItemRepository = repository,
                     dependencyRepository = provider.dependencyRepository(),
                     noteRepository = provider.noteRepository(),

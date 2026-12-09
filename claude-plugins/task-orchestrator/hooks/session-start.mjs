@@ -20,6 +20,7 @@ import { apiBaseUrl, apiBaseUrlInfo } from './lib/api-client.mjs';
 import { collectOrchestratorRegistrations, preferredHttpRegistration } from './lib/mcp-registrations.mjs';
 import { emit } from './lib/emit.mjs';
 import { sharedMarkerPath, createMarkerOnce } from './lib/markers.mjs';
+import { pruneMarkerRoot } from './lib/marker-prune.mjs';
 import { checkServer } from './lib/server-compat.mjs';
 import { isKnowledgeSession } from './lib/session-profile.mjs';
 import { loadSeatRules } from './lib/seat-rules.mjs';
@@ -314,6 +315,12 @@ const hookInput = readHookInput();
 try {
   const sid = hookInput?.session_id;
   if (hookInput?.source !== 'compact' && typeof sid === 'string' && sid !== '') rmSync(codeModeMarkerPath(sid), { force: true });
+} catch {
+  // fail-open
+}
+// Session folders under the marker root that nothing has written to for two weeks belong to sessions that are gone.
+try {
+  pruneMarkerRoot();
 } catch {
   // fail-open
 }

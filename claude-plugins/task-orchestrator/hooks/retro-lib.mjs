@@ -14,7 +14,7 @@ import { writeFileSync, mkdirSync, openSync, readSync, closeSync } from 'fs';
 import { join } from 'path';
 import os from 'os';
 import { readSection, scalar, inlineScalar } from './yaml-lite.mjs';
-import { sessionMarkerPath, readMarker, writeMarker } from './lib/markers.mjs';
+import { sessionMarkerPath, readMarker, writeMarker, withMarkerLock } from './lib/markers.mjs';
 import { callOp, apiBaseUrl } from './lib/api-client.mjs';
 import { parseEnvelopeText } from './lib/envelope.mjs';
 import { sessionTrackingClean } from './lib/parsed-formats.mjs';
@@ -140,7 +140,17 @@ export function dispatchAncestorId(located) {
  * retro-claim or retro-retry on the anchor run); `at` and `lastDispatchAt` are ISO instants.
  */
 export function readSessionState(sessionId) {
-  const raw = readMarker(sessionMarkerPath(sessionId, 'retro'), {});
+  const state = normalizeSessionState(readMarker(sessionMarkerPath(sessionId, 'retro'), {}));
+  // The state as read, kept out of the serialized form: writeSessionState merges only what the caller changed.
+  Object.defineProperty(state, BASE, { value: structuredClone(state), enumerable: false });
+  return state;
+}
+
+const BASE = Symbol('retro-state-base');
+const SET_FIELDS = ['opened', 'closes', 'nudged'];
+const claimId = (c) => `${c.anchor} ${c.key}`;
+
+function normalizeSessionState(raw) {
   const claims = Array.isArray(raw.claims)
     ? raw.claims
         .filter((c) => isPlain(c) && typeof c.anchor === 'string' && typeof c.key === 'string')
@@ -163,8 +173,49 @@ export function readSessionState(sessionId) {
   };
 }
 
+/**
+ * The state file's current content with what `local` changed since `base` applied on top: a list entry added
+ * or dropped, a claim added, changed or dropped, a flag set, a dispatch instant moved. Two hook runs that
+ * each read, changed one thing and wrote therefore both keep their change.
+ */
+function mergeSessionState(fresh, local, base) {
+  const out = { ...fresh };
+  for (const f of SET_FIELDS) {
+    const was = new Set(base[f]);
+    const now = new Set(local[f]);
+    const kept = fresh[f].filter((v) => !(was.has(v) && !now.has(v)));
+    for (const v of local[f]) if (!was.has(v) && !kept.includes(v)) kept.push(v);
+    out[f] = kept;
+  }
+  out.sawClose = fresh.sawClose || local.sawClose;
+  out.backstopNudged = fresh.backstopNudged || local.backstopNudged;
+  const baseClaims = new Map(base.claims.map((c) => [claimId(c), JSON.stringify(c)]));
+  const localIds = new Set(local.claims.map(claimId));
+  const claims = fresh.claims.filter((c) => !(baseClaims.has(claimId(c)) && !localIds.has(claimId(c))));
+  for (const c of local.claims) {
+    if (baseClaims.get(claimId(c)) === JSON.stringify(c)) continue; // unchanged here: the file's version stands
+    const at = claims.findIndex((x) => claimId(x) === claimId(c));
+    if (at >= 0) claims[at] = c;
+    else claims.push(c);
+  }
+  out.claims = claims;
+  if (local.lastDispatchAt !== base.lastDispatchAt) out.lastDispatchAt = local.lastDispatchAt;
+  return out;
+}
+
+/**
+ * Writes `state` back. The file is re-read under a lock and only what the caller changed since its
+ * readSessionState is applied to it, so parallel hook runs (and the network waits between one run's read and
+ * its write) never overwrite each other's entries. A state not obtained from readSessionState counts as having
+ * read an empty file.
+ */
 export function writeSessionState(sessionId, state) {
-  writeMarker(sessionMarkerPath(sessionId, 'retro'), state);
+  const path = sessionMarkerPath(sessionId, 'retro');
+  const base = state[BASE] ?? normalizeSessionState({});
+  const local = normalizeSessionState(state);
+  withMarkerLock(path, () => {
+    writeMarker(path, mergeSessionState(normalizeSessionState(readMarker(path, {})), local, base));
+  });
 }
 
 /**

@@ -7,6 +7,7 @@ import com.nimbusds.jose.crypto.RSASSASigner
 import com.nimbusds.jose.jwk.Curve
 import com.nimbusds.jose.jwk.JWK
 import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.KeyUse
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
@@ -443,6 +444,102 @@ class JwtVerifierTest {
                 val expired = signRsa(claims(expiry = NOW.minusSeconds(3600)))
                 val r = verifier(policy, staticProvider(rsaKey)).verify(expired).asRejected()
                 assertEquals(FailureKind.CLAIMS, r.failureKind, name)
+            }
+        }
+
+    // -------------------------------------------------------------------------
+    // Key selection: use and alg filter, a kid-less token needs exactly one candidate
+    // -------------------------------------------------------------------------
+
+    private fun publicCopy(
+        key: RSAKey,
+        kid: String? = key.keyID,
+        use: KeyUse? = null,
+        alg: JWSAlgorithm? = null,
+    ): RSAKey =
+        RSAKey
+            .Builder(key.toRSAPublicKey())
+            .keyID(kid)
+            .keyUse(use)
+            .algorithm(alg)
+            .build()
+
+    @Test
+    fun `Key selection a kid-less token is Verified when the set has exactly one key`(): Unit =
+        runTest {
+            eachStaticPolicy { name, policy ->
+                verifier(policy, staticProvider(rsaKey)).verify(signRsa(kid = null)).asVerified()
+            }
+        }
+
+    @Test
+    fun `Key selection a kid-less token is Rejected when more than one key remains, even if the first one is the signer`(): Unit =
+        runTest {
+            eachStaticPolicy { name, policy ->
+                val p = staticProvider(rsaKey, rotatedKey)
+                val r = verifier(policy, p).verify(signRsa(kid = null)).asRejected()
+                assertEquals(FailureKind.CRYPTO, r.failureKind, name)
+                assertTrue(r.reason.contains("no matching key"), r.reason)
+            }
+        }
+
+    @Test
+    fun `Key selection a kid-less token skips an encryption key and uses the one signature candidate`(): Unit =
+        runTest {
+            eachStaticPolicy { name, policy ->
+                val encKey = publicCopy(rotatedKey, use = KeyUse.ENCRYPTION)
+                val sigKey = publicCopy(rsaKey, use = KeyUse.SIGNATURE)
+                verifier(policy, staticProvider(encKey, sigKey)).verify(signRsa(kid = null)).asVerified()
+            }
+        }
+
+    @Test
+    fun `Key selection a kid-less token skips a key whose declared algorithm is not the token's`(): Unit =
+        runTest {
+            eachStaticPolicy { name, policy ->
+                val otherAlg = publicCopy(rotatedKey, alg = JWSAlgorithm.RS512)
+                val sameAlg = publicCopy(rsaKey, alg = JWSAlgorithm.RS256)
+                verifier(policy, staticProvider(otherAlg, sameAlg)).verify(signRsa(kid = null)).asVerified()
+            }
+        }
+
+    @Test
+    fun `Key selection a key without use or alg declared is a candidate`(): Unit =
+        runTest {
+            eachStaticPolicy { name, policy ->
+                val bare = publicCopy(rsaKey)
+                assertEquals(null, bare.keyUse)
+                assertEquals(null, bare.algorithm)
+                verifier(policy, staticProvider(bare)).verify(signRsa(kid = null)).asVerified()
+            }
+        }
+
+    @Test
+    fun `Key selection a token whose kid names an encryption-only key is Rejected`(): Unit =
+        runTest {
+            eachStaticPolicy { name, policy ->
+                val encOnly = publicCopy(rsaKey, use = KeyUse.ENCRYPTION)
+                val r = verifier(policy, staticProvider(encOnly)).verify(signRsa()).asRejected()
+                assertEquals(FailureKind.CRYPTO, r.failureKind, name)
+            }
+        }
+
+    @Test
+    fun `Key selection a token whose kid names a key declaring another algorithm is Rejected`(): Unit =
+        runTest {
+            eachStaticPolicy { name, policy ->
+                val otherAlg = publicCopy(rsaKey, alg = JWSAlgorithm.RS512)
+                val r = verifier(policy, staticProvider(otherAlg)).verify(signRsa()).asRejected()
+                assertEquals(FailureKind.CRYPTO, r.failureKind, name)
+            }
+        }
+
+    @Test
+    fun `Key selection a token with a kid still matches that exact key among several`(): Unit =
+        runTest {
+            eachStaticPolicy { name, policy ->
+                val v = verifier(policy, staticProvider(rsaKey, rotatedKey)).verify(signRsa(key = rotatedKey)).asVerified()
+                assertEquals("jv-rotated", v.kid, name)
             }
         }
 }
