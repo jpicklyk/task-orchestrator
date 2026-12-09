@@ -934,6 +934,61 @@ test('with --run and no --since the window starts no later than the run openedAt
   }
 })
 
+async function windowFor({ openedAts, extra = [], retroAgeDays = 3 }) {
+  const retro = new Date(Date.now() - retroAgeDays * 86400000).toISOString()
+  const fake = await startFake(baseHandler({
+    runs_read: (body) => {
+      if (body.select === 'get') {
+        const o = openedAts[body.runId]
+        return o === undefined ? err(404, 'not_found') : ok({ id: body.runId, openedAt: o })
+      }
+      if (body.select === 'seats') return ok({ seats: [{ itemId: ID_A }] })
+      if (body.select === 'frontier') return ok({ waiting: [], inFlight: [] })
+      return null
+    },
+    items_read: (body) => (body.select === 'list'
+      ? ok({ items: [{ id: 'x2', title: 'Retrospective ' + ROOT, createdAt: retro }], page: { total: 1, truncated: false } })
+      : null),
+  }))
+  try {
+    const runs = Object.keys(openedAts).flatMap((r) => ['--run', r])
+    const r = await runCli(['--root', ROOT, ...runs, ...extra], { env: { TASK_ORCHESTRATOR_API_URL: fake.url } })
+    assert.equal(r.status, 0, r.stderr)
+    return { since: json(r).noteVolume.window.since, retro, gets: fake.calls.filter((c) => c.tool === 'runs_read' && c.body.select === 'get').length }
+  } finally {
+    await stopFake(fake)
+  }
+}
+
+test('the window keeps the retrospective createdAt when the run opened after it', async () => {
+  const w = await windowFor({ openedAts: { 'r-1': new Date(Date.now() - 1 * 86400000).toISOString() } })
+  assert.equal(w.since, w.retro)
+})
+
+test('the earliest of several runs openedAt wins', async () => {
+  const early = new Date(Date.now() - 6 * 86400000).toISOString()
+  const w = await windowFor({ openedAts: { 'r-1': new Date(Date.now() - 4 * 86400000).toISOString(), 'r-2': early } })
+  assert.equal(w.since, early)
+})
+
+test('an unknown run leaves the window at the default', async () => {
+  const w = await windowFor({ openedAts: {} , extra: ['--run', 'r-missing'] })
+  assert.equal(w.since, w.retro)
+})
+
+test('the 31-day floor still applies after the openedAt step', async () => {
+  const w = await windowFor({ openedAts: { 'r-1': new Date(Date.now() - 60 * 86400000).toISOString() } })
+  assert.ok(Date.parse(w.since) >= Date.now() - 31 * 86400000)
+  assert.ok(Date.parse(w.since) < Date.now() - 30 * 86400000)
+})
+
+test('an explicit --since makes no runs_read get call', async () => {
+  const since = SINCE_RECENT()
+  const w = await windowFor({ openedAts: { 'r-1': new Date(Date.now() - 6 * 86400000).toISOString() }, extra: ['--since', since] })
+  assert.equal(w.since, since)
+  assert.equal(w.gets, 0)
+})
+
 test('O8: --session-dir with --run gives self for label retrospective:<first 8 of the run>: its tokens and first-to-last usage span', async () => {
   // two usage lines (ids m1, m2): input 10+1, cacheWrite 20+2, cacheRead 30+3, output 40+4.
   // tokens = input + cacheWrite + output = 11 + 22 + 44 = 77; cacheRead 33; span 10:00 to 11:00 = 3600000 ms.
