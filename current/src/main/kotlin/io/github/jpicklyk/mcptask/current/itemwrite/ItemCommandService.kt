@@ -51,6 +51,7 @@ import io.github.jpicklyk.mcptask.current.platform.support.LegacyFaults
 import io.github.jpicklyk.mcptask.current.platform.support.eventRootOf
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
 import io.github.jpicklyk.mcptask.current.platform.support.runCatchingNonCancellation
+import io.github.jpicklyk.mcptask.current.platform.support.writeRethrowingConfigFault
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.util.UUID
@@ -960,26 +961,14 @@ class ItemCommandService(
         op: String,
         block: suspend WriteScope<ItemWriteStoreProvider>.() -> Outcome<T>
     ): Outcome<T> {
-        var configFault: PerRootConfigUnavailableException? = null
-        val outcome =
-            try {
-                unitOfWork.write(op) {
-                    configFault = null
-                    try {
-                        block()
-                    } catch (e: PerRootConfigUnavailableException) {
-                        configFault = e
-                        Outcome.Err(DomainError(ErrorCode.INTERNAL, "Unit '$op' rolled back: ${e.message}"))
-                    }
-                }
-            } catch (e: PerRootConfigUnavailableException) {
-                throw e
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                Outcome.Err(LegacyFaults.fault(e))
-            }
-        configFault?.let { throw it }
-        return outcome
+        return try {
+            unitOfWork.writeRethrowingConfigFault(op, block)
+        } catch (e: PerRootConfigUnavailableException) {
+            throw e
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            Outcome.Err(LegacyFaults.fault(e))
+        }
     }
 
     companion object {

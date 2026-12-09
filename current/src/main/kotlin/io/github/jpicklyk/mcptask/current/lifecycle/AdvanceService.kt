@@ -55,6 +55,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.unitNow
 import io.github.jpicklyk.mcptask.current.platform.support.LegacyFaults
 import io.github.jpicklyk.mcptask.current.platform.support.eventRootOf
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
+import io.github.jpicklyk.mcptask.current.platform.support.writeRethrowingConfigFault
 import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.util.UUID
@@ -300,31 +301,6 @@ class AdvanceService(
     private class ApplyAbort(
         val error: DomainError
     ) : RuntimeException(error.message)
-
-    /**
-     * Runs [block] as one write unit [op] and rethrows a per-root config fault for the caller's `config_unavailable`
-     * mapping. The fault is caught INSIDE the unit block, the unit is rolled back with an [Outcome.Err], and the
-     * exception is rethrown only after the unit returns: thrown out of the block, the outermost unit runner would
-     * translate it by its SQL cause into a store fault (`apply_failed`) instead.
-     */
-    private suspend fun <R> UnitOfWork<LifecycleStoreProvider>.writeRethrowingConfigFault(
-        op: String,
-        block: suspend WriteScope<LifecycleStoreProvider>.() -> Outcome<R>
-    ): Outcome<R> {
-        var configFault: PerRootConfigUnavailableException? = null
-        val outcome =
-            write(op) {
-                configFault = null
-                try {
-                    block()
-                } catch (e: PerRootConfigUnavailableException) {
-                    configFault = e
-                    Outcome.Err(DomainError(ErrorCode.INTERNAL, "Unit '$op' rolled back: ${e.message}"))
-                }
-            }
-        configFault?.let { throw it }
-        return outcome
-    }
 
     /**
      * Runs [block] as the advance's single write unit. A [AdvanceOutcome.Failure] rolls the unit back

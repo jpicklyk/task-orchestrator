@@ -35,6 +35,7 @@ import io.github.jpicklyk.mcptask.current.note.NoteCommandService
 import io.github.jpicklyk.mcptask.current.note.NoteLengthWarning
 import io.github.jpicklyk.mcptask.current.note.NoteUpsertCommand
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
+import io.github.jpicklyk.mcptask.current.platform.support.writeRethrowingConfigFault
 import java.util.UUID
 
 /** One note of a tree item cut from the tree's plan document: the section under [anchor] becomes note [noteKey]. */
@@ -292,23 +293,12 @@ class WorkTreeService(
 
     /** [plan] then [write] in one write unit (joining the caller's): a convenience for callers that hold no unit. */
     suspend fun create(request: WorkTreeRequest): Outcome<WorkTreeResult> {
-        var configFault: PerRootConfigUnavailableException? = null
-        val outcome =
-            unitOfWork.write("WorkTreeService.create") {
-                configFault = null
-                try {
-                    when (val planned = plan(request)) {
-                        is Outcome.Err -> planned
-                        is Outcome.Ok -> write(planned.value)
-                    }
-                } catch (e: PerRootConfigUnavailableException) {
-                    // Caught inside the unit and rethrown after it, so an outermost unit rolls back instead of translating it.
-                    configFault = e
-                    Outcome.Err(DomainError(ErrorCode.INTERNAL, "Unit 'WorkTreeService.create' rolled back: ${e.message}"))
-                }
+        return unitOfWork.writeRethrowingConfigFault("WorkTreeService.create") {
+            when (val planned = plan(request)) {
+                is Outcome.Err -> planned
+                is Outcome.Ok -> write(planned.value)
             }
-        configFault?.let { throw it }
-        return outcome
+        }
     }
 
     /** Reads and validates the whole tree; writes nothing. */
