@@ -443,4 +443,64 @@ class DependencyCommandServiceTest {
             assertEquals(0, service.deleteByRelationship(a, b, DependencyType.IS_BLOCKED_BY, caller = null).ok())
             assertEquals(0, service.deleteByRelationship(a, b, null, caller = null).ok())
         }
+
+    // ------------------------------------------------------------------
+    // create: a BLOCKS edge between an item and its own ancestor or descendant (bug 11)
+    // ------------------------------------------------------------------
+
+    private suspend fun childOf(
+        title: String,
+        parent: UUID
+    ): UUID {
+        val repo = context.workItemRepository()
+        val p = repo.getById(parent)!!
+        return repo.create(WorkItem(title = title, parentId = p.id, depth = p.depth + 1, rootId = p.rootId ?: p.id)).id
+    }
+
+    private fun assertAncestorRejected(error: DomainError) {
+        assertEquals(ErrorCode.INVALID_REQUEST, error.code)
+        assertTrue(error.message.contains("ancestor") && error.message.contains("descendant"), error.message)
+    }
+
+    @Test
+    fun `create rejects a BLOCKS edge from an item to its child and from a grandchild up to the item, storing nothing`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+            val grandchild = childOf("grandchild", child)
+
+            assertAncestorRejected(service.create(listOf(dep(a, child)), caller = null).err())
+            assertAncestorRejected(service.create(listOf(dep(grandchild, a)), caller = null).err())
+            assertAncestorRejected(service.create(listOf(dep(a, grandchild)), caller = null).err())
+            assertEquals(0, stored(a, child, grandchild).size, "a rejected request stores nothing")
+        }
+
+    @Test
+    fun `create rejects the IS_BLOCKED_BY form of an ancestor-descendant edge`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+
+            assertAncestorRejected(service.create(listOf(dep(child, a, DependencyType.IS_BLOCKED_BY)), caller = null).err())
+            assertAncestorRejected(service.create(listOf(dep(a, child, DependencyType.IS_BLOCKED_BY)), caller = null).err())
+            assertEquals(0, stored(a, child).size)
+        }
+
+    @Test
+    fun `create stores nothing when only the second edge of a request joins an ancestor and a descendant`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+
+            assertAncestorRejected(service.create(listOf(dep(b, c), dep(a, child)), caller = null).err())
+            assertEquals(0, stored(a, b, c, child).size)
+        }
+
+    @Test
+    fun `create accepts RELATES_TO between an ancestor and a descendant and BLOCKS between siblings`(): Unit =
+        runBlocking {
+            val first = childOf("first", a)
+            val second = childOf("second", a)
+
+            service.create(listOf(dep(a, first, DependencyType.RELATES_TO), dep(first, second)), caller = null).ok()
+
+            assertEquals(2, stored(a, first, second).size)
+        }
 }

@@ -46,7 +46,8 @@ import kotlin.test.assertTrue
  * non-empty, detail `SchemaViolation(type = null, reason = "type is required", availableTypes = sorted | null)`), AC2
  * (undeclared type rejected only when the effective set is non-empty, matching exact and case-sensitive, reason
  * `type '<t>' is not declared`, `detail.type` echoes the input), AC3 (a patch whose final type is blank is rejected, a
- * changed type is checked like a create, an unchanged type is never checked, rejection precedes the write so version and
+ * changed type is checked like a create, an unchanged type is checked only when the patch moves the item to another
+ * root (bug 13: against the destination root), rejection precedes the write so version and
  * modifiedAt are untouched), AC4 (effective set = declared keys of both layers under the root's resolution mode, per-root
  * only under isolated, `default` is a key like any other, sorted ascending; a per-root read fault is
  * `config_unavailable`), AC5 (classifiers), decisions D1 D2 D3 D4 D10 D12, plan s3.7 and U7. The per-mode layering of
@@ -389,7 +390,7 @@ class ItemTypeRuleTest {
         }
 
     @Test
-    fun `S6 a changed type is checked against the destination root and an unchanged type is not`(
+    fun `S6 a changed type is checked against the destination root and an unchanged type is checked on a move only`(
         @TempDir dir: Path,
     ): Unit =
         runBlocking {
@@ -415,11 +416,24 @@ class ItemTypeRuleTest {
             assertEquals("only-b", r.reload(x).type)
             assertEquals(rootB.id, r.reload(x).parentId)
 
-            // An unchanged type (stale for the new root) is never re-checked on a move.
+            // An unchanged type is re-checked on a move to another root (bug 13): declared there, it moves ...
             val y = r.make("Y", "gamma-type", rootA.id)
             r.svc.patch(patchOf(y, parent = ParentChange.MoveUnder(rootB.id)), caller = null).orFail()
             assertEquals("gamma-type", r.reload(y).type)
             assertEquals(rootB.id, r.reload(y).parentId)
+
+            // ... and undeclared there (declared only in root A), the move is refused and the row untouched.
+            r.pushRootConfig(rootA, "work_item_schemas:\n  only-a:\n    notes: []\n")
+            val z = r.make("Z", "only-a", rootA.id)
+            val before = r.reload(z)
+            val refused = r.svc.patch(patchOf(z, parent = ParentChange.MoveUnder(rootB.id)), caller = null).errorOrFail()
+            assertEquals("type 'only-a' is not declared", refused.violation().reason)
+            assertEquals(before, r.reload(z))
+
+            // A plain edit of an unchanged stale type is still never checked.
+            r.pushRootConfig(rootA, "work_item_schemas:\n  other:\n    notes: []\n")
+            r.svc.patch(patchOf(r.reload(z), title = "Z renamed"), caller = null).orFail()
+            assertEquals("only-a", r.reload(z).type)
         }
 
     // ---------------------------------------------------------------------------------------------
