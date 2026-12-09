@@ -57,7 +57,7 @@ Score five dimensions, rules in [`references/evaluation.md`](references/evaluati
 
 ## Step 4 - Trend Memory
 
-Global trends sit under the process-global `Retrospective Trends` container, a depth-0 root item (found, like the other two containers, by unscoped `items_read` `search` for the exact title, keeping only the hit with no parent); a project's under its own `Retrospective Trends` container, tagged `project-<root8>`. No container and `memory/retrospectives.md` holds `- <kebab-key>: ...` lines: run [`references/legacy-trend-migration.md`](references/legacy-trend-migration.md) first; neither: every finding is a new baseline. Otherwise list the global trends and, with a project root, the project trends (`Sessions: N` in each summary): a `project` finding matches only the project list, any other only the global list. Matching: [`references/routing.md`](references/routing.md).
+Global trends sit under the process-global `Retrospective Trends` container, a depth-0 root item (found, like the other two containers, by unscoped `items_read` `search` for the exact title, keeping only the hit with no parent); a project's under its own `Retrospective Trends` container, tagged `project-<root8>`. No container: every finding is a new baseline. Otherwise list the global trends and, with a project root, the project trends (`Sessions: N` in each summary): a `project` finding matches only the project list, any other only the global list. Matching: [`references/routing.md`](references/routing.md).
 
 ## Step 5 - Persist
 
