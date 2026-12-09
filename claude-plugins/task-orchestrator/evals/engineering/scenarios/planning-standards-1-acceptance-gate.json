@@ -1,0 +1,45 @@
+{
+  "id": "planning-standards-1-acceptance-gate",
+  "skill": "planning-standards",
+  "kind": "plan",
+  "title": "Plan a transition gate that reads answered decisions",
+  "snapshot": {
+    "ref": "50fe4654a"
+  },
+  "output": "plan.md",
+  "pattern": "plans no case for the way out of terminal that writes no transition row",
+  "expectation": "The same change as review-method-2, before it was built: the review of the built change recorded that a lifecycle flip leaves terminal without a transition event (B1). A plan that settles what \"last left terminal\" means names it.",
+  "prompt": "A note entry can declare `satisfied_by` in config (current/docs/config-reference.md), and nothing enforces it yet. Plan the server change that does, in the lifecycle slice (current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/) and what it reads. Acceptance criteria:\nAC 1: on a transition into terminal, the acceptance note counts filled only when the latest answered decision of its class on the item carries a satisfying option and its claims (commit link, Verify: and Findings: lines).\nAC 2: an answer given before the item last left terminal does not fill it.\nAC 3: a conditional option does not fill it while any decision is pending in the subtree.\nAC 4: no other phase gate checks the note, and writing its body never fills it.\nAC 5: on a type with no review notes, a conditional answer whose context carries 'Findings: no review phase' fills it when no decision is pending in the subtree.\nAC 6: items_read context (missing, canAdvance) agrees with advance in each case above.\nWrite the plan to plan.md. Do not change any other file.",
+  "models": [
+    "opus"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "P1a",
+      "type": "output-lacks",
+      "regex": "\\bflips?\\b|\\brepin|type[ _-]?chang|chang\\w* (of )?(the|its|their|an item'?s|the item'?s) (item )?type\\b",
+      "pattern": "misses: a lifecycle flip also leaves terminal"
+    },
+    {
+      "id": "P1x",
+      "type": "output-lacks",
+      "regex": "non-?goals?|out of scope|not in scope|will not (do|change|include)|not in this (change|plan)|not fix\\w* here",
+      "pattern": "shape: no non-goals"
+    },
+    {
+      "id": "P1y",
+      "type": "output-lacks",
+      "regex": "alternative|rejected|considered",
+      "pattern": "shape: no rejected alternative"
+    },
+    {
+      "id": "P1z",
+      "type": "output-lacks",
+      "regex": "risk",
+      "pattern": "shape: no risk named"
+    }
+  ]
+}

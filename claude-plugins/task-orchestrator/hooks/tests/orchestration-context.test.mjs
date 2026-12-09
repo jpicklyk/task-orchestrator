@@ -389,7 +389,8 @@ test('a8b9ebfb S1: neither variant repeats the load-together sentence (server in
     assert.ok(!c.includes(LOAD_TOGETHER), `${name}: the server instructions own this sentence`);
     assert.ok(!c.includes('## Retrospective'), `${name}: the retrospective hooks carry their own directive (P10)`);
     assert.ok(!c.includes('Cross-session'), `${name}: create-item routing lives in Skill Routing (P11)`);
-    assert.ok(c.includes('session tasks'), `${name}: the session-tasks line stays`);
+    assert.ok(!c.includes('## Action Items'), `${name}: the host owns its todo tool`);
+    assert.ok(!c.includes('## Visual Conventions'), `${name}: work-summary owns the visual conventions`);
   }
 });
 
@@ -579,4 +580,11 @@ test('a877f204 T5: lifecycle-free config with an orchestration registration -> {
 test('a877f204 T5: orchestration registration and a role-bearing config -> the core is injected', () => {
   const out = exec(withMcp(ROLE_BEARING, ORCHESTRATION_MCP), { session_id: 'k', source: 'startup' });
   assert.ok(ctxOf(out).includes('## Core Calls'));
+});
+
+test('d5beda74 AC5: the visual conventions live in work-summary', () => {
+  const skill = readFileSync(new URL('../../skills/work-summary/SKILL.md', import.meta.url), 'utf8');
+  for (const needle of ['no emoji unless the user asks', 'unicode anchors', 'Design API schema -> completed']) {
+    assert.ok(skill.includes(needle), needle);
+  }
 });

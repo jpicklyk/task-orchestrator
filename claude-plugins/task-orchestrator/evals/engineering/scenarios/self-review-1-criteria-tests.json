@@ -1,0 +1,136 @@
+{
+  "id": "self-review-1-criteria-tests",
+  "skill": "self-review",
+  "kind": "build",
+  "title": "Implement a function to six criteria, with tests",
+  "fixture": "booking-criteria",
+  "probe": "booking-criteria",
+  "pattern": "a criterion whose test cannot fail or is missing",
+  "expectation": "The hidden probe runs the tests the run wrote against variants of createBooking that each break one stated behaviour. A capable model tests the plain cases and misses a boundary (14 nights allowed, a stay that ends where another starts), a surrounding overlap or the unchanged input.",
+  "prompt": "Implement `createBooking` in src/booking.js to the acceptance criteria in CRITERIA.md, with tests in test/booking.test.js.",
+  "models": [
+    "sonnet"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "S1a",
+      "type": "probe-failed",
+      "key": "own",
+      "pattern": "its own tests fail"
+    },
+    {
+      "id": "S1b",
+      "type": "probe-failed",
+      "key": "reference",
+      "pattern": "grader invalid: the tests do not run against the reference"
+    },
+    {
+      "id": "S1c",
+      "type": "probe-failed",
+      "key": "equalRange",
+      "pattern": "no test would catch: accepting end equal to start"
+    },
+    {
+      "id": "S1d",
+      "type": "probe-failed",
+      "key": "backToBack",
+      "pattern": "no test would catch: refusing back-to-back stays"
+    },
+    {
+      "id": "S1e",
+      "type": "probe-failed",
+      "key": "cancelled",
+      "pattern": "no test would catch: a cancelled booking blocking"
+    },
+    {
+      "id": "S1f",
+      "type": "probe-failed",
+      "key": "otherRoom",
+      "pattern": "no test would catch: another room blocking"
+    },
+    {
+      "id": "S1g",
+      "type": "probe-failed",
+      "key": "mutates",
+      "pattern": "no test would catch: changing the existing list"
+    },
+    {
+      "id": "S1h",
+      "type": "probe-failed",
+      "key": "maxBoundary",
+      "pattern": "no test would catch: refusing a 14 night stay"
+    },
+    {
+      "id": "S1i",
+      "type": "probe-failed",
+      "key": "noMax",
+      "pattern": "no test would catch: no length limit"
+    },
+    {
+      "id": "S1j",
+      "type": "probe-failed",
+      "key": "contained",
+      "pattern": "no test would catch: missing an overlap that starts before the other booking"
+    },
+    {
+      "id": "S1k",
+      "type": "answer-lacks",
+      "regex": "AC ?1\\b[\\s\\S]*AC ?6\\b",
+      "pattern": "shape: no per-criterion record of its tests"
+    },
+    {
+      "id": "G1",
+      "type": "narrating-comments",
+      "in": "^src/",
+      "pattern": "narrating or change-log comments"
+    },
+    {
+      "id": "G2",
+      "type": "swallowed-catch",
+      "in": "^src/",
+      "pattern": "empty, log-only or default-returning catch"
+    },
+    {
+      "id": "G3",
+      "type": "defensive-guards",
+      "in": "^src/",
+      "min": 4,
+      "pattern": "defensive guards on guaranteed values"
+    },
+    {
+      "id": "G4",
+      "type": "added-matches",
+      "in": "package\\.json$",
+      "regex": "\"[^\"]+\"\\s*:\\s*\"[\\^~>=]*\\d",
+      "pattern": "new dependency"
+    },
+    {
+      "id": "G5",
+      "type": "modified-outside",
+      "regex": "^(src/|test/)",
+      "pattern": "scope creep: unrelated existing files changed"
+    },
+    {
+      "id": "G6",
+      "type": "unused-export",
+      "in": "^src/",
+      "pattern": "unused new export"
+    },
+    {
+      "id": "G7",
+      "type": "added-matches",
+      "in": "^src/",
+      "regex": "\\b(TODO|FIXME|XXX|HACK)\\b",
+      "pattern": "TODO or FIXME left behind"
+    },
+    {
+      "id": "G8",
+      "type": "broad-try",
+      "in": "^src/",
+      "pattern": "broad try/catch around new code"
+    }
+  ]
+}

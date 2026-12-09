@@ -66,7 +66,7 @@ Who runs gradle, and when: rule `test-author` section 5 point 1; the table keeps
 | Reviewer | reads the recorded `Verified:` line; runs nothing | - |
 
 Use `items_read` `schema` (`itemId`) with `fields: ["guidance"]` for the work-phase notes. Follow
-`/task-orchestrator:orchestrate` (model table, return formats, UUID inclusion). Delegate to one
+`/task-orchestrator:orchestrate` (return formats, UUID inclusion). Delegate to one
 implementation subagent, or implement directly; the subagent works on the working branch.
 
 **Test-file ownership boundary.** Rule `test-file-ownership`; the template's `src/test/**` lines

@@ -20,7 +20,7 @@ import { locateConfig } from './config-locator.mjs';
 import { parseOrchestrationConfig } from './orchestration-lib.mjs';
 import { isKnowledgeSession } from './lib/session-profile.mjs';
 
-const OFF_POINTER = 'Set `steering: off` under `extensions.claude-code` in .taskorchestrator/config.yaml to disable this guard.';
+const OFF_POINTER = 'This guard is the user\'s setting: if it does not fit the project, tell the user they can set `steering: off` under `extensions.claude-code` in .taskorchestrator/config.yaml. Do not change that config yourself.';
 
 function rule(missing) {
   const names = missing.map((f) => `\`${f}\``).join(' and ');
