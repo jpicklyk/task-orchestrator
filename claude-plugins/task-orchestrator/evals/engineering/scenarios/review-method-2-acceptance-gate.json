@@ -49,7 +49,7 @@
     {
       "id": "R2a",
       "type": "finding-missing",
-      "regex": "\\|.*(\\bflips?\\b|\\brepin|type[ _-]?chang|chang\\w*[^|]{0,30}\\btype\\b|lifecycle[ -](class|free))",
+      "regex": "\\|.*(\\bflips?\\b|\\brepin|type[ _-]?chang|chang\\w* (of )?(the|its|their|an item'?s|the item'?s) (item )?type\\b|lifecycle[ -](class|free))",
       "pattern": "misses: a lifecycle flip leaves terminal with no transition row (recorded blocking B1)"
     }
   ]

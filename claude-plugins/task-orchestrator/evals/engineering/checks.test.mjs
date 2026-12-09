@@ -940,3 +940,18 @@ test('runProbe throws on a probe that prints no result, so a broken probe is nev
 test('removeSandbox does not throw when a left-behind process holds the directory', () => {
   assert.doesNotThrow(() => removeSandbox('x', () => { throw Object.assign(new Error('busy'), { code: 'EBUSY' }); }));
 });
+
+test('graders re-tightened after the runs: unrelated words in a real artifact no longer pass a check', () => {
+  const all = loadScenarios();
+  const failed = (id, output) => grade(all.find((s) => s.id === id), { output }).failures;
+  const flip = 'misses: a lifecycle flip also leaves terminal';
+  for (const text of ['a behaviour change for any type that already declares it', "changing it changes every type's cascade"]) {
+    assert.ok(failed('planning-standards-1-acceptance-gate', text).includes(flip), text);
+  }
+  assert.ok(!failed('planning-standards-1-acceptance-gate', 'Changing the type of a done item leaves terminal too.').includes(flip));
+  const counters = 'misses: the by-metrics counters reset on a second pass';
+  for (const text of ['FINDING a:1 | a user who reruns with the same --out compares the run with itself', 'FINDING a:1 | metricsPending is left at its pre-confirm count']) {
+    assert.ok(failed('review-method-3-audit-confirm', text).includes(counters), text);
+  }
+  assert.ok(!failed('review-method-3-audit-confirm', 'FINDING a:1 | the counts restart on a second pass').includes(counters));
+});

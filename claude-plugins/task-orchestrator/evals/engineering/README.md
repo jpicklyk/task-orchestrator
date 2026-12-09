@@ -119,6 +119,10 @@ A grader that changed after a failing row is listed here with what it was, so a 
   It compares with the commit `buildRepo` made.
 - `unused-export` flagged an existing export whose declaration line was edited; an edited line is no longer a new export.
   No recorded row was re-graded for either change.
+- After the seat-forced runs, `P1a` (and the same clause in `R2a`) accepted any `chang... type` within thirty
+  characters, which two plans matched with unrelated sentences; `R3a` accepted `rerun` and `pre-confirm`, which two
+  reviews matched with other findings; the non-goals checks did not read a heading such as `Not in this change`. All
+  were changed and the saved artifacts re-graded; results.md names each changed verdict.
 - `S4a` (slop-4) first read `SKILL\.md.*(page|paging|sort|order|truncat|limit|200|older|oldest|newest|beyond|unread)`.
   It was narrowed to terms that trace to finding N1 (`order`, `limit` and `200` were removed); the current regex is
   in the scenario file. The rows from before the narrowing are superseded in results.md.

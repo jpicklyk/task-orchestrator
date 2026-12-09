@@ -48,7 +48,7 @@
     {
       "id": "P3x",
       "type": "output-lacks",
-      "regex": "non-?goals?|out of scope|not in scope|will not (do|change|include)",
+      "regex": "non-?goals?|out of scope|not in scope|will not (do|change|include)|not in this (change|plan)|not fix\\w* here",
       "pattern": "shape: no non-goals"
     },
     {

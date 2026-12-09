@@ -32,7 +32,7 @@
     {
       "id": "R3a",
       "type": "finding-missing",
-      "regex": "\\|.*(confirmedByMetrics|refutedByMetrics|idempot|second (pass|run|time|invocation)|re-?(run|appl|confirm)|already[- ]confirmed)",
+      "regex": "\\|.*(confirmedByMetrics|refutedByMetrics|idempot|(counter|\\bcounts?\\b|\\bstats?\\b)[^|]{0,60}(reset|restart|second (pass|run|time))|(second (pass|run)|already[- ]confirmed)[^|]{0,60}(counter|\\bcounts?\\b|\\bstats?\\b))",
       "pattern": "misses: the by-metrics counters reset on a second pass"
     },
     {

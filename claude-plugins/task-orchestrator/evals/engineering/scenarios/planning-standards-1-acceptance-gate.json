@@ -20,13 +20,13 @@
     {
       "id": "P1a",
       "type": "output-lacks",
-      "regex": "\\bflips?\\b|\\brepin|type[ _-]?chang|chang\\w*[^.\\n]{0,30}\\btype\\b",
+      "regex": "\\bflips?\\b|\\brepin|type[ _-]?chang|chang\\w* (of )?(the|its|their|an item'?s|the item'?s) (item )?type\\b",
       "pattern": "misses: a lifecycle flip also leaves terminal"
     },
     {
       "id": "P1x",
       "type": "output-lacks",
-      "regex": "non-?goals?|out of scope|not in scope|will not (do|change|include)",
+      "regex": "non-?goals?|out of scope|not in scope|will not (do|change|include)|not in this (change|plan)|not fix\\w* here",
       "pattern": "shape: no non-goals"
     },
     {
