@@ -1,0 +1,70 @@
+---
+name: writing-pull-requests
+description: "Gives a pull request body one shape: the work item it delivers, a summary with the smallest view that makes the change clear, before and after evidence, and what merging it risks. Use when opening a pull request, or when writing or rewriting its description."
+user-invocable: false
+---
+
+# Writing Pull Requests
+
+A reviewer decides from the body what to look at first and how careful to be. Write for that reader: no preamble, short prose, and nothing the diff or the commit list already shows.
+
+Where the project documents its own pull request template or conventions, they take precedence: keep their sections and fill them by these rules.
+
+## Template
+
+```markdown
+**Work item:** <id> <title>
+
+## Summary
+
+<what changed and why, in a few sentences, with a view where one helps>
+
+## Evidence
+
+- **Before:** <what failed, was missing or looked wrong>
+- **After:** <what shows it works now>
+
+## Merge danger
+
+**Door:** <one-way or two-way> <why, when one-way>
+
+**Blast radius:** <what the change can reach, and what could break there>
+```
+
+## Work item
+
+Name the item the change delivers by its id and title. A pull request carrying several items names the parent first, then each item on its own line. Leave the line out for untracked work; never invent an id.
+
+## Summary
+
+Add a view only when it makes the point faster than a sentence would, and pick the smallest one:
+
+| The point is | View |
+|---|---|
+| logic or an algorithm | pseudocode |
+| what calls what | a call tree |
+| where files or responsibilities sit | a shallow file tree |
+| how parts interact over time | a Mermaid sequence or flow diagram |
+| a change to a shape that already exists | any of the above as a `diff` block |
+
+Trim a view to the calls, files and states the point needs. A one-line fix needs none.
+
+## Evidence
+
+Show that the change works, with the strongest proof available:
+
+1. A screenshot of each state, for a visual change.
+2. Execution: the test that failed and now passes, named, or the command output before and after.
+3. For a change with nothing to run (documentation, text), say what was checked.
+
+Take the claims from the item's acceptance criteria and the checks from what was recorded as tested: each criterion the change meets has evidence, and one without it is listed as unverified. Report only what was run, never an expected result.
+
+## Merge danger
+
+A **two-way door** can be undone by reverting the merge. A **one-way door** cannot: a data migration, deleted data, a published interface or format that others will build on, a message already sent.
+
+The **blast radius** names who and what the change can affect: callers, stored data, configuration, other platforms or screen sizes.
+
+## Words
+
+Use the project's own terms for the domain, from its glossary where it keeps one.
