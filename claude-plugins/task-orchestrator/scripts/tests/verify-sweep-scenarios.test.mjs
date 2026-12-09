@@ -2,8 +2,8 @@
 // exact Seat-line match (hasSeatLine). Scenario ids S1-S15 match the item's `test-plan` note.
 // Oracles: parent 416134d6 interface-contract facts 5, 11 and 12 and the task-scope acceptance
 // criteria AC1-AC6 with decisions D1-D6 -- never what the code returns. This suite imports only the
-// exported surface of run-exec-lib.mjs plus workflow-harness.mjs, and runs run-planner.mjs as a
-// subprocess for the CLI case.
+// exported surface of lib/run-verify.mjs and hooks/lib/parsed-formats.mjs plus workflow-harness.mjs,
+// and runs run-planner.mjs as a subprocess for the CLI case.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,7 +14,8 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { planFixture, itemFixture } from './workflow-harness.mjs'
-import { verify, hasSeatLine } from '../run-exec-lib.mjs'
+import { verify } from '../lib/run-verify.mjs'
+import { hasSeatLine } from '../../hooks/lib/parsed-formats.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_PLANNER = join(HERE, '..', 'run-planner.mjs')

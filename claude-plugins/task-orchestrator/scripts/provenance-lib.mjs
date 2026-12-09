@@ -1,7 +1,7 @@
 // provenance-lib.mjs — formats and parses the §8 provenance grammar (line 1 is the grammar line,
 // the first line of a delegation-metadata note body; an optional line 2 is 'extra-seats=...'; then one
 // 'review-fail=A<n> ...' line per failed review cycle). Pure: no Date, Math.random, fs, process, git. Shared by
-// run-exec-lib.mjs's provenance() and the session-retrospective doc-sync test.
+// lib/run-verify.mjs's provenance() and the session-retrospective doc-sync test.
 //
 // Token measure: every figure comes from a seat's transcript meters (input, cache write, cache
 // read, output). tokens = input + cache write + output (non-cached); the meters= and seat-meters=

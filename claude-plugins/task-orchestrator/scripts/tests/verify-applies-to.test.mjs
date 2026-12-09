@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 
 import { loadCore, planFixture, itemFixture, stages } from './workflow-harness.mjs'
 import { validateSnapshot, buildPlanDoc } from '../run-planner-lib.mjs'
-import { verify } from '../run-exec-lib.mjs'
+import { verify } from '../lib/run-verify.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ROOT = join(HERE, '..', '..')

@@ -66,10 +66,14 @@
 
 import { resolve as resolvePath } from 'node:path'
 import {
-  STATE_CONTRACT, resolvePlan, findItem, resultFromState, verify, notesAudit, provenance, collectDispatchMeta,
-  dispatchMetaLabels, gatherGitFacts, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt, ownedDiffCommand,
-  reviewWaveArgs, reseat, validateAgainst, next, layerMeters, priorResultProblem, redProofHasWork,
+  resultFromState, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt, reviewWaveArgs,
+  reseat, validateAgainst, next,
 } from '../run-exec-lib.mjs'
+import { STATE_CONTRACT, resolvePlan, findItem } from './run-kernel.mjs'
+import {
+  verify, notesAudit, provenance, gatherGitFacts, ownedDiffCommand, priorResultProblem, redProofHasWork,
+} from './run-verify.mjs'
+import { collectDispatchMeta, dispatchMetaLabels, layerMeters } from './session-meters.mjs'
 import { resolveDispatch, deriveStages, worktreeKey } from '../run-planner-lib.mjs'
 import {
   StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, elementsOf,

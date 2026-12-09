@@ -14,6 +14,9 @@ import { planFixture, itemFixture, stages } from './workflow-harness.mjs'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import { deriveStages } from '../run-planner-lib.mjs'
 import * as execLib from '../run-exec-lib.mjs'
+import * as verifyLib from '../lib/run-verify.mjs'
+import * as sessionMetersLib from '../lib/session-meters.mjs'
+import * as metersLib from '../lib/meters.mjs'
 import { formatExtraSeats, parseExtraSeats } from '../provenance-lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -247,7 +250,7 @@ test('AC2: provenance carries ledger effort and cause, takes tokens and meters o
   const warnings = []
   const meta = { [`implementer-a1:${SHORT}`]: { model: 'sonnet', usage: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4, tokens: 7 } } }
   const extraSeats = [{ seat: 'reviewer-a1', model: 'opus', tokens: 99 }]
-  const out = execLib.provenance({ core, doc, result, method: 'A', turns: 1, meta, extraSeats, item: SHORT, warnings })
+  const out = verifyLib.provenance({ core, doc, result, method: 'A', turns: 1, meta, extraSeats, item: SHORT, warnings })
   const line2 = out[item.id].split('\n')[1]
   assert.equal(line2, 'extra-seats=implementer-a1:sonnet:7:high:review:1/2/3/4,implementer-a2:sonnet:unknown:xhigh:review,reviewer-a1:opus:unknown')
   assert.deepEqual(warnings, [
@@ -260,7 +263,7 @@ test('AC2: provenance carries ledger effort and cause, takes tokens and meters o
 
 test('AC2: a flag row for a ledger seat takes the flag model, ignores its tokens and keeps the ledger effort and cause', () => {
   const { doc, result, item } = provenanceDoc()
-  const out = execLib.provenance({ core, doc, result, method: 'A', turns: 1, extraSeats: [{ seat: 'implementer-a1', model: 'opus', tokens: 5 }], item: SHORT })
+  const out = verifyLib.provenance({ core, doc, result, method: 'A', turns: 1, extraSeats: [{ seat: 'implementer-a1', model: 'opus', tokens: 5 }], item: SHORT })
   assert.ok(out[item.id].split('\n')[1].startsWith('extra-seats=implementer-a1:opus:unknown:high:review,'), out[item.id])
 })
 
@@ -293,7 +296,7 @@ test('AC3: collectDispatchMeta sums input, cache write, cache read and output on
     '/t/agent-2.meta.json': JSON.stringify({ description: `implementer:${SHORT}`, model: 'sonnet' }),
     '/t/agent-2.jsonl': JSON.stringify({ type: 'user' }),
   }
-  const meta = execLib.collectDispatchMeta({ io: fakeIo(files), roots: ['/t'], labels: [`implementer:${SHORT}`] })
+  const meta = sessionMetersLib.collectDispatchMeta({ io: fakeIo(files), roots: ['/t'], labels: [`implementer:${SHORT}`] })
   const fix = meta[`implementer-a1:${SHORT}`]
   assert.ok(fix, 'a fix-cycle label of a wanted seat is matched: ' + JSON.stringify(Object.keys(meta)))
   assert.deepEqual(fix.usage, { input: 15, cacheWrite: 200, cacheRead: 7000, output: 105, tokens: 320 })
@@ -301,7 +304,7 @@ test('AC3: collectDispatchMeta sums input, cache write, cache read and output on
 })
 
 test('AC3: sumUsage treats a missing meter as zero', () => {
-  assert.deepEqual(execLib.sumUsage([{ output_tokens: 3 }, null, { input_tokens: 2, cache_read_input_tokens: 'x' }]),
+  assert.deepEqual(metersLib.sumUsage([{ output_tokens: 3 }, null, { input_tokens: 2, cache_read_input_tokens: 'x' }]),
     { input: 2, cacheWrite: 0, cacheRead: 0, output: 3, tokens: 5 })
 })
 
@@ -672,7 +675,7 @@ test('0025: provenance --item adds one review-fail line per result reviewFails r
     { cycle: 2, cls: 'ruling-needed', reason: 'B3 changes the oracle', ruledBy: 'orchestrator' },
     { cycle: 1, cls: 'mechanical', reason: 'B1 pins its fix', ruledBy: 'orchestrator' },
   ]
-  const lines = execLib.provenance({ core, doc, result, method: 'A', turns: 1, item: SHORT })[item.id].split(String.fromCharCode(10))
+  const lines = verifyLib.provenance({ core, doc, result, method: 'A', turns: 1, item: SHORT })[item.id].split(String.fromCharCode(10))
   assert.ok(lines[1].startsWith('extra-seats='), lines.join(' | '))
   assert.deepEqual(lines.slice(2), [
     'review-fail=A1 class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 run=r-test-0301 reason=B1%20pins%20its%20fix',
@@ -680,5 +683,5 @@ test('0025: provenance --item adds one review-fail line per result reviewFails r
   ])
   // Without records the item path keeps its two lines.
   delete result.items[0].reviewFails
-  assert.equal(execLib.provenance({ core, doc, result, method: 'A', turns: 1, item: SHORT })[item.id].split(String.fromCharCode(10)).length, 2)
+  assert.equal(verifyLib.provenance({ core, doc, result, method: 'A', turns: 1, item: SHORT })[item.id].split(String.fromCharCode(10)).length, 2)
 })

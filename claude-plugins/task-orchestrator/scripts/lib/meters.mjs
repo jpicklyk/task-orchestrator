@@ -1,5 +1,5 @@
 // meters.mjs — the one transcript-meter measure. Pure: no imports, no I/O, no clock, so hooks and
-// run-exec-lib.mjs call the same code.
+// lib/session-meters.mjs call the same code.
 //
 // A seat's usage is the four meters of message.usage (input_tokens, cache_creation_input_tokens,
 // cache_read_input_tokens, output_tokens) summed over its transcript, one count per message.id.

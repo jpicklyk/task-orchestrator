@@ -1,6 +1,7 @@
 // run-kernel.mjs - the definitions both sides of a run share: the planner (run-planner-lib.mjs) and the
-// run side (run-exec-lib.mjs, the run helper's step command). Each reads a plan or a served schema the
-// same way here: a note's served owner and its review lane seat, and which declared run steps apply.
+// run side (run-exec-lib.mjs, lib/run-verify.mjs, run-exec.mjs and the run helper's step command). Each reads
+// a plan or a served schema the same way here: a note's served owner and its review lane seat, which declared
+// run steps apply, and the resolved plan with its items, stages and roots.
 //
 // Pure: no imports, no I/O, no clock.
 
@@ -76,4 +77,45 @@ export function selectPostRunSteps(doc, when, files) {
     steps.push(e);
   }
   return { when, review, steps, skipped };
+}
+
+// ---------------------------------------------------------------------------------------
+// The run plan as the run side reads it: the state contract, the resolved plan, an item and its stages and roots.
+// ---------------------------------------------------------------------------------------
+export const STATE_CONTRACT = 'run-wave/state-v1'
+
+/** The roots an item's declared paths are relativized against: its worktree, then args.repoRoot. */
+export function itemRootsOf(plan, item) {
+  return [item && item.worktree, plan && plan.repoRoot].filter((r) => typeof r === 'string' && r)
+}
+
+/**
+ * resolvePlan(core, doc) -> {plan, preflight}.
+ * plan = core.normalizeArgs(doc.args).plan; throws 'invalid args: <reason>' on failure - the
+ * schema-level reasons normalizeArgs returns already carry that prefix, and the run-level
+ * guard reasons (e.g. 'server lacks seats; ...', 'seat entry requires phase0Hooks') do not, so
+ * it is added here when missing, per Appendix D.
+ */
+export function resolvePlan(core, doc) {
+  const normalized = core.normalizeArgs(doc.args)
+  if (!normalized.ok) {
+    const reason = normalized.reason && normalized.reason.startsWith('invalid args:')
+      ? normalized.reason
+      : `invalid args: ${normalized.reason}`
+    throw new Error(reason)
+  }
+  const preflight = core.preflight(normalized.plan)
+  return { plan: normalized.plan, preflight }
+}
+
+export function findItem(plan, idOrShort) {
+  const found = plan.items.find((it) => it.id === idOrShort || it.short === idOrShort)
+  if (!found) throw new Error(`unknown item ${idOrShort}`)
+  return found
+}
+
+export function findStage(item, seat) {
+  const stage = item.stages.find((s) => s.seat === seat)
+  if (!stage) throw new Error(`unknown seat ${seat} for ${item.short}`)
+  return stage
 }

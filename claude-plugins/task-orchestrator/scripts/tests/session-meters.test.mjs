@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { classifyAgentLabel, collectDispatchMeta, sessionFolderOf, windowTranscript } from '../run-exec-lib.mjs'
+import { classifyAgentLabel, collectDispatchMeta, sessionFolderOf, windowTranscript } from '../lib/session-meters.mjs'
 import { transcriptMeters } from '../lib/meters.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))

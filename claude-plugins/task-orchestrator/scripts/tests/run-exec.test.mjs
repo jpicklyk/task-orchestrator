@@ -17,11 +17,11 @@ import { fileURLToPath } from 'node:url'
 import { loadCore as harnessLoadCore, planFixture, itemFixture, stages, fakeAgent, fakeParallel } from './workflow-harness.mjs'
 import { loadWaveCore, CORE_NAMES } from '../lib/wave-core.mjs'
 import {
-  STATE_CONTRACT,
-  initState, checkState, resolvePlan, findItem, findStage, outsBySeat,
-  next, prompt, validateAgainst, stageResult, scanReport, resultFromState,
-  verify, expectedNotes, notesAudit, provenance, reviewPrompt,
+  initState, checkState, outsBySeat, next, prompt, validateAgainst, stageResult, scanReport, resultFromState,
+  reviewPrompt,
 } from '../run-exec-lib.mjs'
+import { STATE_CONTRACT, resolvePlan, findItem, findStage } from '../lib/run-kernel.mjs'
+import { verify, expectedNotes, notesAudit, provenance } from '../lib/run-verify.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ROOT = join(HERE, '..', '..') // claude-plugins/task-orchestrator
@@ -823,7 +823,7 @@ test('S12 (4.0 D6): notesAudit is ok:true when every expected {itemId, key} row 
   assert.equal(audit.ok, true)
 })
 
-// ── S13 (run-exec-lib half): provenance() ───────────────────────────────────────────────────────
+// ── S13 (lib/run-verify half): provenance() ───────────────────────────────────────────────────────
 
 function provenanceFixture(runId) {
   const plannerStage = { seat: 'planner', phase: 'queue', notes: [], writes: false, dispatch: { model: 'opus' }, output: 'planner-v1' }
@@ -846,7 +846,7 @@ function provenanceFixture(runId) {
   return { doc, item, result }
 }
 
-test('S13: run-exec-lib provenance() defaults model-source to self-report and adapter to claude-workflow for method A', () => {
+test('S13: run-verify provenance() defaults model-source to self-report and adapter to claude-workflow for method A', () => {
   const { doc, item, result } = provenanceFixture('r-test-0007')
   const lines = provenance({ core: realCore(), doc, result, method: 'A', turns: 2 })
   const line = lines[item.id]
@@ -886,7 +886,7 @@ test('efforts: a meta entry with an observed effort wins over the dispatch effor
   assert.match(mixed, / efforts=planner:high,implementer:high effort-source=mixed(\s|$)/, mixed)
 })
 
-test('S13: run-exec-lib provenance() uses adapter=claude-agent for method B', () => {
+test('S13: run-verify provenance() uses adapter=claude-agent for method B', () => {
   const { doc, item, result } = provenanceFixture('r-test-0008')
   const lines = provenance({ core: realCore(), doc, result, method: 'B', turns: 1 })
   assert.match(lines[item.id], /^adapter=claude-agent /)

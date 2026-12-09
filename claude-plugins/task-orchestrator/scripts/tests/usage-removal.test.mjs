@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url'
 
 import * as ralphLib from '../ralph-lib.mjs'
 import * as runExecLib from '../run-exec-lib.mjs'
+import * as runExec from '../run-exec.mjs'
+import * as verifyLib from '../lib/run-verify.mjs'
+import * as sessionMetersLib from '../lib/session-meters.mjs'
 import { buildRunOpenOp } from '../ralph-lib.mjs'
 import { SNAPSHOT_CONTRACT } from '../run-planner-lib.mjs'
 import { startFakeApi } from './fixtures/ralph/fake-api.mjs'
@@ -256,8 +259,9 @@ test('S6: --run-budget-tokens and --run-budget-usd exit 64 with --dry-run and ma
 // S7 - the usage builders are gone [D3]
 // ============================================================================================
 
-test('S7: neither ralph-lib nor run-exec-lib exports buildUsageOps or buildHeartbeatUsageOp', () => {
-  for (const [name, mod] of [['ralph-lib', ralphLib], ['run-exec-lib', runExecLib]]) {
+test('S7: neither ralph-lib nor the run-exec modules export buildUsageOps or buildHeartbeatUsageOp', () => {
+  const mods = [['ralph-lib', ralphLib], ['run-exec-lib', runExecLib], ['run-exec', runExec], ['lib/run-verify', verifyLib], ['lib/session-meters', sessionMetersLib]]
+  for (const [name, mod] of mods) {
     for (const gone of ['buildUsageOps', 'buildHeartbeatUsageOp']) {
       assert.equal(Object.hasOwn(mod, gone), false, `${name} still exports ${gone}`)
     }

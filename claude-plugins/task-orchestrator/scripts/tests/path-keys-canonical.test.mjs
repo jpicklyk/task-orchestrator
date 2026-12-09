@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path'
 
 import { loadCore, fakeAgent, fakeParallel, planFixture, itemFixture, stages } from './workflow-harness.mjs'
 import * as rel from '../run-exec-lib.mjs'
+import * as verifyLib from '../lib/run-verify.mjs'
 import * as waveCore from '../lib/wave-core.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -314,7 +315,7 @@ function crossVerify(declA, aFiles, declB, bFiles) {
       { sha: 'cccc222', subject: 'feat: b [bbbbbbbb]', body: 'why\n\nSeat: implementer', files: bFiles },
     ],
   }
-  const out = rel.verify(doc, result, gitFacts)
+  const out = verifyLib.verify(doc, result, gitFacts)
   return out.items.find((i) => i.short === 'aaaaaaaa').findings
 }
 

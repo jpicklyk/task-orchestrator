@@ -22,9 +22,11 @@ import { fileURLToPath } from 'node:url'
 import { planFixture, itemFixture, stages } from './workflow-harness.mjs'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import * as execLib from '../run-exec-lib.mjs'
+import * as verifyLib from '../lib/run-verify.mjs'
 import { parseExtraSeats } from '../provenance-lib.mjs'
 
-const { initState, prompt, verify, provenance } = execLib
+const { initState, prompt } = execLib
+const { verify, provenance } = verifyLib
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_PLANNER = join(HERE, '..', 'run-planner.mjs')

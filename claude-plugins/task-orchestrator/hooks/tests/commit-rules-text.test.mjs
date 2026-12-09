@@ -1,7 +1,7 @@
 // Item d6282659 (P12 A1): the text of the two commit rules and the manifest history. Scenarios S14 and S15 of the frozen test-plan.
 //
 // Oracles: task-scope change 4 and AC4/AC5. protocol.commit gives the Seat trailer as two lines standing alone in a fenced block,
-// exactly `Seat: <seat>` and `Seat: <seat>-a<n>`, the line form hasSeatLine reads (exported by scripts/run-exec-lib.mjs; its
+// exactly `Seat: <seat>` and `Seat: <seat>-a<n>`, the line form hasSeatLine reads (exported by hooks/lib/parsed-formats.mjs; its
 // accepted forms are pinned in scripts/tests/verify-sweep-scenarios.test.mjs S1 and S5). commit-message holds the Co-Authored-By
 // trailer and none of the mechanical commit form. commit-discipline stays a pointer naming both keys, with no git command.
 // Manifest: each new key has one hash, the sha256 of the LF-normalized rule file (normalizeForFingerprint, as the parity test);
@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { hasSeatLine } from '../../scripts/run-exec-lib.mjs'
+import { hasSeatLine } from '../lib/parsed-formats.mjs'
 import { normalizeForFingerprint } from '../config-sync.mjs'
 
 const PLUGIN = fileURLToPath(new URL('../../', import.meta.url)).replace(/[/\\]$/, '')

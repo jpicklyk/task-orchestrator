@@ -4,7 +4,8 @@
 // Pure except through the injected io; it never reads a file under a run folder's tokens/ directory.
 
 import { fileURLToPath } from 'node:url'
-import { reportBlock, runPausedError, runOps, discoverPriorResult } from '../run-exec-lib.mjs'
+import { reportBlock, runPausedError, runOps } from '../run-exec-lib.mjs'
+import { discoverPriorResult } from './run-verify.mjs'
 
 export const PLUGIN_ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/').replace(/\/+$/, '')
 const TOKEN_KEYS = new Set(['seatToken', 'orchestratorToken', 'coordinatorToken'])

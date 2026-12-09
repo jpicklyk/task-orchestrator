@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { buildPlanDoc } from '../run-planner-lib.mjs'
-import { verify } from '../run-exec-lib.mjs'
+import { verify } from '../lib/run-verify.mjs'
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'run-planner')
 const BASE = 'a'.repeat(40)

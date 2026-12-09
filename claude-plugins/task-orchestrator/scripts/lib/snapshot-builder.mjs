@@ -2,7 +2,7 @@
 // from item ids over the REST API: the work Step 2 of run-wave otherwise does by hand.
 //
 // buildSnapshot(input, io) is async and holds no environment access of its own: every read of the server, git,
-// the run profile, the probe result and the clock arrives through the injected `io`, as run-exec-lib.mjs gets
+// the run profile, the probe result and the clock arrives through the injected `io`, as run-exec.mjs gets
 // EXEC_IO (run-planner.mjs builds the real one). The pure helpers (projectSchema, parseWorktreePorcelain,
 // carryInSection, scopeNeeds, splitScopes, snapshotArgErrors) are exported for tests.
 //

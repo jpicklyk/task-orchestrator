@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto'
 import * as seatRules from '../../hooks/lib/seat-rules.mjs'
 import { deriveStages, buildPlanDoc, planOrchestratorLine } from '../run-planner-lib.mjs'
 import * as execLib from '../run-exec-lib.mjs'
+import { verify } from '../lib/run-verify.mjs'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -268,7 +269,7 @@ function replaceEverything(purposes) {
   }
   const result = doneResult(doc, { planner: { pre: base, post: base }, implementer: { pre: base, post: sha } }, { planner })
   const gitFacts = { exists: { [base]: true, [sha]: true }, commits: [{ sha, subject: `feat(x): build [${item.short}]`, body: 'why\n\nSeat: implementer', files: ['src/x.js'] }] }
-  const verified = execLib.verify(doc, result, gitFacts)
+  const verified = verify(doc, result, gitFacts)
   const stages = Object.fromEntries(item.stages.map((s) => [s.seat, onlyGrammar(s.rules)]))
   const lanes = Object.fromEntries(Object.entries(lanesOf(doc, snap)).map(([seat, s]) => [seat, onlyGrammar(s.rules)]))
   return { doc, verified, stages, lanes, orchestrator: onlyGrammar(lineKeys(doc.args.orchestratorLine)) }
