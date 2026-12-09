@@ -15,7 +15,7 @@ import { itemFixture, planFixture } from './workflow-harness.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_PLANNER = join(HERE, '..', 'run-planner.mjs')
-const NAME = 'docs/café.md'
+const NAME = 'docs/caf\u00e9.md'
 
 function git(dir, args) {
   return execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
@@ -71,14 +71,14 @@ function runVerify(repo) {
 }
 
 test('a declared file with a non-ASCII name is owned, not reported unowned', () => {
-  const { res, out } = runVerify(repoWith('# café\n'))
+  const { res, out } = runVerify(repoWith('# caf\u00e9\n'))
   assert.ok(out, res.stderr)
   assert.deepEqual(out.items[0].findings, [])
   assert.equal(res.status, 0)
 })
 
 test('the encoding check reads the blob of a file with a non-ASCII name', () => {
-  const { res, out } = runVerify(repoWith('ok\nbad â€” dash\n'))
+  const { res, out } = runVerify(repoWith('ok\nbad \u00e2\u20ac\u201d dash\n'))
   assert.ok(out, res.stderr)
   assert.deepEqual(out.items[0].findings, [`${NAME}:2 non-UTF-8 or double-encoded text`])
   assert.equal(res.status, 3)

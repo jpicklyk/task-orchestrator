@@ -1,6 +1,5 @@
 // run-exec.mjs - the exec commands of run-planner.mjs (EXEC_COMMANDS). Each handler is (argv, io) with
-// io = {readInput, readText, writeOut, fail, exit, git(cwd, args) -> {status, stdout}, loadCore}
-// injected by run-planner.mjs: it reads its flags, calls run-exec-lib.mjs and the modules beside it, and writes
+// io the EXEC_IO object run-planner.mjs builds and injects: it reads its flags, calls run-exec-lib.mjs and the modules beside it, and writes
 // what they return. No fs/process/git identifier appears in this file directly - only calls through the
 // injected io object.
 //

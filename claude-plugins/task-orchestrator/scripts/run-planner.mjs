@@ -348,7 +348,7 @@ function walkFiles(dir, nameTest) {
 }
 
 // ---------------------------------------------------------------------------------------
-// EXEC_IO — the injected io object run-exec.mjs's EXEC_COMMANDS handlers call instead of
+// EXEC_IO - the injected io object run-exec.mjs's EXEC_COMMANDS handlers call instead of
 // referencing fs/process/git directly. Built from this file's own existing helpers
 // (readFileSync-backed readInput/safeRead/fail, stdout, spawnSync git).
 // ---------------------------------------------------------------------------------------
