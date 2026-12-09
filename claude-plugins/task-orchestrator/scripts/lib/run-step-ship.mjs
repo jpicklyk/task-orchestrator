@@ -9,7 +9,8 @@
 // post-merge step's own answers keep the merge sha in their names, so a later entry for the same merge replays them.
 
 import { advanceFollowUps } from '../run-exec-lib.mjs'
-import { selectPostRunSteps, worktreeKey } from '../run-planner-lib.mjs'
+import { worktreeKey } from '../run-planner-lib.mjs'
+import { selectPostRunSteps } from './run-kernel.mjs'
 import {
   PLUGIN_ROOT, PENDING, BAD, SHIP_DOC_CONTRACT, callError, dataOf, elementError, elementsOf, firstError, reportText, runTokenCall,
 } from './run-step-ctx.mjs'

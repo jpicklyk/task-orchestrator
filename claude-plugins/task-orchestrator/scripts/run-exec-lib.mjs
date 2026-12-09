@@ -23,7 +23,8 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 // The dispatch policy and the seat rule table are the files read outside io: reseat escalates a fix cycle's
 // effort with the policy; the review prompt and review-wave args take the reviewer's keys from the table.
 import { escalate, ceilingReached, loadPolicy } from './lib/dispatch-policy.mjs'
-import { selectPostRunSteps, POST_RUN_WHEN, laneSeatOf, resolveDispatch, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './run-planner-lib.mjs'
+import { selectPostRunSteps, POST_RUN_WHEN, laneSeatOf, ORCHESTRATOR_NOTES_FEATURE, appliesToMatch } from './lib/run-kernel.mjs'
+import { resolveSeatDispatch } from '../hooks/lib/seat-skills.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
 import { hasSeatLine, subjectTag } from '../hooks/lib/parsed-formats.mjs'
 import { purposeKey } from '../hooks/lib/note-purpose.mjs'
@@ -2522,7 +2523,7 @@ export function reviewWaveArgs(core, doc, snapshot, result, shorts, priorResult)
     for (const [lane, g] of groups) {
       // The lane seat's own dispatch, then the review phase's, then its per-seat override, field by field (0024).
       const dispatch = Object.fromEntries(
-        Object.entries(resolveDispatch(schema, g.seat, 'review', { implicitOwner: true })).filter(([, v]) => v != null)
+        Object.entries(resolveSeatDispatch(schema, g.seat, 'review', { implicitOwner: true })).filter(([, v]) => v != null)
       )
       const stage = {
         seat: g.seat,
