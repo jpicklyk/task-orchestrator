@@ -1196,7 +1196,7 @@ Create and delete dependency edges between items: create, delete, and the patter
 
 Errors: `ambiguous_id`, `cycle_detected`, `duplicate`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_claim_holder`, `not_found`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`
 
-**`deps_write` op `delete`** (knowledge and orchestration profiles; capability `manage-dependencies`; destructive): Delete dependency edges. Give exactly one of: id (one edge, full UUID), from + to (with optional type), or item (every edge touching it). An unknown id is not_found; a from/to or item that matches nothing deletes 0.
+**`deps_write` op `delete`** (knowledge and orchestration profiles; capability `manage-dependencies`; destructive): Delete dependency edges. Give exactly one of: id (one edge, full UUID), from + to (with optional type; relates_to matches either order, blocks only from to), or item (every edge touching it). An unknown id is not_found; a from/to or item that matches nothing deletes 0.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |

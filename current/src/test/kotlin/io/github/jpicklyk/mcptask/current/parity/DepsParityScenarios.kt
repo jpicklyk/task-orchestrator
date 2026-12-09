@@ -730,7 +730,7 @@ internal object DepsParityScenarios {
                 contains = listOf("\"deleted\":0"),
                 dbChanged = false
             ),
-            // Svc deleteByRelationship KDoc: null type matches the stored rows of any type from->to
+            // Svc deleteByRelationship KDoc: null type matches the stored rows of any type from->to (plus a reversed RELATES_TO)
             scenario(
                 "delete by from and to without type removes every type",
                 WRITE_TOOL,
