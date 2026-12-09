@@ -15,8 +15,9 @@ import kotlin.test.assertTrue
  * took over the value facts from the validator, so a refactor that drops or doubles a finding, or rewords one, fails
  * here. Each case also asserts that no finding is listed twice, so the output needs no de-duplication.
  *
- * The golden is `src/test/resources/golden/config-findings.txt`; to re-record it after an intended wording change,
- * replace its content with the text the failing assertion prints.
+ * The golden is `src/test/resources/golden/config-findings.txt`. Edit it by hand, line by line, for exactly the
+ * wording change you intend; never paste the failing assertion's printed text over it, which would accept a dropped,
+ * doubled or reworded finding unseen.
  */
 class ConfigFindingsGoldenTest {
     private class Case(

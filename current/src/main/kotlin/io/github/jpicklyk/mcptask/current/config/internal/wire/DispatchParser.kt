@@ -10,7 +10,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 internal object DispatchParser {
     /**
      * Recognized `traits.<name>.dispatch.<phase>.effort` values, matched case-SENSITIVELY —
-     * unlike [VALID_RESOURCE_MODES], `"HIGH"` is invalid (dropped with a warning), only exact
+     * unlike the case-insensitive resource `mode`, `"HIGH"` is invalid (dropped with a warning), only exact
      * lowercase matches.
      */
     internal val VALID_DISPATCH_EFFORTS = setOf("low", "medium", "high", "xhigh", "max")

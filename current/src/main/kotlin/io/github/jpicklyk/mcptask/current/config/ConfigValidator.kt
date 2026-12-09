@@ -93,8 +93,9 @@ class ConfigValidator(
         var semanticWarnings: List<ConfigViolation> = emptyList()
 
         if (root != null) {
-            // The parser owns every value fact, so a value it flags is reported once, in its words: the structural
-            // pass, which states the same facts for editors, adds only what the parser did not flag.
+            // The structural pass states the same value facts for editors in its own words. A pointer the parser flagged
+            // keeps the parser's finding; the pass adds only findings at pointers the parser did not flag (it may still
+            // add a finding at a parent or child of a flagged pointer).
             val parserPaths = document.errors.mapTo(HashSet()) { it.path }
             errors += structural.validate(root).filter { it.path !in parserPaths }
             errors += semantic(document, root, scope, serverLayer)
@@ -611,7 +612,8 @@ class ConfigValidator(
                 )
             }
         }
-        return out
+        // A note entry listed twice (nothing rejects it) names the same note, so it is one warning.
+        return out.distinct()
     }
 
     /**
@@ -704,7 +706,8 @@ class ConfigValidator(
                     .filter { it !in traitNotes }
                     .mapNotNull { warning("work_item_schemas", name, it) }
             }
-        return fromTraits + fromSchemas
+        // A note entry listed twice (nothing rejects it) names the same class, so it is one warning.
+        return (fromTraits + fromSchemas).distinct()
     }
 
     /** `notes (added: ..; removed: ..; changed: ..)` between a per-root and a server note list, or null when equal. */
