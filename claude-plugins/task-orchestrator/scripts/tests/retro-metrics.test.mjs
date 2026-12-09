@@ -909,6 +909,31 @@ test('O8: without --since the window starts at the createdAt of the newest prior
   }
 })
 
+test('with --run and no --since the window starts no later than the run openedAt, even past a newer retrospective', async () => {
+  const opened = new Date(Date.now() - 5 * 86400000).toISOString()
+  const retro = new Date(Date.now() - 1 * 86400000).toISOString()
+  const fake = await startFake(baseHandler({
+    runs_read: (body) => {
+      if (body.select === 'get') return ok({ id: body.runId, openedAt: opened })
+      if (body.select === 'seats') return ok({ seats: [{ itemId: ID_A }] })
+      if (body.select === 'frontier') return ok({ waiting: [], inFlight: [] })
+      return null
+    },
+    items_read: (body) => {
+      if (body.select === 'list') return ok({ items: [{ id: 'x2', title: 'Retrospective ' + ROOT, createdAt: retro }], page: { total: 1, truncated: false } })
+      return null
+    },
+  }))
+  try {
+    const r = await runCli(['--root', ROOT, '--run', 'r-1'], { env: { TASK_ORCHESTRATOR_API_URL: fake.url } })
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(json(r).noteVolume.window.since, opened)
+    for (const c of fake.calls.filter((c) => c.tool === 'report')) assert.equal(c.body.since, opened)
+  } finally {
+    await stopFake(fake)
+  }
+})
+
 test('O8: --session-dir with --run gives self for label retrospective:<first 8 of the run>: its tokens and first-to-last usage span', async () => {
   // two usage lines (ids m1, m2): input 10+1, cacheWrite 20+2, cacheRead 30+3, output 40+4.
   // tokens = input + cacheWrite + output = 11 + 22 + 44 = 77; cacheRead 33; span 10:00 to 11:00 = 3600000 ms.
