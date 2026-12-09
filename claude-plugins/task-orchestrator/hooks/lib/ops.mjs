@@ -1,8 +1,6 @@
 // Helpers over the `ops` array of an ops-style tool input and its result. Pure at import; never throws.
 
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
+import { isPlain } from './plain.mjs';
 
 /** Index-aligned copy of `ops`; non-object entries become {}. [] when absent. */
 export function opsOf(toolInput) {

@@ -21,7 +21,7 @@ const read = (p) => readFileSync(p, 'utf-8');
 const hookSource = (name) => read(join(HOOKS_DIR, name));
 const topLevelHookFiles = () => readdirSync(HOOKS_DIR).filter((f) => f.endsWith('.mjs'));
 
-const LIB_MODULES = ['stdin', 'emit', 'markers', 'envelope', 'ops', 'api-client', 'server-compat', 'tool-names', 'served-rules', 'seat-skills', 'seat-skill-state', 'seat-rules', 'session-profile', 'orchestrator-binding'];
+const LIB_MODULES = ['stdin', 'emit', 'markers', 'envelope', 'ops', 'api-client', 'server-compat', 'tool-names', 'served-rules', 'seat-skills', 'seat-skill-state', 'seat-rules', 'session-profile', 'orchestrator-binding', 'config-fingerprint', 'plain', 'hook-main'];
 
 const STDIN_READERS = [
   'config-sync', 'dispatch-hint', 'dispatch-model-guard', 'phase-guard-record',
@@ -88,7 +88,7 @@ test('S21: no top-level hook file reads fd 0 directly (readFileSync(0 count is 0
   }
 });
 
-test('S21: every hooks-config.json entrypoint writes its output through ./lib/emit.mjs', () => {
+test('S21: every hooks-config.json entrypoint writes its output through ./lib/emit.mjs (directly or through ./lib/hook-main.mjs)', () => {
   const cfg = JSON.parse(read(join(HOOKS_DIR, 'hooks-config.json')));
   const entrypoints = new Set();
   for (const groups of Object.values(cfg.hooks)) {
@@ -102,7 +102,7 @@ test('S21: every hooks-config.json entrypoint writes its output through ./lib/em
   for (const required of AC2_EMITTERS) assert.ok(entrypoints.has(required), `${required} is a config entrypoint`);
   for (const ep of entrypoints) {
     const src = hookSource(`${ep}.mjs`);
-    assert.ok(importsModule(src, './lib/emit.mjs'), `${ep}.mjs imports ./lib/emit.mjs`);
+    assert.ok(importsModule(src, './lib/emit.mjs') || importsModule(src, './lib/hook-main.mjs'), `${ep}.mjs imports ./lib/emit.mjs or ./lib/hook-main.mjs`);
     assert.ok(!/process\.stdout\.write\s*\(/.test(src), `${ep}.mjs writes stdout directly`);
   }
 });

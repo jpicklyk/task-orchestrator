@@ -5,6 +5,7 @@
 //
 // dispatch-policy.mjs stays plugin-data only (the generator imports it); this module owns where the
 // overlay lives. No caching: every call re-reads the file.
+import { isPlain as isObj } from '../../hooks/lib/plain.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { locateConfig } from '../../hooks/config-locator.mjs';
@@ -14,7 +15,6 @@ export const OVERLAY_FILE = 'dispatch-policy.json';
 
 const OVERLAY_KEYS = ['classes', 'tiers'];
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 function readOverlay(file) {
   let value;

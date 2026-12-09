@@ -328,21 +328,21 @@ test('S9: hostToolMatcher is the negative-lookahead host matcher and matches hos
   for (const t of [NOTES_WRITE, NOTES_READ, 'WebFetch']) assert.ok(!re.test(t), t);
 });
 
-test('S9: hooks-config registers three director-guard groups, one hook each, timeout 5, fail-closed, with the declared matchers', () => {
+test('S9: hooks-config registers one director-guard group, one hook, timeout 5, fail-closed, with the declared matcher', () => {
   const cfg = JSON.parse(readFileSync(HOOKS_CONFIG_PATH, 'utf8'));
   const groups = cfg.hooks.PreToolUse.filter((g) => g.hooks.some((h) => h.command.includes('director-guard.mjs')));
-  assert.equal(groups.length, 3);
+  assert.equal(groups.length, 1);
   for (const g of groups) {
     assert.equal(g.hooks.length, 1);
     assert.equal(g.hooks[0].timeout, 5);
     assert.equal(g.hooks[0].onFailure, 'block');
   }
-  const group1 = 'Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|' + CONTENT_TOOL_NAMES.join('|') + '|REPL';
-  assert.deepEqual(groups.map((g) => g.matcher).sort(), [
-    group1,
-    orchestratorToolMatcher(['config', 'docs_read', 'items_read', 'notes_read', 'runs_read', 'advance', 'items_write', 'notes_write', 'deps_write', 'docs_write', 'runs_write', 'decisions_write']),
-    hostToolMatcher(),
-  ].sort());
+  assert.deepEqual(groups.map((g) => g.matcher), ['^(?:Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|' + CONTENT_TOOL_NAMES.join('|') + '|REPL|mcp__.*)$']);
+  // the one matcher still covers what the guarded-tool registration and the host-tool registration matched
+  const re = new RegExp(groups[0].matcher);
+  const guarded = new RegExp(orchestratorToolMatcher(['config', 'docs_read', 'items_read', 'notes_read', 'runs_read', 'advance', 'items_write', 'notes_write', 'deps_write', 'docs_write', 'runs_write', 'decisions_write']));
+  for (const t of [NOTES_WRITE, NOTES_READ, ...HOST_DENY_TOOLS, ...HOST_ALLOW_TOOLS]) assert.ok(re.test(t), t);
+  assert.ok(guarded.test(NOTES_READ) && re.test(NOTES_READ));
 });
 
 test('S9: checkMatchers over the real hooks-config against the orchestration tool set reports nothing', () => {

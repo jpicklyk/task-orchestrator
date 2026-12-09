@@ -18,6 +18,7 @@
 // Result: {ok:true, snapshot, summary:{candidates, needs:{scopes}, skipped, warnings}}
 //      or {ok:false, exit:2|3, error, detail}   (nothing is written by this module either way)
 
+import { isPlain } from '../../hooks/lib/plain.mjs';
 import { RUN_STEPS_FEATURE, carryInKeys, validateSnapshot } from '../run-planner-lib.mjs';
 import { carryInRecordKeys, noteOwner, purposeKey, resolveNotePurposes } from '../../hooks/lib/note-purpose.mjs';
 
@@ -25,10 +26,6 @@ const CONTRACT = 'run-wave/snapshot-v1';
 const PAGE_LIMIT = 200;
 const MAX_PAGES = 500;
 const SECTION_HEADING = /^##\s+Carry-in dispositions\s*$/i;
-
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
 
 /** Two ids name the same item when one is a prefix of the other (compact 8-hex ids against full UUIDs). */
 function idMatch(a, b) {

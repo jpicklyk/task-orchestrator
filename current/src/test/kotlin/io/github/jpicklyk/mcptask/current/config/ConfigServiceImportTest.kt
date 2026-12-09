@@ -529,14 +529,15 @@ class ConfigServiceImportTest {
         }
 
     @Test
-    fun `D8 a root-targeted document combining note_schemas with work_item_schemas is Invalid`(): Unit =
+    fun `D8 a root-targeted document carrying the removed note_schemas section is Invalid naming the fix`(): Unit =
         runBlocking {
             val root = newRoot()
 
             val invalid =
                 assertIs<ConfigImportResult.Invalid>(import(projectFile(root.id.toString(), "work_item_schemas: {}\nnote_schemas: {}\n")))
 
-            assertTrue(invalid.errors.any { it.path == "/note_schemas" || it.path == "/work_item_schemas" }, "errors: ${invalid.errors}")
+            assertEquals(listOf("/note_schemas"), invalid.errors.map { it.path }, "errors: ${invalid.errors}")
+            assertTrue("work_item_schemas" in invalid.errors.single().reason, "the error names the fix: ${invalid.errors}")
             assertNull(store.head(ConfigScope.ROOT, root.id))
         }
 

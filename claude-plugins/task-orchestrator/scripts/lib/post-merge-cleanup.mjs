@@ -4,6 +4,7 @@
 // nothing is forced (each ref goes by compare-and-delete), and whatever stays is named with the reason. Ignored
 // files go with their worktree and are listed. Git is reached through the injected `git`.
 
+import { isPlain } from '../../hooks/lib/plain.mjs'
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { worktreeKey } from '../run-planner-lib.mjs'
@@ -20,7 +21,6 @@ const NOT_MERGED = 'work not in the merged result'
 const PATHS_PER_CALL = 4000
 const IGNORED_LISTED = 50
 
-const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
 const id8 = (x) => String(x).replace(/-/g, '').slice(0, 8).toLowerCase()
 const message = (r) => String((r && r.stderr) || '').replace(/\s+/g, ' ').trim().slice(0, 300) || `git exited ${r && r.status}`
 

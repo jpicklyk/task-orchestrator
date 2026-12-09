@@ -39,6 +39,7 @@ import { readFileSync, readdirSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { createHash } from 'crypto';
+import { normalizeForFingerprint, configFingerprint } from './lib/config-fingerprint.mjs';
 import { apiBaseUrl } from './lib/api-client.mjs';
 import { makeDeadline } from './lib/deadline.mjs';
 // readHookInput is fail-open: an unreadable or unparseable stdin (including no stdin at all, as when
@@ -74,24 +75,7 @@ export const GRAMMAR_RULE_PREFIX = 'grammar.';
 
 const isGrammarKey = (key) => key.startsWith(GRAMMAR_RULE_PREFIX);
 
-/**
- * Normalizes `buf` for fingerprinting: strips exactly one leading UTF-8 BOM (U+FEFF) if present,
- * then replaces every CRLF (`\r\n`) with LF (`\n`). Nothing else is touched — a lone `\r`,
- * trailing-newline presence/count, trailing whitespace, a non-leading U+FEFF, and a second leading
- * BOM are all left as-is. Mirrors the Kotlin server's `normalizeConfigForFingerprint`
- * (`platform/security/Sha256Hex.kt`) exactly; the two implementations must never diverge.
- * Does not mutate `buf` — decodes to a string, transforms, and re-encodes.
- */
-export function normalizeForFingerprint(buf) {
-  const text = buf.toString('utf8'); // Node keeps a leading U+FEFF as a real character on decode
-  const normalized = text.startsWith('﻿') ? text.slice(1) : text;
-  return Buffer.from(normalized.replace(/\r\n/g, '\n'), 'utf8');
-}
-
-/** Config-fingerprint hash: lowercase-hex SHA-256 of `normalizeForFingerprint(buf)`. */
-export function configFingerprint(buf) {
-  return createHash('sha256').update(normalizeForFingerprint(buf)).digest('hex');
-}
+export { normalizeForFingerprint, configFingerprint };
 
 /**
  * True when `filePath` is (some path form of) this workspace's `.taskorchestrator/config.yaml`.
@@ -724,7 +708,7 @@ async function main() {
           configLine = `Task Orchestrator: ${configNoun} already in sync for root ${rootId}.`;
         } else {
           const warnings = push.data.warnings;
-          const syncedLine = `Task Orchestrator: synced ${configNoun} to root ${rootId} — per-project schemas/traits are now live.`;
+          const syncedLine = `Task Orchestrator: synced ${configNoun} to root ${rootId} \u2014 per-project schemas/traits are now live.`;
           const texts = Array.isArray(warnings)
             ? warnings.map((w) => (w && typeof w === 'object' ? String(w.reason ?? '') : String(w)))
             : [];

@@ -38,8 +38,7 @@ fun interface ConfigStructuralValidator {
  * The admission check for config: the structural pass ([structural]), the parser's findings (a document parsed in
  * [ParseMode.STRICT]) and a semantic pass, merged into one result.
  *
- * Semantic rules: a per-root document must not carry the server-only key `resources`;
- * `work_item_schemas` and the legacy `note_schemas` cannot be combined; every `default_traits` entry must name a
+ * Semantic rules: a per-root document must not carry the server-only key `resources`; every `default_traits` entry must name a
  * trait defined in the document or in the server layer; every trait `resources[].key` must be declared in the server
  * resource registry; a `lifecycle: none` schema declares no `seats` of its own and no `required: true` note (a
  * lifecycle-free item has no phase, so no gate could ever enforce either); a
@@ -791,15 +790,6 @@ class ConfigValidator(
                     out.add(ConfigViolation(pointer(key), "'$key' is server-only and cannot be set in a per-root config"))
                 }
             }
-        }
-
-        if (root.containsKey("work_item_schemas") && root.containsKey("note_schemas")) {
-            out.add(
-                ConfigViolation(
-                    pointer("note_schemas"),
-                    "'note_schemas' cannot be combined with 'work_item_schemas'; use 'work_item_schemas' only",
-                )
-            )
         }
 
         val serverDocument = if (scope == ConfigScope.SERVER) document else serverLayer?.document

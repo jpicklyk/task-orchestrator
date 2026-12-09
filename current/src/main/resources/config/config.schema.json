@@ -11,11 +11,6 @@
       "type": "object",
       "additionalProperties": { "$ref": "#/$defs/workItemSchema" }
     },
-    "note_schemas": {
-      "description": "Legacy 3.x format: a type name mapped to its note entries. Cannot be combined with work_item_schemas.",
-      "type": "object",
-      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/noteEntry" } }
-    },
     "traits": {
       "type": "object",
       "additionalProperties": { "$ref": "#/$defs/trait" }

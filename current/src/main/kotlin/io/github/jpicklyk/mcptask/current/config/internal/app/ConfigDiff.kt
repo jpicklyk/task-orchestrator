@@ -2,7 +2,7 @@ package io.github.jpicklyk.mcptask.current.config.internal.app
 
 /**
  * What changes between the head config version of a root and a proposed document, per kind of entry: [types]
- * (`work_item_schemas` / `note_schemas` entries), [traits] (`traits` entries) and [settings] (every other top-level
+ * (`work_item_schemas` entries), [traits] (`traits` entries) and [settings] (every other top-level
  * key, for example `note_limits` or `extensions`).
  */
 data class ConfigDiff(
@@ -14,7 +14,7 @@ data class ConfigDiff(
     val isEmpty: Boolean get() = types.isEmpty && traits.isEmpty && settings.isEmpty
 
     companion object {
-        private val TYPE_SECTIONS = setOf("work_item_schemas", "note_schemas")
+        private val TYPE_SECTIONS = setOf("work_item_schemas")
 
         /**
          * Diffs [proposed] against [head] (null or empty = no head, so everything is added). An entry is `changed`

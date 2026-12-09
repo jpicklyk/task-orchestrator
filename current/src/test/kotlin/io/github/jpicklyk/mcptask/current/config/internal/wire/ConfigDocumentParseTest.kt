@@ -2,6 +2,7 @@ package io.github.jpicklyk.mcptask.current.config.internal.wire
 
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigDocumentParser
+import io.github.jpicklyk.mcptask.current.config.ParseMode
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
@@ -179,16 +180,51 @@ class ConfigDocumentParseTest {
     }
 
     @Test
-    fun `S12 warnOnMissingSchemas true warns about the missing note_schemas key`() {
+    fun `S12 warnOnMissingSchemas true warns about the missing work_item_schemas key`() {
         val outcome = YamlConfigDocumentParser.parse("project:\n  name: x\n", warnOnMissingSchemas = true)
         val parsed = outcome as ConfigDocumentParser.Outcome.Parsed
-        assertTrue(parsed.document.warnings.any { it.contains("note_schemas") }, "warnings: ${parsed.document.warnings}")
+        assertTrue(parsed.document.warnings.any { it.contains("work_item_schemas") }, "warnings: ${parsed.document.warnings}")
     }
 
     @Test
-    fun `S12 warnOnMissingSchemas false does not warn about the missing note_schemas key`() {
+    fun `S12 warnOnMissingSchemas false does not warn about the missing work_item_schemas key`() {
         val outcome = YamlConfigDocumentParser.parse("project:\n  name: x\n", warnOnMissingSchemas = false)
         val parsed = outcome as ConfigDocumentParser.Outcome.Parsed
-        assertTrue(parsed.document.warnings.none { it.contains("note_schemas") }, "warnings: ${parsed.document.warnings}")
+        assertTrue(parsed.document.warnings.none { it.contains("work_item_schemas") }, "warnings: ${parsed.document.warnings}")
+    }
+
+    // ----------------------------------------------
+    // 5.0: the legacy note_schemas form is removed
+    // ----------------------------------------------
+
+    private val legacyOnly = "note_schemas:\n  feature-task:\n    - key: spec\n      role: queue\n      required: true\n"
+
+    @Test
+    fun `a note_schemas section is refused on a strict parse and ignored with the same message when reading`() {
+        for ((label, yaml) in mapOf("alone" to legacyOnly, "beside work_item_schemas" to noSchemaSection + legacyOnly)) {
+            val strict =
+                assertIs<ConfigDocumentParser.Outcome.Parsed>(
+                    YamlConfigDocumentParser.parse(yaml, warnOnMissingSchemas = false, mode = ParseMode.STRICT),
+                    label
+                )
+            assertEquals(listOf("/note_schemas"), strict.document.errors.map { it.path }, "$label: ${strict.document.errors}")
+            val reason =
+                strict.document.errors
+                    .single()
+                    .reason
+            assertTrue(
+                "work_item_schemas" in reason && "notes:" in reason && "removed" in reason && "ignoring" !in reason,
+                "$label: the error names the fix: $reason"
+            )
+
+            val read =
+                assertIs<ConfigDocumentParser.Outcome.Parsed>(YamlConfigDocumentParser.parse(yaml, warnOnMissingSchemas = false), label)
+            assertTrue(read.document.errors.isEmpty(), "$label: reading never rejects")
+            assertTrue(
+                read.document.warnings.any { "note_schemas" in it && "work_item_schemas" in it },
+                "$label: ${read.document.warnings}"
+            )
+            assertTrue("feature-task" !in read.document.workItemSchemas, "$label: the section builds no schema")
+        }
     }
 }

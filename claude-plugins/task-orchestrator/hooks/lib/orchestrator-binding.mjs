@@ -16,6 +16,7 @@
 // A list that is not an array binds nothing.
 // Filtering: another protocol.* key is dropped; protocol.orchestrator is named only when the served set proves it
 // (an unknown served set drops it); a key the served set lacks is dropped, a declared one with a report.
+import { isPlain } from './plain.mjs';
 import { callOp } from './api-client.mjs';
 import { loadServedRuleKeys } from './served-rules.mjs';
 
@@ -25,10 +26,6 @@ export const ORCHESTRATOR_BINDING_FEATURE = 'orchestratorBinding';
 export const ORCHESTRATOR_RULES_PREFIX = 'ORCHESTRATOR RULES:';
 /** The prefix of the line that names the orchestrator's skills. */
 export const ORCHESTRATOR_SKILLS_PREFIX = 'ORCHESTRATOR SKILLS:';
-
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
 
 function distinctStrings(list) {
   const out = [];

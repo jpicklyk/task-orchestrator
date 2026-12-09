@@ -185,7 +185,8 @@ class GlobalConfigFailClosedTest {
         // literal backslashes. As of the config-fingerprint BOM/CRLF normalization (14067aab), the
         // fingerprint is computed over the CRLF-normalized (-> LF) text, not the raw bytes, so this
         // must equal the fingerprint of the LF-equivalent content, NOT a raw hash of the CRLF bytes.
-        val content = "note_schemas:\r\n  default:\r\n    - key: x\r\n      role: queue\r\n      required: false\r\n"
+        val content =
+            "work_item_schemas:\r\n  default:\r\n    notes:\r\n      - key: x\r\n        role: queue\r\n        required: false\r\n"
         val file = writeConfig("probe-crlf", content)
         val lfEquivalent = content.replace("\r\n", "\n")
         val expected = sha256HexIndependent(lfEquivalent.toByteArray(Charsets.UTF_8))

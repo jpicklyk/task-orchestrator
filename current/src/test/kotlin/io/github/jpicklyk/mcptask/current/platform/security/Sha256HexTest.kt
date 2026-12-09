@@ -1,8 +1,8 @@
 package io.github.jpicklyk.mcptask.current.platform.security
 
 import org.junit.jupiter.api.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 /** The one SHA-256 util on the published FIPS 180-4 vectors, so every call site that routes through it is pinned. */
 class Sha256HexTest {
@@ -19,9 +19,12 @@ class Sha256HexTest {
     }
 
     @Test
-    fun `text is hashed as UTF-8`() {
-        val text = "café"
-        assertEquals(sha256Hex(text.toByteArray(Charsets.UTF_8)), sha256Hex(text))
+    fun `text is hashed as UTF-8, not Latin-1`() {
+        val cafeUtf8Hex = "850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e"
+        val cafeLatin1Hex = "dafd66c0b98965e688be1fc12942c09f0350e6be0685017c3f234e97d0adc92e"
+        val result = sha256Hex("café")
+        assertEquals(cafeUtf8Hex, result)
+        assertNotEquals(cafeLatin1Hex, result)
     }
 
     @Test
@@ -29,6 +32,5 @@ class Sha256HexTest {
         val raw = sha256("abc".toByteArray(Charsets.UTF_8))
         assertEquals(32, raw.size)
         assertEquals(abcHex, raw.joinToString("") { "%02x".format(it) })
-        assertContentEquals(raw, sha256("abc".toByteArray(Charsets.UTF_8)))
     }
 }

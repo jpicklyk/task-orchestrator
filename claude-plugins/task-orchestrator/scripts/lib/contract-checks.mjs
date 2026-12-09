@@ -13,6 +13,7 @@
 //
 // Callers: hooks/tests/contract-*.test.mjs (against the real repo and against fixtures).
 
+import { isPlain as isPlainObject } from '../../hooks/lib/plain.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -206,7 +207,6 @@ export function parseToCallBlocks(markdown) {
 }
 
 const TOP_KEYS = new Set(['tool', 'select', 'op', 'args', 'profile']);
-const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * Validates one parsed to-call value against the catalog (hooks/lib/tool-catalog.json).

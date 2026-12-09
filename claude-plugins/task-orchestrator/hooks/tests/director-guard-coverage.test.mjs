@@ -37,7 +37,9 @@ const ITEMS_READ_DIRECTOR = 'mcp__mcp-task-orchestrator-director__items_read';
 const PLUGIN_DOCS_READ = 'mcp__plugin_x_task-orchestrator__docs_read';
 const IMPLEMENT_WAVE = 'task-orchestrator:implement-wave';
 
-const GROUP1_MATCHER = 'Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|WebFetch|WebSearch|ReadMcpResourceTool|ReadMcpResourceDirTool|Artifact|ArtifactData|ArtifactComments|TaskOutput|LSP|REPL';
+// One registration: the exact native tool names the guard decides on, plus every MCP tool (the guard allows an MCP tool
+// it has no rule for, so the Task Orchestrator tools outside the guarded set and the host tools pass through it).
+const GUARD_MATCHER = '^(?:Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|WebFetch|WebSearch|ReadMcpResourceTool|ReadMcpResourceDirTool|Artifact|ArtifactData|ArtifactComments|TaskOutput|LSP|REPL|mcp__.*)$';
 const GROUP2_TOOLS = ['config', 'docs_read', 'items_read', 'notes_read', 'runs_read', 'advance', 'items_write', 'notes_write', 'deps_write', 'docs_write', 'runs_write', 'decisions_write'];
 const GROUP2_MATCHER = orchestratorToolMatcher(GROUP2_TOOLS);
 
@@ -208,11 +210,10 @@ test('S9: SHELL_TOOLS includes Bash, PowerShell and Monitor and is frozen', () =
 test('S9 ratchet: every SHELL_TOOLS member is matched by the guard group and every non-Bash member denies git status', () => {
   const cfg = JSON.parse(readFileSync(HOOKS_CONFIG_PATH, 'utf8'));
   const groups = cfg.hooks.PreToolUse.filter((g) => g.hooks.some((h) => h.command.includes('director-guard.mjs')));
-  const group1 = groups.find((g) => !g.matcher.startsWith('^mcp__'));
-  assert.ok(group1, 'a non-mcp guard group exists');
-  const re = matcherRe(group1.matcher);
+  assert.equal(groups.length, 1, 'one guard registration');
+  const re = matcherRe(groups[0].matcher);
   for (const tool of SHELL_TOOLS) {
-    assert.ok(re.test(tool), `${tool} is not matched by the guard matcher "${group1.matcher}"`);
+    assert.ok(re.test(tool), `${tool} is not matched by the guard matcher "${groups[0].matcher}"`);
     if (tool === 'Bash') {
       allows(call(tool, { command: 'git status' }), 'Bash keeps the allow-list');
     } else {
@@ -224,23 +225,23 @@ test('S9 ratchet: every SHELL_TOOLS member is matched by the guard group and eve
 
 // ---- S10: hooks-config registration ----------------------------------------------------------
 
-test('S10: hooks-config registers exactly three guard groups, all fail-closed, with the declared matchers', () => {
+test('S10: hooks-config registers exactly one guard group, fail-closed, with the declared matcher', () => {
   const cfg = JSON.parse(readFileSync(HOOKS_CONFIG_PATH, 'utf8'));
   const groups = cfg.hooks.PreToolUse.filter((g) => g.hooks.some((h) => h.command.includes('director-guard.mjs')));
-  assert.equal(groups.length, 3);
+  assert.equal(groups.length, 1);
   for (const g of groups) {
     assert.equal(g.hooks.length, 1);
     assert.equal(g.hooks[0].onFailure, 'block');
     assert.equal(g.hooks[0].timeout, 5);
   }
-  assert.deepEqual(groups.map((g) => g.matcher).sort(), [GROUP1_MATCHER, GROUP2_MATCHER, hostToolMatcher()].sort());
-  assert.equal((JSON.stringify(cfg).match(/director-guard\.mjs/g) || []).length, 3);
+  assert.deepEqual(groups.map((g) => g.matcher), [GUARD_MATCHER]);
+  assert.equal((JSON.stringify(cfg).match(/director-guard\.mjs/g) || []).length, 1);
 });
 
-test('S10: group 1 matches the file, shell, agent and workflow tools and not SendMessage or ListAgents', () => {
+test('S10: the guard matcher matches the file, shell, agent and workflow tools and not SendMessage or ListAgents', () => {
   const cfg = JSON.parse(readFileSync(HOOKS_CONFIG_PATH, 'utf8'));
-  const group1 = cfg.hooks.PreToolUse.find((g) => g.matcher === GROUP1_MATCHER);
-  assert.ok(group1, 'group 1 present');
+  const group1 = cfg.hooks.PreToolUse.find((g) => g.matcher === GUARD_MATCHER);
+  assert.ok(group1, 'the guard group is present');
   assert.ok(group1.hooks.some((h) => h.command.includes('director-guard.mjs')));
   const re = matcherRe(group1.matcher);
   for (const t of ['Skill', 'Read', 'Edit', 'Write', 'Bash', 'PowerShell', 'Monitor', 'Agent', 'Grep', 'Glob', 'NotebookEdit', 'Workflow', 'WebFetch', 'WebSearch', 'ReadMcpResourceTool', 'ReadMcpResourceDirTool', 'REPL']) {
@@ -250,18 +251,27 @@ test('S10: group 1 matches the file, shell, agent and workflow tools and not Sen
   assert.ok(!re.test('ListAgents'));
 });
 
-test('S10: group 2 is the builder-shaped matcher for the guarded reads and the write tools on any task-orchestrator server', () => {
+test('S10: the guard matcher still matches every guarded read and write tool on any task-orchestrator server, and the host tools', () => {
   const cfg = JSON.parse(readFileSync(HOOKS_CONFIG_PATH, 'utf8'));
-  const group2 = cfg.hooks.PreToolUse.find((g) => g.matcher === GROUP2_MATCHER && g.hooks.some((h) => h.command.includes('director-guard.mjs')));
-  assert.ok(group2, 'group 2 present');
-  assert.equal(group2.matcher, orchestratorToolMatcher(GROUP2_TOOLS));
+  const group2 = cfg.hooks.PreToolUse.find((g) => g.matcher === GUARD_MATCHER && g.hooks.some((h) => h.command.includes('director-guard.mjs')));
+  assert.ok(group2, 'the guard group is present');
+  const guarded = new RegExp(GROUP2_MATCHER);
+  const hostTools = new RegExp(hostToolMatcher());
   const re = matcherRe(group2.matcher);
+  // everything the two former mcp registrations matched is matched here
+  for (const t of [NOTES_READ, 'mcp__other__notes_read', 'mcp__computer-use__screenshot', ...GROUP2_TOOLS.map((n) => `mcp__mcp-task-orchestrator__${n}`)]) {
+    assert.ok(guarded.test(t) || hostTools.test(t), `${t} was matched by a former registration`);
+    assert.ok(re.test(t), t);
+  }
   const positives = [NOTES_READ, DOCS_READ, ITEMS_READ, PLUGIN_DOCS_READ, ITEMS_READ_DIRECTOR,
     'mcp__mcp-task-orchestrator__notes_write', 'mcp__mcp-task-orchestrator__advance', 'mcp__mcp-task-orchestrator-director__runs_write'];
   for (const t of positives) assert.ok(re.test(t), t);
-  for (const t of ['mcp__other__notes_read', NOTES_READ + '_x', 'mcp__mcp-task-orchestrator__report', 'mcp__mcp-task-orchestrator__deps_read']) {
-    assert.ok(!re.test(t), t);
+  // the Task Orchestrator tools outside the guarded set are matched too, and the guard lets them through
+  for (const t of ['mcp__mcp-task-orchestrator__report', 'mcp__mcp-task-orchestrator__deps_read', 'mcp__mcp-task-orchestrator__decisions_read']) {
+    assert.ok(re.test(t), t);
+    allows(call(t, { select: 'list' }), t);
   }
+  assert.ok(!re.test('SendMessage') && !re.test('ListAgents') && !re.test('ToolSearch'));
 });
 
 // ---- W: the director never drives (Task Orchestrator writes) ---------------------------------

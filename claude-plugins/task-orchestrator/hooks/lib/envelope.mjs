@@ -1,8 +1,6 @@
 // 4.0 result envelope parsing. Pure at import; never throws.
 
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
+import { isPlain } from './plain.mjs';
 
 /** A 3.x payload carries a top-level `success` key (wins over `ok`). */
 export function isLegacyShape(payload) {

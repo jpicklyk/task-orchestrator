@@ -10,7 +10,8 @@
 
 import { isSubagentInvocation } from './execution-mode.mjs';
 import { readHookInput } from './lib/stdin.mjs';
-import { emit, emitEmpty, denyOutput } from './lib/emit.mjs';
+import { denyOutput } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 
 const DENIED_OPS = new Set(['pause', 'resume', 'reissue']);
 const DECISIONS_DENIED_OPS = new Set(['ack', 'answer', 'delegate', 'escalate']);
@@ -21,7 +22,7 @@ export const DENY_MESSAGE =
 export const DECISIONS_DENY_MESSAGE =
   'A subagent never answers, acknowledges, delegates or escalates a decision. Raise it (decisions_write raise) or report it in your return; the director or the user answers.';
 
-try {
+await runHook(() => {
   const hookInput = readHookInput();
   const ops = hookInput?.tool_input?.ops;
   const toolName = hookInput?.tool_name;
@@ -31,8 +32,5 @@ try {
     isSubagentInvocation(hookInput) &&
     Array.isArray(ops) &&
     ops.some((el) => el !== null && typeof el === 'object' && typeof el.op === 'string' && deniedOps.has(el.op));
-  if (denied) emit(denyOutput(decisions ? DECISIONS_DENY_MESSAGE : DENY_MESSAGE));
-  else emitEmpty();
-} catch {
-  emitEmpty();
-}
+  return denied ? denyOutput(decisions ? DECISIONS_DENY_MESSAGE : DENY_MESSAGE) : {};
+});

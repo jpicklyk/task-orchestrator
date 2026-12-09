@@ -28,8 +28,10 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.select
@@ -215,6 +217,26 @@ class SqliteConfigStore(
                 .orderBy(ConfigVersionsTable.createdAt, SortOrder.ASC)
                 .limit(limit)
                 .map(::mapVersion)
+        }
+
+    override suspend fun versionsWithCanonicalContaining(fragment: String): List<ConfigVersion> =
+        databaseManager.readTx {
+            ConfigVersionsTable
+                .selectAll()
+                .where { ConfigVersionsTable.canonicalJson like "%$fragment%" }
+                .orderBy(ConfigVersionsTable.createdAt, SortOrder.ASC)
+                .map(::mapVersion)
+        }
+
+    @StoreWrite
+    override suspend fun replaceCanonical(
+        id: UUID,
+        canonicalJson: String
+    ): Boolean =
+        databaseManager.writeTx("ConfigStore.replaceCanonical") {
+            ConfigVersionsTable.update({ (ConfigVersionsTable.id eq id) and ConfigVersionsTable.canonicalJson.isNotNull() }) {
+                it[ConfigVersionsTable.canonicalJson] = canonicalJson
+            } > 0
         }
 
     override fun computeFingerprint(yaml: String): String = configFingerprint(yaml)

@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.platform.logging
+package io.github.jpicklyk.mcptask.current.server.logging
 
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger

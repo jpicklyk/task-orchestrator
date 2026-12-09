@@ -8,6 +8,7 @@
 // A create is attempted once: a failed or timed-out create posts nothing more for that defect in the run
 // and is recorded as create-unconfirmed in the state, so the next run's search finds the issue or files it.
 
+import { isPlain as isObj } from '../../hooks/lib/plain.mjs';
 import { defectFingerprint, defectComponent } from './retro-metrics.mjs';
 
 export const CONTRACT = 'run-wave/bug-report-v1';
@@ -23,7 +24,6 @@ const PLUGIN_TOOL_RE = /^[a-z0-9][a-z0-9-]*\.mjs$/;
 const KEY_RE = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 const URL_RE = /^https:\/\/github\.com\/.+\/issues\/\d+$/;
 
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => (typeof v === 'string' ? v : '');
 const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
 

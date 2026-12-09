@@ -10,6 +10,7 @@
 // this session won) lives in lib/markers.mjs session markers. No side effects at import time, no
 // top-level I/O. The state machine is described in hooks/README.md, "Retrospective firing".
 
+import { isPlain } from './lib/plain.mjs';
 import { writeFileSync, mkdirSync, openSync, readSync, closeSync } from 'fs';
 import { join } from 'path';
 import os from 'os';
@@ -149,10 +150,6 @@ export function ownsRun(state, runId) {
 export function restRootId(located) {
   if (!apiBaseUrl()) return null;
   return dispatchAncestorId(located);
-}
-
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
 /** fixCycleBaseRun('r-x-a2') -> 'r-x' (a fix-cycle run label's base run id); null for any other label. */

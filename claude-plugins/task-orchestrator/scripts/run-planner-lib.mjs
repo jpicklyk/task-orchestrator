@@ -15,6 +15,7 @@
 //
 // Contract: run-wave/snapshot-v1 in, implement-wave/args-v1 + run-wave/plan-doc-v1 out.
 
+import { isPlain as isPlainObject } from '../hooks/lib/plain.mjs';
 import { isOrchestratorServerKey } from '../hooks/registration.mjs';
 import { projectForClass } from './lib/dispatch-overlay.mjs';
 import { SEAT_SKILLS_FEATURE, seatSkillsFor, resolveSeatDispatch } from '../hooks/lib/seat-skills.mjs';
@@ -239,7 +240,6 @@ function explicitBlockReason(entry) {
   return 'explicitly blocked';
 }
 
-const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isStringArray = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
 
 // The errors of one schemas entry's served `orchestrator` member (an absent member is no error).

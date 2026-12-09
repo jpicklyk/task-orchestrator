@@ -1,6 +1,8 @@
 // Note purpose (0015): which note key does a mechanism's job. A schema note entry may declare `purpose`; a
 // consumer finds the note by it. For one release a consumer falls back to today's key when no note carries the
-// purpose, and reports that it did (fallbackLine). Pure, imports nothing, never throws.
+// purpose, and reports that it did (fallbackLine). Pure, imports only lib/plain.mjs, never throws.
+
+import { isPlain } from './plain.mjs';
 
 /** The closed vocabulary, in the server's NotePurpose order. */
 export const NOTE_PURPOSES = Object.freeze([
@@ -33,7 +35,6 @@ export const LEGACY_PURPOSE_KEYS = Object.freeze({
 /** The orchestrator's late carry-in record, declared in no schema until the config change lands. */
 export const LEGACY_LATE_CARRY_IN_RECORD = 'orchestrator-carry-in-dispositions';
 
-const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const noteList = (notes) => (Array.isArray(notes) ? notes.filter((n) => isPlain(n) && typeof n.key === 'string') : []);
 
 /** The seat that owns a served note entry: `owningSeat` when a string, else `seat`, else null. */
