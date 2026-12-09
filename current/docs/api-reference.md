@@ -1151,7 +1151,11 @@ end (`/deps/<i>/from`, `fromId`, `to` or `toId`).
 - **Ancestor and descendant.** A `blocks` edge between an item and its own ancestor or descendant is `invalid_request`
   (the violation names `toItemId`); nothing is written. Such an edge ties an item to its own subtree: a gated parent
   cannot complete before its children, so an ancestor that blocks a descendant at terminal deadlocks, and the rule
-  refuses the whole class. `relates_to` edges are allowed. The same rule applies to `items_write` `create_tree` `deps`
+  refuses the whole class. So is a chain of `blocks` edges from an item through other items to its own descendant
+  (`P` blocks `X`, `X` blocks a child of `P`): the edge that closes the chain is `invalid_request` with the same
+  violation, whatever the creation order, the chain's length or `unblockAt`, and the message names the chain; a chain
+  between siblings, through a `relates_to` link or through another hierarchy line is allowed, and chains already stored
+  are not changed. `relates_to` edges are allowed. The same rule applies to `items_write` `create_tree` `deps`
   (new items, the attached root and existing ends included; the violation names `toItemId` there too) and to an
   `items_write` reparent that would create such an edge (the violation names the moved item, `itemId`). An end whose
   stored ancestor chain cannot be read in full (a `parent_id` cycle or a missing ancestor row) is `internal`, and

@@ -5,6 +5,7 @@ package io.github.jpicklyk.mcptask.current.dependency
 import io.github.jpicklyk.mcptask.current.claim.FenceGuard
 import io.github.jpicklyk.mcptask.current.dependency.internal.app.CycleDetector
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimHolder
+import io.github.jpicklyk.mcptask.current.model.dependency.BlockingEdge
 import io.github.jpicklyk.mcptask.current.model.dependency.Dependency
 import io.github.jpicklyk.mcptask.current.model.dependency.DependencyType
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
@@ -32,9 +33,12 @@ import java.util.UUID
  * identity: a RELATES_TO edge and its reverse are duplicates. A duplicate or a cycle rejects the whole request and stores
  * nothing. RELATES_TO never forms a cycle.
  *
- * Cycle detection loads the stored blocking edges reachable downstream of the request's blocked items
+ * Cycle detection loads the stored blocking edges reachable downstream of the request's ends
  * (a frontier walk over `findByItemIds`), inside the same write unit as the insert, then adds the
- * request's own earlier edges as it goes. A write called inside an ambient unit joins it.
+ * request's own earlier edges as it goes. A write called inside an ambient unit joins it. After the plain cycle check, a
+ * second check treats each item as also blocking its ancestors (a parent cannot complete before its children): a chain of
+ * BLOCKS edges from an item through other items to its own descendant is refused like the direct edge, whatever the
+ * `unblockAt`. The walk follows the ancestors of each item it reaches, with a visited set.
  *
  * A work tree checks its edges before writing anything through [validateTreeEdges]: the pure overload for edges
  * between unstored items only, the store-reading overload when some endpoints are stored items. The store-reading
@@ -103,8 +107,10 @@ class DependencyCommandService(
                 is Outcome.Err -> return checked
             }
         ancestorDescendantFault(normalized) { treeAncestry[it].orEmpty() }?.let { return Outcome.Err(it) }
-        val path = CycleDetector.findCycle(DependencyEdges.normalize(normalized).blocking)
+        val edges = DependencyEdges.normalize(normalized).blocking
+        val path = CycleDetector.findCycle(edges)
         if (path != null) return Outcome.Err(cycle("Circular dependency detected", path))
+        hierarchyChainFault(edges, edges) { treeAncestry[it].orEmpty() }?.let { return Outcome.Err(it) }
         return Outcome.Ok(normalized)
     }
 
@@ -158,17 +164,20 @@ class DependencyCommandService(
 
         val blockingCandidates = normalized.filter { it.type == DependencyType.BLOCKS }
         if (blockingCandidates.isNotEmpty()) {
-            val existingEdges =
-                DependencyEdges
-                    .normalize(loadDownstream(downstreamStarts))
-                    .blocking
-                    .toMutableList()
+            // Every end starts the walk: an end's ancestors lead to blocking edges that no other start reaches.
+            val starts = downstreamStarts + blockingCandidates.flatMap { listOf(it.fromItemId, it.toItemId) }
+            val downstream = loadDownstream(starts, treeAncestry)
+            downstream.fault?.let { return it }
+            val existingEdges = DependencyEdges.normalize(downstream.rows).blocking.toMutableList()
+            val candidates = ArrayList<BlockingEdge>()
             for (dep in blockingCandidates) {
                 val candidate = DependencyEdges.toBlockingEdge(dep) ?: continue
                 val path = CycleDetector.cycleIfAdded(existingEdges, candidate)
                 if (path != null) return cycle("Creating these dependencies would result in a circular dependency chain", path)
                 existingEdges += candidate
+                candidates += candidate
             }
+            return hierarchyChainFault(existingEdges, candidates) { downstream.ancestors[it].orEmpty() }
         }
         return null
     }
@@ -345,6 +354,35 @@ class DependencyCommandService(
     }
 
     /**
+     * The `invalid_request` for the first of [candidates] that, with [edges], chains an item to its own descendant through
+     * other BLOCKS dependencies (a path from the item through other items down to a descendant), or null. The error is the
+     * one of a direct ancestor-descendant edge, and its message names the chain. The caller has already refused a cycle
+     * among [edges] alone. [ancestorsOf] gives an item's ancestor ids.
+     */
+    private fun hierarchyChainFault(
+        edges: List<BlockingEdge>,
+        candidates: List<BlockingEdge>,
+        ancestorsOf: (UUID) -> Set<UUID>
+    ): DomainError? {
+        val (candidate, closed) = CycleDetector.cycleThroughHierarchy(edges, candidates, ancestorsOf) ?: return null
+        val cycle = closed.dropLast(1)
+        // The hop from a descendant up to its ancestor is the implicit one; the chain starts at that ancestor.
+        val hop = cycle.indices.first { cycle[(it + 1) % cycle.size] in ancestorsOf(cycle[it]) }
+        val chain = cycle.drop(hop + 1) + cycle.take(hop + 1)
+        return DomainError(
+            code = ErrorCode.INVALID_REQUEST,
+            message =
+                "Item ${chain.first()} is an ancestor of item ${chain.last()} and these BLOCKS dependencies chain them " +
+                    "(${chain.joinToString(" -> ")}): an ancestor cannot complete before its descendants, so the chain " +
+                    "deadlocks; use RELATES_TO or drop an edge of the chain",
+            detail =
+                ErrorDetail.InvalidRequest(
+                    listOf(FieldViolation(FIELD_TO, Dependency.ANCESTOR_DESCENDANT_REASON, candidate.blocked.toString()))
+                )
+        )
+    }
+
+    /**
      * The identity two edges are duplicates by: the normalized (from, to, type). RELATES_TO is symmetric, so its
      * endpoints are ordered and the reverse edge is the same key.
      */
@@ -369,15 +407,37 @@ class DependencyCommandService(
         return Outcome.Ok(normalized)
     }
 
-    /** The stored blocking rows reachable downstream (blocker to blocked) of [starts]. */
-    private suspend fun loadDownstream(starts: Set<UUID>): List<Dependency> {
+    /**
+     * The stored blocking rows reachable downstream (blocker to blocked) of [starts], where an item also reaches its
+     * ancestors (an ancestor's completion waits on it), with the ancestor ids of every item reached. The walk keeps a
+     * visited set and reads one batch of ancestor chains per level. An ancestor chain truncated by a `parent_id` cycle or a
+     * missing row cannot be judged, so the result carries an `internal` [Downstream.fault] (fail closed, as for an end).
+     */
+    private suspend fun loadDownstream(
+        starts: Set<UUID>,
+        treeAncestry: Map<UUID, Set<UUID>>
+    ): Downstream {
         val depRepo = repositoryProvider.dependencyRepository()
+        val itemRepo = repositoryProvider.workItemRepository()
         val seen = HashSet<UUID>()
         val rows = LinkedHashMap<UUID, Dependency>()
+        val ancestors = HashMap<UUID, Set<UUID>>()
         var frontier: Set<UUID> = starts
         while (frontier.isNotEmpty()) {
             seen += frontier
+            val chains = itemRepo.findAncestorChainsDetailed(frontier)
+            for ((id, chain) in chains) {
+                if (chain.truncated) {
+                    val reason = "its ancestor chain is truncated (${chain.truncationReason})"
+                    return Downstream(emptyList(), emptyMap(), DomainError(ErrorCode.INTERNAL, "failed to verify hierarchy for item '$id': $reason"))
+                }
+            }
             val next = LinkedHashSet<UUID>()
+            for (node in frontier) {
+                val above = treeAncestry[node].orEmpty() + chains[node]?.ancestors.orEmpty().map { it.id }
+                ancestors[node] = above
+                for (ancestor in above) if (ancestor !in seen) next += ancestor
+            }
             for ((node, deps) in depRepo.findByItemIds(frontier)) {
                 for (dep in deps) {
                     val n = dep.normalized()
@@ -388,8 +448,15 @@ class DependencyCommandService(
             }
             frontier = next
         }
-        return rows.values.toList()
+        return Downstream(rows.values.toList(), ancestors, null)
     }
+
+    /** What [loadDownstream] read: the blocking [rows], the ancestor ids of each item reached, or a [fault]. */
+    private class Downstream(
+        val rows: List<Dependency>,
+        val ancestors: Map<UUID, Set<UUID>>,
+        val fault: DomainError?
+    )
 
     private fun duplicate(
         message: String,
