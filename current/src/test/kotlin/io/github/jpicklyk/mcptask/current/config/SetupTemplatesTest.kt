@@ -50,7 +50,7 @@ class SetupTemplatesTest {
     @Test
     fun `every setup template validates and lints clean`() {
         assertEquals(
-            listOf("light-tracking.yaml", "software-delivery-engineering.yaml", "software-delivery.yaml"),
+            listOf("knowledge-base.yaml", "light-tracking.yaml", "software-delivery-engineering.yaml", "software-delivery.yaml"),
             templates.map { it.name },
         )
         assertTrue("seat-conduct" in servedRuleKeys, "the manifest keys must have been read")
@@ -64,10 +64,18 @@ class SetupTemplatesTest {
                 assertEquals(emptyList(), result.warnings, "$on: warnings")
             }
             assertEquals(emptyList(), validator.lint(p, null, servedRuleKeys), "${template.name} lint")
-            // Against the shipped server config the only findings are the restated traits, which must stay identical.
-            val restated = if (template.name == "light-tracking.yaml") emptyList() else listOf("delegated", "reviewed", "session-tracked")
+            // Against the shipped server config the only findings are the restated traits, which must stay identical,
+            // and for the knowledge base its per-root `project`, which the server declares permanent.
+            val expected =
+                when (template.name) {
+                    "knowledge-base.yaml" -> listOf(KNOWLEDGE_PROJECT_FINDING)
+                    "light-tracking.yaml" -> emptyList()
+                    else ->
+                        listOf("delegated", "reviewed", "session-tracked")
+                            .map { "per-root trait '$it' shadows an identical server trait" }
+                }
             assertEquals(
-                restated.map { "per-root trait '$it' shadows an identical server trait" },
+                expected,
                 validator.lint(p, floor, servedRuleKeys).map { it.reason },
                 "${template.name} lint against the shipped server config",
             )
@@ -106,6 +114,10 @@ class SetupTemplatesTest {
                 warnings.single().reason,
             )
         }
+    }
+
+    private companion object {
+        const val KNOWLEDGE_PROJECT_FINDING = "per-root type 'project' shadows the server type; differs in: lifecycle"
     }
 
     private fun repoRoot(): Path {
