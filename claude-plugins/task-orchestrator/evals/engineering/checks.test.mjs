@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
 import { grade, parseFindings, parseVerdict, parseRanks, broadTries, singleImplementations } from './checks.mjs';
-import { loadScenarios, validateScenarios, buildRepo, observe, parseArgs, resultRow, preflightEnv, buildChildEnv, checkoutLabel, makeSkillPlugin, saveArtifacts, collectRows, timeoutMs, parseStream, forcedLoadPrompt, runProbe, removeSandbox } from './run-evals.mjs';
+import { loadScenarios, validateScenarios, buildRepo, observe, parseArgs, resultRow, preflightEnv, buildChildEnv, checkoutLabel, makeSkillPlugin, saveArtifacts, collectRows, timeoutMs, parseStream, forcedLoadPrompt, runProbe, removeSandbox, resultGrace } from './run-evals.mjs';
 
 test('the shipped scenario set is valid: 3 or more per skill, known check types, fixtures present', () => {
   assert.deepEqual(validateScenarios(loadScenarios()), []);
@@ -954,4 +954,18 @@ test('graders re-tightened after the runs: unrelated words in a real artifact no
     assert.ok(failed('review-method-3-audit-confirm', text).includes(counters), text);
   }
   assert.ok(!failed('review-method-3-audit-confirm', 'FINDING a:1 | the counts restart on a second pass').includes(counters));
+});
+
+test('resultGrace settles a session that reported its result and went quiet, not one that went on', async () => {
+  const wait = () => new Promise((done) => setTimeout(done, 40));
+  let settled = 0;
+  const quiet = resultGrace(() => { settled += 1; }, 5);
+  quiet.feed('{"type":"assistant"}\n{"type":"res');
+  quiet.feed('ult","subtype":"success"}\n{"type":"system"}\n');
+  await wait();
+  assert.equal(settled, 1);
+  const went = resultGrace(() => { settled += 1; }, 5);
+  went.feed('{"type":"result"}\n{"type":"assistant"}\n');
+  await wait();
+  assert.equal(settled, 1);
 });

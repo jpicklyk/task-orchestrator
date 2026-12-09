@@ -123,6 +123,8 @@ A grader that changed after a failing row is listed here with what it was, so a 
   characters, which two plans matched with unrelated sentences; `R3a` accepted `rerun` and `pre-confirm`, which two
   reviews matched with other findings; the non-goals checks did not read a heading such as `Not in this change`. All
   were changed and the saved artifacts re-graded; results.md names each changed verdict.
+- A session that had reported its result could be held open by a background process until the cap, and was then an
+  error row. The runner now ends it sixty seconds after the result; the `aaf` rows predate this.
 - `S4a` (slop-4) first read `SKILL\.md.*(page|paging|sort|order|truncat|limit|200|older|oldest|newest|beyond|unread)`.
   It was narrowed to terms that trace to finding N1 (`order`, `limit` and `200` were removed); the current regex is
   in the scenario file. The rows from before the narrowing are superseded in results.md.

@@ -410,6 +410,28 @@ export function removeSandbox(sandbox, remove = rmSync) {
   }
 }
 
+/**
+ * Call `settle` once a session has reported its result and stayed quiet for `ms`: a process it left running can keep
+ * `claude` open until the cap. A later assistant message means the session went on, so the wait is dropped.
+ */
+export function resultGrace(settle, ms = 60 * 1000) {
+  let rest = '';
+  let timer = null;
+  return {
+    feed(chunk) {
+      const lines = (rest + chunk).split('\n');
+      rest = lines.pop();
+      for (const line of lines) {
+        const type = /^\{"type":"(result|assistant)"/.exec(line)?.[1];
+        if (!type) continue;
+        clearTimeout(timer);
+        if (type === 'result') timer = setTimeout(settle, ms);
+      }
+    },
+    stop: () => clearTimeout(timer),
+  };
+}
+
 async function runClaude(scenario, model, work, pluginDir, withSkill = null) {
   const claude = resolveOn('claude', PARENT_ENV[pathKey(PARENT_ENV)]);
   if (!claude) throw new Error('claude is not on PATH');
@@ -426,9 +448,11 @@ async function runClaude(scenario, model, work, pluginDir, withSkill = null) {
     let stderr = '';
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs(scenario));
-    child.stdout.on('data', (c) => { stdout += c; });
+    let finished = false;
+    const grace = resultGrace(() => { finished = true; killTree(child); });
+    child.stdout.on('data', (c) => { stdout += c; grace.feed(String(c)); });
     child.stderr.on('data', (c) => { stderr += c; });
-    child.on('close', (code) => { clearTimeout(timer); done({ exitCode: code, stdout, stderr, timedOut, durationMs: Date.now() - started }); });
+    child.on('close', (code) => { clearTimeout(timer); grace.stop(); done({ exitCode: finished ? 0 : code, stdout, stderr, timedOut: timedOut && !finished, durationMs: Date.now() - started }); });
     child.on('error', (e) => { clearTimeout(timer); done({ exitCode: -1, stdout, stderr: String(e), durationMs: Date.now() - started }); });
   });
 }
