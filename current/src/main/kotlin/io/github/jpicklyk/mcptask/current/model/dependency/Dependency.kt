@@ -76,5 +76,12 @@ data class Dependency(
          * count lifecycle-free rejections (`call_log.lifecycle_free_rejections`), so the text is a contract.
          */
         const val LIFECYCLE_FREE_ENDPOINT_REASON = "a lifecycle-free item cannot be an endpoint of a BLOCKS dependency; use RELATES_TO"
+
+        /**
+         * The `invalid_request` field reason of a BLOCKS edge between an item and its own ancestor or descendant: the
+         * ancestor cannot finish while the descendant is open and the descendant waits on the ancestor, so both deadlock.
+         */
+        const val ANCESTOR_DESCENDANT_REASON =
+            "a BLOCKS dependency cannot join an item and its own ancestor or descendant; use RELATES_TO"
     }
 }

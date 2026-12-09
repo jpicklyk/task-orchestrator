@@ -25,8 +25,8 @@ import java.util.UUID
  * JSON-free and transport-free: callers map the returned [DomainError] codes to their own wire shapes.
  *
  * Policy, in this order: normalization ([Dependency.normalized]: IS_BLOCKED_BY is stored as BLOCKS with its
- * ends swapped), duplicates within the request, duplicates against stored rows, then cycles over the
- * normalized blocking edges. Two edges are duplicates when they share the same normalized
+ * ends swapped), duplicates within the request, a BLOCKS edge with a lifecycle-free end or between an item and its own
+ * ancestor or descendant, duplicates against stored rows, then cycles over the normalized blocking edges. Two edges are duplicates when they share the same normalized
  * (from, to, type), whatever their `unblockAt`; a restatement (BLOCKS b to a plus IS_BLOCKED_BY a to b)
  * is therefore a duplicate, never a cycle. A duplicate or a cycle rejects the whole request and stores
  * nothing. RELATES_TO never forms a cycle.
@@ -92,12 +92,16 @@ class DependencyCommandService(
      * normalizes, rejects duplicates within the set, then rejects a cycle among the blocking edges. Returns the
      * normalized edges in request order.
      */
-    fun validateTreeEdges(deps: List<Dependency>): Outcome<List<Dependency>> {
+    fun validateTreeEdges(
+        deps: List<Dependency>,
+        treeAncestry: Map<UUID, Set<UUID>> = emptyMap()
+    ): Outcome<List<Dependency>> {
         val normalized =
             when (val checked = checkRequest(deps)) {
                 is Outcome.Ok -> checked.value
                 is Outcome.Err -> return checked
             }
+        ancestorDescendantFault(normalized) { treeAncestry[it].orEmpty() }?.let { return Outcome.Err(it) }
         val path = CycleDetector.findCycle(DependencyEdges.normalize(normalized).blocking)
         if (path != null) return Outcome.Err(cycle("Circular dependency detected", path))
         return Outcome.Ok(normalized)
@@ -111,14 +115,15 @@ class DependencyCommandService(
      */
     suspend fun validateTreeEdges(
         deps: List<Dependency>,
-        storedEndpoints: Set<UUID>
+        storedEndpoints: Set<UUID>,
+        treeAncestry: Map<UUID, Set<UUID>> = emptyMap()
     ): Outcome<List<Dependency>> {
         val normalized =
             when (val checked = checkRequest(deps)) {
                 is Outcome.Ok -> checked.value
                 is Outcome.Err -> return checked
             }
-        storeChecks(normalized, storedEndpoints)?.let { return Outcome.Err(it) }
+        storeChecks(normalized, storedEndpoints, treeAncestry)?.let { return Outcome.Err(it) }
         return Outcome.Ok(normalized)
     }
 
@@ -129,9 +134,11 @@ class DependencyCommandService(
      */
     private suspend fun storeChecks(
         normalized: List<Dependency>,
-        downstreamStarts: Set<UUID>
+        downstreamStarts: Set<UUID>,
+        treeAncestry: Map<UUID, Set<UUID>> = emptyMap()
     ): DomainError? {
         lifecycleFreeEndpoint(normalized)?.let { return it }
+        ancestorDescendantEndpoint(normalized, treeAncestry)?.let { return it }
         val depRepo = repositoryProvider.dependencyRepository()
 
         val stored = depRepo.findByItemIds(normalized.flatMapTo(LinkedHashSet()) { listOf(it.fromItemId, it.toItemId) })
@@ -275,6 +282,50 @@ class DependencyCommandService(
                 code = ErrorCode.INVALID_REQUEST,
                 message = "Item $id is lifecycle-free and cannot be an endpoint of a BLOCKS dependency",
                 detail = ErrorDetail.InvalidRequest(listOf(FieldViolation(field, reason, id.toString())))
+            )
+        }
+        return null
+    }
+
+    /**
+     * [ancestorDescendantFault] over the stored hierarchy: the ancestors of an endpoint are its stored ancestor chain plus
+     * the ids [treeAncestry] gives it (a work tree's items are not stored yet). An id with no row has no stored ancestors.
+     */
+    private suspend fun ancestorDescendantEndpoint(
+        normalized: List<Dependency>,
+        treeAncestry: Map<UUID, Set<UUID>>
+    ): DomainError? {
+        val ends = normalized.filter { it.type == DependencyType.BLOCKS }.flatMapTo(LinkedHashSet()) { listOf(it.fromItemId, it.toItemId) }
+        if (ends.isEmpty()) return null
+        val chains = repositoryProvider.workItemRepository().findAncestorChains(ends)
+        return ancestorDescendantFault(normalized) { id -> treeAncestry[id].orEmpty() + chains[id].orEmpty().map { it.id } }
+    }
+
+    /**
+     * The `invalid_request` for the first BLOCKS edge of [normalized] whose ends are an item and its own ancestor or
+     * descendant (either direction), or null. Such an edge deadlocks a gated parent: it cannot finish while the child is
+     * open, and the child waits on it. RELATES_TO edges are unaffected. [ancestorsOf] gives an item's ancestor ids.
+     */
+    private fun ancestorDescendantFault(
+        normalized: List<Dependency>,
+        ancestorsOf: (UUID) -> Set<UUID>
+    ): DomainError? {
+        for (dep in normalized) {
+            if (dep.type != DependencyType.BLOCKS) continue
+            val (ancestor, descendant) =
+                when {
+                    dep.fromItemId in ancestorsOf(dep.toItemId) -> dep.fromItemId to dep.toItemId
+                    dep.toItemId in ancestorsOf(dep.fromItemId) -> dep.toItemId to dep.fromItemId
+                    else -> continue
+                }
+            return DomainError(
+                code = ErrorCode.INVALID_REQUEST,
+                message = "Item $ancestor is an ancestor of item $descendant: a BLOCKS dependency cannot join an item and its own " +
+                    "ancestor or descendant (both would wait on each other); use RELATES_TO",
+                detail =
+                    ErrorDetail.InvalidRequest(
+                        listOf(FieldViolation(FIELD_TO, Dependency.ANCESTOR_DESCENDANT_REASON, dep.toItemId.toString()))
+                    )
             )
         }
         return null

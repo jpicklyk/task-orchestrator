@@ -103,7 +103,11 @@ descendants, so deleting the old root later does not remove them (a reference in
 it goes dangling if that root's document is deleted). Document-sourced links keep their document's root.
 `expectedVersion` is the optimistic lock: when given, a stale value fails `version_conflict` (`kind`, `id`,
 `expected`, `actual`) and nothing is written; when absent the update locks against the version it just read.
-`type` cannot be cleared; a changed type is checked against the destination root's declared types.
+`type` cannot be cleared; a changed type is checked against the destination root's declared types. A patch that moves
+the item to another root also checks its type and traits, changed or not, against the destination root: an undeclared
+name is one `schema_violation` naming every undeclared type and trait, and nothing is written or converted (an item
+with no type still moves; the item's descendants are not checked). A reparent that would turn a stored `blocks`
+dependency into one between an item and its own ancestor or descendant is `invalid_request` (see `deps_write`).
 
 **Delete semantics.** A parent without `recursive: true` fails `invalid_request` with a violation on `recursive`
 whose `received` is the child count; nothing is deleted. `recursive: true` deletes the whole subtree, deepest first,
@@ -223,7 +227,7 @@ then each `fromId`/`toId` (`not_found` for an unknown one, `forbidden` under a r
 an undeclared or blank `type` (`schema_violation`, the item service's rule), a dependency cycle (`cycle_detected`, the
 path holds item ids, the message names a ref; stored edges of the existing ends and an attached root count) or
 restatement (`duplicate`, a stored edge included), a lifecycle-free existing end or attached root of a `blocks` edge (`invalid_request`
-on that end's pointer), a note policy rejection
+on that end's pointer), a `blocks` edge between an item and its own ancestor or descendant (`invalid_request`), a note policy rejection
 (`schema_violation`, `payload_too_large`, `note_too_long`), a missing document (`not_found`, kind `document`), an
 already-adopted document (`duplicate`, kind `document`), an anchor miss (`invalid_request` on
 `/root/noteAnchors/<j>/anchor` or `/children/<i>/noteAnchors/<j>/anchor`), a `docRef.rootId` mismatch
@@ -1142,6 +1146,11 @@ capability (`manage-dependencies`); `delete` is destructive.
   violation names `fromItemId` or `toItemId` with the item's id as `received`); nothing is written. `relates_to` edges
   are allowed. The same rule applies to `items_write` `create_tree` `deps`, where the violation names the request's own
 end (`/deps/<i>/from`, `fromId`, `to` or `toId`).
+- **Ancestor and descendant.** A `blocks` edge between an item and its own ancestor or descendant is `invalid_request`
+  (the violation names `toItemId`); nothing is written. The parent could not finish while its child is open, and the
+  child would wait on the parent. `relates_to` edges are allowed. The same rule applies to `items_write` `create_tree`
+  `deps` (new items, the attached root and existing ends included) and to an `items_write` reparent that would create such
+  an edge.
 - **Patterns are one element.** `linear`, `fan_out` and `fan_in` create all their edges in one unit or
   none: a duplicate edge (`duplicate`) or a cycle (`cycle_detected`, with the cycle path) anywhere in
   the pattern leaves nothing written.
