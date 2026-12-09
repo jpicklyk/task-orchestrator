@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// SubagentStop and PreToolUse:SubagentHandback — re-checks the phase gate for every item this subagent recorded via
-// phase-guard-record.mjs (PostToolUse:advance|items_read) and, when required notes are still missing
-// for a work/review-phase item, blocks the subagent's stop so it gets sent back with the missing
+// SubagentStop and PreToolUse:SubagentHandback — re-checks the phase gate for every item this
+// subagent recorded via phase-guard-record.mjs (PostToolUse:advance|items_read) and, when required
+// notes are still missing for a work/review-phase item, sends the subagent back with the missing
 // keys named. This implements a harness-level backstop for a subagent that ends its turn with a
 // progress report instead of finished work: treat the early stop as a report, check the external
 // checklist (the item's gate status), and send a capped continuation naming what's still open.
@@ -385,9 +385,7 @@ async function main() {
       const { message } = hookInput.tool_input ?? {};
       if (typeof message !== 'string') emitEmpty();
       const open = `[task-orchestrator phase guard] ${describeBlockers(blockers)}`;
-      emitUpdatedInput({ ...hookInput.tool_input, message: `${message}
-
-${open}` });
+      emitUpdatedInput({ ...hookInput.tool_input, message: [message, open].join('\n\n') });
       process.exit(0);
     }
 
