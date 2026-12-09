@@ -418,13 +418,13 @@ class CredentialResolverTest {
     }
 
     @Test
-    fun `S14 a JWT with no to_capabilities or an empty list defaults to read and never to ADMIN`() {
+    fun `S14 a JWT with no to_capabilities defaults to read and never to ADMIN, an empty list is rejected`() {
         val resolver = jwtResolver()
         val absent = assertNotNull(resolve(resolver, jwt())).principal
         assertEquals(setOf(ApiCapability.READ), absent.capabilities)
-        val empty = assertNotNull(resolve(resolver, jwt(claims = mapOf("to_capabilities" to emptyList<String>())))).principal
-        assertEquals(setOf(ApiCapability.READ), empty.capabilities)
-        assertFalse(ApiCapability.ADMIN in absent.capabilities || ApiCapability.ADMIN in empty.capabilities)
+        assertFalse(ApiCapability.ADMIN in absent.capabilities)
+        val empty = resolve(resolver, jwt(claims = mapOf("to_capabilities" to emptyList<String>())))
+        assertNull(empty, "a present empty list is not a default")
     }
 
     // ------------------------------------------------------------------ S5 DID default

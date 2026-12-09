@@ -395,26 +395,39 @@ class JwksScopeClaimFailClosedTest {
         }
 
     // -------------------------------------------------------------------------
-    // S16 -- edge: malformed to_capabilities widens to READ-only, with a WARN (D9)
+    // S16 -- edge: a present to_capabilities that grants nothing usable rejects the JWT; a partly unknown list keeps the known values
     // -------------------------------------------------------------------------
 
     @Test
-    fun `S16 malformed to_capabilities widens to READ-only with a WARN naming the claim`(): Unit =
+    fun `S16 a partly unknown to_capabilities list keeps the known values with a WARN naming the claim`(): Unit =
         runTest {
             val verifier = JwksApiVerifier(defaultConfig, rsaMockCache())
-            val malformedCapabilities: List<Pair<String, Any>> =
+            val jwt = signRsa(buildClaims(extraClaims = mapOf("to_capabilities" to listOf("read", "superuser"))))
+            var principal: Principal? = null
+            val warnMessages = captureWarnLogs { principal = verifier.verify(jwt) }
+            assertNotNull(principal, "S16: a list with a known value must not reject the whole JWT")
+            assertEquals(setOf(ApiCapability.READ), principal!!.capabilities, "S16: the known values are kept")
+            assertTrue(
+                warnMessages.any { it.contains("to_capabilities") },
+                "S16: must log a WARN naming to_capabilities. Got: $warnMessages",
+            )
+        }
+
+    @Test
+    fun `S16 a to_capabilities that is empty, all-unknown or not a string list rejects the whole JWT with a WARN naming the claim`(): Unit =
+        runTest {
+            val verifier = JwksApiVerifier(defaultConfig, rsaMockCache())
+            val rejectedCapabilities: List<Pair<String, Any>> =
                 listOf(
-                    "unknown value alongside a known one" to listOf("read", "superuser"),
+                    "empty list" to emptyList<String>(),
                     "all-unknown list" to listOf("superuser"),
                     "scalar string instead of a list" to "admin",
                 )
-            for ((label, capabilitiesValue) in malformedCapabilities) {
-                val claims = buildClaims(extraClaims = mapOf("to_capabilities" to capabilitiesValue))
-                val jwt = signRsa(claims)
+            for ((label, capabilitiesValue) in rejectedCapabilities) {
+                val jwt = signRsa(buildClaims(extraClaims = mapOf("to_capabilities" to capabilitiesValue)))
                 var principal: Principal? = null
                 val warnMessages = captureWarnLogs { principal = verifier.verify(jwt) }
-                assertNotNull(principal, "S16[$label]: malformed to_capabilities must not reject the whole JWT (D9)")
-                assertEquals(setOf(ApiCapability.READ), principal!!.capabilities, "S16[$label]: must default to READ-only")
+                assertNull(principal, "S16[$label]: a present to_capabilities that grants nothing usable rejects the JWT")
                 assertTrue(
                     warnMessages.any { it.contains("to_capabilities") },
                     "S16[$label]: must log a WARN naming to_capabilities. Got: $warnMessages",
