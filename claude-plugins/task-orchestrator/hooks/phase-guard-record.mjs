@@ -53,7 +53,7 @@ import { fileURLToPath } from 'url';
 import { apiBaseUrl } from './lib/api-client.mjs';
 import { readHookInput } from './lib/stdin.mjs';
 import { emitEmpty as writeEmpty, emitSystemMessage } from './lib/emit.mjs';
-import { sessionMarkerPath, readMarker, writeMarker } from './lib/markers.mjs';
+import { sessionMarkerPath, readMarker, writeMarker, withMarkerLock } from './lib/markers.mjs';
 import { parseToolResult } from './lib/envelope.mjs';
 import { legacyShapeWarningOnce } from './lib/server-compat.mjs';
 import { isHeadlessIteration } from './execution-mode.mjs';
@@ -67,7 +67,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * One state file per (session_id, agent_id) pair, under os.tmpdir()/task-orchestrator/<session>/,
  * named `phase-guard-<agent>.json`. Deliberately NOT retro-lib's `markerPath`: that hard-codes a `retro-`
  * prefix and is keyed only on session/rootId — a shared per-session map would race under
- * parallel subagents advancing concurrently, which per-agent files avoid.
+ * parallel subagents advancing concurrently, which per-agent files avoid. Within one agent, parallel tool
+ * calls still race, so every read-modify-write goes through `updatePhaseGuardMarker` (a lock).
  */
 export function phaseGuardMarkerPath(sessionId, agentId) {
   return sessionMarkerPath(sessionId, 'phase-guard', agentId || 'unknown');
@@ -103,6 +104,20 @@ export function writePhaseGuardMarker(path, obj) {
 }
 
 /**
+ * Read-modify-write of the marker under its lock, so parallel hook runs (an agent's parallel tool calls, or the
+ * guard's write after its network wait) take turns and none drops another's items. `change(marker)` gets the
+ * marker as it is now and returns the marker to write, or null to write nothing. `lockOptions` is
+ * withMarkerLock's (`timeoutMs`). Returns what it returned.
+ */
+export function updatePhaseGuardMarker(path, change, lockOptions) {
+  return withMarkerLock(path, () => {
+    const next = change(readPhaseGuardMarker(path));
+    if (next) writePhaseGuardMarker(path, next);
+    return next;
+  }, lockOptions);
+}
+
+/**
  * The per-agent file of unresolved reads (see the header), beside the phase-guard marker:
  * `<tmp>/task-orchestrator/<session>/unresolved-reads-<agent>.json`.
  */
@@ -123,6 +138,15 @@ export function readUnresolvedReads(path) {
 
 export function writeUnresolvedReads(path, obj) {
   writeMarker(path, obj);
+}
+
+/** updatePhaseGuardMarker for the unresolved-reads file: `change(reads)` returns the reads to write, or null. */
+export function updateUnresolvedReads(path, change) {
+  return withMarkerLock(path, () => {
+    const next = change(readUnresolvedReads(path));
+    if (next) writeUnresolvedReads(path, next);
+    return next;
+  });
 }
 
 /** True when the context view is seat-aware: it serves the current phase's `seats`, or a `schema` entry carries `seat`. */
@@ -212,22 +236,22 @@ function recordContextRead(hookInput) {
     return;
   }
 
-  const marker = readPhaseGuardMarker(path);
-  if (marker.contextReadSeen) return;
-
   const role = data.item?.role;
-  // The view's `seats` are the current phase's: a seat named among them owns the role the item is in.
-  const record = marker.items.length === 0 && typeof role === 'string' && identity.seat !== null;
-  writePhaseGuardMarker(path, {
-    items: record ? [input.itemId] : marker.items,
-    blocks: marker.blocks,
-    enteredRoles: record ? { ...marker.enteredRoles, [input.itemId]: role } : marker.enteredRoles,
-    contextReadSeen: true,
+  let record = false;
+  updatePhaseGuardMarker(path, (marker) => {
+    if (marker.contextReadSeen) return null;
+    // The view's `seats` are the current phase's: a seat named among them owns the role the item is in.
+    record = marker.items.length === 0 && typeof role === 'string' && identity.seat !== null;
+    return {
+      items: record ? [input.itemId] : marker.items,
+      blocks: marker.blocks,
+      enteredRoles: record ? { ...marker.enteredRoles, [input.itemId]: role } : marker.enteredRoles,
+      contextReadSeen: true,
+    };
   });
   if (record) {
     // Earlier reads the view could not settle: this record holds only if none of them was of an item the agent is a seat of.
-    const reads = readUnresolvedReads(readsPath);
-    if (reads.items.length > 0 || reads.overflow) writeUnresolvedReads(readsPath, { ...reads, conditional: input.itemId });
+    updateUnresolvedReads(readsPath, (reads) => (reads.items.length > 0 || reads.overflow ? { ...reads, conditional: input.itemId } : null));
   }
 }
 
@@ -237,14 +261,12 @@ function keepUnresolvedRead(hookInput, data, path, readsPath) {
   if (!seatAwareView(data)) return;
   const marker = readPhaseGuardMarker(path);
   if (marker.contextReadSeen || marker.items.length > 0) return;
-  const reads = readUnresolvedReads(readsPath);
   const itemId = hookInput.tool_input.itemId;
-  if (reads.items.includes(itemId)) return;
-  if (reads.items.length >= MAX_UNRESOLVED_READS) {
-    if (!reads.overflow) writeUnresolvedReads(readsPath, { ...reads, overflow: true });
-    return;
-  }
-  writeUnresolvedReads(readsPath, { ...reads, items: [...reads.items, itemId] });
+  updateUnresolvedReads(readsPath, (reads) => {
+    if (reads.items.includes(itemId)) return null;
+    if (reads.items.length >= MAX_UNRESOLVED_READS) return reads.overflow ? null : { ...reads, overflow: true };
+    return { ...reads, items: [...reads.items, itemId] };
+  });
 }
 
 function main() {
@@ -293,21 +315,21 @@ function main() {
     const newEnteredRoles = extractEnteredRoles(parsed);
 
     const path = phaseGuardMarkerPath(hookInput.session_id, hookInput.agent_id);
-    const marker = readPhaseGuardMarker(path);
-    const merged = [...new Set([...marker.items, ...newItems])];
-    const items = merged.length > MAX_ITEMS_PER_AGENT ? merged.slice(merged.length - MAX_ITEMS_PER_AGENT) : merged;
-    const mergedRoles = { ...marker.enteredRoles, ...newEnteredRoles };
-    // Prune roles for any item the cap above dropped, so enteredRoles never outlives its item.
-    const enteredRoles = {};
-    for (const id of items) {
-      if (mergedRoles[id]) enteredRoles[id] = mergedRoles[id];
-    }
-    writePhaseGuardMarker(path, { items, blocks: marker.blocks, enteredRoles, contextReadSeen: marker.contextReadSeen });
+    updatePhaseGuardMarker(path, (marker) => {
+      const merged = [...new Set([...marker.items, ...newItems])];
+      const items = merged.length > MAX_ITEMS_PER_AGENT ? merged.slice(merged.length - MAX_ITEMS_PER_AGENT) : merged;
+      const mergedRoles = { ...marker.enteredRoles, ...newEnteredRoles };
+      // Prune roles for any item the cap above dropped, so enteredRoles never outlives its item.
+      const enteredRoles = {};
+      for (const id of items) {
+        if (mergedRoles[id]) enteredRoles[id] = mergedRoles[id];
+      }
+      return { items, blocks: marker.blocks, enteredRoles, contextReadSeen: marker.contextReadSeen };
+    });
 
     // An advance that enters the item a read recorded conditionally makes that record certain.
     const readsPath = unresolvedReadsPath(hookInput.session_id, hookInput.agent_id);
-    const reads = readUnresolvedReads(readsPath);
-    if (reads.conditional && newItems.includes(reads.conditional)) writeUnresolvedReads(readsPath, { ...reads, conditional: null });
+    updateUnresolvedReads(readsPath, (reads) => (reads.conditional && newItems.includes(reads.conditional) ? { ...reads, conditional: null } : null));
 
     emitEmpty();
   } catch {
