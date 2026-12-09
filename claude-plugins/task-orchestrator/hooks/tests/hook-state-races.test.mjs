@@ -212,7 +212,12 @@ test('bug 2: parallel phase-guard-record runs each keep the item they recorded',
 
 function startGateStub({ gateDelayMs = 0, schemaDelayMs = 0, rulesHang = false, itemId }) {
   const sockets = new Set();
+  const span = { first: null, last: null }; // arrival of the first request, end of the last one (answered or given up on)
   const server = createServer((req, res) => {
+    span.first ??= Date.now();
+    res.on('close', () => {
+      span.last = Date.now();
+    });
     let raw = '';
     req.on('data', (d) => (raw += d));
     req.on('end', () => {
@@ -253,6 +258,7 @@ function startGateStub({ gateDelayMs = 0, schemaDelayMs = 0, rulesHang = false, 
   });
   return new Promise((r) =>
     server.listen(0, '127.0.0.1', () => {
+      server.span = span;
       server.origin = `http://127.0.0.1:${server.address().port}`;
       server.stop = () => {
         for (const s of sockets) s.destroy();
@@ -301,11 +307,12 @@ test('bug 9: phase-guard finishes inside its 5 s hook timeout when every network
   // three rounds are sequential, so separate timeouts add up to about 5 s.
   const server = await startGateStub({ gateDelayMs: 1900, schemaDelayMs: 1900, rulesHang: true, itemId: item });
   try {
-    const started = Date.now();
     const res = await spawnNode(PG_HOOK, { session_id: sid, agent_id: AGENT, agent_type: 'task-orchestrator:implementer' }, tmp, { TASK_ORCHESTRATOR_API_URL: server.origin, cwd });
-    const elapsed = Date.now() - started;
     assert.equal(JSON.parse(res.stdout).decision, 'block', res.stdout);
-    assert.ok(elapsed < 4500, `took ${elapsed} ms, the shared deadline is 4 s`);
+    // Measured at the stub, from the first request to the last one's end, so process start (slow under load)
+    // does not count: the unfixed hook gives the rules read its own full second and ends near 4.9 s.
+    const spanMs = server.span.last - server.span.first;
+    assert.ok(spanMs < 4300, `its network rounds took ${spanMs} ms, the shared deadline is 4 s`);
     const marker = withTmp(tmp, () => readPhaseGuardMarker(phaseGuardMarkerPath(sid, AGENT)));
     assert.equal(marker.blocks, 1, 'the block is recorded before the slow rules read');
   } finally {

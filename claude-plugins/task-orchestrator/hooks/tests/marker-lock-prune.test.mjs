@@ -4,6 +4,8 @@
 import './hermetic-claude-config.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -89,4 +91,24 @@ test('pruneMarkerRoot removes session folders idle for longer than the age and k
 test('pruneMarkerRoot answers 0 for a marker root that does not exist', () => {
   const tmp = fresh('to-race-prune-none-');
   withTmp(tmp, () => assert.equal(pruneMarkerRoot({ maxAgeMs: 1 }), 0));
+});
+
+test('session-start.mjs prunes an abandoned session folder and keeps a current one', () => {
+  const tmp = fresh('to-race-prune-start-');
+  const root = join(tmp, 'task-orchestrator');
+  const DAY = 24 * 60 * 60 * 1000;
+  for (const [name, age] of [['abandoned', 30 * DAY], ['current', 0]]) {
+    mkdirSync(join(root, name), { recursive: true });
+    writeFileSync(join(root, name, 'retro.json'), '{}');
+    const t = new Date(Date.now() - age);
+    utimesSync(join(root, name, 'retro.json'), t, t);
+    utimesSync(join(root, name), t, t);
+  }
+  const hook = fileURLToPath(new URL('../session-start.mjs', import.meta.url));
+  const env = { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp, TASK_ORCHESTRATOR_HOME: join(tmp, 'home'), TASK_ORCHESTRATOR_CEILING: tmp };
+  delete env.TASK_ORCHESTRATOR_API_URL;
+  const res = spawnSync(process.execPath, [hook], { input: JSON.stringify({ session_id: 'prune-start' }), env, cwd: tmp, encoding: 'utf-8' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(existsSync(join(root, 'abandoned')), false);
+  assert.equal(existsSync(join(root, 'current')), true);
 });
