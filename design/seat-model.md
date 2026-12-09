@@ -12,7 +12,7 @@ Invariants that hold today and stay in the target:
 
 - A schema is seat-aware when it declares at least one seat (`WorkItemSchema.isSeatAware`). Seat enforcement applies only to a member of a run that is not closed, and a human caller is exempt (`StandardGates.SEAT`, `NoteSeatRule.check`). Outside an open run, seats are a signal to the orchestrator.
 - One rule decides which seat owns a note, and every caller goes through it (`OwningSeat`).
-- The structural checks at load and push stay as they are: reserved names, unique names, one entering seat per phase, no `complete` or `cancel` on an entering seat, no `after` cycle (`YamlSchemaParser.validateSeatScope`).
+- The structural checks at load and push stay as they are: reserved names, unique names, one entering seat per phase, no `complete` or `cancel` on an entering seat, no `after` cycle (`SeatParser.validateSeatScope`).
 - `rules` and `skills` are served as declared and never enforced by the server (`SeatDefinition.rules`, `SeatDefinition.skills`).
 - A seat-less item can still be assigned the server's default seats (`KT/model/run/RunSeat.kt`), which its schema read serves as `defaultSeats` (`declared: false`); a run never dispatches them, and the run planner excludes a seat-less item with `no declared seats` (#868, #870).
 
@@ -24,7 +24,7 @@ The orchestrator is never a seat in the target. What today is called the orchest
 
 | Attribute | Today | Target |
 |---|---|---|
-| `name`, `phase` | Declared, required; a seat without a valid phase is skipped with a warning (`YamlSchemaParser.parseSeatEntries`); served | Unchanged. Seat names `orchestrator` and `coordinator` already warn; they are refused one release later, like `unowned` and `director` |
+| `name`, `phase` | Declared, required; a seat without a valid phase is skipped with a warning (`SeatParser.parseSeatEntries`); served | Unchanged. Seat names `orchestrator` and `coordinator` already warn; they are refused one release later, like `unowned` and `director` |
 | `enters` | Declared, served; the server lets the entering seat `start` into its phase (`seatMayRun`); the plugin's protocol choice reads it for every seat (`PLUG/hooks/lib/seat-rules.mjs:122-127`) | Unchanged |
 | `transitions` | Declared, served, enforced by the server (`seatMayRun`); the dispatch lists the seat's effective triggers (`PLUG/workflows/implement-wave.js:1417`) | Unchanged |
 | `after` | Declared, served; the run planner orders stages by it, and verify checks every pair of writing stages' commits in that plan order (`PLUG/scripts/lib/run-verify.mjs`, #812) | Unchanged |

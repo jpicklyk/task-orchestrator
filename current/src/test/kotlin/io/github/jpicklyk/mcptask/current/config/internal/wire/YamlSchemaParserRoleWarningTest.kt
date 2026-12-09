@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Unit tests for [YamlSchemaParser.parseEntry]'s soft validation warnings on `notes:` entries —
+ * Unit tests for [NoteEntryParser.parseEntry]'s soft validation warnings on `notes:` entries —
  * an invalid `role` value and a missing `key`/`role` field — for both base schema note lists
  * (`work_item_schemas.<tag>.notes`) and per-trait note lists (`traits.<name>.notes`).
  *
