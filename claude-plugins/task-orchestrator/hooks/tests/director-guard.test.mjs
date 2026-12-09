@@ -236,17 +236,13 @@ test('S9: marker is per session; empty file counts; hostile session id stays und
 test('S10: hooks-config registers the guard with fail-closed onFailure', () => {
   const cfg = JSON.parse(readFileSync(HOOKS_CONFIG, 'utf-8'));
   const groups = cfg.hooks.PreToolUse.filter((g) => g.hooks.some((h) => h.command.includes('director-guard.mjs')));
-  assert.equal(groups.length, 3);
-  assert.deepEqual(groups.map((g) => g.matcher).sort(), [
-    '^mcp__.*task-orchestrator.*__(config|docs_read|items_read|notes_read|runs_read|advance|items_write|notes_write|deps_write|docs_write|runs_write|decisions_write)$',
-    'Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|WebFetch|WebSearch|ReadMcpResourceTool|ReadMcpResourceDirTool|Artifact|ArtifactData|ArtifactComments|TaskOutput|LSP|REPL',
-    '^mcp__(?!.*task-orchestrator).*$',
-  ].sort());
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups.map((g) => g.matcher), ['^(?:Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|WebFetch|WebSearch|ReadMcpResourceTool|ReadMcpResourceDirTool|Artifact|ArtifactData|ArtifactComments|TaskOutput|LSP|REPL|mcp__.*)$']);
   for (const g of groups) {
     assert.equal(g.hooks.length, 1);
     assert.equal(g.hooks[0].onFailure, 'block');
   }
-  assert.equal((JSON.stringify(cfg).match(/director-guard\.mjs/g) || []).length, 3);
+  assert.equal((JSON.stringify(cfg).match(/director-guard\.mjs/g) || []).length, 1);
 });
 
 test('S10: under the marker an unusable tool_input denies (fail closed)', () => {
@@ -408,9 +404,9 @@ test('CM7: the code-mode marker does not loosen Read or Bash cat', () => {
   assert.deepEqual(exec(fx, repl()), {});
 });
 
-test('CM8: group 1 matcher matches REPL, not SendMessage or ListAgents', () => {
+test('CM8: the guard matcher matches REPL, not SendMessage or ListAgents', () => {
   const cfg = JSON.parse(readFileSync(HOOKS_CONFIG, 'utf-8'));
-  const g1 = cfg.hooks.PreToolUse.find((g) => g.matcher.startsWith('Skill|Read'));
+  const g1 = cfg.hooks.PreToolUse.find((g) => g.hooks.some((h) => h.command.includes('director-guard.mjs')));
   const re = new RegExp(`^(?:${g1.matcher})$`);
   assert.ok(re.test('REPL'));
   assert.ok(!re.test('SendMessage') && !re.test('ListAgents'));

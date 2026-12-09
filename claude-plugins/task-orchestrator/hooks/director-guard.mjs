@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-// Director Guard Hook - PreToolUse, three registrations. Group 1: the exact tool names Skill, Read, Edit, Write, Bash,
+// Director Guard Hook - PreToolUse, one registration whose matcher is the exact tool names Skill, Read, Edit, Write, Bash,
 // PowerShell, Monitor, Agent, Grep, Glob, NotebookEdit, Workflow, WebFetch, WebSearch, ReadMcpResourceTool,
-// ReadMcpResourceDirTool, Artifact, ArtifactData, ArtifactComments, TaskOutput, LSP and REPL (the Code Mode tool, see job 3). Group 2: the task-orchestrator config, docs_read, items_read, notes_read and runs_read
-// tools and the write tools advance, items_write, notes_write, deps_write, docs_write, runs_write and decisions_write. Group 3: every other mcp__ tool (a name without `task-orchestrator`), matched by a negative lookahead.
+// ReadMcpResourceDirTool, Artifact, ArtifactData, ArtifactComments, TaskOutput, LSP and REPL (the Code Mode tool, see job 3),
+// plus every `mcp__` tool. guardDecision decides the MCP tools: the task-orchestrator config, docs_read, items_read,
+// notes_read and runs_read tools and the write tools advance, items_write, notes_write, deps_write, docs_write, runs_write and
+// decisions_write; every other mcp__ tool whose name lacks `task-orchestrator` (a host tool); and it allows a
+// task-orchestrator tool it has no rule for (deps_read, report, decisions_read).
 // Three jobs:
 //
 // 1. Marker lifecycle. A Skill call naming the director skill (`director` or
@@ -28,6 +31,7 @@
 // hook emits `{}`. hooks-config also sets `onFailure: block`, which blocks in every session, marker or
 // not, when the script cannot start, crashes uncaught or times out.
 
+import { isPlain as isPlainObject } from './lib/plain.mjs';
 import { rmSync, existsSync, realpathSync, statSync, readFileSync } from 'node:fs';
 import { resolve, sep, dirname, join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -117,7 +121,6 @@ const HOST_TOKEN = 'task-orchestrator';
 const REMEDY =
   'Delegate the work through a background `Agent` (`run_in_background: true`; in Code Mode every `Agent` call is background) or `SendMessage` to the orchestrator of the run, or leave director mode with `/task-orchestrator:director off`.';
 
-const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const toolInputOf = (input) => (isPlainObject(input.tool_input) ? input.tool_input : {});
 
 /** True when `input` is a Skill call whose trimmed `tool_input.skill` names the director skill. */

@@ -8,7 +8,7 @@
 // and fires no hook, so it is never recorded. No REST call. Always emits `{}`; never blocks.
 
 import { readHookInput } from './lib/stdin.mjs';
-import { emitEmpty } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 import { recordSkillLoaded } from './lib/seat-skill-state.mjs';
 
 function main() {
@@ -35,5 +35,7 @@ function main() {
   }
 }
 
-main();
-emitEmpty();
+await runHook(() => {
+  main();
+  return {};
+});

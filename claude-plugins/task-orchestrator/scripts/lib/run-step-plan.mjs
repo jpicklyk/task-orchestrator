@@ -11,6 +11,7 @@
 // folder the next --run takes. Pure except through the injected io; it never reads a file under tokens/
 // (io.exists only tests that a seat's token file is there).
 
+import { isPlain as isObj } from '../../hooks/lib/plain.mjs'
 import { next, prompt, stageResult, runOps, reportBlock, reportFields, scanReport } from '../run-exec-lib.mjs'
 import { STATE_CONTRACT, resolvePlan, findItem } from './run-kernel.mjs'
 import { buildPlanDoc, explainPlan, bindRun, validatePlanDoc, validateSnapshot } from '../run-planner-lib.mjs'
@@ -29,7 +30,6 @@ const REQUIRED_FEATURES = ['seats', 'dispatchBySeat', 'rules', 'seatDispatch']
 const HELPER = `${PLUGIN_ROOT}/scripts/run-planner.mjs`
 const WORKFLOW = 'task-orchestrator:implement-wave'
 
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
 const idKey = (s) => String(s || '').toLowerCase().replace(/-/g, '')
 const sameId = (a, b) => {
   const x = idKey(a)

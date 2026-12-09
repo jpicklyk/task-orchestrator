@@ -11,7 +11,8 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readHookInput } from './lib/stdin.mjs';
-import { emit, contextOutput } from './lib/emit.mjs';
+import { contextOutput } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 import { locateConfig, activeProjectLine } from './config-locator.mjs';
 import { isDirectorSession, isHeadlessIteration, isSubagentInvocation } from './execution-mode.mjs';
 
@@ -35,12 +36,5 @@ export function run(input, env = process.env) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  let out = {};
-  try {
-    out = run(readHookInput());
-  } catch {
-    out = {};
-  }
-  emit(out);
-  process.exit(0);
+  await runHook(() => run(readHookInput()));
 }

@@ -18,7 +18,7 @@ import { suppressionReason } from './execution-mode.mjs';
 import { readHookInput } from './lib/stdin.mjs';
 import { locateConfig } from './config-locator.mjs';
 import { parseOrchestrationConfig } from './orchestration-lib.mjs';
-import { emit } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 import { isKnowledgeSession } from './lib/session-profile.mjs';
 
 const SHARED_SCHEMA_WORKFLOW = `## Note Schema Workflow
@@ -132,11 +132,4 @@ function main() {
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: full } };
 }
 
-let out = {};
-try {
-  out = main();
-} catch {
-  out = {};
-}
-emit(out);
-process.exit(0);
+await runHook(main);

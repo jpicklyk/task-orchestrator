@@ -111,30 +111,7 @@
         ]
       },
       {
-        "matcher": "Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|WebFetch|WebSearch|ReadMcpResourceTool|ReadMcpResourceDirTool|Artifact|ArtifactData|ArtifactComments|TaskOutput|LSP|REPL",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/director-guard.mjs\"",
-            "timeout": 5,
-            "onFailure": "block"
-          }
-        ]
-      }
-,
-      {
-        "matcher": "^mcp__.*task-orchestrator.*__(config|docs_read|items_read|notes_read|runs_read|advance|items_write|notes_write|deps_write|docs_write|runs_write|decisions_write)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/director-guard.mjs\"",
-            "timeout": 5,
-            "onFailure": "block"
-          }
-        ]
-      },
-      {
-        "matcher": "^mcp__(?!.*task-orchestrator).*$",
+        "matcher": "^(?:Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|WebFetch|WebSearch|ReadMcpResourceTool|ReadMcpResourceDirTool|Artifact|ArtifactData|ArtifactComments|TaskOutput|LSP|REPL|mcp__.*)$",
         "hooks": [
           {
             "type": "command",

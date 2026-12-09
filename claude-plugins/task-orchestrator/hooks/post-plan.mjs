@@ -4,7 +4,7 @@
 // knowledge session (lib/session-profile.mjs: knowledge-profile registration or a lifecycle-free root
 // config; the registration alone suffices) -> located config whose steering is `off`. No located
 // config otherwise keeps the directive.
-import { emit } from "./lib/emit.mjs";
+import { runHook } from "./lib/hook-main.mjs";
 import { readHookInput } from "./lib/stdin.mjs";
 import { suppressionReason } from "./execution-mode.mjs";
 import { locateConfig } from "./config-locator.mjs";
@@ -35,10 +35,4 @@ The plan has been approved. Invoke the \`task-orchestrator:post-plan-workflow\` 
   };
 }
 
-let out = {};
-try {
-  out = main();
-} catch {
-  out = {};
-}
-emit(out);
+await runHook(main);

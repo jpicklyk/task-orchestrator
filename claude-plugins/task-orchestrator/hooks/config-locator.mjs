@@ -1,5 +1,14 @@
 // Locates the Task Orchestrator config file for a hook invocation. Pure module — no side effects
-// at import time, file reads only (never spawns git), never throws, no caching across calls.
+// at import time, file reads only (never spawns git), never throws. The candidate order is walked (a stat
+// per candidate) on every call; only the read and parse of the file that wins is memoised, see below.
+//
+// Memo: the located file's bytes, text and project facts are kept per process under the file's absolute
+// path with its mtime and size, which every call re-checks with the stat it makes anyway, so an edited,
+// replaced or deleted config is read again and a nearer config that appears later still wins (the walk is
+// never cached). A file whose mtime is less than two seconds old is not kept: a rewrite inside one clock
+// tick can leave mtime and size unchanged. The result's `bytes` buffer is shared between calls; treat it
+// as read-only. Hook processes are short-lived and call this once per REST call (callOp), which is what
+// the memo spares.
 //
 // Lookup order (first readable regular file wins):
 //   1. $AGENT_CONFIG_DIR/.taskorchestrator/config.yaml
@@ -79,6 +88,38 @@ function isFile(p) {
   } catch {
     return false;
   }
+}
+
+// abs path -> { mtimeMs, size, bytes, text, rootId, name } of a config file old enough to trust (see header).
+const readMemo = new Map();
+const MEMO_MIN_AGE_MS = 2000;
+
+/** Stat of `p` when it is a regular file, else null. */
+function fileStat(p) {
+  try {
+    const st = statSync(p);
+    return st.isFile() ? st : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `{bytes, text, rootId, name}` of the config file at `abs` (stat `st`), from the memo when mtime and size still match, else read. Null when unreadable. */
+function readConfig(abs, st) {
+  const hit = readMemo.get(abs);
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit;
+  readMemo.delete(abs);
+  let bytes;
+  try {
+    bytes = readFileSync(abs);
+  } catch {
+    return null;
+  }
+  const text = bytes.toString('utf8');
+  const { rootId, name } = projectFacts(text);
+  const entry = { mtimeMs: st.mtimeMs, size: st.size, bytes, text, rootId, name };
+  if (Date.now() - st.mtimeMs >= MEMO_MIN_AGE_MS) readMemo.set(abs, entry);
+  return entry;
 }
 
 function isDir(p) {
@@ -176,16 +217,12 @@ export function locateConfig({ cwd = process.cwd(), env = process.env } = {}) {
     const ceilingEnv = env.TASK_ORCHESTRATOR_CEILING;
     const ceiling = typeof ceilingEnv === 'string' && ceilingEnv ? resolve(cwd, ceilingEnv) : null;
     for (const p of candidates(cwd, env, userPath, homePaths, ceiling)) {
-      if (!isFile(p)) continue;
-      let bytes;
-      try {
-        bytes = readFileSync(p);
-      } catch {
-        continue;
-      }
-      const text = bytes.toString('utf8');
-      const { rootId, name } = projectFacts(text);
       const abs = resolve(p);
+      const st = fileStat(abs);
+      if (st === null) continue;
+      const read = readConfig(abs, st);
+      if (read === null) continue;
+      const { bytes, text, rootId, name } = read;
       return { scope: userPath && norm(abs) === norm(userPath) ? 'user' : 'project', path: abs, bytes, text, rootId, name };
     }
   } catch {

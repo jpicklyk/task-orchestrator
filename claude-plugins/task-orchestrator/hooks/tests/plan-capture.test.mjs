@@ -148,19 +148,42 @@ function assertValidPlanSlug(slug) {
   assert.ok(!slug.startsWith('rule/'), 'a plan slug must not start with rule/');
 }
 
-test('S8 (AC7): project config with project.rootId - exactly one docs_write call, ops[0] an unconditional plan upsert, context names the slug', async () => {
+// bug 15 (f007b425): the slug is the heading slug plus a random suffix and the upsert is create-only (expectedVersion 0), so
+// two plans with the same heading never overwrite one another.
+const SUFFIXED = (base) => new RegExp(`^${base}-[0-9a-f]{6}$`);
+
+test('S8 (AC7): project config with project.rootId - exactly one docs_write call, ops[0] a create-only plan upsert with a unique slug, context names the slug', async () => {
   const cwd = mkTemp('proj');
   writeConfig(cwd, PROJECT_CONFIG);
-  await withStub(() => okReply('my-great-plan'), async (url, requests) => {
+  await withStub((call) => okReply(call.body.ops[0].slug), async (url, requests) => {
     const res = await run({ cwd, home: mkTemp('home'), url });
     assert.equal(res.status, 0, res.stderr);
     assert.equal(requests.length, 1);
     assert.equal(requests[0].method, 'POST');
     assert.equal(requests[0].url, '/api/v1/ops/docs_write');
-    assert.deepEqual(requests[0].body.ops, [{ op: 'upsert', rootId: ROOT_ID, kind: 'plan', slug: 'my-great-plan', body: PLAN_TEXT }]);
-    assert.ok(!('expectedVersion' in requests[0].body.ops[0]), 'unconditional, as the 3.x PUT was');
+    const op = requests[0].body.ops[0];
+    assert.equal(requests[0].body.ops.length, 1);
+    assert.match(op.slug, SUFFIXED('my-great-plan'));
+    assert.deepEqual(op, { op: 'upsert', rootId: ROOT_ID, kind: 'plan', slug: op.slug, body: PLAN_TEXT, expectedVersion: 0 });
     const ctx = JSON.parse(res.stdout).hookSpecificOutput.additionalContext;
-    assert.ok(ctx.includes("plan stashed as plan document 'my-great-plan'"), ctx);
+    assert.ok(ctx.includes(`plan stashed as plan document '${op.slug}'`), ctx);
+  });
+});
+
+test('bug 15: two plans with the same heading reach the server under different slugs, each create-only', async () => {
+  const cwd = mkTemp('twice');
+  writeConfig(cwd, PROJECT_CONFIG);
+  await withStub((call) => okReply(call.body.ops[0].slug), async (url, requests) => {
+    const home = mkTemp('home');
+    await run({ cwd, home, url, plan: planOf('# Plan' + NL + NL + 'first' + NL) });
+    await run({ cwd, home, url, plan: planOf('# Plan' + NL + NL + 'second' + NL) });
+    assert.equal(requests.length, 2);
+    const [a, b] = requests.map((r) => r.body.ops[0]);
+    assert.match(a.slug, SUFFIXED('plan'));
+    assert.match(b.slug, SUFFIXED('plan'));
+    assert.notEqual(a.slug, b.slug, 'a second plan with the same heading must not overwrite the first');
+    assert.equal(a.expectedVersion, 0);
+    assert.equal(b.expectedVersion, 0);
   });
 });
 
@@ -327,10 +350,11 @@ test('slug (AC7): a heading becomes the lowercase hyphenated slug; a long headin
     assertValidPlanSlug(slug);
     assert.ok(slug.length <= 64, `slug length ${slug.length}`);
     assert.ok(slug.startsWith('very-long-heading'), slug);
+    assert.match(slug, /-[0-9a-f]{6}$/, 'the unique suffix survives the length cap');
   });
 });
 
-test('slug (AC7): no heading -> plan-YYYYMMDD-HHMM in UTC', async () => {
+test('slug (AC7): no heading -> plan-YYYYMMDD-HHMM in UTC plus the unique suffix', async () => {
   const cwd = mkTemp('noheading');
   writeConfig(cwd, PROJECT_CONFIG);
   const stamp = (d) => {
@@ -343,8 +367,9 @@ test('slug (AC7): no heading -> plan-YYYYMMDD-HHMM in UTC', async () => {
     const after = new Date();
     assert.equal(requests.length, 1);
     const slug = requests[0].body.ops[0].slug;
-    assert.match(slug, /^plan-\d{8}-\d{4}$/);
-    assert.ok(slug === stamp(before) || slug === stamp(after), `${slug} vs ${stamp(before)} / ${stamp(after)}`);
+    assert.match(slug, /^plan-\d{8}-\d{4}-[0-9a-f]{6}$/);
+    const head = slug.slice(0, -7);
+    assert.ok(head === stamp(before) || head === stamp(after), `${slug} vs ${stamp(before)} / ${stamp(after)}`);
   });
 });
 
@@ -426,7 +451,7 @@ test('a8b9ebfb S2 (AC2): the full real shape stashes the plan once, body is the 
   await withStub(echoSlug, async (url, requests) => {
     const res = await run({ cwd, home: mkTemp('home'), url, plan: REAL_SHAPE(GONE, GONE) });
     assertStashed(res, requests);
-    assert.equal(requests[0].body.ops[0].slug, 'my-great-plan');
+    assert.match(requests[0].body.ops[0].slug, SUFFIXED('my-great-plan'));
   });
 });
 

@@ -23,7 +23,7 @@
 // Fail-open: any throw yields `{}` and exit 0.
 
 import { readHookInput } from './lib/stdin.mjs';
-import { emit } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 import { isHeadlessIteration } from './execution-mode.mjs';
 import { locateConfig } from './config-locator.mjs';
 import { parseOrchestrationConfig } from './orchestration-lib.mjs';
@@ -45,7 +45,7 @@ function profileLine(entry, mode) {
   const fallback = mode === 'schema' ? 'unset' : 'class default';
   const model = str(d.model) ?? fallback;
   const effort = str(d.effort) ?? fallback;
-  return `↳ ${entry.itemId} now in ${entry.newRole}; dispatch profile: agent=${agent} model=${model} effort=${effort} - pass model and effort explicitly`;
+  return `\u21b3 ${entry.itemId} now in ${entry.newRole}; dispatch profile: agent=${agent} model=${model} effort=${effort} - pass model and effort explicitly`;
 }
 
 /**
@@ -67,7 +67,7 @@ function seatLine(entry, schema) {
   const agent = str(d.agent) ?? 'none';
   const model = str(d.model) ?? 'unset';
   const effort = str(d.effort) ?? 'unset';
-  return `↳ ${entry.itemId} now in ${entry.newRole}; seat ${owner.name} dispatch: agent=${agent} model=${model} effort=${effort} - pass model and effort explicitly`;
+  return `\u21b3 ${entry.itemId} now in ${entry.newRole}; seat ${owner.name} dispatch: agent=${agent} model=${model} effort=${effort} - pass model and effort explicitly`;
 }
 
 /** The served schema of one item, or null on any failure (an error envelope, a timeout). */
@@ -124,11 +124,4 @@ async function main() {
   };
 }
 
-let out = {};
-try {
-  out = await main();
-} catch {
-  out = {};
-}
-emit(out);
-process.exit(0);
+await runHook(main);
