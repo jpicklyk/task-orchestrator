@@ -1,5 +1,3 @@
 ## PREREQUISITE — Complete before exploring or planning
 
-You MUST invoke the `task-orchestrator:pre-plan-workflow` skill BEFORE starting any codebase exploration or plan writing.
-
-Do this now. Do not begin exploring, reading code, or drafting your plan until this prerequisite completes.
+Invoke the `task-orchestrator:pre-plan-workflow` skill before you explore the code or draft the plan: it reads the tracked items and the declared note schemas, so the plan builds on that work and meets its gates.

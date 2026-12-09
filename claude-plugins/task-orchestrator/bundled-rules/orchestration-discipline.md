@@ -10,9 +10,7 @@ Four habits keep the orchestrator's context lean, every seat's record intact and
    work, and the separation between writing code and writing its tests is the point.
 2. **Batch writes (workflow mode).** In workflow mode, avoid three or more write calls in a single
    turn; in schema mode, batch by ordinary judgment. A tool that takes an `ops[]` array carries many
-   writes in one call, so put them in one call before delegating. Reads in parallel are fine and
-   encouraged. Write work that cannot be batched goes to a subagent at the bulk class, which keeps
-   the orchestrator context lean.
+   writes in one call, so put them in one call. Reads in parallel are fine and encouraged.
 3. **The original reviewer re-checks the fixes.** After a blocking finding is fixed, at item or
    feature level, the original reviewer re-checks the fix diff against the finding ids, by name; a
    fresh reviewer seat is used only when the original cannot be resumed. An observation fix gets no

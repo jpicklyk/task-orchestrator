@@ -22,8 +22,8 @@ before the fix and pass after it. Two points it leaves to you:
 - Start narrow (the tests closest to the change) for a fast answer, then run the broader suite the
   project expects before calling the change done.
 - Read the full output of every check, not only its last line: a summary can hide a skipped test,
-  a warning that matters, or a failure in a part you did not expect to touch. Report what the full
-  output showed beyond the summary, or that it showed nothing more.
+  a warning that matters, or a failure in a part you did not expect to touch. Report anything the full
+  output showed beyond the summary.
 
 ## When something fails
 

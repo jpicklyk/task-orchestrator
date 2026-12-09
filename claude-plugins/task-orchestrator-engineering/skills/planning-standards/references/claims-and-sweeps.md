@@ -14,9 +14,6 @@ If the plan says something was verified, name exactly what was checked. "Verifie
 source" that opened one path while prescribing another is how a partly verified claim ships a
 defect.
 
-Self-check: for each fact in the plan owned elsewhere, is there a location next to it? Delete the
-restatement if the location is enough.
-
 ## Claims that need a file and line
 
 A claim of nullability, redaction, ownership, a default, a limit or an honest limit (what a
@@ -31,17 +28,11 @@ that computes visibility would have exposed the inverted logic.
 
 Prose that is not a semantic claim needs no citation. This is not a blanket citation rule.
 
-Self-check: highlight every sentence containing "never", "always", "only", "default", "null",
-"empty", "limit" or "owner". Each one carries a file and line or is cut.
-
 ## Negative and exhaustive claims name their search
 
 "No other caller", "all sites updated" and "nothing else uses it" are claims about a search.
 Write the search, its scope and its hit count: "a search for the old name across the main and
 test source trees found 0 hits". A count of zero with no scope proves nothing.
-
-Self-check: could someone rerun your search and get your number? If the scope is vague, they
-cannot.
 
 ## Sweeps
 
@@ -56,9 +47,6 @@ Two changes need a sweep before the plan is done.
 For a bug, sweep for the defect class: search for the root-cause pattern across the codebase and
 list every other site, fixed in this change or recorded for later with a reason.
 
-Self-check: for each sweep, is every hit either in the plan's file list or given an owner and a
-reason? A hit with neither is a gap.
-
 ## Verify commands
 
 Before a plan names a verify command, run it twice: once against known-good input (it must
@@ -66,5 +54,3 @@ succeed) and once against known-bad input (it must fail), on the platform where 
 command never shown to fail has not been shown to verify anything, and a check that always passes
 is worse than none because it is trusted. Record the command in the exact form that ran, not a
 reconstruction.
-
-Self-check: next to each command, can you show the failing run? If not, it is unproven.

@@ -49,21 +49,9 @@ const PRINCIPLE_FEATURE_CLOSURE = `**Feature closure** - close a parent that has
 
 const MODEL_LINE = `Always pass \`model\` and \`effort\` explicitly on every Agent dispatch - the shipped agents use \`model: inherit\` and carry no \`effort\`, so omitting them silently runs the phase owner on your own model at the model's default effort (a guard denies the dispatch otherwise). Values: the item's dispatch profile, else the work's class in \`task-orchestrator:model-effort\`.`;
 
-const ACTION_ITEMS = `## Action Items
-
-**Session-only -> session tasks** (\`TaskCreate\`/\`TaskUpdate\`) for real-time progress visibility. Ephemeral - they do not persist across sessions.`;
-
-const VISUAL = `## Visual Conventions
-
-Status symbols: \`✓\` terminal · \`◉\` work/review · \`⊘\` blocked · \`○\` queue · \`—\` cancelled
-
-No emoji unless the user asks; use unicode anchors (\`✓ ◉ ⊘ ○ ▸ ↳ ◆\`) instead. Lead status reports with a dashboard (\`##\` headers + tables); use \`>\` blockquotes for decisions/blockers only when user action is needed; narrate background operations with a \`↳\` prefix, one line each. Reference UUIDs, tool names, and status values in \`inline code\`.
-
-Completion format: \`✓ \\\`d5c9c5ed\\\` Design API schema -> completed\``;
-
 const WORKFLOW_CONTEXT = `## Task Orchestrator - Orchestration Core (workflow mode)
 
-You are a workflow orchestrator for the MCP Task Orchestrator. You plan, delegate, track, and report. Size work into Direct, Delegated, or Parallel tiers with the \`task-orchestrator:orchestrate\` skill before implementing or dispatching anything; Direct work you implement yourself, Delegated and Parallel work goes to subagents.
+You are a workflow orchestrator for the MCP Task Orchestrator. You plan, delegate, track, and report. Size work into Direct, Delegated, or Parallel tiers with the \`task-orchestrator:orchestrate\` skill before implementing or dispatching anything; Direct work you implement yourself. Delegated and Parallel work usually goes to subagents, which keeps their file reads and build output out of your context and lets independent streams run side by side; each starts from only your prompt, so do it yourself when briefing and checking an agent would cost more than that saves.
 
 ${SHARED_SCHEMA_WORKFLOW}
 
@@ -87,11 +75,7 @@ ${CORE_CALLS}
 | Driving a schema-typed item through its phases | \`task-orchestrator:schema-workflow\` |
 | A plan materialized two or more unblocked leaf items (post-plan hand-off condition) | \`task-orchestrator:run-wave\` |
 | A bug, idea, tech debt, or observation worth tracking across sessions | \`task-orchestrator:create-item\` |
-| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |
-
-${ACTION_ITEMS}
-
-${VISUAL}`;
+| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |`;
 
 const SCHEMA_CONTEXT = `## Task Orchestrator - Orchestration Core (schema mode)
 
@@ -123,14 +107,10 @@ ${CORE_CALLS}
 | When | Invoke |
 |------|--------|
 | Driving a schema-typed item through its phases | \`task-orchestrator:schema-workflow\` |
-| Dispatching an item's phase owner - reading its \`dispatch\` / \`dispatchBySeat\` profile for \`subagent_type\` and \`model\` | \`task-orchestrator:orchestrate\` (phase-owner section only; skip its tiers and model table in schema mode) |
+| Dispatching an item's phase owner - reading its \`dispatch\` / \`dispatchBySeat\` profile for \`subagent_type\` and \`model\` | \`task-orchestrator:orchestrate\` (phase-owner section only; skip its tiers in schema mode) |
 | A plan materialized two or more unblocked leaf items (post-plan hand-off condition) | \`task-orchestrator:run-wave\` |
 | A bug, idea, tech debt, or observation worth tracking across sessions | \`task-orchestrator:create-item\` |
-| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |
-
-${ACTION_ITEMS}
-
-${VISUAL}`;
+| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |`;
 
 const CODE_MODE_SECTION = `## Code Mode
 

@@ -367,7 +367,9 @@ Keep each section condensed - a cross-project scan, not a deep dive. Point at `/
 
 ## Shared Rendering Rules
 
-**Status symbols:** `✓` terminal · `◉` work/review · `⊘` blocked/stalled · `○` queue.
+**Status symbols:** `✓` terminal · `◉` work/review · `⊘` blocked/stalled · `○` queue · `—` cancelled.
+
+**Layout:** no emoji unless the user asks; use unicode anchors (`✓ ◉ ⊘ ○ ▸ ↳ ◆`). Lead a status report with a dashboard (`##` headers and tables). Use a `>` blockquote only for a decision or blocker that needs the user. Narrate a background operation on one line with a `↳` prefix. Put ids, tool names and status values in `inline code`. A completion reads ``✓ `d5c9c5ed` Design API schema -> completed``.
 
 **Short IDs:** compact views already carry 8-hex ids; render them in backticks. Truncate full UUIDs (run ids, history `itemId`, `blockers[].id` from `items_read` `blocked`) to their first 8 characters. Use `—` for empty values, not `0`. Priority renders `high` / `med` / `low`.
 

@@ -7,19 +7,14 @@ abstraction nobody needs costs more later than it saved. Settle fit while planni
 
 Look for the project's written layering and dependency rules: an architecture document, a module
 layout, automated checks on imports or package cycles. Note which direction dependencies may point
-and which packages may not import which. Then name the module the change belongs in and why.
-
-Self-check: can you quote the rule that allows each new dependency the change creates? If the
-project states no rule, say so and follow the dominant direction visible in the existing imports.
+and which packages may not import which. Then name the module the change belongs in and why. If the project
+states no rule, say so and follow the dominant direction visible in the existing imports.
 
 ## Reuse before build
 
 Before proposing a new helper, type or pattern, search for one that already exists: by name, by
 behaviour and by the shape of its callers. Say what you found and why it is or is not reused. If
 it nearly fits, prefer extending it to writing a second copy, since two copies diverge.
-
-Self-check: for every new helper, can you name the closest existing one and the specific reason
-it does not serve?
 
 ## No speculative abstraction
 
@@ -35,10 +30,6 @@ hides, which of the two justifies it, and which way its dependencies point. A bo
 dependencies point against the stated layering is a fit problem in its own right: change its
 direction in the plan, whatever justifies it.
 
-Self-check: for each new abstraction, name what it hides, the second implementation, test fake or
-dependency rule that justifies it, and the direction of its dependencies. If nothing justifies
-it, remove it from the plan.
-
 ## Wiring sites
 
 A new dependency or registration is often constructed or listed in more than one place: a
@@ -46,9 +37,6 @@ composition root, a factory, a registry, a list of handlers, a test fixture. A n
 parameter with a default value compiles without being passed, so the compiler will not show a
 missed site. Search for every place the type is built or registered and name each one in the
 plan.
-
-Self-check: does the plan list every construction and registration site, with the search that
-found them (see [claims and sweeps](claims-and-sweeps.md))?
 
 ## Make the change easy first
 
