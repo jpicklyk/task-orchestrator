@@ -158,7 +158,12 @@ class McpSessionEvictionTest {
         runBlocking {
             val sessions = store(fakeSdkSessions("s1"))
             assertEquals(BindOutcome.BOUND, sessions.bind("s1", principal("alice")))
-            assertEquals(BindOutcome.BOUND, sessions.bind("s1", principal("alice", setOf(ApiCapability.READ))))
+            assertEquals(BindOutcome.BOUND, sessions.bind("s1", principal("alice")))
+            assertEquals(
+                BindOutcome.OTHER_PRINCIPAL,
+                sessions.bind("s1", principal("alice", setOf(ApiCapability.READ))),
+                "the same audit id with another capability set is not the bound principal"
+            )
             assertEquals(1, sessions.size)
             assertEquals(BindOutcome.OTHER_PRINCIPAL, sessions.bind("s1", principal("bob")))
             assertEquals("alice", sessions.principalOf("s1")?.id, "the first binding wins")
