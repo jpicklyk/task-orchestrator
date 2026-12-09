@@ -133,7 +133,14 @@ val ApiBearerAuth =
                 return@onCall
             }
 
-            when (val outcome = authenticator.authenticate(call.request.headers[HttpHeaders.Authorization], null, path) { it.withHostOf(call) }) {
+            when (
+                val outcome =
+                    authenticator.authenticate(
+                        call.request.headers[HttpHeaders.Authorization],
+                        null,
+                        path
+                    ) { it.withHostOf(call) }
+            ) {
                 is BearerOutcome.Authenticated -> call.attributes.put(ApiPrincipalKey, outcome.principal)
                 is BearerOutcome.Refused -> {
                     outcome.challenge?.let { call.response.header(HttpHeaders.WWWAuthenticate, it) }
