@@ -6,25 +6,26 @@ import { markerRoot } from './markers.mjs';
 
 export const MARKER_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_REMOVED_PER_RUN = 200;
+const MAX_WORK_MS = 500;
 
 /**
- * Deletes each session folder directly under the marker root whose newest entry (the folder itself or any file
- * in it) is older than `maxAgeMs`; a folder written to since stays. Loose files in the root are never removed.
- * At most 200 per call. Returns how many were removed.
+ * Deletes each session folder directly under the marker root whose last modification is older than `maxAgeMs`;
+ * a marker write (a rename into the folder, which every writer uses) or a lock moves the folder's own time, so
+ * the folder is the only thing read. Loose files in the root are never removed. At most 200 per call and about
+ * half a second of work. Returns how many were removed.
  */
 export function pruneMarkerRoot({ maxAgeMs = MARKER_MAX_AGE_MS, now = Date.now() } = {}) {
   let removed = 0;
+  const stop = Date.now() + MAX_WORK_MS;
   try {
     const root = markerRoot();
     for (const name of readdirSync(root)) {
-      if (removed >= MAX_REMOVED_PER_RUN) break;
+      if (removed >= MAX_REMOVED_PER_RUN || Date.now() > stop) break;
       try {
         const dir = join(root, name);
         const st = statSync(dir);
         if (!st.isDirectory()) continue;
-        let newest = st.mtimeMs;
-        for (const f of readdirSync(dir)) newest = Math.max(newest, statSync(join(dir, f)).mtimeMs);
-        if (now - newest <= maxAgeMs) continue;
+        if (now - st.mtimeMs <= maxAgeMs) continue;
         rmSync(dir, { recursive: true, force: true });
         removed++;
       } catch {

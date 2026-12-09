@@ -17,7 +17,7 @@
 //
 // All calls share ONE deadline measured from hook start (SESSION_START_BUDGET_MS /
 // FILE_CHANGED_BUDGET_MS, kept below the hooks-config.json timeouts); each call's own timeout is
-// min(PER_REQUEST_TIMEOUT_MS, time remaining), and no call is sent once the deadline has passed.
+// min(its per-request timeout, time remaining) (lib/deadline.mjs), and no call is sent once the deadline has passed.
 //
 // Fail-open by design: ANY error, missing env, or unreachable API results in exit 0 with
 // (at most) a one-line note — it must never block session start. A rejected config (validate
