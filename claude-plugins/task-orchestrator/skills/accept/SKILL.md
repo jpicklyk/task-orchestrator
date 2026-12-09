@@ -10,7 +10,7 @@ One item, one card, one verdict: a yes or a send-back. On a type with an accepta
 
 ## Director mode
 
-Director mode is the session state entered by `/task-orchestrator:director` (or by running as the hardened `director` agent). The director does not read notes, run the build or write items: send the card, the raise and everything after the answer to the run's orchestrator, or to ONE background `Agent` (`run_in_background: true`, `model` and `effort` set) that runs the steps below and returns the card text and the decision id, never note bodies. The director gives the answer (Step 4) on its own connection. A background agent dispatched by a director is not in director mode: it runs the steps below.
+In director mode the director does not read notes, run the build or write items: send the card, the raise and everything after the answer to the run's orchestrator, or to ONE background `Agent` (`run_in_background: true`, `model` and `effort` set) that runs the steps below and returns the card text and the decision id, never note bodies. The director gives the answer (Step 4) on its own connection. A background agent dispatched by a director is not in director mode: it runs the steps below.
 
 ## Step 1 - Ready
 
@@ -67,7 +67,7 @@ Raise as the card is shown, with a new dedupe key on every pass: `<short>:orches
 {"tool": "decisions_write", "op": "raise", "args": {"class": "acceptance", "itemId": "4b7d0e19", "dedupeKey": "4b7d0e19:orchestrator:accept-1", "block": false, "question": "Accept 4b7d0e19 (Backoff policy)?", "options": [{"key": "accept", "label": "Accept", "consequence": "The item is accepted and moves on to Ship"}, {"key": "accept-on-green", "label": "Accept on green", "consequence": "Counts only with nothing pending under the item"}, {"key": "send-back", "label": "Send it back", "consequence": "A fix cycle addresses the reason"}], "context": "Verify: <command> green at 1a2b3c4\nFindings: 3 of 3 disposed, verdict Pass with observations\nDecisions open: none", "links": [{"kind": "commit", "ref": "1a2b3c4d5e6f7a8b"}, {"kind": "note", "ref": "item:4b7d0e19#review-checklist"}, {"kind": "note", "ref": "item:4b7d0e19#orchestrator-confirmation"}, {"kind": "note", "ref": "item:4b7d0e19#session-tracking"}]}}
 ```
 
-The server counts an acceptance only when the request holds these claims, so every raise fills them (`context` is at most 1000 characters):
+The server counts an acceptance only when the request holds these claims, so every raise fills them:
 
 - `Verify: <command> green at <sha7>` or `Verify: <command> red at <sha7>`; `Verify: not run at <sha7>` with no recorded command.
 - One `Findings:` line: `Findings: <disposed> of <ids> disposed, verdict <verdict>`, or `Findings: no review phase`, or `Findings: no findings register`.
