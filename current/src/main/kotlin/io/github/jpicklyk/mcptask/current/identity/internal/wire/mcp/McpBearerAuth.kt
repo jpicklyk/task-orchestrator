@@ -1,13 +1,11 @@
 package io.github.jpicklyk.mcptask.current.identity.internal.wire.mcp
 
+import io.github.jpicklyk.mcptask.current.identity.BearerAuthenticator
+import io.github.jpicklyk.mcptask.current.identity.BearerOutcome
+import io.github.jpicklyk.mcptask.current.identity.BearerSurface
 import io.github.jpicklyk.mcptask.current.identity.BindOutcome
 import io.github.jpicklyk.mcptask.current.identity.McpAuthMode
 import io.github.jpicklyk.mcptask.current.identity.McpSessionPrincipals
-import io.github.jpicklyk.mcptask.current.identity.TrustDecision
-import io.github.jpicklyk.mcptask.current.identity.directorOnlyForbidden
-import io.github.jpicklyk.mcptask.current.identity.extractBearerToken
-import io.github.jpicklyk.mcptask.current.identity.isDirectorOnly
-import io.github.jpicklyk.mcptask.current.identity.keySetUnavailable
 import io.github.jpicklyk.mcptask.current.identity.unauthenticated
 import io.github.jpicklyk.mcptask.current.platform.call.LOCAL_PRINCIPAL
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
@@ -16,7 +14,6 @@ import io.github.jpicklyk.mcptask.current.platform.rest.auth.withHostOf
 import io.github.jpicklyk.mcptask.current.platform.rest.envelope.respondEnvelopeError
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
-import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.request.httpMethod
@@ -70,13 +67,25 @@ val McpBearerAuth =
         val mode = checkNotNull(pluginConfig.mode) { "McpBearerAuth requires an explicit McpAuthMode; none was configured." }
         val sessions =
             checkNotNull(pluginConfig.sessions) { "McpBearerAuth requires the shared McpSessionPrincipals; none was configured." }
-        val directorPath = pluginConfig.directorPath
+        val authenticator =
+            (mode as? McpAuthMode.Credential)?.let {
+                BearerAuthenticator(it.resolver, BearerSurface.Mcp(pluginConfig.directorPath), logger)
+            }
 
         onCall { call ->
             val principal =
-                when (mode) {
-                    is McpAuthMode.Local -> LOCAL_PRINCIPAL.withHostOf(call)
-                    is McpAuthMode.Credential -> credentialPrincipal(call, mode, directorPath, logger) ?: return@onCall
+                if (authenticator == null) {
+                    LOCAL_PRINCIPAL.withHostOf(call)
+                } else {
+                    val authorization = call.request.headers[HttpHeaders.Authorization]
+                    when (val outcome = authenticator.authenticate(authorization, null, call.request.path()) { it.withHostOf(call) }) {
+                        is BearerOutcome.Authenticated -> outcome.principal
+                        is BearerOutcome.Refused -> {
+                            outcome.challenge?.let { call.response.header(HttpHeaders.WWWAuthenticate, it) }
+                            call.respondEnvelopeError(outcome.error)
+                            return@onCall
+                        }
+                    }
                 }
             call.attributes.put(McpPrincipalKey, principal)
 
@@ -121,40 +130,3 @@ internal fun mcpBearerAuth(
             this.directorPath = directorPath
         }
     }
-
-/**
- * The principal of a [McpAuthMode.Credential] request, or null once a refusal was sent (the caller must stop).
- */
-private suspend fun credentialPrincipal(
-    call: ApplicationCall,
-    mode: McpAuthMode.Credential,
-    directorPath: String,
-    logger: org.slf4j.Logger
-): Principal? {
-    val token = call.request.headers[HttpHeaders.Authorization]?.let { extractBearerToken(it) }
-    if (token == null || token.isEmpty()) {
-        call.response.header(HttpHeaders.WWWAuthenticate, "Bearer error=\"invalid_request\"")
-        call.respondEnvelopeError(unauthenticated(if (token == null) "Missing Authorization header." else "Empty token."))
-        return null
-    }
-    val resolved =
-        when (val decision = mode.resolver?.resolve(token) ?: TrustDecision.Unauthenticated) {
-            is TrustDecision.Trusted -> decision.resolved
-            is TrustDecision.Unavailable -> {
-                call.respondEnvelopeError(keySetUnavailable(decision, logger))
-                return null
-            }
-            is TrustDecision.Unauthenticated -> {
-                if (mode.resolver == null) logger.error("JWKS auth mode configured but no JwksApiVerifier provided")
-                call.response.header(HttpHeaders.WWWAuthenticate, "Bearer error=\"invalid_token\"")
-                call.respondEnvelopeError(unauthenticated("Invalid or expired token."))
-                return null
-            }
-        }
-    if (resolved.isDirectorOnly() && call.request.path() != directorPath) {
-        logger.debug("Director-profile credential '{}' refused outside the director MCP path", resolved.principal.id)
-        call.respondEnvelopeError(directorOnlyForbidden())
-        return null
-    }
-    return resolved.principal.withHostOf(call)
-}
