@@ -1662,7 +1662,7 @@ internal object RunsParityScenarios {
                 ParityKind.OTHER,
                 reader,
                 seats(ra),
-                contains = listOf("\"seat\":\"coordinator\"", "\"seat\":\"implementer\"", "\"status\":\"active\""),
+                contains = listOf("\"seat\":\"orchestrator\"", "\"seat\":\"implementer\"", "\"status\":\"active\""),
                 absent =
                     listOf(
                         seatTokenC1,
@@ -1682,7 +1682,7 @@ internal object RunsParityScenarios {
                 ParityKind.OTHER,
                 reader,
                 seats(k2, ""","ended":true"""),
-                contains = listOf("\"seat\":\"coordinator\"", "\"status\":\"ended\"", "\"outcome\":\"run_closed\""),
+                contains = listOf("\"seat\":\"orchestrator\"", "\"status\":\"ended\"", "\"outcome\":\"run_closed\""),
                 absent = listOf(coordToken(k2), "tokenHash", "token_hash"),
                 seed = seedClosed
             ),
@@ -1693,7 +1693,7 @@ internal object RunsParityScenarios {
                 reader,
                 seats(k2),
                 contains = listOf("\"seats\":[]"),
-                absent = listOf("\"coordinator\""),
+                absent = listOf("\"orchestrator\""),
                 seed = seedClosed
             ),
             read(

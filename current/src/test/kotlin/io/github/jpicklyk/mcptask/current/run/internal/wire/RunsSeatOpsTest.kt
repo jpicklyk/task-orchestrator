@@ -655,13 +655,13 @@ class RunsSeatOpsTest {
         config: String = SEAT_WORLD_CONFIG,
         block: suspend (SeatWorld) -> Unit
     ) = runBlocking {
-            val w = SeatWorld.create(db.db, dir, clock, config)
-            try {
-                block(w)
-            } finally {
-                w.shutdown()
-            }
+        val w = SeatWorld.create(db.db, dir, clock, config)
+        try {
+            block(w)
+        } finally {
+            w.shutdown()
         }
+    }
 
     private val token43 = Regex("^[A-Za-z0-9_-]{43}$")
     private val tokenKeys = setOf("token", "seatToken", "orchestratorToken", "coordinatorToken", "tokenHash", "token_hash")
@@ -1133,7 +1133,12 @@ class RunsSeatOpsTest {
 
     @Test
     fun `S16 a schema seat named coordinator is an ordinary item seat and assign issues its token`(): Unit =
-        world(SEAT_WORLD_CONFIG.replace("      - { name: checker, phase: work }\n", "      - { name: checker, phase: work }\n      - { name: coordinator, phase: work }\n")) { w ->
+        world(
+            SEAT_WORLD_CONFIG.replace(
+                "      - { name: checker, phase: work }\n",
+                "      - { name: checker, phase: work }\n      - { name: coordinator, phase: work }\n"
+            )
+        ) { w ->
             val run = w.open()
             val assigned = w.assign(run, w.m1, "coordinator")
             assertTrue(assigned.reply.ok(), "the retired run-token value is a plain seat name: ${assigned.reply}")

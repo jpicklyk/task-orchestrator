@@ -145,7 +145,11 @@ object SeedV42 : MigrationSeed(42) {
     override fun verify(conn: Connection) {
         // The five columns hold no run-token value under the retired name.
         for ((table, column) in REWRITTEN) {
-            assertEquals(0L, scalar(conn, "SELECT count(*) FROM $table WHERE $column = 'coordinator'"), "$table.$column keeps no 'coordinator'")
+            assertEquals(
+                0L,
+                scalar(conn, "SELECT count(*) FROM $table WHERE $column = 'coordinator'"),
+                "$table.$column keeps no 'coordinator'"
+            )
         }
 
         // Run-token rows read 'orchestrator' with everything else unchanged; the 4.x member seat of that name steps aside.
@@ -174,11 +178,19 @@ object SeedV42 : MigrationSeed(42) {
 
         // Note attribution and ownership follow the same rename; an implementer note is untouched.
         assertEquals(listOf("orchestrator", "orchestrator"), noteSeats(conn, NOTE_BY_TOKEN), "a note the run token wrote")
-        assertEquals(listOf("orchestrator-legacy", "orchestrator-legacy"), noteSeats(conn, NOTE_BY_LEGACY), "a note a 4.x orchestrator seat wrote")
+        assertEquals(
+            listOf("orchestrator-legacy", "orchestrator-legacy"),
+            noteSeats(conn, NOTE_BY_LEGACY),
+            "a note a 4.x orchestrator seat wrote"
+        )
         assertEquals(listOf("implementer", "implementer"), noteSeats(conn, NOTE_BY_IMPLEMENTER), "a note of another seat")
 
         // Decision attribution, with no version bump.
-        assertEquals(listOf("orchestrator", "orchestrator", "1"), decisionSeats(conn, DECISION_BY_TOKEN), "a decision the run token raised and answered")
+        assertEquals(
+            listOf("orchestrator", "orchestrator", "1"),
+            decisionSeats(conn, DECISION_BY_TOKEN),
+            "a decision the run token raised and answered"
+        )
         assertEquals(
             listOf("orchestrator-legacy", "orchestrator-legacy", "1"),
             decisionSeats(conn, DECISION_BY_LEGACY),

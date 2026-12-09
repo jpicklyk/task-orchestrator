@@ -710,7 +710,7 @@ class DecisionService(
         private const val TRUNCATE = 100
 
         /** The principal kinds that may withdraw a request. */
-        const val WITHDRAW_REQUIRED = "coordinator,raiser"
+        const val WITHDRAW_REQUIRED = "orchestrator,raiser"
 
         /**
          * The size, in UTF-8 bytes, of the compact JSON of the request payload `{question, options, recommended,

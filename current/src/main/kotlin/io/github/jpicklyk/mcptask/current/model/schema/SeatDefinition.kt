@@ -35,9 +35,6 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
  *   notes the orchestrator writes itself, valid in every schema without a declaration; the orchestrator is not a seat. A
  *   seat of that name still loads this release, with an advisory, and will be refused later.
  *
- * `coordinator`, a retired word for a run's orchestrator, is not reserved: a seat of that name loads, with an advisory
- * that it will be refused later.
- *
  * Every other seat owns only notes of its own phase.
  *
  * @property name Seat identifier, unique within its declaring scope (a load-time structural error

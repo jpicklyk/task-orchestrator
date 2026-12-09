@@ -21,7 +21,7 @@ data class AssigneeHolder(
  * What the run service needs to know about a run's seat assignments. [NONE] answers for every run: nothing is active,
  * nobody is an assignee and nothing is ended (a run service built without seats, in tests).
  *
- * The run-token row (stored seat value `coordinator`) is a token, not a member seat: [activeCount] does not count it and
+ * The run-token row (stored seat value `orchestrator`) is a token, not a member seat: [activeCount] does not count it and
  * [endActive] never reports it, though it ends it with the others.
  */
 interface RunSeatPort {
