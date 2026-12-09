@@ -16,7 +16,6 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.security.configFingerprint
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.server.CompositionResult
 import io.github.jpicklyk.mcptask.current.server.CurrentMcpServer
@@ -28,6 +27,7 @@ import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.server.rest.configureTestApp
 import io.github.jpicklyk.mcptask.current.server.rest.makeWriteAuthConfig
 import io.github.jpicklyk.mcptask.current.server.rest.serviceRoutes
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.StrictConfigCases
 import io.github.jpicklyk.mcptask.current.test.callTool

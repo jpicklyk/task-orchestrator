@@ -4,10 +4,10 @@ import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogFields
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.CallLogRecord
 import io.github.jpicklyk.mcptask.current.platform.request.RequestDecoder
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
-import io.github.jpicklyk.mcptask.current.platform.tool.ToolSchemaRenderer
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.tool.BatchRunner
 import io.github.jpicklyk.mcptask.current.server.tool.ToolDispatcher
+import io.github.jpicklyk.mcptask.current.server.tool.ToolSchemaRenderer
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.test.CollectingSink
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase

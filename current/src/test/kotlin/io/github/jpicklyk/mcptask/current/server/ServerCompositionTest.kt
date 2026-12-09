@@ -2,7 +2,7 @@ package io.github.jpicklyk.mcptask.current.server
 
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension

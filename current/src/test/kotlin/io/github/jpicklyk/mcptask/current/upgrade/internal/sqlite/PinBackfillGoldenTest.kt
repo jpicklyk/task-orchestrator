@@ -4,9 +4,9 @@ import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.server.ServerComposition
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.upgrade.DataStep
 import io.github.jpicklyk.mcptask.current.upgrade.DataStepKind
 import io.github.jpicklyk.mcptask.current.upgrade.DataStepPhase

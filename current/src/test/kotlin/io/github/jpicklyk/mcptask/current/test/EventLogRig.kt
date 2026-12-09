@@ -6,12 +6,12 @@ import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.time.SystemClock
 import io.github.jpicklyk.mcptask.current.server.CompositionResult
 import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.server.ServerComposition
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.ItemContextProbe
 import kotlinx.coroutines.runBlocking

@@ -1,10 +1,10 @@
 package io.github.jpicklyk.mcptask.current.server
 
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.server.rest.configureTestApp
 import io.github.jpicklyk.mcptask.current.server.rest.serviceRoutes
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.request.get
 import io.ktor.client.request.header

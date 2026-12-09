@@ -7,8 +7,8 @@ import io.github.jpicklyk.mcptask.current.parity.IwKit
 import io.github.jpicklyk.mcptask.current.parity.irApp
 import io.github.jpicklyk.mcptask.current.parity.strings
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
-import io.github.jpicklyk.mcptask.current.platform.tool.ToolSchemaRenderer
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
+import io.github.jpicklyk.mcptask.current.server.tool.ToolSchemaRenderer
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.TEST_ITEM_TYPE

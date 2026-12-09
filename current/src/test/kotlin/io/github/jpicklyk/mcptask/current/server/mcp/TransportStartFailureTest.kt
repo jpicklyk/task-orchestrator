@@ -1,13 +1,13 @@
 package io.github.jpicklyk.mcptask.current.server.mcp
 
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.server.CurrentMcpServer
 import io.github.jpicklyk.mcptask.current.server.Failed
 import io.github.jpicklyk.mcptask.current.server.Reason
 import io.github.jpicklyk.mcptask.current.server.Started
 import io.github.jpicklyk.mcptask.current.server.StartupFailedException
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.mockk.every
 import io.mockk.mockkConstructor
 import io.mockk.unmockkAll

@@ -2,12 +2,12 @@ package io.github.jpicklyk.mcptask.current.test.tools
 
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
-import io.github.jpicklyk.mcptask.current.platform.tool.ErrorDetailDocs
 import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolView
+import io.github.jpicklyk.mcptask.current.server.tool.ErrorDetailDocs
 import io.github.jpicklyk.mcptask.current.server.tool.ToolDescriber
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import kotlinx.serialization.json.JsonArray

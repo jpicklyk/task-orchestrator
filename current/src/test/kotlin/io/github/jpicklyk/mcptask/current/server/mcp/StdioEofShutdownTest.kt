@@ -1,9 +1,9 @@
 package io.github.jpicklyk.mcptask.current.server.mcp
 
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.server.CurrentMcpServer
 import io.github.jpicklyk.mcptask.current.server.Started
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream

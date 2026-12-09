@@ -103,7 +103,7 @@ class P5bWriteUnitGuardsTest {
          * and with CurrentMcpServer.kt at its Q32 path (moved from interfaces/mcp to bootstrap, unchanged),
          * and with the six identity files re-keyed to their paths in the identity slice (moved unchanged, counts unchanged),
          * and with the five SQLite engine, schema and helper files re-keyed to their paths under platform/sqlite (moved unchanged, counts unchanged),
-         * and with ShutdownCoordinator.kt re-keyed to its path under platform/shutdown (moved unchanged, count unchanged),
+         * and with ShutdownCoordinator.kt re-keyed to its path under server/shutdown (moved unchanged, count unchanged),
          * and with ConfigSession.kt re-keyed to its path under platform/support (moved, count unchanged),
          * and with the four config files re-keyed to their paths in the config slice (moved unchanged, counts unchanged),
          * and with SQLiteWorkItemRepository.kt re-keyed to its path in the item slice (moved unchanged, count unchanged),
@@ -130,7 +130,7 @@ class P5bWriteUnitGuardsTest {
             note/internal/sqlite/SQLiteNoteRepository.kt 1
             claim/internal/sqlite/SQLiteResourceLeaseRepository.kt 6
             item/internal/sqlite/SQLiteWorkItemRepository.kt 10
-            platform/shutdown/ShutdownCoordinator.kt 1
+            server/shutdown/ShutdownCoordinator.kt 1
             identity/BearerTokenStore.kt 2
             identity/JwksApiVerifier.kt 6
             interfaces/api/v1/mapping/Mappers.kt 1

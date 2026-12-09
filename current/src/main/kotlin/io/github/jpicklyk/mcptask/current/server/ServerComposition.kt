@@ -18,14 +18,14 @@ import io.github.jpicklyk.mcptask.current.platform.eventrecording.EventRecorder
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.EventSink
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
-import io.github.jpicklyk.mcptask.current.platform.security.FileBodySource
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.sqlite.SqliteUnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
 import io.github.jpicklyk.mcptask.current.platform.time.SystemClock
 import io.github.jpicklyk.mcptask.current.report.ReportRunRollupSnapshot
+import io.github.jpicklyk.mcptask.current.server.security.FileBodySource
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.upgrade.DataStep
 import io.github.jpicklyk.mcptask.current.upgrade.DataStepRunner
 import io.github.jpicklyk.mcptask.current.upgrade.UpgradeSteps

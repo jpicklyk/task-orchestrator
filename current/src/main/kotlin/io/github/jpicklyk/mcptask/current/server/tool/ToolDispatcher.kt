@@ -30,7 +30,6 @@ import io.github.jpicklyk.mcptask.current.platform.tool.CallAccess
 import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
-import io.github.jpicklyk.mcptask.current.platform.tool.ToolSchemaRenderer.SEAT_TOKEN
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolServiceLookup
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolView
@@ -47,6 +46,7 @@ import io.github.jpicklyk.mcptask.current.run.SeatTokenMatch
 import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.ToolServiceRegistry
+import io.github.jpicklyk.mcptask.current.server.tool.ToolSchemaRenderer.SEAT_TOKEN
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull

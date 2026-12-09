@@ -7,6 +7,9 @@ import ch.qos.logback.classic.joran.JoranConfigurator
 import ch.qos.logback.core.ConsoleAppender
 import ch.qos.logback.core.filter.Filter
 import ch.qos.logback.core.rolling.RollingFileAppender
+import io.github.jpicklyk.mcptask.current.server.logging.Iso8601JsonEncoder
+import io.github.jpicklyk.mcptask.current.server.logging.LogFileAppenderInstaller
+import io.github.jpicklyk.mcptask.current.server.logging.LogFileAppenderInstallerTest
 import org.junit.jupiter.api.Test
 import org.slf4j.Logger.ROOT_LOGGER_NAME
 import kotlin.test.assertEquals

@@ -25,6 +25,7 @@ class ContextSafetyTest {
                 "server/BuildInfo.kt",
                 "server/RepositoryProvider.kt",
                 "server/ToolExecutionContext.kt",
+                "server/eventrecording/UnscopedUnitOfWork.kt",
                 "server/tool/BatchRunner.kt"
             )
 
