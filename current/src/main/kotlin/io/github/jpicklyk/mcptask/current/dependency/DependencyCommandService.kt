@@ -202,7 +202,7 @@ class DependencyCommandService(
                         } else {
                             emptyList()
                         }
-                    forward + reverse
+                    (forward + reverse).distinctBy { it.id }
                 }
             var deleted = 0
             for (dep in matches) {

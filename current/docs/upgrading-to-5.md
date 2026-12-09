@@ -31,6 +31,10 @@ the order to do it in and how to go back.
    `orchestrator`, and what its token wrote, is served as `orchestrator-legacy`. Events and the call log keep the
    value they recorded.
 
+   The migration also leaves one row per `relates_to` pair: where a database holds both an a-to-b and a b-to-a
+   `relates_to` row (written before a reverse duplicate was rejected), the row with the later `created_at` is deleted
+   (a tie: the larger id) and the relationship survives. `blocks` rows are untouched, and no event is recorded.
+
    The first start also converts every stored config version (server and per-root, every version) that holds a
    `note_schemas:` section into `work_item_schemas:`, so items pinned to such a version stay readable. Each type's list
    becomes that type's `notes:` with the lifecycle `auto`, as before. The stored YAML text and fingerprint do not

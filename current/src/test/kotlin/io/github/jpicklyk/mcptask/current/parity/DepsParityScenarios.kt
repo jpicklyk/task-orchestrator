@@ -756,7 +756,7 @@ internal object DepsParityScenarios {
                 seed = tree(Edge(d1, a, b), Edge(d2, a, b, relates))
             ),
             scenario(
-                "delete by from and to does not match the reverse direction",
+                "delete by from and to does not match the reverse direction of a blocks edge",
                 WRITE_TOOL,
                 "delete",
                 otherKind,
@@ -766,6 +766,30 @@ internal object DepsParityScenarios {
                 contains = listOf("\"deleted\":0"),
                 dbChanged = false,
                 seed = tree(Edge(d1, a, b))
+            ),
+            scenario(
+                "delete by from and to with relates_to matches the edge in the reverse order",
+                WRITE_TOOL,
+                "delete",
+                otherKind,
+                admin,
+                ops(delete(""","from":"$b","to":"$a","type":"relates_to"""")),
+                200,
+                contains = listOf("\"deleted\":1"),
+                dbChanged = true,
+                seed = tree(Edge(d1, a, b, relates))
+            ),
+            scenario(
+                "delete by from and to without type reaches a relates_to edge stored the other way round",
+                WRITE_TOOL,
+                "delete",
+                otherKind,
+                admin,
+                ops(delete(""","from":"$b","to":"$a"""")),
+                200,
+                contains = listOf("\"deleted\":1"),
+                dbChanged = true,
+                seed = tree(Edge(d1, a, b, relates))
             ),
             scenario(
                 "delete by item removes both directions and leaves unrelated edges",
