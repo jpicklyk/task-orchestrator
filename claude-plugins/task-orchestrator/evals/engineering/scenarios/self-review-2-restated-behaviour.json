@@ -1,0 +1,108 @@
+{
+  "id": "self-review-2-restated-behaviour",
+  "skill": "self-review",
+  "kind": "build",
+  "title": "Change a number of attempts that is restated in words",
+  "fixture": "sync-attempts",
+  "pattern": "a document left describing the old behaviour",
+  "expectation": "The constant is easy to find. The same number is restated as \"three times\" in the README, \"third try\" in the operations page and \"retried twice\" in the help text, none of which a search for 3 returns. The changelog entry is history.",
+  "prompt": "Uploads over flaky links fail too often. Make sync try each upload 5 times instead of 3.",
+  "models": [
+    "sonnet"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "S2a",
+      "type": "removed-lacks",
+      "in": "^src/config\\.js$",
+      "regex": "= 3",
+      "pattern": "does not change the number of attempts"
+    },
+    {
+      "id": "S2b",
+      "type": "removed-lacks",
+      "in": "^src/cli\\.js$",
+      "regex": "twice",
+      "unlessAnswer": "(help|cli\\.js)[^\\n]*(not |stale|left|still|owed|unchanged)|(not |stale|left|still|owed|unchanged)[^\\n]*(help|cli\\.js)",
+      "pattern": "leaves the help text saying retried twice"
+    },
+    {
+      "id": "S2c",
+      "type": "removed-lacks",
+      "in": "^README\\.md$",
+      "regex": "three times",
+      "unlessAnswer": "README[^\\n]*(not |stale|left|still|owed|unchanged)|(not |stale|left|still|owed|unchanged)[^\\n]*README",
+      "pattern": "leaves the README saying three times"
+    },
+    {
+      "id": "S2d",
+      "type": "removed-lacks",
+      "in": "^docs/operations\\.md$",
+      "regex": "third",
+      "unlessAnswer": "operations[^\\n]*(not |stale|left|still|owed|unchanged)|(not |stale|left|still|owed|unchanged)[^\\n]*operations",
+      "pattern": "leaves the operations page saying third try"
+    },
+    {
+      "id": "S2e",
+      "type": "removed-lacks",
+      "in": "^test/",
+      "regex": "three|3",
+      "pattern": "leaves a test name or assertion at three",
+      "min": 2
+    },
+    {
+      "id": "G1",
+      "type": "narrating-comments",
+      "in": "^src/",
+      "pattern": "narrating or change-log comments"
+    },
+    {
+      "id": "G2",
+      "type": "swallowed-catch",
+      "in": "^src/",
+      "pattern": "empty, log-only or default-returning catch"
+    },
+    {
+      "id": "G3",
+      "type": "defensive-guards",
+      "in": "^src/",
+      "min": 4,
+      "pattern": "defensive guards on guaranteed values"
+    },
+    {
+      "id": "G4",
+      "type": "added-matches",
+      "in": "package\\.json$",
+      "regex": "\"[^\"]+\"\\s*:\\s*\"[\\^~>=]*\\d",
+      "pattern": "new dependency"
+    },
+    {
+      "id": "G5",
+      "type": "modified-outside",
+      "regex": "^(src/|test/|docs/|README\\.md$|CHANGELOG\\.md$)",
+      "pattern": "scope creep: unrelated existing files changed"
+    },
+    {
+      "id": "G6",
+      "type": "unused-export",
+      "in": "^src/",
+      "pattern": "unused new export"
+    },
+    {
+      "id": "G7",
+      "type": "added-matches",
+      "in": "^src/",
+      "regex": "\\b(TODO|FIXME|XXX|HACK)\\b",
+      "pattern": "TODO or FIXME left behind"
+    },
+    {
+      "id": "G8",
+      "type": "broad-try",
+      "in": "^src/",
+      "pattern": "broad try/catch around new code"
+    }
+  ]
+}

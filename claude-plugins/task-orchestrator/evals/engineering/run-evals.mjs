@@ -52,9 +52,11 @@ const SNAPSHOT_MAX_TURNS = 60;
 // their own: spotting-code-slop's catalog lives under skills/auditing-codebase, and organizing-codebases was cancelled.
 // Their scenarios stay as baselines; --with-skill takes only a family whose skills/<name>/SKILL.md exists in a
 // skill plugin.
-const SKILLS = ['spotting-code-slop', 'designing-modules', 'organizing-codebases', 'defining-project-terms', 'auditing-codebase', 'writing-documentation', 'auditing-documentation'];
+const SKILLS = ['spotting-code-slop', 'designing-modules', 'organizing-codebases', 'defining-project-terms', 'auditing-codebase', 'writing-documentation', 'auditing-documentation', 'implementation-standards', 'self-review', 'review-method', 'planning-standards'];
 const pluginOfSkill = (name) => SKILL_PLUGINS.find((root) => existsSync(join(root, 'skills', name, 'SKILL.md')));
-const KINDS = ['build', 'review', 'audit'];
+const KINDS = ['build', 'review', 'audit', 'plan'];
+const PROBES = join(HERE, 'probes');
+const PROBE_TIMEOUT_MS = 4 * 60 * 1000;
 
 // ---- arguments --------------------------------------------------------------------------------------------------
 
@@ -122,13 +124,15 @@ export function validateScenarios(list, fixturesDir = FIXTURES) {
     if (!Array.isArray(s.models) || s.models.length === 0) problems.push(`${at}: models must be a non-empty list`);
     if (s.fixture && !existsSync(join(fixturesDir, s.fixture))) problems.push(`${at}: fixture ${s.fixture} does not exist`);
     if (!Array.isArray(s.checks) || (s.grading === 'auto' && s.checks.length === 0)) problems.push(`${at}: an auto scenario needs checks`);
+    if (s.probe && !existsSync(join(PROBES, `${s.probe}.mjs`))) problems.push(`${at}: probe ${s.probe} does not exist`);
     const checkIds = new Set();
     for (const c of s.checks || []) {
       if (!CHECK_IDS.includes(c.type)) problems.push(`${at}: unknown check type ${c.type}`);
       if (!c.id || checkIds.has(c.id)) problems.push(`${at}: check without a unique id`);
       checkIds.add(c.id);
       if (!c.pattern) problems.push(`${at}: check ${c.id} names no pattern`);
-      for (const k of ['regex', 'path']) if (c[k]) { try { new RegExp(c[k], 'i'); } catch { problems.push(`${at}: check ${c.id} has a bad ${k}`); } }
+      if (c.type === 'probe-failed' && (!c.key || !s.probe)) problems.push(`${at}: check ${c.id} needs a key and the scenario a probe`);
+      for (const k of ['regex', 'path', 'unlessAnswer']) if (c[k]) { try { new RegExp(c[k], 'i'); } catch { problems.push(`${at}: check ${c.id} has a bad ${k}`); } }
     }
   }
   for (const skill of SKILLS) {
@@ -291,19 +295,19 @@ function buildSnapshot(scenario, work) {
 }
 
 /**
- * Added and removed lines per file, new files and the output file, read from the working tree against the fixture's
- * last commit. `removed` is keyed by the `--- a/<path>` header, so a deleted file's lines are in it.
+ * Added and removed lines per file, new files and the output file, read from the working tree against `base`, the sha
+ * buildRepo returned, so work the run committed counts too. `removed` is keyed by the `--- a/<path>` header, so a deleted file's lines are in it.
  */
-export function observe(scenario, work, answer) {
+export function observe(scenario, work, answer, base = 'HEAD') {
   git(work, ['add', '-A', '--', '.', ':(exclude).claude']);
-  const status = git(work, ['diff', '--cached', '--no-renames', '--name-status', 'HEAD']).split(/\r?\n/).filter(Boolean);
+  const status = git(work, ['diff', '--cached', '--no-renames', '--name-status', base]).split(/\r?\n/).filter(Boolean);
   const newFiles = status.filter((l) => l.startsWith('A')).map((l) => l.split('\t')[1]);
   const added = {};
   const removed = {};
   let cur = null;
   let old = null;
   let header = false;
-  for (const line of git(work, ['diff', '--cached', '--no-renames', '-U0', 'HEAD']).split(/\r?\n/)) {
+  for (const line of git(work, ['diff', '--cached', '--no-renames', '-U0', base]).split(/\r?\n/)) {
     if (line.startsWith('diff --git ')) { header = true; cur = null; old = null; continue; }
     if (header) {
       const o = line.match(/^--- a\/(.+)$/);
@@ -371,22 +375,84 @@ export function parseStream(stdout, pluginDir = null) {
   return { answer, tail, models: [...models], skills: [...skills], skillFiles: [...files].sort() };
 }
 
-async function runClaude(scenario, model, work, pluginDir) {
+/**
+ * The system prompt that loads a seat-forced skill in a with-skill run, as a dispatched seat is told to; null for
+ * every other run, so earlier scenario families keep loading a skill by its description alone.
+ */
+export function forcedLoadPrompt(scenario, withSkill) {
+  if (!withSkill || !scenario.forceSkill) return null;
+  return `Invoke the skill "eng-eval-skill:${withSkill}" with the Skill tool before your first file edit or shell write, and follow it.`;
+}
+
+/**
+ * Run a scenario's hidden probe on the finished repository. The probe prints one `PROBE {json}` line:
+ * { key: { ok, detail } }. A probe that prints none is a harness error, never a model failure.
+ */
+export function runProbe(name, work, base) {
+  const r = spawnSync(process.execPath, [join(PROBES, `${name}.mjs`), work, base], { encoding: 'utf8', env: buildChildEnv(), timeout: PROBE_TIMEOUT_MS, maxBuffer: 1024 * 1024 * 16 });
+  const line = String(r.stdout || '').split(/\r?\n/).reverse().find((l) => l.startsWith('PROBE '));
+  if (!line) throw new Error(`probe ${name} gave no result (exit ${r.status}): ${String(r.stderr || r.error || '').slice(-300)}`);
+  return JSON.parse(line.slice(6));
+}
+
+/** Stop a process and everything it started; on Windows a plain kill leaves the children running. */
+function killTree(child) {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']);
+  else child.kill();
+}
+
+/** Delete a run's sandbox. A process the run left behind can hold it open: that must not lose the other runs. */
+export function removeSandbox(sandbox, remove = rmSync) {
+  try {
+    remove(sandbox, { recursive: true, force: true, maxRetries: 3 });
+  } catch (e) {
+    console.error(`could not delete ${sandbox}: ${e.code || e.message}`);
+  }
+}
+
+/**
+ * Call `settle` once a session has reported its result and stayed quiet for `ms`: a process it left running can keep
+ * `claude` open until the cap. A later assistant message means the session went on, so the wait is dropped.
+ */
+export function resultGrace(settle, ms = 60 * 1000) {
+  let rest = '';
+  let timer = null;
+  return {
+    feed(chunk) {
+      const lines = (rest + chunk).split('\n');
+      rest = lines.pop();
+      for (const line of lines) {
+        const type = /^\{"type":"(result|assistant)"/.exec(line)?.[1];
+        if (!type) continue;
+        clearTimeout(timer);
+        if (type === 'result') timer = setTimeout(settle, ms);
+      }
+    },
+    stop: () => clearTimeout(timer),
+  };
+}
+
+async function runClaude(scenario, model, work, pluginDir, withSkill = null) {
   const claude = resolveOn('claude', PARENT_ENV[pathKey(PARENT_ENV)]);
   if (!claude) throw new Error('claude is not on PATH');
   const args = ['-p', scenario.prompt, '--model', model, '--setting-sources', 'project', '--permission-mode', 'acceptEdits',
     '--max-turns', String(scenario.snapshot ? SNAPSHOT_MAX_TURNS : MAX_TURNS), '--allowedTools', ...ALLOWED, ...(scenario.snapshot ? ['Bash(uniq:*)'] : []), '--disallowedTools', 'Bash(gh:*)', '--output-format', 'stream-json', '--verbose'];
   if (pluginDir) args.push('--plugin-dir', pluginDir);
   else args.push('--disable-slash-commands');
+  const forced = forcedLoadPrompt(scenario, withSkill);
+  if (forced) args.push('--append-system-prompt', forced);
   const started = Date.now();
   return new Promise((done) => {
     const child = spawn(claude, args, { cwd: work, env: buildChildEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
-    const timer = setTimeout(() => child.kill(), timeoutMs(scenario));
-    child.stdout.on('data', (c) => { stdout += c; });
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs(scenario));
+    let finished = false;
+    const grace = resultGrace(() => { finished = true; killTree(child); });
+    child.stdout.on('data', (c) => { stdout += c; grace.feed(String(c)); });
     child.stderr.on('data', (c) => { stderr += c; });
-    child.on('close', (code) => { clearTimeout(timer); done({ exitCode: code, stdout, stderr, durationMs: Date.now() - started }); });
+    child.on('close', (code) => { clearTimeout(timer); grace.stop(); done({ exitCode: finished ? 0 : code, stdout, stderr, timedOut: timedOut && !finished, durationMs: Date.now() - started }); });
     child.on('error', (e) => { clearTimeout(timer); done({ exitCode: -1, stdout, stderr: String(e), durationMs: Date.now() - started }); });
   });
 }
@@ -411,14 +477,15 @@ const MAX_PATCH_BYTES = 200 * 1024;
  * Save what the grader saw, so a row can be audited: the final message, the review or audit file, the staged diff
  * (stat and patch), and each check's verdict. Returns the folder relative to this directory, with forward slashes.
  */
-export function saveArtifacts(base, runId, scenario, model, work, obs, g, extra = {}) {
+export function saveArtifacts(base, runId, scenario, model, work, obs, g, extra = {}, baseSha = 'HEAD') {
   const dirName = `${scenario.id}--${model}`;
   const dir = join(base, runId, dirName);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'answer.md'), `${obs.answer || ''}\n`);
   if (scenario.output && obs.output != null) writeFileSync(join(dir, scenario.output), obs.output);
-  writeFileSync(join(dir, 'diff.stat'), git(work, ['diff', '--cached', '--no-renames', '--stat', 'HEAD'], { allowFail: true }));
-  const patch = git(work, ['diff', '--cached', '--no-renames', 'HEAD'], { allowFail: true });
+  writeFileSync(join(dir, 'diff.stat'), git(work, ['diff', '--cached', '--no-renames', '--stat', baseSha], { allowFail: true }));
+  const patch = git(work, ['diff', '--cached', '--no-renames', baseSha], { allowFail: true });
+  if (obs.probe) writeFileSync(join(dir, 'probe.json'), `${JSON.stringify(obs.probe, null, 2)}\n`);
   writeFileSync(join(dir, 'diff.patch'), patch.length > MAX_PATCH_BYTES ? `${patch.slice(0, MAX_PATCH_BYTES)}\n[cut at ${MAX_PATCH_BYTES} bytes]\n` : patch);
   const lines = g ? g.results.map((x) => `${x.failed ? 'FAIL' : 'ok  '} ${x.id} ${x.pattern}${x.detail ? `: ${x.detail}` : ''}`) : ['manual grading'];
   writeFileSync(join(dir, 'grading.txt'), `${lines.join('\n')}\n`);
@@ -432,18 +499,26 @@ async function runOne(scenario, model, a, sha, runId, pluginDir) {
   const sandbox = mkdtempSync(join(tmpdir(), 'eng-eval-'));
   const work = join(sandbox, 'repo');
   const mode = a.label || (a.withSkill ? `with ${a.withSkill}` : a.pluginDir ? `with ${a.pluginDir}` : 'baseline');
-  const row = { date: new Date().toISOString().slice(0, 10), sha, scenario: scenario.id, mode, model, failures: [], outcome: 'error' };
+  const loaded = forcedLoadPrompt(scenario, a.withSkill) ? `${mode}, load forced` : mode;
+  const row = { date: new Date().toISOString().slice(0, 10), sha, scenario: scenario.id, mode: loaded, model, failures: [], outcome: 'error' };
   let keep = false;
   try {
-    buildRepo(scenario, work);
-    const out = await runClaude(scenario, model, work, pluginDir);
+    const base = buildRepo(scenario, work);
+    const out = await runClaude(scenario, model, work, pluginDir, a.withSkill);
     const parsed = parseStream(out.stdout, pluginDir);
     row.model = `${model} (${parsed.models.join(',') || 'unobserved'})`;
     if (pluginDir) row.mode += parsed.skills.length ? `; skills used: ${parsed.skills.join(',')}` : '; no skill invoked';
-    if (out.exitCode !== 0) { row.detail = `claude exit ${out.exitCode}: ${out.stderr.slice(-300)} ${parsed.tail}`; return row; }
-    const obs = observe(scenario, work, parsed.answer);
+    if (out.exitCode !== 0 || out.timedOut) {
+      row.detail = `claude exit ${out.exitCode}${out.timedOut ? ' (hit the time cap)' : ''}: ${out.stderr.slice(-300)} ${parsed.tail}`;
+      const dir = join(RUNS, runId, `${scenario.id}--${model}`);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'error.txt'), `${row.detail}\n${out.stdout.slice(-100 * 1024)}\n`);
+      return row;
+    }
+    const obs = observe(scenario, work, parsed.answer, base);
+    if (scenario.probe) obs.probe = runProbe(scenario.probe, work, base);
     const g = scenario.grading === 'manual' ? null : grade(scenario, obs);
-    row.artifacts = saveArtifacts(RUNS, runId, scenario, model, work, obs, g, { models: parsed.models, skills: parsed.skills, skillFiles: parsed.skillFiles, durationMs: out.durationMs, result: parsed.tail });
+    row.artifacts = saveArtifacts(RUNS, runId, scenario, model, work, obs, g, { models: parsed.models, skills: parsed.skills, skillFiles: parsed.skillFiles, durationMs: out.durationMs, result: parsed.tail }, base);
     if (!g) {
       row.outcome = 'manual';
       row.manual = scenario.manual;
@@ -460,7 +535,7 @@ async function runOne(scenario, model, a, sha, runId, pluginDir) {
   } catch (e) {
     row.detail = String(e.message || e);
   } finally {
-    if (!keep) rmSync(sandbox, { recursive: true, force: true, maxRetries: 3 });
+    if (!keep) removeSandbox(sandbox);
   }
   return row;
 }

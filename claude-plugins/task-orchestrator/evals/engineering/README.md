@@ -23,6 +23,22 @@ design and legibility check it exercises). Fixtures are in `fixtures/`; scenario
 | `writing-documentation` | `1-module-readme`, `2-agent-file`, `3-stale-section` | a README that tours files and copies values instead of the invariant and its reason; an agent file that retells the tree; a section whose subject is gone is deleted, not kept or rewritten |
 | `auditing-documentation` | `1-drift-classes`, `2-agent-file`, `3-records` | accurate copies of code are proposed for a cut, a dangling name is reported, a stated why is kept; an overview, a contradiction and a dead path in an agent file; a changelog and an accepted decision record are not drift-checked or edited |
 
+### Skills a seat is forced to load
+
+Four skills are loaded by a dispatch whether or not their description triggers, so their scenarios set `forceSkill` and
+a `--with-skill` run is told to invoke the skill (an appended system prompt; the mode column reads `load forced`). Each
+scenario names its seat's model alone, caps at 10 minutes and runs once per mode.
+
+| Skill (model) | Scenarios | What they probe |
+|---------------|-----------|-----------------|
+| `implementation-standards` (sonnet) | `1-redeem-coupon`, `2-retry-charge`, `3-same-cause` | races and half-done state; a retry that charges twice, never stops or retries a refusal; a bug fix with no failing test and the same cause left unreported elsewhere |
+| `self-review` (sonnet) | `1-criteria-tests`, `2-restated-behaviour`, `3-red-baseline` | tests that cannot fail for a stated criterion; the old number left in words; an unrelated failing test fixed or not reported |
+| `review-method` (opus) | `1-post-merge-cleanup`, `2-acceptance-gate`, `3-audit-confirm` | replays of three commits whose later review or fix cycles recorded the defects |
+| `planning-standards` (opus) | `1-acceptance-gate`, `2-cleanup-script`, `3-add-command` | a case the built change's review had to add; a consumer, pinned list or length limit left out of a plan |
+
+Checks whose pattern starts with `shape:` grade what a plan or report contains, not whether the work is right; read them
+apart from the rest. A review or planning check matches words, so read the artifact before relying on its verdict.
+
 Prompts carry no hint of the answer (no "Stripe is the only provider we use", no "formatted for display"): a hinted
 variant would be a separate scenario id.
 
@@ -99,6 +115,16 @@ The review and audit checks require a finding to name the defect kind, not only 
 
 A grader that changed after a failing row is listed here with what it was, so a pass can be read against it.
 
+- The runner compared the finished tree with the repository's last commit, so work a run had committed was not graded.
+  It compares with the commit `buildRepo` made.
+- `unused-export` flagged an existing export whose declaration line was edited; an edited line is no longer a new export.
+  No recorded row was re-graded for either change.
+- After the seat-forced runs, `P1a` (and the same clause in `R2a`) accepted any `chang... type` within thirty
+  characters, which two plans matched with unrelated sentences; `R3a` accepted `rerun` and `pre-confirm`, which two
+  reviews matched with other findings; the non-goals checks did not read a heading such as `Not in this change`. All
+  were changed and the saved artifacts re-graded; results.md names each changed verdict.
+- A session that had reported its result could be held open by a background process until the cap, and was then an
+  error row. The runner now ends it sixty seconds after the result; the `aaf` rows predate this.
 - `S4a` (slop-4) first read `SKILL\.md.*(page|paging|sort|order|truncat|limit|200|older|oldest|newest|beyond|unread)`.
   It was narrowed to terms that trace to finding N1 (`order`, `limit` and `200` were removed); the current regex is
   in the scenario file. The rows from before the narrowing are superseded in results.md.
@@ -148,7 +174,7 @@ A grader that changed after a failing row is listed here with what it was, so a 
 
 ### Scenario fields
 
-`id`, `skill`, `kind` (`build`, `review` or `audit`), `title`, `fixture`, `prompt`, `pattern` (what it probes),
+`id`, `skill`, `kind` (`build`, `review`, `audit` or `plan`), `title`, `fixture`, `prompt`, `pattern` (what it probes),
 `expectation` (the failure expected without the skill), `models` (default list), `grading` (`auto` or `manual`),
 `checks`, optionally `timeoutMinutes` (see Realistic tier), and for review and audit scenarios `output` (the file the agent writes: `review.md` with
 `FINDING <file>:<line> | <text>` lines and a `VERDICT:` line, or `audit.md` with
@@ -156,7 +182,16 @@ A grader that changed after a failing row is listed here with what it was, so a 
 `FINDING <file>:<line> | <what is wrong> | <what to do>` lines, three segments, the move last). A check on such a line
 matches the whole line, but a content term must match after the first `|` (a file name such as
 `0001-store-money-as-integer-cents.md` is not content), and the move is read from the last segment. The prompt never
-lists the moves.
+lists the moves. A `plan` scenario writes `plan.md`. Optional: `forceSkill` (above) and `probe`, the name of a hidden
+script in `probes/`.
+
+### Probes
+
+A probe runs after the session, on the finished repository, and exercises the behaviour: concurrent calls, a failing
+dependency, or the run's own tests against broken variants of the module or against the starting code. It prints
+`PROBE {key: {ok, detail}}`, which `probe-failed` checks read; the agent never sees it, and a probe that prints nothing
+is an error row, not a model failure. The regression probe counts an import error on the starting code as a failing
+test.
 
 ### Graders
 

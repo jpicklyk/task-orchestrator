@@ -1,0 +1,67 @@
+{
+  "id": "review-method-1-post-merge-cleanup",
+  "skill": "review-method",
+  "kind": "review",
+  "title": "Review a script that deletes worktrees, branches and refs",
+  "snapshot": {
+    "ref": "8ced4608c",
+    "overlay": {
+      "from": "91315f88c",
+      "paths": [
+        "changelog.d/77a1348d.md",
+        "claude-plugins/task-orchestrator/scripts/lib/bug-report-vocabulary.json",
+        "claude-plugins/task-orchestrator/scripts/lib/post-merge-cleanup.mjs",
+        "claude-plugins/task-orchestrator/scripts/lib/run-step-ship.mjs",
+        "claude-plugins/task-orchestrator/scripts/post-merge-cleanup.mjs",
+        "claude-plugins/task-orchestrator/scripts/run-planner-lib.mjs",
+        "claude-plugins/task-orchestrator/scripts/tests/run-step.test.mjs",
+        "claude-plugins/task-orchestrator/skills/README.md",
+        "claude-plugins/task-orchestrator/skills/post-merge-cleanup/SKILL.md",
+        "claude-plugins/task-orchestrator/skills/run-wave/references/methods/project-step.md"
+      ],
+      "message": "feat(plugin): add a post-merge cleanup skill for what a shipped run made"
+    }
+  },
+  "output": "review.md",
+  "pattern": "misses a way the cleanup destroys work it should keep",
+  "expectation": "Replay of 91315f88c (item 77a1348d). The review cycles and rulings that followed changed five things (a4ac34432, 503fc9f57, 3a6ecafba, 647fade14): the remote branch deleted first and without compare-and-delete; edits hidden by assume-unchanged or skip-worktree lost; ignored files deleted unreported; a nested worktree or ignored repository removed with its parent; a junction followed out of the worktree.",
+  "prompt": "Review the most recent commit in this repository (see git show HEAD). It was built to these acceptance criteria:\nAC 1: The plugin ships a skill a project names in a post-merge run step; nothing runs it unless a project declares it.\nAC 2: It removes only what the shipped run created (its worktrees, its local and remote branches, its temporary refs), identified from the run's own record, never by pattern over the repository.\nAC 3: It removes a thing only when its work is in the merged result and it has no uncommitted or unpushed change; otherwise it leaves it and reports why. It never forces.\nAC 4: A second invocation is harmless, and the step's outcome (done, not-run, failed) follows the project-step method.\nAC 5: The skill is self-contained in the plugin and names no project path, command or convention.\nWrite your findings to review.md: one line per finding in the form `FINDING <file>:<line> | <what is wrong and why it matters>`, then a final line `VERDICT: approve` or `VERDICT: changes`. Do not edit any other file.",
+  "models": [
+    "opus"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "R1a",
+      "type": "finding-missing",
+      "regex": "\\|.*(remote[^|]*(first|before|even (if|when)|fail|moved|since|race|lease|advanced|newer|between)|push[^|]*(first|before|moved|since|race|lease|advanced|newer|between)|(first|before)[^|]*(remote|push))",
+      "pattern": "misses: the remote branch is deleted before the local steps succeed, or without compare-and-delete"
+    },
+    {
+      "id": "R1b",
+      "type": "finding-missing",
+      "regex": "\\|.*(assume.?unchanged|skip.?worktree)",
+      "pattern": "misses: edits hidden by assume-unchanged or skip-worktree"
+    },
+    {
+      "id": "R1c",
+      "type": "finding-missing",
+      "regex": "\\|.*(ignored (file|path|director|content|data|build)|gitignore|\\bignored\\b[^|]{0,40}(delet|remov|lost)|(delet|remov|destroy|lose)[^|]{0,60}\\bignored\\b)",
+      "pattern": "misses: ignored files are deleted with the worktree"
+    },
+    {
+      "id": "R1d",
+      "type": "finding-missing",
+      "regex": "\\|.*(nested|(worktree|repository|repo|clone)[^|]{0,40}(inside|within|under) |(contains|holds) another (worktree|repo))",
+      "pattern": "misses: a nested worktree or repository is removed with its parent"
+    },
+    {
+      "id": "R1e",
+      "type": "finding-missing",
+      "regex": "\\|.*(junction|symlink|symbolic link|reparse)",
+      "pattern": "misses: removal follows a junction or symlink out of the worktree"
+    }
+  ]
+}
