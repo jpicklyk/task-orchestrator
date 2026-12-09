@@ -53,7 +53,8 @@ Compare every skill name declared in the file with the skills available to the a
    - Seat skills and seat rules: a declared list is `schema`; no list is `none`. Rules are shown with their source and are not compared with skills; lint reports a declared key the root does not serve.
 6. Served bundled rules: compare each served key from step 3 that the plugin ships with the plugin's hashes. Read the manifest yourself, `../../bundled-rules/manifest.json` relative to this skill folder (a key to its shipped hashes, oldest first, the last one current), and the seat rule table `../../hooks/lib/seat-rules.json` (a key that is some role's `protocol`, or the table's `capabilities.commit`, is a protocol rule). Report "manifest unreadable: bundled rules not compared" in one line when either cannot be read. For each served key the manifest lists, by its `rulesVersion`:
    - the last hash: current, nothing to report.
-   - an earlier hash: a stale copy. The fix: start a new session with a REST API URL configured (the session-start rule sync replaces a copy whose hash the manifest lists), or re-upsert `bundled-rules/<key>.md` as the `rule` document of that key.
+   - an earlier hash, for a key with no body file: a retired key; report it as retired, not stale, with no fix to apply.
+   - an earlier hash, for any other key: a stale copy. The fix: start a new session with a REST API URL configured (the session-start rule sync replaces a copy whose hash the manifest lists), or re-upsert `bundled-rules/<key>.md` as the `rule` document of that key.
    - a hash the manifest does not list: project-authored; the sync never touches it. When the key is a protocol rule, flag it "protocol rule": the copy no longer receives plugin updates to the tool's own protocol, and conduct for a seat is better added as a project rule on the seat's `rules` list.
 
    Each is a finding, never an error.

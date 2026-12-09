@@ -113,7 +113,7 @@ test('S14: commit-discipline is retired: no body file; the git forms live in pro
   assert.equal(PC.includes('git '), true, 'fixture: the git forms live in protocol.commit')
 })
 
-test('S15: the manifest ends the append-only history of each new key at its current normalized sha256 and the retired commit-discipline keeps its four shipped hashes', () => {
+test('S15: the manifest history of each new key is append-only and ends at its current normalized sha256, and the retired commit-discipline keeps a four-entry history', () => {
   const hashOf = (key) => sha(normalizeForFingerprint(readFileSync(join(BUNDLED, `${key}.md`))))
   for (const key of ['protocol.commit', 'commit-message']) {
     assert.ok(Array.isArray(MANIFEST[key]), `${key} is in the manifest`)

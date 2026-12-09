@@ -334,7 +334,7 @@ Then run Rule seeding.
 
 ## Rule seeding (both modes)
 
-The plugin ships its rules in `<plugin root>/bundled-rules/`; `manifest.json` there lists every key (protocol keys first) and maps each to the list of hashes ever shipped, current one last. Config-sync's policy per key: absent on the server -> push; a known older hash -> overwrite; any other hash -> never touched, except under a `grammar.*` key, which is overwritten (grammar text is not replaceable).
+The plugin ships its rules in `<plugin root>/bundled-rules/`; `manifest.json` there lists every key (protocol keys first) and maps each to the list of hashes ever shipped, current one last. A key with no body file is retired: never pushed or upserted. Config-sync's policy per key: absent on the server -> push; a known older hash -> overwrite; any other hash -> never touched, except under a `grammar.*` key, which is overwritten (grammar text is not replaceable).
 
 **REST path** (an API URL resolves: `TASK_ORCHESTRATOR_API_URL`, a `client.json`, project-level or user-level, or an http(s) MCP registration). On a knowledge connection P5 already ran it; do not run it again, and go to the verification listing. Otherwise run the hook by hand with stdin closed so it behaves as SessionStart:
 
@@ -350,7 +350,7 @@ Project mode: run from the workspace directory. `--user` mode: prefix `AGENT_CON
 {"tool": "docs_read", "select": "list", "args": {"rootId": "<root-uuid>", "kind": "rule", "includeArchived": true}}
 ```
 
-Leave a key listed with `archivedAt` alone: an upsert to an archived document fails. On this path nothing restores it, and it stays archived. Only the SessionStart config-sync with an API URL restores an archived copy, and only one at a hash the manifest lists (a `grammar.*` copy at any hash), once the server holds a config that declares a type with a lifecycle. Then, per remaining manifest key, apply the same policy as `hooks/config-sync.mjs`:
+Leave a key listed with `archivedAt` alone: an upsert to an archived document fails. On this path nothing restores it, and it stays archived. Only the SessionStart config-sync with an API URL restores an archived copy, and only one at a hash the manifest lists (a `grammar.*` copy at any hash), once the server holds a config that declares a type with a lifecycle. Then, per remaining manifest key that has a body file, apply the same policy as `hooks/config-sync.mjs`:
 
 - server `contentHash` equals the manifest's current hash: in sync.
 - key absent, or the server hash is one of the manifest's older hashes: upsert it.
