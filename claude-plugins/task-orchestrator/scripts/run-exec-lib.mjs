@@ -16,7 +16,7 @@
 // to redact them (with any seatToken/orchestratorToken/coordinatorToken key) from the state it prints; nothing
 // renders them.
 
-import { extractLastBalancedJson } from './ralph-lib.mjs'
+import { extractLastBalancedJson } from './lib/balanced-json.mjs'
 import { formatProvenance, formatExtraSeats, parseExtraSeats, formatReviewFail, FIX_CYCLE_SEAT_RE } from './provenance-lib.mjs'
 import { sumUsage, transcriptMeters } from './lib/meters.mjs'
 import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report.mjs'
