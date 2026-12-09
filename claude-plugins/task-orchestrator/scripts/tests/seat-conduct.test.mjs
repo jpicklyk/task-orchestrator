@@ -93,8 +93,8 @@ test('S5: the manifest lists seat-conduct by its hash and each protocol key as i
   const m = manifest()
   assert.deepEqual(m[SC], [sha(normalizeForFingerprint(raw(SC)))])
   const base = {
-    'protocol.entry-seat': ['894c623685f9c95597091f6cadac451e9983c0767bb8573f63fd942abb062c19', 9],
-    'protocol.in-phase-seat': ['0f442651f875b796a1011b5acbd4990e9c05bdc163414c36e621aa67ff52b461', 7],
+    'protocol.entry-seat': ['e33f58134a752db93a3ae471168b323d7314e60c8a642c67538882ec82c29618', 10],
+    'protocol.in-phase-seat': ['1249b67ebfa4822d362cde4de3c241cc9fe034e574f524c81e863809c1aa44c4', 8],
     'protocol.read-only-agent': ['c2fe7faa98f485e97300f229544968c08804db5b9e7f1a4ce1eb71abfedd0f4b', 6],
   }
   for (const [key, [lastAtBase, length]] of Object.entries(base)) {
