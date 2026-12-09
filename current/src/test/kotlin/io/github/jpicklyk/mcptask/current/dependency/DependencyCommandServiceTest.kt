@@ -559,4 +559,104 @@ class DependencyCommandServiceTest {
 
             assertEquals(2, stored(a, first, second).size)
         }
+
+    // ------------------------------------------------------------------
+    // create: a BLOCKS chain from an ancestor to its own descendant through other items
+    // ------------------------------------------------------------------
+
+    private fun assertChainRejected(
+        error: DomainError,
+        vararg named: UUID
+    ) {
+        assertAncestorRejected(error)
+        val violation = assertIs<ErrorDetail.InvalidRequest>(error.detail).fields.single()
+        assertEquals(Dependency.ANCESTOR_DESCENDANT_REASON, violation.reason)
+        for (id in named) assertTrue(error.message.contains(id.toString()), "the message names the chain item $id: ${error.message}")
+    }
+
+    @Test
+    fun `create refuses the second edge of a chain from a parent through another item to its child`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+            service.create(listOf(dep(a, b)), caller = null).ok()
+
+            assertChainRejected(service.create(listOf(dep(b, child)), caller = null).err(), a, b, child)
+            assertEquals(1, stored(a, b, child).size, "the refused edge is not stored")
+        }
+
+    @Test
+    fun `create refuses the first edge of the chain when the second is stored, the reverse order`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+            service.create(listOf(dep(b, child)), caller = null).ok()
+
+            assertChainRejected(service.create(listOf(dep(a, b)), caller = null).err(), a, b, child)
+            assertEquals(1, stored(a, b, child).size)
+        }
+
+    @Test
+    fun `create refuses a chain whose two edges arrive in one request and stores nothing`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+
+            assertChainRejected(service.create(listOf(dep(a, b), dep(b, child)), caller = null).err(), a, b, child)
+            assertChainRejected(service.create(listOf(dep(b, child), dep(a, b)), caller = null).err(), a, b, child)
+            assertChainRejected(
+                service.create(listOf(dep(child, b, DependencyType.IS_BLOCKED_BY), dep(b, a, DependencyType.IS_BLOCKED_BY)), caller = null).err(),
+                a,
+                b,
+                child
+            )
+            assertEquals(0, stored(a, b, child).size)
+        }
+
+    @Test
+    fun `create refuses a longer chain and a chain that ends at a grandchild`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+            val grandchild = childOf("grandchild", child)
+            service.create(listOf(dep(a, b), dep(b, c)), caller = null).ok()
+
+            assertChainRejected(service.create(listOf(dep(c, child)), caller = null).err(), a, b, c, child)
+            assertChainRejected(service.create(listOf(dep(c, grandchild)), caller = null).err(), a, b, c, grandchild)
+            assertEquals(2, stored(a, b, c, child, grandchild).size)
+        }
+
+    @Test
+    fun `create refuses a chain whatever the unblockAt of its edges`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+            service.create(listOf(dep(a, b, unblockAt = "work")), caller = null).ok()
+
+            assertChainRejected(service.create(listOf(dep(b, child, unblockAt = "work")), caller = null).err(), a, b, child)
+            assertChainRejected(service.create(listOf(dep(b, child)), caller = null).err(), a, b, child)
+        }
+
+    @Test
+    fun `create accepts the same chain between siblings, through RELATES_TO, and from a descendant up to an ancestor`(): Unit =
+        runBlocking {
+            val first = childOf("first", a)
+            val second = childOf("second", a)
+
+            // Siblings: no item of the chain is the other's ancestor.
+            service.create(listOf(dep(first, b), dep(b, second)), caller = null).ok()
+            // A RELATES_TO link breaks the chain, in either position.
+            service.create(listOf(dep(a, c, DependencyType.RELATES_TO), dep(c, first)), caller = null).ok()
+            service.create(listOf(dep(a, d), dep(d, second, DependencyType.RELATES_TO)), caller = null).ok()
+            // A descendant that blocks an ancestor through another item: the ancestor already waits on its subtree.
+            service.create(listOf(dep(second, e), dep(e, a)), caller = null).ok()
+
+            assertEquals(8, stored(a, b, c, d, e, first, second).size)
+        }
+
+    @Test
+    fun `create accepts a chain that reaches the descendant through a different hierarchy line`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+            val otherChild = childOf("other child", b)
+            // a blocks c, c blocks b's child, and a's child blocks c: no line joins a to a's own subtree.
+            service.create(listOf(dep(a, c), dep(c, otherChild), dep(child, c)), caller = null).ok()
+
+            assertEquals(3, stored(a, b, c, child, otherChild).size)
+        }
 }

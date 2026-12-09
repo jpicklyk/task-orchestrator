@@ -551,4 +551,79 @@ class WorkTreeServiceTest {
             assertAncestorRejected(service.plan(attach(TreeDepInput(existing(project.id), ref("c1")))).err())
             assertEquals(0, count("dependencies"))
         }
+
+    // ------------------------------------------------------------------ BLOCKS chains from an ancestor to its descendant
+
+    @Test
+    fun `plan refuses a BLOCKS chain from a new item through its sibling to its own child in either edge order and writes nothing`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val rig = rig(dir)
+            val service = workTreeService(ToolServiceRegistry(rig.ctx).get(ItemWriteToolServices::class))
+            val children = listOf(item("x"), item("c1"), item("y"), item("gc", parentRef = "c1"), item("ggc", parentRef = "gc"))
+            val chains =
+                listOf(
+                    listOf(TreeDepInput(ref("c1"), ref("x")), TreeDepInput(ref("x"), ref("gc"))),
+                    listOf(TreeDepInput(ref("x"), ref("gc")), TreeDepInput(ref("c1"), ref("x"))),
+                    listOf(TreeDepInput(ref("c1"), ref("x")), TreeDepInput(ref("x"), ref("y")), TreeDepInput(ref("y"), ref("ggc")))
+                )
+
+            for (deps in chains) {
+                val error = service.plan(request(children = children, deps = deps)).err()
+                assertAncestorRejected(error)
+                assertTrue(error.message.contains("'x'"), error.message)
+                assertAncestorRejected(service.create(request(children = children, deps = deps)).err())
+            }
+            assertEquals(0, count("work_items"))
+            assertEquals(0, count("dependencies"))
+        }
+
+    @Test
+    fun `plan accepts the same chain between siblings and a chain broken by RELATES_TO`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val rig = rig(dir)
+            val service = workTreeService(ToolServiceRegistry(rig.ctx).get(ItemWriteToolServices::class))
+            val children = listOf(item("x"), item("c1"), item("c2"))
+            val root = ref(WorkTreeService.ROOT_REF)
+
+            val tree =
+                service
+                    .create(
+                        request(
+                            children = children,
+                            deps =
+                                listOf(
+                                    TreeDepInput(ref("c1"), ref("x")),
+                                    TreeDepInput(ref("x"), ref("c2")),
+                                    TreeDepInput(root, ref("x"), DependencyType.RELATES_TO)
+                                )
+                        )
+                    ).ok()
+
+            assertEquals(3, tree.deps.size)
+        }
+
+    @Test
+    fun `plan refuses a BLOCKS chain through a stored item that joins a stored ancestor and a new item`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val rig = rig(dir)
+            val project = rig.seed("Project")
+            val other = rig.seed("Other")
+            val service = workTreeService(ToolServiceRegistry(rig.ctx).get(ItemWriteToolServices::class))
+            fun under(vararg deps: TreeDepInput) = request(children = listOf(item("c1")), parentId = project.id, deps = deps.toList())
+
+            assertAncestorRejected(
+                service.plan(under(TreeDepInput(existing(project.id), existing(other.id)), TreeDepInput(existing(other.id), ref("c1")))).err()
+            )
+            assertAncestorRejected(
+                service.plan(under(TreeDepInput(existing(other.id), ref("c1")), TreeDepInput(existing(project.id), existing(other.id)))).err()
+            )
+            service.plan(under(TreeDepInput(existing(other.id), existing(project.id)), TreeDepInput(existing(other.id), ref("c1")))).ok()
+            assertEquals(0, count("dependencies"))
+        }
 }
