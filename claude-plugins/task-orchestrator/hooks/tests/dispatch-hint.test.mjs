@@ -182,7 +182,7 @@ test('S4 probe: results absent, null or [] -> {}', () => {
 test('no dispatch key -> agent=none and mode-aware model fallback', () => {
   const wf = ctx(run(BASE, call([ok(A, 'work')])));
   assert.match(wf, /agent=none model=class default effort=class default - pass model and effort explicitly$/);
-  const sc = ctx(run(`${BASE}extensions:\n  claude-code:\n    orchestration:\n      mode: schema\n`, call([ok(A, 'work')])));
+  const sc = ctx(run(`${BASE}extensions:\n  claude-code:\n    steering: schema\n`, call([ok(A, 'work')])));
   assert.match(sc, /agent=none model=unset effort=unset - pass model and effort explicitly$/);
   assert.ok(!sc.includes('class default'));
 });
@@ -196,7 +196,7 @@ test('effort is always shown: the profile value, else the mode-aware fallback', 
 
 test('mode off, headless, no config -> {}', () => {
   const c = call([ok(A, 'work')]);
-  assert.deepEqual(run(`${BASE}extensions:\n  claude-code:\n    orchestration:\n      mode: off\n`, c), {});
+  assert.deepEqual(run(`${BASE}extensions:\n  claude-code:\n    steering: off\n`, c), {});
   assert.deepEqual(run(BASE, c, { TASK_ORCHESTRATOR_MODE: 'headless-iteration' }), {});
   assert.deepEqual(run(null, c), {});
 });

@@ -26,7 +26,7 @@ ownership.
   field of each task-orchestrator request, reads included. Keep it out of your output, commits and
   notes. The server answering `unauthenticated` means your seat is no longer valid: halt.
 - Fill notes with `notes_write` `upsert`, using the note keys your dispatch names for your seat. `note_owned_by_other` is final (no takeover is possible): log it as a finding.
-- The only sanctioned way for an in-phase seat to stop the item is the `runs_write` `raise` that
+- The only sanctioned way for an in-phase seat to stop the item is the `decisions_write` `raise` that
   your dispatch names. Without one, report the blocker in your return instead.
 - **A raise carries its evidence.** Fill `context` with what the answer needs (what you found,
   where, and why the options differ), within 1000 characters, and `links` with the notes or commits

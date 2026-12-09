@@ -396,7 +396,7 @@ test('S8 (AC5): the open names tokenOut to tokens/coordinator.token; a saved ans
   assert.ok(Array.isArray(open.tokenOut) && open.tokenOut.length >= 1)
   const tok = open.tokenOut.find((t) => /\/tokens\/coordinator\.token$/.test(norm(t.path)))
   assert.ok(tok, 'tokenOut writes the run token to tokens/coordinator.token')
-  assert.match(tok.field, /(orchestratorToken|coordinatorToken)$/)
+  assert.match(tok.field, /orchestratorToken$/)
   // carry on honestly: the token file lands, the field is removed from the saved answer
   const sent = p.send(p.carry(r.out.actions))
   assert.equal(sent.code, 0, sent.stderr)

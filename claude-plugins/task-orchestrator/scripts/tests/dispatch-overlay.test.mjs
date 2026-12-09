@@ -8,7 +8,7 @@ import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
-  loadPolicy, forClass, classNames, CLASS_ALIASES, canonicalClassName, mergeClassOverlay,
+  loadPolicy, forClass, classNames, mergeClassOverlay,
   tierPolicy, mergeTierOverride, renderTierBlock,
 } from '../lib/dispatch-policy.mjs';
 import { loadProjectOverlay, projectForClass, projectClasses } from '../lib/dispatch-overlay.mjs';
@@ -45,7 +45,7 @@ function env(home, ceiling) {
   return e;
 }
 
-// A project with a project-scope config; overlay / legacy are written verbatim when given.
+// A project with a project-scope config; overlay and a removed tier-policy.json (legacy) are written verbatim when given.
 function makeProject({ overlay, legacy, config = true } = {}) {
   const root = tmp('overlay-proj-');
   const home = join(root, 'home');
@@ -83,12 +83,12 @@ function runCli(p, args = []) {
 
 const policy = () => loadPolicy();
 
-describe('S1 orchestrator class and the coordinator alias', () => {
-  test('forClass(orchestrator) is opus/medium; coordinator resolves to the same entry', () => {
+describe('S1 orchestrator class; coordinator is no longer a class name', () => {
+  test('forClass(orchestrator) is opus/medium; coordinator is an unknown class', () => {
     const o = forClass('orchestrator');
     assert.equal(o.model, 'opus');
     assert.equal(o.effort, 'medium');
-    assert.deepEqual(forClass('coordinator'), o);
+    assert.throws(() => forClass('coordinator'), /unknown dispatch class "coordinator"/);
   });
 });
 
@@ -101,17 +101,9 @@ describe('S2 class names', () => {
   });
 });
 
-describe('S3 alias table and prototype keys', () => {
-  test('CLASS_ALIASES is frozen and exactly coordinator -> orchestrator', () => {
-    assert.ok(Object.isFrozen(CLASS_ALIASES));
-    assert.deepEqual({ ...CLASS_ALIASES }, { coordinator: 'orchestrator' });
-    assert.equal(canonicalClassName('coordinator'), 'orchestrator');
-    assert.equal(canonicalClassName('review'), 'review');
-  });
-
+describe('S3 prototype keys', () => {
   for (const name of ['toString', 'constructor', '__proto__']) {
-    test(`${name} is not an alias and is an unknown class`, () => {
-      assert.equal(canonicalClassName(name), name);
+    test(`${name} is an unknown class`, () => {
       assert.throws(() => forClass(name), /unknown dispatch class/);
     });
   }
@@ -143,23 +135,11 @@ describe('S4 mergeClassOverlay field-wise merge', () => {
 });
 
 describe('S5 coordinator key in an overlay', () => {
-  test('lands on orchestrator and keeps the plugin model', () => {
-    const out = mergeClassOverlay(policy(), { coordinator: { effort: 'high' } });
-    assert.equal(out.orchestrator.effort, 'high');
-    assert.equal(out.orchestrator.model, 'opus');
-    assert.equal(out.coordinator, undefined);
-  });
-
-  test('both keys is an error naming both, in either order', () => {
-    for (const ov of [
-      { coordinator: { effort: 'high' }, orchestrator: { effort: 'low' } },
-      { orchestrator: { effort: 'low' }, coordinator: { effort: 'high' } },
-    ]) {
-      assert.throws(
-        () => mergeClassOverlay(policy(), ov, 'x.json'),
-        (e) => /coordinator/.test(e.message) && /orchestrator/.test(e.message),
-      );
-    }
+  test('is an unknown class naming the source and classes.coordinator', () => {
+    assert.throws(
+      () => mergeClassOverlay(policy(), { coordinator: { effort: 'high' } }, 'x.json'),
+      (e) => e.message.includes('x.json') && e.message.includes('classes.coordinator is an unknown class'),
+    );
   });
 });
 
@@ -218,10 +198,9 @@ describe('S7 projectForClass', () => {
     assert.deepEqual(projectForClass('review', { overlay: {} }), forClass('review'));
   });
 
-  test('coordinator name resolves through the overlay to orchestrator', () => {
-    const ov = { classes: { coordinator: { effort: 'high' } } };
-    assert.equal(projectForClass('orchestrator', { overlay: ov }).effort, 'high');
-    assert.equal(projectForClass('coordinator', { overlay: ov }).effort, 'high');
+  test('coordinator is an unknown class with or without an overlay', () => {
+    assert.throws(() => projectForClass('coordinator', { overlay: null }), /unknown dispatch class/);
+    assert.throws(() => projectForClass('orchestrator', { overlay: { classes: { coordinator: { effort: 'high' } } } }), /unknown class/);
   });
 
   test('an unknown class still throws', () => {
@@ -240,13 +219,10 @@ describe('S7 projectForClass', () => {
 });
 
 describe('S8 loadProjectOverlay', () => {
-  test('no file: everything null, no warnings', () => {
+  test('no file: everything null', () => {
     const p = makeProject();
     const o = loadProjectOverlay({ cwd: p.project, env: p.env });
-    assert.equal(o.file, null);
-    assert.equal(o.classes, null);
-    assert.equal(o.tiers, null);
-    assert.deepEqual(o.warnings, []);
+    assert.deepEqual(o, { file: null, classes: null, tiers: null, tiersSource: null });
   });
 
   test('valid file: classes and the file path', () => {
@@ -317,17 +293,14 @@ describe('S8 loadProjectOverlay', () => {
   });
 });
 
-describe('S8b legacy tier-policy.json through loadProjectOverlay', () => {
-  test('legacy alone supplies tiers, names itself as source, and warns naming both files', () => {
+describe('S8b the removed tier-policy.json beside the config is not read', () => {
+  test('alone: no tiers and no source', () => {
     const p = makeProject({ legacy: { thresholds: { directMaxFiles: 3 } } });
     const o = loadProjectOverlay({ cwd: p.project, env: p.env });
-    assert.deepEqual(o.tiers, { thresholds: { directMaxFiles: 3 } });
-    assert.equal(basename(o.tiersSource), 'tier-policy.json');
-    assert.equal(o.warnings.length, 1);
-    assert.ok(o.warnings[0].includes('tier-policy.json') && o.warnings[0].includes('dispatch-policy.json'), o.warnings[0]);
+    assert.deepEqual(o, { file: null, classes: null, tiers: null, tiersSource: null });
   });
 
-  test('overlay tiers win; legacy is not merged and a warning says it is ignored', () => {
+  test('beside an overlay: only the overlay tiers', () => {
     const p = makeProject({
       overlay: { tiers: { thresholds: { directMaxFiles: 4 } } },
       legacy: { thresholds: { delegatedMaxFiles: 9 } },
@@ -335,24 +308,21 @@ describe('S8b legacy tier-policy.json through loadProjectOverlay', () => {
     const o = loadProjectOverlay({ cwd: p.project, env: p.env });
     assert.deepEqual(o.tiers, { thresholds: { directMaxFiles: 4 } });
     assert.equal(basename(o.tiersSource), 'dispatch-policy.json');
-    assert.ok(o.warnings.some((w) => w.includes('tier-policy.json')), o.warnings.join('|'));
   });
 });
 
 describe('S9-S12 tier-policy CLI', () => {
   const merged = (t) => renderTierBlock(mergeTierOverride(clone(tierPolicy()), t));
 
-  test('S9 legacy alone applies, exit 0, stderr deprecation names both files', () => {
-    const t = { thresholds: { directMaxFiles: 3 } };
-    const p = makeProject({ legacy: t });
+  test('S9 a tier-policy.json alone is not read: stdout is the fragment, stderr empty', () => {
+    const p = makeProject({ legacy: { thresholds: { directMaxFiles: 3 } } });
     const r = runCli(p);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout, merged(t));
-    assert.ok(r.stderr.includes('tier-policy.json'), r.stderr);
-    assert.ok(r.stderr.includes('dispatch-policy.json'), r.stderr);
+    assert.equal(r.stdout, norm(readFileSync(FRAGMENT, 'utf8')));
+    assert.equal(r.stderr, '');
   });
 
-  test('S10 overlay tiers win over legacy; stderr names the ignored legacy file', () => {
+  test('S10 overlay tiers apply beside a tier-policy.json, which is not read', () => {
     const p = makeProject({
       overlay: { tiers: { thresholds: { directMaxFiles: 4 } } },
       legacy: { thresholds: { directMaxFiles: 3 } },
@@ -361,17 +331,17 @@ describe('S9-S12 tier-policy CLI', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.stdout.includes('| 1-4 files,'), r.stdout);
     assert.ok(!r.stdout.includes('| 1-3 files,'), r.stdout);
-    assert.ok(r.stderr.includes('tier-policy.json'), r.stderr);
+    assert.equal(r.stderr, '');
   });
 
-  test('S11a overlay with classes only leaves the legacy file in force', () => {
+  test('S11a overlay with classes only and a tier-policy.json: the plugin tiers', () => {
     const p = makeProject({
       overlay: { classes: { review: { effort: 'low' } } },
       legacy: { thresholds: { directMaxFiles: 3 } },
     });
     const r = runCli(p);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout, merged({ thresholds: { directMaxFiles: 3 } }));
+    assert.equal(r.stdout, norm(readFileSync(FRAGMENT, 'utf8')));
   });
 
   test('S11b overlay tiers alone applies with an empty stderr', () => {
@@ -383,7 +353,7 @@ describe('S9-S12 tier-policy CLI', () => {
     assert.equal(r.stderr, '');
   });
 
-  test('S12 no overlay and no legacy: stdout is the fragment, stderr empty', () => {
+  test('S12 no overlay: stdout is the fragment, stderr empty', () => {
     const p = makeProject();
     const r = runCli(p);
     assert.equal(r.status, 0, r.stderr);
@@ -519,10 +489,8 @@ describe('S16 projectClasses', () => {
     for (const k of Object.keys(base)) if (k !== 'review') assert.deepEqual(got[k], base[k]);
   });
 
-  test('the coordinator alias lands on orchestrator and no coordinator key appears', () => {
-    const got = projectClasses({ overlay: { classes: { coordinator: { effort: 'high' } } } });
-    assert.equal(got.orchestrator.effort, 'high');
-    assert.ok(!('coordinator' in got));
+  test('a coordinator key is an unknown class', () => {
+    assert.throws(() => projectClasses({ overlay: { classes: { coordinator: { effort: 'high' } } } }), /classes\.coordinator is an unknown class/);
   });
 });
 

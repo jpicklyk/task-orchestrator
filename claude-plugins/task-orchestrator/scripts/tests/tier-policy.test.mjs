@@ -74,10 +74,11 @@ function makeProject({ override } = {}) {
     join(project, '.taskorchestrator', 'config.yaml'),
     'project:\n  rootId: 0f4099f8-9861-45a7-ad58-e29aad2651fd\n',
   );
+  // A located override is the `tiers` of the project dispatch overlay; a string is written verbatim.
   if (override !== undefined) {
     writeFileSync(
-      join(project, '.taskorchestrator', 'tier-policy.json'),
-      typeof override === 'string' ? override : JSON.stringify(override),
+      join(project, '.taskorchestrator', 'dispatch-policy.json'),
+      typeof override === 'string' ? override : JSON.stringify({ tiers: override }),
     );
   }
   return { root, home, project };
@@ -415,7 +416,7 @@ describe('S9 CLI failures', () => {
     const r = runCli([], { cwd: p.project, home: p.home, ceiling: p.root });
     assert.equal(r.status, 1);
     assert.equal(r.stdout, '');
-    assert.ok(r.stderr.includes('tier-policy.json'), r.stderr);
+    assert.ok(r.stderr.includes('dispatch-policy.json'), r.stderr);
     assert.ok(r.stderr.includes('classes'), r.stderr);
   });
 
@@ -563,8 +564,8 @@ describe('S11 generator on a tmp copy', () => {
     const root = copyTree();
     mkdirSync(join(root, '.taskorchestrator'), { recursive: true });
     writeFileSync(
-      join(root, '.taskorchestrator', 'tier-policy.json'),
-      JSON.stringify({ thresholds: { directMaxFiles: 7 } }),
+      join(root, '.taskorchestrator', 'dispatch-policy.json'),
+      JSON.stringify({ tiers: { thresholds: { directMaxFiles: 7 } } }),
     );
     const snap = () => [FRAG_REL, ...CONSUMERS].map((p) => read(root, p));
     const before = snap();

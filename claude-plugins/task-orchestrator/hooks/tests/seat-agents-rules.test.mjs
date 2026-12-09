@@ -273,11 +273,11 @@ function toolsInBlocks(file) {
     .map((b) => b.value?.tool);
 }
 
-test('S8: in-phase-seat claude section names items_read, notes_write, runs_write and raise; no block calls advance', () => {
+test('S8: in-phase-seat claude section names items_read, notes_write, runs_write (end_seat), decisions_write and raise; no block calls advance', () => {
   const file = rulePath('protocol.in-phase-seat');
   const section = sectionOf(readText(file), 'claude:');
   assert.notEqual(section, null);
-  assert.deepEqual(missingTicked(section, ['items_read', 'notes_write', 'runs_write', 'raise']), []);
+  assert.deepEqual(missingTicked(section, ['items_read', 'notes_write', 'runs_write', 'end_seat', 'decisions_write', 'raise']), []);
   assert.ok(!toolsInBlocks(file).includes('advance'), 'a non-entry seat never calls advance');
 });
 
@@ -295,16 +295,17 @@ test('S8: read-only-agent claude section names items_read, notes_write and end_s
 
 // ---- S9: implementer deviation raise ------------------------------------------------------------------
 
-test('S9: implementer.md keeps "## Deviations requested" and carries the runs_write raise with its required fields', () => {
+test('S9: implementer.md keeps "## Deviations requested" and carries the decisions_write raise with its required fields', () => {
   const text = readText(agentPath('implementer'));
-  const raiseFields = Object.entries(CATALOG.tools.runs_write.entries.raise.fields)
+  const raiseFields = Object.entries(CATALOG.tools.decisions_write.entries.raise.fields)
     .filter(([, f]) => f.required)
     .map(([name]) => name);
   assert.ok(raiseFields.length >= 4, 'the catalog lists the required raise fields');
   const wordRe = (w) => new RegExp(`(?<![A-Za-z0-9_])${w}(?![A-Za-z0-9_])`);
   const missingWords = ['raise', 'deviation', 'block', ...raiseFields].filter((w) => !wordRe(w).test(text));
   assert.deepEqual(missingWords, []);
-  assert.deepEqual(missingPlain(text, ['## Deviations requested', 'runs_write', 'awaiting_decision', 'decisionId']), []);
+  assert.deepEqual(missingPlain(text, ['## Deviations requested', 'decisions_write', 'awaiting_decision', 'decisionId']), []);
+  assert.ok(!text.includes('runs_write'), 'the implementer raises with decisions_write, never the deprecated runs_write op');
 });
 
 // ---- S10 / S11: carry-in contract ----------------------------------------------------------------------

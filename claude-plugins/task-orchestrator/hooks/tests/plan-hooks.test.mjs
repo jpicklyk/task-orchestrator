@@ -122,7 +122,7 @@ function assertDirective(hook, out, label = '') {
 }
 
 const BASE = 'project:\n  rootId: 11111111-1111-1111-1111-111111111111\n';
-const ext = (mode) => `${BASE}extensions:\n  claude-code:\n    orchestration:\n      mode: ${mode}\n`;
+const ext = (mode) => `${BASE}extensions:\n  claude-code:\n    steering: ${mode}\n`;
 
 for (const hook of HOOKS) {
   test(`S8 ${hook.name}: registered under ${hook.event} with matcher ${hook.matcher}, and its skill exists`, () => {
@@ -177,9 +177,8 @@ for (const hook of HOOKS) {
     assertDirective(hook, exec(hook, fx, { ...hook.stdin, session_id: 'other-session' }), 'other session');
   });
 
-  test(`S8 ${hook.name}: steering off (block, inline, any case) -> {}`, () => {
+  test(`S8 ${hook.name}: steering off (any case) -> {}`, () => {
     assert.deepEqual(run(hook, ext('off')), {});
-    assert.deepEqual(run(hook, `${BASE}extensions:\n  claude-code:\n    orchestration: { mode: off }\n`), {});
     assert.deepEqual(run(hook, ext('OFF')), {});
   });
 

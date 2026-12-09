@@ -1,5 +1,5 @@
-// Where a plan's declared steps come from (a5ecf650): the served runSteps or the run-profile postRun fallback,
-// and the shape a served list must have. The good and bad values are the server's own case list.
+// Where a plan's declared steps come from (a5ecf650): the served runSteps only (run-profile postRun was removed in
+// 5.0 and is ignored with a warning), and the shape a served list must have. The good and bad values are the server's own case list.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -49,9 +49,9 @@ test('R8: every invalid case of the shared list is refused with one error naming
   }
 })
 
-test('R8: a run-profile postRun entry may still carry a command', () => {
+test('R8: a run-profile postRun is not validated: it is not read', () => {
   const snap = baseFixture()
-  snap.profile = { ...snap.profile, postRun: [{ step: 'a', when: 'accept', rule: 'r', command: 'make' }] }
+  snap.profile = { ...snap.profile, postRun: 'not a list' }
   assert.deepEqual(validateSnapshot(snap), { ok: true })
 })
 
@@ -59,8 +59,7 @@ test('R8: a run-profile postRun entry may still carry a command', () => {
 
 const SERVED = [{ step: 'served', when: 'post-merge', rule: 'r1', appliesTo: ['src/**'] }]
 const LOCAL = [{ step: 'local', when: 'post-merge', rule: 'r2', command: 'make' }]
-const DEPRECATED = 'run-profile.json postRun is deprecated, honoured this release only; declare run_steps in config.yaml'
-const NOT_SERVED = 'the server does not serve run_steps; using run-profile.json postRun'
+const IGNORED = 'profile.postRun is ignored: declare the steps as run_steps in config.yaml (removed in 5.0)'
 
 function plan({ feature, runSteps, postRun }) {
   const snap = baseFixture()
@@ -69,29 +68,24 @@ function plan({ feature, runSteps, postRun }) {
   if (postRun !== undefined) snap.profile = { ...snap.profile, postRun }
   const r = buildPlanDoc(snap, { now: '2026-09-28T12:00:00Z', scratchpad: join(tmpdir(), 'run-steps-scratch') })
   assert.equal(r.ok, true, JSON.stringify(r.errors))
-  const warnings = r.doc.meta.warnings.filter((w) => w === DEPRECATED || w === NOT_SERVED)
+  const warnings = r.doc.meta.warnings.filter((w) => w.includes('postRun') || w.includes('run_steps'))
   return { steps: r.doc.meta.postRun, warnings }
 }
 
-test('R7: a server with the feature and a declared list wins over postRun, with no warning', () => {
-  assert.deepEqual(plan({ feature: true, runSteps: SERVED, postRun: LOCAL }), { steps: SERVED, warnings: [] })
+test('R7: a server with the feature and a declared list gives the steps, with no warning', () => {
   assert.deepEqual(plan({ feature: true, runSteps: SERVED }), { steps: SERVED, warnings: [] })
-  assert.deepEqual(plan({ feature: true, runSteps: [], postRun: LOCAL }), { steps: [], warnings: [] })
+  assert.deepEqual(plan({ feature: true, runSteps: [] }), { steps: [], warnings: [] })
 })
 
-test('R7: a server with the feature and no declared list falls back to postRun with the deprecation warning', () => {
-  assert.deepEqual(plan({ feature: true, postRun: LOCAL }), { steps: LOCAL, warnings: [DEPRECATED] })
+test('R7: without the feature or a declared list there are no steps and no warning', () => {
+  assert.deepEqual(plan({ feature: true }), { steps: [], warnings: [] })
+  assert.deepEqual(plan({}), { steps: [], warnings: [] })
+  assert.deepEqual(plan({ runSteps: SERVED }), { steps: [], warnings: [] })
 })
 
-test('R7: a server without the feature uses postRun and says it serves no steps', () => {
-  assert.deepEqual(plan({ postRun: LOCAL }), { steps: LOCAL, warnings: [NOT_SERVED] })
-  assert.deepEqual(plan({ runSteps: SERVED, postRun: LOCAL }), { steps: LOCAL, warnings: [NOT_SERVED] })
-})
-
-test('R7: no postRun entries means no warning on any server', () => {
-  for (const feature of [true, false]) {
-    for (const postRun of [undefined, []]) {
-      assert.deepEqual(plan({ feature, postRun }), { steps: [], warnings: [] }, `feature=${feature}`)
-    }
-  }
+test('R7: a run-profile postRun is never a source and is named as ignored on any server', () => {
+  assert.deepEqual(plan({ feature: true, runSteps: SERVED, postRun: LOCAL }), { steps: SERVED, warnings: [IGNORED] })
+  assert.deepEqual(plan({ feature: true, postRun: LOCAL }), { steps: [], warnings: [IGNORED] })
+  assert.deepEqual(plan({ postRun: LOCAL }), { steps: [], warnings: [IGNORED] })
+  assert.deepEqual(plan({ runSteps: SERVED, postRun: [] }), { steps: [], warnings: [IGNORED] })
 })

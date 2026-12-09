@@ -161,7 +161,7 @@ function snapshot(name, text) {
 }
 
 const PROJECT = 'project:\n  rootId: 11111111-1111-1111-1111-111111111111\n  name: "Snapshot"\n';
-const ext = (mode) => `${PROJECT}extensions:\n  claude-code:\n    orchestration:\n      mode: ${mode}\n`;
+const ext = (mode) => `${PROJECT}extensions:\n  claude-code:\n    steering: ${mode}\n`;
 const ctx = (r) => normalize(r.out.hookSpecificOutput.additionalContext, r.fx);
 
 test('S13: orchestration-context workflow variant matches its snapshot', () => {

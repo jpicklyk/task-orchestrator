@@ -329,7 +329,7 @@ async function seedScenario(api, sc) {
   const budget = kind === 'attempt-cap' ? { attemptsPerSeat: 1 } : undefined;
   const open = await api.write('runs_write', [{ op: 'open', rootId, scopeId: feature.id, items, label, ...(budget ? { budget } : {}) }]);
   const runId = open.runId;
-  const token = open.orchestratorToken ?? open.coordinatorToken;
+  const token = open.orchestratorToken;
   const st = { rootId, runId, items, label, configYaml, decisionId: null };
 
   if (kind === 'decision') {

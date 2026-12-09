@@ -1,4 +1,5 @@
-// Coverage for the run-profile postRun / review declarations (U5, bc5421b3).
+// Coverage for the declared run steps (the served runSteps, which replaced run-profile postRun in 5.0) and the
+// run-profile review declaration (U5, bc5421b3).
 // Scenario ids S1-S15 match the item's `test-plan` note. Oracles: the item's task-scope D1-D6 and
 // E1-E10 (exact error text), snapshot.md appliesTo matching, never "what the code returns".
 // Imports only exported surface (run-planner-lib.mjs) plus the run-planner CLI as a subprocess.
@@ -23,10 +24,16 @@ const NOW = '2026-09-28T12:00:00Z'
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const baseFixture = () => JSON.parse(readFileSync(FIXTURE, 'utf8'))
 
-// Snapshot with the shipped fixture's profile replaced by `profile` (extra keys merged over the base).
+// Snapshot with the shipped fixture's profile replaced by `profile` (extra keys merged over the base); a
+// `runSteps` key is the served list instead, with the feature advertised.
 function snapWith(extra = {}) {
   const snap = baseFixture()
-  snap.profile = { ...snap.profile, ...extra }
+  const { runSteps, ...profile } = extra
+  snap.profile = { ...snap.profile, ...profile }
+  if ('runSteps' in extra) {
+    snap.runSteps = runSteps
+    snap.features = [...snap.features, 'runSteps']
+  }
   return snap
 }
 function errorsOf(extra) {
@@ -34,14 +41,14 @@ function errorsOf(extra) {
 }
 
 const ENTRY = { step: 'a', when: 'post-run', rule: 'some-rule' }
-const e2 = (i) => `profile.postRun[${i}] must have step and when (post-run, post-merge or accept)`
-const e2s = (i) => `profile.postRun[${i}] must name a skill, a rule or both`
-const e2r = (i) => `profile.postRun[${i}].rule must be a rule key`
-const e2k = (i) => `profile.postRun[${i}].skill must be a non-empty string`
-const e3 = (i) => `profile.postRun[${i}].command must be a non-empty string`
-const e4 = (i) => `profile.postRun[${i}].appliesTo must be an array of repo-relative patterns`
-const e5 = (i, step) => `profile.postRun[${i}].step "${step}" repeats an earlier step`
-const E1 = 'profile.postRun must be an array'
+const e2 = (i) => `runSteps[${i}] must have step and when (post-run, post-merge or accept)`
+const e2s = (i) => `runSteps[${i}] must name a skill, a rule or both`
+const e2r = (i) => `runSteps[${i}].rule must be a rule key`
+const e2k = (i) => `runSteps[${i}].skill must be a non-empty string`
+const e3 = (i) => `runSteps[${i}].command is refused: a step's command stays in the checkout`
+const e4 = (i) => `runSteps[${i}].appliesTo must be an array of repo-relative patterns`
+const e5 = (i, step) => `runSteps[${i}].step "${step}" repeats an earlier step`
+const E1 = 'runSteps must be an array'
 const E6 = 'profile.review must be "handoff", "generic" or an object'
 const E7 = 'profile.review.mode must be handoff or generic'
 const E8 = 'profile.review.skill must be a non-empty string'
@@ -69,13 +76,13 @@ function filesFile(dir, text) {
   return p
 }
 
-// ---- validateSnapshot: postRun and review ----
+// ---- validateSnapshot: runSteps and review ----
 
-test('S1: postRun with every field plus a handoff review object validates ok', () => {
+test('S1: runSteps with every field plus a handoff review object validates ok', () => {
   const r = validateSnapshot(snapWith({
-    postRun: [
+    runSteps: [
       { step: 'live-acceptance', when: 'post-merge', rule: 'live-checks' },
-      { step: 'red-proofs', when: 'post-merge', rule: 'red-proofs', command: 'node x.mjs <sha>', appliesTo: ['current/**'] },
+      { step: 'red-proofs', when: 'post-merge', rule: 'red-proofs', appliesTo: ['current/**'] },
       { step: 'p.1_x-y', when: 'post-run', rule: 'r0', extraKey: 'ignored' },
     ],
     review: { mode: 'handoff', skill: 'implement', step: 'wave.md Step 5', onFail: 'stop' },
@@ -83,15 +90,15 @@ test('S1: postRun with every field plus a handoff review object validates ok', (
   assert.equal(r.ok, true, JSON.stringify(r.errors))
 })
 
-test('S2: postRun present but not an array (null, object, string) gives exactly E1', () => {
+test('S2: runSteps present but not an array (null, object, string) gives exactly E1', () => {
   for (const bad of [null, {}, 'x']) {
-    const r = validateSnapshot(snapWith({ postRun: bad }))
+    const r = validateSnapshot(snapWith({ runSteps: bad }))
     assert.equal(r.ok, false, JSON.stringify(bad))
     assert.deepEqual(r.errors, [E1], JSON.stringify(bad))
   }
 })
 
-test('S3: malformed postRun entries give E2 at that index (a bad second entry is index 1)', () => {
+test('S3: malformed runSteps entries give E2 at that index (a bad second entry is index 1)', () => {
   const bads = [
     null,
     { when: 'post-run', rule: 'r' },
@@ -100,35 +107,35 @@ test('S3: malformed postRun entries give E2 at that index (a bad second entry is
     { step: 'a', rule: 'r' },
   ]
   for (const bad of bads) {
-    const r = validateSnapshot(snapWith({ postRun: [{ ...ENTRY, step: 'ok' }, bad] }))
+    const r = validateSnapshot(snapWith({ runSteps: [{ ...ENTRY, step: 'ok' }, bad] }))
     assert.equal(r.ok, false, JSON.stringify(bad))
     assert.deepEqual(r.errors, [e2(1)], JSON.stringify(bad))
   }
   // the same defect at index 0 reports index 0
-  assert.deepEqual(errorsOf({ postRun: [{ step: 'a', when: 'after', rule: 'r' }] }), [e2(0)])
+  assert.deepEqual(errorsOf({ runSteps: [{ step: 'a', when: 'after', rule: 'r' }] }), [e2(0)])
 })
 
-test('S4: command present and empty or non-string gives E3; absent is ok', () => {
-  for (const bad of ['', 5]) {
-    assert.deepEqual(errorsOf({ postRun: [{ ...ENTRY, command: bad }] }), [e3(0)], JSON.stringify(bad))
+test('S4: a command on a step is refused whatever its value; absent is ok', () => {
+  for (const bad of ['', 5, 'node x.mjs']) {
+    assert.deepEqual(errorsOf({ runSteps: [{ ...ENTRY, command: bad }] }), [e3(0)], JSON.stringify(bad))
   }
-  assert.equal(validateSnapshot(snapWith({ postRun: [ENTRY] })).ok, true)
+  assert.equal(validateSnapshot(snapWith({ runSteps: [ENTRY] })).ok, true)
 })
 
-test('S5: bad appliesTo values on a postRun entry give E4', () => {
+test('S5: bad appliesTo values on a runSteps entry give E4', () => {
   const bads = [[], '/abs', ['/abs'], ['C:/x'], ['../x'], ['a/../b'], [1], ['']]
   for (const bad of bads) {
-    assert.deepEqual(errorsOf({ postRun: [{ ...ENTRY, appliesTo: bad }] }), [e4(0)], JSON.stringify(bad))
+    assert.deepEqual(errorsOf({ runSteps: [{ ...ENTRY, appliesTo: bad }] }), [e4(0)], JSON.stringify(bad))
   }
-  assert.equal(validateSnapshot(snapWith({ postRun: [{ ...ENTRY, appliesTo: ['current/**', 'docs/*.md'] }] })).ok, true)
+  assert.equal(validateSnapshot(snapWith({ runSteps: [{ ...ENTRY, appliesTo: ['current/**', 'docs/*.md'] }] })).ok, true)
 })
 
 test('S6: a repeated step reports E5 at the later index only', () => {
-  const r = validateSnapshot(snapWith({ postRun: [{ ...ENTRY, step: 'a' }, { ...ENTRY, step: 'a', when: 'post-merge' }] }))
+  const r = validateSnapshot(snapWith({ runSteps: [{ ...ENTRY, step: 'a' }, { ...ENTRY, step: 'a', when: 'post-merge' }] }))
   assert.equal(r.ok, false)
   assert.deepEqual(r.errors, [e5(1, 'a')])
   // distinct steps (even differing only by a trailing character) do not repeat
-  assert.equal(validateSnapshot(snapWith({ postRun: [{ ...ENTRY, step: 'a' }, { ...ENTRY, step: 'a2' }] })).ok, true)
+  assert.equal(validateSnapshot(snapWith({ runSteps: [{ ...ENTRY, step: 'a' }, { ...ENTRY, step: 'a2' }] })).ok, true)
 })
 
 test('S7: review "handoff" and "generic" are ok; any other scalar or array gives E6', () => {
@@ -180,13 +187,13 @@ test('S10: buildPlanDoc meta.review and meta.postRun follow D3', () => {
   assert.deepEqual(plan({ review: { mode: 'generic', skill: 's' } }).meta.review, generic)
   const declared = [
     { step: 'one', when: 'post-merge', rule: 'r1' },
-    { step: 'two', when: 'post-run', rule: 'r2', command: 'node c.mjs', appliesTo: ['a/**'] },
+    { step: 'two', when: 'post-run', rule: 'r2', appliesTo: ['a/**'] },
     { step: 'three', when: 'post-merge', rule: 'r3', extraKey: 'ignored' },
   ]
-  const meta = plan({ postRun: declared }).meta
+  const meta = plan({ runSteps: declared }).meta
   assert.deepEqual(meta.postRun, [
     { step: 'one', when: 'post-merge', rule: 'r1' },
-    { step: 'two', when: 'post-run', rule: 'r2', command: 'node c.mjs', appliesTo: ['a/**'] },
+    { step: 'two', when: 'post-run', rule: 'r2', appliesTo: ['a/**'] },
     { step: 'three', when: 'post-merge', rule: 'r3' },
   ])
   assert.equal('command' in meta.postRun[0], false)
@@ -203,7 +210,7 @@ const THREE = [
 
 test('S11: the CLI selects by when in declared order and echoes review and when', () => {
   const dir = tmp()
-  const doc = plan({ postRun: THREE, review: { mode: 'handoff', skill: 'implement', onFail: 'stop' } })
+  const doc = plan({ runSteps: THREE, review: { mode: 'handoff', skill: 'implement', onFail: 'stop' } })
   const pf = planFile(dir, doc)
   const ff = filesFile(dir, 'x/y.txt\n')
   const merge = runCli(['post-run-steps', '--plan', pf, '--when', 'post-merge', '--files-from', ff])
@@ -222,7 +229,7 @@ test('S11: the CLI selects by when in declared order and echoes review and when'
 test('S12: appliesTo filtering by changed files (case, separators, CRLF, blank lines, empty file)', () => {
   const dir = tmp()
   const doc = plan({
-    postRun: [
+    runSteps: [
       { step: 'a', when: 'post-merge', rule: 'ra' },
       { step: 'b', when: 'post-merge', rule: 'rb', appliesTo: ['current/**'] },
       { step: 'c', when: 'post-merge', rule: 'rc', appliesTo: ['docs/*.md'] },
@@ -272,7 +279,7 @@ test('S12: appliesTo filtering by changed files (case, separators, CRLF, blank l
 
 test('S13: the CLI refuses bad arguments with exit 2', () => {
   const dir = tmp()
-  const pf = planFile(dir, plan({ postRun: THREE }))
+  const pf = planFile(dir, plan({ runSteps: THREE }))
   const ff = filesFile(dir, 'a.txt\n')
   const good = ['--plan', pf, '--when', 'post-merge', '--files-from', ff]
   assert.equal(runCli(['post-run-steps', ...good]).status, 0)
@@ -292,9 +299,9 @@ test('S13: the CLI refuses bad arguments with exit 2', () => {
 
 // ---- Ship step contract (99fa56dc): when accept, and a skill, a rule or both ----
 
-test('PR1 (AC1): postRun entries with when accept validate ok', () => {
+test('PR1 (AC1): runSteps entries with when accept validate ok', () => {
   const r = validateSnapshot(snapWith({
-    postRun: [
+    runSteps: [
       { step: 'ship', when: 'accept', skill: 'release' },
       { step: 'fold', when: 'accept', rule: 'r', appliesTo: ['docs/**'] },
     ],
@@ -305,7 +312,7 @@ test('PR1 (AC1): postRun entries with when accept validate ok', () => {
 test('PR2 (AC1): post-run-steps --when accept selects accept entries in order by appliesTo', () => {
   const dir = tmp()
   const doc = plan({
-    postRun: [
+    runSteps: [
       { step: 'ship', when: 'accept', skill: 'release' },
       { step: 'late', when: 'post-merge', rule: 'r' },
       { step: 'fold', when: 'accept', rule: 'r', appliesTo: ['docs/**'] },
@@ -330,8 +337,8 @@ test('PR2 (AC1): post-run-steps --when accept selects accept entries in order by
 })
 
 test('PR3 (AC2): an entry with neither skill nor rule is refused, naming its index', () => {
-  assert.deepEqual(errorsOf({ postRun: [{ step: 'a', when: 'post-run' }] }), [e2s(0)])
-  assert.deepEqual(errorsOf({ postRun: [{ ...ENTRY, step: 'ok' }, { step: 'a', when: 'accept' }] }), [e2s(1)])
+  assert.deepEqual(errorsOf({ runSteps: [{ step: 'a', when: 'post-run' }] }), [e2s(0)])
+  assert.deepEqual(errorsOf({ runSteps: [{ ...ENTRY, step: 'ok' }, { step: 'a', when: 'accept' }] }), [e2s(1)])
 })
 
 test('PR4 (AC2): skill-only and skill plus rule are ok; a skill that is not a non-empty string is refused', () => {
@@ -340,33 +347,33 @@ test('PR4 (AC2): skill-only and skill plus rule are ok; a skill that is not a no
     { step: 'a', when: 'post-run', skill: 's', rule: 'r' },
     { step: 'a', when: 'post-run', skill: 'task-orchestrator:x' },
   ]) {
-    assert.equal(validateSnapshot(snapWith({ postRun: [good] })).ok, true, JSON.stringify(good))
+    assert.equal(validateSnapshot(snapWith({ runSteps: [good] })).ok, true, JSON.stringify(good))
   }
   for (const bad of ['', 5, null]) {
-    assert.deepEqual(errorsOf({ postRun: [{ step: 'a', when: 'post-run', skill: bad }] }), [e2k(0)], JSON.stringify(bad))
+    assert.deepEqual(errorsOf({ runSteps: [{ step: 'a', when: 'post-run', skill: bad }] }), [e2k(0)], JSON.stringify(bad))
   }
 })
 
 test('PR5 (AC2): a declared rule that is not a rule key is refused', () => {
   for (const bad of ['Rule!', '']) {
-    assert.deepEqual(errorsOf({ postRun: [{ step: 'a', when: 'post-run', rule: bad }] }), [e2r(0)], JSON.stringify(bad))
+    assert.deepEqual(errorsOf({ runSteps: [{ step: 'a', when: 'post-run', rule: bad }] }), [e2r(0)], JSON.stringify(bad))
   }
 })
 
 test('PR6: meta.postRun keeps skill, and a skill-only entry has no rule member', () => {
-  const meta = plan({ postRun: [{ step: 'a', when: 'accept', skill: 'release' }, { step: 'b', when: 'accept', skill: 's', rule: 'r' }] }).meta
+  const meta = plan({ runSteps: [{ step: 'a', when: 'accept', skill: 'release' }, { step: 'b', when: 'accept', skill: 's', rule: 'r' }] }).meta
   assert.deepEqual(meta.postRun, [{ step: 'a', when: 'accept', skill: 'release' }, { step: 'b', when: 'accept', rule: 'r', skill: 's' }])
   assert.equal('rule' in meta.postRun[0], false)
 })
 
-test('PR7 (AC5): a run profile with only rule steps plans as before', () => {
-  const repoProfile = JSON.parse(readFileSync(join(REPO_ROOT, '.taskorchestrator', 'run-profile.json'), 'utf8'))
-  assert.deepEqual(plan({ postRun: repoProfile.postRun }).meta.postRun, [{ step: 'live-acceptance', when: 'post-merge', rule: 'live-checks' }])
+test('PR7 (AC5): a served list of only rule steps plans as before', () => {
+  const steps = [{ step: 'live-acceptance', when: 'post-merge', rule: 'live-checks' }]
+  assert.deepEqual(plan({ runSteps: steps }).meta.postRun, steps)
 })
 
 test('PR8: an unknown --when exits 2 and names the three values', () => {
   const dir = tmp()
-  const r = runCli(['post-run-steps', '--plan', planFile(dir, plan({ postRun: THREE })), '--when', 'later', '--files-from', filesFile(dir, 'a\n')])
+  const r = runCli(['post-run-steps', '--plan', planFile(dir, plan({ runSteps: THREE })), '--when', 'later', '--files-from', filesFile(dir, 'a\n')])
   assert.equal(r.status, 2)
   assert.match(r.stderr, /--when later must be post-run, post-merge or accept/)
 })
@@ -393,12 +400,11 @@ test('S14: post-run.md and run-wave SKILL.md name no project rule key; post-run.
   }
 })
 
-test('S15: the repo run-profile declares the handoff review object and the live-acceptance post-merge step; its rule exists', () => {
+test('S15: the repo run-profile declares the handoff review object and no postRun; config declares the live-acceptance post-merge step; its rule exists', () => {
   const profile = JSON.parse(read(REPO_ROOT, '.taskorchestrator', 'run-profile.json'))
   assert.deepEqual(profile.review, { mode: 'handoff', skill: 'implement', step: 'wave.md Step 5', onFail: 'fix-cycle' })
-  assert.deepEqual(profile.postRun.map((s) => s.step), ['live-acceptance'])
-  assert.deepEqual(profile.postRun.map((s) => s.rule), ['live-checks'])
-  for (const s of profile.postRun) assert.equal(s.when, 'post-merge')
+  assert.equal('postRun' in profile, false)
+  assert.match(read(REPO_ROOT, '.taskorchestrator', 'config.yaml'), /- step: live-acceptance\s+when: post-merge\s+rule: live-checks/)
   for (const key of ['live-checks']) {
     assert.equal(existsSync(join(REPO_ROOT, '.taskorchestrator', 'rules', `${key}.md`)), true, key)
   }

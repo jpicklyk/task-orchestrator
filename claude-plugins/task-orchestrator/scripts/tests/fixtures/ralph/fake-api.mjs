@@ -84,8 +84,8 @@ function listData(items, reason) {
 //   externalClose    {op, nth = 1, reason = 'cancelled'}: the nth op of that name finds the run already closed by a
 //                    director (every token of the run is dead, so that call is the call-level 401)
 //   runsGet(ctx)     -> undefined | {http, code} call-level error for runs_read get; ctx {nth}
-//   runTokenKeys    -> which keys `open` returns the run token under: 'old' (coordinatorToken only, a 4.0.x
-//                      server), 'both' (default: orchestratorToken then its deprecated alias, 4.1+) or 'new'
+//   runTokenKeys    -> which keys `open` returns the run token under: 'both' (default: orchestratorToken then its
+//                      deprecated alias coordinatorToken, as the current server answers) or 'new' (orchestratorToken only)
 export async function startFakeApi(opts = {}) {
   const st = {
     trace: [],
@@ -219,7 +219,7 @@ export async function startFakeApi(opts = {}) {
         return {
           ok: true,
           ...view(),
-          ...(keys === 'old' ? {} : { orchestratorToken: st.coordinatorToken }),
+          orchestratorToken: st.coordinatorToken,
           ...(keys === 'new' ? {} : { coordinatorToken: st.coordinatorToken }),
         }
       }

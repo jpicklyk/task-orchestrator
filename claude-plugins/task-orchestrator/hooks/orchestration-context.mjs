@@ -6,8 +6,7 @@
 //
 // Gates, in order (each emits `{}`): suppressionReason (headless iteration, subagent, director session)
 // -> no located config -> knowledge session (lib/session-profile.mjs) -> steering `off` (read from
-// extensions.claude-code.steering, or the deprecated orchestration.mode alias, which adds one
-// user-visible deprecation line per session, kept by a marker).
+// extensions.claude-code.steering).
 // Mode `workflow` (default, also for absent/invalid) or `schema` selects the variant.
 // When CLAUDE_CODE_EXPERIMENTAL_CODE_MODE is exactly '1' a short `## Code Mode` section is appended
 // after the variant: a routing hint to the run-wave Code Mode step loop, never a gate (the per-session
@@ -18,9 +17,8 @@
 import { suppressionReason } from './execution-mode.mjs';
 import { readHookInput } from './lib/stdin.mjs';
 import { locateConfig } from './config-locator.mjs';
-import { parseOrchestrationConfig, STEERING_DEPRECATION_NOTICE } from './orchestration-lib.mjs';
+import { parseOrchestrationConfig } from './orchestration-lib.mjs';
 import { emit } from './lib/emit.mjs';
-import { sessionMarkerPath, createMarkerOnce } from './lib/markers.mjs';
 import { isKnowledgeSession } from './lib/session-profile.mjs';
 
 const SHARED_SCHEMA_WORKFLOW = `## Note Schema Workflow
@@ -43,7 +41,7 @@ const CORE_CALLS = `## Core Calls
 {"tool":"items_write","op":"create_tree","args":{"root":{"title":"<title>","type":"<type>"}}}
 \`\`\``;
 
-const PRINCIPLE_AGENT_OWNED = `**Agent-owned phases** - a delegated agent enters its phase (one \`advance\` \`transition\` with \`trigger: "start"\`), fills that phase's required notes, and returns; the orchestrator owns every later transition (advance, inspect \`newRole\`, dispatch the next agent). **A queue->work \`advance\` can fail transiently** with \`resource_unavailable\` (a resource-bearing trait's lease is held elsewhere; \`retryAfterMs\`, when set, says when) - distinct from a gate block; do not fill more notes or retry immediately, work a different item and retry later. **A blocked item carries \`blockedReason\`**: \`awaiting_decision\` with a \`decisionId\` means a decision is open (raise one with \`runs_write\` \`raise\`). An answer never resumes the item: once \`items_read\` \`context\` shows the decision no longer pending, the orchestrator resumes it with one \`advance\` \`transition\` with \`trigger: "resume"\`; never while it is pending, and a seat never resumes it. The rule \`orchestration-discipline\` holds how seat-owned notes are handled and what is re-checked after fixes. An inline orchestrator review writes review notes only on an item outside a run.`;
+const PRINCIPLE_AGENT_OWNED = `**Agent-owned phases** - a delegated agent enters its phase (one \`advance\` \`transition\` with \`trigger: "start"\`), fills that phase's required notes, and returns; the orchestrator owns every later transition (advance, inspect \`newRole\`, dispatch the next agent). **A queue->work \`advance\` can fail transiently** with \`resource_unavailable\` (a resource-bearing trait's lease is held elsewhere; \`retryAfterMs\`, when set, says when) - distinct from a gate block; do not fill more notes or retry immediately, work a different item and retry later. **A blocked item carries \`blockedReason\`**: \`awaiting_decision\` with a \`decisionId\` means a decision is open (raise one with \`decisions_write\` \`raise\`). An answer never resumes the item: once \`items_read\` \`context\` shows the decision no longer pending, the orchestrator resumes it with one \`advance\` \`transition\` with \`trigger: "resume"\`; never while it is pending, and a seat never resumes it. The rule \`orchestration-discipline\` holds how seat-owned notes are handled and what is re-checked after fixes. An inline orchestrator review writes review notes only on an item outside a run.`;
 
 const PRINCIPLE_FEATURE_CLOSURE = `**Feature closure** - close a parent that has a review phase by the rule \`feature-closure\`.`;
 
@@ -122,29 +120,16 @@ function buildOrchestrationContext(mode) {
   return null;
 }
 
-// One deprecation line per session: the marker is created only when the old key is present and the
-// session has an id; createMarkerOnce is false on a repeat (compact, resume) and on any error.
-function deprecationNotice(parsed, input) {
-  if (!parsed.deprecatedKeyPresent) return null;
-  const sid = input?.session_id;
-  if (typeof sid !== 'string' || sid === '') return null;
-  return createMarkerOnce(sessionMarkerPath(sid, 'steering-deprecation')) ? STEERING_DEPRECATION_NOTICE : null;
-}
-
 function main() {
   const input = readHookInput();
   if (suppressionReason(input, process.env)) return {};
   const loc = locateConfig({ cwd: process.cwd(), env: process.env });
   if (!loc || loc.scope === 'none' || typeof loc.text !== 'string' || !loc.text) return {};
   if (isKnowledgeSession({ configText: loc.text })) return {};
-  const parsed = parseOrchestrationConfig(loc.text);
-  const notice = deprecationNotice(parsed, input);
-  const ctx = buildOrchestrationContext(parsed.mode);
-  if (!ctx) return notice ? { systemMessage: notice } : {};
+  const ctx = buildOrchestrationContext(parseOrchestrationConfig(loc.text).mode);
+  if (!ctx) return {};
   const full = process.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE === '1' ? ctx + '\n\n' + CODE_MODE_SECTION : ctx;
-  const out = { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: full } };
-  if (notice) out.systemMessage = notice;
-  return out;
+  return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: full } };
 }
 
 let out = {};

@@ -41,14 +41,6 @@ export function classNames(path) {
   return Object.keys(loadPolicy(path).classes);
 }
 
-/** Old class names still accepted for one release, mapped to the class that replaced them. */
-export const CLASS_ALIASES = Object.freeze({ coordinator: 'orchestrator' });
-
-/** The class a name stands for: the alias target for an alias name, else the name unchanged. */
-export function canonicalClassName(name) {
-  return Object.prototype.hasOwnProperty.call(CLASS_ALIASES, name) ? CLASS_ALIASES[name] : name;
-}
-
 const CLASS_FIELDS = ['model', 'effort'];
 
 /**
@@ -60,12 +52,8 @@ export function mergeClassOverlay(policy, overlayClasses, source = 'overlay') {
   const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
   if (!isPlain(overlayClasses)) fail('classes', 'is not an object');
   const out = JSON.parse(JSON.stringify(policy.classes));
-  const seen = new Map();
   for (const key of Object.keys(overlayClasses)) {
-    const name = canonicalClassName(key);
-    if (seen.has(name)) fail(`classes.${key}`, `and classes.${seen.get(name)} name the same class "${name}"; keep one`);
-    seen.set(name, key);
-    if (!Object.prototype.hasOwnProperty.call(out, name)) {
+    if (!Object.prototype.hasOwnProperty.call(out, key)) {
       fail(`classes.${key}`, `is an unknown class; known classes: ${Object.keys(out).join(', ')}`);
     }
     const entry = overlayClasses[key];
@@ -76,13 +64,13 @@ export function mergeClassOverlay(policy, overlayClasses, source = 'overlay') {
       if (typeof entry.model !== 'string' || !policy.models.includes(entry.model)) {
         fail(`classes.${key}.model`, `"${entry.model}" is not one of the models: ${policy.models.join(', ')}`);
       }
-      out[name].model = entry.model;
+      out[key].model = entry.model;
     }
     if (Object.prototype.hasOwnProperty.call(entry, 'effort')) {
       if (typeof entry.effort !== 'string' || !policy.escalation.levels.includes(entry.effort)) {
         fail(`classes.${key}.effort`, `"${entry.effort}" is not one of the levels: ${policy.escalation.levels.join(', ')}`);
       }
-      out[name].effort = entry.effort;
+      out[key].effort = entry.effort;
     }
   }
   return out;
@@ -90,7 +78,6 @@ export function mergeClassOverlay(policy, overlayClasses, source = 'overlay') {
 
 export function forClass(name, path) {
   const classes = loadPolicy(path).classes;
-  name = canonicalClassName(name);
   if (!Object.prototype.hasOwnProperty.call(classes, name)) {
     throw new Error(`unknown dispatch class "${name}"; known classes: ${Object.keys(classes).join(', ')}`);
   }

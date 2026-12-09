@@ -72,17 +72,13 @@ Step 0 (capability probe) and Step 2 (the snapshot calls table); the `snapshot` 
   `<entry>: <detail>`; any other wording takes an orchestrator turn.
 - `runSteps` - optional, the `runSteps` member of the `config` `effective` answer for `rootId`, read only when
   `features` lists `runSteps` and left out when the answer has no such member: the project's declared post-run,
-  post-merge and accept steps. Its entries have the `profile.postRun` shape without `command`, which stays in the
-  checkout. When present and `features` lists `runSteps`, an empty list included, `plan` takes `meta.postRun` from it
-  and ignores `profile.postRun`.
-- `profile.postRun` - deprecated, honoured for one release: optional array of `{step, when, rule?, skill?, command?, appliesTo?}`, the
-  declared steps when there is no `runSteps`. Each entry names a `skill` (a skill name, a non-empty string)
-  for its procedure, a `rule` for its must-dos, or both. `step` and `rule` are rule keys (lowercase letters,
-  digits, dot, underscore, hyphen; start alphanumeric; 1-100 characters), `when` is `post-run`, `post-merge` or
-  `accept`, `command` a non-empty string, `appliesTo` the same pattern list as `profile.verify[].appliesTo`; unknown entry keys are ignored.
-  `plan` copies the entries of the list in force in order to `meta.postRun` (`[]` when neither declares one); `post-run-steps` selects them.
-  When `profile.postRun` is in force and holds entries, `meta.warnings` says why: the server does not serve
-  `run_steps`, or config declares none.
+  post-merge and accept steps, an array of `{step, when, rule?, skill?, appliesTo?}`. Each entry names a `skill` (a
+  skill name, a non-empty string) for its procedure, a `rule` for its must-dos, or both. `step` and `rule` are rule
+  keys (lowercase letters, digits, dot, underscore, hyphen; start alphanumeric; 1-100 characters), `when` is
+  `post-run`, `post-merge` or `accept`, `appliesTo` the same pattern list as `profile.verify[].appliesTo`; unknown
+  entry keys are ignored, and a `command` is refused. `plan` copies the entries in order to
+  `meta.postRun` (`[]` when `runSteps` is absent or `features` does not list it); `post-run-steps` selects them. A
+  `profile.postRun` key is not read: `meta.warnings` says it is ignored.
 - `profile.review` - optional: `"handoff"`, `"generic"` or `{mode, skill?, step?, onFail?}` (`mode` handoff or
   generic; `skill` required for handoff; `onFail` `stop` or `fix-cycle`, default `fix-cycle`; unknown keys
   ignored). `plan` copies the normalized value to `meta.review`: absent or `"generic"` is
@@ -142,19 +138,15 @@ Structural checks beyond the ones already documented in the helper's own doc com
   empty, not an array of non-empty strings, or holds an absolute, drive-letter or `..` pattern.
 - `profile.redProofShapesWithoutOrchestrator must be an array of non-empty strings` - present and not an array, or
   an entry that is not a non-empty string.
-- `profile.postRun must be an array` - present and not an array (including `null`).
-- `profile.postRun[<i>] must have step and when (post-run, post-merge or accept)` - the entry is not an object,
+- `runSteps must be an array` - present and not an array (including `null`).
+- `runSteps[<i>] must have step and when (post-run, post-merge or accept)` - the entry is not an object,
   or `step` is absent or not a rule key, or `when` is absent or not in the enum.
-- `profile.postRun[<i>] must name a skill, a rule or both` - neither `skill` nor `rule` is present.
-- `profile.postRun[<i>].rule must be a rule key` - `rule` is present and is not.
-- `profile.postRun[<i>].skill must be a non-empty string` - `skill` is present and is not.
-- `profile.postRun[<i>].command must be a non-empty string` - `command` is present and is not.
-- `profile.postRun[<i>].appliesTo must be an array of repo-relative patterns` - the same predicate as
+- `runSteps[<i>] must name a skill, a rule or both` - neither `skill` nor `rule` is present.
+- `runSteps[<i>].rule must be a rule key` - `rule` is present and is not.
+- `runSteps[<i>].skill must be a non-empty string` - `skill` is present and is not.
+- `runSteps[<i>].appliesTo must be an array of repo-relative patterns` - the same predicate as
   `profile.verify[<i>].appliesTo`.
-- `profile.postRun[<i>].step "<step>" repeats an earlier step` - an equal `step` at a later index.
-- `runSteps ...` - a present `runSteps` is held to every `profile.postRun` check above except the `command` one: array,
-  `step` and `when`, a skill or a rule, `rule`, `skill`, `appliesTo` and a repeated `step`, with `runSteps` in place of
-  `profile.postRun` in each message.
+- `runSteps[<i>].step "<step>" repeats an earlier step` - an equal `step` at a later index.
 - `runSteps[<i>].command is refused: a step's command stays in the checkout` - a served entry has `command`, whatever
   its value.
 - `profile.review must be "handoff", "generic" or an object` - any other string, number, boolean, `null` or array.

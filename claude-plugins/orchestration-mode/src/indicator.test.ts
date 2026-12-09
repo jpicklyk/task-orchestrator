@@ -175,7 +175,7 @@ const LISTED = {
   label: 'wave-8',
   title: 'Band demo wave',
   status: 'open',
-  coordinatorStalled: true,
+  orchestratorStalled: true,
   stalledSeats: 1,
   usage: { observedTokens: 1_250_000 },
 }
@@ -279,7 +279,7 @@ test("a runs_write open makes the session the run's orchestrator; closing that r
   on(
     'tool.call',
     answerWrites(op =>
-      op === 'open' ? { runId: RUN_ID, label: 'wave-8', status: 'open', coordinatorToken: 'orch-secret' } : { runId: RUN_ID, status: 'closed' },
+      op === 'open' ? { runId: RUN_ID, label: 'wave-8', status: 'open', orchestratorToken: 'orch-secret' } : { runId: RUN_ID, status: 'closed' },
     ),
   )
 
@@ -298,7 +298,7 @@ test("a subagent's TO calls move neither the mode nor the focus", async ($, on) 
   on('ui.toast', () => ({ value: undefined }))
   on('ui.backdrop', () => ({ value: { isDrawn: true, requestId: 'backdrop' } }))
   on('http.fetch', server({ d8999287: { id: 'd8999287-full', depth: 1, title: 'Band item', role: 'work' } }))
-  on('tool.call', answerWrites(() => ({ runId: RUN_ID, coordinatorToken: 't' })))
+  on('tool.call', answerWrites(() => ({ runId: RUN_ID, orchestratorToken: 't' })))
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
 
@@ -518,7 +518,7 @@ test('the band toggle is per session: a fresh session starts from userConfig ban
 })
 
 test('the TO hook hands back the result as answered, and ignores an errored or denied call', async ($, on) => {
-  const opened = { ok: true, data: { results: [{ ok: true, runId: RUN_ID, label: 'wave-8', coordinatorToken: 't' }], summary: { ok: 1, failed: 0 } } }
+  const opened = { ok: true, data: { results: [{ ok: true, runId: RUN_ID, label: 'wave-8', orchestratorToken: 't' }], summary: { ok: 1, failed: 0 } } }
   const toasts: string[] = []
   let answer: Record<string, unknown> = {}
   on('ui.toast', (_, e) => {
@@ -772,24 +772,25 @@ test('result envelopes: structuredContent first, then the first text block, erro
   expect(toolEnvelope({ text: 'nope' })).toBe(undefined)
 })
 
-test('orchestrator detection and the stalled flag read the 4.1 orchestrator keys, the old coordinator keys, or both', async () => {
+test('orchestrator detection and the stalled flag read the orchestrator keys; the removed coordinator aliases alone are not read', async () => {
   const open = { ops: [{ op: 'open', rootId: 'x', title: 'Wave title' }] }
   const want = { runId: RUN_ID, label: 'Wave title', since: 'now', source: 'tool' }
-  const tokens = [{ orchestratorToken: 't' }, { coordinatorToken: 't' }, { orchestratorToken: 't', coordinatorToken: 't' }]
-  for (const keys of tokens) {
+  for (const keys of [{ orchestratorToken: 't' }, { orchestratorToken: 't', coordinatorToken: 't' }]) {
     expect(orchestratorFromOpen(open, { ok: true, data: { results: [{ ok: true, runId: RUN_ID, title: 'Wave title', ...keys }] } }, 'now')).toEqual(want)
   }
-  const { coordinatorStalled: _old, ...bare } = LISTED
+  expect(orchestratorFromOpen(open, { ok: true, data: { results: [{ ok: true, runId: RUN_ID, title: 'Wave title', coordinatorToken: 't' }] } }, 'now')).toBe(null)
+  const { orchestratorStalled: _key, ...bare } = LISTED
   for (const stalled of [true, false]) {
-    const forms = [{ orchestratorStalled: stalled }, { coordinatorStalled: stalled }, { orchestratorStalled: stalled, coordinatorStalled: stalled }]
+    const forms = [{ orchestratorStalled: stalled }, { orchestratorStalled: stalled, coordinatorStalled: stalled }]
     for (const keys of forms) expect(runFromList({ ...bare, ...keys })?.coordinatorStalled).toBe(stalled)
   }
+  expect(runFromList({ ...bare, coordinatorStalled: true })?.coordinatorStalled).toBe(false)
   expect(runFromList(bare)?.coordinatorStalled).toBe(false)
 })
 
 test('orchestrator detection: the open element with a token, a close of the run, a marker', async () => {
   const open = { ops: [{ op: 'update', runId: 'r0' }, { op: 'open', rootId: 'x', title: 'Wave title' }] }
-  const answered = { ok: true, data: { results: [{ ok: true }, { ok: true, runId: RUN_ID, title: 'Wave title', coordinatorToken: 't' }] } }
+  const answered = { ok: true, data: { results: [{ ok: true }, { ok: true, runId: RUN_ID, title: 'Wave title', orchestratorToken: 't' }] } }
   expect(orchestratorFromOpen(open, answered, 'now')).toEqual({ runId: RUN_ID, label: 'Wave title', since: 'now', source: 'tool' })
   expect(orchestratorFromOpen(open, { ok: true, data: { results: [{ ok: true }, { ok: true, runId: RUN_ID, tokenRedacted: true }] } }, 'now')).toBe(null)
   expect(orchestratorFromOpen(open, { ok: false, data: { results: [{ ok: true }, { ok: false }] } }, 'now')).toBe(null)
@@ -1253,7 +1254,7 @@ test('the band shows only the runs of this session, in every mode', async () => 
 })
 
 test('a runs_write open or an op on a run makes it the session\'s; a read never does', async () => {
-  const envelope = { ok: true, data: { results: [{ ok: true, runId: RUN_ID, coordinatorToken: 't' }, { ok: false }, { ok: true }] } }
+  const envelope = { ok: true, data: { results: [{ ok: true, runId: RUN_ID, orchestratorToken: 't' }, { ok: false }, { ok: true }] } }
   const input = { ops: [{ op: 'open', rootId: 'ce064d2c' }, { op: 'open', rootId: 'x' }, { op: 'pause', runId: '72100b56' }] }
   expect(namedRunIds(RUN_TOOL, input, envelope)).toEqual([RUN_ID, '72100b56'])
   expect(namedRunIds('mcp__mcp-task-orchestrator-director__runs_write', { ops: [{ op: 'close', runId: 'a51588a2' }] }, undefined)).toEqual(['a51588a2'])
@@ -1284,7 +1285,7 @@ test("another session's run never reaches this session's band, even one scoped t
   const items = server({ 'd99e4f7a-0000': FEATURE, d99e4f7a: FEATURE, '8da6e710': TASK, '8da6e710-0000': TASK }, {}, FEATURE_LISTS)
   const listed = [
     { ...LISTED, runId: '72100b56-1824-499f-8801-4017c6cbed72', label: 'theirs', scopeId: 'a977f05e-fae5' },
-    { ...LISTED, label: 'mine', scopeId: 'd99e4f7a-0000', coordinatorStalled: false },
+    { ...LISTED, label: 'mine', scopeId: 'd99e4f7a-0000', orchestratorStalled: false },
   ]
   let runs = listed.slice(0, 1)
   on('http.fetch', runServer(items, () => runs))
@@ -1332,10 +1333,10 @@ test("a run a subagent opened is the session's: the title row names its scope it
   const items = server({ 'd99e4f7a-0000': FEATURE }, {}, FEATURE_LISTS)
   const listed = [
     { ...LISTED, runId: '72100b56-1824-499f-8801-4017c6cbed72', label: 'theirs', scopeId: 'a977f05e-fae5' },
-    { ...LISTED, runId: BG, label: 'bg', scopeId: 'd99e4f7a-0000', coordinatorStalled: false },
+    { ...LISTED, runId: BG, label: 'bg', scopeId: 'd99e4f7a-0000', orchestratorStalled: false },
   ]
   on('http.fetch', runServer(items, () => listed))
-  on('tool.call', answerWrites(() => ({ runId: BG, label: 'bg', coordinatorToken: 't' })))
+  on('tool.call', answerWrites(() => ({ runId: BG, label: 'bg', orchestratorToken: 't' })))
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
 

@@ -1560,7 +1560,7 @@ test('S7 orchestration + actor_attribution -> one line naming both, move and del
 });
 
 test('S7 keys already under extensions.claude-code -> no Config Shape section', () => {
-  const nested = PROJ + 'extensions:\n  claude-code:\n    orchestration:\n      mode: off\n    retrospective:\n      mode: nudge\n';
+  const nested = PROJ + 'extensions:\n  claude-code:\n    steering: off\n    retrospective:\n      mode: nudge\n';
   assert.equal(shapeFor(nested).length, 0);
   assert.equal(shapeFor(PROJ).length, 0);
 });

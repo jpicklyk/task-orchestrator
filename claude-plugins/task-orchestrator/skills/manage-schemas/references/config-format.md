@@ -353,10 +353,8 @@ this plugin.
 
 - **`classes`**: class name to `{model, effort}`, at least one of the two. A field replaces the plugin class's field; `use` stays the plugin's. The model must be one of the policy's `models` and the effort one of its `escalation.levels`. An unknown class, an unknown field, an empty entry or a bad value is an error naming the file and `classes.<key>[.<field>]`.
 - **`tiers`**: the shape of the plugin's `tiers` (`thresholds`, `rows`, `forceUp`, `forceDown`); thresholds and rows merge per field, a force list replaces the plugin's list.
-- **Alias key**: `coordinator` is accepted for one release as the old name of the `orchestrator` class; a file with both keys is an error.
 - **Scope**: classes serve work that is not a seat: orchestrators, research, retrospectives, audits, the run-inserted declarations extractor and hand dispatch outside a run. A seat's model and effort come from its declared dispatch, never from a class.
 - **Readers**: run-wave plans (the inserted extractor), ralph, the retrospective dispatch, the director's launch profiles (`projectForClass` in `scripts/lib/dispatch-overlay.mjs`), run-audit's `dispatchClasses` and the Code Mode reviewer (both through `run-planner.mjs dispatch-classes`) and `scripts/tier-policy.mjs` (`tiers`). A malformed overlay fails them at start, except the retrospective dispatch, which falls back to the plugin class.
-- **`tier-policy.json`**: the earlier file for `tiers` alone is read as a deprecated alias, with a warning, only when the overlay has no `tiers`; when it has them, `tier-policy.json` is ignored.
 
 ## Seats (Trait & Schema Dimension)
 
@@ -627,7 +625,7 @@ extensions:
 
 | Key | Values | Default | Read by |
 |-----|--------|---------|---------|
-| `steering` | `workflow`, `schema`, `off` | `workflow` | the orchestration hooks (see "Steering"); `orchestration.mode` is the deprecated alias |
+| `steering` | `workflow`, `schema`, `off` | `workflow` | the orchestration hooks (see "Steering") |
 | `retrospective.mode` | `nudge`, `dispatch`, `off` | `nudge` | the retrospective hooks (see "Retrospective") |
 | `retrospective.minItems` | integer >= 0: terminal items that make a group worth a retrospective (`dispatchThreshold` is the older name, read when `minItems` is absent) | `3` | the retrospective hooks |
 | `retrospective.boundary` | `scope`, `run` | `scope` | the retrospective hooks |
@@ -704,8 +702,6 @@ extensions:
 ```
 
 Default: `workflow` - applied when the key is absent, or the value is unrecognized.
-
-**Deprecated alias.** `extensions.claude-code.orchestration.mode` (block or inline form) is read only when `steering` is absent or unrecognized; `steering` wins when both are set. While the old key is present, `orchestration-context.mjs` prints one deprecation line per session. Rename it to `steering`.
 
 ### Values
 
@@ -871,7 +867,7 @@ A top-level list (server file or per-root document) of the project's steps aroun
 | `skill`, `rule` | The step's procedure (a skill name) and its must-dos (a rule key); at least one |
 | `applies_to` | Optional repo-relative file patterns that select the step |
 
-An entry has no `command`: every client of the root shares the document, so a command stays in the checkout, in what the skill or rule names. `run-profile.json` `postRun` is deprecated and read for one release, when config declares no `run_steps` or the server does not serve them.
+An entry has no `command`: every client of the root shares the document, so a command stays in the checkout, in what the skill or rule names.
 
 ```yaml
 run_steps:

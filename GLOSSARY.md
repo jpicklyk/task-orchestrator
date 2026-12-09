@@ -211,7 +211,7 @@ It is project config and independent of the session mode.
 
 Distinct from: session mode, which says which layer the user's session plays.
 Don't call it: orchestration mode (the session mode).
-In code: `extensions.claude-code.steering`; the old key `extensions.claude-code.orchestration.mode` is read as a deprecated alias through 4.x.
+In code: `extensions.claude-code.steering`.
 
 ### Step action
 

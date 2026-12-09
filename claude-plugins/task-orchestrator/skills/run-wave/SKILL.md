@@ -54,7 +54,7 @@ The run view (`runs_read` `get`, `frontier`, `seats`) is the run's state: there 
 document on the server. The local scratch files (`<scratchpad>/run-wave/<runId>/plan.json`,
 `state.json`, `result.json`) hold what the helper reads.
 
-**Tokens.** `open` answers an `orchestratorToken` once (`coordinatorToken` before 4.1; a keyed replay omits both); `assign` answers each
+**Tokens.** `open` answers an `orchestratorToken` once (a keyed replay omits it); `assign` answers each
 seat's `seatToken` once. Write each seat token, and nothing else, as one line to the token file
 `run-ops assign` names (`<scratchpad>/run-wave/<runId>/tokens/<short>.<seat>.token`); the seat prompt
 names that path and the seat reads it. Write the run token the same way, as one line to the
@@ -82,12 +82,12 @@ element's own `ok` and `data.results[i].error` (`code`, `detail`, `fix`). A call
 exception is an atomic batch (`atomic: true`): it answers only the failing element's own error with
 `error.index`, and nothing was written. How each error code is met (retried once, held back, reissued, or permanent) is `step`'s: it reads every saved answer.
 
-**Decisions.** A writing seat that needs a ruling raises `runs_write` `raise {class: "deviation",
+**Decisions.** A writing seat that needs a ruling raises `decisions_write` `raise {class: "deviation",
 block: true, dedupeKey, question, options, recommended, context, links, itemId}` under its own token (the
 `context` and `links` carry the evidence, per the seat's protocol rule) and stops with
 `reason: "awaiting_decision"` and the `decisionId`. A raise with `block: true` blocks the item; an
 answer never resumes it, and a blocked item allows only `resume` and `cancel`. The orchestrator
-withdraws (`runs_write` `withdraw {decisionId}`, run token as `seatToken`) only decisions it or its seats
+withdraws (`decisions_write` `withdraw {decisionId}`, run token as `seatToken`) only decisions it or its seats
 raised that went stale — never a server-raised `attempt-cap` decision. A stall is
 never a reason to raise: see Stalled seats below. Answered decisions are resumed at Step 2 (before the snapshot) and at post-run Step 6, by the rule in [_shared/decisions.md](../_shared/decisions.md): never while the decision is open.
 
