@@ -122,7 +122,7 @@ export async function startFakeApi(opts = {}) {
 
   const who = (tok) => {
     if (tok === undefined) return { kind: 'none' }
-    if (st.run && st.run.status !== 'closed' && tok === st.coordinatorToken) return { kind: 'coordinator' }
+    if (st.run && st.run.status !== 'closed' && tok === st.coordinatorToken) return { kind: 'orchestrator' }
     const seat = st.seats.get(tok)
     if (seat && seat.active) return { kind: 'seat', seat, token: tok }
     return { kind: 'invalid' }
@@ -224,7 +224,7 @@ export async function startFakeApi(opts = {}) {
         }
       }
       case 'runs_write.update': {
-        if (caller.kind !== 'coordinator') return elementError('forbidden', { scope: 'principal_kind', required: 'coordinator' })
+        if (caller.kind !== 'orchestrator') return elementError('forbidden', { scope: 'principal_kind', required: 'orchestrator' })
         if (st.run.status === 'paused') return pausedError()
         for (const id of op.addItems ?? []) {
           const nthUpdate = (st.updateCounts.get(norm(id)) ?? 0) + 1
@@ -240,7 +240,7 @@ export async function startFakeApi(opts = {}) {
         return { ok: true, ...view() }
       }
       case 'runs_write.assign': {
-        if (caller.kind !== 'coordinator') return elementError('forbidden', { scope: 'principal_kind', required: 'coordinator' })
+        if (caller.kind !== 'orchestrator') return elementError('forbidden', { scope: 'principal_kind', required: 'orchestrator' })
         if (st.run.status === 'closed') return elementError('run_closed', { runId: st.run.runId, terminalReason: 'completed' })
         const n = ++st.assignCount
         if (st.run.status === 'paused') return pausedError()
@@ -277,11 +277,11 @@ export async function startFakeApi(opts = {}) {
         return { ok: true, assignmentId: caller.seat.assignmentId, itemId: caller.seat.itemId, seat: caller.seat.seat, attempt: caller.seat.attempt, outcome: op.outcome, released }
       }
       case 'runs_write.close': {
-        if (caller.kind !== 'coordinator') return elementError('forbidden', { scope: 'principal_kind', required: 'coordinator' })
+        if (caller.kind !== 'orchestrator') return elementError('forbidden', { scope: 'principal_kind', required: 'orchestrator' })
         if (st.run.status === 'closed') return elementError('run_closed', { runId: st.run.runId, terminalReason: 'completed' })
         const active = activeSeats()
         if (op.reason === 'completed' && active.length) return elementError('invalid_run_state', { runId: st.run.runId, status: 'open', allowed: ['cancelled', 'failed', 'abandoned'] })
-        closeRun(op.reason, 'coordinator')
+        closeRun(op.reason, 'orchestrator')
         return { ok: true, ...view(), snapshot: { reason: op.reason, released: active.length } }
       }
       case 'advance.claim': {

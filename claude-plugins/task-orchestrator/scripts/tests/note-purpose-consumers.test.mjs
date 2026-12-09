@@ -454,7 +454,7 @@ class StepRun {
     const args = a.args || {};
     if (isTool(a, 'runs_read')) {
       if (args.select === 'seats') {
-        const rows = [{ assignmentId: 'asg-coord', seat: 'coordinator', attempt: 1, status: 'active', assignedAt: RUN_NOW, usage: { tokens: 0, costUsd: 0 } }];
+        const rows = [{ assignmentId: 'asg-coord', seat: 'orchestrator', attempt: 1, status: 'active', assignedAt: RUN_NOW, usage: { tokens: 0, costUsd: 0 } }];
         for (const it of items) for (const st of it.stages.filter((s) => !s.inserted)) rows.push({ assignmentId: `asg-${st.seat}-${it.short}`, itemId: it.id, seat: st.seat, attempt: 1, status: 'active', assignedAt: RUN_NOW, usage: { tokens: 0, costUsd: 0 } });
         return wrap({ runId: SERVER_RUN, seats: rows });
       }

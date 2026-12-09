@@ -402,7 +402,7 @@ export async function startFakeRuns(init = {}) {
       const out = rows
         .filter((x) => b.itemId === undefined || x.itemId === b.itemId)
         .map((x, n) => ({ assignmentId: `seat-${n}`, itemId: x.itemId, seat: x.seat ?? 'implementer', attempt: 1, status: 'ended', outcome: 'done', assignedAt: '2026-10-16T10:00:00Z', endedAt: '2026-10-16T10:30:00Z' }));
-      if (b.itemId === undefined && b.ended === true) out.unshift({ assignmentId: 'seat-coordinator', seat: 'coordinator', attempt: 1, status: 'ended', assignedAt: '2026-10-16T10:00:00Z', endedAt: '2026-10-16T10:40:00Z' });
+      if (b.itemId === undefined && b.ended === true) out.unshift({ assignmentId: 'seat-coordinator', seat: 'orchestrator', attempt: 1, status: 'ended', assignedAt: '2026-10-16T10:00:00Z', endedAt: '2026-10-16T10:40:00Z' });
       return send(res, 200, okEnvelope({ runId: r.runId, seats: out }));
     }
 

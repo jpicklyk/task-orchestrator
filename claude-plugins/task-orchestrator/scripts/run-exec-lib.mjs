@@ -1235,7 +1235,7 @@ export function runOps(core, doc, opts = {}) {
     const ops = []
     const tokenFiles = []
     for (const row of seatRowsOf(opts.seats)) {
-      if (!row || row.status !== 'active' || row.seat === 'coordinator' || !row.itemId) continue
+      if (!row || row.status !== 'active' || row.seat === 'orchestrator' || !row.itemId) continue
       const item = byId.get(String(row.itemId).toLowerCase())
       if (!item) continue
       const stage = item.stages.find((s) => s.seat === row.seat)

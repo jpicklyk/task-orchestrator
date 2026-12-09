@@ -311,7 +311,7 @@ class Executor {
     if (isTool(a, 'runs_read')) {
       const select = (a.args || {}).select
       if (select === 'seats') {
-        const rows = [{ assignmentId: 'asg-coord', seat: 'coordinator', attempt: 1, status: 'active', assignedAt: NOW, usage: { tokens: 0, costUsd: 0 } }]
+        const rows = [{ assignmentId: 'asg-coord', seat: 'orchestrator', attempt: 1, status: 'active', assignedAt: NOW, usage: { tokens: 0, costUsd: 0 } }]
         for (const it of items) for (const st of it.stages.filter((s) => !s.inserted)) {
           if (this.ended.has(it.short + '.' + st.seat)) continue
           rows.push({ assignmentId: `asg-${st.seat}-${it.short}`, itemId: it.id, seat: st.seat, attempt: 1, status: 'active', assignedAt: NOW, usage: { tokens: 0, costUsd: 0 } })
@@ -532,7 +532,7 @@ test('S2 (AC4): a fixture run to done ends one seat per active seat under its to
   const bound = ex.bound
   const expected = bound.args.items.flatMap((it) => it.stages.filter((s) => !s.inserted).map((s) => `${it.short}.${s.seat}`))
   assert.equal(expected.length, 4)
-  assert.equal(ex.endSeats.length, expected.length, 'one end_seat per active member seat (the coordinator row is not ended)')
+  assert.equal(ex.endSeats.length, expected.length, 'one end_seat per active member seat (the orchestrator row is not ended)')
   for (const key of expected) {
     assert.ok(ex.endSeats.some((e) => norm(e.tokenFile || '').endsWith(`/tokens/${key}.token`)), `end_seat for ${key} runs under its own token file`)
   }
