@@ -297,7 +297,7 @@ class DependencyCommandServiceTest {
         }
 
     @Test
-    fun `create lets RELATES_TO sit against a blocking edge in either direction`(): Unit =
+    fun `create stores a RELATES_TO edge beside a BLOCKS edge between the same two items`(): Unit =
         runBlocking {
             service.create(listOf(dep(a, b, DependencyType.BLOCKS)), caller = null).ok()
             service.create(listOf(dep(b, a, DependencyType.RELATES_TO)), caller = null).ok()

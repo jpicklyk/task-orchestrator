@@ -539,9 +539,9 @@ internal object DepsParityScenarios {
                 contains = listOf("\"code\":\"duplicate\""),
                 dbChanged = false
             ),
-            // S12 oracle: CD (RELATES_TO never forms a cycle), Dep (RELATES_TO carries no unblockAt)
+            // S12 oracle: Svc (the reverse of a RELATES_TO edge is a duplicate: its endpoints are unordered), Dep (RELATES_TO carries no unblockAt)
             scenario(
-                "S12 relates_to both ways is fine, relates_to with unblockAt is invalid_request",
+                "S12 relates_to reversed is a duplicate, relates_to with unblockAt is invalid_request",
                 WRITE_TOOL,
                 "create",
                 otherKind,
@@ -553,7 +553,13 @@ internal object DepsParityScenarios {
                 ),
                 207,
                 code = "partial_failure",
-                contains = listOf("\"summary\":{\"ok\":2,\"failed\":1}", "\"code\":\"invalid_request\"", "/unblockAt"),
+                contains =
+                    listOf(
+                        "\"summary\":{\"ok\":1,\"failed\":2}",
+                        "\"code\":\"duplicate\"",
+                        "\"code\":\"invalid_request\"",
+                        "/unblockAt"
+                    ),
                 dbChanged = true
             ),
             // S13 oracle: U18 (a pattern is atomic: the cycle on the last edge removes a->b too)
@@ -1055,7 +1061,8 @@ internal object DepsParityScenarios {
                 200,
                 contains = fromTo(a, b) + listOf("\"type\":\"relates_to\""),
                 dbChanged = true,
-                seed = tree(Edge(d1, b, a, relates))
+                // a-b, b-c and c-a form a ring of RELATES_TO edges; the reverse of a stored edge would be a duplicate, not a cycle
+                seed = tree(Edge(d1, b, c, relates), Edge(d2, c, a, relates))
             ),
             // D4 / dispatcher: a field of another op or select is unknown_parameter
             scenario(

@@ -28,7 +28,8 @@ import java.util.UUID
  * ends swapped), duplicates within the request, duplicates against stored rows, then cycles over the
  * normalized blocking edges. Two edges are duplicates when they share the same normalized
  * (from, to, type), whatever their `unblockAt`; a restatement (BLOCKS b to a plus IS_BLOCKED_BY a to b)
- * is therefore a duplicate, never a cycle. A duplicate or a cycle rejects the whole request and stores
+ * is therefore a duplicate, never a cycle. RELATES_TO endpoints are unordered for duplicate identity: a RELATES_TO
+ * edge and its reverse are duplicates. A duplicate or a cycle rejects the whole request and stores
  * nothing. RELATES_TO never forms a cycle.
  *
  * Cycle detection loads the stored blocking edges reachable downstream of the request's blocked items
