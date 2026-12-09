@@ -32,7 +32,9 @@ the order to do it in and how to go back.
    recommended seat lists name them. Leave it out only if you replace those skills with your own.
 3. **Check your config and open items for renamed names.** The `Plugin` section of the 5.0.0 changelog lists each
    renamed skill and workflow (for example the `audit` workflow is now `deep-codebase-audit`). A `skill:` or `skills:`
-   entry in `.taskorchestrator/config.yaml`, or a note on an open item, that still holds an old name no longer resolves.
+   entry in `.taskorchestrator/config.yaml`, or a note on an open item, that still holds an old name no longer resolves. Set the steering mode as `extensions.claude-code.steering`: 5.0 no longer reads
+   `extensions.claude-code.orchestration.mode`, so a project that set it to `off` or `schema` runs as `workflow` until
+   you rename the key.
 4. **Re-run `/task-orchestrator:init`** in each project. It offers the setup templates that 5.0 ships.
 5. **Restart Claude Code**, then confirm the plugin warns about nothing at session start. A plugin and server of
    different majors do not work together, and the plugin says so there.
