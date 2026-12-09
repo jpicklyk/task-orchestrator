@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.event.internal.wire
 
-import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
@@ -139,12 +138,11 @@ class SseAuthFullWiringTest {
         installRestApiRoutes(
             apiConfig = apiConfig,
             eventBus = bus,
-            effectiveProvider = provider,
+            provider = provider,
             apiTokenEntries = tokenEntries,
             allowQueryToken = allowQueryToken,
             serverName = "sse-full-wiring-test",
             serverVersion = "1.0.0",
-            serverConfig = ServerConfigSource { null },
             toolContext =
                 ToolExecutionContext(
                     provider,

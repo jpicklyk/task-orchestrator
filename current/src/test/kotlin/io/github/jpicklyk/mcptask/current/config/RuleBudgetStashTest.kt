@@ -94,12 +94,11 @@ class RuleBudgetStashTest {
         installRestApiRoutes(
             apiConfig = authConfig,
             eventBus = null,
-            effectiveProvider = composition.toolContext.repositoryProvider,
+            provider = composition.toolContext.repositoryProvider,
             apiTokenEntries = tokenEntriesFor(authConfig),
             allowQueryToken = false,
             serverName = "rule-budget-stash-test",
             serverVersion = "test",
-            serverConfig = composition.serverConfig,
             toolContext = composition.toolContext,
             appConfig = AppConfig.fromEnv { null },
         )

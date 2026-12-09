@@ -33,7 +33,7 @@ import kotlin.test.assertTrue
 
 /**
  * Independent tests (test-author seat, item fca8ce36, R25) for the `frontier` select of `runs_read` and for the liveness fields the run
- * view gained (`stalledSeats`, the single stalled rule of `coordinatorStalled`), over the MCP orchestration and director profiles. Every
+ * view gained (`stalledSeats`, the single stalled rule of `orchestratorStalled`), over the MCP orchestration and director profiles. Every
  * call goes through the real MCP adapter and the production dispatcher over the real composition and SQLite, on the seat test world of
  * `RunsSeatOpsTest` (a fixed, settable clock). The REST leg lives in `RunsFrontierRestTest`, the statement count in
  * `RunFrontierQueryCountTest`, the pure predicate in `RunLivenessTest`.
@@ -323,7 +323,7 @@ class RunsFrontierTest {
 
     @Test
     @Suppress("ktlint:standard:max-line-length")
-    fun `S3 frontier stalled equals the run view coordinatorStalled, and stalledSeats counts the stalled in-flight member seats only`(): Unit =
+    fun `S3 frontier stalled equals the run view orchestratorStalled, and stalledSeats counts the stalled in-flight member seats only`(): Unit =
         world { w ->
             val b1 = w.item("B1")
             val b2 = w.item("B2")
@@ -377,7 +377,7 @@ class RunsFrontierTest {
         }
 
     @Test
-    fun `T3 get, list and the update result carry the orchestrator liveness keys beside their deprecated aliases`(): Unit =
+    fun `T3 get, list and the update result carry the orchestrator liveness keys and not the removed 4_x aliases`(): Unit =
         world { w ->
             val b1 = w.item("B1")
             val run = w.open(listOf(b1), extra = stall(120))
@@ -386,8 +386,8 @@ class RunsFrontierTest {
                 view: JsonObject,
                 where: String
             ) {
-                assertEquals(view.getValue("orchestratorStalled"), view.getValue("coordinatorStalled"), "$where, stalled: $view")
-                assertEquals(view.getValue("orchestratorSeenAt"), view.getValue("coordinatorSeenAt"), "$where, seen: $view")
+                assertTrue("orchestratorStalled" in view && "orchestratorSeenAt" in view, "$where, canonical keys: $view")
+                assertFalse("coordinatorStalled" in view || "coordinatorSeenAt" in view, "$where, no 4.x alias: $view")
             }
             assertPairs(w.getRun(run), "get")
             clock.advanceSeconds(121)

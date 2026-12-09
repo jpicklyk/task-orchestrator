@@ -547,12 +547,11 @@ class SeatlessResponseGoldenTest {
                 installRestApiRoutes(
                     apiConfig = authConfig,
                     eventBus = null,
-                    effectiveProvider = fx.repositoryProvider,
+                    provider = fx.repositoryProvider,
                     apiTokenEntries = tokenEntriesFor(authConfig),
                     allowQueryToken = false,
                     serverName = "a1-t0-golden",
                     serverVersion = "test",
-                    serverConfig = fx.serverConfig,
                     toolContext = fx.toolContext,
                     appConfig = AppConfig.fromEnv { null },
                 )
@@ -573,12 +572,11 @@ class SeatlessResponseGoldenTest {
                 installRestApiRoutes(
                     apiConfig = authConfig,
                     eventBus = null,
-                    effectiveProvider = fx.repositoryProvider,
+                    provider = fx.repositoryProvider,
                     apiTokenEntries = tokenEntriesFor(authConfig),
                     allowQueryToken = false,
                     serverName = "a1-t0-golden",
                     serverVersion = "test",
-                    serverConfig = fx.serverConfig,
                     toolContext = fx.toolContext,
                     appConfig = AppConfig.fromEnv { null },
                 )

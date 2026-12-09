@@ -208,12 +208,6 @@
           "isSecret": false
         },
         {
-          "name": "DATABASE_SHOW_SQL",
-          "description": "Log every SQL statement at DEBUG (default: false)",
-          "isRequired": false,
-          "isSecret": false
-        },
-        {
           "name": "DB_COMPACT_ON_UPGRADE",
           "description": "Run the one-time post-upgrade startup compaction (default: true; false opts out)",
           "isRequired": false,

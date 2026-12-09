@@ -24,7 +24,6 @@ import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
-import io.github.jpicklyk.mcptask.current.platform.tool.ToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.visibleNames
 import io.github.jpicklyk.mcptask.current.report.internal.app.WasteToolClasses
 import io.github.jpicklyk.mcptask.current.server.mcp.McpOperationAdapter
@@ -32,7 +31,6 @@ import io.github.jpicklyk.mcptask.current.server.mcp.ToolTextOracle
 import io.github.jpicklyk.mcptask.current.server.profileInstructions
 import io.github.jpicklyk.mcptask.current.server.rest.serviceRoutes
 import io.github.jpicklyk.mcptask.current.server.rest.wellKnownRoutes
-import io.github.jpicklyk.mcptask.current.server.tool.ToolDescriber
 import io.github.jpicklyk.mcptask.current.server.tool.ToolRegistry
 import io.github.jpicklyk.mcptask.current.server.tool.buildToolSpecs
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
@@ -75,17 +73,16 @@ import kotlin.test.assertTrue
 /**
  * Independent tests (test-author seat, item a331be0d, B1 stage 2) for the registered surface of `decisions_read` and
  * `decisions_write` and for the MCP-only behaviour the parity harness cannot state: scenarios S2 (the `waitingOn` filter), S4
- * (`includeContext`), S7 (delegate and escalate over a chain), S8 (the deprecated runs_* aliases), S9 (the advertised features), S11
+ * (`includeContext`), S7 (delegate and escalate over a chain), S8 (the runs_* decision members are gone), S9 (the advertised features), S11
  * (profile placement, the orchestration refusals), S12 (the two fix templates) and S13 (budgets, instructions, waste classes).
  *
  * Oracles (never read from a run): the task-scope of a331be0d: D8 (decisions_read `list` is a director read; `includeContext`
  * defaults to false), D9 (list director READ; raise orchestration RUNS; withdraw orchestration and director RUNS; delegate
  * orchestration and director DECIDE; ack, answer and escalate director DECIDE; REST serves all), D10b (error sets), D10c
- * (registration after `runs_write`), D11 (the features end `answerProvenance`, `decisionTools`, `waitingOn`), D12 (alias docs begin
- * "Deprecated (removed in 5.0): use decisions_write <op>. " and "... use decisions_read list. "), D13 (instructions name only the
- * served ops), D14 (the two templates), D15 (no total ceiling; the per-tool ceiling stays); the stage-1 rules the declarations
- * quote (delegate leaves a decision open waiting on the director, escalate waits on the user with its reason; an alias answer and
- * a decisions_write answer of the same input record the same provenance); ADR 0005 (aliases stay).
+ * (registration after `runs_write`), D11 (the features end `answerProvenance`, `decisionTools`, `waitingOn`), D13 (instructions
+ * name only the served ops), D14 (the two templates), D15 (no total ceiling; the per-tool ceiling stays); the stage-1 rules the
+ * declarations quote (delegate leaves a decision open waiting on the director, escalate waits on the user with its reason; a
+ * human credential answers as the user); ADR 0005 (the runs_* aliases were removed in 5.0).
  *
  * Negative-assertion conditions: every refusal is paired with the same call on a profile that contains the member and succeeds
  * (the parity catalog carries the successful half), and every refusal asserts the database snapshot unchanged.
@@ -200,65 +197,17 @@ class DecisionToolsSurfaceTest {
         assertNotNull(McpOperationAdapter.toolFor(registry["decisions_write"]!!, ToolProfile.DIRECTOR))
     }
 
-    // ------------------------------------------------------------------ S8 aliases stay, deprecated
+    // ------------------------------------------------------------------ S8 the runs_* decision members are gone
 
     @Test
-    fun `S8 the runs_ decision members are still served on their profiles with their old capabilities`() {
-        fun op(name: String) = runsWrite.ops.single { it.name == name }
-        assertEquals(setOf(ToolProfile.ORCHESTRATION), op("raise").profiles)
-        assertEquals(setOf(ToolProfile.DIRECTOR), op("ack").profiles)
-        assertEquals(setOf(ToolProfile.DIRECTOR), op("answer").profiles)
-        assertEquals(setOf(ToolProfile.ORCHESTRATION, ToolProfile.DIRECTOR), op("withdraw").profiles)
-        assertEquals(ApiCapability.RUNS, op("raise").capability)
-        assertEquals(ApiCapability.DECIDE, op("ack").capability)
-        assertEquals(ApiCapability.DECIDE, op("answer").capability)
-        assertEquals(ApiCapability.RUNS, op("withdraw").capability)
-        assertEquals(setOf(ToolProfile.DIRECTOR), runsRead.selects.single { it.name == "decisions" }.profiles)
-        assertEquals(setOf(ToolProfile.DIRECTOR), runsRead.selects.single { it.name == "decision" }.profiles)
-    }
-
-    /** The description of member [name] in the describe answer of [spec] on [profile]. */
-    private fun memberDoc(
-        spec: ToolSpec,
-        profile: ToolProfile,
-        name: String
-    ): String =
-        ToolDescriber
-            .describe(spec, profile, null)
-            .getValue("operations")
-            .jsonArray
-            .map { it.jsonObject }
-            .single { it.getValue("name").jsonPrimitive.content == name }
-            .getValue("description")
-            .jsonPrimitive.content
-
-    @Test
-    fun `S8 each alias doc begins with its deprecation notice naming the replacement`() {
-        for (name in listOf("raise", "ack", "answer", "withdraw")) {
-            val profile = if (name == "raise") ToolProfile.ORCHESTRATION else ToolProfile.DIRECTOR
-            val doc = memberDoc(runsWrite, profile, name)
-            assertTrue(
-                doc.startsWith("Deprecated (removed in 5.0): use decisions_write $name. "),
-                "runs_write $name doc starts with the notice: $doc"
-            )
-        }
-        for (name in listOf("decisions", "decision")) {
-            val doc = memberDoc(runsRead, ToolProfile.DIRECTOR, name)
-            assertTrue(
-                doc.startsWith("Deprecated (removed in 5.0): use decisions_read list. "),
-                "runs_read $name doc starts with the notice: $doc"
-            )
-        }
-        for (op in listOf("delegate", "escalate", "answer", "ack", "withdraw")) {
-            assertFalse(memberDoc(write, ToolProfile.DIRECTOR, op).startsWith("Deprecated"), "decisions_write $op is not deprecated")
-        }
-        assertFalse(
-            memberDoc(write, ToolProfile.ORCHESTRATION, "raise").startsWith("Deprecated"),
-            "decisions_write raise is not deprecated"
-        )
-        assertFalse(memberDoc(read, ToolProfile.DIRECTOR, "list").startsWith("Deprecated"), "decisions_read list is not deprecated")
-        // Control: the tool-level text of the runs tools says nothing of deprecation (D12: descriptions unchanged).
-        assertFalse(ToolTextOracle.servedDescription(runsWrite, ToolProfile.DIRECTOR).contains("Deprecated (removed in 5.0)"))
+    fun `S8 runs_write and runs_read serve no decision member on any view`() {
+        val runsOps = runsWrite.ops.map { it.name }.toSet()
+        for (name in listOf("raise", "ack", "answer", "withdraw")) assertFalse(name in runsOps, "runs_write $name is removed: $runsOps")
+        val runsSelects = runsRead.selects.map { it.name }.toSet()
+        for (name in listOf("decisions", "decision")) assertFalse(name in runsSelects, "runs_read $name is removed: $runsSelects")
+        // control: the decisions tools carry every one of them
+        assertEquals(setOf("raise", "ack", "delegate", "escalate", "answer", "withdraw"), write.ops.map { it.name }.toSet())
+        assertEquals(setOf("list"), read.selects.map { it.name }.toSet())
     }
 
     // ------------------------------------------------------------------ S12 fix templates
@@ -606,32 +555,21 @@ class DecisionToolsSurfaceTest {
         assertEquals(1, events("decision.escalated").size)
     }
 
-    /** The `answer.decidedBy` member of an answer of [decision] sent through [tool] by [token] on [rig]. */
+    /** The `answer.decidedBy` member of a `decisions_write` answer of [decision] sent by [token] on [rig]. */
     private fun answeredBy(
         rig: EventLogRig,
-        tool: String,
         token: ParityToken,
         decision: java.util.UUID
     ): JsonElement? {
-        val element =
-            if (tool == "runs_write") RunsParityScenarios.answer(decision, "b") else DecisionsParityScenarios.answer(decision, "b")
-        val result = mcp(rig, token, tool, DecisionsParityScenarios.ops(element), ToolProfile.DIRECTOR)
-        assertFalse(result.isError, "$tool answer: ${result.structured}")
+        val element = DecisionsParityScenarios.answer(decision, "b")
+        val result = mcp(rig, token, "decisions_write", DecisionsParityScenarios.ops(element), ToolProfile.DIRECTOR)
+        assertFalse(result.isError, "decisions_write answer: ${result.structured}")
         return results(result).single().getValue("answer").jsonObject["decidedBy"]
     }
 
     @Test
-    fun `S8 a human credential answers as the user through the alias`() {
+    fun `a human credential answers as the user`() {
         val rig = rig(DecisionsParityScenarios.seedDecisions)
-        assertEquals(JsonPrimitive("user"), answeredBy(rig, "runs_write", humanDecider, DecisionsParityScenarios.dcOpen))
-    }
-
-    @Test
-    fun `S8 an alias answer and a decisions_write answer of the same input record the same decidedBy for a decide credential`() {
-        val rig = rig(DecisionsParityScenarios.seedDecisions)
-        // Two open `question` decisions raised by the same principal; one is answered through the alias, the other through the tool.
-        val alias = answeredBy(rig, "runs_write", decider, DecisionsParityScenarios.dcOpen)
-        val tool = answeredBy(rig, "decisions_write", decider, DecisionsParityScenarios.dcOther)
-        assertEquals(alias, tool, "the alias derives the tool's decidedBy")
+        assertEquals(JsonPrimitive("user"), answeredBy(rig, humanDecider, DecisionsParityScenarios.dcOpen))
     }
 }

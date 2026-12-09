@@ -110,8 +110,8 @@ class ProfileVisibilityAllowlistTest {
                 "items_read" to setOf("get", "list", "overview", "blocked"),
                 "deps_read" to setOf("list", "graph"),
                 "report" to setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
-                "runs_read" to setOf("get", "list", "frontier", "decisions", "decision"),
-                "runs_write" to setOf("close", "pause", "resume", "reissue", "ack", "answer", "withdraw"),
+                "runs_read" to setOf("get", "list", "frontier"),
+                "runs_write" to setOf("close", "pause", "resume", "reissue"),
                 "decisions_read" to setOf("list"),
                 "decisions_write" to setOf("ack", "delegate", "escalate", "answer", "withdraw")
             )
@@ -119,8 +119,7 @@ class ProfileVisibilityAllowlistTest {
         /** Members visible in director and not in orchestration, inside a tool orchestration also serves (plan 3.4c). */
         val DIRECTOR_ONLY_MEMBERS: Map<String, Set<String>> =
             mapOf(
-                "runs_read" to setOf("decisions", "decision"),
-                "runs_write" to setOf("pause", "resume", "reissue", "ack", "answer"),
+                "runs_write" to setOf("pause", "resume", "reissue"),
                 "decisions_write" to setOf("ack", "answer", "escalate")
             )
 

@@ -55,7 +55,7 @@ class ServerCompositionTest {
         // The tool context must use the SAME (raw) provider returned by the wiring — default-off
         // means no event-publishing decorator on the hot path.
         assertSame(
-            wiring.effectiveProvider,
+            wiring.provider,
             composition.toolContext.repositoryProvider,
             "tool context shares the effective (raw) provider when API is disabled",
         )

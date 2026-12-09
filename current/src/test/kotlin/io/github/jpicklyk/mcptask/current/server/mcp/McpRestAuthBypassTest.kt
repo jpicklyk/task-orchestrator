@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.server.mcp
 
-import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
@@ -98,12 +97,11 @@ class McpRestAuthBypassTest {
                 installRestApiRoutes(
                     apiConfig = apiConfig,
                     eventBus = null,
-                    effectiveProvider = provider,
+                    provider = provider,
                     apiTokenEntries = entries,
                     allowQueryToken = false,
                     serverName = "auth-bypass-test",
                     serverVersion = "1.0.0",
-                    serverConfig = ServerConfigSource { null },
                     toolContext =
                         ToolExecutionContext(
                             provider,

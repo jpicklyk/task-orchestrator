@@ -800,10 +800,7 @@ sealed class ConfigPushResult {
     /** The append itself failed at the repository layer. */
     data class RepositoryError(
         val error: DomainError
-    ) : ConfigPushResult() {
-        /** The 3.x store message (the innermost SQL text), unchanged on the wire. */
-        val message: String get() = LegacyFaults.message(error)
-    }
+    ) : ConfigPushResult()
 }
 
 /** Outcome of [ConfigService.validate]. */
@@ -850,9 +847,7 @@ sealed class ConfigValidateResult {
 
     data class RepositoryError(
         val error: DomainError
-    ) : ConfigValidateResult() {
-        val message: String get() = LegacyFaults.message(error)
-    }
+    ) : ConfigValidateResult()
 }
 
 /** Outcome of [ConfigService.rollback]. */
@@ -877,7 +872,5 @@ sealed class ConfigRollbackResult {
 
     data class RepositoryError(
         val error: DomainError
-    ) : ConfigRollbackResult() {
-        val message: String get() = LegacyFaults.message(error)
-    }
+    ) : ConfigRollbackResult()
 }

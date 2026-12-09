@@ -899,32 +899,6 @@ Optional: none.
 
 Types and nested fields: [call-shapes.md](call-shapes.md#runs_read-frontier).
 
-<a id="runs_read-decisions"></a>
-### `runs_read` select `decisions`
-
-Profiles: director.
-
-```js
-await tools['mcp__mcp-task-orchestrator-director__runs_read']({select: 'decisions'});
-```
-
-Optional: `runId`, `itemId`, `rootId`, `overdue`, `limit`, `cursor`.
-
-Types and nested fields: [call-shapes.md](call-shapes.md#runs_read-decisions).
-
-<a id="runs_read-decision"></a>
-### `runs_read` select `decision`
-
-Profiles: director.
-
-```js
-await tools['mcp__mcp-task-orchestrator-director__runs_read']({select: 'decision', decisionId});
-```
-
-Optional: none.
-
-Types and nested fields: [call-shapes.md](call-shapes.md#runs_read-decision).
-
 <a id="runs_write-open"></a>
 ### `runs_write` op `open`
 
@@ -1034,56 +1008,3 @@ await tools['mcp__mcp-task-orchestrator__runs_write']({ops: [{op: 'end_seat', ou
 Optional: `summary`, `links`, `idempotencyKey`.
 
 Types and nested fields: [call-shapes.md](call-shapes.md#runs_write-end_seat).
-
-<a id="runs_write-raise"></a>
-### `runs_write` op `raise`
-
-Profiles: orchestration.
-
-```js
-await tools['mcp__mcp-task-orchestrator__runs_write']({ops: [{op: 'raise', class: classValue, question, options, dedupeKey}]});
-```
-
-Optional: `recommended`, `links`, `context`, `itemId`, `runId`, `rootId`, `severity`, `block`, `idempotencyKey`.
-
-Types and nested fields: [call-shapes.md](call-shapes.md#runs_write-raise).
-
-<a id="runs_write-ack"></a>
-### `runs_write` op `ack`
-
-Profiles: director.
-
-```js
-await tools['mcp__mcp-task-orchestrator-director__runs_write']({ops: [{op: 'ack', decisionId}]});
-```
-
-Optional: `idempotencyKey`.
-
-Types and nested fields: [call-shapes.md](call-shapes.md#runs_write-ack).
-
-<a id="runs_write-answer"></a>
-### `runs_write` op `answer`
-
-Profiles: director.
-
-```js
-await tools['mcp__mcp-task-orchestrator-director__runs_write']({ops: [{op: 'answer', decisionId}]});
-```
-
-Optional: `option`, `text`, `rationale`, `idempotencyKey`.
-
-Types and nested fields: [call-shapes.md](call-shapes.md#runs_write-answer).
-
-<a id="runs_write-withdraw"></a>
-### `runs_write` op `withdraw`
-
-Profiles: director, orchestration.
-
-```js
-await tools['mcp__mcp-task-orchestrator__runs_write']({ops: [{op: 'withdraw', decisionId}]});
-await tools['mcp__mcp-task-orchestrator-director__runs_write']({ops: [{op: 'withdraw', decisionId}]});
-```
-
-Optional: `idempotencyKey`.
-
-Types and nested fields: [call-shapes.md](call-shapes.md#runs_write-withdraw).

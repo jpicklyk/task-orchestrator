@@ -134,7 +134,7 @@ class RunsBudgetsCapsTest {
         by: ParityToken = director
     ): Reply =
         w.director(
-            "runs_write",
+            "decisions_write",
             "{" + (if (token != null) """"seatToken":"$token",""" else "") +
                 """"ops":[{"op":"answer","decisionId":"$decisionId","option":"$option"$extra}]}""",
             by

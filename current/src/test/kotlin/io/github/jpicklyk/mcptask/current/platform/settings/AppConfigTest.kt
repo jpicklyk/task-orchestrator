@@ -43,7 +43,6 @@ class AppConfigTest {
         )
         assertNull(c.agentConfigDir)
         assertEquals(10, c.databaseMaxConnections)
-        assertFalse(c.databaseShowSql)
         assertEquals(5000L, c.databaseBusyTimeoutMs)
         assertNull(c.databaseBusyTimeoutRaw)
 
@@ -78,7 +77,6 @@ class AppConfigTest {
                     "MCP_HTTP_PORT" to "8080",
                     "DATABASE_PATH" to "/tmp/x.db",
                     "DATABASE_MAX_CONNECTIONS" to "25",
-                    "DATABASE_SHOW_SQL" to "true",
                     "DATABASE_BUSY_TIMEOUT_MS" to "12000",
                     "FLYWAY_REPAIR" to "true",
                     "API_ALLOW_QUERY_TOKEN_FOR_SSE" to "true",
@@ -95,7 +93,6 @@ class AppConfigTest {
         assertEquals(8080, c.mcpHttpPort)
         assertEquals("/tmp/x.db", c.databasePath)
         assertEquals(25, c.databaseMaxConnections)
-        assertTrue(c.databaseShowSql)
         assertEquals(12000L, c.databaseBusyTimeoutMs)
         assertEquals("12000", c.databaseBusyTimeoutRaw)
         assertTrue(c.flywayRepair)

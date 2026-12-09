@@ -392,12 +392,11 @@ internal fun Application.installParityRestApp(
     installRestApiRoutes(
         apiConfig = authConfig,
         eventBus = null,
-        effectiveProvider = rig.composition.toolContext.repositoryProvider,
+        provider = rig.composition.toolContext.repositoryProvider,
         apiTokenEntries = authConfig.tokens,
         allowQueryToken = false,
         serverName = "parity-harness",
         serverVersion = "test",
-        serverConfig = rig.composition.serverConfig,
         toolContext = rig.composition.toolContext,
         callLog = callLog,
         toolRegistry = registry,
@@ -856,7 +855,7 @@ class ParityHarness(
         return body
             .replace(marker, "\"reqId\":\"<REQ>\"")
             .replace(SEAT_TOKEN) { match ->
-                // R22: `open` returns a random coordinatorToken and `assign` a random seatToken (43 base64url characters, returned once);
+                // R22: `open` returns a random orchestratorToken and `assign` a random seatToken (43 base64url characters, returned once);
                 // the two legs issue different values, so the value is masked and only its form (exactly 43 characters of the
                 // alphabet) is compared.
                 "\"${match.groupValues[1]}\":\"<TOKEN>\""
@@ -898,8 +897,8 @@ class ParityHarness(
         /** The served profile that the provenance of an answer records. */
         private val PROFILE = Regex("\"profile\":\"(?:director|rest|orchestration|knowledge)\"")
 
-        /** A seat token the server issued: `"seatToken"` / `"orchestratorToken"` / `"coordinatorToken"` and exactly 43 base64url characters. */
-        private val SEAT_TOKEN = Regex("\"(seatToken|orchestratorToken|coordinatorToken)\":\"[A-Za-z0-9_-]{43}\"")
+        /** A seat token the server issued: `"seatToken"` / `"orchestratorToken"` and exactly 43 base64url characters. */
+        private val SEAT_TOKEN = Regex("\"(seatToken|orchestratorToken)\":\"[A-Za-z0-9_-]{43}\"")
 
         /**
          * The comparable content of every table: generated ids (all `id` columns except work_items, whose ids are seeded),

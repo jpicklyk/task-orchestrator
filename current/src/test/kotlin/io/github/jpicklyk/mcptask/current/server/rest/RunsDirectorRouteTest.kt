@@ -154,7 +154,7 @@ class RunsDirectorRouteTest {
     private val ops = RunsParityScenarios
 
     /**
-     * The coordinator token `open` returned for each run it opened (R22 D7: returned once, as `coordinatorToken`). Coordinating a
+     * The coordinator token `open` returned for each run it opened (R22 D7: returned once, as `orchestratorToken`). Coordinating a
      * run (update, and close as its coordinator) needs the token as the top-level `seatToken`; the opener's principal alone no
      * longer does (D3), so a test that coordinates presents [ctop].
      */
@@ -551,12 +551,8 @@ class RunsDirectorRouteTest {
             assertEquals("api:rw-coord", view.getValue("closedBy").jsonPrimitive.content)
             assertEquals("2026-10-10T12:00:00Z", view.getValue("closedAt").jsonPrimitive.content)
             assertEquals("false", view.getValue("orchestratorStalled").jsonPrimitive.content)
-            assertEquals("false", view.getValue("coordinatorStalled").jsonPrimitive.content, "the deprecated alias carries the same value")
-            assertEquals(
-                view.getValue("orchestratorSeenAt").jsonPrimitive.content,
-                view.getValue("coordinatorSeenAt").jsonPrimitive.content,
-                "the deprecated seen alias carries the same value: $text"
-            )
+            assertTrue("orchestratorSeenAt" in view, "the canonical seen key: $text")
+            assertFalse("coordinatorStalled" in view || "coordinatorSeenAt" in view, "the 4.x aliases are gone: $text")
             assertEquals(Run.DEFAULT_STALL_AFTER_SECONDS.toString(), view.getValue("stallAfterSeconds").jsonPrimitive.content)
             assertFalse("budget" in view.keys, "no budget was given: $text")
             assertFalse("pauseReason" in view.keys, text)

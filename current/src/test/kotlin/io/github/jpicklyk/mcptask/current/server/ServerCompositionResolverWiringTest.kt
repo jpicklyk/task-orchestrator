@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.test.assertIs
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /**
  * Independently authored against the frozen `task-scope`/`test-plan` notes on item `f2c50e6d` —
@@ -21,8 +22,8 @@ import kotlin.test.assertSame
  * EXISTING-SURFACE per the test-plan label (`ServerComposition`/`CompositionResult` already exist).
  * Narrowest revert per the frozen plan: "drop configResolver= arg to TEC" — this makes
  * [io.github.jpicklyk.mcptask.current.server.ToolExecutionContext] fall back to its own
- * default `EffectiveConfigResolver(ServiceBackedGlobalLookup(...), ...)`, which is a DIFFERENT
- * instance from the composition's local `configResolver`, reddening the identity assertions below.
+ * default resolver, which reads no stored versions, reddening the `pinsEnabled` assertion below. The composition no
+ * longer exposes its resolver or advance service factory, so the identities are checked through the tool context.
  */
 class ServerCompositionResolverWiringTest {
     @RegisterExtension
@@ -32,7 +33,7 @@ class ServerCompositionResolverWiringTest {
     private fun disabledApiConfig(): AppConfig = AppConfig.fromEnv { null }
 
     @Test
-    fun `S3 - toolContext, configResolver and advanceServiceFactory share one LayerBacked EffectiveConfigResolver`() {
+    fun `S3 - toolContext and its advanceServiceFactory share one LayerBacked EffectiveConfigResolver over the stored config`() {
         val composition =
             ServerComposition(
                 appConfig = disabledApiConfig(),
@@ -40,23 +41,23 @@ class ServerCompositionResolverWiringTest {
                 shutdownCoordinator = ShutdownCoordinator(),
             ).build()
 
-        assertSame(
-            composition.configResolver,
-            composition.toolContext.configResolver,
-            "the composition's configResolver must be the SAME instance wired into the tool context",
+        val configResolver = composition.toolContext.configResolver
+        assertTrue(
+            configResolver.pinsEnabled,
+            "the composition's resolver reads stored versions, so it is the one wired into the tool context, not its default",
         )
         assertSame(
-            composition.configResolver,
-            composition.advanceServiceFactory.configResolver,
-            "the composition's configResolver must be the SAME instance wired into the advance service factory",
+            configResolver,
+            composition.toolContext.advanceServiceFactory().configResolver,
+            "the tool context's configResolver must be the SAME instance wired into the advance service factory",
         )
         assertSame(
-            composition.advanceServiceFactory,
             composition.toolContext.advanceServiceFactory(),
-            "composition.advanceServiceFactory must be the tool context's own lazily-built factory",
+            composition.toolContext.advanceServiceFactory(),
+            "the tool context builds its advance service factory once",
         )
         assertIs<LayerBackedGlobalLookup>(
-            runBlocking { composition.configResolver.layered(null) }.global,
+            runBlocking { configResolver.layered(null) }.global,
             "production composition must resolve global config through LayerBackedGlobalLookup, not ServiceBackedGlobalLookup",
         )
     }

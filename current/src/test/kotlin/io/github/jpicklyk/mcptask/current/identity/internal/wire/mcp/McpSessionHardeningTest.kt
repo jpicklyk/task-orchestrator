@@ -9,7 +9,6 @@ import io.github.jpicklyk.mcptask.current.platform.call.Principal
 import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
-import io.github.jpicklyk.mcptask.current.server.mcp.ServerSdkSessions
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
@@ -23,10 +22,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
 import io.modelcontextprotocol.kotlin.sdk.server.Server
-import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
-import io.modelcontextprotocol.kotlin.sdk.server.StreamableHttpServerTransport
-import io.modelcontextprotocol.kotlin.sdk.types.Implementation
-import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -51,10 +46,10 @@ import kotlin.test.assertTrue
 
 /**
  * Independent tests (test-author seat, item 1da600ad) for the `/mcp` session-map hardening follow-ups of 8263c971: the
- * largest-holder eviction of [McpSessionPrincipals] (N4), the closing of the SDK sessions a header-less POST leaves behind
- * ([SdkSessions.endOrphans] / [ServerSdkSessions] / [McpSessionPrincipals.sweepOrphans], N5) and the `lastSeen` rule of a
+ * largest-holder eviction of [McpSessionPrincipals] (N4), that a header-less POST leaves no SDK session behind (N5) and
+ * the `lastSeen` rule of a
  * rejected caller (N3). Unit scenarios build [McpSessionPrincipals] directly over a [FakeSdkSessions] and a [SettableClock];
- * HTTP scenarios run the production topology through [McpAuthHttpFixture] with the fixture's clock driving the orphan grace.
+ * HTTP scenarios run the production topology through [McpAuthHttpFixture].
  *
  * Scenario ids are those of the frozen test-plan: S1, S4, S5, S7, S8, S9 (unit); S2, S3, S6, S10 (HTTP).
  *
@@ -62,23 +57,20 @@ import kotlin.test.assertTrue
  * least-recently-seen binding of the holder with the most bindings, the binder counted +1, ties between holders resolved to the
  * older least-recently-seen binding, a holder with fewer bindings than the binder never loses one, the id being bound is never
  * the victim, the map never exceeds maxSessions, an evicted session is ended on the SDK side), AC2 / D1 (with one holder the
- * order is plain LRU: 8263c971 S11), AC3 / D2 (a header-less POST the SDK answers 400 binds nothing and runs no tool; the
- * ServerSession it leaves is closed by a later header-less POST once it has lived exactly the 30 s grace or more, never earlier;
- * a session with an id is never closed by that sweep), AC4 (an unissued id creates no SDK session), AC5 (a 401 caller does not
- * refresh the victim's lastSeen), D4 (the sweep trigger is a header-less POST), plus the SDK 0.13.0 facts recorded in the
+ * order is plain LRU: 8263c971 S11), AC3 / D2 (a header-less POST the SDK answers 400 binds nothing and runs no tool, and a
+ * session with an id is never closed by it), AC4 (an unissued id creates no SDK session), AC5 (a 401 caller does not
+ * refresh the victim's lastSeen), plus the SDK 0.13.0 facts recorded in the
  * plan (a header-less non-initialize POST is 400 and leaves a null-id session; a present unknown id is 404 and creates nothing).
  *
  * SDK 0.16 (item f98690c9, oracle kotlin-sdk 0.16.0 KtorServer.kt `openStreamableSession`): a POST without `Mcp-Session-Id` that
  * does not initialize a session closes the transport it opened once the POST completes, and closing drops the ServerSession from
  * `Server.sessions`. So over HTTP no orphan is ever left: the HTTP scenarios assert that the registry returns to its prior size
- * (polled for up to 2 s, because the close runs after the response is written), and the 30 s grace of [ServerSdkSessions] is
- * pinned by a unit scenario that creates never-initialized sessions directly with `Server.createSession`.
+ * (polled for up to 2 s, because the close runs after the response is written).
  *
  * Negative-assertion conditions (what makes each fail without the feature): S1/S2/S5/S7 fail if eviction is plain LRU (the
  * flooded-out bystander is the oldest); S8 fails if the binder is not counted +1; S4 fails if a 401 caller refreshes lastSeen
  * (the victim survives past its idle window); the orphan scenarios assert the orphans exist first (`sessions.size` grows by one
- * per ping) so "they are gone" cannot hold vacuously, and S10 fails if the grace comparison is `>` instead of `>=` or the sweep
- * is not wired into the header-less POST path.
+ * per ping) so "they are gone" cannot hold vacuously.
  *
  * Forbidden-construct declaration: none. No assumeTrue, no @Disabled, no disjunctive "did nothing" assertions. The blank
  * `Mcp-Session-Id` probe asserts only "no session was created" because the status of a blank header belongs to the SDK.
@@ -410,30 +402,6 @@ class McpSessionHardeningTest {
         }
     }
 
-    // ------------------------------------------------------------------ unit: orphan sweep surface
-
-    @Test
-    fun `sweepOrphans answers what the SDK side ended`() {
-        val sdk =
-            object : SdkSessions {
-                override fun isLive(sessionId: String): Boolean = false
-
-                override suspend fun end(sessionId: String) = Unit
-
-                override suspend fun endOrphans(): Int = 7
-            }
-        val sessions = store(sdk, SettableClock(), maxSessions = 4)
-        assertEquals(7, runBlocking { sessions.sweepOrphans() })
-        assertEquals(0, runBlocking { store(fakeSdkSessions(), SettableClock(), maxSessions = 4).sweepOrphans() })
-    }
-
-    @Test
-    fun `the orphan grace default is 30 seconds and a ServerSdkSessions with no served server has no orphan`() {
-        assertEquals(Duration.ofSeconds(30), ServerSdkSessions.DEFAULT_ORPHAN_GRACE)
-        assertEquals(0, runBlocking { ServerSdkSessions().endOrphans() })
-        assertEquals(0, runBlocking { ServerSdkSessions(SettableClock(), Duration.ZERO).endOrphans() })
-    }
-
     // ------------------------------------------------------------------ HTTP
 
     private val aliceToken = "alice-hardening-token"
@@ -529,36 +497,13 @@ class McpSessionHardeningTest {
                 awaitSessions(f.orchestration, base + 2, "the three real sessions remain; nothing was left to close")
 
                 for (session in listOf(a, h2, h3)) {
-                    assertTrue(f.sdkSessions.isLive(session), "$session has an id and is never closed by the orphan sweep")
+                    assertTrue(f.sdkSessions.isLive(session), "$session has an id and is never closed")
                     assertTrue(
                         client.callTool("/mcp", aliceToken, session, "items_write", McpAuthHttpFixture.CREATE_ARGS).toolCallSucceeded()
                     )
                 }
                 assertEquals(3, McpAuthHttpFixture.workItemCount(db.jdbcUrl))
             }
-        }
-    }
-
-    @Test
-    fun `S10 an orphan is kept until it is exactly 30 seconds old and closed at that instant`() {
-        runBlocking {
-            val server = Server(Implementation("orphan-grace-test", "1.0.0"), ServerOptions(ServerCapabilities()))
-            val clock = SettableClock()
-            val sdk = ServerSdkSessions(clock).apply { serve(server) }
-            // never-initialized sessions (no session id): what a 0.13 header-less POST left behind
-            repeat(3) {
-                server.createSession(StreamableHttpServerTransport(StreamableHttpServerTransport.Configuration(enableJsonResponse = true)))
-            }
-            assertEquals(3, server.sessions.size, "fixture condition: three orphans exist")
-
-            assertEquals(0, sdk.endOrphans(), "the sweep that first sees them starts their age")
-            clock.advance(Duration.ofSeconds(30).minusMillis(1))
-            assertEquals(0, sdk.endOrphans(), "29.999 s old: none of the three is closed")
-            assertEquals(3, server.sessions.size)
-
-            clock.advance(Duration.ofMillis(1))
-            assertEquals(3, sdk.endOrphans(), "exactly 30 s old: the three are closed")
-            assertEquals(0, server.sessions.size)
         }
     }
 

@@ -8,18 +8,16 @@
         "enum": [
           "get",
           "list",
-          "frontier",
-          "decisions",
-          "decision"
+          "frontier"
         ]
       },
       "runId": {
         "type": "string",
-        "description": "Run id: UUID or 8-32 hex. [select: get, frontier, decisions]"
+        "description": "Run id: UUID or 8-32 hex. [select: get, frontier]"
       },
       "rootId": {
         "type": "string",
-        "description": "Only those on this root. Item id: UUID or 8-32 hex. [select: list, decisions]"
+        "description": "Only those on this root. Item id: UUID or 8-32 hex. [select: list]"
       },
       "status": {
         "type": "string",
@@ -41,23 +39,11 @@
       },
       "limit": {
         "type": "integer",
-        "description": "Page size, 1 to 200 (default 50). [select: list, decisions]"
+        "description": "Page size, 1 to 200 (default 50). [select: list]"
       },
       "cursor": {
         "type": "string",
-        "description": "The page.next value of the previous page. [select: list, decisions]"
-      },
-      "itemId": {
-        "type": "string",
-        "description": "Only those on this item (a UUID or a hex prefix). [select: decisions]"
-      },
-      "overdue": {
-        "type": "boolean",
-        "description": "true: only decisions past their expiry. [select: decisions]"
-      },
-      "decisionId": {
-        "type": "string",
-        "description": "Decision id: UUID or 8-32 hex. [select: decision]"
+        "description": "The page.next value of the previous page. [select: list]"
       },
       "describe": {
         "type": "boolean",
@@ -66,7 +52,7 @@
     },
     "type": "object"
   },
-  "description": "Read runs, the bounded budgeted passes over a set of items. select: get (one run), list (runs, newest first), frontier (ready, in-flight and waiting members), decisions or decision (the decision inbox). A run or decision is outside the call scope when its root is. Call with describe:true for parameters and errors.",
+  "description": "Read runs, the bounded budgeted passes over a set of items. select: get (one run), list (runs, newest first) or frontier (ready, in-flight and waiting members). A run is outside the call scope when its root is. Call with describe:true for parameters and errors.",
   "annotations": {
     "readOnlyHint": true,
     "destructiveHint": false,

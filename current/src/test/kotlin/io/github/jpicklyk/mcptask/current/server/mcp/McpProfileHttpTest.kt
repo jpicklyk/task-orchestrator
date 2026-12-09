@@ -510,12 +510,11 @@ class McpProfileHttpTest {
         installRestApiRoutes(
             apiConfig = apiConfig,
             eventBus = null,
-            effectiveProvider = s.rig.ctx.repositoryProvider,
+            provider = s.rig.ctx.repositoryProvider,
             apiTokenEntries = entries,
             allowQueryToken = false,
             serverName = "profile-http-test",
             serverVersion = "1.0.0",
-            serverConfig = s.rig.composition.serverConfig,
             toolContext = s.rig.ctx,
             appConfig = appConfig
         )

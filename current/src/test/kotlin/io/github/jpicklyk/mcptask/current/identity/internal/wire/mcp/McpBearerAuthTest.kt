@@ -130,7 +130,7 @@ internal class McpAuthHttpFixture(
 ) {
     val registry = ToolRegistry(buildToolSpecs())
     val writer = CallLogWriter(rig.composition.unitOfWork, SqliteCallLogStore(databaseManager), flushInterval = 1.hours)
-    val sdkSessions = ServerSdkSessions(clock)
+    val sdkSessions = ServerSdkSessions()
     val sessions = McpSessionPrincipals(appConfig.apiRedactNoteAttribution, sdkSessions, clock, idleTtl, maxSessions)
 
     /** Every session id the adapter asked the access seam about, in call order (a spy over [McpSessionPrincipals.access]). */
@@ -187,12 +187,11 @@ internal class McpAuthHttpFixture(
             installRestApiRoutes(
                 apiConfig = restAuth,
                 eventBus = null,
-                effectiveProvider = rig.ctx.repositoryProvider,
+                provider = rig.ctx.repositoryProvider,
                 apiTokenEntries = restEntries,
                 allowQueryToken = false,
                 serverName = "mcp-auth-test",
                 serverVersion = "1.0.0",
-                serverConfig = rig.composition.serverConfig,
                 toolContext = rig.ctx,
                 appConfig = appConfig
             )

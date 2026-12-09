@@ -259,12 +259,11 @@ class ToolTextForDeferredLoadingTest {
     @Test
     fun `S5 control the hidden sets are not empty where the plan says members are hidden`() {
         assertTrue(
-            ToolTextOracle.hidden(spec("runs_write"), ToolProfile.ORCHESTRATION).containsAll(setOf("pause", "resume", "ack", "answer"))
+            ToolTextOracle.hidden(spec("runs_write"), ToolProfile.ORCHESTRATION).containsAll(setOf("pause", "resume", "reissue"))
         )
         assertTrue(
-            ToolTextOracle.hidden(spec("runs_write"), ToolProfile.DIRECTOR).containsAll(setOf("update", "assign", "end_seat", "raise"))
+            ToolTextOracle.hidden(spec("runs_write"), ToolProfile.DIRECTOR).containsAll(setOf("open", "update", "assign", "end_seat"))
         )
-        assertTrue(ToolTextOracle.hidden(spec("runs_read"), ToolProfile.ORCHESTRATION).containsAll(setOf("decisions", "decision")))
         assertTrue("seats" in ToolTextOracle.hidden(spec("runs_read"), ToolProfile.DIRECTOR))
         assertTrue(ToolTextOracle.hidden(spec("items_read"), ToolProfile.DIRECTOR).containsAll(setOf("schema", "search", "related")))
         assertTrue(ToolTextOracle.hidden(spec("items_read"), ToolProfile.KNOWLEDGE).containsAll(setOf("context", "next", "blocked")))
@@ -309,7 +308,7 @@ class ToolTextForDeferredLoadingTest {
                 .describe(runsWrite, ToolView.Rest, null)
                 .getValue("description")
                 .jsonPrimitive.content
-        for (op in listOf("pause", "answer", "mark", "update", "assign")) {
+        for (op in listOf("pause", "reissue", "mark", "update", "assign")) {
             assertTrue(ToolTextOracle.mentions(rest, op), "REST description must name $op: $rest")
             assertTrue(ToolTextOracle.mentions(described, op), "REST describe must name $op: $described")
         }

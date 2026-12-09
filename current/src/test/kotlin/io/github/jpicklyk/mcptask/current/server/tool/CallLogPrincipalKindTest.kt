@@ -243,12 +243,11 @@ class CallLogPrincipalKindTest {
         installRestApiRoutes(
             apiConfig = auth,
             eventBus = null,
-            effectiveProvider = composition.toolContext.repositoryProvider,
+            provider = composition.toolContext.repositoryProvider,
             apiTokenEntries = auth.tokens,
             allowQueryToken = false,
             serverName = "call-log-principal-kind",
             serverVersion = "test",
-            serverConfig = composition.serverConfig,
             toolContext = composition.toolContext,
             callLog = writer,
             appConfig = AppConfig.fromEnv { null }

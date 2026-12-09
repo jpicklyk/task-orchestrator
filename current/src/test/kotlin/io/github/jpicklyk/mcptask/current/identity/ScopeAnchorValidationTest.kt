@@ -11,7 +11,6 @@ import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
-import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.CacheState
 import io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt.JwksKeySetProvider
@@ -381,12 +380,11 @@ class ScopeAnchorValidationTest {
         installRestApiRoutes(
             apiConfig = jwksConfig,
             eventBus = null,
-            effectiveProvider = repositoryProvider,
+            provider = repositoryProvider,
             apiTokenEntries = emptyMap(),
             allowQueryToken = false,
             serverName = "anchor-validation-test",
             serverVersion = "1.0.0",
-            serverConfig = ServerConfigSource { null },
             toolContext =
                 ToolExecutionContext(
                     repositoryProvider,

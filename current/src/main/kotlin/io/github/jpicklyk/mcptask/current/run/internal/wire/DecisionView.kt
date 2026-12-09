@@ -15,28 +15,6 @@ import java.time.Instant
  * (`principalsVisible`, ADMIN), and only in [full]. Every view shows the kinds, proofs, seats and profile.
  */
 internal object DecisionView {
-    /** How much of the question a summary shows. */
-    const val SUMMARY_QUESTION_LENGTH = 120
-
-    /** One row of `runs_read decisions`. */
-    fun summary(
-        decision: DecisionRequest,
-        now: Instant
-    ): JsonObject =
-        buildJsonObject {
-            put("id", decision.id.toString())
-            put("class", decision.decisionClass)
-            put("severity", decision.severity.wire)
-            put("effectiveSeverity", decision.effectiveSeverity(now).wire)
-            put("status", decision.status.wire)
-            put("overdue", decision.isOverdue(now))
-            put("question", decision.question.take(SUMMARY_QUESTION_LENGTH))
-            decision.runId?.let { put("runId", it.toString()) }
-            decision.itemId?.let { put("itemId", it.toString()) }
-            put("raisedAt", decision.raisedAt.toString())
-            decision.expiresAt?.let { put("expiresAt", it.toString()) }
-        }
-
     /** The full request: a `decisions_read list` row and the result of every decision write. [context] false leaves the context out. */
     fun full(
         decision: DecisionRequest,

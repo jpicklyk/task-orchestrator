@@ -257,7 +257,6 @@ One row per operator-facing environment variable the server reads. This table is
 | `DATABASE_BUSY_TIMEOUT_MS` | [Database](#database) |
 | `DATABASE_MAX_CONNECTIONS` | [Database](#database) |
 | `DATABASE_PATH` | [Database](#database) |
-| `DATABASE_SHOW_SQL` | `AppConfig` (platform/settings) |
 | `DB_COMPACT_ON_UPGRADE` | [Startup](#startup-readiness-and-health-checks) |
 | `FLYWAY_REPAIR` | [Database](#database) |
 | `FTS_INTEGRITY` | [Database](#database) |

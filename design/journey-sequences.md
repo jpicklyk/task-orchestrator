@@ -93,7 +93,7 @@ sequenceDiagram
 | 7 | User, Agent | judgement | No event: `post-plan.mjs` fires on `ExitPlanMode` only (`PLUG/hooks/hooks-config.json:140`; `PLUG/hooks/post-plan.mjs:2`) | 0008: a skill satisfies the gate on a harness without plan mode |
 | 8 | Agent | none named | `PLUG/hooks/plan-capture.mjs:1-5` (Claude Code hook over REST); fallback to the plan text in context (`PLUG/skills/post-plan-workflow/SKILL.md:21`) | nothing |
 | 9 | Server | server | `create_tree` with `docRef` (`PLUG/skills/post-plan-workflow/SKILL.md:23-29`), orchestration only (`createTreeOp`) | shape renders one `create_tree` (entry-skills investigation 6) |
-| 10-11, 20-22 | Agent, User, Director | server (class and credential) | `raise` is orchestration (`runsRaiseOp`); `answer` is director only (`runsAnswerOp`) | the grant as an answered decision (0012) |
+| 10-11, 20-22 | Agent, User, Director | server (class and credential) | `decisions_write` `raise` is orchestration (`decisionsRaiseOp`); `answer` is director only (`decisionsAnswerOp`) | the grant as an answered decision (0012) |
 | 12-14 | Seat agent | schema, server | post-plan routes to run-wave or hand-dispatch (`PLUG/skills/post-plan-workflow/SKILL.md:63-101`) | each story self-reviewed by its implementer, one feature review held in the review phase by the server ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)) |
 | 15-17 | Entry skill | mechanics skill | No accept skill | the accept card and its checks (`design/entry-skills.html:464`; architecture P4) |
 | 18, 23-24 | Server | server | On an open-run member, a token-less accept is refused (J-F1, `StandardGates.SEAT`) | a required note filled only by an answered decision carrying the claims as evidence (0012); the accept skill acts with the run token on a run member (0016) |
@@ -318,8 +318,8 @@ sequenceDiagram
 | 8 | Hook | hook | `PLUG/hooks/dispatch-model-guard.mjs:5-12` | unchanged |
 | 9-11 | Seat agent | schema, server | hand-dispatch or run-wave (`PLUG/skills/post-plan-workflow/SKILL.md:87-99`) | unchanged |
 | 12 | Agent | none named | nothing | nothing |
-| 13 | Agent | server | `raise` on orchestration (`runsRaiseOp`) | `decisions_write` (P2) |
-| 14-17 | User, Director | server (class and credential) | `answer` director only (`runsAnswerOp`); a subagent is denied `answer` (`PLUG/hooks/decision-guard.mjs:2-4`) | answer on the orchestration profile ([0003](decisions/0003-role-neutral-decisions-surface.md)) |
+| 13 | Agent | server | `decisions_write` `raise` on orchestration (`decisionsRaiseOp`) | unchanged |
+| 14-17 | User, Director | server (class and credential) | `decisions_write` `answer` director only (`decisionsAnswerOp`); a subagent is denied `answer` (`PLUG/hooks/decision-guard.mjs:2-4`) | answer on the orchestration profile ([0003](decisions/0003-role-neutral-decisions-surface.md)) |
 | 19 | Server | server | the advance gates; no acceptance gate | 0012 where the type opts in |
 | 20-21 | Entry skill | mechanics skill | reparent by `items_write` update, cancel by `complete_tree`; reopen only from terminal (`TransitionTable`) | shape re-shapes after a ruling |
 | 22 | Agent | mechanics skill | the orchestrator resumes an item held by the decision before re-dispatch (`PLUG/hooks/orchestration-context.mjs:46`); the server refuses `resume` while the item's decision is pending (`StandardGates.DECISION_PENDING`) | nothing |

@@ -2077,7 +2077,7 @@ the envelope request and every answer is the response envelope. Each field is do
 ### runs_read
 
 **Selects.** `get` (one run by UUID or an 8 to 32 character hex prefix), `list` (a page of runs, `openedAt` descending
-then id), `seats` (orchestration only), `frontier` (below), and `decisions` and `decision` (director only; deprecated aliases of `decisions_read` `list`, removed in 5.0, see Category: Decisions). `list` filters: `status`, `rootId`, `endedSince` (ISO 8601 UTC, compared with `closedAt`, inclusive) and
+then id), `seats` (orchestration only) and `frontier` (below). Decisions are read with `decisions_read` (see Category: Decisions). `list` filters: `status`, `rootId`, `endedSince` (ISO 8601 UTC, compared with `closedAt`, inclusive) and
 `unmarked` (a mark key; only closed runs that do not carry it, so combining it with a `status` other than `closed` is
 `invalid_request` on `/unmarked`). A run is as visible as its root: `get` of a run whose root is outside the caller's scope is
 `forbidden` (never `not_found`), and `list` leaves such runs out.
@@ -2085,9 +2085,8 @@ then id), `seats` (orchestration only), `frontier` (below), and `decisions` and 
 **The run view** (every `runs_read` and `runs_write` result): `{runId, rootId, scopeId?, label?, title?, status,
 pauseReason?, terminalReason?, openedBy?, openedByKind?, openedAt, closedBy?, closedAt?, orchestratorSeenAt?,
 orchestratorStalled, stallAfterSeconds, budget?: {attemptsPerSeat?, maxActiveSeats?}, usage: {observedTokens},
-hints, marks, members, activeSeats, stalledSeats, version}`. Absent members are omitted, never `null`. Deprecated aliases (4.x,
-removed in 5.0): `coordinatorSeenAt` and `coordinatorStalled` follow `orchestratorSeenAt` and `orchestratorStalled` with the
-same values, present or absent together; the seat value `coordinator` and the `forbidden` `required` values keep their names.
+hints, marks, members, activeSeats, stalledSeats, version}`. Absent members are omitted, never `null`. The seat value
+`coordinator` and the `forbidden` `required` values keep their names.
 `usage.observedTokens` is the server's own estimate of the run's call-log response tokens and enforces nothing (the
 4.0.0 token and cost budgets and the agent-reported usage were removed in 4.0.1). `activeSeats` counts the active
 member seats (never the run token's row) and `stalledSeats` those of them that are stalled. Under a restricted scope,
@@ -2123,7 +2122,7 @@ waiting. No body, summary, token, principal or assignment id is shown.
 **Request reference.** Generated from the registry (see [Overview](#overview)).
 
 <!-- generated:tool runs_read -->
-Read runs, the bounded budgeted passes over a set of items. select: get (one run), list (runs, newest first), seats (a run's seat assignments), frontier (ready, in-flight and waiting members), decisions or decision. A run or decision is outside the call scope when its root is.
+Read runs, the bounded budgeted passes over a set of items. select: get (one run), list (runs, newest first), seats (a run's seat assignments) or frontier (ready, in-flight and waiting members). A run is outside the call scope when its root is.
 
 **`runs_read` select `get`** (orchestration and director profiles; capability `read`): Read one run by id (a UUID or a hex prefix of 8 to 32 characters). A run whose root is outside the call scope is forbidden, not not_found.
 
@@ -2163,27 +2162,6 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`,
 | `runId` | string | yes | Run id: UUID or 8-32 hex. |
 
 Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
-
-**`runs_read` select `decisions`** (director profile only; capability `read`): Deprecated (removed in 5.0): use decisions_read list. List decisions, newest first (raisedAt descending): id, class, severity, effectiveSeverity (one step up while overdue), status, overdue and the first 120 characters of the question. runId, itemId and rootId filter; overdue true keeps the pending decisions past their expiry. No status filter: filter on status client-side. Decisions on roots outside the call scope are left out.
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `runId` | string | no | Run id: UUID or 8-32 hex. |
-| `itemId` | string | no | Only those on this item (a UUID or a hex prefix). |
-| `rootId` | string | no | Only those on this root. Item id: UUID or 8-32 hex. |
-| `overdue` | boolean | no | true: only decisions past their expiry. |
-| `limit` | integer | no | Page size, 1 to 200 (default 50). |
-| `cursor` | string | no | The page.next value of the previous page. |
-
-Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_cursor`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
-
-**`runs_read` select `decision`** (director profile only; capability `read`): Deprecated (removed in 5.0): use decisions_read list. Read one decision by id (a UUID or a hex prefix of 8 to 32 characters): its question, options, recommendation, links, context, who raised it (kind and seat), the acknowledgement and the answer with its provenance (kind, proof status, seat, run, profile). A decision whose root is outside the call scope is forbidden, not not_found.
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `decisionId` | string | yes | Decision id: UUID or 8-32 hex. |
-
-Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
 <!-- /generated:tool runs_read -->
 
 ### runs_write
@@ -2192,18 +2170,17 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`,
 items, lower the budget, replace the hints; `expectedVersion` guards a concurrent change), `close` (reason `completed`,
 `cancelled`, `failed` or `abandoned`; the answer adds `snapshot: {reason, countsByRole, inFlight, released, openDecisions}`),
 `pause`, `resume`, `reissue` (a new run token for an open or paused run), `assign` (a seat of a member item; returns the seat token once), `end_seat` (the calling seat ends its own
-assignment), `raise`, `ack`, `answer` and `withdraw` (deprecated aliases of the `decisions_write` ops of those names, removed in 5.0) and `mark` (REST only: sets a named instant, first
-write wins, at most 32 marks; the answer adds `marked`, false for a replay). Every op needs the `runs` capability (`ack` and
-`answer` need `decide`) and a run whose root is in scope. The decision ops give the same results and events as the `decisions_write` ops.
+assignment) and `mark` (REST only: sets a named instant, first
+write wins, at most 32 marks; the answer adds `marked`, false for a replay). Every op needs the `runs` capability and a run
+whose root is in scope. Decisions are raised, answered and withdrawn with `decisions_write`.
 
-**Tokens.** `open` returns an `orchestratorToken` once, followed by its deprecated alias `coordinatorToken` (same value, removed
-in 5.0); a keyed replay omits both (`tokenRedacted: true`). The run's orchestrator is the
+**Tokens.** `open` returns an `orchestratorToken` once; a keyed replay omits it (`tokenRedacted: true`). The run's orchestrator is the
 caller that presents that token as the top-level `seatToken`. `assign` returns a seat token once, bound to one member item
 and one seat; re-assigning the seat supersedes the old token. A token that is unknown, ended, superseded or another
 principal's is `unauthenticated` with no detail. When a run closes, its tokens die with it: a run token of a
 closed run is `unauthenticated` (for example on `update`), while a director or human `close` still works. A lost
 run token is replaced with `reissue`: the old `coordinator` row ends `superseded` (its claims are released), the new token
-is bound to that row's principal, and the answer carries `orchestratorToken` (and its alias) plus `supersededSeenAt` when the
+is bound to that row's principal, and the answer carries `orchestratorToken` plus `supersededSeenAt` when the
 old token was ever seen. Each reissue records a `run.orchestrator_reissued` event; neither token is ever in it.
 
 **Permissions.** `open` any caller with `runs`. `close`, any reason: the run token, the director profile or a human
@@ -2222,9 +2199,9 @@ most 32. Any token with `runs` whose scope reaches the run can stamp any key, `r
 **Request reference.** Generated from the registry (see [Overview](#overview)).
 
 <!-- generated:tool runs_write -->
-Open, update, close, pause, resume, reissue and mark runs; assign and end seats; raise, ack, answer and withdraw decisions. Each op needs the runs capability (ack, answer: decide) and a root in scope. close: run token, director or a human; update, assign: run token; end_seat: the seat's own token; pause, resume and reissue: director or human only; mark: REST only. Result: the run (close adds snapshot, mark adds marked) or the decision.
+Open, update, close, pause, resume, reissue and mark runs; assign and end seats. Each op needs the runs capability and a root in scope. close: run token, director or a human; update, assign: run token; end_seat: the seat's own token; pause, resume and reissue: director or human only; mark: REST only. Result: the run (close adds snapshot, mark adds marked).
 
-**`runs_write` op `open`** (orchestration profile only; capability `runs`): Open a run on a root over up to 500 of its items. The caller is recorded as the opener. An item already in an open run is duplicate. Returns the run and orchestratorToken, the run token, held by the run's orchestrator (shown once; coordinatorToken carries the same value, deprecated, removed in 5.0; a keyed replay omits both and returns tokenRedacted: true): pass it as the top-level seatToken to update, assign and close.
+**`runs_write` op `open`** (orchestration profile only; capability `runs`): Open a run on a root over up to 500 of its items. The caller is recorded as the opener. An item already in an open run is duplicate. Returns the run and orchestratorToken, the run token, held by the run's orchestrator (shown once; a keyed replay omits it and returns tokenRedacted: true): pass it as the top-level seatToken to update, assign and close.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2318,52 +2295,6 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 | `links` | array of object | no | Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. |
 
 Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`
-
-**`runs_write` op `raise`** (orchestration profile only; capability `runs`): Deprecated (removed in 5.0): use decisions_write raise. Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or answered decision (existing: true), or idempotency_mismatch if class, question or options differ or the answer predates the item last leaving terminal. Payload at most 4096 bytes.
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `class` | string | yes | Decision class (for example question or deviation); it decides who may answer. |
-| `question` | string | yes | The question, at most 500 characters. |
-| `options` | array of object | yes | 1 to 8 choices, each {key, label, consequence}. |
-| `recommended` | string | no | Key of the recommended option. |
-| `links` | array of object | no | Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. |
-| `context` | string | no | Background for the answerer, at most 1000 characters. |
-| `dedupeKey` | string | yes | Re-raising the same key returns the open or answered decision instead of a new one; after a reopen use a new key. |
-| `itemId` | string | no | Item id: UUID or 8-32 hex. |
-| `runId` | string | no | Run id: UUID or 8-32 hex. |
-| `rootId` | string | no | The root item the run belongs to. Item id: UUID or 8-32 hex. |
-| `severity` | string: high \| normal \| low | no | Class default. |
-| `block` | boolean | no | true: also block itemId as awaiting_decision in the same unit. |
-
-Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `invalid_transition`, `not_claim_holder`, `not_found`, `partial_failure`, `payload_too_large`, `seat_forbidden`, `unavailable`, `unknown_parameter`
-
-**`runs_write` op `ack`** (director profile only; capability `decide`): Deprecated (removed in 5.0): use decisions_write ack. Acknowledge an open decision: the answerers of its class only. An acknowledged decision is returned unchanged; an answered or withdrawn one is decision_closed. Returns the decision.
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `decisionId` | string | yes | Decision id: UUID or 8-32 hex. |
-
-Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unavailable`, `unknown_parameter`, `version_conflict`
-
-**`runs_write` op `answer`** (director profile only; capability `decide`): Deprecated (removed in 5.0): use decisions_write answer. Answer an open or acknowledged decision with an option key (text only for a freeform class) and an optional rationale: the answerers of its class only, as for ack. The answer is final and records the caller's kind, proof, seat and profile; a second answer is decision_closed. Returns the decision. Answering an attempt-cap decision acts on its paused run (allow_one, skip_item, stop); a run-budget decision left by 4.0.0 resumes on extend and closes on stop.
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `decisionId` | string | yes | Decision id: UUID or 8-32 hex. |
-| `option` | string | no | Key of the chosen option. |
-| `text` | string | no | Free-form answer, at most 1000 characters; freeform classes only. |
-| `rationale` | string | no | Why this answer, at most 1000 characters. |
-
-Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`, `version_conflict`
-
-**`runs_write` op `withdraw`** (orchestration and director profiles; capability `runs`): Deprecated (removed in 5.0): use decisions_write withdraw. Withdraw an open or acknowledged decision: its raiser (the same principal and seat) or the run token of its run. An answered or withdrawn decision is decision_closed. The dedupeKey is then free for a new decision. Returns the decision.
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `decisionId` | string | yes | Decision id: UUID or 8-32 hex. |
-
-Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unavailable`, `unknown_parameter`, `version_conflict`
 <!-- /generated:tool runs_write -->
 
 ---
@@ -2372,8 +2303,7 @@ Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, 
 
 A decision is a question put to someone who can answer it. The decision tools are 4.0 registry tools: the request is the
 envelope request and every answer is the response envelope. Each field is documented once in the tool's own schema
-(`describe: true`). The `runs_read` `decisions` and `decision` selects and the `runs_write` `raise`, `ack`, `answer` and `withdraw` ops are
-deprecated aliases of these tools (removed in 5.0); they run the same code and give the same results.
+(`describe: true`).
 
 ### decisions_read
 
@@ -2430,7 +2360,7 @@ decision and reports the pending ones in `snapshot.openDecisions`. The `cancel` 
 for every class; raise it under a new key. An `answer` never resumes a blocked item; a decision that
 was raised with `block: true` leaves its item blocked until someone resumes it.
 
-`decisions_read` `list` lists decisions newest first (`raisedAt` descending, then id), each in full. With no `status` filter it lists every status, withdrawn included; `status` is an array of `open`, `acknowledged`, `answered` and `withdrawn`. `ancestorId` keeps the decisions about that item or one below it, and the item-less decisions of that root; `decisionIds` (full UUIDs, at most 50) reads specific decisions; an unknown id is left out. `waitingOn`, `class`, `severity` (the effective one) and `overdue` (true keeps the pending decisions past their expiry) filter; `includeContext` adds each decision's `context`, which is left out by default. `data.classes` maps each root on the page, and the root a filter names, to its classes (`answerers`, `severity`, `expiresAfterSeconds`, `freeform`, `serverRaised`). The deprecated `runs_read` `decisions` and `decision` keep their summary rows and their one-decision read. The `decisions[]` of `items_read` `context` lists the item's decisions
+`decisions_read` `list` lists decisions newest first (`raisedAt` descending, then id), each in full. With no `status` filter it lists every status, withdrawn included; `status` is an array of `open`, `acknowledged`, `answered` and `withdrawn`. `ancestorId` keeps the decisions about that item or one below it, and the item-less decisions of that root; `decisionIds` (full UUIDs, at most 50) reads specific decisions; an unknown id is left out. `waitingOn`, `class`, `severity` (the effective one) and `overdue` (true keeps the pending decisions past their expiry) filter; `includeContext` adds each decision's `context`, which is left out by default. `data.classes` maps each root on the page, and the root a filter names, to its classes (`answerers`, `severity`, `expiresAfterSeconds`, `freeform`, `serverRaised`). The `decisions[]` of `items_read` `context` lists the item's decisions
 without the withdrawn ones.
 
 **Request reference.** Generated from the registry (see [Overview](#overview)).

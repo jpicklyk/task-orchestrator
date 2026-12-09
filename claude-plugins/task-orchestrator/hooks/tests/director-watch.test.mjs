@@ -20,6 +20,7 @@ import { sessionMarkerPath } from '../lib/markers.mjs'
 const HOOK = fileURLToPath(new URL('../director-watch.mjs', import.meta.url))
 const HOOKS_CONFIG = fileURLToPath(new URL('../hooks-config.json', import.meta.url))
 const RUNS_READ = 'mcp__mcp-task-orchestrator__runs_read'
+const DECISIONS_READ = 'mcp__mcp-task-orchestrator__decisions_read'
 
 const tracked = []
 function tmp(prefix) {
@@ -42,7 +43,7 @@ function wrap(env, via = 'structured') {
   return { content: [{ type: 'text', text: env.ok ? 'ok' : 'failed' }], structuredContent: env, isError: !env.ok }
 }
 function decisionsInput(session, items, extra = {}, env = okEnvelope({ items })) {
-  return { tool_name: RUNS_READ, tool_input: { select: 'decisions' }, tool_response: wrap(env), session_id: session, ...extra }
+  return { tool_name: DECISIONS_READ, tool_input: { select: 'list' }, tool_response: wrap(env), session_id: session, ...extra }
 }
 function getInput(session, runId, data, extra = {}) {
   return {
@@ -168,8 +169,8 @@ test('S11: a failed tool result (ok false) gets {} even if its data carries an o
   assert.deepEqual(await run(decisionsInput(sid('s11f'), [], {}, env), {}, opts()), {})
 })
 
-test('S11: other selects (frontier, list, missing) get {} even with an open decision in the data', async () => {
-  for (const select of ['frontier', 'list', undefined]) {
+test('S11: other selects (frontier, get, missing) get {} even with an open decision in the data', async () => {
+  for (const select of ['frontier', 'get', undefined]) {
     const input = decisionsInput(sid('s11sel'), [d('dec-x')])
     input.tool_input = select === undefined ? {} : { select }
     assert.deepEqual(await run(input, {}, opts()), {}, String(select))
@@ -177,7 +178,7 @@ test('S11: other selects (frontier, list, missing) get {} even with an open deci
 })
 
 test('S11: null, empty and malformed input never throw and yield {}', async () => {
-  for (const bad of [null, undefined, {}, { tool_name: RUNS_READ }, { tool_name: RUNS_READ, tool_input: { select: 'decisions' }, tool_response: 'garbage', session_id: sid('s11g') }]) {
+  for (const bad of [null, undefined, {}, { tool_name: RUNS_READ }, { tool_name: DECISIONS_READ, tool_input: { select: 'list' }, tool_response: 'garbage', session_id: sid('s11g') }]) {
     assert.deepEqual(await run(bad, {}, opts()), {}, JSON.stringify(bad))
   }
 })
@@ -303,7 +304,6 @@ test('registration: hooks-config wires director-watch on PostToolUse for runs_re
 })
 // ---- decisions_read (W1-W4) ----
 
-const DECISIONS_READ = 'mcp__mcp-task-orchestrator__decisions_read'
 function listInput(session, items, extra = {}) {
   return { tool_name: DECISIONS_READ, tool_input: { select: 'list' }, tool_response: wrap(okEnvelope({ items })), session_id: session, ...extra }
 }
@@ -313,17 +313,12 @@ test('W1: a decisions_read list result with an open decision pushes, naming deci
   assert.ok(text.startsWith('Decision waiting:'), text)
   assert.ok(text.includes('dec-w1'), text)
   assert.ok(text.includes('decisions_write (answer)'), text)
+  assert.ok(!text.includes('runs_write'), text)
 })
 
-test('W2: an id pushed through one tool is not pushed again through the other', async () => {
-  const o = opts()
-  const s = sid('w2')
-  assert.ok(ctxOf(await run(listInput(s, [d('dec-w2')]), {}, o)).includes('dec-w2'))
-  assert.deepEqual(await run(decisionsInput(s, [d('dec-w2')]), {}, o), {})
-  const o2 = opts()
-  const s2 = sid('w2b')
-  assert.ok(ctxOf(await run(decisionsInput(s2, [d('dec-w2b')]), {}, o2)).includes('dec-w2b'))
-  assert.deepEqual(await run(listInput(s2, [d('dec-w2b')]), {}, o2), {})
+test('W2: a runs_read decisions result (the select removed in 5.0) gives {}, an open decision in the data or not', async () => {
+  const input = { tool_name: RUNS_READ, tool_input: { select: 'decisions' }, tool_response: wrap(okEnvelope({ items: [d('dec-w2')] })), session_id: sid('w2') }
+  assert.deepEqual(await run(input, {}, opts()), {})
 })
 
 test('W3: decisions_read with another select gives {}', async () => {
@@ -332,9 +327,7 @@ test('W3: decisions_read with another select gives {}', async () => {
   assert.deepEqual(await run(input, {}, opts()), {})
 })
 
-test('W4: a runs_read decisions result also names decisions_write (answer), never runs_write', async () => {
-  const text = ctxOf(await run(decisionsInput(sid('w4'), [d('dec-w4')]), {}, opts()))
-  assert.ok(text.includes('decisions_write (answer)'), text)
-  assert.ok(!text.includes('runs_write'), text)
+test('W4: the push directive names decisions_write (answer), never runs_write', () => {
   assert.ok(buildPush(['x']).includes('decisions_write (answer)'))
+  assert.ok(!buildPush(['x']).includes('runs_write'))
 })

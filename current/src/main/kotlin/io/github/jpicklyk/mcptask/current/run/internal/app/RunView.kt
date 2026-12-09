@@ -6,7 +6,6 @@ import io.github.jpicklyk.mcptask.current.model.run.RunLiveness
 import io.github.jpicklyk.mcptask.current.model.run.RunSeat
 import io.github.jpicklyk.mcptask.current.model.run.RunStatus
 import io.github.jpicklyk.mcptask.current.run.RunEndedSnapshot
-import io.github.jpicklyk.mcptask.current.run.internal.app.RunWireKeys.putWithAlias
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -56,8 +55,8 @@ internal object RunView {
             put("openedAt", run.openedAt.toString())
             run.closedBy?.let { put("closedBy", it) }
             run.closedAt?.let { put("closedAt", it.toString()) }
-            run.orchestratorSeenAt?.let { putWithAlias(RunWireKeys.ORCHESTRATOR_SEEN_AT, JsonPrimitive(it.toString())) }
-            putWithAlias(RunWireKeys.ORCHESTRATOR_STALLED, JsonPrimitive(RunLiveness.isOrchestratorStalled(run, now)))
+            run.orchestratorSeenAt?.let { put("orchestratorSeenAt", it.toString()) }
+            put("orchestratorStalled", RunLiveness.isOrchestratorStalled(run, now))
             put("stallAfterSeconds", run.stallAfterSeconds)
             run.budget?.takeUnless { it.isUnlimited }?.let { put("budget", budget(it)) }
             put(

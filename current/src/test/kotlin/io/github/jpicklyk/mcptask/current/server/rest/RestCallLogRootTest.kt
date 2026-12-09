@@ -85,12 +85,11 @@ class RestCallLogRootTest {
         installRestApiRoutes(
             apiConfig = authConfig,
             eventBus = null,
-            effectiveProvider = composition.toolContext.repositoryProvider,
+            provider = composition.toolContext.repositoryProvider,
             apiTokenEntries = authConfig.tokens,
             allowQueryToken = false,
             serverName = "r2-rest-call-log",
             serverVersion = "test",
-            serverConfig = composition.serverConfig,
             toolContext = composition.toolContext,
             callLog = writer,
             appConfig = AppConfig.fromEnv { null },

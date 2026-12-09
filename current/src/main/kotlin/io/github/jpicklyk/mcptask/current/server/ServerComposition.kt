@@ -12,7 +12,6 @@ import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
 import io.github.jpicklyk.mcptask.current.identity.HashBytes
 import io.github.jpicklyk.mcptask.current.identity.IdentityTools
 import io.github.jpicklyk.mcptask.current.identity.JwksApiVerifier
-import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceServiceFactory
 import io.github.jpicklyk.mcptask.current.lifecycle.NextItemRecommender
 import io.github.jpicklyk.mcptask.current.lifecycle.WorkViewQueries
 import io.github.jpicklyk.mcptask.current.platform.eventrecording.EventRecorder
@@ -48,7 +47,7 @@ import java.nio.file.Paths
  *
  * @param apiConfig The resolved API auth configuration (Disabled / Bearer / Jwks).
  * @param eventBus The SSE projection of the events table, or null when the API is disabled.
- * @param effectiveProvider The provider to use everywhere (the raw store provider: no store is decorated).
+ * @param provider The repository provider every reader and writer uses.
  * @param tokenEntries Pre-loaded bearer token entries with expiry metadata (empty unless bearer mode).
  * @param allowQueryToken Whether `?token=` query-param auth is enabled for the SSE route.
  * @param jwksVerifier REST JWT verifier built from [ApiAuthConfig.Jwks] settings, or null unless the
@@ -59,7 +58,7 @@ import java.nio.file.Paths
 data class ApiWiring(
     val apiConfig: ApiAuthConfig,
     val eventBus: EventStream?,
-    val effectiveProvider: RepositoryProvider,
+    val provider: RepositoryProvider,
     val tokenEntries: Map<HashBytes, BearerTokenStore.TokenEntry>,
     val allowQueryToken: Boolean,
     val jwksVerifier: JwksApiVerifier?,
@@ -75,13 +74,10 @@ data class ApiWiring(
 class CompositionResult(
     val toolContext: ToolExecutionContext,
     val apiWiring: ApiWiring,
-    /** The server-scope config layer: the DB head, read per call (the REST `/config*` routes view it per request). */
+    /** The server-scope config layer: the DB head, read per call. */
     val serverConfig: ServerConfigSource,
-    val configResolver: EffectiveConfigResolver,
-    val advanceServiceFactory: AdvanceServiceFactory,
     val unitOfWork: UnitOfWork<RepositoryProvider>,
     val dataStepRunner: DataStepRunner,
-    val configService: ConfigService,
 )
 
 /**
@@ -148,22 +144,21 @@ class ServerComposition(
         // AND the REST routes. Every write service records its events rows whether or not the API is
         // enabled; only the SSE projection of them needs the API.
         val apiWiring = resolveApiWiring(repositoryProvider, clock)
-        val effectiveProvider = apiWiring.effectiveProvider
 
-        val nextItemRecommender = NextItemRecommender(effectiveProvider.workItemRepository())
+        val nextItemRecommender = NextItemRecommender(repositoryProvider.workItemRepository())
         // Per-root schema layer (T3.2): resolveSchema() consults this root's pushed config before
-        // falling back to the global config layer. Shares effectiveProvider so MCP tools
+        // falling back to the global config layer. Shares repositoryProvider so MCP tools
         // and REST routes see the same versioned config store.
-        val perRootConfigService = ConfigTools.storedConfig(effectiveProvider.configStore())
+        val perRootConfigService = ConfigTools.storedConfig(repositoryProvider.configStore())
         // Both MCP and REST resolve config through this ONE resolver — see O1 (task-scope f2c50e6d):
         // REST previously built its own per-root config reader (a separate last-known-good cache);
         // sharing this instance is the only intended observable behavior change in this item.
         // The server layer is the DB head too (the stored-config reader is both sources): the boot import landed the file
         // there, and a version another process appends is served on the next read, with no restart.
-        val configResolver = EffectiveConfigResolver(perRootConfigService, perRootConfigService)
+        val configResolver = EffectiveConfigResolver(perRootConfigService)
         // The unit of work hands scopes the SAME provider the tools use.
         val unitOfWork: UnitOfWork<RepositoryProvider> =
-            SqliteUnitOfWork(databaseManager, effectiveProvider, clock, apiWiring.eventRecorder)
+            SqliteUnitOfWork(databaseManager, repositoryProvider, clock, apiWiring.eventRecorder)
         // ONE read model for the whole server, over the same unit of work (served by the read tools as they move onto it).
         val workViewQueries = WorkViewQueries(unitOfWork)
         // The ONE config service: the `config` tool (MCP and REST ops) and the boot import all drive it.
@@ -171,10 +166,16 @@ class ServerComposition(
         // against the server layer, which ConfigService reads from the DB head on every push / validate.
         val configValidator = ConfigTools.validator()
         val configService =
-            ConfigService(effectiveProvider, ConfigDocumentParser.DEFAULT, unitOfWork, configValidator, serverConfig = perRootConfigService)
+            ConfigService(
+                repositoryProvider,
+                ConfigDocumentParser.DEFAULT,
+                unitOfWork,
+                configValidator,
+                serverConfig = perRootConfigService,
+            )
         val toolContext =
             ToolExecutionContext(
-                repositoryProvider = effectiveProvider,
+                repositoryProvider = repositoryProvider,
                 nextItemRecommender = nextItemRecommender,
                 perRootConfigService = perRootConfigService,
                 configResolver = configResolver,
@@ -184,7 +185,7 @@ class ServerComposition(
                 configService = configService,
                 bodySource = bodySource,
                 resourceLeasesEnforced = appConfig.resourceLeasesEnforced,
-                rollupSnapshot = ReportRunRollupSnapshot.over(effectiveProvider, unitOfWork, clock),
+                rollupSnapshot = ReportRunRollupSnapshot.over(repositoryProvider, unitOfWork, clock),
             )
         logger.info(
             "Repository provider and tool context initialized (API {})",
@@ -195,10 +196,7 @@ class ServerComposition(
             toolContext = toolContext,
             apiWiring = apiWiring,
             serverConfig = perRootConfigService,
-            configResolver = configResolver,
-            advanceServiceFactory = toolContext.advanceServiceFactory(),
             unitOfWork = unitOfWork,
-            configService = configService,
             dataStepRunner =
                 UpgradeSteps.runner(
                     steps = UpgradeSteps.production(configService, globalConfigFile, globalConfigPath) + extraDataSteps,
@@ -214,14 +212,14 @@ class ServerComposition(
      * Resolve the REST/SSE API wiring exactly once at startup.
      *
      * Loads the API auth config (fail-fast on misconfiguration) and builds the one [EventRecorder] over
-     * [rawProvider]'s event store. When the API is enabled, also builds a single [EventStream] projecting the
+     * [provider]'s event store. When the API is enabled, also builds a single [EventStream] projecting the
      * events table (replay window from [AppConfig.apiSseBufferSize]), makes it the recorder's commit listener
      * (its [EventStream.committed] never throws, so a fan-out failure cannot reach a committed write) and starts
      * its cross-process poll (stopped at shutdown); when disabled, the bus is null and the recorder has no
      * listener.
      */
     private fun resolveApiWiring(
-        rawProvider: RepositoryProvider,
+        provider: RepositoryProvider,
         clock: Clock,
     ): ApiWiring {
         val apiConfig =
@@ -235,7 +233,7 @@ class ServerComposition(
         // Every bearer entry's scope.root_ids anchor that EXISTS must be a depth-0 root. A missing anchor is accepted (it
         // admits nothing until the project root is created through the running server). The database is already
         // migrated here. JWT anchors are checked per credential by the CredentialResolver.
-        if (apiConfig is ApiAuthConfig.Bearer) validateBearerScopeAnchors(apiConfig, rawProvider)
+        if (apiConfig is ApiAuthConfig.Bearer) validateBearerScopeAnchors(apiConfig, provider)
 
         val allowQueryToken = appConfig.apiAllowQueryTokenForSse
         if (allowQueryToken) {
@@ -247,11 +245,11 @@ class ServerComposition(
         }
 
         if (apiConfig is ApiAuthConfig.Disabled) {
-            val recorder = EventRecorder(rawProvider.eventStore(), clock)
+            val recorder = EventRecorder(provider.eventStore(), clock)
             return ApiWiring(
                 apiConfig = apiConfig,
                 eventBus = null,
-                effectiveProvider = rawProvider,
+                provider = provider,
                 tokenEntries = emptyMap(),
                 allowQueryToken = allowQueryToken,
                 jwksVerifier = null,
@@ -259,8 +257,8 @@ class ServerComposition(
             )
         }
 
-        val bus = EventTools.stream(appConfig.apiSseBufferSize, rawProvider.eventStore())
-        val recorder = EventRecorder(rawProvider.eventStore(), clock, bus)
+        val bus = EventTools.stream(appConfig.apiSseBufferSize, provider.eventStore())
+        val recorder = EventRecorder(provider.eventStore(), clock, bus)
         val tailerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         bus.startTailer(tailerScope)
         shutdownCoordinator.addCleanupAction("Stop SSE event tail") {
@@ -288,7 +286,7 @@ class ServerComposition(
         return ApiWiring(
             apiConfig = apiConfig,
             eventBus = bus,
-            effectiveProvider = rawProvider,
+            provider = provider,
             tokenEntries = tokenEntries,
             allowQueryToken = allowQueryToken,
             jwksVerifier = jwksVerifier,
@@ -299,7 +297,7 @@ class ServerComposition(
     /** Fails startup naming the token id and the anchor when a bearer entry's `scope.root_ids` names an existing non-root. */
     private fun validateBearerScopeAnchors(
         apiConfig: ApiAuthConfig.Bearer,
-        rawProvider: RepositoryProvider,
+        provider: RepositoryProvider,
     ) {
         val anchors =
             apiConfig.tokens.values.flatMap { entry ->
@@ -308,7 +306,7 @@ class ServerComposition(
                     .map { entry.principal.id to it }
             }
         if (anchors.isEmpty()) return
-        val nonRoots = runBlocking { ScopeGuard.nonRoots(anchors.mapTo(HashSet()) { it.second }, rawProvider.workItemRepository()) }
+        val nonRoots = runBlocking { ScopeGuard.nonRoots(anchors.mapTo(HashSet()) { it.second }, provider.workItemRepository()) }
         val (tokenId, anchor) = anchors.firstOrNull { it.second in nonRoots } ?: return
         val message = "API token file: token '$tokenId' scope.root_ids anchor $anchor is not a depth-0 root"
         logger.error("REST API configuration error: {}", message)

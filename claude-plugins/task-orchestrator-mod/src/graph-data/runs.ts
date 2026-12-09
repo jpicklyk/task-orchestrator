@@ -1,6 +1,6 @@
 // Open decisions per item and open runs of the project, fed only from the SSE stream (decision.* and
-// run.* events). `runs_read decisions` is director-only and a run's frontier is per run, so there is no
-// snapshot read behind these: the maps hold what this session has seen since its live source started.
+// run.* events). There is no snapshot read behind these: the maps hold what this session has seen since its
+// live source started.
 // Pure: same object when nothing changes, so the caller can skip the write.
 import type { GraphDecision, GraphRun } from '../../types'
 import { shortId } from '../shared/to-client.ts'

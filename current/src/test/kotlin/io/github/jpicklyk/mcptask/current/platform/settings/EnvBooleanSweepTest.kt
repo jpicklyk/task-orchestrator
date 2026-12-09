@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
  * read off the call sites' implementations to decide correctness.
  *
  * Covers test-plan scenarios S1 (USE_FLYWAY no longer parsed; rewritten for the Flyway-only switch), S4 (failure:
- * API_ENABLED fail-fast), S7 (edge: all 8 vars default correctly, silently, when unset), S9
+ * API_ENABLED fail-fast), S7 (edge: every boolean var defaults correctly, silently, when unset), S9
  * (RESOURCE_LEASES_ENFORCED's widened 0/no contract), S10 (RESOURCE_LEASES_ENFORCED stays
  * per-call, never hoisted into AppConfig), and S11 (the single-parser invariant, to the extent
  * testable from this item's owned files -- see that test's own scope note). S2/S3/S5/S8 and the
@@ -95,16 +95,15 @@ class EnvBooleanSweepTest {
     }
 
     // ------------------------------------------------------------------
-    // S7 -- edge: all 8 boolean vars default correctly and silently when unset
+    // S7 -- edge: all 7 boolean vars default correctly and silently when unset
     // ------------------------------------------------------------------
 
     @Test
-    fun `S7 unset yields the documented default for all 7 boolean env vars, with no WARN`() {
+    fun `S7 unset yields the documented default for every boolean env var, with no WARN`() {
         val warnings =
             captureWarnLogs {
                 val c = AppConfig.fromEnv { null }
-                // The 5 AppConfig-resident vars.
-                assertFalse(c.databaseShowSql, "DATABASE_SHOW_SQL default is false")
+                // The 4 AppConfig-resident vars.
                 assertFalse(c.flywayRepair, "FLYWAY_REPAIR default is false")
                 assertFalse(c.apiAllowQueryTokenForSse, "API_ALLOW_QUERY_TOKEN_FOR_SSE default is false")
                 assertTrue(c.apiRedactNoteAttribution, "API_REDACT_NOTE_ATTRIBUTION default is true")
@@ -123,7 +122,7 @@ class EnvBooleanSweepTest {
                 assertTrue(ex.message!!.contains("API_ALLOW_UNAUTHENTICATED"), "message: ${ex.message}")
             }
 
-        assertEquals(0, warnings.size, "an unset variable must never warn, across all 7 vars")
+        assertEquals(0, warnings.size, "an unset variable must never warn, across all 6 vars")
     }
 
     // ------------------------------------------------------------------

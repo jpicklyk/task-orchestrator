@@ -99,7 +99,7 @@ The credential `runs_write` `open` returns and `reissue` replaces: the server's 
 
 Distinct from: seat token, which a member seat of one item holds and which `assign` returns.
 Don't call it: coordinator pseudo-seat.
-In code: `orchestratorToken` (`coordinatorToken` is its deprecated alias until 5.0), `RunSeat.ORCHESTRATOR` (its stored value is still `coordinator`), `RunPermissions`.
+In code: `orchestratorToken`, `RunSeat.ORCHESTRATOR` (its stored value is still `coordinator`), `RunPermissions`.
 
 ### Feature review
 
@@ -150,7 +150,7 @@ The layer that drives work forward. It plans and sizes work, dispatches seats, a
 
 Distinct from: director, which decides and never drives. The user's session is an orchestrator in orchestration mode, but a background agent handed a run is also an orchestrator, of that run.
 Don't call it: coordinator, run coordinator, lead. ("Coordinator" was the name for an orchestrator scoped to one run.)
-In code: `RunSeat.ORCHESTRATOR` (its stored value is still `coordinator`), `RunPermissions`, the `orchestratorToken` field (`coordinatorToken` is its deprecated alias until 5.0), and the `coordinator_seen_at` column, which keeps the old name.
+In code: `RunSeat.ORCHESTRATOR` (its stored value is still `coordinator`), `RunPermissions`, the `orchestratorToken` field, and the `coordinator_seen_at` column, which keeps the old name.
 Example: run-wave hands a wave to a background agent. That agent is the run's orchestrator: it assigns seats, advances members and resumes items. The user's own session stays the orchestrator of everything outside that run.
 
 ### Director
@@ -227,7 +227,7 @@ In code: contract `run-wave/step-v1`, `STEP_CONTRACT` in `scripts/lib/run-step.m
 A server record raised when work needs a choice it should not make alone. It holds a question, options, and usually a recommended option, and it belongs to an item, a run or a root. Its answer records the chosen option, the rationale and who decided. An answer never moves the item: the orchestrator resumes it.
 
 Distinct from: an item that builds nothing, planned in advance to get something decided; settling one usually means raising a decision. Also distinct from ruling, the outcome recorded on the work.
-In code: `decisions_write` (`raise`, `ack`, `delegate`, `escalate`, `answer`, `withdraw`) and `decisions_read` `list`, served on every profile that needs them. The `runs_write` decision ops and the `runs_read` `decisions` and `decision` selects are deprecated aliases, removed in 5.0.
+In code: `decisions_write` (`raise`, `ack`, `delegate`, `escalate`, `answer`, `withdraw`) and `decisions_read` `list`, served on every profile that needs them.
 
 ### Decision inbox
 
@@ -241,7 +241,7 @@ In code: `decisions_read` `list`. It returns full records, filtered by `itemId`,
 Choosing one option on a decision, together with the rationale and who decided: the user, whose own words are carried verbatim, or the director acting autonomously. The authority to answer comes from the decision's class and the caller's credential, never from the role or profile making the call.
 
 Distinct from: acknowledging a decision (`ack`), which records that it was seen and settles nothing.
-In code: `decisions_write` `answer` (director profile only); `runs_write` `answer` is a deprecated alias.
+In code: `decisions_write` `answer` (director profile only).
 
 ### Decision class
 

@@ -173,12 +173,11 @@ class SearchRequestShapeTest {
         installRestApiRoutes(
             apiConfig = authConfig,
             eventBus = null,
-            effectiveProvider = rig.rig.composition.toolContext.repositoryProvider,
+            provider = rig.rig.composition.toolContext.repositoryProvider,
             apiTokenEntries = authConfig.tokens,
             allowQueryToken = false,
             serverName = "s13-rest-call-log",
             serverVersion = "test",
-            serverConfig = rig.rig.composition.serverConfig,
             toolContext = rig.rig.composition.toolContext,
             callLog = rig.writer,
             appConfig = AppConfig.fromEnv { null },

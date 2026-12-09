@@ -130,21 +130,6 @@ data class RunsEndSeatRequest(
     @Doc(LINKS_DOC) val links: List<JsonObject>? = null
 )
 
-/** `runs_write ack`: acknowledges an open decision. */
-@Serializable
-data class RunsAckRequest(
-    @Doc(DECISION_ID_DOC) val decisionId: IdRef
-)
-
-/** `runs_write answer`: answers a pending decision. */
-@Serializable
-data class RunsAnswerRequest(
-    @Doc(DECISION_ID_DOC) val decisionId: IdRef,
-    @Doc("Key of the chosen option.") val option: String? = null,
-    @Doc("Free-form answer, at most 1000 characters; freeform classes only.") val text: String? = null,
-    @Doc("Why this answer, at most 1000 characters.") val rationale: String? = null
-)
-
 /** `runs_write mark`: sets a named mark on a run. */
 @Serializable
 data class RunsMarkRequest(

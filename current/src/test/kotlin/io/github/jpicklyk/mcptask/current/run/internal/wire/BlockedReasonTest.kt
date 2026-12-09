@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
 /**
  * Independent tests (test-author seat, item 57d4dfc0, R26) for the typed blocked reason: `advance` `transition` with `reason` and
  * `decisionId` on `block` and `hold`, the stored columns, the `item.transitioned` payload, the reads that report the reason
- * (`items_read` `get`, `context`, `blocked`, `overview`; `runs_read` `frontier`) and `runs_write` `raise` with `block`. Every call goes
+ * (`items_read` `get`, `context`, `blocked`, `overview`; `runs_read` `frontier`) and `decisions_write` `raise` with `block`. Every call goes
  * through the real MCP adapter and the production dispatcher over the real composition and SQLite, on the seat test world of
  * `RunsSeatOpsTest`.
  *
@@ -144,7 +144,7 @@ decision_classes:
     private suspend fun SeatWorld.raise(
         key: String,
         extra: String
-    ): Reply = ops("runs_write", raiseElement(key, extra), by = bkOrch)
+    ): Reply = ops("decisions_write", raiseElement(key, extra), by = bkOrch)
 
     private fun decisionIdOf(reply: Reply): String = assertNotNull(reply.find("decisionId") ?: reply.find("id"), "a decision id in $reply")
 
@@ -159,13 +159,13 @@ decision_classes:
     }
 
     private suspend fun SeatWorld.answer(id: String): Reply =
-        director("runs_write", "{\"ops\":[{\"op\":\"answer\",\"decisionId\":\"$id\",\"option\":\"a\"}]}", bkHuman)
+        director("decisions_write", "{\"ops\":[{\"op\":\"answer\",\"decisionId\":\"$id\",\"option\":\"a\"}]}", bkHuman)
 
     private suspend fun SeatWorld.ack(id: String): Reply =
-        director("runs_write", "{\"ops\":[{\"op\":\"ack\",\"decisionId\":\"$id\"}]}", bkHuman)
+        director("decisions_write", "{\"ops\":[{\"op\":\"ack\",\"decisionId\":\"$id\"}]}", bkHuman)
 
     private suspend fun SeatWorld.withdraw(id: String): Reply =
-        director("runs_write", "{\"ops\":[{\"op\":\"withdraw\",\"decisionId\":\"$id\"}]}", bkOrch)
+        director("decisions_write", "{\"ops\":[{\"op\":\"withdraw\",\"decisionId\":\"$id\"}]}", bkOrch)
 
     private suspend fun SeatWorld.getItem(item: WorkItem): Reply =
         call("items_read", "{\"select\":\"get\",\"itemId\":\"${item.id}\"}", by = bkOrch)

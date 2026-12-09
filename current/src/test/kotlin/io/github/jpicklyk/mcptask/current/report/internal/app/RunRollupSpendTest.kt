@@ -92,7 +92,7 @@ class RunRollupSpendTest {
                 w.uuidOf(w.rows("SELECT id FROM decision_requests WHERE run_id = ?", UUID.fromString(run.runId)).single()["id"])
             val reply =
                 w.director(
-                    "runs_write",
+                    "decisions_write",
                     "{\"ops\":[{\"op\":\"answer\",\"decisionId\":\"$decisionId\",\"option\":\"stop\"}]}",
                     director
                 )

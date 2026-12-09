@@ -136,9 +136,6 @@ class McpSessionPrincipals(
         }
     }
 
-    /** Ends SDK sessions that never completed `initialize` within the grace; returns how many were ended. */
-    suspend fun sweepOrphans(): Int = sdkSessions.endOrphans()
-
     /** The principal [sessionId] is bound to, or null. */
     fun principalOf(sessionId: String): Principal? = bindings[sessionId]?.principal
 

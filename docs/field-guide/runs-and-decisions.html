@@ -168,7 +168,7 @@ select{font:400 14px/1.2 var(--body);padding:8px 10px;border:1.5px solid var(--i
     </div>
   </div>
   <div class="grid3">
-    <div class="rule"><h3>Open</h3><p class="small"><code>runs_write</code> <code>open</code> takes a root and up to 500 of its items. An item can sit in only one run that is not closed. The answer carries <code>orchestratorToken</code> once (and, until 5.0, the same value under its deprecated alias <code>coordinatorToken</code>). The orchestrator session that opens a run and keeps that token is the run's orchestrator. The token, not the opening, makes it one.</p></div>
+    <div class="rule"><h3>Open</h3><p class="small"><code>runs_write</code> <code>open</code> takes a root and up to 500 of its items. An item can sit in only one run that is not closed. The answer carries <code>orchestratorToken</code> once. The orchestrator session that opens a run and keeps that token is the run's orchestrator. The token, not the opening, makes it one.</p></div>
     <div class="rule"><h3>Assign</h3><p class="small">Only the run's orchestrator can <code>assign</code>. It returns a seat token for one item and one seat, shown once. Assigning the seat again kills the old token and counts another attempt.</p></div>
     <div class="rule"><h3>Close</h3><p class="small">The run's orchestrator, the director profile or a human can <code>close</code>, with <code>completed</code>, <code>cancelled</code>, <code>failed</code> or <code>abandoned</code>. <code>completed</code> is refused while a seat is active. <code>budget_exhausted</code> belongs to the server.</p></div>
   </div>

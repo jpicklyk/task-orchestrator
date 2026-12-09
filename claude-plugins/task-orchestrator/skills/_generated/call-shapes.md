@@ -1137,33 +1137,6 @@ Profiles: director, orchestration; capability `read`.
 
 Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
 
-<a id="runs_read-decisions"></a>
-### `runs_read` select `decisions`
-
-Profiles: director; capability `read`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| `runId` | string | no |
-| `itemId` | string | no |
-| `rootId` | string | no |
-| `overdue` | boolean | no |
-| `limit` | integer | no |
-| `cursor` | string | no |
-
-Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_cursor`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
-
-<a id="runs_read-decision"></a>
-### `runs_read` select `decision`
-
-Profiles: director; capability `read`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| `decisionId` | string | yes |
-
-Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
-
 ## `runs_write` (ops)
 
 Profiles: director, orchestration.
@@ -1289,61 +1262,3 @@ Profiles: orchestration; capability `runs`.
 | `links` | array of object | no |
 
 Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`
-
-<a id="runs_write-raise"></a>
-### `runs_write` op `raise`
-
-Profiles: orchestration; capability `runs`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| `class` | string | yes |
-| `question` | string | yes |
-| `options` | array of object | yes |
-| `recommended` | string | no |
-| `links` | array of object | no |
-| `context` | string | no |
-| `dedupeKey` | string | yes |
-| `itemId` | string | no |
-| `runId` | string | no |
-| `rootId` | string | no |
-| `severity` | string: high \| normal \| low | no |
-| `block` | boolean | no |
-
-Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `invalid_transition`, `not_claim_holder`, `not_found`, `partial_failure`, `payload_too_large`, `seat_forbidden`, `unavailable`, `unknown_parameter`
-
-<a id="runs_write-ack"></a>
-### `runs_write` op `ack`
-
-Profiles: director; capability `decide`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| `decisionId` | string | yes |
-
-Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unavailable`, `unknown_parameter`, `version_conflict`
-
-<a id="runs_write-answer"></a>
-### `runs_write` op `answer`
-
-Profiles: director; capability `decide`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| `decisionId` | string | yes |
-| `option` | string | no |
-| `text` | string | no |
-| `rationale` | string | no |
-
-Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`, `version_conflict`
-
-<a id="runs_write-withdraw"></a>
-### `runs_write` op `withdraw`
-
-Profiles: director, orchestration; capability `runs`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| `decisionId` | string | yes |
-
-Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unavailable`, `unknown_parameter`, `version_conflict`

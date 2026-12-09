@@ -135,7 +135,7 @@ database lacks that root. Project config reaches the server through config-sync,
 
 The floor directory (`<FLOOR_DIR>`) is resolved in Step 5 (it is needed on every path that mounts the floor, including the recommended default).
 
-Then ask Yes/No for debug logging (`LOG_LEVEL=DEBUG` + `DATABASE_SHOW_SQL=true`).
+Then ask Yes/No for debug logging (`LOG_LEVEL=DEBUG`).
 
 ---
 

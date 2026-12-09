@@ -1570,12 +1570,12 @@ decision_classes:
  * `/rootId` "one of itemId, runId or rootId is required", an item of another root than the run's is `/itemId`, a `rootId` that
  * disagrees with the derived root is `/rootId`, a lifecycle-free item is `/itemId` "has no lifecycle", the order is ids under scope
  * (`forbidden` before `not_found`), scope, lifecycle, class, payload, and a seat token supplies its run and item), D6 (`raised_by_*`
- * come from the credential: its kind wire and the seat), D8 and the published `api-reference.md` rows for `runs_read decisions` and
- * `decision` (newest first, id, class, severity, effectiveSeverity, status, overdue, question; runId, itemId and rootId filter;
- * `overdue` keeps the pending decisions past their expiry; an id is a UUID or an 8-32 hex prefix, `not_found{kind: decision}` or
- * `ambiguous_id`; a root outside the scope is `forbidden`, not `not_found`, and is left out of lists; the principal id, host and
- * session id appear only for an ADMIN), D8 for `items_read context` (`decisions[{id, class, status, option?}]`, withdrawn excluded,
- * omitted when empty) and D12 (the run close snapshot counts the open and acknowledged decisions of the run).
+ * come from the credential: its kind wire and the seat), D8 and the published `api-reference.md` rows for `decisions_read list`
+ * (newest first, id, class, severity, effectiveSeverity, status, overdue, question; runId, itemId, rootId and decisionIds filter;
+ * `overdue` keeps the pending decisions past their expiry; a root outside the scope is left out; the principal id, host and
+ * session id appear only for an ADMIN), the `decisions_write` `decisionId` of an element (a UUID or an 8-32 hex prefix; an unknown
+ * one is `not_found{kind: decision}`, one shared by two decisions `ambiguous_id`, any other form `invalid_request`), D8 for
+ * `items_read context` (`decisions[{id, class, status, option?}]`, withdrawn excluded, omitted when empty) and D12 (the run close snapshot counts the open and acknowledged decisions of the run).
  *
  * Self-resolved from public evidence (`current/docs/api-reference.md` and the registered goldens, not from the implementation): the
  * result keys are looked up by name anywhere in the element result, so a nesting choice does not decide a test; a decision id is the
@@ -1653,7 +1653,7 @@ decision_classes:
         extra: String = "",
         by: ParityToken = dtOrch,
         token: String? = null
-    ): Reply = ops("runs_write", element(key, cls, extra), token = token, by = by)
+    ): Reply = ops("decisions_write", element(key, cls, extra), token = token, by = by)
 
     /** The `kind` of the error detail (the error object has a `kind` of its own: permanent or transient). */
     private fun detailKind(reply: Reply): String? = reply.find("kind", reply.findElement("detail", reply.error()))
@@ -1875,7 +1875,7 @@ decision_classes:
                 """{"op":"raise","class":"nonsense","question":"${"q".repeat(500)}","options":[""" +
                     (1..8).joinToString(",") { """{"key":"o$it","label":"${"l".repeat(120)}","consequence":"${"c".repeat(300)}"}""" } +
                     """],"dedupeKey":"o3","context":"$bigContext","rootId":"${w.root.id}"}"""
-            val classFirst = w.ops("runs_write", big, by = dtOrch)
+            val classFirst = w.ops("decisions_write", big, by = dtOrch)
             assertInvalid(classFirst, "/class", "the class is checked before the payload size")
             assertEquals(0, decisionRows(w).size)
         }
@@ -1923,15 +1923,15 @@ decision_classes:
     fun `raise replayed under one idempotency key returns the stored result and the same key with another element is a mismatch`(): Unit =
         world { w ->
             val keyed = element("idem").dropLast(1) + ""","rootId":"${w.root.id}","idempotencyKey":"call-1"}"""
-            val first = w.ops("runs_write", keyed, by = dtOrch)
+            val first = w.ops("decisions_write", keyed, by = dtOrch)
             assertTrue(first.ok(), "$first")
-            val replay = w.ops("runs_write", keyed, by = dtOrch)
+            val replay = w.ops("decisions_write", keyed, by = dtOrch)
             assertTrue(replay.ok(), "$replay")
             assertEquals(1, decisionRows(w).size)
             assertEquals(listOf("decision.raised"), eventTypes(w))
 
             val different = element("idem-2", question = "Another?").dropLast(1) + ""","rootId":"${w.root.id}","idempotencyKey":"call-1"}"""
-            assertEquals("idempotency_mismatch", w.ops("runs_write", different, by = dtOrch).code())
+            assertEquals("idempotency_mismatch", w.ops("decisions_write", different, by = dtOrch).code())
             assertEquals(1, decisionRows(w).size)
         }
     // ------------------------------------------------------------------ the director reads
@@ -1939,17 +1939,17 @@ decision_classes:
     private suspend fun SeatWorld.readDecisions(
         extra: String = "",
         by: ParityToken = dtHuman
-    ): Reply = director("runs_read", """{"select":"decisions"$extra}""", by)
+    ): Reply = director("decisions_read", """{"select":"list"$extra}""", by)
 
     private suspend fun SeatWorld.readDecision(
         id: String,
         by: ParityToken = dtHuman
-    ): Reply = director("runs_read", """{"select":"decision","decisionId":"$id"}""", by)
+    ): Reply = director("decisions_read", """{"select":"list","decisionIds":["$id"],"includeContext":true}""", by)
 
     private fun summaries(reply: Reply): List<JsonObject> = objectsWith(reply.data, "class", "severity", "status")
 
     @Test
-    fun `decisions lists newest first with the summary fields, and a long question is cut to 120 characters`(): Unit =
+    fun `decisions_read list lists newest first with the class, severity and status fields`(): Unit =
         world { w ->
             val long = "x".repeat(300)
             val ids = mutableListOf<String>()
@@ -1959,7 +1959,7 @@ decision_classes:
                 ids +=
                     decisionId(
                         w.ops(
-                            "runs_write",
+                            "decisions_write",
                             element(
                                 "k$i",
                                 cls = "review",
@@ -1990,12 +1990,11 @@ decision_classes:
                 assertEquals("open", row.str("status"))
                 assertEquals("false", row.str("overdue"))
             }
-            assertEquals(120, rows.first().str("question")!!.length, "the first 120 characters of the question")
             assertEquals("Q2?", rows[1].str("question"))
         }
 
     @Test
-    fun `decisions filters by run, item, root and overdue`(): Unit =
+    fun `decisions_read list filters by run, item, root and overdue`(): Unit =
         world { w ->
             val run = w.open(members = listOf(w.m1, w.m2))
             val onRun = decisionId(w.raise("a", extra = ""","runId":"${run.runId}""""))
@@ -2023,33 +2022,7 @@ decision_classes:
         }
 
     @Test
-    fun `S7 decisions has no status filter - the argument is an unknown parameter, and every summary carries its own status`(): Unit =
-        world { w ->
-            val extra = ""","rootId":"${w.root.id}""""
-            val open = decisionId(w.raise("s-open", cls = "chat", extra = extra))
-            val acked = decisionId(w.raise("s-ack", cls = "chat", extra = extra))
-            val answered = decisionId(w.raise("s-ans", cls = "chat", extra = extra))
-            val withdrawn = decisionId(w.raise("s-wd", cls = "chat", extra = extra))
-            assertTrue(w.writeDirector("""{"op":"ack","decisionId":"$acked"}""", dtHuman).ok())
-            assertTrue(w.writeDirector("""{"op":"answer","decisionId":"$answered","option":"a"}""", dtHuman).ok())
-            assertTrue(w.writeDirector("""{"op":"withdraw","decisionId":"$withdrawn"}""", dtOrch).ok())
-
-            // control: without a filter the read succeeds and each listed request carries its status
-            val all = w.readDecisions()
-            assertTrue(all.ok(), "$all")
-            val byId = summaries(all).associateBy { it.str("id") }
-            for (id in listOf(open, acked, answered)) assertTrue(id in byId, "$id is listed: ${byId.keys}")
-            assertEquals("open", byId.getValue(open).str("status"))
-            assertEquals("acknowledged", byId.getValue(acked).str("status"))
-            assertEquals("answered", byId.getValue(answered).str("status"))
-
-            // a status argument would have narrowed the list had the filter existed; it is refused instead
-            val filtered = w.readDecisions(""","status":"open"""")
-            assertEquals("unknown_parameter", filtered.code(), "$filtered")
-        }
-
-    @Test
-    fun `decisions pages with a limit and a cursor and visits every decision once`(): Unit =
+    fun `decisions_read list pages with a limit and a cursor and visits every decision once`(): Unit =
         world { w ->
             val ids =
                 (1..5).map { i ->
@@ -2074,7 +2047,7 @@ decision_classes:
         }
 
     @Test
-    fun `decisions and decision leave out and refuse a root outside the call scope`(): Unit =
+    fun `decisions_read list leaves out a root outside the call scope`(): Unit =
         world { w ->
             val inRoot = decisionId(w.raise("a", extra = ""","rootId":"${w.root.id}""""))
             val outRoot = decisionId(w.raise("b", extra = ""","rootId":"${w.root2.id}""""))
@@ -2082,61 +2055,20 @@ decision_classes:
 
             val listed = w.readDecisions(by = scoped)
             assertEquals(setOf(inRoot), summaries(listed).mapNotNull { it.str("id") }.toSet(), "the other root's decision is left out")
-
-            assertTrue(w.readDecision(inRoot, by = scoped).ok(), "control: a decision in scope")
-            val refused = w.readDecision(outRoot, by = scoped)
-            assertEquals("forbidden", refused.code(), "outside the scope is forbidden, not not_found: $refused")
-            assertEquals("root", refused.find("scope", refused.error()))
-            val unknown = w.readDecision("99999999-9999-4999-8999-999999999999")
-            assertEquals("not_found", unknown.code(), "an unrestricted caller sees not_found for an unknown id: $unknown")
-            assertEquals("decision", detailKind(unknown), "of the kind decision")
-        }
-
-    private fun insertDecisionRow(
-        w: SeatWorld,
-        id: UUID,
-        dedupeKey: String
-    ) = w.exec(
-        "INSERT INTO decision_requests (id, root_id, class, answerers, severity, status, dedupe_key, scope_key, question, options, " +
-            "raised_by_id, raised_by_kind, raised_at, on_expiry) " +
-            "VALUES (?, ?, 'question', 'any-actor', 'low', 'open', ?, 'root', 'Seeded?', '[{\"key\":\"a\",\"label\":\"A\"}]', " +
-            "'api:seeded', 'service', '2026-10-10 12:00:00.000', 'escalate')",
-        id,
-        w.root.id,
-        dedupeKey
-    )
-
-    @Test
-    fun `decision resolves a full id or a hex prefix of 8 to 32 digits and reports an ambiguous one`(): Unit =
-        world { w ->
-            val one = UUID.fromString("ab000000-0000-4000-8000-000000000001")
-            val two = UUID.fromString("ab000000-0000-4000-8000-000000000002")
-            val lone = UUID.fromString("cd000000-0000-4000-8000-000000000003")
-            insertDecisionRow(w, one, "s1")
-            insertDecisionRow(w, two, "s2")
-            insertDecisionRow(w, lone, "s3")
-
-            assertEquals(one.toString(), w.readDecision(one.toString()).find("id"), "a full dashed id")
-            assertEquals(one.toString(), w.readDecision(one.toString().replace("-", "")).find("id"), "32 hex digits")
-            assertEquals(lone.toString(), w.readDecision("cd000000").find("id"), "a unique 8-digit prefix")
-            for (prefix in listOf("ab000000", "ab000000000040008000000000000000".take(31))) {
-                val ambiguous = w.readDecision(prefix)
-                assertEquals("ambiguous_id", ambiguous.code(), "prefix $prefix is shared by two decisions: $ambiguous")
-            }
-            assertEquals("not_found", w.readDecision("ee000000").code(), "a well-formed prefix nobody has")
-            assertEquals("invalid_request", w.readDecision("cd00000").code(), "7 digits is too short")
-            assertEquals("invalid_request", w.readDecision("zzzzzzzz").code(), "not hex")
+            val named = w.readDecision(outRoot, by = scoped)
+            assertTrue(named.ok(), "$named")
+            assertEquals(emptyList(), summaries(named), "naming it by id does not admit it")
         }
 
     @Test
-    fun `decision shows the question, options, recommendation, links, context and who raised it, with no principal or host`(): Unit =
+    fun `a listed decision shows the question, options, recommendation, links, context and raiser, with no principal or host`(): Unit =
         world { w ->
             val run = w.open(members = listOf(w.m1, w.m2))
             val seat = w.assignOk(run, w.m1, "implementer")
             val extra =
                 ""","recommended":"b","context":"why we ask","links":[{"kind":"url","ref":"https://example.test/x"}]""" +
                     ""","itemId":"${w.m1.id}""""
-            val raised = w.ops("runs_write", element("k1", cls = "review", extra = extra), token = seat.token, by = w.orch)
+            val raised = w.ops("decisions_write", element("k1", cls = "review", extra = extra), token = seat.token, by = w.orch)
             val id = decisionId(raised)
 
             val view = w.readDecision(id)
@@ -2163,7 +2095,7 @@ decision_classes:
             val id = decisionId(w.raise("k1", cls = "signoff", extra = ""","rootId":"${w.root.id}""""))
             val answered =
                 w.director(
-                    "runs_write",
+                    "decisions_write",
                     """{"ops":[{"op":"answer","decisionId":"$id","option":"b","rationale":"safer"}]}""",
                     dtHuman
                 )
@@ -2190,7 +2122,7 @@ decision_classes:
     fun `an admin read of an answered decision carries the principal id`(): Unit =
         world { w ->
             val id = decisionId(w.raise("k1", cls = "signoff", extra = ""","rootId":"${w.root.id}""""))
-            assertTrue(w.director("runs_write", """{"ops":[{"op":"answer","decisionId":"$id","option":"a"}]}""", dtHuman).ok())
+            assertTrue(w.director("decisions_write", """{"ops":[{"op":"answer","decisionId":"$id","option":"a"}]}""", dtHuman).ok())
 
             val plain = w.readDecision(id, by = dtHuman)
             val adminView = w.readDecision(id, by = dtAdmin)
@@ -2206,7 +2138,7 @@ decision_classes:
         element: String,
         by: ParityToken,
         top: String = ""
-    ): Reply = director("runs_write", """{"ops":[$element]$top}""", by)
+    ): Reply = director("decisions_write", """{"ops":[$element]$top}""", by)
 
     private fun statusOf(
         w: SeatWorld,
@@ -2327,6 +2259,51 @@ decision_classes:
                 assertEquals("root", reply.find("scope", reply.error()), op)
             }
             assertEquals("open", statusOf(w, id))
+        }
+
+    private fun insertDecisionRow(
+        w: SeatWorld,
+        id: UUID,
+        dedupeKey: String
+    ) = w.exec(
+        "INSERT INTO decision_requests (id, root_id, class, answerers, severity, status, dedupe_key, scope_key, question, options, " +
+            "raised_by_id, raised_by_kind, raised_at, on_expiry) " +
+            "VALUES (?, ?, 'question', 'any-actor', 'low', 'open', ?, 'root', 'Seeded?', '[{\"key\":\"a\",\"label\":\"A\"}]', " +
+            "'api:seeded', 'service', '2026-10-10 12:00:00.000', 'escalate')",
+        id,
+        w.root.id,
+        dedupeKey
+    )
+
+    @Test
+    fun `decisions_write resolves a full id or a hex prefix of 8 to 32 digits and reports an ambiguous one`(): Unit =
+        world { w ->
+            val one = UUID.fromString("ab000000-0000-4000-8000-000000000001")
+            val two = UUID.fromString("ab000000-0000-4000-8000-000000000002")
+            val lone = UUID.fromString("cd000000-0000-4000-8000-000000000003")
+            insertDecisionRow(w, one, "s1")
+            insertDecisionRow(w, two, "s2")
+            insertDecisionRow(w, lone, "s3")
+
+            suspend fun answer(ref: String): Reply = w.writeDirector("""{"op":"answer","decisionId":"$ref","option":"a"}""", dtHuman)
+
+            suspend fun ack(ref: String): Reply = w.writeDirector("""{"op":"ack","decisionId":"$ref"}""", dtHuman)
+
+            assertTrue(answer(one.toString()).ok(), "a full dashed id")
+            assertEquals("answered", statusOf(w, one.toString()))
+            assertTrue(answer(two.toString().replace("-", "")).ok(), "32 hex digits")
+            assertEquals("answered", statusOf(w, two.toString()))
+            assertTrue(answer("cd000000").ok(), "a unique 8-digit prefix")
+            assertEquals("answered", statusOf(w, lone.toString()))
+            for (prefix in listOf("ab000000", "ab000000000040008000000000000000".take(31))) {
+                val ambiguous = ack(prefix)
+                assertEquals("ambiguous_id", ambiguous.code(), "prefix $prefix is shared by two decisions: $ambiguous")
+            }
+            val unknown = ack("ee000000")
+            assertEquals("not_found", unknown.code(), "a well-formed prefix nobody has: $unknown")
+            assertEquals("decision", detailKind(unknown))
+            assertInvalid(ack("cd00000"), "/decisionId", "7 digits is too short")
+            assertInvalid(ack("zzzzzzzz"), "/decisionId", "not hex")
         }
 
     // ------------------------------------------------------------------ items_read context and the run close snapshot

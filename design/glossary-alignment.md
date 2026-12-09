@@ -47,7 +47,7 @@ Done: `decisions_read` and `decisions_write`, authority from the class and crede
 
 | # | Where | Decision |
 |---|-------|----------|
-| C1 | `RunSeat.COORDINATOR`, `RunPermissions`, `coordinatorToken`, `coordinatorSeenAt`, `coordinator_seen_at`, `coordinatorStalled` | **Done.** Renamed to the orchestrator terms; request fields accept the old names as input aliases, 4.x responses carry both keys, deprecated names are removed in 5.0, and the column is not renamed. |
+| C1 | `RunSeat.COORDINATOR`, `RunPermissions`, `coordinatorToken`, `coordinatorSeenAt`, `coordinator_seen_at`, `coordinatorStalled` | **Done.** Renamed to the orchestrator terms; 4.x responses carried both keys, 5.0 removed the deprecated names, and the column is not renamed. |
 | C3 | `ToolProfile.DIRECTOR`, `/mcp/director` | Keep them. The profile is the director's own tool set and is no longer where answers come from. |
 
 ## S. Seat names (server, schema validation)

@@ -102,7 +102,7 @@ class RunsReissueOpTest {
             assertEquals(run.runId, reply.find("runId"), "the result is the run view")
             val t2 = assertNotNull(reply.find("orchestratorToken"), reply.toString())
             assertTrue(token43.matches(t2), t2)
-            assertEquals(t2, reply.find("coordinatorToken"), "the deprecated alias carries the same token")
+            assertNull(reply.find("coordinatorToken"), "the 4.x alias coordinatorToken is gone")
             assertNotEquals(run.coordinatorToken, t2)
             assertEquals("unauthenticated", w.update(run, run.coordinatorToken).wholeCode(), "the old token is refused")
             assertTrue(w.update(run, t2).ok(), "the new token updates")

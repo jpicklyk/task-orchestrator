@@ -21,7 +21,7 @@ package io.github.jpicklyk.mcptask.current.config
  * advertises that an answered decision records who decided it and why (`decidedBy`, `basis`, `relayed`, `withinAutonomy`)
  * and the cited `links`. `"waitingOn"` advertises that a pending decision records who it waits on (`waitingOn`,
  * `waitingReason`), set by `delegate` and `escalate`. `"decisionTools"` advertises the `decisions_read` and
- * `decisions_write` tools; the `runs_read` and `runs_write` decision members are their deprecated aliases. `"decisionAuthority"`
+ * `decisions_write` tools. `"decisionAuthority"`
  * advertises that director-or-human admits a seat-less caller whose credential grants decide on any profile, and that
  * decision classes carry an `autonomy`, recorded as `withinAutonomy`. `"profileSets"` advertises `decisions_read` and every
  * `report` select on the orchestration profile, and `runs_write` `open` not on the director profile. `"rank"` advertises the

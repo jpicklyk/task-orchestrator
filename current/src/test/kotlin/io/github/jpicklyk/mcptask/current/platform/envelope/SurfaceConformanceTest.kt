@@ -186,12 +186,11 @@ class SurfaceConformanceTest {
                         rig.composition.toolContext.repositoryProvider
                             .eventStore()
                 ),
-            effectiveProvider = rig.composition.toolContext.repositoryProvider,
+            provider = rig.composition.toolContext.repositoryProvider,
             apiTokenEntries = auth.tokens,
             allowQueryToken = false,
             serverName = "conformance",
             serverVersion = "test",
-            serverConfig = rig.composition.serverConfig,
             toolContext = rig.composition.toolContext,
             appConfig = config,
             toolRegistry = registry,

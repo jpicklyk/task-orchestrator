@@ -9,24 +9,19 @@ import io.github.jpicklyk.mcptask.current.model.error.VersionConflictException
 import java.sql.SQLException
 
 /**
- * Site-local legacy mapping of store faults onto the 3.x wire shapes, until the error catalog reaches
- * the wire (P16). A fault keeps each site's existing code and message prefix:
- *
- * - MCP: `DATABASE_ERROR` with `"<site prefix>: <message>"`, for writes AND reads (F10), never
- *   RESOURCE_NOT_FOUND.
- * - REST: `500 db_error` with the route's existing text, for writes AND reads (F4); not-found stays
- *   for a missing row only.
- * - Only `version_conflict` is distinct: its [message] is the 3.x store text, and REST PATCH maps it to 409.
+ * Classifies a store fault as a [DomainError] and gives its message. [fault] maps a thrown fault: an unloadable
+ * config head keeps its own domain error (fail closed), an optimistic-locking conflict becomes `version_conflict`,
+ * anything else `internal`. [message] is the fault's text: the innermost SQL exception text, or the fixed
+ * version-conflict text.
  *
  * A write fault arrives as the [DomainError] the unit boundary translated; a read fault (outside a unit)
- * arrives as the thrown exception, mapped by [legacyReadFault]. Either way the message carries the innermost
- * SQL text.
+ * arrives as the thrown exception, mapped by [legacyReadFault]. A missing row is not a fault: stores return null.
  */
 object LegacyFaults {
-    /** The store-style message of a unit fault (the 3.x version-mismatch text for `version_conflict`). */
+    /** The message of a unit fault (the fixed version-conflict text for `version_conflict`). */
     fun message(error: DomainError): String = if (isVersionConflict(error)) VersionConflictException.MESSAGE else error.message
 
-    /** The store-style message of a thrown store fault: the innermost SQL exception text, else the throwable's own. */
+    /** The message of a thrown store fault: the innermost SQL exception text, else the throwable's own. */
     fun message(fault: Throwable): String {
         var innermostSql: SQLException? = null
         var current: Throwable? = fault
@@ -68,14 +63,14 @@ object LegacyFaults {
         return DomainError(ErrorCode.INTERNAL, message(e))
     }
 
-    /** True when [error] is an optimistic-locking conflict (REST PATCH maps it to 409 `version_conflict`). */
-    fun isVersionConflict(error: DomainError): Boolean = error.code == ErrorCode.VERSION_CONFLICT
+    /** True when [error] is an optimistic-locking conflict. */
+    private fun isVersionConflict(error: DomainError): Boolean = error.code == ErrorCode.VERSION_CONFLICT
 
     private const val MAX_CHAIN = 32
 }
 
 /**
- * The legacy READ mapper (F4/F10): runs [block], a store read, and hands a thrown store fault to [onFault] as the
+ * The READ mapper: runs [block], a store read, and hands a thrown store fault to [onFault] as the
  * [DomainError] [LegacyFaults.fault] classifies it as (its `message` is the innermost SQL text); [onFault] returns
  * the site's existing error response (typically a non-local `return`). Cancellation is rethrown. A missing row is
  * not a fault: stores return null for it.
@@ -92,8 +87,8 @@ inline fun <T> legacyReadFault(
     }
 
 /**
- * The legacy DEGRADING read: runs [block] (an optional, best-effort store read, e.g. a page total or an
- * `include=` decoration) and returns null on a store fault, as the 3.x `Result.Error -> null` sites did.
+ * The DEGRADING read: runs [block] (an optional, best-effort store read, e.g. a page total or an
+ * `include=` decoration) and returns null on a store fault.
  * Cancellation is rethrown.
  */
 inline fun <T> legacyReadOrNull(block: () -> T): T? =
