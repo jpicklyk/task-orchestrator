@@ -142,7 +142,7 @@ Read-modify-write surgically: preserve all other content byte for byte; update a
 
 ### P4b - Apply a setup template
 
-A template is applied only when the file declares no `work_item_schemas`, no `note_schemas` and no other top-level key of a template except `extensions` (`decision_classes`, `orchestrator`). Otherwise leave the file alone and say so in one line.
+A template is applied only when the file has none of the keys `work_item_schemas`, `note_schemas`, `decision_classes` and `orchestrator`; an existing `extensions:` block is merged as below. Otherwise leave the file alone and say so in one line.
 
 ```
 AskUserQuestion(questions: [{
