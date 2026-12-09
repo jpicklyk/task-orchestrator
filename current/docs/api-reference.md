@@ -2085,9 +2085,8 @@ then id), `seats` (orchestration only) and `frontier` (below). Decisions are rea
 **The run view** (every `runs_read` and `runs_write` result): `{runId, rootId, scopeId?, label?, title?, status,
 pauseReason?, terminalReason?, openedBy?, openedByKind?, openedAt, closedBy?, closedAt?, orchestratorSeenAt?,
 orchestratorStalled, stallAfterSeconds, budget?: {attemptsPerSeat?, maxActiveSeats?}, usage: {observedTokens},
-hints, marks, members, activeSeats, stalledSeats, version}`. Absent members are omitted, never `null`. Deprecated aliases (4.x,
-removed in 5.0): `coordinatorSeenAt` and `coordinatorStalled` follow `orchestratorSeenAt` and `orchestratorStalled` with the
-same values, present or absent together; the seat value `coordinator` and the `forbidden` `required` values keep their names.
+hints, marks, members, activeSeats, stalledSeats, version}`. Absent members are omitted, never `null`. The seat value
+`coordinator` and the `forbidden` `required` values keep their names.
 `usage.observedTokens` is the server's own estimate of the run's call-log response tokens and enforces nothing (the
 4.0.0 token and cost budgets and the agent-reported usage were removed in 4.0.1). `activeSeats` counts the active
 member seats (never the run token's row) and `stalledSeats` those of them that are stalled. Under a restricted scope,
@@ -2175,14 +2174,13 @@ assignment) and `mark` (REST only: sets a named instant, first
 write wins, at most 32 marks; the answer adds `marked`, false for a replay). Every op needs the `runs` capability and a run
 whose root is in scope. Decisions are raised, answered and withdrawn with `decisions_write`.
 
-**Tokens.** `open` returns an `orchestratorToken` once, followed by its deprecated alias `coordinatorToken` (same value, removed
-in 5.0); a keyed replay omits both (`tokenRedacted: true`). The run's orchestrator is the
+**Tokens.** `open` returns an `orchestratorToken` once; a keyed replay omits it (`tokenRedacted: true`). The run's orchestrator is the
 caller that presents that token as the top-level `seatToken`. `assign` returns a seat token once, bound to one member item
 and one seat; re-assigning the seat supersedes the old token. A token that is unknown, ended, superseded or another
 principal's is `unauthenticated` with no detail. When a run closes, its tokens die with it: a run token of a
 closed run is `unauthenticated` (for example on `update`), while a director or human `close` still works. A lost
 run token is replaced with `reissue`: the old `coordinator` row ends `superseded` (its claims are released), the new token
-is bound to that row's principal, and the answer carries `orchestratorToken` (and its alias) plus `supersededSeenAt` when the
+is bound to that row's principal, and the answer carries `orchestratorToken` plus `supersededSeenAt` when the
 old token was ever seen. Each reissue records a `run.orchestrator_reissued` event; neither token is ever in it.
 
 **Permissions.** `open` any caller with `runs`. `close`, any reason: the run token, the director profile or a human
@@ -2203,7 +2201,7 @@ most 32. Any token with `runs` whose scope reaches the run can stamp any key, `r
 <!-- generated:tool runs_write -->
 Open, update, close, pause, resume, reissue and mark runs; assign and end seats. Each op needs the runs capability and a root in scope. close: run token, director or a human; update, assign: run token; end_seat: the seat's own token; pause, resume and reissue: director or human only; mark: REST only. Result: the run (close adds snapshot, mark adds marked).
 
-**`runs_write` op `open`** (orchestration profile only; capability `runs`): Open a run on a root over up to 500 of its items. The caller is recorded as the opener. An item already in an open run is duplicate. Returns the run and orchestratorToken, the run token, held by the run's orchestrator (shown once; coordinatorToken carries the same value, deprecated, removed in 5.0; a keyed replay omits both and returns tokenRedacted: true): pass it as the top-level seatToken to update, assign and close.
+**`runs_write` op `open`** (orchestration profile only; capability `runs`): Open a run on a root over up to 500 of its items. The caller is recorded as the opener. An item already in an open run is duplicate. Returns the run and orchestratorToken, the run token, held by the run's orchestrator (shown once; a keyed replay omits it and returns tokenRedacted: true): pass it as the top-level seatToken to update, assign and close.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |

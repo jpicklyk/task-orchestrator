@@ -12,8 +12,6 @@ import io.github.jpicklyk.mcptask.current.run.ReissuedOrchestrator
 import io.github.jpicklyk.mcptask.current.run.RunStoreProvider
 import io.github.jpicklyk.mcptask.current.run.RunToolServices
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunPermissions
-import io.github.jpicklyk.mcptask.current.run.internal.app.RunWireKeys
-import io.github.jpicklyk.mcptask.current.run.internal.app.RunWireKeys.putWithAlias
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunsReissueRequest
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunsSupport
 import kotlinx.serialization.json.JsonObject
@@ -64,7 +62,7 @@ private suspend fun WriteScope<RunStoreProvider>.reissueRunToken(
     return Outcome.Ok(
         buildJsonObject {
             for ((key, value) in view) put(key, value)
-            putWithAlias(RunWireKeys.ORCHESTRATOR_TOKEN, JsonPrimitive(reissued.issued.token))
+            put(RunsWriteCodec.ORCHESTRATOR_TOKEN, JsonPrimitive(reissued.issued.token))
             reissued.supersededSeenAt?.let { put(SUPERSEDED_SEEN_AT, JsonPrimitive(it.toString())) }
         }
     )

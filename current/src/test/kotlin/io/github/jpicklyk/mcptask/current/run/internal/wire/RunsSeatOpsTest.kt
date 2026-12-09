@@ -671,7 +671,7 @@ internal class SeatWorld private constructor(
  * text of the base commit's planned deltas, word for word. Literal strings and ids are written from those clauses.
  *
  * Self-resolved from public evidence (task-scope text and `current/docs/api-reference.md`, not from the implementation): the result
- * keys `assignmentId`, `seatToken`, `attempt` (assign), `released` (end_seat) and `coordinatorToken` (open) are looked up by name
+ * keys `assignmentId`, `seatToken`, `attempt` (assign), `released` (end_seat) and `orchestratorToken` (open) are looked up by name
  * anywhere in the element result, so a nesting choice does not decide a test; the `seats` rows are the objects that carry both `seat`
  * and `attempt`.
  *

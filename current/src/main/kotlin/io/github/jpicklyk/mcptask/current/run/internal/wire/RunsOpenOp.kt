@@ -15,8 +15,6 @@ import io.github.jpicklyk.mcptask.current.run.RunOpenCommand
 import io.github.jpicklyk.mcptask.current.run.RunStoreProvider
 import io.github.jpicklyk.mcptask.current.run.RunToolServices
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunPermissions
-import io.github.jpicklyk.mcptask.current.run.internal.app.RunWireKeys
-import io.github.jpicklyk.mcptask.current.run.internal.app.RunWireKeys.putWithAlias
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunsOpenRequest
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunsSupport
 import kotlinx.serialization.json.JsonObject
@@ -32,8 +30,7 @@ internal val runsOpenOp =
         doc =
             "Open a run on a root over up to 500 of its items. The caller is recorded as the opener. An item already in " +
                 "an open run is duplicate. Returns the run and orchestratorToken, the run token, held by the run's orchestrator " +
-                "(shown once; coordinatorToken carries the same value, deprecated, removed in 5.0; a keyed replay omits both and " +
-                "returns tokenRedacted: true): pass it as the top-level seatToken to update, assign and close.",
+                "(shown once; a keyed replay omits it and returns tokenRedacted: true): pass it as the top-level seatToken to update, assign and close.",
         profiles = orchestration(),
         capability = ApiCapability.RUNS,
         services = RunToolServices::class,
@@ -113,7 +110,7 @@ private suspend fun WriteScope<RunStoreProvider>.openRun(
     return Outcome.Ok(
         buildJsonObject {
             for ((key, value) in view) put(key, value)
-            putWithAlias(RunWireKeys.ORCHESTRATOR_TOKEN, JsonPrimitive(orchestrator.token))
+            put(RunsWriteCodec.ORCHESTRATOR_TOKEN, JsonPrimitive(orchestrator.token))
         }
     )
 }

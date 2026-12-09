@@ -488,8 +488,8 @@ internal object RunsParityScenarios {
                         "\"openedBy\":\"api:rw-coord\"",
                         "\"openedByKind\":\"service\"",
                         // R22 D7: the run token is returned once, as 43 base64url characters (the harness masks the value),
-                        // under orchestratorToken and then its deprecated alias coordinatorToken (decision 0005)
-                        "\"orchestratorToken\":\"<TOKEN>\",\"coordinatorToken\":\"<TOKEN>\""
+                        // under orchestratorToken
+                        "\"orchestratorToken\":\"<TOKEN>\""
                     ),
                 seed = tree
             ),
@@ -598,8 +598,8 @@ internal object RunsParityScenarios {
                     listOf(
                         "\"runId\":\"$ra\"",
                         "\"status\":\"open\"",
-                        // item 7c71283a: a new run token, masked by the harness, under the canonical key and its alias
-                        "\"orchestratorToken\":\"<TOKEN>\",\"coordinatorToken\":\"<TOKEN>\""
+                        // item 7c71283a: a new run token, masked by the harness, under orchestratorToken
+                        "\"orchestratorToken\":\"<TOKEN>\""
                     ),
                 seed = seedOpenA
             ),
