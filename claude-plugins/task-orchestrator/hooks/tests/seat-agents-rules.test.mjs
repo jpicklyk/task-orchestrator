@@ -10,8 +10,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
-import { normalizeForFingerprint } from '../config-sync.mjs';
 
 import { RETIRED_3X_TOOLS, parseToCallBlocks, checkToCall } from '../../scripts/lib/contract-checks.mjs';
 
@@ -355,8 +353,8 @@ for (const key of PROTOCOL_KEYS) {
   });
 }
 
-test('S12: commit-discipline history gains points 6 and 7, review-scoping history gains the implementation-tree wording', () => {
-  const pointerHash = createHash('sha256').update(normalizeForFingerprint(readFileSync(rulePath('commit-discipline')))).digest('hex');
+test('S12: commit-discipline history (retired: no body file, last hash is the retired pointer) keeps four hashes, review-scoping history gains the implementation-tree wording', () => {
+  const pointerHash = 'ce01c0762c3972089c4a2768d9a69671c6ba10b312052c351c7731dc06e2b576'; // the superseded pointer body's hash, kept as the key's last entry after the body was deleted
   assert.deepEqual(MANIFEST['commit-discipline'], ['7f0235ee3031df777d915245d5bb72c2ee73c2d61665b64a82b9f808183566cd', 'a99549664ae6ff2bb3deca22f92a18f949e42e2da141e54cec52032fb43dd39b', '7ae8e863e5fcda4798bb40a57ff5799fb1226642141a172d6246f650f8912686', pointerHash]);
   assert.deepEqual(MANIFEST['review-scoping'], ['3374170b94cd15cef7a931063f22c502e415a5b3c15045e3cbfacc0b3bb03a6f', '83dc1fb3ba8afad4b2a7fe2c2f91e04631cd1a3e54dda1f58c7458c48b82eb80']);
 });

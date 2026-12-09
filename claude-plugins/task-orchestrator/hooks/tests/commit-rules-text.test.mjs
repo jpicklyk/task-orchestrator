@@ -3,9 +3,9 @@
 // Oracles: task-scope change 4 and AC4/AC5. protocol.commit gives the Seat trailer as two lines standing alone in a fenced block,
 // exactly `Seat: <seat>` and `Seat: <seat>-a<n>`, the line form hasSeatLine reads (exported by hooks/lib/parsed-formats.mjs; its
 // accepted forms are pinned in scripts/tests/verify-sweep-scenarios.test.mjs S1 and S5). commit-message holds the Co-Authored-By
-// trailer and none of the mechanical commit form. commit-discipline stays a pointer naming both keys, with no git command.
+// trailer and none of the mechanical commit form. commit-discipline is retired: its body file is gone and its manifest entry stays.
 // Manifest: each new key has one hash, the sha256 of the LF-normalized rule file (normalizeForFingerprint, as the parity test);
-// commit-discipline keeps its three shipped hashes and appends one.
+// commit-discipline keeps its four shipped hashes (the last is the retired pointer body's).
 // BLIND test author: only the rule files' text is read here, as the data under test, never an implementation file.
 //
 // Fixture condition for each absence assertion: the same check against the protocol.commit text finds the string, so a check
@@ -14,7 +14,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,7 +43,6 @@ const sectionOf = (text, name) => {
 
 const PC = textOf('protocol.commit')
 const CM = textOf('commit-message')
-const CD = textOf('commit-discipline')
 
 /** The lines of `text` that are exactly the template, and whether each sits inside a fenced block. */
 function standaloneLines(text, template) {
@@ -60,7 +59,6 @@ function standaloneLines(text, template) {
 test('S14: each rule file starts with its own heading', () => {
   assert.equal(PC.split(NL)[0], '# protocol.commit')
   assert.equal(CM.split(NL)[0], '# commit-message')
-  assert.equal(CD.split(NL)[0], '# commit-discipline')
 })
 
 test('S14: protocol.commit gives two standalone Seat lines in a fenced block; a seat name, and a seat name with 1, substituted into them pass hasSeatLine', () => {
@@ -110,14 +108,12 @@ test('S14: commit-message holds Co-Authored-By and none of the Seat line, --only
   assert.ok(claude.includes('commit form'), 'and says they go into the commit form')
 })
 
-test('S14: commit-discipline names both keys and holds no git command', () => {
-  assert.ok(CD.includes('protocol.commit'))
-  assert.ok(CD.includes('commit-message'))
-  assert.equal(CD.includes('git '), false, 'no git command in the pointer')
+test('S14: commit-discipline is retired: no body file; the git forms live in protocol.commit', () => {
+  assert.equal(existsSync(join(BUNDLED, 'commit-discipline.md')), false)
   assert.equal(PC.includes('git '), true, 'fixture: the git forms live in protocol.commit')
 })
 
-test('S15: the manifest ends the append-only history of each new key at its current normalized sha256 and holds the three shipped hashes plus one for commit-discipline', () => {
+test('S15: the manifest history of each new key is append-only and ends at its current normalized sha256, and the retired commit-discipline keeps a four-entry history', () => {
   const hashOf = (key) => sha(normalizeForFingerprint(readFileSync(join(BUNDLED, `${key}.md`))))
   for (const key of ['protocol.commit', 'commit-message']) {
     assert.ok(Array.isArray(MANIFEST[key]), `${key} is in the manifest`)
@@ -133,7 +129,7 @@ test('S15: the manifest ends the append-only history of each new key at its curr
     'a99549664ae6ff2bb3deca22f92a18f949e42e2da141e54cec52032fb43dd39b',
     '7ae8e863e5fcda4798bb40a57ff5799fb1226642141a172d6246f650f8912686',
   ])
-  assert.equal(history[3], hashOf('commit-discipline'))
+  assert.match(history[3], /^[0-9a-f]{64}$/, 'the retired pointer text hash stays as the last entry')
   assert.notEqual(history[3], history[2], 'the pointer text is a new hash')
   // CRLF probe: the stored bytes with CRLF endings hash the same after normalization
   const crlf = Buffer.from(textOf('protocol.commit').split(NL).join(CR + NL))

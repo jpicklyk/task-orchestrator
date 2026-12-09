@@ -165,7 +165,7 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
   that's absent, or any error talking to the API, degrades to a no-op or a one-line note rather than
   blocking session start.
 - **Bundled rules.** On SessionStart only (not on FileChanged) the hook also syncs the plugin's
-  bundled rule keys, protocol keys first; `bundled-rules/manifest.json` lists every key. It is an
+  bundled rule keys, protocol keys first; `bundled-rules/manifest.json` lists every key; a key with no body file is retired and never pushed. It is an
   append-only list of known body hashes per key, and the push policy follows it: a key absent from the
   server is pushed; a server copy matching a known older hash is overwritten with the current body; a
   server copy matching no known hash is never touched. A same-named file in the workspace's

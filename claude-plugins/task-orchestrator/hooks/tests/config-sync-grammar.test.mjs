@@ -85,7 +85,8 @@ test('C5: the workspace grammar text is never sent and a customised server copy 
   writeFileSync(join(dir, '.taskorchestrator', 'config.yaml'), configText)
   writeFileSync(join(dir, '.taskorchestrator', 'rules', `${G}.md`), 'workspace replacement\n')
 
-  const keys = Object.keys(JSON.parse(readFileSync(join(BUNDLED_DIR, 'manifest.json'), 'utf8')))
+  const RETIRED_KEYS = ['commit-discipline'] // manifest entry kept, body file deleted
+  const keys = Object.keys(JSON.parse(readFileSync(join(BUNDLED_DIR, 'manifest.json'), 'utf8'))).filter((k) => !RETIRED_KEYS.includes(k))
   // G is absent on the server; the closure grammar is customised there.
   const items = keys.filter((k) => k !== G).map((k) => ({
     slug: k, version: 3, contentHash: k === 'grammar.closure-record' ? UNKNOWN : sha(bundledBody(k)),
