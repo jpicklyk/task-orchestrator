@@ -32,7 +32,7 @@ found, precisely enough that someone else can act on it.
 1. [Spec axis](references/spec-axis.md): does the change do what was asked.
 2. [Standards axis](references/standards-axis.md): is it built well.
 3. [Defect search](references/defect-search.md): what breaks it that the stated criteria never
-   mention.
+   mention. It includes the [security baseline](references/security.md).
 
 Work the spec axis first: a change that does the wrong thing does not become right by being well
 built, and knowing what it must do tells you where to look for defects.

@@ -25,6 +25,7 @@ the requirement; a line that is not makes the change harder to read and riskier 
 
 - Leave no unused functions, unreachable branches, commented-out code, debug output or leftover
   flags. Version history keeps the old code; the file does not need to.
+- Before handing over, take out what the requirement turned out not to need, even where it works.
 - Remove what your own change made unused. Code that was already unused before the change is
   raised separately, like any other unrelated cleanup.
 

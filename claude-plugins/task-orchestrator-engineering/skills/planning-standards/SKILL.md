@@ -43,6 +43,9 @@ If the reason is only "too much work" or "worse", it is a strawman.
 
 ## Open decisions
 
+Ahead of the decisions built on them, state the assumptions the plan rests on, and name what must
+not change: behaviour, interfaces and data that others rely on.
+
 Resolve every open choice (a name, an interface shape, an option under consideration) before work
 starts. A pivot after code exists costs several times a short question asked up front. If a
 choice truly depends on something measurable only after the first step, it is not open: it is a
@@ -112,6 +115,7 @@ that found it?
 - [ ] Acceptance criteria are numbered and each is checkable
 - [ ] Two real alternatives, doing nothing counted as one (full bar only)
 - [ ] No open decision remains; any deferred choice is a stage boundary
+- [ ] Assumptions and what must not change are stated (full bar only)
 - [ ] At least one non-goal named
 - [ ] Downstream consumers of every changed interface found by a named search (full bar only)
 - [ ] Budget or ceiling headroom measured, if the change touches one

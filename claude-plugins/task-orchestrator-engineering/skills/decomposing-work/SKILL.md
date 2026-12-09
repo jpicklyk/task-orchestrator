@@ -45,6 +45,8 @@ An item has one context an implementer can hold, one acceptance set, one review 
 
 Size by judgement, not volume. A scripted move across many files is one item; a semantic change across a few files may be two.
 
+Prefer thin end-to-end slices that each leave something working over one item per layer (storage, logic, interface). A cut the criteria above or section 2 call for still stands.
+
 ## 4. Waves are derived, not designed
 
 - Add an edge only for a real dependency: B needs something A produces, or B cannot be reviewed until A exists. Ordering for taste is not a dependency.
