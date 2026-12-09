@@ -35,7 +35,7 @@ To stay on a 3.x server, install the plugin from a checkout of `release/3.x`: re
 
 ### Two MCP entries
 
-`/task-orchestrator:init` registers two entries. Both keys contain `task-orchestrator`, because the hooks match on it.
+`/task-orchestrator:init` registers two entries. Both keys contain `task-orchestrator`, because the hooks match on it. On a knowledge connection (its URL ends `/mcp/knowledge`) it registers neither; that profile has no runs or decisions for a director to answer.
 
 | Entry | Profile | Use |
 |-------|---------|-----|

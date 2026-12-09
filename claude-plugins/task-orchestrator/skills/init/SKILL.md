@@ -1,6 +1,6 @@
 ---
 name: init
-description: "Sets up Task Orchestrator for a project or for the user: registers the MCP entries, creates (or finds) the project anchor root, writes the project: block into .taskorchestrator/config.yaml at the main checkout root, applies a setup template, validates and pushes it to the server, and seeds the bundled process rules. In project mode it also writes a project-level client.json when the server is a loopback HTTP server. With --user it creates a personal root and writes the user-level config.yaml and client.json instead. Use when a user says: initialize task orchestrator, task-orchestrator init, set up task orchestrator for this project, set up a personal root, init --user, or when the SessionStart notice says to run /task-orchestrator:init. NOT Claude Code's built-in /init (that writes CLAUDE.md), NOT tutorial onboarding (quick-start), NOT migrating an already-populated unscoped database (adopt-project-scope), and NOT launching or reconfiguring the server (configure-server)."
+description: "Sets up Task Orchestrator for a project or for the user: registers the MCP entries, creates (or finds) the project anchor root, writes the project: block into .taskorchestrator/config.yaml at the main checkout root, applies a setup template (software delivery, light tracking or a knowledge base), validates and pushes it to the server, and seeds the bundled process rules. It also runs on a knowledge-profile connection. In project mode it also writes a project-level client.json when the server is a loopback HTTP server. With --user it creates a personal root and writes the user-level config.yaml and client.json instead. Use when a user says: initialize task orchestrator, task-orchestrator init, set up task orchestrator for this project, set up a personal root, init --user, set up a knowledge base, or when the SessionStart notice says to run /task-orchestrator:init. NOT Claude Code's built-in /init (that writes CLAUDE.md), NOT tutorial onboarding (quick-start), NOT migrating an already-populated unscoped database (adopt-project-scope), and NOT launching or reconfiguring the server (configure-server)."
 argument-hint: "[--user] [--no-director] [project name]"
 ---
 
@@ -32,19 +32,29 @@ Every later message names files by these resolved paths, never a hard-coded `~`.
 
 ## Step 1 - Verify the server
 
-Read the health view (orchestration profile):
+Decide the connection first, from the tools this session can call. A session that serves `docs_read` and not `advance` is a **knowledge connection** (the knowledge profile has no phases). A 3.x server serves neither name, and the director profile has no `docs_read`, so neither is mistaken for one. Everything else is an orchestration connection.
+
+On an orchestration connection, read the health view:
 
 ```to-call
 {"tool": "items_read", "select": "context", "args": {"limit": 5}}
 ```
 
+On a knowledge connection, `context` does not exist; read a depth-0 page instead:
+
+```to-call
+{"tool": "items_read", "select": "list", "profile": "knowledge", "args": {"depth": 0, "limit": 1}}
+```
+
 If the Task Orchestrator MCP tools are absent or the call errors, stop and point the user to `/task-orchestrator:configure-server`.
 
-Then confirm the server is 4.x: `runs_read` must be among the tools you can call (a 3.x server has no run tools). If it is absent, the server is 3.x or older and this plugin's majors do not match it: stop and point the user to the "Upgrading from 3.x" step of `/task-orchestrator:configure-server`.
+On an orchestration connection, then confirm the server is 4.x: `runs_read` must be among the tools you can call (a 3.x server has no run tools). If it is absent, the server is 3.x or older and this plugin's majors do not match it: stop and point the user to the "Upgrading from 3.x" step of `/task-orchestrator:configure-server`. A knowledge connection skips this check; it exists only on a 4.x server.
 
 ## Step 2 - Register the MCP entries
 
 Both modes, once the server answers. Locate the orchestration entry the way `hooks/session-start.mjs` does: `.mcp.json` `mcpServers`, then `~/.claude.json` `mcpServers` and `projects[<dir>].mcpServers`; an entry counts when its key contains `task-orchestrator`. An HTTP entry carries `url` (ending `/mcp`); a stdio entry carries `command` and `args`. Note which file holds it.
+
+**On a knowledge connection** the entry is the knowledge entry: its URL ends `/mcp/knowledge`, or it sets `MCP_TOOL_PROFILE=knowledge`. Report it and add no director entry; the knowledge profile has no runs or decisions for one to answer. Where a later step needs `<base>` (P5b, U4), it is that URL without its trailing `/mcp/knowledge`. The rest of this step describes an orchestration connection.
 
 **The director entry.** Unless `--no-director` was given, make sure a second entry exists next to the orchestration one. Its key must contain `task-orchestrator` (the plugin's hook matchers key on it), so use the exact key `mcp-task-orchestrator-director` (`claude --agent task-orchestrator:director` looks for that key).
 
@@ -102,6 +112,8 @@ If `<main>/.taskorchestrator/config.yaml` exists with a non-empty `project.rootI
 
 ### P3 - Find or create the anchor
 
+The `items_read` and `items_write` calls below are served by the knowledge profile too. On a knowledge connection run them unchanged; the `config` check further down is the one call it does not serve.
+
 ```to-call
 {"tool": "items_read", "select": "list", "args": {"type": "project", "depth": 0}}
 ```
@@ -144,6 +156,8 @@ Read-modify-write surgically: preserve all other content byte for byte; update a
 
 A template is applied only when the file has none of the keys `work_item_schemas`, `note_schemas`, `traits`, `decision_classes` and `orchestrator`; an existing `extensions:` block is merged as below. Otherwise leave the file alone and say so in one line.
 
+On a knowledge connection, skip the question and apply Knowledge base, with one line saying so: the other templates need phase transitions, which that connection does not serve.
+
 ```
 AskUserQuestion(questions: [{
   question: "Which setup template should this project start from?",
@@ -151,7 +165,8 @@ AskUserQuestion(questions: [{
   multiSelect: false,
   options: [
     { label: "Software delivery (recommended)", description: "Features, stories and bugs, with agent seats, a feature review and your acceptance." },
-    { label: "Light tracking", description: "One task type with a short intent note; no seats and no review." }
+    { label: "Light tracking", description: "One task type with a short intent note; no seats and no review." },
+    { label: "Knowledge base", description: "Topics, entries and sources with no phases; pages for write-ups." }
   ]
 }])
 ```
@@ -163,6 +178,9 @@ The files are in [the templates directory](../manage-schemas/references/template
 | Software delivery, when the session's skill list has skills of the `task-orchestrator-engineering` plugin | `software-delivery-engineering.yaml` |
 | Software delivery, otherwise | `software-delivery.yaml` |
 | Light tracking | `light-tracking.yaml` |
+| Knowledge base | `knowledge-base.yaml` |
+
+Applying Knowledge base also copies `knowledge-base/maturity.md` from that directory to `<main>/.taskorchestrator/rules/maturity.md`, creating the folder, unless that file already exists. It is the body of the root's `maturity` rule, which session start reads for the tags that hide and archive items. Rule seeding publishes it.
 
 Append the file's text below the `project:` block, as written. When the config already has an `extensions:` block, do not add a second one: add under its `claude-code:` only the template's keys that are absent, in block form, and keep the user's values (`orchestration.mode` counts as a set `steering`).
 
@@ -170,7 +188,21 @@ Under `--no-director`, a software delivery choice gets one line: accepting a fea
 
 ### P5 - Validate, then push
 
-The `config` tool is orchestration-profile only. Use the file text with CRLF replaced by LF as `configYaml` (at most 131072 bytes). If the `config` tool is not served (a knowledge-profile connection), skip P5 with a note: the local file is authoritative.
+The `config` tool is orchestration-profile only. Use the file text with CRLF replaced by LF as `configYaml` (at most 131072 bytes).
+
+**On a knowledge connection** the `config` tool is not served, so the REST API takes the config instead. When no API URL resolves (stdio), write the files, leave the anchor as created, and stop with one line: a knowledge server takes config only over its REST API. Otherwise run the REST path of Rule seeding now, by hand (`config-sync.mjs`): it validates and pushes the config, pushes `rules/*.md`, and archives the bundled build rules a lifecycle-free config does not use. Read its line: only `synced` or `already in sync` moves on to the anchor change below, and any other line is relayed and ends P5 there. Rule seeding then does not run `config-sync.mjs` again. Skip steps 1 to 3 below.
+
+**The anchor change.** P3 created the anchor as `project`, which is the type the server's own config declares permanent. Once the pushed config declares `topic` (a template was applied), change the anchor's type to `topic` and back, so it loses its phase and keeps its name. The first update leaves queue for no lifecycle, which a type change may do. The second resolves `project` against this root's own declaration, which has none, so the anchor stays lifecycle-free. Read the anchor with `items_read` `get` first, and skip both updates when it has no role (a re-run) or the config declares no `topic`.
+
+```to-call
+{"tool": "items_write", "op": "update", "profile": "knowledge", "args": {"id": "<anchor-uuid>", "type": "topic"}}
+```
+
+```to-call
+{"tool": "items_write", "op": "update", "profile": "knowledge", "args": {"id": "<anchor-uuid>", "type": "project"}}
+```
+
+A lint finding that the root's `project` shadows the server's `project` and differs in lifecycle is expected here.
 
 1. Head. A root with no config fails with `data.results[0].error.code` `not_found`, which here means "no head".
 
@@ -206,7 +238,7 @@ So the config-sync and other hooks can reach the REST API without an environment
    node --input-type=module -e "const m = await import('file:///<plugin root>/hooks/lib/api-client.mjs'); console.log(JSON.stringify(m.apiBaseUrl({cwd: '<main>'})))"
    ```
    A URL resolves: skip, with one line naming it.
-2. Otherwise take the orchestration entry from Step 2 (its URL ends `/mcp`; never the director entry, whose URL ends `/mcp/director`) and derive and health-check `<base>` exactly as U4 steps 2-3. Stdio or an unhealthy server: skip with one line.
+2. Otherwise take the orchestration entry from Step 2 (its URL ends `/mcp`; never the director entry, whose URL ends `/mcp/director`), or on a knowledge connection the knowledge entry (its `<base>` is its URL without `/mcp/knowledge`), and derive and health-check `<base>` exactly as U4 steps 2-3. Stdio or an unhealthy server: skip with one line.
 3. Check the host with `m.isLoopbackApiUrl("<base>")`. A project-level file is honoured only as a bare loopback origin: an `http`/`https` URL without credentials whose host is `localhost`, an IPv4 address in `127.0.0.0/8`, or `[::1]`, with an optional port and no path, query or fragment (a file inside a repo must not redirect the bearer token to a remote host or choose the request path); anything else is ignored silently. When the check is false, do not write the file: say a project-level file would be ignored for this URL, and that a non-loopback server, or one behind a path prefix, needs `TASK_ORCHESTRATOR_API_URL` or `/task-orchestrator:init --user` (the user-level file is unrestricted).
 4. When true, write `<main>/.taskorchestrator/client.json` as UTF-8 JSON containing only `{"apiUrl": "<base>"}`. If the file exists with a different value, show both and ask.
 5. Note how the file is found: the hooks read `client.json` beside the located config first. In a linked worktree, when the `client.json` beside the worktree's own config yields no usable loopback URL, the hooks also read `.taskorchestrator/client.json` in the main checkout, under the same loopback rule. `AGENT_CONFIG_DIR` pins both files to the directory it names. One file in the main checkout therefore serves every linked worktree. Advise adding `.taskorchestrator/client.json` to `.gitignore`: the URL is machine-specific.
@@ -218,6 +250,10 @@ Run **Rule seeding** below, then advise committing `.taskorchestrator/config.yam
 Close with one line on the steering setting, because a located config turns the plugin's orchestration hooks on by default. The setting is `extensions.claude-code.steering` in the config just written (an absent key means `workflow`). Say:
 
 > Steering: `<mode>`. The plugin now injects its orchestration core at session start, denies `Agent` dispatches that omit `model`, and adds a dispatch hint after `advance`. Set `extensions.claude-code.steering` to `schema` (no tiers or model table) or `off` (all three hooks silent) in `.taskorchestrator/config.yaml` to change it.
+
+When the template applied is Knowledge base, say this instead:
+
+> Steering: `off`. Every type is lifecycle-free, so sessions here are knowledge sessions: knowledge guidance at session start, no build hooks, no retrospective.
 
 Beyond what P4b writes, leave the `extensions:` block alone in project mode.
 
@@ -247,7 +283,7 @@ One match: reuse it. Several: ask which. None (use `$ARGUMENTS` for the title wh
 
 ### U3 - Write, validate and push the user-level config
 
-Write the `project:` block (same surgical rule as P4) into `userConfigPath()`, then validate and push it exactly as in P5.
+Write the `project:` block (same surgical rule as P4) into `userConfigPath()`, then validate and push it exactly as in P5. On a knowledge connection P5's knowledge-connection paragraph applies, with `AGENT_CONFIG_DIR=<userHome()>` as in Rule seeding; this config declares no `topic`, so the anchor change is skipped. `--user` offers no template.
 
 ### U3b - Orchestration scope for the personal root
 
@@ -282,7 +318,7 @@ Write the key before the validate-and-push of U3 so one push covers it; when U3 
 
 `client.json` lets the config-sync and other hooks find the REST API without an environment variable. It holds `apiUrl` only and never a token. The user-level file is unrestricted: unlike the project-level file (P5b) it is honoured for any host.
 
-1. Use the orchestration entry located in Step 2 (its URL ends `/mcp`; never the director entry, whose URL ends `/mcp/director`).
+1. Use the orchestration entry located in Step 2 (its URL ends `/mcp`; never the director entry, whose URL ends `/mcp/director`), or on a knowledge connection the knowledge entry.
 2. No http entry (stdio): skip with one line. Config-sync stays a no-op in that case; MCP rule seeding below still works.
 3. Otherwise `<base>` = scheme + host + port + path with a trailing `/mcp` removed. Check it:
    ```bash
@@ -300,7 +336,7 @@ Then run Rule seeding.
 
 The plugin ships its rules in `<plugin root>/bundled-rules/`; `manifest.json` there lists every key (protocol keys first) and maps each to the list of hashes ever shipped, current one last. Config-sync's policy per key: absent on the server -> push; a known older hash -> overwrite; any other hash -> never touched, except under a `grammar.*` key, which is overwritten (grammar text is not replaceable).
 
-**REST path** (an API URL resolves: `TASK_ORCHESTRATOR_API_URL`, a `client.json`, project-level or user-level, or an http(s) MCP registration). Run the hook by hand with stdin closed so it behaves as SessionStart:
+**REST path** (an API URL resolves: `TASK_ORCHESTRATOR_API_URL`, a `client.json`, project-level or user-level, or an http(s) MCP registration). On a knowledge connection P5 already ran it; do not run it again, and go to the verification listing. Otherwise run the hook by hand with stdin closed so it behaves as SessionStart:
 
 ```bash
 node "<plugin root>/hooks/config-sync.mjs" < /dev/null
@@ -308,7 +344,7 @@ node "<plugin root>/hooks/config-sync.mjs" < /dev/null
 
 Project mode: run from the workspace directory. `--user` mode: prefix `AGENT_CONFIG_DIR=<userHome()>` (drive-letter form, forward slashes) so it locates the user-level config. It prints one JSON line with `additionalContext`; relay it. If it reports deferred items, say they will be retried: re-run init or wait for the next session. Always follow with the verification listing below.
 
-**MCP path** (no API URL): when the config written above declares only `lifecycle: none` types, seed no bundled rule and skip the rest of this step. Otherwise list the root's rule documents, archived ones included. Each item carries `slug`, `contentHash` (the rule's `rulesVersion`) and `version`, and `archivedAt` when it is archived:
+**MCP path** (no API URL): when the config written above declares only `lifecycle: none` types, seed no bundled rule and go to the maturity rule below. Otherwise list the root's rule documents, archived ones included. Each item carries `slug`, `contentHash` (the rule's `rulesVersion`) and `version`, and `archivedAt` when it is archived:
 
 ```to-call
 {"tool": "docs_read", "select": "list", "args": {"rootId": "<root-uuid>", "kind": "rule", "includeArchived": true}}
@@ -328,6 +364,8 @@ Upsert the text of `bundled-rules/<key>.md`. The server normalizes CRLF to LF be
 
 Compare the returned `contentHash` with the manifest's LAST hash for that key. Mismatch: upsert once more. Still mismatched: report the key and both hashes, and warn that config-sync will treat that body as project-authored and never repair it. `version_conflict` (on `data.results[0].error`) means someone wrote the rule since the listing: list again and re-apply the policy.
 
+**The maturity rule** (MCP path, either branch). When `<main>/.taskorchestrator/rules/maturity.md` exists, publish its text as rule `maturity` with the same `docs_write` `upsert`, `expectedVersion` 0 when `docs_read` `get` for that slug answers `not_found`. When the root already serves a `maturity` rule with a different body, leave it and say so.
+
 Rule documents live under a root: they anchor to the project root that P3 or U2 found or created. Verify (both paths) by listing again with the same `docs_read` call, or with the `config` tool's `rules` op, which returns `{key, rulesVersion, updatedAt}` per rule:
 
 ```to-call
@@ -338,4 +376,4 @@ Rule documents live under a root: they anchor to the project root that P3 or U2 
 
 ## End report
 
-State: mode; root id and name; each MCP entry (orchestration and director: file and mode, or "not registered: --no-director"), with one line each: the orchestration entry carries item, note, dependency, document and config work, phase transitions and claims, and the run ops of an orchestrator and its seats; not answer, ack, pause or resume; the director entry is where decisions are answered and acknowledged and runs are paused or resumed, and what director mode uses; each file written (resolved path); in project mode, the template and variant applied, or that the config was left as it was; the validate and push result; a rule table (key, action: pushed / in sync / kept / failed); and the next step: reload the MCP servers and start a new session so the setup status changes from not-set-up to configured.
+State: mode; root id and name; each MCP entry (orchestration and director: file and mode, or "not registered: --no-director"), with one line each: the orchestration entry carries item, note, dependency, document and config work, phase transitions and claims, and the run ops of an orchestrator and its seats; not answer, ack, pause or resume; the director entry is where decisions are answered and acknowledged and runs are paused or resumed, and what director mode uses; each file written (resolved path); in project mode, the template and variant applied, or that the config was left as it was; on a knowledge connection, the knowledge entry in place of both MCP entries; the validate and push result; a rule table (key, action: pushed / in sync / kept / failed); and the next step: reload the MCP servers and start a new session so the setup status changes from not-set-up to configured.
