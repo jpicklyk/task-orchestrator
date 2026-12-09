@@ -80,9 +80,9 @@ internal object SeatParser {
             if (name == RESERVED_ORCHESTRATOR_NAME) {
                 warnings.advisory(
                     "$entryPath/name",
-                    "$context seats[$index] is named '$RESERVED_ORCHESTRATOR_NAME', a reserved note owner; the " +
-                        "orchestrator is not a seat and this name will be refused in a later release: remove the " +
-                        "seat entry (notes labelled `seat: orchestrator` are orchestrator notes in every schema)"
+                    "$context seats[$index] is named '$RESERVED_ORCHESTRATOR_NAME', a reserved note owner and the " +
+                        "run token's seat value; the orchestrator is not a seat and `assign` refuses this name: remove " +
+                        "the seat entry (notes labelled `seat: orchestrator` are orchestrator notes in every schema)"
                 )
             }
 

@@ -121,8 +121,8 @@ class RunsLivenessDisplacementTest {
             clock.advanceSeconds(40)
             val t0 = clock.now()
             assertTrue(w.assign(run, w.m1, "builder").reply.ok())
-            val coordinator = { w.seatsOfRun(run.runId).single { it["seat"] == "orchestrator" } }
-            assertEquals(t0, w.stamp(coordinator()["last_seen_at"]), "fixture: the op touched the coordinator at t0")
+            val runTokenRow = { w.seatsOfRun(run.runId).single { it["seat"] == "orchestrator" } }
+            assertEquals(t0, w.stamp(runTokenRow()["last_seen_at"]), "fixture: the op touched the runTokenRow at t0")
             assertEquals(t0, w.stamp(runRow(w, run)["coordinator_seen_at"]), "fixture: and the run's sign of life")
 
             clock.advanceSeconds(30)
@@ -130,12 +130,12 @@ class RunsLivenessDisplacementTest {
                 val reply = w.call(tool, """{"seatToken":"${run.coordinatorToken}","describe":true}""")
                 assertFalse(reply.isError, "describe under the coordinator token must answer on $tool: $reply")
                 assertNull(reply.wholeCode(), "describe on $tool is not an error: $reply")
-                assertEquals(t0, w.stamp(coordinator()["last_seen_at"]), "describe on $tool leaves the coordinator row alone")
+                assertEquals(t0, w.stamp(runTokenRow()["last_seen_at"]), "describe on $tool leaves the runTokenRow row alone")
                 assertEquals(t0, w.stamp(runRow(w, run)["coordinator_seen_at"]), "describe on $tool leaves coordinator_seen_at alone")
             }
 
             assertTrue(w.assign(run, w.m2, "implementer").reply.ok())
-            assertEquals(t0.plusSeconds(30), w.stamp(coordinator()["last_seen_at"]), "control: an op under the token touches the row")
+            assertEquals(t0.plusSeconds(30), w.stamp(runTokenRow()["last_seen_at"]), "control: an op under the token touches the row")
             assertEquals(t0.plusSeconds(30), w.stamp(runRow(w, run)["coordinator_seen_at"]), "and the run")
         }
 

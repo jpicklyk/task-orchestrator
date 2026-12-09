@@ -206,7 +206,7 @@ class RunPermissionsTest {
     // ------------------------------------------------------------------ isOrchestrator (D3: the coordinator TOKEN, R22)
 
     /** The seat context a coordinator token resolves to for [run] (the run-scoped pseudo-seat has no item). */
-    private fun coordinatorSeat(run: Run) =
+    private fun runTokenSeat(run: Run) =
         SeatContext(runId = run.id, assignmentId = UUID.randomUUID(), itemId = null, seat = "orchestrator")
 
     /** The seat context of a member seat token for [run]. */
@@ -220,11 +220,11 @@ class RunPermissionsTest {
     @Test
     fun `the coordinator is the caller presenting the coordinator seat of that run, whatever its identity`() {
         val run = runOpenedBy("api:rw-coord")
-        assertTrue(RunPermissions.isOrchestrator(rest("rw-coord").under(coordinatorSeat(run)), run), "the coordinator token of this run")
+        assertTrue(RunPermissions.isOrchestrator(rest("rw-coord").under(runTokenSeat(run)), run), "the coordinator token of this run")
         // the dispatcher bound the token to its principal before the context was built, so identity plays no part once a token resolved
-        assertTrue(RunPermissions.isOrchestrator(rest("rw-other").under(coordinatorSeat(run)), run))
-        assertTrue(RunPermissions.isOrchestrator(lifted("orchestrator-1").under(coordinatorSeat(run)), run))
-        assertTrue(RunPermissions.isOrchestrator(local().under(coordinatorSeat(run)), run))
+        assertTrue(RunPermissions.isOrchestrator(rest("rw-other").under(runTokenSeat(run)), run))
+        assertTrue(RunPermissions.isOrchestrator(lifted("orchestrator-1").under(runTokenSeat(run)), run))
+        assertTrue(RunPermissions.isOrchestrator(local().under(runTokenSeat(run)), run))
     }
 
     @Test
@@ -236,18 +236,18 @@ class RunPermissionsTest {
         val byLocal = runOpenedBy("local", "agent")
         assertFalse(RunPermissions.isOrchestrator(local(), byLocal), "the local principal that opened the run")
         // control: the same three callers presenting the coordinator token of their run are the coordinator
-        assertTrue(RunPermissions.isOrchestrator(rest("rw-coord", PrincipalKind.SERVICE).under(coordinatorSeat(byRest)), byRest))
-        assertTrue(RunPermissions.isOrchestrator(lifted("orchestrator-1").under(coordinatorSeat(byLifted)), byLifted))
-        assertTrue(RunPermissions.isOrchestrator(local().under(coordinatorSeat(byLocal)), byLocal))
+        assertTrue(RunPermissions.isOrchestrator(rest("rw-coord", PrincipalKind.SERVICE).under(runTokenSeat(byRest)), byRest))
+        assertTrue(RunPermissions.isOrchestrator(lifted("orchestrator-1").under(runTokenSeat(byLifted)), byLifted))
+        assertTrue(RunPermissions.isOrchestrator(local().under(runTokenSeat(byLocal)), byLocal))
     }
 
     @Test
     fun `a coordinator token of another run does not make the caller the coordinator of this one`() {
         val run = runOpenedBy("api:rw-coord")
         val other = runOpenedBy("api:rw-coord")
-        assertFalse(RunPermissions.isOrchestrator(rest("rw-coord").under(coordinatorSeat(other)), run), "the seat names another run")
+        assertFalse(RunPermissions.isOrchestrator(rest("rw-coord").under(runTokenSeat(other)), run), "the seat names another run")
         assertTrue(
-            RunPermissions.isOrchestrator(rest("rw-coord").under(coordinatorSeat(other)), other),
+            RunPermissions.isOrchestrator(rest("rw-coord").under(runTokenSeat(other)), other),
             "control: it is the coordinator of its own"
         )
     }
@@ -271,7 +271,7 @@ class RunPermissionsTest {
             assertFalse(RunPermissions.isOrchestrator(rest("rw-coord").under(memberSeat(run, seat)), run), "member seat [$seat]")
         }
         // control: the exact pseudo-seat name on a run-scoped context is the coordinator
-        assertTrue(RunPermissions.isOrchestrator(rest("rw-coord").under(coordinatorSeat(run)), run))
+        assertTrue(RunPermissions.isOrchestrator(rest("rw-coord").under(runTokenSeat(run)), run))
     }
 
     @Test
@@ -280,7 +280,7 @@ class RunPermissionsTest {
         for (kind in PrincipalKind.entries) {
             for (profile in listOf("rest", "director", "orchestration", null)) {
                 assertTrue(
-                    RunPermissions.isOrchestrator(rest("rw-coord", kind, profile).under(coordinatorSeat(run)), run),
+                    RunPermissions.isOrchestrator(rest("rw-coord", kind, profile).under(runTokenSeat(run)), run),
                     "kind $kind profile $profile"
                 )
                 assertFalse(RunPermissions.isOrchestrator(rest("rw-coord", kind, profile), run), "no token: kind $kind profile $profile")
@@ -291,7 +291,7 @@ class RunPermissionsTest {
     @Test
     fun `under any seat token the caller is neither a human nor the director`() {
         val run = runOpenedBy("api:rw-coord")
-        for (seat in listOf(coordinatorSeat(run), memberSeat(run))) {
+        for (seat in listOf(runTokenSeat(run), memberSeat(run))) {
             assertFalse(RunPermissions.isHuman(rest("h", PrincipalKind.HUMAN).under(seat)), "a human credential under ${seat.seat}")
             assertFalse(RunPermissions.isDirector(rest("a", profile = "director").under(seat)), "the director profile under ${seat.seat}")
             assertFalse(RunPermissions.isDirector(lifted("a", profile = "director").under(seat)), "a lifted director under ${seat.seat}")
@@ -329,7 +329,7 @@ class RunPermissionsTest {
     fun `mayClose with the coordinator token is true for every credential, and with a member token is false for every credential`() {
         val run = runOpenedBy("api:rw-caller", "service")
         for ((d, h) in combinations) {
-            assertTrue(RunPermissions.mayClose(ctx(d, h, coordinatorSeat(run)), run), "coordinator token: director=$d human=$h")
+            assertTrue(RunPermissions.mayClose(ctx(d, h, runTokenSeat(run)), run), "coordinator token: director=$d human=$h")
             assertFalse(RunPermissions.mayClose(ctx(d, h, memberSeat(run)), run), "member token: director=$d human=$h")
         }
     }
@@ -339,7 +339,7 @@ class RunPermissionsTest {
         val run = runOpenedBy("api:rw-caller", "service")
         for ((d, h) in combinations) {
             assertEquals(d || h, RunPermissions.mayPauseOrResume(ctx(d, h)), "no token: director=$d human=$h")
-            assertFalse(RunPermissions.mayPauseOrResume(ctx(d, h, coordinatorSeat(run))), "coordinator token: director=$d human=$h")
+            assertFalse(RunPermissions.mayPauseOrResume(ctx(d, h, runTokenSeat(run))), "coordinator token: director=$d human=$h")
             assertFalse(RunPermissions.mayPauseOrResume(ctx(d, h, memberSeat(run))), "member token: director=$d human=$h")
         }
     }
@@ -349,7 +349,7 @@ class RunPermissionsTest {
         val run = runOpenedBy("api:rw-caller", "service")
         for ((d, h) in combinations) {
             assertEquals(d || h, RunPermissions.mayReissue(ctx(d, h)), "no token: director=$d human=$h")
-            assertFalse(RunPermissions.mayReissue(ctx(d, h, coordinatorSeat(run))), "run token: director=$d human=$h")
+            assertFalse(RunPermissions.mayReissue(ctx(d, h, runTokenSeat(run))), "run token: director=$d human=$h")
             assertFalse(RunPermissions.mayReissue(ctx(d, h, memberSeat(run))), "member token: director=$d human=$h")
         }
     }
@@ -362,12 +362,12 @@ class RunPermissionsTest {
             assertFalse(RunPermissions.mayAssign(ctx(d, h), run), "no token: director=$d human=$h")
             assertFalse(RunPermissions.mayUpdate(ctx(d, h, memberSeat(run)), run), "member token: director=$d human=$h")
             assertFalse(RunPermissions.mayAssign(ctx(d, h, memberSeat(run)), run), "member token: director=$d human=$h")
-            assertTrue(RunPermissions.mayUpdate(ctx(d, h, coordinatorSeat(run)), run), "coordinator token: director=$d human=$h")
-            assertTrue(RunPermissions.mayAssign(ctx(d, h, coordinatorSeat(run)), run), "coordinator token: director=$d human=$h")
+            assertTrue(RunPermissions.mayUpdate(ctx(d, h, runTokenSeat(run)), run), "coordinator token: director=$d human=$h")
+            assertTrue(RunPermissions.mayAssign(ctx(d, h, runTokenSeat(run)), run), "coordinator token: director=$d human=$h")
         }
         // a coordinator token of another run authorizes nothing here
-        assertFalse(RunPermissions.mayUpdate(ctx(false, false, coordinatorSeat(runOpenedBy("api:rw-caller"))), run))
-        assertFalse(RunPermissions.mayAssign(ctx(false, false, coordinatorSeat(runOpenedBy("api:rw-caller"))), run))
+        assertFalse(RunPermissions.mayUpdate(ctx(false, false, runTokenSeat(runOpenedBy("api:rw-caller"))), run))
+        assertFalse(RunPermissions.mayAssign(ctx(false, false, runTokenSeat(runOpenedBy("api:rw-caller"))), run))
     }
 
     @Test
@@ -376,7 +376,7 @@ class RunPermissionsTest {
         assertTrue(RunPermissions.isMemberSeat(rest("a").under(memberSeat(run))))
         assertTrue(RunPermissions.isMemberSeat(rest("a").under(memberSeat(run, "planner"))))
         assertFalse(RunPermissions.isMemberSeat(rest("a")), "no token")
-        assertFalse(RunPermissions.isMemberSeat(rest("a").under(coordinatorSeat(run))), "the coordinator token is refused by end_seat")
+        assertFalse(RunPermissions.isMemberSeat(rest("a").under(runTokenSeat(run))), "the coordinator token is refused by end_seat")
     }
 
     @Test
@@ -388,20 +388,20 @@ class RunPermissionsTest {
         assertTrue(RunPermissions.mayPauseOrResume(lifted("orchestrator-2", profile = "director")), "the director profile may")
         assertFalse(RunPermissions.mayUpdate(lifted("orchestrator-1"), opener), "the opener without a token may not update")
         assertTrue(
-            RunPermissions.mayUpdate(lifted("orchestrator-1").under(coordinatorSeat(opener)), opener),
+            RunPermissions.mayUpdate(lifted("orchestrator-1").under(runTokenSeat(opener)), opener),
             "control: with the token it may"
         )
         assertTrue(
-            RunPermissions.mayClose(lifted("orchestrator-1").under(coordinatorSeat(opener)), opener),
+            RunPermissions.mayClose(lifted("orchestrator-1").under(runTokenSeat(opener)), opener),
             "control: with the token it may"
         )
 
         val own = runOpenedBy("local", "agent")
         assertFalse(RunPermissions.mayClose(local(), own), "the local principal that opened the run, without a token")
         assertFalse(RunPermissions.mayUpdate(local(), own), "the local principal that opened the run, without a token")
-        assertTrue(RunPermissions.mayClose(local().under(coordinatorSeat(own)), own), "control: with the token")
-        assertTrue(RunPermissions.mayUpdate(local().under(coordinatorSeat(own)), own), "control: with the token")
-        assertFalse(RunPermissions.mayPauseOrResume(local().under(coordinatorSeat(own))), "a token never pauses")
+        assertTrue(RunPermissions.mayClose(local().under(runTokenSeat(own)), own), "control: with the token")
+        assertTrue(RunPermissions.mayUpdate(local().under(runTokenSeat(own)), own), "control: with the token")
+        assertFalse(RunPermissions.mayPauseOrResume(local().under(runTokenSeat(own))), "a token never pauses")
         assertTrue(RunPermissions.mayPauseOrResume(local(profile = "director")), "control: the director profile may pause")
     }
     // ------------------------------------------------------------------ refuse

@@ -1286,7 +1286,7 @@ class RunsSeatOpsTest {
             assertForbiddenKind(w.endSeat(null), "seat", "no token")
             assertForbiddenKind(w.endSeat(run.coordinatorToken), "seat", "the coordinator token")
             assertEquals("active", w.seatById(assertNotNull(a.assignmentId))["status"], "neither refusal ended the seat")
-            assertEquals("active", w.seatsOfRun(run.runId).single { it["seat"] == "orchestrator" }["status"], "nor the coordinator row")
+            assertEquals("active", w.seatsOfRun(run.runId).single { it["seat"] == "orchestrator" }["status"], "nor the run-token row")
 
             assertTrue(w.endSeat(a.token).ok(), "control: the seat's own token ends it")
         }

@@ -33,7 +33,7 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
  *   notes.
  * - `orchestrator` ([io.github.jpicklyk.mcptask.current.model.note.OwningSeat.ORCHESTRATOR]): the reserved owner of the
  *   notes the orchestrator writes itself, valid in every schema without a declaration; the orchestrator is not a seat. A
- *   seat of that name still loads this release, with an advisory, and will be refused later.
+ *   seat of that name loads with an advisory, and `assign` refuses it because it is the run token's seat value.
  *
  * Every other seat owns only notes of its own phase.
  *

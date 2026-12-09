@@ -1348,7 +1348,7 @@ class NoteCommandServiceTest {
 
     private fun checkerOn(item: WorkItem) = SeatCaller(seat = "checker", runId = seatRunId, itemId = item.id, human = false)
 
-    private val coordinatorOfRun = SeatCaller(seat = "orchestrator", runId = seatRunId, itemId = null, human = false)
+    private val runTokenOfRun = SeatCaller(seat = "orchestrator", runId = seatRunId, itemId = null, human = false)
     private val humanSeatCaller = SeatCaller(seat = null, runId = null, itemId = null, human = true)
 
     private fun seatWrite(
@@ -1411,13 +1411,13 @@ class NoteCommandServiceTest {
             val svc = seatService(setOf(item.id))
 
             for (key in listOf("orch-notes", "free-notes", "ghost-notes", "mismatch-notes")) {
-                assertTrue(svc.upsert(seatWrite(item, key, "p-coordinator", coordinatorOfRun)).ok().created, "coordinator writes $key")
+                assertTrue(svc.upsert(seatWrite(item, key, "p-coordinator", runTokenOfRun)).ok().created, "coordinator writes $key")
             }
             for ((key, owner) in listOf("build-notes" to "builder", "check-notes" to "checker")) {
-                svc.upsert(seatWrite(item, key, "p-coordinator", coordinatorOfRun)).assertSeatOwned(item, key, owner, "coordinator on $key")
+                svc.upsert(seatWrite(item, key, "p-coordinator", runTokenOfRun)).assertSeatOwned(item, key, owner, "coordinator on $key")
                 assertNull(stored(item, key), "nothing written for $key")
             }
-            val onPlannerKey = svc.upsert(seatWrite(item, "plan-notes", "p-coordinator", coordinatorOfRun, role = "queue"))
+            val onPlannerKey = svc.upsert(seatWrite(item, "plan-notes", "p-coordinator", runTokenOfRun, role = "queue"))
             onPlannerKey.assertSeatOwned(item, "plan-notes", "planner", "coordinator on a planner key")
         }
 
@@ -1461,7 +1461,7 @@ class NoteCommandServiceTest {
             val cases =
                 listOf(
                     "the checker token" to seatWrite(item, "build-notes", "p-checker", checkerOn(item)),
-                    "the coordinator token" to seatWrite(item, "build-notes", "p-coordinator", coordinatorOfRun),
+                    "the coordinator token" to seatWrite(item, "build-notes", "p-coordinator", runTokenOfRun),
                     "a token-less agent" to seatWrite(item, "build-notes", "p-agent", SeatCaller.NONE),
                     "a token-less caller with no identity" to
                         NoteUpsertCommand(item.id, "build-notes", "work", "b", null, null, caller = null),
@@ -1496,7 +1496,7 @@ class NoteCommandServiceTest {
                 listOf(
                     Triple("token-less", "build-notes", null as ClaimHolder?) to SeatCaller.NONE,
                     Triple("builder on the checker key", "check-notes", ClaimHolder("p-builder")) to builderOn(item),
-                    Triple("coordinator on the checker key", "check-notes", ClaimHolder("p-coordinator")) to coordinatorOfRun
+                    Triple("coordinator on the checker key", "check-notes", ClaimHolder("p-coordinator")) to runTokenOfRun
                 )
             for ((spec, seat) in refused) {
                 val (label, key, holder) = spec
@@ -1513,7 +1513,7 @@ class NoteCommandServiceTest {
             )
             assertEquals(
                 "orch-notes",
-                svc.delete(item.id, "orch-notes", null, ClaimHolder("p-coordinator"), seatCaller = coordinatorOfRun).ok().key
+                svc.delete(item.id, "orch-notes", null, ClaimHolder("p-coordinator"), seatCaller = runTokenOfRun).ok().key
             )
             assertEquals(
                 "check-notes",
@@ -1628,7 +1628,7 @@ class NoteCommandServiceTest {
             // owned by a builder seat, by another human, and by a coordinator principal
             svc.upsert(seatWrite(item, "build-notes", "p-builder", builderOn(item), callerSeat = "builder")).ok()
             svc.upsert(seatWrite(item, "check-notes", "p-human-1", humanSeatCaller, body = "h1")).ok()
-            svc.upsert(seatWrite(item, "orch-notes", "p-coord", coordinatorOfRun, callerSeat = "orchestrator")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-coord", runTokenOfRun, callerSeat = "orchestrator")).ok()
 
             val expectedOwner =
                 mapOf(
@@ -1657,9 +1657,9 @@ class NoteCommandServiceTest {
         runBlocking {
             val item = persist(seatItem())
             val svc = seatService(setOf(item.id))
-            svc.upsert(seatWrite(item, "orch-notes", "p-old-coordinator", coordinatorOfRun, callerSeat = "orchestrator", body = "old")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-old-coordinator", runTokenOfRun, callerSeat = "orchestrator", body = "old")).ok()
 
-            svc.upsert(seatWrite(item, "orch-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "orchestrator", body = "new")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-new-coordinator", runTokenOfRun, callerSeat = "orchestrator", body = "new")).ok()
 
             val after = assertNotNull(stored(item, "orch-notes"))
             assertEquals("new", after.body)
@@ -1669,7 +1669,7 @@ class NoteCommandServiceTest {
             assertEquals("orchestrator", after.seat)
             // control: the coordinator is NOT admitted on another seat's key, so the Allow above is specific to the orchestrator seat
             svc
-                .upsert(seatWrite(item, "build-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "orchestrator"))
+                .upsert(seatWrite(item, "build-notes", "p-new-coordinator", runTokenOfRun, callerSeat = "orchestrator"))
                 .assertSeatOwned(item, "build-notes", "builder", "coordinator on a builder key")
         }
 
@@ -1680,7 +1680,7 @@ class NoteCommandServiceTest {
             // no run: the resolver knows no member. The writes use the same callers as R1a-R1c.
             val svc = seatService(emptySet())
             svc.upsert(seatWrite(item, "build-notes", "p-first", builderOn(item), callerSeat = "builder", body = "first")).ok()
-            svc.upsert(seatWrite(item, "orch-notes", "p-old-coordinator", coordinatorOfRun, callerSeat = "orchestrator", body = "old")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-old-coordinator", runTokenOfRun, callerSeat = "orchestrator", body = "old")).ok()
 
             val cases =
                 listOf(
@@ -1693,7 +1693,7 @@ class NoteCommandServiceTest {
                     Triple(
                         "a coordinator of another principal",
                         "orch-notes",
-                        seatWrite(item, "orch-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "orchestrator", body = "x")
+                        seatWrite(item, "orch-notes", "p-new-coordinator", runTokenOfRun, callerSeat = "orchestrator", body = "x")
                     )
                 )
             for ((label, key, command) in cases) {
@@ -1731,7 +1731,7 @@ class NoteCommandServiceTest {
 
             svc.upsert(seatWrite(item, "build-notes", "p-builder", builderOn(item), callerSeat = "builder", body = "b")).ok()
             svc.upsert(seatWrite(item, "check-notes", "p-human", humanSeatCaller, body = "h")).ok()
-            svc.upsert(seatWrite(item, "orch-notes", "p-coord", coordinatorOfRun, callerSeat = "orchestrator", body = "c")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-coord", runTokenOfRun, callerSeat = "orchestrator", body = "c")).ok()
 
             assertEquals("p-builder" to "builder", stored(item, "build-notes")?.let { it.ownerId to it.ownerSeat })
             assertEquals("p-human" to null, stored(item, "check-notes")?.let { it.ownerId to it.ownerSeat })
@@ -1785,7 +1785,7 @@ class NoteCommandServiceTest {
         // decisive Allow
         assertEquals(SeatVerdict.Allow, verdict(build, builder), "the assigned seat on its own key")
         assertEquals(SeatVerdict.Allow, verdict(build, humanSeatCaller), "a human on a seat-owned key")
-        assertEquals(SeatVerdict.Allow, verdict(orch, coordinatorOfRun), "the run's orchestrator on an OwningSeat.ORCHESTRATOR key")
+        assertEquals(SeatVerdict.Allow, verdict(orch, runTokenOfRun), "the run's orchestrator on an OwningSeat.ORCHESTRATOR key")
         // Defer: rule 3 decides
         assertEquals(SeatVerdict.Defer, verdict(build, builder, openRun = null), "no open run")
         assertEquals(SeatVerdict.Defer, verdict(build, humanSeatCaller, openRun = null), "no open run, human")
@@ -1794,7 +1794,7 @@ class NoteCommandServiceTest {
         assertEquals(SeatVerdict.Defer, verdict(null, builder), "an off-schema key")
         // Refuse: never Allow and never Defer
         assertIs<SeatVerdict.Refuse>(verdict(build, SeatCaller.NONE), "a token-less agent")
-        assertIs<SeatVerdict.Refuse>(verdict(build, coordinatorOfRun), "the coordinator on another seat's key")
+        assertIs<SeatVerdict.Refuse>(verdict(build, runTokenOfRun), "the coordinator on another seat's key")
         assertIs<SeatVerdict.Refuse>(verdict(build, builder.copy(seat = "checker")), "another seat")
     }
 
@@ -1839,8 +1839,8 @@ class NoteCommandServiceTest {
         // the owner seat on this item, in this run
         assertNull(check(build, builder))
         // the coordinator of this run: only the orchestrator seat's keys
-        assertNull(check(orch, coordinatorOfRun))
-        val onSeatKey = assertNotNull(check(build, coordinatorOfRun))
+        assertNull(check(orch, runTokenOfRun))
+        val onSeatKey = assertNotNull(check(build, runTokenOfRun))
         assertEquals(ErrorCode.NOTE_OWNED_BY_OTHER, onSeatKey.code)
         assertEquals(ErrorDetail.NoteOwnedByOther(itemId, "build-notes", "builder", seatRunId), onSeatKey.detail)
 
@@ -1850,7 +1850,7 @@ class NoteCommandServiceTest {
             "another item" to builder.copy(itemId = UUID.randomUUID()),
             "another run" to builder.copy(runId = otherSeatRunId),
             "no item" to builder.copy(itemId = null),
-            "the coordinator of another run" to coordinatorOfRun.copy(runId = otherSeatRunId),
+            "the coordinator of another run" to runTokenOfRun.copy(runId = otherSeatRunId),
             "another seat" to builder.copy(seat = "checker"),
             "a seat name with another case" to builder.copy(seat = "BUILDER")
         )) {
@@ -1858,6 +1858,6 @@ class NoteCommandServiceTest {
             assertEquals(ErrorDetail.NoteOwnedByOther(itemId, "build-notes", "builder", seatRunId), error.detail, label)
         }
         // the coordinator of another run on the orchestrator key is refused too
-        assertNotNull(check(orch, coordinatorOfRun.copy(runId = otherSeatRunId)))
+        assertNotNull(check(orch, runTokenOfRun.copy(runId = otherSeatRunId)))
     }
 }

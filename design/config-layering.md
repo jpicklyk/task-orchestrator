@@ -41,7 +41,7 @@ One root's `.taskorchestrator/config.yaml`, pushed per root and layered over the
 | `run_steps` (built, feature `runSteps`; a root's list replaces the server's whole) | Config root | [run-execution.md](run-execution.md), "Post-run steps" |
 | Approval routing: what plan approval sets in motion | An `extensions.claude-code` key (name set when it lands); default today's behaviour; each setup template sets it | [run-execution.md](run-execution.md), "Front door" (boundary decision 16) |
 
-A seat named `orchestrator` or `coordinator` already warns and is refused one release later; `seat: orchestrator` on a note entry is unchanged and marks an orchestrator note ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)).
+A seat named `orchestrator` loads with a warning, and `assign` refuses it because it is the run token's seat value; a seat named `coordinator` is an ordinary seat; `seat: orchestrator` on a note entry is unchanged and marks an orchestrator note ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)).
 
 **The dogfood config in the target** (this repository's `.taskorchestrator/`): its phased `orchestrator` seat entries go; it inherits `container` and `has-carry-ins` from the server config and keeps overrides of `session-tracked`, `delegated` and `reviewed` only where it adds project lines, each override restating the `purpose` markers (a trait is replaced whole); `quick-fix` names the `session-tracked` trait instead of declaring a second closure record; its byte-identical copies of bundled rules in `.taskorchestrator/rules/` are removed (boundary decision 21), so it receives rule updates the way every other project does.
 

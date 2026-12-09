@@ -23,6 +23,13 @@ the order to do it in and how to go back.
    A director or a human ends that pause with `resume`, or ends the run with `close`; until then a `start` under one of
    the run's seat tokens is no longer refused, as under any manual pause. The migration records no events: the run's
    earlier `run.paused` event still reads `budget`, and the withdrawn decision has no `decision.withdrawn` event.
+
+   The migration also renames the run token's seat value from `coordinator` to `orchestrator` wherever it is stored:
+   the run's seat rows and the seat recorded on notes and decisions. A run token issued before the upgrade keeps
+   working. A client or script that compares a seat from `runs_read` `seats`, a note or decision attribution, or a
+   `forbidden` `required` value to `coordinator` now compares it to `orchestrator`. A 4.x member seat named
+   `orchestrator`, and what its token wrote, is served as `orchestrator-legacy`. Events and the call log keep the
+   value they recorded.
 2. **Move the plugins to 5.x.** If you added the marketplace at a 4.x ref, remove it and add the stable channel again:
 
    ```

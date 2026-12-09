@@ -38,7 +38,7 @@ In code: `WorkItem.rank` (column `work_items.rank`).
 A named position in an item's workflow, declared in a schema for one phase, that one dispatched agent fills. The orchestrator is not a seat: it writes its own notes as the reserved note owner `orchestrator`. A seat may not be named after the director, which never writes notes.
 
 Distinct from: role. A role is the phase a note belongs to; a seat is the position whose agent fills it.
-In code: `SeatDefinition`. The reserved names are `unowned` and `director` (refused); a seat named `orchestrator` still loads this release, with an advisory that the name will be refused.
+In code: `SeatDefinition`. The reserved names are `unowned` and `director` (refused); a seat named `orchestrator` loads with an advisory, and `assign` refuses it because it is the run token's seat value.
 
 ### Writing seat
 

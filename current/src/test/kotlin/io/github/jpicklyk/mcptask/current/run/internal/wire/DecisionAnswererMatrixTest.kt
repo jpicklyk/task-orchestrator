@@ -158,7 +158,7 @@ class DecisionAnswererMatrixTest {
 
     private val runId = UUID.fromString("11111111-1111-4111-8111-111111111111")
     private val memberSeat = SeatContext(runId = runId, assignmentId = UUID.randomUUID(), itemId = UUID.randomUUID(), seat = "implementer")
-    private val coordinatorSeat = SeatContext(runId = runId, assignmentId = UUID.randomUUID(), itemId = null, seat = "orchestrator")
+    private val runTokenSeat = SeatContext(runId = runId, assignmentId = UUID.randomUUID(), itemId = null, seat = "orchestrator")
 
     @Test
     fun `the human proof set is exactly verified, verified_stale and issued`() {
@@ -182,7 +182,7 @@ class DecisionAnswererMatrixTest {
                 for (proof in ProofStatus.entries) {
                     for (profile in listOf("director", "orchestration", "rest", "knowledge", null)) {
                         for (capabilities in capabilitySets) {
-                            for (seat in listOf<SeatContext?>(null, memberSeat, coordinatorSeat)) {
+                            for (seat in listOf<SeatContext?>(null, memberSeat, runTokenSeat)) {
                                 val caller = DecisionCallers.of(context(kind, proof, profile, seat, capabilities = capabilities))
                                 for (answerers in DecisionRequestAnswerers.entries) {
                                     val expected = admittedExpected(answerers, kind, proof, decideOf(capabilities), seat?.seat)
@@ -257,7 +257,7 @@ class DecisionAnswererMatrixTest {
             assertFalse(DecisionRequestAnswerers.DIRECTOR_OR_HUMAN.admits(seated))
             assertTrue(DecisionRequestAnswerers.ANY_ACTOR.admits(seated), "control: any-actor still admits a seat")
 
-            val seatedHuman = DecisionCallers.of(context(PrincipalKind.HUMAN, ProofStatus.ISSUED, "director", seat = coordinatorSeat))
+            val seatedHuman = DecisionCallers.of(context(PrincipalKind.HUMAN, ProofStatus.ISSUED, "director", seat = runTokenSeat))
             assertFalse(seatedHuman.isHuman(), "a human credential under a seat token is not a human")
             assertFalse(DecisionRequestAnswerers.HUMAN_ONLY.admits(seatedHuman))
             assertFalse(DecisionRequestAnswerers.DIRECTOR_OR_HUMAN.admits(seatedHuman))

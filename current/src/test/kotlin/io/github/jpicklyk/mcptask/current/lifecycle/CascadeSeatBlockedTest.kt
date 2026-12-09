@@ -182,7 +182,7 @@ class CascadeSeatBlockedTest {
         item: WorkItem?
     ) = SeatCaller(seat = seat, runId = run, itemId = item?.id, human = false)
 
-    private fun coordinatorOf(run: UUID) = SeatCaller(seat = "orchestrator", runId = run, itemId = null, human = false)
+    private fun runTokenOf(run: UUID) = SeatCaller(seat = "orchestrator", runId = run, itemId = null, human = false)
 
     private val humanCaller = SeatCaller(seat = null, runId = null, itemId = null, human = true)
 
@@ -285,7 +285,7 @@ class CascadeSeatBlockedTest {
             val controlFam = d.family(Kind.START, "orchestrator")
 
             d.suppressed(Kind.START, blockedFam, SeatCaller.NONE, "token-less start cascade")
-            d.cascaded(Kind.START, controlFam, coordinatorOf(controlFam.run!!), "control: the coordinator starts the same shape")
+            d.cascaded(Kind.START, controlFam, runTokenOf(controlFam.run!!), "control: the coordinator starts the same shape")
         }
 
     @Test
@@ -299,7 +299,7 @@ class CascadeSeatBlockedTest {
                 val controlFam = d.family(kind, "coordinator ${kind.name}")
 
                 d.suppressed(kind, blockedFam, SeatCaller.NONE, "token-less ${kind.name}")
-                d.cascaded(kind, controlFam, coordinatorOf(controlFam.run!!), "control: coordinator ${kind.name}")
+                d.cascaded(kind, controlFam, runTokenOf(controlFam.run!!), "control: coordinator ${kind.name}")
             }
         }
 
@@ -313,7 +313,7 @@ class CascadeSeatBlockedTest {
             val controlFam = d.family(Kind.REOPEN, "orchestrator")
 
             d.suppressed(Kind.REOPEN, blockedFam, SeatCaller.NONE, "token-less reopen cascade")
-            d.cascaded(Kind.REOPEN, controlFam, coordinatorOf(controlFam.run!!), "control: the coordinator reopens the same shape")
+            d.cascaded(Kind.REOPEN, controlFam, runTokenOf(controlFam.run!!), "control: the coordinator reopens the same shape")
         }
 
     // ---------------------------------------------------------------------------------------------
@@ -331,7 +331,7 @@ class CascadeSeatBlockedTest {
                 d.suppressed(kind, d.family(kind, "control ${kind.name}"), SeatCaller.NONE, "control ${kind.name}")
 
                 val viaCoordinator = d.family(kind, "coordinator ${kind.name}")
-                d.cascaded(kind, viaCoordinator, coordinatorOf(viaCoordinator.run!!), "coordinator ${kind.name}")
+                d.cascaded(kind, viaCoordinator, runTokenOf(viaCoordinator.run!!), "coordinator ${kind.name}")
                 d.cascaded(kind, d.family(kind, "human ${kind.name}"), humanCaller, "human ${kind.name}")
             }
         }
@@ -407,7 +407,7 @@ class CascadeSeatBlockedTest {
 
             // the coordinator of ANOTHER run
             val foreignCoordinator = d.family(Kind.START, "foreign coordinator")
-            d.suppressed(Kind.START, foreignCoordinator, coordinatorOf(foreignRun), "the coordinator token of another run")
+            d.suppressed(Kind.START, foreignCoordinator, runTokenOf(foreignRun), "the coordinator token of another run")
 
             // a builder token of another run bound to its own item
             val foreignBuilder = d.family(Kind.START, "foreign builder")
@@ -511,7 +511,7 @@ class CascadeSeatBlockedTest {
             // control: the required queue note is missing, so a caller the seat admits is stopped by the note gate
             val gate =
                 d
-                    .advanceService(coordinator.child, "start", null, coordinatorOf(coordinator.run!!))
+                    .advanceService(coordinator.child, "start", null, runTokenOf(coordinator.run!!))
                     .success()
                     .cascadeEvents
                     .single()
@@ -541,7 +541,7 @@ class CascadeSeatBlockedTest {
                         coordinator.child,
                         "start",
                         null,
-                        coordinatorOf(coordinator.run!!)
+                        runTokenOf(coordinator.run!!)
                     ).success()
                     .cascadeEvents
                     .single()
@@ -695,7 +695,7 @@ class CascadeSeatBlockedTest {
             assertEquals(Role.WORK, d.role(grand), "the member grandparent keeps its role")
 
             // control: the run's coordinator climbs through both
-            d.advanceService(controlChild, "complete", null, coordinatorOf(controlRun)).success()
+            d.advanceService(controlChild, "complete", null, runTokenOf(controlRun)).success()
             assertEquals(Role.TERMINAL, d.role(controlParent))
             assertEquals(Role.TERMINAL, d.role(controlGrand), "the coordinator is admitted at the member grandparent")
         }

@@ -258,7 +258,7 @@ class ParseModeTest {
     }
 
     @Test
-    fun `the seat name orchestrator warns that it will be refused while coordinator and planner draw no warning`() {
+    fun `the seat name orchestrator warns while coordinator and planner draw no warning`() {
         val yaml =
             """
             work_item_schemas:
@@ -274,7 +274,7 @@ class ParseModeTest {
             assertEquals(emptyList(), doc.errors, "$mode")
             val found = seatNameWarnings(doc)
             assertEquals(listOf("/work_item_schemas/bug-fix/seats/0/name"), found.map { it.path }, "$mode: ${doc.warningViolations}")
-            assertTrue(found.single().reason.contains("will be refused"), found.single().reason)
+            assertTrue(found.single().reason.contains("`assign` refuses this name"), found.single().reason)
             assertTrue(found.single().reason.contains("reserved note owner"), found.single().reason)
             assertEquals(
                 3,
