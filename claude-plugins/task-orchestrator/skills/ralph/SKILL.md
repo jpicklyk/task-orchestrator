@@ -117,12 +117,14 @@ If nothing is ready, tell the user and stop here (mention the `reason` when ther
 
 ## Step 4 - Emit the command
 
+Resolve `<ralph-loop>` once, before printing the command: `${CLAUDE_PLUGIN_ROOT}/scripts/ralph-loop.mjs` (the variable substitutes inside a plugin skill body; confirm the literal `${CLAUDE_PLUGIN_ROOT}` did not survive and the file exists). If it did not resolve, use `<git toplevel>/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs` when that path exists; if neither does, stop and tell the user to refresh the plugin cache. Print the resolved absolute path in every command below.
+
 Print the exact command to run. The user copies and pastes it.
 
 ```
 * Ready to launch. Run this command:
 
-  node claude-plugins/task-orchestrator/scripts/ralph-loop.mjs \
+  node <ralph-loop> \
     --filter "tag=bug-fix priority=high" \
     --max 10 \
     --budget 5 \
@@ -143,13 +145,12 @@ Print the exact command to run. The user copies and pastes it.
   Optional flags: --root <rootId>, --items <id,...>, --max-attempts <n>, --scratch-dir <dir>, --claude-bin <path>
 
   For autonomous cadence (re-run every 30 min until empty):
-    /loop 30m node claude-plugins/task-orchestrator/scripts/ralph-loop.mjs --filter "tag=bug-fix priority=high"
+    /loop 30m node <ralph-loop> --filter "tag=bug-fix priority=high"
 
   Dry-run first (no request is sent; prints the run open op and the iteration command):
-    node claude-plugins/task-orchestrator/scripts/ralph-loop.mjs --dry-run --filter "tag=bug-fix priority=high"
+    node <ralph-loop> --dry-run --filter "tag=bug-fix priority=high"
 ```
 
-Adjust the path if the user is in a different working directory - the script lives at `claude-plugins/task-orchestrator/scripts/ralph-loop.mjs` relative to the project root.
 
 If the user wants the skill to launch the script directly (rather than emit a command), suggest using the Bash tool - but flag the tradeoff:
 
@@ -255,7 +256,7 @@ The script's own exit code:
 | Resume a single gate-blocked item from Ralph | Ask Claude to resume `<item-id>` (runs `status-progression`) |
 | Clean up a preserved worktree | `git worktree remove <path>` |
 | Check the iteration prompt template | Read `skills/ralph/iteration-prompt.md` in this plugin |
-| Regenerate the outcome table after editing `OUTCOME_TABLE` | `node claude-plugins/task-orchestrator/scripts/render-ralph-prompts.mjs` (`--check` verifies) |
+| Regenerate the outcome table after editing `OUTCOME_TABLE` | `node <scripts dir of <ralph-loop>>/render-ralph-prompts.mjs` (`--check` verifies) |
 
 **Under a director.** Ralph is a tier-3 orchestrator (see `skills/_shared/coordinator-tiers.md`).
 It cannot `SendMessage`, so it prints the orchestrator report instead: a `TO report:` block with event
@@ -288,7 +289,7 @@ $ARGUMENTS = "type=quick-fix"
 **Step 4** emits:
 
 ```
-node claude-plugins/task-orchestrator/scripts/ralph-loop.mjs \
+node <ralph-loop> \
   --filter "type=quick-fix" \
   --max 10
 ```
@@ -306,7 +307,7 @@ User wants the queue drained periodically.
 After Step 4 emits the standard command, suggest:
 
 ```
-/loop 1h node claude-plugins/task-orchestrator/scripts/ralph-loop.mjs --filter "tag=bug-fix priority=high"
+/loop 1h node <ralph-loop> --filter "tag=bug-fix priority=high"
 ```
 
 The `/loop` skill schedules it. Every hour, the script runs, opening a fresh run. If nothing is ready, it closes the run and exits within seconds. If items appear (e.g., from CI or other agents), they get drained on the next tick.
@@ -322,7 +323,7 @@ User: "ralph everything in tech debt, but give up on an item after 3 attempts"
 **Step 4** emits:
 
 ```
-node claude-plugins/task-orchestrator/scripts/ralph-loop.mjs \
+node <ralph-loop> \
   --filter "parentId=89d02e32" \
   --max 20 \
   --max-attempts 3
@@ -368,7 +369,7 @@ Solution: close the stale run from a director or human credential: `runs_write(o
 
 Cause: The script expects `iteration-prompt.md` at `../skills/ralph/iteration-prompt.md` relative to its own location. The repo layout may have shifted, or the script was copied elsewhere.
 
-Solution: Verify both files exist in the plugin layout: `claude-plugins/task-orchestrator/scripts/ralph-loop.mjs` and `claude-plugins/task-orchestrator/skills/ralph/iteration-prompt.md`. Don't move them independently.
+Solution: Verify both files exist in the plugin layout: `scripts/ralph-loop.mjs` and `skills/ralph/iteration-prompt.md`. Don't move them independently.
 
 ---
 

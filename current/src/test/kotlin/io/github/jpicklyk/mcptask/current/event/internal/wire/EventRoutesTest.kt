@@ -5,7 +5,6 @@ import io.github.jpicklyk.mcptask.current.identity.HashBytes
 import io.github.jpicklyk.mcptask.current.itemwrite.ItemCreateCommand
 import io.github.jpicklyk.mcptask.current.itemwrite.ParentChange
 import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceOutcome
-import io.github.jpicklyk.mcptask.current.lifecycle.AdvanceService
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
@@ -26,6 +25,7 @@ import io.github.jpicklyk.mcptask.current.test.okId
 import io.github.jpicklyk.mcptask.current.test.orFail
 import io.github.jpicklyk.mcptask.current.test.patchOf
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.get
@@ -321,7 +321,7 @@ class EventRoutesTest {
             // and the item.transitioned event in one unit; that event is what projects as item.advanced,
             // and the role-changing update records nothing.
             val service =
-                AdvanceService(
+                testAdvanceService(
                     workItemRepository = decorated.workItemRepository(),
                     dependencyRepository = decorated.dependencyRepository(),
                     noteRepository = decorated.noteRepository(),

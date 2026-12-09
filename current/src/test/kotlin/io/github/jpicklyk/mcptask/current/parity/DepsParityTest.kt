@@ -259,7 +259,7 @@ class DepsParityTest {
     }
 
     @Test
-    fun `S12 the two relates_to edges are stored while the invalid third is not`() {
+    fun `S12 the reversed relates_to edge is a duplicate and the invalid third is not stored`() {
         val o =
             execute(
                 "S12 detail",
@@ -274,12 +274,12 @@ class DepsParityTest {
                 "partial_failure"
             )
         assertEquals(
-            setOf<Triple<Any?, Any?, Any?>>(Triple(hex(a), hex(b), "RELATES_TO"), Triple(hex(b), hex(a), "RELATES_TO")),
+            setOf<Triple<Any?, Any?, Any?>>(Triple(hex(a), hex(b), "RELATES_TO")),
             stored(o)
         )
         val rows = results(o)
         assertEquals(
-            listOf(true, true, false),
+            listOf(true, false, false),
             rows.map {
                 it
                     .getValue("ok")

@@ -10,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.test.arr
 import io.github.jpicklyk.mcptask.current.test.flag
 import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import io.github.jpicklyk.mcptask.current.test.text
 import io.github.jpicklyk.mcptask.current.test.upsert
@@ -52,7 +53,7 @@ class AdvanceLabelPolicyTest {
     /** An AdvanceService over the SQLite fixture whose labels come from [labelFor] (the label-apply rule in isolation). */
     private fun service(labelFor: suspend (io.github.jpicklyk.mcptask.current.model.item.Trigger, Role) -> String?): AdvanceService {
         val provider = db.repositoryProvider()
-        return AdvanceService(
+        return testAdvanceService(
             workItemRepository = provider.workItemRepository(),
             dependencyRepository = provider.dependencyRepository(),
             noteRepository = provider.noteRepository(),

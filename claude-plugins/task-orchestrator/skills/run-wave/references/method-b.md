@@ -5,11 +5,7 @@ same server run, the same per-item seat stages) as
 Method A, but drives it with direct `Agent` calls from this session instead of handing it to the
 `Workflow` tool. It exists for two reasons: `Workflow` may be unavailable (Step 0 F1), or the
 server may not yet expose enough capability data for Method A to plan seat-aware dispatch (Step 0
-F2/F3). Method B reuses Method A's core prompt-rendering and envelope-handling bytes
-(`seatPrompt`, `handoff`, `mapEntry`, `mapStageResult`, `envelopeSchema`, `lockKeysFor`,
-`normalizeArgs`, `preflight`) via `scripts/lib/wave-core.mjs`, so a Method B seat prompt is
-the Method A bytes plus a Method-B-only RETURN addendum (the envelope schema block step 1 documents):
-parity holds for the core-rendered part by construction, and the addendum is the only difference.
+F2/F3). Its seat prompts are Method A's (`scripts/lib/wave-core.mjs`) plus a Method-B-only RETURN addendum (the envelope schema block step 1 documents).
 
 All scheduling and bookkeeping below is driven by `node "<helper>" <cmd>` calls
 (`scripts/run-exec-lib.mjs` under the hood); this reference describes the orchestration loop
@@ -38,7 +34,7 @@ The run helper's `step` does each numbered step below as actions and writes `sta
    - **No parseable envelope found:** send exactly one `SendMessage` back to that agent asking it to re-emit only the envelope JSON, nothing else. If the second attempt still fails to parse, record that stage as `stopped: "invalid envelope"` and move on — do not retry a third time.
    - **Schema-invalid envelope:** treat it the same way. For an entering stage the schema requires `entry`, so an envelope that omits the entry report is invalid and gets the same single re-emit request, then `stopped: "invalid envelope"`.
    - **Unknown `subagent_type`:** if the Agent dispatch itself fails because the requested `subagent_type` doesn't exist, retry once with `subagent_type: "general-purpose"`, then pass `--agent-type <the originally requested type>` and `--agent-type-fallback` to that stage's `stage-result` call so the recorded state carries `agentTypeFallback: true` (parity with how Method A's core handles the same failure).
-4. **Scan declarations.** Whenever a batch includes a `declarations-extractor` stage immediately followed by the independent-author stage it was inserted for (the `independent-author-v1` seat), run `node "<helper>" scan-declarations --in <the extractor's saved output file>` after collecting that stage's result. This is a **report only** — `seatPrompt` (in the shared `wave-core.mjs` core, the same one Method A's `Workflow` run uses) already runs the same `scanDeclarations` pass when it renders the test-author's prompt, so `outs` keeps the extractor's **unredacted** output; Method B must not diverge from Method A by stripping words here that Method A's core did not strip. The scan's purpose in this loop is purely to surface drift as a signal: the hit count, the flagged words, and the `redacted` field (the redacted TEXT, never written back into `outs`) go into the run's eventual `session-tracking` Friction section — evidence the extractor leaked behaviour language, not something to silently launder before the test author reads it.
+4. **Scan declarations.** Whenever a batch includes a `declarations-extractor` stage immediately followed by the independent-author stage it was inserted for (the `independent-author-v1` seat), run `node "<helper>" scan-declarations --in <the extractor's saved output file>` after collecting that stage's result. This is a **report only** — `seatPrompt` (in the shared `wave-core.mjs` core, the same one Method A's `Workflow` run uses) already runs the same `scanDeclarations` pass when it renders the test-author's prompt, so `outs` keeps the extractor's **unredacted** output; Method B must not diverge from Method A by stripping words here that Method A's core did not strip. The scan's hit count, flagged words and `redacted` text go into the run's `session-tracking` Friction section as evidence the extractor leaked behaviour language; never write the redacted text back into `outs`.
 4a. **A `missingDeclaration:` stop.** When `next` settles an item as `stopped` with a reason beginning `missingDeclaration:`, the declarations extractor's `modules` output did not cover every planner `declarationModules` entry, and the test author was never dispatched. Re-run the extractor for that item (its prompt lists the full `extractFrom` union), record its new output in the state, and resume; there is no automatic re-run.
 5. **Persist.** After each dispatch batch completes (all its `stage-result` calls done), the local `<scratchpad>/run-wave/<runId>/state.json` already holds the run's progress; there is no server state document. The server's own view of the run (seats assigned, ended, stalled; members ready, in flight, waiting) is `runs_read` `get`/`frontier`/`seats`, which a resume reads. A seat whose envelope reports `seatEnded` absent or false is ended later by the post-run sweep (`references/post-run.md` Step 0b); before re-dispatching a stopped seat in a later batch, re-`assign` it (this supersedes the old token).
 5a. **Resume after an interruption.** Before re-dispatching an in-flight stage after a session restart, check each run worktree for uncommitted changes with no seat commit (no `[<short>]` commit with a `Seat:` trailer in `<baseSha>..HEAD`). If there are any, snapshot them to `refs/wip/<short>` without touching the index or the tree (temporary `GIT_INDEX_FILE`: `read-tree HEAD`, `add -A`, `write-tree`, `commit-tree -p HEAD`, `update-ref refs/wip/<short>`) and leave the tree as is. The re-dispatched writing seat carries an INTERRUPTED-ATTEMPT CHECK in its prompt and continues from those changes; an envelope reporting `interruptedAttempt: true` (with `wipRef`) is a normal `done`, not a failure.
@@ -70,11 +66,6 @@ they are known, accepted gaps relative to Method A, not bugs to silently work ar
    This inflates `orchestrator-turns` in the eventual provenance line relative to an equivalent
    Method A run — that's expected, not a defect. (Method B assigns per batch, so the run view's
    `stalledSeats` and `maxActiveSeats` are exact here, unlike Method A's launch-time assignment.)
-3. **No gap on the declarations scan — parity confirmed, not a degradation.** Method A's core
-   (`seatPrompt` in the shared `wave-core.mjs`) already runs `scanDeclarations` before it renders
-   the test-author's prompt; Step 4 above's `scan-declarations` call is Method B reporting on the
-   same pass, not doing extra work Method A skips. Listed here only so a reader scanning this
-   section for gaps sees this one was checked and closed, not left open.
 
 ---
 

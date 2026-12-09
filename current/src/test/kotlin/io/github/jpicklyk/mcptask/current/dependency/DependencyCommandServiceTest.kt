@@ -300,14 +300,38 @@ class DependencyCommandServiceTest {
         }
 
     @Test
-    fun `create lets RELATES_TO sit against a blocking edge in either direction`(): Unit =
+    fun `create stores a RELATES_TO edge beside a BLOCKS edge between the same two items`(): Unit =
         runBlocking {
             service.create(listOf(dep(a, b, DependencyType.BLOCKS)), caller = null).ok()
-
             service.create(listOf(dep(b, a, DependencyType.RELATES_TO)), caller = null).ok()
-            service.create(listOf(dep(a, b, DependencyType.RELATES_TO)), caller = null).ok()
+            service.create(listOf(dep(c, d, DependencyType.RELATES_TO)), caller = null).ok()
 
-            assertEquals(3, stored(a, b).size)
+            assertEquals(2, stored(a, b).size)
+            assertEquals(1, stored(c, d).size)
+        }
+
+    @Test
+    fun `create rejects the reverse of a stored RELATES_TO edge as a duplicate`(): Unit =
+        runBlocking {
+            val first = service.create(listOf(dep(a, b, DependencyType.RELATES_TO)), caller = null).ok().single()
+
+            val error = service.create(listOf(dep(b, a, DependencyType.RELATES_TO)), caller = null).err()
+
+            assertEquals(ErrorCode.DUPLICATE, error.code)
+            assertEquals(first.id.toString(), (error.detail as ErrorDetail.Duplicate).existingId)
+            assertEquals(1, stored(a, b).size, "the reverse edge is not stored")
+        }
+
+    @Test
+    fun `create rejects a RELATES_TO edge and its reverse within one request as a duplicate`(): Unit =
+        runBlocking {
+            val error =
+                service
+                    .create(listOf(dep(a, b, DependencyType.RELATES_TO), dep(b, a, DependencyType.RELATES_TO)), caller = null)
+                    .err()
+
+            assertEquals(ErrorCode.DUPLICATE, error.code)
+            assertEquals(0, stored(a, b).size, "a request with a duplicate stores nothing")
         }
 
     @Test
@@ -355,13 +379,15 @@ class DependencyCommandServiceTest {
         }
 
     @Test
-    fun `validateTreeEdges accepts an empty list and a RELATES_TO pair`(): Unit =
+    fun `validateTreeEdges accepts an empty list and two RELATES_TO edges and rejects a RELATES_TO edge with its reverse`(): Unit =
         runBlocking {
             assertEquals(emptyList<Dependency>(), service.validateTreeEdges(emptyList()).ok())
             assertEquals(
                 2,
-                service.validateTreeEdges(listOf(dep(a, b, DependencyType.RELATES_TO), dep(b, a, DependencyType.RELATES_TO))).ok().size
+                service.validateTreeEdges(listOf(dep(a, b, DependencyType.RELATES_TO), dep(c, d, DependencyType.RELATES_TO))).ok().size
             )
+            val error = service.validateTreeEdges(listOf(dep(a, b, DependencyType.RELATES_TO), dep(b, a, DependencyType.RELATES_TO))).err()
+            assertEquals(ErrorCode.DUPLICATE, error.code)
         }
 
     // ------------------------------------------------------------------

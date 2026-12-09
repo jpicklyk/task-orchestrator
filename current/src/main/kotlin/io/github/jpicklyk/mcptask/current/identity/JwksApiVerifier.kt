@@ -198,7 +198,7 @@ class JwksApiVerifier(
                 return null
             }
         val kind = extractKind(claims, sub) ?: return null
-        val capabilities = extractCapabilities(claims)
+        val capabilities = extractCapabilities(claims) ?: return null
 
         return VerifiedApiToken(
             principal =
@@ -268,24 +268,29 @@ class JwksApiVerifier(
     /**
      * Extracts capabilities from the `to_capabilities` JWT claim.
      *
-     * If absent, returns `[READ]` as per the plan's default (section 4.3). Unknown values are still
-     * dropped (not fail-closed -- capability semantics are unchanged), but a token that drops any
-     * element, and a non-string-list claim, each log one flood-limited WARN naming `to_capabilities` and a reason
-     * code (never a value) so the widening is visible.
+     * Only a MISSING claim defaults, to `[READ]`. A present claim that is not a list of strings (an explicit null
+     * included), is an empty list, or holds no known value returns null so the caller rejects the whole JWT, like an
+     * unusable `to_kind`: a defect never turns into read access the issuer did not grant. A list with at least one known
+     * value keeps the known ones and drops the unknown (capability semantics are unchanged); a token that drops any
+     * element logs one flood-limited WARN. Every defect logs naming `to_capabilities` and a reason code, never a value.
      */
-    private fun extractCapabilities(claims: JWTClaimsSet): Set<ApiCapability> {
+    private fun extractCapabilities(claims: JWTClaimsSet): Set<ApiCapability>? {
+        if (!claims.claims.containsKey(TO_CAPABILITIES)) return setOf(ApiCapability.READ)
         val rawCaps =
             try {
-                claims.getStringListClaim("to_capabilities")
+                claims.getStringListClaim(TO_CAPABILITIES)
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 logger.debug("to_capabilities claim is not a string list: {}", e.message)
-                logClaimDefect(TO_CAPABILITIES, "not_string_list", "ignored")
                 null
             }
-
-        if (rawCaps.isNullOrEmpty()) {
-            return setOf(ApiCapability.READ)
+        if (rawCaps == null) {
+            logClaimDefect(TO_CAPABILITIES, "not_string_list", "rejected")
+            return null
+        }
+        if (rawCaps.isEmpty()) {
+            logClaimDefect(TO_CAPABILITIES, "empty", "rejected")
+            return null
         }
 
         var dropped = false
@@ -300,9 +305,13 @@ class JwksApiVerifier(
                         null
                     }
                 }.toSet()
+        if (capabilities.isEmpty()) {
+            logClaimDefect(TO_CAPABILITIES, "no_known_value", "rejected")
+            return null
+        }
         // One WARN per token however many elements were dropped.
         if (dropped) logClaimDefect(TO_CAPABILITIES, "unknown_value", "ignored")
-        return capabilities.ifEmpty { setOf(ApiCapability.READ) }
+        return capabilities
     }
 
     private companion object {

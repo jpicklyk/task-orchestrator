@@ -18,6 +18,7 @@ import io.github.jpicklyk.mcptask.current.test.flag
 import io.github.jpicklyk.mcptask.current.test.onlyResult
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.str
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import io.github.jpicklyk.mcptask.current.test.text
 import io.github.jpicklyk.mcptask.current.test.transitionOp
@@ -71,7 +72,7 @@ class AdvanceUnitOfWorkTest {
                 clock.advanceSeconds(90)
                 val unitInstant = clock.now()
                 val service =
-                    AdvanceService(
+                    testAdvanceService(
                         workItemRepository = provider.workItemRepository(),
                         dependencyRepository = provider.dependencyRepository(),
                         noteRepository = provider.noteRepository(),

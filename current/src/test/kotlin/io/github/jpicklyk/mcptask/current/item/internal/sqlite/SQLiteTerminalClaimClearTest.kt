@@ -9,6 +9,7 @@ import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.proof.VerificationResult
 import io.github.jpicklyk.mcptask.current.model.proof.VerificationStatus
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
@@ -43,7 +44,7 @@ class SQLiteTerminalClaimClearTest {
     private val repositoryProvider get() = sqliteDb.repositoryProvider()
 
     private fun advanceService(): AdvanceService =
-        AdvanceService(
+        testAdvanceService(
             workItemRepository = repositoryProvider.workItemRepository(),
             dependencyRepository = repositoryProvider.dependencyRepository(),
             noteRepository = repositoryProvider.noteRepository(),

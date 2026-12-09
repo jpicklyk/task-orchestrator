@@ -28,7 +28,8 @@ enum class BindOutcome {
  * response header of the `initialize` request, or on the first request that carries the session id, whichever comes
  * first. Only an id the SDK serves ([SdkSessions.isLive]) is ever bound; an unknown id is [BindOutcome.UNKNOWN] and
  * stores nothing (the SDK answers its own 404). Once bound, a session belongs to that principal: another principal on
- * it is [BindOutcome.OTHER_PRINCIPAL] (compared by the audited id). A tool call reads the binding through [access]; an
+ * it is [BindOutcome.OTHER_PRINCIPAL] (compared by the audited id, kind, scope and capabilities; a refused request leaves
+ * the binding and its idle clock as they were). A tool call reads the binding through [access]; an
  * unbound session gets an access with no principal, which the dispatcher refuses (fail closed). `DELETE /mcp` forgets
  * the binding.
  *
@@ -84,12 +85,27 @@ class McpSessionPrincipals(
         principal: Principal,
         now: Instant
     ): BindOutcome =
-        if (entry.principal.auditId() == principal.auditId()) {
+        if (sameBoundPrincipal(entry.principal, principal)) {
             entry.lastSeen = now
             BindOutcome.BOUND
         } else {
             BindOutcome.OTHER_PRINCIPAL
         }
+
+    /**
+     * Whether [candidate] is the principal [bound] was bound as: the same audited id and the same kind, scope and
+     * capabilities. A token re-minted under the same id with another scope, capability set or kind is a different
+     * principal, so it can neither keep nor widen the old binding. The proof status is left out (a JWT flaps between
+     * verified and verified-stale as the key set refreshes) and so is the client host.
+     */
+    private fun sameBoundPrincipal(
+        bound: Principal,
+        candidate: Principal
+    ): Boolean =
+        bound.auditId() == candidate.auditId() &&
+            bound.kind == candidate.kind &&
+            bound.scope == candidate.scope &&
+            bound.capabilities == candidate.capabilities
 
     private suspend fun evict(
         now: Instant,

@@ -499,6 +499,46 @@ class DnsRebindingHostAllowlistTest {
     // two questions (Bearer mode's own auth check would fire on the same missing-Authorization
     // request 10c is built to probe).
 
+    private fun workItemCount(): Int =
+        java.sql.DriverManager.getConnection(db.jdbcUrl).use { c ->
+            c.createStatement().use { st ->
+                st.executeQuery("SELECT count(*) FROM work_items").use {
+                    it.next()
+                    it.getInt(1)
+                }
+            }
+        }
+
+    private val createItemBody = """{"ops":[{"op":"create","title":"cross-origin write","type":"test-item"}]}"""
+
+    @Test
+    fun `S9d a foreign Origin POST to a write op is rejected and writes nothing, whatever its Content-Type`(): Unit =
+        testApplication {
+            application { wire(appConfig = defaultCfg()) }
+            // Positive control: the same call without an Origin (an MCP client, curl) writes one item.
+            val control =
+                client.post("/api/v1/ops/items_write") {
+                    header(HttpHeaders.Host, "localhost")
+                    contentType(ContentType.Application.Json)
+                    setBody(createItemBody)
+                }
+            assertEquals(HttpStatusCode.OK, control.status, "control: ${control.bodyAsText()}")
+            assertEquals(1, workItemCount(), "control: a no-Origin write must write")
+
+            // A cross-site no-cors fetch can send text/plain or no Content-Type at all, with no preflight.
+            listOf<ContentType?>(ContentType.Application.Json, ContentType.Text.Plain, null).forEach { type ->
+                val response =
+                    client.post("/api/v1/ops/items_write") {
+                        header(HttpHeaders.Host, "localhost")
+                        header(HttpHeaders.Origin, "http://evil.example")
+                        if (type != null) contentType(type)
+                        setBody(createItemBody)
+                    }
+                assertEquals(HttpStatusCode.Forbidden, response.status, "S9d: foreign Origin, Content-Type=$type")
+                assertEquals(1, workItemCount(), "S9d: a foreign-Origin write must not run its handler, Content-Type=$type")
+            }
+        }
+
     @Test
     fun `S10a Host allowlist wins precedence over CORS -- foreign Host plus a different foreign Origin gets our body`(): Unit =
         testApplication {

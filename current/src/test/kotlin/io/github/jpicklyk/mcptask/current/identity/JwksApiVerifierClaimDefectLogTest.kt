@@ -291,17 +291,58 @@ class JwksApiVerifierClaimDefectLogTest {
         }
 
     // ---------------------------------------------------------------------
-    // S6-S7 - ignored capability defects (token still verifies with the default capability set)
+    // S6 - rejected capability defects (a present claim that grants nothing usable rejects the whole JWT)
+    // S7 - a list with some known values keeps them and logs an ignored defect
     // ---------------------------------------------------------------------
 
     @Test
-    fun `S6 string to_capabilities is ignored with one not_string_list line and no value`(): Unit =
+    fun `S6 string to_capabilities is rejected with one not_string_list line and no value`(): Unit =
         runTest {
             val token = tokenWith(mapOf("to_capabilities" to "admin-SECRET-d4"))
-            val principal = verifiedPrincipal(verifier().verifyWithExpiry(token))
-            assertEquals(setOf(ApiCapability.READ), principal.capabilities)
-            assertEquals(listOf(d("to_capabilities", "not_string_list", "ignored", 0)), defectMessages())
+            assertEquals(ApiTokenVerdict.Rejected, verifier().verifyWithExpiry(token))
+            assertEquals(listOf(d("to_capabilities", "not_string_list", "rejected", 0)), defectMessages())
             assertNoLeakAtInfoOrAbove(*tokenMarkers(token), "admin-SECRET-d4")
+        }
+
+    @Test
+    fun `S6 an empty to_capabilities list is rejected with one empty line`(): Unit =
+        runTest {
+            val token = tokenWith(mapOf("to_capabilities" to emptyList<String>()))
+            assertEquals(ApiTokenVerdict.Rejected, verifier().verifyWithExpiry(token))
+            assertEquals(listOf(d("to_capabilities", "empty", "rejected", 0)), defectMessages())
+        }
+
+    @Test
+    fun `S6 a to_capabilities list of only unknown values is rejected with one no_known_value line and no value`(): Unit =
+        runTest {
+            val token = tokenWith(mapOf("to_capabilities" to listOf("x-SECRET-e5", "y-SECRET-e5")))
+            assertEquals(ApiTokenVerdict.Rejected, verifier().verifyWithExpiry(token))
+            assertEquals(listOf(d("to_capabilities", "no_known_value", "rejected", 0)), defectMessages())
+            assertNoLeakAtInfoOrAbove(*tokenMarkers(token), "x-SECRET-e5", "y-SECRET-e5")
+        }
+
+    @Test
+    fun `S6 a list holding a non-string element is rejected with one not_string_list line`(): Unit =
+        runTest {
+            val token = tokenWith(mapOf("to_capabilities" to listOf("read", 7)))
+            assertEquals(ApiTokenVerdict.Rejected, verifier().verifyWithExpiry(token))
+            assertEquals(listOf(d("to_capabilities", "not_string_list", "rejected", 0)), defectMessages())
+        }
+
+    @Test
+    fun `S6 a literal JSON null to_capabilities is a present claim and is rejected`(): Unit =
+        runTest {
+            val token = tokenWithRawClaimJson(""""to_capabilities":null""")
+            assertEquals(ApiTokenVerdict.Rejected, verifier().verifyWithExpiry(token))
+            assertEquals(listOf(d("to_capabilities", "not_string_list", "rejected", 0)), defectMessages())
+        }
+
+    @Test
+    fun `S6 a missing to_capabilities claim still defaults to read with no defect line`(): Unit =
+        runTest {
+            val principal = verifiedPrincipal(verifier().verifyWithExpiry(tokenWith(emptyMap())))
+            assertEquals(setOf(ApiCapability.READ), principal.capabilities)
+            assertEquals(emptyList<String>(), defectMessages())
         }
 
     @Test
