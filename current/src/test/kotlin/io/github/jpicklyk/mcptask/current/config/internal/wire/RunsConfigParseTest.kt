@@ -361,7 +361,8 @@ class RunsConfigParseTest {
         val result = validate(base + "runs:\n  budgets:\n    attempts_per_seat: 2\n    bogus: 5\n")
 
         assertEquals(listOf("/runs/budgets/bogus"), result.errors.map { it.path }, "errors: ${result.errors}")
-        assertFalse(result.errors.single().reason.contains("removed in 5.0"), "reason: ${result.errors.single().reason}")
+        val reason = result.errors.single().reason
+        assertFalse(reason.contains("removed in 5.0"), "reason: $reason")
     }
 
     /**
