@@ -634,6 +634,12 @@ async function runRetroMetrics(args) {
         );
         const hit = ((listed && listed.items) || []).find((it) => typeof it.title === 'string' && (it.title.includes(a.root) || (name && it.title.includes(name))));
         since = hit && typeof hit.createdAt === 'string' ? hit.createdAt : new Date(now - 7 * DAY_MS).toISOString();
+        // A retrospective written after the run closed would start the window after the run: reach back to the earliest analysed run's openedAt.
+        for (const runId of a.runs) {
+          const run = await readRetro('runs_read', { select: 'get', runId }, gaps, 'since', ['not_found']);
+          const opened = run && typeof run.openedAt === 'string' ? Date.parse(run.openedAt) : NaN;
+          if (!Number.isNaN(opened) && opened < Date.parse(since)) since = new Date(opened).toISOString();
+        }
       }
       const floor = now - 31 * DAY_MS;
       if (Date.parse(since) < floor) since = new Date(floor + 60 * 1000).toISOString();
