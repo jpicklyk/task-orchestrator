@@ -173,7 +173,7 @@ class RunRollupSnapshotTest {
 
             val stopped =
                 w.director(
-                    "runs_write",
+                    "decisions_write",
                     "{\"ops\":[{\"op\":\"answer\",\"decisionId\":\"$decisionId\",\"option\":\"stop\"}]}",
                     director
                 )

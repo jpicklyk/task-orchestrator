@@ -107,7 +107,7 @@ class RunsHardeningScopeTest {
     ): String {
         val reply =
             ops(
-                "runs_write",
+                "decisions_write",
                 "{\"op\":\"raise\",\"class\":\"question\",\"question\":\"Which one?\"," +
                     "\"options\":[{\"key\":\"a\",\"label\":\"A\"},{\"key\":\"b\",\"label\":\"B\"}]," +
                     "\"dedupeKey\":\"$key\",\"itemId\":\"${item.id}\"}"
