@@ -15,7 +15,7 @@ that promise checkable.
   behaviour) in separate steps, each readable on its own. A diff that mixes them hides the behaviour
   change among the moved lines.
 - Run the tests after each step, not only at the end, so a failure points at the step that caused
-  it.
+  it. The change's report says you did.
 
 ## Test expectations
 
@@ -27,11 +27,3 @@ that promise checkable.
 
 - A restructuring that grows beyond what the requirement needs is split out into its own change,
   so the requirement's change stays small enough to read.
-
-## Signs it was followed
-
-- Tests covering the moved behaviour exist and pass before the restructuring.
-- Mechanical and semantic changes are in separate, separately readable steps.
-- Each step passes the tests on its own, and the report says the tests were run after each step.
-- No test expectation changes without a stated, intended behaviour change.
-- Restructuring beyond the requirement is absent from the change, or raised as its own change.

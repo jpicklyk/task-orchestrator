@@ -1,6 +1,6 @@
 ---
 name: feature-review
-description: "Method for the one independent review of a feature's merged result: the feature's goal, every story's acceptance criteria and the tests that show them, the builders' self-reviews, and the coherence across stories that no single story's check can see, read in lanes when the diff is too large to hold at once. Use when reviewing the merged result of a feature's stories (its child items) as a whole, whether it has one story or many."
+description: "The one independent review of a feature as a whole. Use when reviewing the merged result of a feature's stories (its child items), whether it has one story or many."
 user-invocable: false
 ---
 

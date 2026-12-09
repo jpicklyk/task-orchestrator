@@ -22,10 +22,3 @@ because the next reader trusts it.
 - **When you do not update it.** If a description cannot be updated in this change (it lives
   elsewhere, or someone else owns it), state in the change's report which description is now stale
   and why it was not updated.
-
-## Signs it was followed
-
-- Every document, comment and example that described the changed behaviour is updated, cut or pointed at its source in
-  the same change, or the change's report names it and says why it was not.
-- No comment in the diff describes behaviour the code no longer has.
-- Each changed sentence in a document matches what the code does.

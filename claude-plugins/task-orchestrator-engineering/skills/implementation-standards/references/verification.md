@@ -7,7 +7,7 @@ did not run and why.
 
 When the regression test for a bug fix is yours to write, follow the bug-fix part of
 `task-orchestrator-engineering:test-authoring`'s red evidence: write it from the reproduction, see it fail
-before the fix and pass after it. Two points it leaves to you:
+before the fix and pass after it. Three points it leaves to you:
 
 - It must fail on the assertion that states the bug; a compile or setup failure is not that. When
   the fix needs a declaration the test calls, add it first as a stub that keeps the current
@@ -42,15 +42,3 @@ before the fix and pass after it. Two points it leaves to you:
 - Say what ran and what it showed, and what did not run and why.
 - Never claim a check that did not run, and never report a result from an earlier revision as if
   it were for the final one.
-
-## Signs it was followed
-
-- The change's report names each check that ran and its result, for the final revision.
-- The report lists any check that did not run, with the reason.
-- For each check, the report names any skipped test or warning its full output showed, or says
-  there was none.
-- No test is skipped, deleted or loosened in the diff to make a failure pass.
-- On a bug fix with a test you wrote, the report names the failing assertion before the fix and
-  the passing run after it, or why there is none.
-- Any pre-existing or unrelated failure is reported as such with its evidence.
-- Behaviour the tests cannot reach is described as exercised, or as not exercised with the reason.
