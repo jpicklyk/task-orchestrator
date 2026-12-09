@@ -263,29 +263,10 @@ from. Automatically retrying hides these signals.
    `src/main/**`, is flagged even if it slipped past the Step 4 disjointness check.
 1. Confirm the branch is committed (the subagent committed; anything the orchestrator adds uses
    front door "Merge gate" Commit form), then run its CHANGELOG check and Docs line.
-2. Push and open the PR:
+2. Write the body as front door "Merge gate" (PR body) says, then push and open the PR:
    ```bash
    git push -u origin <branch-name>
-   gh pr create --base main --title "<type>(<scope>): <description>" --body "$(cat <<'EOF'
-   ## Summary
-   <2-4 bullets>
-
-   ## Test Results
-   <test count, pass/fail, new tests>
-
-   ## Review
-   <verdict summary>
-
-   ## Docs
-   <every changed doc path from `git diff --name-only origin/main...HEAD`>
-
-   ## Changelog
-   <the changelog fragment's bullet text, or none (<why>)>
-
-   ## MCP
-   <item ID>
-   EOF
-   )"
+   gh pr create --base main --title "<type>(<scope>): <description>" --body-file <body-file>
    ```
 3. Run front door "Merge gate" (the gate), then its cleanup.
 4. Once the gate reports `MERGED`, advance the item to terminal (Final `complete`). The closure

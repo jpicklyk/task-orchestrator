@@ -233,6 +233,21 @@ body's Docs line; (b) require a `changelog.d/<item-short>.md` in that output unl
 `Changelog: none (<why>)`, and require `CHANGELOG.md` to be absent from it. Recompute both lines
 after any merge round (a base merge or update-branch), before merge.
 
+**PR body.** Write it with `task-orchestrator-engineering:writing-pull-requests`: the `Work item`
+line carries the item's 8-hex tag, and a feature PR names the parent, then each child. It replaces
+the headings of `.github/PULL_REQUEST_TEMPLATE.md`, which serves hand-written contributions. This
+project adds these after Merge danger:
+
+```markdown
+## Review
+<verdict; a feature PR adds N of N dispositions>
+
+## Docs
+<every changed doc path>
+
+Changelog: <the changelog fragment's bullet text, or none (<why>)>
+```
+
 **Merge method** (`<method>` below). `--squash` is the default: a PR with its own item (Direct,
 Delegated, a per-item wave item), a fix, docs or chore branch, and any branch whose commits carry
 review churn. `--merge` for a shared-mode feature PR (`wave.md` Shared mode) when every
