@@ -8,6 +8,11 @@ export function denyOutput(reason) {
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
 }
 
+/** Rewrites a PreToolUse call's input without deciding its permission. */
+export function updatedInputOutput(updatedInput) {
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput } };
+}
+
 export function blockOutput(reason) {
   return { decision: 'block', reason };
 }
@@ -30,6 +35,10 @@ export function emitContext(eventName, text, extra = {}) {
 
 export function emitDeny(reason) {
   emit(denyOutput(reason));
+}
+
+export function emitUpdatedInput(updatedInput) {
+  emit(updatedInputOutput(updatedInput));
 }
 
 export function emitBlock(reason) {

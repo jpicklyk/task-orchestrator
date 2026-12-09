@@ -1,19 +1,10 @@
 ---
 name: test-authoring
-description: "Craft of writing tests independently of the code they check: scenarios derived from stated requirements, oracles taken from outside the implementation, blindness to production source, adversarial probes, forbidden test patterns, and red evidence that a test can fail. Reports coverage honestly, with every ambiguity and every breach disclosed. Use when writing tests from a specification rather than from the implementation, deriving test scenarios and oracles, or proving a regression test fails before its fix."
+description: "Writing tests from the specification, not the implementation. Use when writing tests from a specification, deriving test scenarios and oracles, or proving a regression test fails before its fix."
 user-invocable: false
 ---
 
 # Test Authoring
-
-## Why
-
-An author who writes both the code and its tests has no adversary. The tests confirm what was
-built, not what was intended: expected values get copied from the code's own output, branches
-that matter get skipped, and a green result says little. Independent test authorship puts a second
-view between the requirement and the result. Where no second author exists, the same author can
-still keep the separation that matters most: write the test from the specification and see it
-fail before the fix exists, and never claim independence that was not there.
 
 ## Working order
 

@@ -1,6 +1,6 @@
 ---
 name: implementation-standards
-description: "Engineering standards for building a code change: reuse before writing, matching local patterns, the smallest change that meets the requirement, error handling and logging, behaviour-preserving refactoring, safe state and released resources, documentation kept in step with behaviour, and verifying the change before calling it done. Use when writing new production code or changing existing code (a feature, a bug fix, a refactoring, a change to shared code), and before reporting the change as done."
+description: "Standards for building a code change. Use when writing new production code or changing existing code (a feature, a bug fix, a refactoring, a change to shared code), and before reporting the change as done."
 user-invocable: false
 ---
 
@@ -17,9 +17,7 @@ skill wherever the two differ.
 
 ## Method
 
-Work through these steps in order. Each step is short here; its reference file holds the detail
-and ends with the signs a reader of the diff or of the change's report can use to tell it was
-followed.
+Work through these steps in order. Each step is short here; its reference file holds the detail.
 
 1. **Orient and search for what exists.** Before writing anything, search the code for what already
    does the job, by the nouns of what the code does, in shared modules and in the code's

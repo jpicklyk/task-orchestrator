@@ -634,6 +634,7 @@ extensions:
 | `retrospective.github_feedback.enabled` | boolean | `false` | the `session-retrospective` and `review-proposals` skills |
 | `retrospective.github_feedback.repo` | `owner/repo` | `jpicklyk/task-orchestrator` | the same skills, for proposal issues only |
 | `retrospective.baselines.<name>` | a map of dated figures the project measured, such as `note-volume: { measured: 2026-11-02, review-share-pct: 31 }` | absent | `run-planner retro-metrics`, which echoes them in `noteVolume.baselines` (null when absent) |
+| `template` | `{name, version, variant}`: the setup template `init` applied | absent | nothing yet |
 
 A retrospective is owed per completed scope (boundary `scope`) or per closed run not yet marked `retro` (boundary `run`),
 and only to the session that opened or closed one of its runs (a bystander's group at the scope boundary excepted, and only when it became due after the session started; an abandoned

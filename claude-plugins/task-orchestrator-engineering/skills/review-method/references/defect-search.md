@@ -33,7 +33,7 @@ Use this list to drive the third step. It is a prompt for questions, not a check
   before the act.
 - **Resources.** A handle, lock or temporary file not released on the error path; a cache, queue or
   buffer with no bound; work that grows faster than its input.
-- **Security.** Check the [security baseline](security.md).
+- **Security.** Check the Security baseline in the skill's main file.
 - **Logic and boundaries.** The usual classes (inverted conditions, off-by-one, empty and maximum
   inputs) apply as always; spend the attention on the classes above, which a reading of the diff
   alone misses.

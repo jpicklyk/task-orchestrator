@@ -89,7 +89,7 @@ Keeping a knowledge base on the knowledge endpoint is a first-class journey. Evi
 
 - Certainty is judgement, not config. It lives in conversation; its outcomes are recorded as rulings, assumptions and acceptance grants.
 - Acceptance becomes a gate in the server, opt-in per type, satisfied the same way by every surface; plan approval before the work is a conditional grant.
-- Setup picks one pre-built, tested template from a reference library, domain first, and records which template and version it applied.
+- Setup picks one pre-built, tested template from a reference library, and records which template and version it applied.
 - Two domains: software development (primary) and keeping a knowledge base (first class, knowledge endpoint). Intake and operations is dropped.
 
 - Orchestration mode and coordinator mode are one mode. An open run is an indicator.

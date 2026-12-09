@@ -1,6 +1,6 @@
 ---
 name: self-review
-description: "How the builder of a change checks its own work before handing it over, at a depth that fits the size of the change: every acceptance criterion shown by a test that can fail, the diff read for scope and correctness, errors and edges, the checks run, documents kept in step, and a record someone else can verify. Use after building and testing a change and before reporting it done, whether or not an independent review follows."
+description: "The builder's check of its own change. Use after building and testing a change and before reporting it done, whether or not an independent review follows."
 user-invocable: false
 ---
 

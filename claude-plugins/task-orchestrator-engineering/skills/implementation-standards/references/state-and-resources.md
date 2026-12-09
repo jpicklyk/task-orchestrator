@@ -9,7 +9,7 @@ call the change done, work through the cases below for each unit you wrote or ch
 - **Concurrency.** Ask what happens when two callers run the unit at once. Where a read is followed
   by a write, or a check by an act, make the pair safe against another caller changing the state in
   between: hold the lock across both, use an atomic operation, or make the write conditional on the
-  state that was read.
+  state that was read. Where no second caller can exist, the change's report says why.
 - **Re-entry.** Ask what happens when the unit is called again while it is still running, directly
   or through a callback it triggers. Finish updating shared state before calling out, or guard
   against the second entry.
@@ -36,16 +36,3 @@ call the change done, work through the cases below for each unit you wrote or ch
   inside a loop over the same collection, a query issued once per element, or a whole-collection
   copy per call grows faster than its input; replace it with a lookup, a batched query or a single
   pass.
-
-## Signs it was followed
-
-- Every read-then-write or check-then-act on shared state in the diff is protected against a
-  concurrent caller, or the change's report says why no second caller can exist.
-- An operation that can be repeated by a retry or a duplicate request is harmless the second time.
-- A multi-step state change either completes as one unit, undoes itself on failure, or leaves a
-  state a later run can finish.
-- Every handle, connection, lock and temporary file acquired in the change is released on the
-  error path as well as the success path.
-- Every cache, queue or buffer the change fills has a stated bound and a stated behaviour at that
-  bound.
-- No loop in the change does work that grows faster than its input.

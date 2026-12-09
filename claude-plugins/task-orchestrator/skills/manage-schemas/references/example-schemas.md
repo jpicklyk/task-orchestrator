@@ -101,7 +101,7 @@ A separate test author is opt-in, for a bug whose risk justifies tests written a
 
 ## Seats: the recommended lists
 
-A seat's `skills` and `rules` lists and its `model` and `effort` state everything the seat is bound to and runs at; a seat that declares no list is bound to nothing, and the run planner refuses a run seat without a model or an effort. These are the recommended lists. The `task-orchestrator-engineering:` skills they name ship in the optional `task-orchestrator-engineering` plugin: install it, or name your own skills instead. Copy the lists into a seat-aware schema such as `bug-fix` (the setup templates write the same lists). Fill each `<class model>` and `<class effort>` with the values of that class in `task-orchestrator:model-effort`; nothing fills them in for you:
+A seat's `skills` and `rules` lists and its `model` and `effort` state everything the seat is bound to and runs at; a seat that declares no list is bound to nothing, and the run planner refuses a run seat without a model or an effort. These are the recommended lists. The `task-orchestrator-engineering:` skills they name ship in the optional `task-orchestrator-engineering` plugin: install it, or name your own skills instead. Copy the lists into a seat-aware schema such as `bug-fix` (the [setup templates](templates/) write the same lists). Fill each `<class model>` and `<class effort>` with the values of that class in `task-orchestrator:model-effort`; nothing fills them in for you:
 
 ```yaml
   bug-fix:

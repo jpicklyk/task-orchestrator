@@ -34,13 +34,3 @@ the requirement; a line that is not makes the change harder to read and riskier 
 - When the agreed design turns out wrong or impossible, state the departure and its evidence. Never
   substitute a different design silently, even a better one: the people relying on the agreed design
   need to know it changed.
-
-## Signs it was followed
-
-- Every hunk in the diff relates to the requirement; no unrelated file or line is reformatted,
-  renamed or reordered.
-- Each new abstraction has a second user that exists today, or a boundary reason stated in the
-  change's report.
-- No commented-out code, debug output, unused function or leftover flag is added.
-- The public surface changes only where the requirement asks for it.
-- Any departure from the agreed design is stated in the change's report with its evidence.

@@ -32,13 +32,3 @@
   Retry only failures that can succeed on a later attempt: a rejected input fails the same way
   every time. Whether the operation is safe to repeat is in
   [state and resources](state-and-resources.md).
-
-## Signs it was followed
-
-- No empty catch block or ignored error result appears in the diff.
-- Wrapped failures carry their original cause, and messages name the failing input with no secrets.
-- Each failure is logged once, at a level that matches its severity, with no credentials, tokens or
-  personal data.
-- Every retry loop has a bound and a backoff.
-- Input is validated where it enters, and again at the point of use only for a value with more
-  than one entry point or a security check.

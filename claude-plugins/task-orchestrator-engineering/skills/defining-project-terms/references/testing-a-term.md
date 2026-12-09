@@ -1,10 +1,8 @@
 # Testing a term
 
-## The entry test
+## A word that looks ordinary
 
-A word gets an entry only if the project uses it differently from its everyday meaning, two words compete for it, or it has already caused confusion. Ask the three questions in turn; one yes is enough, three noes mean no entry.
-
-A frequent miss is a word that looks ordinary and is not: if two people in the project would answer "what is a X?" differently, the second question already says yes.
+A frequent miss is a word that looks ordinary and is not: if two people in the project would answer "what is a X?" differently, two words or two meanings are already competing and the entry test says yes.
 
 ## Separating a word with two meanings
 

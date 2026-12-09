@@ -1,0 +1,15 @@
+extensions:
+  claude-code:
+    steering: schema
+    template: {name: light-tracking, version: 1, variant: base}
+
+work_item_schemas:
+
+  task:
+    lifecycle: auto
+    notes:
+      - key: intent
+        role: queue
+        required: true
+        description: "What changes, and how you know it is done."
+        guidance: "Two lines: `Change:` what will be different; `Done when:` the check that shows it."
