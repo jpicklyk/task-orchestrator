@@ -38,10 +38,6 @@ the order to do it in and how to go back.
    `extensions.claude-code.orchestration.mode`, so a project that set it to `off` or `schema` runs as `workflow` until
    you rename the key.
 
-   Two config forms are gone. A `note_schemas:` section (a type mapped straight to its list of notes) is rejected:
-   move each type's list under that type's `notes:` key in `work_item_schemas:` and push the config again. Until you
-   do, a root whose stored config is in that form fails closed (`config_invalid`, naming the fix), and a server config
-   file in that form stops the server at startup; items pinned to the old config version need a repin after the push.
    The `runs.budgets.tokens` and `cost_usd` keys are refused on a push and in the server config file; a stored config
    that still holds them loads with a warning. A `run-budget` entry under `decision_classes:` is now an ordinary
    declared class: delete it.

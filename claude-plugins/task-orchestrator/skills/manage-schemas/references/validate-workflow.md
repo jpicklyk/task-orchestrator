@@ -27,7 +27,7 @@ Run the following checks in order. Collect all issues before reporting.
 Parse the file. If YAML is invalid, report the parse error with line number (if available) and stop — further checks cannot proceed.
 
 ### 2. Top-Level Structure
-- `work_item_schemas` is optional; when present it must be a mapping (not a list, scalar or null); the `note_schemas` form was removed in 5.0 and is rejected
+- `work_item_schemas` is optional; when present it must be a mapping (not a list, scalar or null); the legacy `note_schemas` form is accepted by the server but cannot appear in the same document as `work_item_schemas`
 - `traits` is an optional top-level key — if present, must be a mapping
 - `project` is an optional top-level key — recognized, not schema-related; if present, must be a mapping containing `rootId` (string, required) and optionally `name` (string). Do not flag as unknown and do not modify it. See `references/config-format.md` → Project Scoping
 - `extensions` is an optional top-level key — if present, must be a mapping of namespaces; its contents are opaque to the server and are never edited here. Plugin settings live under `extensions.claude-code` (`references/config-format.md` → "Plugin settings")

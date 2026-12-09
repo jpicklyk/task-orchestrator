@@ -2,13 +2,11 @@ package io.github.jpicklyk.mcptask.current.config.internal.wire
 
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigDocumentParser
-import io.github.jpicklyk.mcptask.current.config.ParseMode
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -181,59 +179,16 @@ class ConfigDocumentParseTest {
     }
 
     @Test
-    fun `S12 warnOnMissingSchemas true warns about the missing work_item_schemas key`() {
+    fun `S12 warnOnMissingSchemas true warns about the missing note_schemas key`() {
         val outcome = YamlConfigDocumentParser.parse("project:\n  name: x\n", warnOnMissingSchemas = true)
         val parsed = outcome as ConfigDocumentParser.Outcome.Parsed
-        assertTrue(parsed.document.warnings.any { it.contains("work_item_schemas") }, "warnings: ${parsed.document.warnings}")
+        assertTrue(parsed.document.warnings.any { it.contains("note_schemas") }, "warnings: ${parsed.document.warnings}")
     }
 
     @Test
-    fun `S12 warnOnMissingSchemas false does not warn about the missing work_item_schemas key`() {
+    fun `S12 warnOnMissingSchemas false does not warn about the missing note_schemas key`() {
         val outcome = YamlConfigDocumentParser.parse("project:\n  name: x\n", warnOnMissingSchemas = false)
         val parsed = outcome as ConfigDocumentParser.Outcome.Parsed
-        assertTrue(parsed.document.warnings.none { it.contains("work_item_schemas") }, "warnings: ${parsed.document.warnings}")
-    }
-
-    // ----------------------------------------------
-    // 5.0: the legacy note_schemas form is removed
-    // ----------------------------------------------
-
-    private val legacyOnly = "note_schemas:\n  feature-task:\n    - key: spec\n      role: queue\n      required: true\n"
-
-    @Test
-    fun `a note_schemas document without work_item_schemas fails to parse in either mode, naming the conversion`() {
-        for (mode in ParseMode.entries) {
-            val outcome = YamlConfigDocumentParser.parse(legacyOnly, warnOnMissingSchemas = false, mode = mode)
-            val failed =
-                assertIs<ConfigDocumentParser.Outcome.Failed>(outcome, "mode $mode: a legacy document must never load with no schemas")
-            assertTrue(
-                failed.detail.contains("note_schemas") && failed.detail.contains("work_item_schemas"),
-                "mode $mode: ${failed.detail}"
-            )
-            assertTrue(failed.detail.contains("notes:"), "mode $mode names where each type's list goes: ${failed.detail}")
-            assertEquals(listOf("/note_schemas"), failed.violations.map { it.path }, "mode $mode")
-        }
-    }
-
-    @Test
-    fun `building a document from a stored note_schemas root throws instead of yielding no schemas`() {
-        @Suppress("UNCHECKED_CAST")
-        val root = Yaml(SafeConstructor(LoaderOptions())).load<Map<String, Any>>(legacyOnly)
-        val e = assertFailsWith<ConfigStructureException> { YamlConfigDocumentParser.fromRoot(root, warnOnMissingSchemas = false) }
-        assertTrue(e.message.orEmpty().contains("work_item_schemas"), "message: ${e.message}")
-    }
-
-    @Test
-    fun `note_schemas beside work_item_schemas is ignored with a warning when reading, and refused on a strict parse`() {
-        val yaml = noSchemaSection + legacyOnly
-        val read = assertIs<ConfigDocumentParser.Outcome.Parsed>(YamlConfigDocumentParser.parse(yaml, warnOnMissingSchemas = false))
-        assertEquals(setOf("default"), read.document.workItemSchemas.keys, "work_item_schemas is the only schema source")
-        assertTrue(read.document.warnings.any { it.contains("note_schemas") }, "warnings: ${read.document.warnings}")
-
-        val strict =
-            assertIs<ConfigDocumentParser.Outcome.Parsed>(
-                YamlConfigDocumentParser.parse(yaml, warnOnMissingSchemas = false, mode = ParseMode.STRICT)
-            )
-        assertEquals(listOf("/note_schemas"), strict.document.errors.map { it.path }, "errors: ${strict.document.errors}")
+        assertTrue(parsed.document.warnings.none { it.contains("note_schemas") }, "warnings: ${parsed.document.warnings}")
     }
 }

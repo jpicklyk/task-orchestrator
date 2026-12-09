@@ -11,27 +11,26 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 /**
  * A single entry in a YAML-defined note schema.
  *
- * Note schemas are declared in `.taskorchestrator/config.yaml` under a type's `notes` key in `work_item_schemas`
- * (or a trait's `notes`). Each is a list of NoteSchemaEntry objects.
+ * Note schemas are declared in `.taskorchestrator/config.yaml` under the `note_schemas` key.
+ * Each schema is a list of NoteSchemaEntry objects, grouped under a tag name that acts as the schema key.
  *
  * Example YAML:
  * ```yaml
- * work_item_schemas:
+ * note_schemas:
  *   feature-task:
- *     notes:
- *       - key: acceptance-criteria
- *         role: queue
- *         required: true
- *         description: "Acceptance criteria for this task"
- *         guidance: "List each criterion as a bullet point"
- *       - key: implementation-notes
- *         role: work
- *         required: true
- *         description: "Notes on the implementation approach"
- *       - key: test-coverage
- *         role: review
- *         required: false
- *         description: "Test coverage summary"
+ *     - key: acceptance-criteria
+ *       role: queue
+ *       required: true
+ *       description: "Acceptance criteria for this task"
+ *       guidance: "List each criterion as a bullet point"
+ *     - key: implementation-notes
+ *       role: work
+ *       required: true
+ *       description: "Notes on the implementation approach"
+ *     - key: test-coverage
+ *       role: review
+ *       required: false
+ *       description: "Test coverage summary"
  * ```
  *
  * @property key Unique identifier for the note within a schema (e.g., "acceptance-criteria")
