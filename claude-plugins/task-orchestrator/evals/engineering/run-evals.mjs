@@ -395,6 +395,21 @@ export function runProbe(name, work, base) {
   return JSON.parse(line.slice(6));
 }
 
+/** Stop a process and everything it started; on Windows a plain kill leaves the children running. */
+function killTree(child) {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']);
+  else child.kill();
+}
+
+/** Delete a run's sandbox. A process the run left behind can hold it open: that must not lose the other runs. */
+export function removeSandbox(sandbox, remove = rmSync) {
+  try {
+    remove(sandbox, { recursive: true, force: true, maxRetries: 3 });
+  } catch (e) {
+    console.error(`could not delete ${sandbox}: ${e.code || e.message}`);
+  }
+}
+
 async function runClaude(scenario, model, work, pluginDir, withSkill = null) {
   const claude = resolveOn('claude', PARENT_ENV[pathKey(PARENT_ENV)]);
   if (!claude) throw new Error('claude is not on PATH');
@@ -409,10 +424,11 @@ async function runClaude(scenario, model, work, pluginDir, withSkill = null) {
     const child = spawn(claude, args, { cwd: work, env: buildChildEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
-    const timer = setTimeout(() => child.kill(), timeoutMs(scenario));
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeoutMs(scenario));
     child.stdout.on('data', (c) => { stdout += c; });
     child.stderr.on('data', (c) => { stderr += c; });
-    child.on('close', (code) => { clearTimeout(timer); done({ exitCode: code, stdout, stderr, durationMs: Date.now() - started }); });
+    child.on('close', (code) => { clearTimeout(timer); done({ exitCode: code, stdout, stderr, timedOut, durationMs: Date.now() - started }); });
     child.on('error', (e) => { clearTimeout(timer); done({ exitCode: -1, stdout, stderr: String(e), durationMs: Date.now() - started }); });
   });
 }
@@ -468,7 +484,13 @@ async function runOne(scenario, model, a, sha, runId, pluginDir) {
     const parsed = parseStream(out.stdout, pluginDir);
     row.model = `${model} (${parsed.models.join(',') || 'unobserved'})`;
     if (pluginDir) row.mode += parsed.skills.length ? `; skills used: ${parsed.skills.join(',')}` : '; no skill invoked';
-    if (out.exitCode !== 0) { row.detail = `claude exit ${out.exitCode}: ${out.stderr.slice(-300)} ${parsed.tail}`; return row; }
+    if (out.exitCode !== 0 || out.timedOut) {
+      row.detail = `claude exit ${out.exitCode}${out.timedOut ? ' (hit the time cap)' : ''}: ${out.stderr.slice(-300)} ${parsed.tail}`;
+      const dir = join(RUNS, runId, `${scenario.id}--${model}`);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'error.txt'), `${row.detail}\n${out.stdout.slice(-100 * 1024)}\n`);
+      return row;
+    }
     const obs = observe(scenario, work, parsed.answer, base);
     if (scenario.probe) obs.probe = runProbe(scenario.probe, work, base);
     const g = scenario.grading === 'manual' ? null : grade(scenario, obs);
@@ -489,7 +511,7 @@ async function runOne(scenario, model, a, sha, runId, pluginDir) {
   } catch (e) {
     row.detail = String(e.message || e);
   } finally {
-    if (!keep) rmSync(sandbox, { recursive: true, force: true, maxRetries: 3 });
+    if (!keep) removeSandbox(sandbox);
   }
   return row;
 }

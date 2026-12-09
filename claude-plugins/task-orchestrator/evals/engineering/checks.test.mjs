@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
 import { grade, parseFindings, parseVerdict, parseRanks, broadTries, singleImplementations } from './checks.mjs';
-import { loadScenarios, validateScenarios, buildRepo, observe, parseArgs, resultRow, preflightEnv, buildChildEnv, checkoutLabel, makeSkillPlugin, saveArtifacts, collectRows, timeoutMs, parseStream, forcedLoadPrompt, runProbe } from './run-evals.mjs';
+import { loadScenarios, validateScenarios, buildRepo, observe, parseArgs, resultRow, preflightEnv, buildChildEnv, checkoutLabel, makeSkillPlugin, saveArtifacts, collectRows, timeoutMs, parseStream, forcedLoadPrompt, runProbe, removeSandbox } from './run-evals.mjs';
 
 test('the shipped scenario set is valid: 3 or more per skill, known check types, fixtures present', () => {
   assert.deepEqual(validateScenarios(loadScenarios()), []);
@@ -935,4 +935,8 @@ test('planning-standards-3: the fixture help is the length the scenario asks the
 
 test('runProbe throws on a probe that prints no result, so a broken probe is never a model failure', () => {
   assert.throws(() => runProbe('no-such-probe', tmpdir(), 'HEAD'), /gave no result/);
+});
+
+test('removeSandbox does not throw when a left-behind process holds the directory', () => {
+  assert.doesNotThrow(() => removeSandbox('x', () => { throw Object.assign(new Error('busy'), { code: 'EBUSY' }); }));
 });
