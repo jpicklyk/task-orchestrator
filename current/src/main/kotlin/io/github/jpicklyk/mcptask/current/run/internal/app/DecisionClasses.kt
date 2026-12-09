@@ -5,7 +5,7 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionAutonomy
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
-import io.github.jpicklyk.mcptask.current.model.run.RunLimitDecisions
+import io.github.jpicklyk.mcptask.current.run.internal.domain.RunLimitDecisions
 
 /**
  * One effective decision class: who may answer ([answerers]), the default [severity], the expiry in seconds

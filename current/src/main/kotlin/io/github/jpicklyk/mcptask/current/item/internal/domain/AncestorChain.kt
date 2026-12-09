@@ -1,4 +1,6 @@
-package io.github.jpicklyk.mcptask.current.model.item
+package io.github.jpicklyk.mcptask.current.item.internal.domain
+
+import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 
 /**
  * An item's resolved ancestor chain plus an explicit completeness signal.

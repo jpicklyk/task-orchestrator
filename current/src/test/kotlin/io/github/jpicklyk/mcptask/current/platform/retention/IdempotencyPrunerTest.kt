@@ -1,12 +1,12 @@
 package io.github.jpicklyk.mcptask.current.platform.retention
 
-import io.github.jpicklyk.mcptask.current.config.Fingerprint
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.port.IdempotencyRecord
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
 import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
+import io.github.jpicklyk.mcptask.current.server.tool.Fingerprint
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

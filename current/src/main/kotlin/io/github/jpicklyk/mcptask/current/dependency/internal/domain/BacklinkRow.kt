@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.model.knowledge
+package io.github.jpicklyk.mcptask.current.dependency.internal.domain
 
 import io.github.jpicklyk.mcptask.current.model.dependency.DependencyType
 import java.util.UUID

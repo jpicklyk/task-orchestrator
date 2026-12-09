@@ -1,12 +1,12 @@
 package io.github.jpicklyk.mcptask.current.config
 
 import io.github.jpicklyk.mcptask.current.claim.ok
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigAppendOutcome
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigVersion
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.claim.ActorKind
-import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
-import io.github.jpicklyk.mcptask.current.model.config.ConfigVersion
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersionSource
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem

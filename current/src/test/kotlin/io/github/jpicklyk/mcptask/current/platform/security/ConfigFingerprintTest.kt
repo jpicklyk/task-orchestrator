@@ -1,9 +1,9 @@
 package io.github.jpicklyk.mcptask.current.platform.security
 
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigAppendOutcome
+import io.github.jpicklyk.mcptask.current.config.internal.domain.FingerprintRelation
 import io.github.jpicklyk.mcptask.current.config.internal.sqlite.SqliteConfigStore
 import io.github.jpicklyk.mcptask.current.item.internal.sqlite.SQLiteWorkItemRepository
-import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
-import io.github.jpicklyk.mcptask.current.model.config.FingerprintRelation
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager

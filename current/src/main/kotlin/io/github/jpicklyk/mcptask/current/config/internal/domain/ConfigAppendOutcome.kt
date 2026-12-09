@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.model.config
+package io.github.jpicklyk.mcptask.current.config.internal.domain
 
 import java.time.Instant
 

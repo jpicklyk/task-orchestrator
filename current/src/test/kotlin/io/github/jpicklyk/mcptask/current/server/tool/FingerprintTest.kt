@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.config
+package io.github.jpicklyk.mcptask.current.server.tool
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement

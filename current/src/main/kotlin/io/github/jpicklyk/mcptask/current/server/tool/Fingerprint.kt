@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.config
+package io.github.jpicklyk.mcptask.current.server.tool
 
 import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 import kotlinx.serialization.json.JsonArray

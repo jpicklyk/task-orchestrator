@@ -7,9 +7,9 @@ import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.ConfigStore
 import io.github.jpicklyk.mcptask.current.config.PerRootConfigSource
 import io.github.jpicklyk.mcptask.current.config.StoredConfigSource
-import io.github.jpicklyk.mcptask.current.model.config.ConfigHead
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigHead
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigVersion
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
-import io.github.jpicklyk.mcptask.current.model.config.ConfigVersion
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersionSource
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigInvalidException
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException

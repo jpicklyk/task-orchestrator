@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.model.item
+package io.github.jpicklyk.mcptask.current.lifecycle.internal.domain
 
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
 import io.github.jpicklyk.mcptask.current.model.claim.ActorKind

@@ -1,11 +1,11 @@
 package io.github.jpicklyk.mcptask.current.config
 
-import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
-import io.github.jpicklyk.mcptask.current.model.config.ConfigHead
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigAppendOutcome
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigHead
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigVersion
+import io.github.jpicklyk.mcptask.current.config.internal.domain.FingerprintRelation
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
-import io.github.jpicklyk.mcptask.current.model.config.ConfigVersion
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersionSource
-import io.github.jpicklyk.mcptask.current.model.config.FingerprintRelation
 import io.github.jpicklyk.mcptask.current.platform.port.StoreWrite
 import java.time.Instant
 import java.util.UUID

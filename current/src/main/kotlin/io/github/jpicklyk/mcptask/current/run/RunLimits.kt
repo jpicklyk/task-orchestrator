@@ -7,7 +7,6 @@ import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestOption
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestStatus
 import io.github.jpicklyk.mcptask.current.model.run.Run
-import io.github.jpicklyk.mcptask.current.model.run.RunLimitDecisions
 import io.github.jpicklyk.mcptask.current.model.run.RunPauseReason
 import io.github.jpicklyk.mcptask.current.model.run.RunStatus
 import io.github.jpicklyk.mcptask.current.model.run.pausedError
@@ -17,6 +16,7 @@ import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
 import io.github.jpicklyk.mcptask.current.run.internal.app.SeatAdmission
 import io.github.jpicklyk.mcptask.current.run.internal.app.ServerDecision
 import io.github.jpicklyk.mcptask.current.run.internal.app.ServerDecisionRaiser
+import io.github.jpicklyk.mcptask.current.run.internal.domain.RunLimitDecisions
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.slf4j.LoggerFactory

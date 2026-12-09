@@ -2,9 +2,9 @@ package io.github.jpicklyk.mcptask.current.config
 
 import io.github.jpicklyk.mcptask.current.config.internal.app.CanonicalConfigJson
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigAppendOutcome
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
-import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersionSource
 import io.github.jpicklyk.mcptask.current.model.error.Outcome

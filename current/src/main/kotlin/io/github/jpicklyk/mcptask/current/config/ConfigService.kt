@@ -4,11 +4,11 @@ package io.github.jpicklyk.mcptask.current.config
 
 import io.github.jpicklyk.mcptask.current.config.internal.app.CanonicalConfigJson
 import io.github.jpicklyk.mcptask.current.config.internal.app.ConfigDiff
-import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigAppendOutcome
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigVersion
+import io.github.jpicklyk.mcptask.current.config.internal.domain.FingerprintRelation
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
-import io.github.jpicklyk.mcptask.current.model.config.ConfigVersion
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersionSource
-import io.github.jpicklyk.mcptask.current.model.config.FingerprintRelation
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
 import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.model.error.DomainError

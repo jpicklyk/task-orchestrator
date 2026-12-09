@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.model.config
+package io.github.jpicklyk.mcptask.current.config.internal.domain
 
 /**
  * Classifies a caller-supplied fingerprint against a root's stored config state — the

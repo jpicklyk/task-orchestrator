@@ -1,4 +1,4 @@
-package io.github.jpicklyk.mcptask.current.model.run
+package io.github.jpicklyk.mcptask.current.run.internal.domain
 
 /**
  * The server-raised decisions a run limit produces (plan section 3.9, R27): their class names and option keys, shared by

@@ -1,5 +1,7 @@
-package io.github.jpicklyk.mcptask.current.model.config
+package io.github.jpicklyk.mcptask.current.config.internal.domain
 
+import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
+import io.github.jpicklyk.mcptask.current.model.config.ConfigVersionSource
 import java.time.Instant
 import java.util.UUID
 
