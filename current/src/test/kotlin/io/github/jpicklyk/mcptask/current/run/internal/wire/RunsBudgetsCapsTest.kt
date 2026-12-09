@@ -30,24 +30,24 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 
 /**
- * Tests for run caps (attempts per seat and active seats), the legacy 4.0.0 `run-budget` decision state and the removed token and
- * cost budgets, driven through the real MCP adapter and the production dispatcher over the real composition and SQLite (the
- * `SeatWorld` rig), plus the call-log writer for the observed-token counter. Originally the R27 scenarios S1 to S15 of the frozen
- * test-plan; 4.0.1 (item e74ff75e) removed token and cost budgets, heartbeat usage and the answer `amount`.
+ * Tests for run caps (attempts per seat and active seats) and the removed token and cost budgets, driven through the real MCP
+ * adapter and the production dispatcher over the real composition and SQLite (the `SeatWorld` rig), plus the call-log writer for
+ * the observed-token counter. Originally the R27 scenarios S1 to S15 of the frozen test-plan; 4.0.1 (item e74ff75e) removed token
+ * and cost budgets, heartbeat usage and the answer `amount`; 5.0 removed the 4.0.0 `run-budget` decision state the S5, S6, S11
+ * and S14 scenarios were seeded with, so S6, S11 and S14 now run on an attempt-cap pause and S5 (`extend`) is gone.
  *
  * Oracles (never read from a run): task-scope R27 as amended by 4.0.1. The writer only adds `response_tokens_est` into
  * `runs.observed_tokens`, never pauses and never raises a decision (the figure enforces nothing); the (cap+1)th assign is refused
  * `run_paused`, pauses the run for `attempts` and raises `attempt-cap` (dedupe `attempts:<runId>:<itemId>:<seat>:<attempt>`); `allow_one`
- * and `skip_item` effects; `run_at_capacity{runId, active, max}` beyond `maxActiveSeats`, the coordinator not counted. A 4.0.0 run
- * paused on a `run-budget` decision (never raised again, seeded here) resumes on `extend` with no amount and no budget change, and
- * closes `budget_exhausted` on `stop`. A removed request field is `unknown_parameter` (`/budget/tokens`, `/budget/costUsd`,
+ * and `skip_item` effects; `stop` closes the run `budget_exhausted` with the full close cascade; `run_at_capacity{runId, active, max}`
+ * beyond `maxActiveSeats`, the coordinator not counted. A removed request field is `unknown_parameter` (`/budget/tokens`, `/budget/costUsd`,
  * `/amount`), and the run view shows `usage {observedTokens}` and no token or cost budget.
  *
  * Negative-assertion fixture conditions: every "not paused / not refused" assertion is paired with the same call crossing the single
  * input it turns on (one more attempt, one more seat); every refusal asserts the code and its detail.
  *
- * Domain invariants satisfied by construction: runs are opened through the tool itself with items that are children of the root; the
- * legacy pause is written through the production decision and run services.
+ * Domain invariants satisfied by construction: runs are opened through the tool itself with items that are children of the root;
+ * every pause is the server's own attempt-cap pause.
  *
  * Forbidden-construct declaration: none. No assumeTrue, no @Disabled, no swallowed assertions.
  */
@@ -140,14 +140,17 @@ class RunsBudgetsCapsTest {
             by
         )
 
-    /** The 4.0.0 state: a run seated and paused on a `run-budget` decision. Returns the run, the seat and the decision id. */
-    private suspend fun legacyBudgetPaused(w: SeatWorld): Triple<Opened, Assigned, String> {
-        val run = open(w, """{"attemptsPerSeat":5}""")
+    /**
+     * A run seated on [w]'s `m1` (the seat claims it) and then paused on the attempt cap by a second assign of the same seat, which
+     * is refused and leaves the first seat active. Returns the run, the active seat and the decision id.
+     */
+    private suspend fun seatedThenCapped(w: SeatWorld): Triple<Opened, Assigned, String> {
+        val run = open(w, """{"attemptsPerSeat":1}""")
         val seat = seatUp(w, run, w.m1)
-        val decisionId = w.seedLegacyBudgetPause(run)
-        assertEquals("paused", status(w, run), "fixture: the run is paused")
-        assertEquals("budget", view(w, run).find("pauseReason"), "fixture: on the legacy budget reason")
-        return Triple(run, seat, decisionId)
+        val refused = w.assign(run, w.m1, "builder").reply
+        assertEquals("run_paused", refused.code(), "fixture: the second attempt over a cap of 1 pauses the run: $refused")
+        assertEquals("attempts", view(w, run).find("pauseReason"), "fixture: on the attempts reason")
+        return Triple(run, seat, assertNotNull(refused.find("pauseDecisionId", refused.error())))
     }
 
     /** A run paused on the attempt cap: returns the run and the decision id the refusal names. */
@@ -304,35 +307,12 @@ class RunsBudgetsCapsTest {
             assertEquals(0, decisions(w, run).size)
         }
 
-    // ------------------------------------------------------------------ S5 legacy extend resumes, S6 legacy stop closes
+    // ------------------------------------------------------------------ S6 stop closes
 
     @Test
-    fun `S5 the director's extend on a 4_0_0 run-budget decision resumes the run with no amount and no budget change`(): Unit =
+    fun `S6 the director's stop of an attempt-cap decision closes the run budget_exhausted with the full cascade`(): Unit =
         world { w ->
-            val (run, seat, decisionId) = legacyBudgetPaused(w)
-            val mark = w.rig.maxSeq()
-
-            val reply = answer(w, decisionId, "extend")
-
-            assertTrue(reply.ok(), reply.toString())
-            val v = view(w, run)
-            assertEquals("open", v.find("status"))
-            assertNull(v.find("pauseReason"), "the pause fields are cleared: $v")
-            assertEquals("5", v.find("attemptsPerSeat"), "the caps are unchanged")
-            val types = eventTypesAfter(w, mark)
-            assertTrue("run.resumed" in types, "run.resumed is recorded: $types")
-            assertTrue("run.updated" !in types, "nothing was changed on the run: $types")
-            assertEquals("answered", decisions(w, run).single()["status"])
-            assertTrue(w.assign(run, w.m2, "implementer").reply.ok(), "assign works after the resume")
-            val beat = w.heartbeat(w.m1, seat.token)
-            assertTrue(beat.ok() && beat.findElement("paused") == null, "a heartbeat after the resume raises nothing: $beat")
-            assertEquals(1, decisions(w, run).size, "no new decision")
-        }
-
-    @Test
-    fun `S6 the director's stop of a 4_0_0 run-budget decision closes the run budget_exhausted with the full cascade`(): Unit =
-        world { w ->
-            val (run, _, decisionId) = legacyBudgetPaused(w)
+            val (run, _, decisionId) = seatedThenCapped(w)
             val held = w.claim(w.m1, null, by = w.other)
             assertEquals("claim_held", held.code(), "control: before the stop the seat's claim holds the item: $held")
             val mark = w.rig.maxSeq()
@@ -529,8 +509,8 @@ class RunsBudgetsCapsTest {
     @Test
     fun `S11 probe answering the same decision twice is decision_closed`(): Unit =
         world { w ->
-            val (run, _, decisionId) = legacyBudgetPaused(w)
-            assertTrue(answer(w, decisionId, "extend").ok())
+            val (run, decisionId) = attemptsPaused(w)
+            assertTrue(answer(w, decisionId, "allow_one").ok())
 
             val second = answer(w, decisionId, "stop")
 
@@ -552,27 +532,20 @@ class RunsBudgetsCapsTest {
             assertEquals("3", view(w, run).find("attemptsPerSeat"), "the ceiling itself is accepted")
         }
 
-    @Test
-    fun `S12 the removed tokens and cost_usd config keys apply no ceiling`(): Unit =
-        world(config = SEAT_WORLD_CONFIG + "\nruns:\n  budgets:\n    tokens: 1\n    cost_usd: -5\n") { w ->
-            val run = open(w, """{"attemptsPerSeat":9}""")
-
-            assertEquals("9", view(w, run).find("attemptsPerSeat"), "no ceiling comes from the removed keys")
-            assertEquals("open", status(w, run))
-        }
-
     // ------------------------------------------------------------------ S14 while paused
 
     @Test
     fun `S14 while paused the seat's other writes continue and no write raises a second decision or pause`(): Unit =
         world { w ->
-            val run = open(w, """{"attemptsPerSeat":5}""")
+            val run = open(w, """{"attemptsPerSeat":1}""")
             val seat = seatUp(w, run, w.m1)
             assertTrue(
                 transition(w, w.m3, "start", run.coordinatorToken).ok(),
                 "the coordinator starts a second item while the run is open"
             )
-            val decisionId = w.seedLegacyBudgetPause(run)
+            val capped = w.assign(run, w.m1, "builder").reply
+            assertEquals("run_paused", capped.code(), "fixture: the second attempt pauses the run: $capped")
+            val decisionId = assertNotNull(capped.find("pauseDecisionId", capped.error()))
             val mark = w.rig.maxSeq()
 
             val again = w.heartbeat(w.m1, seat.token)
@@ -583,7 +556,7 @@ class RunsBudgetsCapsTest {
             assertTrue(complete.ok(), "a complete continues: $complete")
             assertTrue(w.endSeat(seat.token).ok(), "end_seat continues")
 
-            assertEquals(1, decisions(w, run).size, "still the one legacy decision $decisionId")
+            assertEquals(1, decisions(w, run).size, "still the one attempt-cap decision $decisionId")
             assertEquals(0, eventTypesAfter(w, mark).count { it == "run.paused" }, "no run.paused is recorded")
             assertEquals("paused", status(w, run))
         }

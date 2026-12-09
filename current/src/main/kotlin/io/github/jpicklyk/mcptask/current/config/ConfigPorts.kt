@@ -87,7 +87,7 @@ interface ConfigDocumentParser {
 
     /**
      * Parses [yaml] into an [Outcome]. [warnOnMissingSchemas] controls whether a document with
-     * neither `work_item_schemas:` nor `note_schemas:` records a "no schemas loaded" warning — see
+     * no `work_item_schemas:` records a "no schemas loaded" warning; see
      * `YamlSchemaParser.parseRoot` for why the global loader wants this warning and per-root
      * documents do not. [mode] classifies former soft skips as errors ([ParseMode.STRICT]) or warnings
      * ([ParseMode.MIGRATION], the default: reading config that already exists never rejects it).

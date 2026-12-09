@@ -6,7 +6,7 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestOption
 import java.util.UUID
 
 /**
- * A decision the server raises itself (a server-raised class such as `run-budget` or `attempt-cap`, R27): [id] is the id a
+ * A decision the server raises itself (a server-raised class such as `attempt-cap`, R27): [id] is the id a
  * new request takes, so a caller can name it before the request is stored; [context] is the numbers behind it.
  */
 data class ServerDecision(

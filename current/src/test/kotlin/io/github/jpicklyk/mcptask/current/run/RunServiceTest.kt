@@ -918,11 +918,11 @@ class RunServiceTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun `S12 resuming a budget or attempts pause is an invalid_run_state allowing only close, and the run is unchanged`(): Unit =
+    fun `S12 resuming an attempts pause is an invalid_run_state allowing only close, and the run is unchanged`(): Unit =
         runBlocking {
             val rig = rig()
             val root = rig.root()
-            for (reason in listOf(RunPauseReason.BUDGET, RunPauseReason.ATTEMPTS)) {
+            for (reason in listOf(RunPauseReason.ATTEMPTS)) {
                 val run = rig.open(root)
                 val pausedBy =
                     rig.store.update(run.copy(status = RunStatus.PAUSED, pauseReason = reason), run.version)
@@ -1224,8 +1224,8 @@ class RunServiceTest {
         val decision = UUID.fromString("22222222-2222-2222-2222-222222222222")
 
         val closed = EnvelopeEncoder.detail(ErrorDetail.RunClosed(id, "failed"))
-        val paused = EnvelopeEncoder.detail(ErrorDetail.RunPaused(id, "budget", null))
-        val pausedByDecision = EnvelopeEncoder.detail(ErrorDetail.RunPaused(id, "budget", decision))
+        val paused = EnvelopeEncoder.detail(ErrorDetail.RunPaused(id, "attempts", null))
+        val pausedByDecision = EnvelopeEncoder.detail(ErrorDetail.RunPaused(id, "attempts", decision))
         val state = EnvelopeEncoder.detail(ErrorDetail.InvalidRunState(id, "paused", listOf("close")))
 
         assertEquals(setOf("runId", "terminalReason"), closed.keys)

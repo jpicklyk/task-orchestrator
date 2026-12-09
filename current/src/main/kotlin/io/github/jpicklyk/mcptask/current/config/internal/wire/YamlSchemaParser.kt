@@ -67,7 +67,6 @@ internal object ConfigKeyCatalog {
     val TOP_LEVEL: Set<String> =
         setOf(
             "work_item_schemas",
-            "note_schemas",
             "traits",
             "resources",
             "note_limits",
@@ -122,7 +121,7 @@ internal object ConfigKeyCatalog {
     val NOTE_LIMITS: Set<String> = setOf("mode")
     val RUNS: Set<String> = setOf("stall_after", "budgets")
     val RUN_STEP_ENTRY: Set<String> = setOf("step", "when", "skill", "rule", "applies_to")
-    val RUN_BUDGETS: Set<String> = setOf("tokens", "cost_usd", "attempts_per_seat", "max_active_seats")
+    val RUN_BUDGETS: Set<String> = setOf("attempts_per_seat", "max_active_seats")
     val DECISION_CLASS: Set<String> = setOf("answerers", "severity", "expires_after", "on_expiry", "freeform", "autonomy")
     val RESOURCE_DEFINITION: Set<String> = setOf("description", "maxHolders", "defaultTtlSeconds")
     val RESOURCE_REQUIREMENT: Set<String> = setOf("key", "mode", "ttlSeconds")
@@ -178,8 +177,8 @@ internal class ParseFindings {
 private fun ptr(vararg segments: Any): String = ConfigValidator.pointer(*segments.map { it.toString() }.toTypedArray())
 
 /**
- * Parses a already-YAML-deserialized config root map (`work_item_schemas:` / `note_schemas:` /
- * `traits:` / `note_limits:`) into the schema/trait structures the rest of the application
+ * Parses a already-YAML-deserialized config root map (`work_item_schemas:` / `traits:` /
+ * `note_limits:`) into the schema/trait structures the rest of the application
  * consumes.
  *
  * Shared so both the global config loader (file-backed,
@@ -208,12 +207,17 @@ internal object YamlSchemaParser {
         "schema_resolution was removed in 4.0 and has no effect; schemas resolve by one fixed precedence rule " +
             "(per-root type, server type, per-root default, server default)"
 
-    /** The advisory a document carrying a removed 4.0.0 run budget key gets, formatted with the key; the key has no effect. */
-    fun runBudgetKeyRemovedWarning(key: String): String =
-        "runs.budgets.$key was removed in 4.0.1 and has no effect; run token and cost budgets are no longer enforced"
+    /** The key of the schema form 5.0 removed: a type name mapped straight to its list of notes. */
+    private const val REMOVED_NOTE_SCHEMAS_KEY = "note_schemas"
 
-    /** The `runs.budgets` keys 4.0.1 removed: still declared (the structural schema forbids extra keys), never applied. */
-    private val REMOVED_RUN_BUDGET_KEYS = listOf("tokens", "cost_usd")
+    /** Why a document whose only schema section is the removed `note_schemas` form does not load, and how to fix it. */
+    const val NOTE_SCHEMAS_REMOVED =
+        "note_schemas was removed in 5.0; rewrite it as work_item_schemas, moving each type's list of notes under that " +
+            "type's notes: key (work_item_schemas: <type>: notes: [...]), and push the config again"
+
+    /** The finding a removed `note_schemas` section gets beside `work_item_schemas`, which already holds the schemas. */
+    private const val NOTE_SCHEMAS_BESIDE_WORK_ITEM_SCHEMAS =
+        "note_schemas was removed in 5.0; delete it (work_item_schemas holds the schemas); ignoring"
 
     /** Recognized `note_limits.mode` values. */
     private val VALID_NOTE_LIMITS_MODES = setOf("warn", "reject")
@@ -304,9 +308,10 @@ internal object YamlSchemaParser {
     /**
      * Parses [root] into a [ConfigDocument].
      *
-     * Precedence: `work_item_schemas:` wins entirely over `note_schemas:` when both are present;
-     * `note_schemas:` is the legacy format (wrapped into [WorkItemSchema] with AUTO lifecycle for
-     * backward compatibility). When neither key is present, [warnOnMissingSchemas] controls
+     * `work_item_schemas:` is the only schema section. A document whose schemas are still in the `note_schemas:` form
+     * 5.0 removed, with no `work_item_schemas:`, throws [ConfigStructureException] ([NOTE_SCHEMAS_REMOVED]): it never
+     * loads as a document with no schemas. Beside `work_item_schemas:` it is an unknown section (a finding, ignored).
+     * When `work_item_schemas:` is absent, [warnOnMissingSchemas] controls
      * whether a "no schemas loaded" warning is recorded — the global file-backed loader wants
      * this warning (a `.taskorchestrator/config.yaml` with no schema section is almost always a
      * mistake), but a per-root config document legitimately may carry only other settings with no
@@ -333,11 +338,16 @@ internal object YamlSchemaParser {
         warnOnMissingSchemas: Boolean = true,
         mode: ParseMode = ParseMode.MIGRATION,
     ): ConfigDocument {
+        if (root.containsKey(REMOVED_NOTE_SCHEMAS_KEY) && !root.containsKey("work_item_schemas")) {
+            throw ConfigStructureException(NOTE_SCHEMAS_REMOVED, ptr(REMOVED_NOTE_SCHEMAS_KEY))
+        }
         val warnings = ParseFindings()
 
         val knownTopLevel = if (mode == ParseMode.STRICT) ConfigKeyCatalog.TOP_LEVEL else KNOWN_TOP_LEVEL_SECTIONS_MIGRATION
         for (key in root.keys) {
-            if (key !in knownTopLevel && key != "schema_resolution") {
+            if (key == REMOVED_NOTE_SCHEMAS_KEY) {
+                warnings.soft(ptr(key), NOTE_SCHEMAS_BESIDE_WORK_ITEM_SCHEMAS)
+            } else if (key !in knownTopLevel && key != "schema_resolution") {
                 warnings.soft(ptr(key), "Unknown top-level section '$key'; ignoring")
             }
         }
@@ -374,15 +384,13 @@ internal object YamlSchemaParser {
         val presentSections: Set<String> = LinkedHashSet(root.keys)
 
         val base =
-            when {
-                root.containsKey("work_item_schemas") -> parseWorkItemSchemas(root, traitSeatsMap, warnings)
-                root.containsKey("note_schemas") -> parseLegacyNoteSchemas(root, warnings)
-                else -> {
-                    if (warnOnMissingSchemas) {
-                        warnings.advisory("", "Config file is missing 'note_schemas' key; no schemas loaded")
-                    }
-                    ConfigDocument(workItemSchemas = emptyMap(), traits = emptyMap())
+            if (root.containsKey("work_item_schemas")) {
+                parseWorkItemSchemas(root, traitSeatsMap, warnings)
+            } else {
+                if (warnOnMissingSchemas) {
+                    warnings.advisory("", "Config file is missing 'work_item_schemas' key; no schemas loaded")
                 }
+                ConfigDocument(workItemSchemas = emptyMap(), traits = emptyMap())
             }
 
         val findings = warnings.all()
@@ -514,35 +522,6 @@ internal object YamlSchemaParser {
                     defaultTraits = defaultTraits,
                     seats = seats,
                     builds = builds
-                )
-        }
-
-        return ConfigDocument(workItemSchemas = workItemSchemasMap, traits = emptyMap())
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun parseLegacyNoteSchemas(
-        root: Map<String, Any>,
-        warnings: ParseFindings
-    ): ConfigDocument {
-        val noteSchemas =
-            root["note_schemas"] as? Map<String, Any>
-                ?: return ConfigDocument(workItemSchemas = emptyMap(), traits = emptyMap())
-
-        val workItemSchemasMap = mutableMapOf<String, WorkItemSchema>()
-
-        for ((schemaName, rawEntries) in noteSchemas) {
-            val entryList = rawEntries as? List<Map<String, Any>> ?: emptyList()
-            val entries =
-                entryList.mapIndexedNotNull { index, raw ->
-                    parseEntry(raw, schemaName, index, ptr("note_schemas", schemaName, index), warnings)
-                }
-            // Wrap into WorkItemSchema with AUTO lifecycle for backward compat
-            workItemSchemasMap[schemaName] =
-                WorkItemSchema(
-                    type = schemaName,
-                    lifecycleMode = LifecycleMode.AUTO,
-                    notes = entries
                 )
         }
 
@@ -2072,9 +2051,8 @@ internal object YamlSchemaParser {
     /**
      * Parses the top-level `runs:` block into a [RunsConfig], or null when the key is absent. Every invalid value
      * ([ConfigValidator.runsValueViolations], same paths and reasons) and every unknown key is a soft finding and is
-     * left out, so a field that does not parse falls through to the next layer like an absent one. The removed
-     * `runs.budgets.tokens` and `cost_usd` keys draw one advisory finding each and set nothing. A block whose fields all
-     * fail still yields a (field-less) [RunsConfig].
+     * left out, so a field that does not parse falls through to the next layer like an absent one. A block whose fields
+     * all fail still yields a (field-less) [RunsConfig].
      */
     private fun parseRunsConfig(
         root: Map<String, Any>,
@@ -2103,10 +2081,6 @@ internal object YamlSchemaParser {
                     if (key.toString() !in ConfigKeyCatalog.RUN_BUDGETS) {
                         warnings.soft(ptr("runs", "budgets", key.toString()), "Unknown key 'runs.budgets.$key'; ignoring")
                     }
-                }
-                // Advisory, not soft: a soft finding is an error in STRICT mode, and a removed key must still push.
-                for (key in REMOVED_RUN_BUDGET_KEYS) {
-                    if (budgetsRaw.containsKey(key)) warnings.advisory(ptr("runs", "budgets", key), runBudgetKeyRemovedWarning(key))
                 }
 
                 fun valid(key: String): Any? =

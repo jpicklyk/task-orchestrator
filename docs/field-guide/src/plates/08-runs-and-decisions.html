@@ -102,7 +102,7 @@ select{font:400 14px/1.2 var(--body);padding:8px 10px;border:1.5px solid var(--i
     </tbody>
   </table></div>
   <div class="grid2">
-    <div class="rule"><h3>Ceilings, not defaults</h3><p class="small">Budgets are opt-in: no budget means no cap. The <code>runs.budgets.*</code> keys in config (<code>attempts_per_seat</code> and <code>max_active_seats</code>) are ceilings an operator sets. A <code>tokens</code> or <code>cost_usd</code> key still loads with a warning and sets no ceiling. A run may only choose a value at or under them, and <code>update</code> can only lower a field or set one that was absent.</p></div>
+    <div class="rule"><h3>Ceilings, not defaults</h3><p class="small">Budgets are opt-in: no budget means no cap. The <code>runs.budgets.*</code> keys in config (<code>attempts_per_seat</code> and <code>max_active_seats</code>) are ceilings an operator sets. A run may only choose a value at or under them, and <code>update</code> can only lower a field or set one that was absent.</p></div>
     <div class="rule"><h3>A limit pause has one way out</h3><p class="small">Nobody can <code>resume</code> a pause for the attempt limit. Only the answer clears it (a <code>stop</code> answer closes the run), or a <code>close</code> ends the run. While it is paused, a <code>start</code> under any of its tokens is refused <code>run_paused</code>. A manual pause refuses no <code>start</code>, so seats in flight can finish; <code>assign</code> and <code>update</code> are refused <code>run_paused</code> under any pause. Only a director or a human can <code>resume</code> a manual pause.</p></div>
   </div>
 </section>
@@ -146,7 +146,7 @@ select{font:400 14px/1.2 var(--body);padding:8px 10px;border:1.5px solid var(--i
   <div class="grid3">
     <div class="rule"><h3>Raise</h3><p class="small">Under the orchestration profile. The same <code>dedupeKey</code> returns the existing decision instead of a second one. <code>block: true</code> raises and blocks the item as <code>awaiting_decision</code> in one step.</p></div>
     <div class="rule"><h3>Answers are final</h3><p class="small">A second <code>ack</code>, <code>answer</code> or <code>withdraw</code> on a closed decision is <code>decision_closed</code>. Expiry only makes a decision read one step more urgent. The server takes no other action.</p></div>
-    <div class="rule"><h3>The item stays blocked</h3><p class="small">An answer never resumes the item. The run's orchestrator reads the answer and resumes it. The decisions the server raises for a limit cannot be withdrawn, and closing the run leaves them open, counted in <code>snapshot.openDecisions</code>. A run paused by a stored 4.0.0 <code>run-budget</code> decision (never raised again) answers <code>extend</code>, with no amount, or <code>stop</code>.</p></div>
+    <div class="rule"><h3>The item stays blocked</h3><p class="small">An answer never resumes the item. The run's orchestrator reads the answer and resumes it. The decisions the server raises for a limit cannot be withdrawn, and closing the run leaves them open, counted in <code>snapshot.openDecisions</code>.</p></div>
   </div>
   <p class="sub small">On a single-developer stdio server every caller is the one <code>local</code> agent, so a human-only class cannot be answered there. Start a second stdio entry with <code>MCP_TOOL_PROFILE=director</code> to answer the built-in classes.</p>
 </section>

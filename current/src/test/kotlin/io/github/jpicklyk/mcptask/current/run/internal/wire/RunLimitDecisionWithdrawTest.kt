@@ -20,13 +20,14 @@ import kotlin.test.assertTrue
 
 /**
  * Independent tests (blind test-author seat, fix round, item acb8e2cf, finding N2) for the rule that a server-raised limit
- * decision (class `run-budget` or `attempt-cap`) cannot be withdrawn by anyone.
+ * decision (class `attempt-cap`) cannot be withdrawn by anyone. 5.0 removed the 4.0.0 `run-budget` class these scenarios
+ * also covered; each now runs on the attempt-cap decision.
  *
  * Oracle: the orchestrator ruling for N2: such a decision "cannot be withdrawn
  * by anyone (the same `forbidden`): it stays pending until it is answered or its run is closed"; the withdraw of a decision raised
  * by a seat or coordinator by its raiser keeps working.
  *
- * Scenarios: W1 coordinator-token withdraw of run-budget is forbidden; W2 director withdraw of attempt-cap is forbidden;
+ * Scenarios: W1 coordinator-token withdraw of attempt-cap is forbidden; W2 director withdraw of attempt-cap is forbidden;
  * W3 nothing changes after the refusal and the answer by the director still works; W4 regression, a raiser withdraws its own decision.
  *
  * Negative-assertion fixture conditions: every refusal asserts the code, and W4 is the control showing the same op succeeds for
@@ -92,14 +93,6 @@ class RunLimitDecisionWithdrawTest {
         mark: Long
     ): List<String> = w.rig.rowsAfter(mark).map { it.type }
 
-    /** A run paused on a 4.0.0 budget breach (a stored row 4.0.1 no longer produces): returns the run and the decision id. */
-    private suspend fun budgetPaused(w: SeatWorld): Pair<Opened, String> {
-        val run = open(w, """{"attemptsPerSeat":5}""")
-        val seat = w.assignOk(run, w.m1, "builder")
-        assertTrue(w.claim(w.m1, seat.token).ok())
-        return run to w.seedLegacyBudgetPause(run)
-    }
-
     /** A run paused on the attempt cap: returns the run and the server-raised decision id. */
     private suspend fun attemptsPaused(w: SeatWorld): Pair<Opened, String> {
         val run = open(w, """{"attemptsPerSeat":1}""")
@@ -110,10 +103,10 @@ class RunLimitDecisionWithdrawTest {
     }
 
     @Test
-    fun `W1 the coordinator token cannot withdraw a run-budget decision`(): Unit =
+    fun `W1 the coordinator token cannot withdraw an attempt-cap decision`(): Unit =
         world { w ->
-            val (run, decisionId) = budgetPaused(w)
-            assertEquals("run-budget", decisions(w, run).single()["class"], "control: the decision is the server-raised budget one")
+            val (run, decisionId) = attemptsPaused(w)
+            assertEquals("attempt-cap", decisions(w, run).single()["class"], "control: the decision is the server-raised attempt one")
 
             val reply = withdraw(w, decisionId, w.orch, coordinatorToken = run.coordinatorToken)
 
@@ -124,7 +117,7 @@ class RunLimitDecisionWithdrawTest {
     @Test
     fun `W1 probe the opener principal alone and a stranger are forbidden too`(): Unit =
         world { w ->
-            val (run, decisionId) = budgetPaused(w)
+            val (run, decisionId) = attemptsPaused(w)
 
             assertEquals("forbidden", withdraw(w, decisionId, w.orch).code())
             assertEquals("forbidden", withdraw(w, decisionId, w.other).code())
@@ -149,7 +142,7 @@ class RunLimitDecisionWithdrawTest {
     @Suppress("ktlint:standard:max-line-length")
     fun `W3 after the refusal the decision is open, the run stays paused on the same decision, no event, and the answer still works`(): Unit =
         world { w ->
-            val (run, decisionId) = budgetPaused(w)
+            val (run, decisionId) = attemptsPaused(w)
             val mark = w.rig.maxSeq()
 
             assertEquals("forbidden", withdraw(w, decisionId, w.orch, coordinatorToken = run.coordinatorToken).code())
@@ -165,10 +158,10 @@ class RunLimitDecisionWithdrawTest {
             val answer =
                 w.director(
                     "decisions_write",
-                    """{"ops":[{"op":"answer","decisionId":"$decisionId","option":"extend"}]}""",
+                    """{"ops":[{"op":"answer","decisionId":"$decisionId","option":"allow_one"}]}""",
                     director
                 )
-            assertTrue(answer.ok(), "the extend by the director still works: $answer")
+            assertTrue(answer.ok(), "the allow_one by the director still works: $answer")
             assertEquals("open", status(w, run))
             assertEquals("answered", decisions(w, run).single()["status"])
         }

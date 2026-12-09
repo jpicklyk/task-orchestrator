@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 
 /**
  * Independent test (test-author seat, item f65fef01, R29) for scenario S9 (r27 N7, a test-only gap): the director's `stop` answer of a
- * run-budget decision closes the run `budget_exhausted` with the full close cascade, and that cascade releases the resource lease a
+ * limit decision (attempt-cap) closes the run `budget_exhausted` with the full close cascade, and that cascade releases the resource lease a
  * member in WORK holds and reports it in `run.ended` `released.leases`.
  *
  * Oracle (never read from a run): the close cascade of R17 as `RunServiceTest` states it (a WORK member's lease is released by a

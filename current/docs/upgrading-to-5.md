@@ -18,7 +18,9 @@ the order to do it in and how to go back.
 ## Upgrade
 
 1. **Stop every server process** that uses the volume, then start the 5.x image against the same volume:
-   `ghcr.io/jpicklyk/task-orchestrator:5.0.0` to pin, or `:5` to follow the 5.x line.
+   `ghcr.io/jpicklyk/task-orchestrator:5.0.0` to pin, or `:5` to follow the 5.x line. The migration turns a run
+   still paused by a 4.0.0 token or cost budget into a manual pause, which `resume` or `close` ends, and withdraws its
+   pending `run-budget` decision.
 2. **Move the plugins to 5.x.** If you added the marketplace at a 4.x ref, remove it and add the stable channel again:
 
    ```
@@ -35,6 +37,14 @@ the order to do it in and how to go back.
    entry in `.taskorchestrator/config.yaml`, or a note on an open item, that still holds an old name no longer resolves. Set the steering mode as `extensions.claude-code.steering`: 5.0 no longer reads
    `extensions.claude-code.orchestration.mode`, so a project that set it to `off` or `schema` runs as `workflow` until
    you rename the key.
+
+   Two config forms are gone. A `note_schemas:` section (a type mapped straight to its list of notes) is rejected:
+   move each type's list under that type's `notes:` key in `work_item_schemas:` and push the config again. Until you
+   do, a root whose stored config is in that form fails closed (`config_invalid`, naming the fix), and a server config
+   file in that form stops the server at startup; items pinned to the old config version need a repin after the push.
+   The `runs.budgets.tokens` and `cost_usd` keys are refused on a push and in the server config file; a stored config
+   that still holds them loads with a warning. A `run-budget` entry under `decision_classes:` is now an ordinary
+   declared class: delete it.
 4. **Re-run `/task-orchestrator:init`** in each project. It offers the setup templates that 5.0 ships.
 5. **Restart Claude Code**, then confirm the plugin warns about nothing at session start. A plugin and server of
    different majors do not work together, and the plugin says so there.

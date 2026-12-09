@@ -27,7 +27,7 @@ Run the following checks in order. Collect all issues before reporting.
 Parse the file. If YAML is invalid, report the parse error with line number (if available) and stop — further checks cannot proceed.
 
 ### 2. Top-Level Structure
-- `work_item_schemas` is optional; when present it must be a mapping (not a list, scalar or null); the legacy `note_schemas` form is accepted by the server but cannot appear in the same document as `work_item_schemas`
+- `work_item_schemas` is optional; when present it must be a mapping (not a list, scalar or null); the `note_schemas` form was removed in 5.0 and is rejected
 - `traits` is an optional top-level key — if present, must be a mapping
 - `project` is an optional top-level key — recognized, not schema-related; if present, must be a mapping containing `rootId` (string, required) and optionally `name` (string). Do not flag as unknown and do not modify it. See `references/config-format.md` → Project Scoping
 - `extensions` is an optional top-level key — if present, must be a mapping of namespaces; its contents are opaque to the server and are never edited here. Plugin settings live under `extensions.claude-code` (`references/config-format.md` → "Plugin settings")
@@ -89,7 +89,7 @@ For each note in each schema (and trait):
 - `runs.stall_after` is an integer of at least 1; `runs.budgets.attempts_per_seat` and `max_active_seats` are integers of at least 1 (error otherwise); the removed token and cost ceilings load with a warning
 - Each `decision_classes` name matches `^[a-z][a-z0-9_-]{0,63}$` (error otherwise)
 - `answerers` is one of `human-only`, `director-or-human`, `any-actor`; `severity` is one of `high`, `normal`, `low`; `on_expiry` is `escalate`; `expires_after` is an integer of at least 1 (error otherwise)
-- A limit class (`run-budget`, `attempt-cap`) must not use `answerers: any-actor` (error)
+- The limit class `attempt-cap` must not use `answerers: any-actor` (error)
 - Warn on a `human-only` class when the server runs over stdio (no human credential exists there)
 
 ---

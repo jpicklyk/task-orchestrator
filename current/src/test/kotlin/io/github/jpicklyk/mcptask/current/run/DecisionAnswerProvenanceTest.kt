@@ -368,7 +368,7 @@ work_item_schemas:
                     .jsonObject
                     .getValue(f.root.id.toString())
                     .jsonObject
-            for (name in listOf("run-budget", "attempt-cap", "deviation", "question")) {
+            for (name in listOf("attempt-cap", "deviation", "question")) {
                 assertEquals(
                     "answer",
                     classes

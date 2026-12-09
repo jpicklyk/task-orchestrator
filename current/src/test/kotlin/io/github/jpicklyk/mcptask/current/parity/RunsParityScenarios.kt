@@ -68,7 +68,7 @@ internal object RunsParityScenarios {
     /** A manually paused run on R1 over C3 (opened 10:30). */
     val rp: UUID = UUID.fromString("d0000005-0000-4000-8000-000000000005")
 
-    /** A run on R1 paused by its budget (opened 10:30). */
+    /** A run on R1 paused by its attempts limit (opened 10:30). */
     val rbp: UUID = UUID.fromString("d0000006-0000-4000-8000-000000000006")
 
     /** A manually paused run on R2 over D1. */
@@ -194,13 +194,13 @@ internal object RunsParityScenarios {
         )
     }
 
-    private val seedBudgetPaused: suspend ParitySeeder.() -> Unit = {
+    private val seedLimitPaused: suspend ParitySeeder.() -> Unit = {
         tree()
         run(
             rbp,
             r1,
             status = RunStatus.PAUSED,
-            pauseReason = RunPauseReason.BUDGET,
+            pauseReason = RunPauseReason.ATTEMPTS,
             openedBy = OPENER,
             openedByKind = "service",
             openedAt = at("2026-10-10T10:30:00Z")
@@ -1361,12 +1361,12 @@ internal object RunsParityScenarios {
                 seed = seedOpenA
             ),
             failed(
-                "resume of a budget pause is invalid_run_state allowing only close",
+                "resume of an attempts pause is invalid_run_state allowing only close",
                 "resume",
                 human,
                 ops(resume(rbp)),
                 listOf("\"code\":\"invalid_run_state\"", "\"status\":\"paused\"", "\"allowed\":[\"close\"]"),
-                seed = seedBudgetPaused
+                seed = seedLimitPaused
             ),
             failed(
                 "pause with a field of another op",

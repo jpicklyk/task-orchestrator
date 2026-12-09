@@ -250,6 +250,30 @@ class PerRootConfigVersionedTest {
         }
 
     @Test
+    fun `S12 a stored head still in the removed note_schemas form fails closed naming the fix, and a corrected push serves again`(): Unit =
+        runBlocking {
+            val root = newRoot()
+            push(root, yamlWith("one"))
+            updateCanonical(
+                "UPDATE config_versions SET canonical_json = " +
+                    "'{\"note_schemas\":{\"bug-fix\":[{\"key\":\"legacy\",\"role\":\"queue\",\"required\":true}]}}'"
+            )
+            val service = PerRootConfigService(store)
+
+            val e = assertFailsWith<PerRootConfigInvalidException> { service.layer(root) }
+            assertEquals(root, e.rootId)
+            assertTrue(
+                "note_schemas" in e.message.orEmpty() && "work_item_schemas" in e.message.orEmpty(),
+                "the fix is named: ${e.message}"
+            )
+            assertFailsWith<PerRootConfigInvalidException>("never served as a document with no schemas") { service.getSchemas(root) }
+
+            push(root, yamlWith("fixed"))
+
+            assertEquals(listOf("fixed"), noteKeys(service.layer(root)), "a corrected push is the new head and is served")
+        }
+
+    @Test
     fun `S12 only the broken root fails, a healthy root is still served`(): Unit =
         runBlocking {
             val good = newRoot("Good")

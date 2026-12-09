@@ -28,15 +28,14 @@ data class DecisionClass(
 /**
  * The built-in decision classes and the merge of the configured `decision_classes:` over them (plan section 3.3).
  *
- * Built-ins: `run-budget` and `attempt-cap` (director-or-human, high, server-raised), `deviation` (director-or-human,
+ * Built-ins: `attempt-cap` (director-or-human, high, server-raised), `deviation` (director-or-human,
  * normal, expires after 14,400 s, escalate) and `question` (any-actor, low, freeform). A configured entry overrides a
  * built-in per FIELD (an unset field keeps the built-in value); a configured class that is not built in takes the
  * defaults director-or-human, normal, no expiry, not freeform, autonomy answer (a human-only class is always ask). The
- * answerers of `run-budget` and `attempt-cap` can be raised to human-only but never lowered to any-actor: the validator
+ * answerers of `attempt-cap` can be raised to human-only but never lowered to any-actor: the validator
  * rejects it, and [resolve] ignores it should it ever reach here.
  */
 object DecisionClasses {
-    const val RUN_BUDGET = RunLimitDecisions.RUN_BUDGET
     const val ATTEMPT_CAP = RunLimitDecisions.ATTEMPT_CAP
     const val DEVIATION = "deviation"
     const val QUESTION = "question"
@@ -45,16 +44,10 @@ object DecisionClasses {
     const val DEVIATION_EXPIRES_AFTER_SECONDS = 14_400L
 
     /** The classes whose answerers may never be `any-actor`. */
-    val NEVER_ANY_ACTOR: Set<String> = setOf(RUN_BUDGET, ATTEMPT_CAP)
+    val NEVER_ANY_ACTOR: Set<String> = setOf(ATTEMPT_CAP)
 
     val BUILT_IN: Map<String, DecisionClass> =
         listOf(
-            DecisionClass(
-                RUN_BUDGET,
-                DecisionRequestAnswerers.DIRECTOR_OR_HUMAN,
-                DecisionRequestSeverity.HIGH,
-                serverRaised = true
-            ),
             DecisionClass(
                 ATTEMPT_CAP,
                 DecisionRequestAnswerers.DIRECTOR_OR_HUMAN,

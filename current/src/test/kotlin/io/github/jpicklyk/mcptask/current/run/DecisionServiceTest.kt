@@ -106,7 +106,7 @@ import io.ktor.client.plugins.sse.SSE as ClientSSE
  * session, run, seat and profile, and sets `after_expiry` exactly when it lands at or after `expires_at`; withdraw is the raiser (same
  * principal and same seat) or the coordinator token of the decision's run, while the decision is open or acknowledged, and frees the
  * dedupe key; the payload (question, options, recommended, links, context as compact JSON) is at most 4,096 UTF-8 bytes, else
- * `payload_too_large{max: 4096, actual}`; `run-budget` and `attempt-cap` are refused on the tool path; the event payload never carries
+ * `payload_too_large{max: 4096, actual}`; `attempt-cap` is refused on the tool path; the event payload never carries
  * the principal id, host, session, text or rationale.
  *
  * Negative-assertion fixture conditions: every refusal is followed by a read of the stored row (unchanged version, status and
@@ -971,7 +971,7 @@ decision_classes:
     fun `S14 an unknown class is invalid_request on the class and the reason names the sorted classes`(): Unit =
         runBlocking {
             val f = fixture()
-            val names = listOf("attempt-cap", "chat", "deviation", "question", "review", "run-budget", "signoff")
+            val names = listOf("attempt-cap", "chat", "deviation", "question", "review", "signoff")
 
             for (name in listOf("nonsense", "Question", "QUESTION", "question ", "")) {
                 val error = f.svc.raise(f.cmd(decisionClass = name)).err()
@@ -990,7 +990,7 @@ decision_classes:
     fun `S14 a server-raised class is refused on the tool path and accepted with the server flag`(): Unit =
         runBlocking {
             val f = fixture()
-            for (name in listOf("run-budget", "attempt-cap")) {
+            for (name in listOf("attempt-cap")) {
                 val error = f.svc.raise(f.cmd(decisionClass = name, dedupeKey = "tool-$name")).err()
                 assertInvalid(error, "/class", name)
                 assertTrue(reasons(error).any { "server-raised" in it }, "the reason says so: ${reasons(error)}")
@@ -999,11 +999,11 @@ decision_classes:
 
             val viaServer =
                 f.svc
-                    .raise(f.cmd(decisionClass = "run-budget", dedupeKey = "server"), serverRaised = true)
+                    .raise(f.cmd(decisionClass = "attempt-cap", dedupeKey = "server"), serverRaised = true)
                     .ok()
                     .decision
             val r = row(viaServer.id)
-            assertEquals("run-budget", r["class"])
+            assertEquals("attempt-cap", r["class"])
             assertEquals("director-or-human", r["answerers"])
             assertEquals("high", r["severity"])
             assertNull(r["expires_at"])
@@ -1043,7 +1043,7 @@ decision_classes:
             val f = fixture()
             val table = f.svc.classes(f.root.id)
             assertEquals(
-                setOf("run-budget", "attempt-cap", "deviation", "question", "signoff", "review", "chat"),
+                setOf("attempt-cap", "deviation", "question", "signoff", "review", "chat"),
                 table.keys,
                 "the built-ins and the three configured classes"
             )

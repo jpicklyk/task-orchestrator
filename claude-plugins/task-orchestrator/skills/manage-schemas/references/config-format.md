@@ -81,7 +81,7 @@ resources:                      # Optional registry, SERVER FILE ONLY - describe
     description: "Deploy token; advisory, recorded in the audit trail only"
 ```
 
-The legacy `note_schemas` form (a type name mapped to its notes, auto lifecycle) is still accepted but cannot share a document with `work_item_schemas`; write `work_item_schemas`.
+The `note_schemas` form (a type name mapped straight to its list of notes) was removed in 5.0: a document with only `note_schemas` is rejected, and the server names the fix. Move each type's list under that type's `notes:` key in `work_item_schemas`.
 
 ---
 
@@ -888,12 +888,12 @@ decision_classes:
     expires_after: 86400
 ```
 
-- Built-in classes: `run-budget` and `attempt-cap` (raised by the server only; `run-budget` is legacy, raised only by 4.0.0 and still answerable on stored rows with `extend` and no amount, or `stop`), `deviation` and `question`. A built-in entry in config overrides it field by field.
+- Built-in classes: `attempt-cap` (raised by the server only), `deviation` and `question`. A built-in entry in config overrides it field by field.
 - Merge: a per-root entry replaces the server entry of the same name as a whole.
-- The limit classes (`run-budget`, `attempt-cap`) may be raised to `human-only` but are never `any-actor`; a push that lowers them is rejected at `/decision_classes/<name>/answerers`.
+- The limit class `attempt-cap` may be raised to `human-only` but is never `any-actor`; a push that lowers them is rejected at `/decision_classes/<name>/answerers`.
 - A `human-only` class cannot be answered on a stdio server: every caller there is the `local` agent principal.
 - Raising a class that is not declared fails `invalid_request /class`.
-- Built-in defaults: `attempt-cap` and `run-budget` are `director-or-human`, `high`, never expire; `deviation` is `director-or-human`, `normal`, 14400; `question` is `any-actor`, `low`, never, `freeform: true`.
+- Built-in defaults: `attempt-cap` is `director-or-human`, `high`, never expires; `deviation` is `director-or-human`, `normal`, 14400; `question` is `any-actor`, `low`, never, `freeform: true`.
 
 ## Key Stability Warning
 

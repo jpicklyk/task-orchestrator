@@ -55,8 +55,8 @@ import java.util.UUID
  * ## Who
  *
  * Acknowledge and answer need the request's answerers to admit the caller ([admits]); withdraw needs the raiser (same
- * principal and seat) or the run token of the request's run, and a server-raised request (`run-budget`,
- * `attempt-cap`) cannot be withdrawn at all: it stays pending until answered (a run close withdraws no decision). A
+ * principal and seat) or the run token of the request's run, and a server-raised request (`attempt-cap`) cannot be
+ * withdrawn at all: it stays pending until answered (a run close withdraws no decision). A
  * refusal is `forbidden` (`principal_kind`), checked before the status. The caller has already checked that the request's root is in scope.
  *
  * ## Raise
@@ -532,7 +532,7 @@ class DecisionService(
         decision: DecisionRequest,
         caller: DecisionCaller
     ): Boolean {
-        // A server-raised request (run-budget, attempt-cap) holds its run paused; no caller withdraws it (R27).
+        // A server-raised request (attempt-cap) holds its run paused; no caller withdraws it (R27).
         if (isServerRaised(decision)) return false
         val raiser = caller.principalId == decision.raisedById && caller.seat == decision.raisedBySeat
         val orchestrator = caller.seat == RunSeat.ORCHESTRATOR && decision.runId != null && caller.runId == decision.runId

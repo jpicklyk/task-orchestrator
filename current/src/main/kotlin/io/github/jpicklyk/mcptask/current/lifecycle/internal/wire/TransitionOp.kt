@@ -102,7 +102,7 @@ private suspend fun WriteScope<LifecycleStoreProvider>.runTransition(
             is Outcome.Ok -> loaded.value
         }
 
-    // While a run is paused for a limit (budget or attempts), a start under one of its seat tokens is refused (R27); a
+    // While a run is paused for a limit (attempts), a start under one of its seat tokens is refused (R27); a
     // start without a token is not, and a manual pause leaves in-flight seats free to start (R23).
     val seat = ctx.seat
     // An unlimited run (no budget field) cannot be limit-paused, so its seats skip the read.

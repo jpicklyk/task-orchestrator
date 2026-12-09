@@ -154,7 +154,7 @@ Read-modify-write surgically: preserve all other content byte for byte; update a
 
 ### P4b - Apply a setup template
 
-A template is applied only when the file has none of the keys `work_item_schemas`, `note_schemas`, `traits`, `decision_classes` and `orchestrator`; an existing `extensions:` block is merged as below. Otherwise leave the file alone and say so in one line.
+A template is applied only when the file has none of the keys `work_item_schemas`, `traits`, `decision_classes` and `orchestrator`; an existing `extensions:` block is merged as below. Otherwise leave the file alone and say so in one line.
 
 On a knowledge connection, skip the question and apply Knowledge base, with one line saying so: the other templates need phase transitions, which that connection does not serve.
 

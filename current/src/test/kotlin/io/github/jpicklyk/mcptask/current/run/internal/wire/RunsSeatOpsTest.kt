@@ -1,11 +1,7 @@
 package io.github.jpicklyk.mcptask.current.run.internal.wire
 
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
-import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
-import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestOption
-import io.github.jpicklyk.mcptask.current.model.run.RunLimitDecisions
-import io.github.jpicklyk.mcptask.current.model.run.RunPauseReason
 import io.github.jpicklyk.mcptask.current.parity.ParityToken
 import io.github.jpicklyk.mcptask.current.parity.callMcp
 import io.github.jpicklyk.mcptask.current.parity.parityAccess
@@ -16,9 +12,6 @@ import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.platform.tool.visibleNames
-import io.github.jpicklyk.mcptask.current.run.RunToolServices
-import io.github.jpicklyk.mcptask.current.run.internal.app.ServerDecision
-import io.github.jpicklyk.mcptask.current.server.ToolServiceRegistry
 import io.github.jpicklyk.mcptask.current.server.mcp.McpOperationAdapter
 import io.github.jpicklyk.mcptask.current.server.mcp.PlannedSurfaceChecks
 import io.github.jpicklyk.mcptask.current.server.mcp.closeInMemoryPair
@@ -527,50 +520,6 @@ internal class SeatWorld private constructor(
         item: WorkItem,
         key: String
     ): Map<String, Any?>? = rows("SELECT * FROM notes WHERE work_item_id = ? AND key = ?", item.id, key).singleOrNull()
-
-    /**
-     * Seeds the 4.0.0 state the server no longer produces: a `run-budget` decision raised for [run] and the run paused on it (pause
-     * reason `budget`). Returns the decision id. Fixture setup only: 4.0.1 never raises this class again, but stored rows must load.
-     */
-    suspend fun seedLegacyBudgetPause(run: Opened): String {
-        val runId = UUID.fromString(run.runId)
-        val ctx = rig.ctx
-        val outcome =
-            ctx.unitOfWork.write<UUID>("test.seedLegacyBudgetPause") {
-                val decision =
-                    ServerDecision(
-                        id = UUID.randomUUID(),
-                        rootId = root.id,
-                        runId = runId,
-                        itemId = null,
-                        decisionClass = RunLimitDecisions.RUN_BUDGET,
-                        question = "Legacy 4.0.0 budget breach: extend the budget or stop the run?",
-                        options =
-                            listOf(
-                                DecisionRequestOption(RunLimitDecisions.EXTEND, "Extend the budget", "Resumes the run."),
-                                DecisionRequestOption(RunLimitDecisions.STOP, "Stop the run", "Closes the run as budget_exhausted.")
-                            ),
-                        recommended = RunLimitDecisions.STOP,
-                        context = null,
-                        dedupeKey = "budget:$runId:1"
-                    )
-                when (
-                    val raised =
-                        ToolServiceRegistry(ctx)
-                            .get(RunToolServices::class)
-                            .decisionService
-                            .raiseServer(decision)
-                ) {
-                    is Outcome.Err -> raised
-                    is Outcome.Ok ->
-                        when (val paused = ctx.runService.pauseForLimit(runId, RunPauseReason.BUDGET, raised.value.id)) {
-                            is Outcome.Err -> paused
-                            is Outcome.Ok -> Outcome.Ok(raised.value.id)
-                        }
-                }
-            }
-        return (outcome as? Outcome.Ok ?: error("seeding the legacy pause failed: $outcome")).value.toString()
-    }
 
     /** Runs a write statement against the world's database (fixture setup only); UUID arguments bind as 16-byte blobs. */
     fun exec(
