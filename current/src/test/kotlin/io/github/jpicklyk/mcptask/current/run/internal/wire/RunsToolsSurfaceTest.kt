@@ -557,7 +557,7 @@ class RunsToolsSurfaceTest {
         assertTrue("\"code\":\"forbidden\"" in openerNoToken.structured.toString(), openerNoToken.structured.toString())
         assertTrue(
             "\"scope\":\"principal_kind\"" in openerNoToken.structured.toString() &&
-                "\"required\":\"coordinator\"" in openerNoToken.structured.toString(),
+                "\"required\":\"orchestrator\"" in openerNoToken.structured.toString(),
             openerNoToken.structured.toString()
         )
 
@@ -586,7 +586,7 @@ class RunsToolsSurfaceTest {
             )
         assertTrue("\"code\":\"forbidden\"" in closeByStranger.structured.toString(), closeByStranger.structured.toString())
         assertTrue(
-            "\"required\":\"coordinator,director,human\"" in closeByStranger.structured.toString(),
+            "\"required\":\"orchestrator,director,human\"" in closeByStranger.structured.toString(),
             closeByStranger.structured.toString()
         )
 
@@ -640,7 +640,7 @@ class RunsToolsSurfaceTest {
                 ToolProfile.ORCHESTRATION
             )
         assertTrue("\"code\":\"forbidden\"" in noToken.structured.toString(), noToken.structured.toString())
-        assertTrue("\"required\":\"coordinator\"" in noToken.structured.toString(), noToken.structured.toString())
+        assertTrue("\"required\":\"orchestrator\"" in noToken.structured.toString(), noToken.structured.toString())
 
         // ... and is with it
         val updated =

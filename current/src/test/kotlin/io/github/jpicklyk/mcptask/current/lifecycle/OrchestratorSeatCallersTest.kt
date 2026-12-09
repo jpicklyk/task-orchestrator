@@ -99,10 +99,12 @@ class OrchestratorSeatCallersTest {
     }
 
     @Test
-    fun `S8 a member token of the orchestrator seat bound to this item is allowed, the same seat on another item is refused`() {
-        assertEquals(SeatVerdict.Allow, check(SeatCaller(seat = "orchestrator", runId = runId, itemId = itemId, human = false)))
+    fun `S8 a 4x member seat renamed orchestrator-legacy by V42 is refused on this item and on another`() {
+        // Since V42 no member token carries the seat `orchestrator` (assign refuses it and V42 renames a 4.x one), so the only
+        // token with that seat is the run token; the renamed member seat is an ordinary seat that does not own the key.
+        assertRefusedOwnedByOrchestrator(check(SeatCaller(seat = "orchestrator-legacy", runId = runId, itemId = itemId, human = false)))
         assertRefusedOwnedByOrchestrator(
-            check(SeatCaller(seat = "orchestrator", runId = runId, itemId = UUID.randomUUID(), human = false))
+            check(SeatCaller(seat = "orchestrator-legacy", runId = runId, itemId = UUID.randomUUID(), human = false))
         )
     }
 
@@ -125,7 +127,7 @@ class OrchestratorSeatCallersTest {
                 human,
                 SeatCaller.NONE,
                 SeatCaller(seat = "reviewer", runId = runId, itemId = itemId, human = false),
-                SeatCaller(seat = "orchestrator", runId = runId, itemId = itemId, human = false)
+                SeatCaller(seat = "orchestrator-legacy", runId = runId, itemId = itemId, human = false)
             )
         callers.forEach { assertEquals(SeatVerdict.Defer, check(it, openRun = null), "caller $it") }
     }

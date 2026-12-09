@@ -158,7 +158,7 @@ class DecisionAnswererMatrixTest {
 
     private val runId = UUID.fromString("11111111-1111-4111-8111-111111111111")
     private val memberSeat = SeatContext(runId = runId, assignmentId = UUID.randomUUID(), itemId = UUID.randomUUID(), seat = "implementer")
-    private val coordinatorSeat = SeatContext(runId = runId, assignmentId = UUID.randomUUID(), itemId = null, seat = "coordinator")
+    private val coordinatorSeat = SeatContext(runId = runId, assignmentId = UUID.randomUUID(), itemId = null, seat = "orchestrator")
 
     @Test
     fun `the human proof set is exactly verified, verified_stale and issued`() {

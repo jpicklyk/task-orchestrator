@@ -847,7 +847,7 @@ class TransitionPolicyTest {
             SeatDefinition("planner", QUEUE, enters = true),
             SeatDefinition("builder", WORK, enters = true),
             SeatDefinition("checker", WORK, transitions = listOf("complete")),
-            SeatDefinition("orchestrator", WORK),
+            SeatDefinition("watcher", WORK),
             SeatDefinition("silent", WORK, transitions = emptyList()),
             SeatDefinition("reviewer", REVIEW, enters = true)
         )
@@ -865,7 +865,7 @@ class TransitionPolicyTest {
         item: UUID? = id
     ) = SeatCaller(seat = seat, runId = run, itemId = item, human = false)
 
-    private val coordinatorCaller = SeatCaller(seat = "coordinator", runId = runId, itemId = null, human = false)
+    private val coordinatorCaller = SeatCaller(seat = "orchestrator", runId = runId, itemId = null, human = false)
     private val humanCaller = SeatCaller(seat = null, runId = null, itemId = null, human = true)
 
     private fun seatRejected(
@@ -928,7 +928,7 @@ class TransitionPolicyTest {
         // the planner enters queue, not work
         seatRejected(snap(QUEUE, seat = seatFacts(memberSeat("planner"))), Trigger.User.START, "planner start into work")
         // a seat that does not enter at all
-        seatRejected(snap(QUEUE, seat = seatFacts(memberSeat("orchestrator"))), Trigger.User.START, "non-entering seat")
+        seatRejected(snap(QUEUE, seat = seatFacts(memberSeat("watcher"))), Trigger.User.START, "non-entering seat")
         // start from work lands in review (review-phase schema) or terminal; the builder enters neither
         seatRejected(snap(WORK, schema = autoReview, seat = builder), Trigger.User.START, "builder start into review")
         seatRejected(snap(WORK, seat = builder), Trigger.User.START, "builder start into terminal")
@@ -960,7 +960,7 @@ class TransitionPolicyTest {
         seatRejected(snap(QUEUE, seat = silent), Trigger.User.BLOCK, "silent block")
         seatRejected(snap(WORK, seat = silent), Trigger.User.HOLD, "silent hold")
         // control: the seat with no declaration gets the defaults
-        assertEquals(BLOCKED, allowed(snap(QUEUE, seat = seatFacts(memberSeat("orchestrator"))), Trigger.User.BLOCK).target)
+        assertEquals(BLOCKED, allowed(snap(QUEUE, seat = seatFacts(memberSeat("watcher"))), Trigger.User.BLOCK).target)
 
         // control for every refusal above: the coordinator of the run does the same transitions
         val coordinator = seatFacts(coordinatorCaller)
@@ -1008,7 +1008,7 @@ class TransitionPolicyTest {
                 "seat the schema does not declare" to memberSeat("ghost"),
                 "seat name with another case" to memberSeat("Builder"),
                 "seat name with trailing space" to memberSeat("builder "),
-                "coordinator of another run" to SeatCaller("coordinator", otherRunId, null, false)
+                "coordinator of another run" to SeatCaller("orchestrator", otherRunId, null, false)
             )
         for ((label, caller) in cases) {
             val r = seatRejected(snap(QUEUE, seat = seatFacts(caller)), Trigger.User.START, label)
@@ -1039,7 +1039,7 @@ class TransitionPolicyTest {
         assertEquals(ErrorDetail.SeatForbidden(id, "builder", "complete", listOf("checker"), runId), complete.error.detail)
         val block = seatRejected(snap(WORK, seat = seatFacts(memberSeat("checker"))), Trigger.User.BLOCK, "checker block")
         assertEquals(
-            ErrorDetail.SeatForbidden(id, "checker", "block", listOf("planner", "builder", "orchestrator", "reviewer"), runId),
+            ErrorDetail.SeatForbidden(id, "checker", "block", listOf("planner", "builder", "watcher", "reviewer"), runId),
             block.error.detail
         )
         val cancel = seatRejected(snap(WORK, seat = seatFacts(memberSeat("builder"))), Trigger.User.CANCEL, "builder cancel")

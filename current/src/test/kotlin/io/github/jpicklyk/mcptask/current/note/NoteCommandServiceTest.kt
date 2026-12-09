@@ -1348,7 +1348,7 @@ class NoteCommandServiceTest {
 
     private fun checkerOn(item: WorkItem) = SeatCaller(seat = "checker", runId = seatRunId, itemId = item.id, human = false)
 
-    private val coordinatorOfRun = SeatCaller(seat = "coordinator", runId = seatRunId, itemId = null, human = false)
+    private val coordinatorOfRun = SeatCaller(seat = "orchestrator", runId = seatRunId, itemId = null, human = false)
     private val humanSeatCaller = SeatCaller(seat = null, runId = null, itemId = null, human = true)
 
     private fun seatWrite(
@@ -1628,13 +1628,13 @@ class NoteCommandServiceTest {
             // owned by a builder seat, by another human, and by a coordinator principal
             svc.upsert(seatWrite(item, "build-notes", "p-builder", builderOn(item), callerSeat = "builder")).ok()
             svc.upsert(seatWrite(item, "check-notes", "p-human-1", humanSeatCaller, body = "h1")).ok()
-            svc.upsert(seatWrite(item, "orch-notes", "p-coord", coordinatorOfRun, callerSeat = "coordinator")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-coord", coordinatorOfRun, callerSeat = "orchestrator")).ok()
 
             val expectedOwner =
                 mapOf(
                     "build-notes" to ("p-builder" to "builder"),
                     "check-notes" to ("p-human-1" to null),
-                    "orch-notes" to ("p-coord" to "coordinator")
+                    "orch-notes" to ("p-coord" to "orchestrator")
                 )
             for ((key, owner) in expectedOwner) {
                 val before = assertNotNull(stored(item, key))
@@ -1657,19 +1657,19 @@ class NoteCommandServiceTest {
         runBlocking {
             val item = persist(seatItem())
             val svc = seatService(setOf(item.id))
-            svc.upsert(seatWrite(item, "orch-notes", "p-old-coordinator", coordinatorOfRun, callerSeat = "coordinator", body = "old")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-old-coordinator", coordinatorOfRun, callerSeat = "orchestrator", body = "old")).ok()
 
-            svc.upsert(seatWrite(item, "orch-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "coordinator", body = "new")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "orchestrator", body = "new")).ok()
 
             val after = assertNotNull(stored(item, "orch-notes"))
             assertEquals("new", after.body)
             assertEquals("p-old-coordinator", after.ownerId, "owner unchanged")
-            assertEquals("coordinator", after.ownerSeat, "owner seat unchanged")
+            assertEquals("orchestrator", after.ownerSeat, "owner seat unchanged")
             assertEquals("p-new-coordinator", after.actorClaim?.id, "attribution changes")
-            assertEquals("coordinator", after.seat)
+            assertEquals("orchestrator", after.seat)
             // control: the coordinator is NOT admitted on another seat's key, so the Allow above is specific to the orchestrator seat
             svc
-                .upsert(seatWrite(item, "build-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "coordinator"))
+                .upsert(seatWrite(item, "build-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "orchestrator"))
                 .assertSeatOwned(item, "build-notes", "builder", "coordinator on a builder key")
         }
 
@@ -1680,7 +1680,7 @@ class NoteCommandServiceTest {
             // no run: the resolver knows no member. The writes use the same callers as R1a-R1c.
             val svc = seatService(emptySet())
             svc.upsert(seatWrite(item, "build-notes", "p-first", builderOn(item), callerSeat = "builder", body = "first")).ok()
-            svc.upsert(seatWrite(item, "orch-notes", "p-old-coordinator", coordinatorOfRun, callerSeat = "coordinator", body = "old")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-old-coordinator", coordinatorOfRun, callerSeat = "orchestrator", body = "old")).ok()
 
             val cases =
                 listOf(
@@ -1693,7 +1693,7 @@ class NoteCommandServiceTest {
                     Triple(
                         "a coordinator of another principal",
                         "orch-notes",
-                        seatWrite(item, "orch-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "coordinator", body = "x")
+                        seatWrite(item, "orch-notes", "p-new-coordinator", coordinatorOfRun, callerSeat = "orchestrator", body = "x")
                     )
                 )
             for ((label, key, command) in cases) {
@@ -1731,11 +1731,11 @@ class NoteCommandServiceTest {
 
             svc.upsert(seatWrite(item, "build-notes", "p-builder", builderOn(item), callerSeat = "builder", body = "b")).ok()
             svc.upsert(seatWrite(item, "check-notes", "p-human", humanSeatCaller, body = "h")).ok()
-            svc.upsert(seatWrite(item, "orch-notes", "p-coord", coordinatorOfRun, callerSeat = "coordinator", body = "c")).ok()
+            svc.upsert(seatWrite(item, "orch-notes", "p-coord", coordinatorOfRun, callerSeat = "orchestrator", body = "c")).ok()
 
             assertEquals("p-builder" to "builder", stored(item, "build-notes")?.let { it.ownerId to it.ownerSeat })
             assertEquals("p-human" to null, stored(item, "check-notes")?.let { it.ownerId to it.ownerSeat })
-            assertEquals("p-coord" to "coordinator", stored(item, "orch-notes")?.let { it.ownerId to it.ownerSeat })
+            assertEquals("p-coord" to "orchestrator", stored(item, "orch-notes")?.let { it.ownerId to it.ownerSeat })
         }
 
     @Test

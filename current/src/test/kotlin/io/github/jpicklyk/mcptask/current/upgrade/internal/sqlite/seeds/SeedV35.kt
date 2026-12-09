@@ -234,7 +234,8 @@ object SeedV35 : MigrationSeed(35) {
         named("idx_run_seats_run_status", listOf("run_id", "status"), unique = 0, partial = 0)
         named("idx_run_seats_item", listOf("item_id"), unique = 0, partial = 0)
         named("uq_run_seats_active", listOf("run_id", "item_id", "seat"), unique = 1, partial = 1)
-        named("uq_run_seats_coordinator", listOf("run_id"), unique = 1, partial = 1)
+        // V42 renamed the run-token index and its literal (coordinator to orchestrator); [verify] runs at the latest schema.
+        named("uq_run_seats_orchestrator", listOf("run_id"), unique = 1, partial = 1)
 
         // The remaining indexes are SQLite's own: the primary key (id) and the UNIQUE token_hash, both unique and full.
         val implicit = indexes.filterKeys { it.startsWith("sqlite_autoindex_") }
@@ -393,13 +394,14 @@ object SeedV35 : MigrationSeed(35) {
         assertEquals(5, count(conn, "run_seats"), "control: exactly the five accepted rows exist")
         deleteSeats(conn)
 
-        // The coordinator rows carry no item (NULL item_id is distinct in a unique index), so a second index bounds them per run.
+        // The run-token rows carry no item (NULL item_id is distinct in a unique index), so a second index bounds them per run. Their
+        // stored value is `orchestrator` since V42, and [verify] runs at the latest schema.
         fun coordinator(
             name: String,
             hash: String,
             run: ByteArray,
             vararg more: Pair<String, Any?>
-        ) = insertSeat(conn, "id" to id(name), "token_hash" to hash, "run_id" to run, "item_id" to null, "seat" to "coordinator", *more)
+        ) = insertSeat(conn, "id" to id(name), "token_hash" to hash, "run_id" to run, "item_id" to null, "seat" to "orchestrator", *more)
 
         coordinator("c1", HASH_A, RUN_ONE)
         assertFailsWith<SQLException>("a second ACTIVE coordinator row for one run must be rejected") { coordinator("c2", HASH_B, RUN_ONE) }
@@ -425,7 +427,7 @@ object SeedV35 : MigrationSeed(35) {
                 "id" to BaselineDataset.id("seed35-cas-c"),
                 "token_hash" to "7".repeat(64),
                 "item_id" to null,
-                "seat" to "coordinator"
+                "seat" to "orchestrator"
             )
             assertEquals(3, count(conn, "run_seats"), "control: all three seat rows exist")
 

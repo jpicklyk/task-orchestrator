@@ -121,7 +121,7 @@ class RunsLivenessDisplacementTest {
             clock.advanceSeconds(40)
             val t0 = clock.now()
             assertTrue(w.assign(run, w.m1, "builder").reply.ok())
-            val coordinator = { w.seatsOfRun(run.runId).single { it["seat"] == "coordinator" } }
+            val coordinator = { w.seatsOfRun(run.runId).single { it["seat"] == "orchestrator" } }
             assertEquals(t0, w.stamp(coordinator()["last_seen_at"]), "fixture: the op touched the coordinator at t0")
             assertEquals(t0, w.stamp(runRow(w, run)["coordinator_seen_at"]), "fixture: and the run's sign of life")
 

@@ -853,12 +853,12 @@ decision_classes:
                     "the raiser id without the seat" to raiser(ORCH, seat = null),
                     "the raiser id under another seat" to raiser(ORCH, seat = "reviewer"),
                     "the coordinator of another run" to
-                        caller("api:coord-b", PrincipalKind.SERVICE, ProofStatus.ISSUED, seat = "coordinator", runId = f.runB),
+                        caller("api:coord-b", PrincipalKind.SERVICE, ProofStatus.ISSUED, seat = "orchestrator", runId = f.runB),
                     "a member seat of the decision's run" to
                         caller("api:member", PrincipalKind.SERVICE, ProofStatus.ISSUED, seat = "implementer", runId = f.runA)
                 )
             for ((what, who) in refused) {
-                assertForbiddenKind(f.svc.withdraw(d.id, who).err(), "coordinator,raiser", what)
+                assertForbiddenKind(f.svc.withdraw(d.id, who).err(), "orchestrator,raiser", what)
             }
             assertEquals("open", row(d.id)["status"])
             assertEquals(eventsBefore, decisionEventCount())
@@ -874,7 +874,7 @@ decision_classes:
             f.svc
                 .withdraw(
                     d.id,
-                    caller("api:coord-a", PrincipalKind.SERVICE, ProofStatus.ISSUED, seat = "coordinator", runId = f.runA)
+                    caller("api:coord-a", PrincipalKind.SERVICE, ProofStatus.ISSUED, seat = "orchestrator", runId = f.runA)
                 ).ok()
             assertEquals("withdrawn", row(d.id)["status"])
         }
@@ -2216,7 +2216,7 @@ decision_classes:
             val stranger = w.writeDirector("""{"op":"withdraw","decisionId":"$byOrch"}""", dtHuman)
             assertEquals("forbidden", stranger.code(), "$stranger")
             assertEquals("principal_kind", stranger.find("scope", stranger.error()))
-            assertEquals("coordinator,raiser", stranger.find("required", stranger.error()))
+            assertEquals("orchestrator,raiser", stranger.find("required", stranger.error()))
             assertEquals("open", statusOf(w, byOrch))
 
             assertTrue(w.writeDirector("""{"op":"withdraw","decisionId":"$byOrch"}""", dtOrch).ok(), "the raiser")

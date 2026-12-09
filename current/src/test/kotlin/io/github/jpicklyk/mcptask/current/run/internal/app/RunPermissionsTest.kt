@@ -207,7 +207,7 @@ class RunPermissionsTest {
 
     /** The seat context a coordinator token resolves to for [run] (the run-scoped pseudo-seat has no item). */
     private fun coordinatorSeat(run: Run) =
-        SeatContext(runId = run.id, assignmentId = UUID.randomUUID(), itemId = null, seat = "coordinator")
+        SeatContext(runId = run.id, assignmentId = UUID.randomUUID(), itemId = null, seat = "orchestrator")
 
     /** The seat context of a member seat token for [run]. */
     private fun memberSeat(
@@ -258,12 +258,15 @@ class RunPermissionsTest {
         for (seat in listOf(
             "implementer",
             "planner",
-            "Coordinator",
-            "COORDINATOR",
-            "coordinator ",
-            " coordinator",
-            "coordinators",
-            "coord"
+            "Orchestrator",
+            "ORCHESTRATOR",
+            "orchestrator ",
+            " orchestrator",
+            "orchestrators",
+            "orch",
+            "orchestrator-legacy",
+            // the retired run-token value is an ordinary member seat name since V42
+            "coordinator"
         )) {
             assertFalse(RunPermissions.isOrchestrator(rest("rw-coord").under(memberSeat(run, seat)), run), "member seat [$seat]")
         }
@@ -405,11 +408,11 @@ class RunPermissionsTest {
 
     @Test
     fun `the required strings of the three rows are the listed kinds`() {
-        assertEquals("coordinator,director,human", RunPermissions.CLOSE_REQUIRED)
+        assertEquals("orchestrator,director,human", RunPermissions.CLOSE_REQUIRED)
         assertEquals("director,human", RunPermissions.PAUSE_REQUIRED)
         assertEquals("director,human", RunPermissions.REISSUE_REQUIRED)
-        assertEquals("coordinator", RunPermissions.UPDATE_REQUIRED)
-        assertEquals("coordinator", RunPermissions.ASSIGN_REQUIRED)
+        assertEquals("orchestrator", RunPermissions.UPDATE_REQUIRED)
+        assertEquals("orchestrator", RunPermissions.ASSIGN_REQUIRED)
         assertEquals("seat", RunPermissions.END_SEAT_REQUIRED)
     }
 

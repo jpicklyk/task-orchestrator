@@ -182,7 +182,7 @@ class CascadeSeatBlockedTest {
         item: WorkItem?
     ) = SeatCaller(seat = seat, runId = run, itemId = item?.id, human = false)
 
-    private fun coordinatorOf(run: UUID) = SeatCaller(seat = "coordinator", runId = run, itemId = null, human = false)
+    private fun coordinatorOf(run: UUID) = SeatCaller(seat = "orchestrator", runId = run, itemId = null, human = false)
 
     private val humanCaller = SeatCaller(seat = null, runId = null, itemId = null, human = true)
 
@@ -282,7 +282,7 @@ class CascadeSeatBlockedTest {
         runBlocking {
             val d = seatDriver(dir)
             val blockedFam = d.family(Kind.START, "token-less")
-            val controlFam = d.family(Kind.START, "coordinator")
+            val controlFam = d.family(Kind.START, "orchestrator")
 
             d.suppressed(Kind.START, blockedFam, SeatCaller.NONE, "token-less start cascade")
             d.cascaded(Kind.START, controlFam, coordinatorOf(controlFam.run!!), "control: the coordinator starts the same shape")
@@ -310,7 +310,7 @@ class CascadeSeatBlockedTest {
         runBlocking {
             val d = seatDriver(dir)
             val blockedFam = d.family(Kind.REOPEN, "token-less")
-            val controlFam = d.family(Kind.REOPEN, "coordinator")
+            val controlFam = d.family(Kind.REOPEN, "orchestrator")
 
             d.suppressed(Kind.REOPEN, blockedFam, SeatCaller.NONE, "token-less reopen cascade")
             d.cascaded(Kind.REOPEN, controlFam, coordinatorOf(controlFam.run!!), "control: the coordinator reopens the same shape")

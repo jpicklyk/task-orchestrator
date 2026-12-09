@@ -334,7 +334,7 @@ class RunsDirectorRouteTest {
             val runId = client.open()
             val refused = client.plain(ops.ops(ops.close(runId, "cancelled")), other)
             assertEquals(207, refused.status.value)
-            assertTrue("\"required\":\"coordinator,director,human\"" in refused.text(), refused.text())
+            assertTrue("\"required\":\"orchestrator,director,human\"" in refused.text(), refused.text())
             assertEquals("open", client.statusOf(runId))
 
             val closed = client.director(ops.ops(ops.close(runId, "cancelled")), other)
