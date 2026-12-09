@@ -6,6 +6,7 @@ import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
+import io.github.jpicklyk.mcptask.current.test.P7Raw
 import io.github.jpicklyk.mcptask.current.test.createCommand
 import io.github.jpicklyk.mcptask.current.test.orFail
 import io.github.jpicklyk.mcptask.current.test.patchOf
@@ -162,6 +163,21 @@ class CrossRootMoveSchemaCheckTest {
             f.moveToB(untyped).orFail()
 
             assertEquals(f.rootB.id, f.rig.reload(untyped).parentId)
+        }
+
+    @Test
+    fun `a move of an item stored with the legacy untyped residue is allowed like a blank type`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val f = fixture(dir)
+            val legacy = f.rig.seed("legacy untyped", f.rootA)
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET type = ? WHERE id = ?", "untyped", legacy.id)
+            assertEquals("untyped", f.rig.reload(legacy).type)
+
+            f.moveToB(legacy).orFail()
+
+            assertEquals(f.rootB.id, f.rig.reload(legacy).parentId)
         }
 
     @Test

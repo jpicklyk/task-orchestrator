@@ -10,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.test.P7Raw
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
@@ -491,6 +492,31 @@ class DependencyCommandServiceTest {
 
             assertAncestorRejected(service.create(listOf(dep(b, c), dep(a, child)), caller = null).err())
             assertEquals(0, stored(a, b, c, child).size)
+        }
+
+    @Test
+    fun `create fails closed when an endpoint's ancestor chain is truncated by a missing ancestor or a cycle`(): Unit =
+        runBlocking {
+            val orphan = childOf("orphan", a)
+            // The orphan's parent row is gone: its chain is unknown, so the edge cannot be judged and nothing is stored.
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET parent_id = ? WHERE id = ?", UUID.randomUUID(), orphan)
+
+            val missing = service.create(listOf(dep(orphan, b)), caller = null).err()
+            assertEquals(ErrorCode.INTERNAL, missing.code)
+            assertTrue(missing.message.contains(orphan.toString()), missing.message)
+            assertEquals(0, stored(orphan, b).size, "a refused request stores nothing")
+
+            val x = childOf("x", a)
+            val y = childOf("y", a)
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET parent_id = ? WHERE id = ?", y, x)
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET parent_id = ? WHERE id = ?", x, y)
+
+            val cyclic = service.create(listOf(dep(c, x)), caller = null).err()
+            assertEquals(ErrorCode.INTERNAL, cyclic.code)
+            assertEquals(0, stored(c, x).size)
+
+            // RELATES_TO never reads the hierarchy, so it still stores between the same items.
+            service.create(listOf(dep(orphan, b, DependencyType.RELATES_TO)), caller = null).ok()
         }
 
     @Test
