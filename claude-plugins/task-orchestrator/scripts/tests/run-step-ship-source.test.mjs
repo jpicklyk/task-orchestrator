@@ -65,7 +65,7 @@ function fakeServer(f, over = {}) {
   const s = {
     roots: { [A]: ROOT, [B]: ROOT },
     run: { runId: SERVER_RUN, rootId: ROOT, status: 'closed', terminalReason: 'completed', hints: { plan: PLAN_ID, method: 'A', worktreeMode: 'shared', worktree: f.wt, branch: 'feat/x' } },
-    seats: [{ seat: 'coordinator' }, { itemId: A, seat: 'implementer' }, { itemId: A, seat: 'reviewer' }, { itemId: A, seat: 'implementer' }, { itemId: B, seat: 'implementer' }],
+    seats: [{ seat: 'orchestrator' }, { itemId: A, seat: 'implementer' }, { itemId: A, seat: 'reviewer' }, { itemId: A, seat: 'implementer' }, { itemId: B, seat: 'implementer' }],
     runSteps: undefined,
     items: { [A]: { ...READY }, [B]: { ...READY } },
     decision: { status: 'open' },

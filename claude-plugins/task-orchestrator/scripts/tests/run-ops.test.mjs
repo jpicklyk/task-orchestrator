@@ -110,7 +110,7 @@ function resultDoc(overrides = {}) {
 }
 function seatRow(itemId, seat, status) {
   return {
-    assignmentId: `asg-${seat}-${itemId || 'coordinator'}`, ...(itemId ? { itemId } : {}), seat, attempt: 1, status,
+    assignmentId: `asg-${seat}-${itemId || 'orchestrator'}`, ...(itemId ? { itemId } : {}), seat, attempt: 1, status,
     assignedAt: '2026-10-16T10:00:00Z', usage: { tokens: 0, costUsd: 0 },
   }
 }
@@ -297,12 +297,12 @@ test('S3 (probe): an unknown item short exits 2', () => {
 // S8 - run-ops end-seats [D3]
 // ============================================================================================
 
-test('S8: end-seats renders one end_seat per still-active member seat - done for a done stage, failed for a stopped stage - and skips the coordinator row and an ended row', () => {
+test('S8: end-seats renders one end_seat per still-active member seat - done for a done stage, failed for a stopped stage - and skips the orchestrator row and an ended row', () => {
   const { dir, bound, boundPath } = boundDoc()
   const seats = {
     runId: SERVER_RUN,
     seats: [
-      seatRow(null, 'coordinator', 'active'),
+      seatRow(null, 'orchestrator', 'active'),
       seatRow(A, 'planner', 'active'),
       seatRow(A, 'implementer', 'active'),
       seatRow(B, 'implementer', 'ended'),
@@ -333,9 +333,9 @@ test('S8 (abandoned): an active seat whose stage is neither done nor stopped (de
   assert.deepEqual(out.ops.map((o) => o.outcome), ['abandoned'])
 })
 
-test('S8 (probe): only a coordinator row renders zero ops (the run can close completed)', () => {
+test('S8 (probe): only an orchestrator row renders zero ops (the run can close completed)', () => {
   const { dir, boundPath } = boundDoc()
-  const seats = { runId: SERVER_RUN, seats: [seatRow(null, 'coordinator', 'active')] }
+  const seats = { runId: SERVER_RUN, seats: [seatRow(null, 'orchestrator', 'active')] }
   const out = ops(boundPath, 'end-seats', ['--seats', writeJson(dir, 'seats.json', seats), '--result', writeJson(dir, 'result.json', resultDoc())])
   assert.deepEqual(out.ops, [])
 })
@@ -513,7 +513,7 @@ test('AC12 walk: open -> bind-run -> assign (four) -> stage results -> end-seats
   const active = {
     runId: SERVER_RUN,
     seats: [
-      seatRow(null, 'coordinator', 'active'),
+      seatRow(null, 'orchestrator', 'active'),
       ...bound.args.items.flatMap((it) => it.stages.filter((s) => !s.inserted).map((s) => seatRow(it.id, s.seat, 'active'))),
     ],
   }
