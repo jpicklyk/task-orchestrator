@@ -1573,8 +1573,9 @@ decision_classes:
  * come from the credential: its kind wire and the seat), D8 and the published `api-reference.md` rows for `decisions_read list`
  * (newest first, id, class, severity, effectiveSeverity, status, overdue, question; runId, itemId, rootId and decisionIds filter;
  * `overdue` keeps the pending decisions past their expiry; a root outside the scope is left out; the principal id, host and
- * session id appear only for an ADMIN), D8 for `items_read context` (`decisions[{id, class, status, option?}]`, withdrawn excluded,
- * omitted when empty) and D12 (the run close snapshot counts the open and acknowledged decisions of the run).
+ * session id appear only for an ADMIN), the `decisions_write` `decisionId` of an element (a UUID or an 8-32 hex prefix; an unknown
+ * one is `not_found{kind: decision}`, one shared by two decisions `ambiguous_id`, any other form `invalid_request`), D8 for
+ * `items_read context` (`decisions[{id, class, status, option?}]`, withdrawn excluded, omitted when empty) and D12 (the run close snapshot counts the open and acknowledged decisions of the run).
  *
  * Self-resolved from public evidence (`current/docs/api-reference.md` and the registered goldens, not from the implementation): the
  * result keys are looked up by name anywhere in the element result, so a nesting choice does not decide a test; a decision id is the
@@ -2258,6 +2259,51 @@ decision_classes:
                 assertEquals("root", reply.find("scope", reply.error()), op)
             }
             assertEquals("open", statusOf(w, id))
+        }
+
+    private fun insertDecisionRow(
+        w: SeatWorld,
+        id: UUID,
+        dedupeKey: String
+    ) = w.exec(
+        "INSERT INTO decision_requests (id, root_id, class, answerers, severity, status, dedupe_key, scope_key, question, options, " +
+            "raised_by_id, raised_by_kind, raised_at, on_expiry) " +
+            "VALUES (?, ?, 'question', 'any-actor', 'low', 'open', ?, 'root', 'Seeded?', '[{\"key\":\"a\",\"label\":\"A\"}]', " +
+            "'api:seeded', 'service', '2026-10-10 12:00:00.000', 'escalate')",
+        id,
+        w.root.id,
+        dedupeKey
+    )
+
+    @Test
+    fun `decisions_write resolves a full id or a hex prefix of 8 to 32 digits and reports an ambiguous one`(): Unit =
+        world { w ->
+            val one = UUID.fromString("ab000000-0000-4000-8000-000000000001")
+            val two = UUID.fromString("ab000000-0000-4000-8000-000000000002")
+            val lone = UUID.fromString("cd000000-0000-4000-8000-000000000003")
+            insertDecisionRow(w, one, "s1")
+            insertDecisionRow(w, two, "s2")
+            insertDecisionRow(w, lone, "s3")
+
+            suspend fun answer(ref: String): Reply = w.writeDirector("""{"op":"answer","decisionId":"$ref","option":"a"}""", dtHuman)
+
+            suspend fun ack(ref: String): Reply = w.writeDirector("""{"op":"ack","decisionId":"$ref"}""", dtHuman)
+
+            assertTrue(answer(one.toString()).ok(), "a full dashed id")
+            assertEquals("answered", statusOf(w, one.toString()))
+            assertTrue(answer(two.toString().replace("-", "")).ok(), "32 hex digits")
+            assertEquals("answered", statusOf(w, two.toString()))
+            assertTrue(answer("cd000000").ok(), "a unique 8-digit prefix")
+            assertEquals("answered", statusOf(w, lone.toString()))
+            for (prefix in listOf("ab000000", "ab000000000040008000000000000000".take(31))) {
+                val ambiguous = ack(prefix)
+                assertEquals("ambiguous_id", ambiguous.code(), "prefix $prefix is shared by two decisions: $ambiguous")
+            }
+            val unknown = ack("ee000000")
+            assertEquals("not_found", unknown.code(), "a well-formed prefix nobody has: $unknown")
+            assertEquals("decision", detailKind(unknown))
+            assertInvalid(ack("cd00000"), "/decisionId", "7 digits is too short")
+            assertInvalid(ack("zzzzzzzz"), "/decisionId", "not hex")
         }
 
     // ------------------------------------------------------------------ items_read context and the run close snapshot
