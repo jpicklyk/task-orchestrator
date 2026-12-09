@@ -138,10 +138,10 @@ class DependencyCommandService(
         val storedKeys = HashMap<Triple<UUID, UUID, DependencyType>, Dependency>()
         for (row in stored.values.flatten()) {
             val n = row.normalized()
-            storedKeys.putIfAbsent(Triple(n.fromItemId, n.toItemId, n.type), row)
+            storedKeys.putIfAbsent(duplicateKey(n), row)
         }
         for (dep in normalized) {
-            val existing = storedKeys[Triple(dep.fromItemId, dep.toItemId, dep.type)] ?: continue
+            val existing = storedKeys[duplicateKey(dep)] ?: continue
             return duplicate(
                 "A dependency of type ${dep.type} already exists between items ${dep.fromItemId} and ${dep.toItemId}",
                 existing.id.toString()
@@ -280,12 +280,23 @@ class DependencyCommandService(
         return null
     }
 
+    /**
+     * The identity two edges are duplicates by: the normalized (from, to, type). RELATES_TO is symmetric, so its
+     * endpoints are ordered and the reverse edge is the same key.
+     */
+    private fun duplicateKey(dep: Dependency): Triple<UUID, UUID, DependencyType> =
+        if (dep.type == DependencyType.RELATES_TO && dep.fromItemId > dep.toItemId) {
+            Triple(dep.toItemId, dep.fromItemId, dep.type)
+        } else {
+            Triple(dep.fromItemId, dep.toItemId, dep.type)
+        }
+
     /** Normalizes [deps] and rejects a duplicate within the request. */
     private fun checkRequest(deps: List<Dependency>): Outcome<List<Dependency>> {
         val normalized = deps.map { it.normalized() }
         val seen = HashSet<Triple<UUID, UUID, DependencyType>>()
         for (dep in normalized) {
-            if (!seen.add(Triple(dep.fromItemId, dep.toItemId, dep.type))) {
+            if (!seen.add(duplicateKey(dep))) {
                 return Outcome.Err(
                     duplicate("Duplicate dependency within batch: ${dep.fromItemId} -> ${dep.toItemId} (${dep.type})", null)
                 )
