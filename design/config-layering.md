@@ -72,7 +72,6 @@ One file with one reader (the run-wave snapshot), so it is split by section, not
 | `redProofShapesWithoutOrchestrator` | Z4 Project process | Which red-proof shapes the project's process leaves the orchestrator nothing to run for |
 | `branchPrefix`, `maxItems` | Z4 Project process | |
 | `review.{mode, skill, onFail}` | Z4 Project process | **Target**: `review.step` is removed. Today it names a heading in project prose (`"wave.md Step 5"` in this repository), which breaks on any edit and no check sees; the named skill declares its own hand-off entry. See [run-execution.md](run-execution.md), "Review hand-off" |
-| `postRun[]` | Z4 Project process | Deprecated, read for one release: declare `run_steps` in the project config |
 
 ### Project dispatch overlay
 

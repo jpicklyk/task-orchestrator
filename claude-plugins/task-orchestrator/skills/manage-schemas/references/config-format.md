@@ -867,7 +867,7 @@ A top-level list (server file or per-root document) of the project's steps aroun
 | `skill`, `rule` | The step's procedure (a skill name) and its must-dos (a rule key); at least one |
 | `applies_to` | Optional repo-relative file patterns that select the step |
 
-An entry has no `command`: every client of the root shares the document, so a command stays in the checkout, in what the skill or rule names. `run-profile.json` `postRun` is deprecated and read for one release, when config declares no `run_steps` or the server does not serve them.
+An entry has no `command`: every client of the root shares the document, so a command stays in the checkout, in what the skill or rule names.
 
 ```yaml
 run_steps:

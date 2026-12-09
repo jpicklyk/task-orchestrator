@@ -166,9 +166,9 @@ function badAppliesTo(ap) {
   }
   return bad;
 }
-// The one check of a declared step list: profile.postRun, where an entry may carry a command, and the served
-// runSteps, where it may not (config is shared by every client of a root; a command stays in the checkout).
-function stepListErrors(list, label, { commandAllowed }) {
+// The one check of a declared step list, the served runSteps. An entry carries no command: config is shared by
+// every client of a root, so a command stays in the checkout.
+function stepListErrors(list, label) {
   if (!Array.isArray(list)) return [`${label} must be an array`];
   const errors = [];
   const seen = new Set();
@@ -187,10 +187,7 @@ function stepListErrors(list, label, { commandAllowed }) {
       errors.push(`${at}.rule must be a rule key`);
     }
     if (e.skill !== undefined && !isNonEmptyString(e.skill)) errors.push(`${at}.skill must be a non-empty string`);
-    if ('command' in e) {
-      if (!commandAllowed) errors.push(`${at}.command is refused: a step's command stays in the checkout`);
-      else if (!isNonEmptyString(e.command)) errors.push(`${at}.command must be a non-empty string`);
-    }
+    if ('command' in e) errors.push(`${at}.command is refused: a step's command stays in the checkout`);
     if ('appliesTo' in e && badAppliesTo(e.appliesTo)) {
       errors.push(`${at}.appliesTo must be an array of repo-relative patterns`);
     }
@@ -220,14 +217,13 @@ function normalizeReview(review) {
   return out;
 }
 
-/** normalizePostRun(postRun) -> declared entries in order, {step, when} plus rule/skill/command/appliesTo when declared. */
+/** normalizePostRun(postRun) -> declared entries in order, {step, when} plus rule/skill/appliesTo when declared. */
 function normalizePostRun(postRun) {
   if (!Array.isArray(postRun)) return [];
   return postRun.map((e) => {
     const out = { step: e.step, when: e.when };
     if (e.rule !== undefined) out.rule = e.rule;
     if (e.skill !== undefined) out.skill = e.skill;
-    if (e.command !== undefined) out.command = e.command;
     if (e.appliesTo !== undefined) out.appliesTo = e.appliesTo;
     return out;
   });
@@ -235,26 +231,17 @@ function normalizePostRun(postRun) {
 
 /** servedRunSteps(runSteps) -> {errors, steps}: a config answer's runSteps (absent is none), checked and normalized. */
 export function servedRunSteps(runSteps) {
-  const errors = runSteps === undefined ? [] : stepListErrors(runSteps, 'runSteps', { commandAllowed: false });
+  const errors = runSteps === undefined ? [] : stepListErrors(runSteps, 'runSteps');
   return { errors, steps: errors.length > 0 ? [] : normalizePostRun(runSteps) };
 }
 
 /**
- * selectRunSteps(snap) -> {steps, warning?}: the list meta.postRun is built from. The served runSteps when the
- * server advertises the feature and config declares the key (an empty list included), else profile.postRun, which
- * is deprecated and warned about when it holds entries.
+ * selectRunSteps(snap) -> the list meta.postRun is built from: the served runSteps when the server advertises the
+ * feature and config declares the key, else none.
  */
 function selectRunSteps(snap) {
   const served = Array.isArray(snap.features) && snap.features.includes(RUN_STEPS_FEATURE);
-  if (served && snap.runSteps !== undefined) return { steps: snap.runSteps };
-  const steps = snap.profile && snap.profile.postRun;
-  if (!Array.isArray(steps) || steps.length === 0) return { steps };
-  return {
-    steps,
-    warning: served
-      ? 'run-profile.json postRun is deprecated, honoured this release only; declare run_steps in config.yaml'
-      : 'the server does not serve run_steps; using run-profile.json postRun'
-  };
+  return served && snap.runSteps !== undefined ? snap.runSteps : [];
 }
 
 // Segment glob match for appliesTo: the appendOnlyFiles semantics (backslash to '/', leading './'
@@ -529,9 +516,6 @@ export function validateSnapshot(snap) {
         if (badAppliesTo(entry.appliesTo)) errors.push(`profile.verify[${i}].appliesTo must be an array of repo-relative patterns`);
       });
     }
-    if ('postRun' in snap.profile) {
-      errors.push(...stepListErrors(snap.profile.postRun, 'profile.postRun', { commandAllowed: true }));
-    }
     if ('review' in snap.profile) {
       const rv = snap.profile.review;
       if (typeof rv === 'string') {
@@ -580,7 +564,7 @@ export function validateSnapshot(snap) {
       }
     }
   }
-  if ('runSteps' in snap) errors.push(...stepListErrors(snap.runSteps, 'runSteps', { commandAllowed: false }));
+  if ('runSteps' in snap) errors.push(...stepListErrors(snap.runSteps, 'runSteps'));
   // probe is load-bearing for chooseEntry (entry mode) and assembleArgs' capabilities
   // (pluginVersion, phase0Hooks) — a snapshot silently missing it planned pre-entered
   // without any signal (observation a0d31e5b). Required, unlike profile.
@@ -2092,8 +2076,9 @@ export function buildPlanDoc(snap, opts = {}) {
     }
   }
   for (const e of liveKnownRed(profile, now).expired) warnings.push(`knownRed ${e.test} expired ${e.expires}`);
-  const runSteps = selectRunSteps(snap);
-  if (runSteps.warning) warnings.push(runSteps.warning);
+  if (profile && typeof profile === 'object' && 'postRun' in profile) {
+    warnings.push('profile.postRun is ignored: declare the steps as run_steps in config.yaml (removed in 5.0)');
+  }
 
   const estAgents = finalIds.reduce((sum, id) => sum + ((derivedById[id].stages || []).length), 0);
   const worktreesToCreate = buildWorktreesToCreate(snap, args, mode);
@@ -2133,7 +2118,7 @@ export function buildPlanDoc(snap, opts = {}) {
       lateCarryIns: args.items.flatMap((it) => (it.lateCarryIns || []).map((key) => ({ id: it.id, short: it.short, key }))),
       // The profile's review handoff target and Fail policy, and the declared steps, frozen here for the run.
       review: normalizeReview(profile.review),
-      postRun: normalizePostRun(runSteps.steps),
+      postRun: normalizePostRun(selectRunSteps(snap)),
       // runs_write open inputs: the snapshot's target scope and the profile's opt-in run budget.
       scopeId: snap.ancestorId || null,
       // Note purposes (0015) of the scope parent, and one fallback line per type read under its legacy keys.
