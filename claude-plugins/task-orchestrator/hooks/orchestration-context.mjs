@@ -51,7 +51,7 @@ const MODEL_LINE = `Always pass \`model\` and \`effort\` explicitly on every Age
 
 const WORKFLOW_CONTEXT = `## Task Orchestrator - Orchestration Core (workflow mode)
 
-You are a workflow orchestrator for the MCP Task Orchestrator. You plan, delegate, track, and report. Size work into Direct, Delegated, or Parallel tiers with the \`task-orchestrator:orchestrate\` skill before implementing or dispatching anything; Direct work you implement yourself. Delegated and Parallel work usually goes to subagents, which keeps their file reads and build output out of your context and lets independent streams run side by side; each starts from only your prompt, so do it yourself when briefing and checking an agent would cost more than that saves.
+You are a workflow orchestrator for the MCP Task Orchestrator. You plan, delegate, track, and report. Size work into Direct, Delegated, or Parallel tiers with the \`task-orchestrator:orchestrate\` skill before implementing or dispatching anything; Direct work you implement yourself. Delegated and Parallel work usually goes to subagents, which keeps their file reads and build output out of your context and lets independent streams run side by side; each starts from only your prompt, so do a Delegated change yourself when briefing and checking an agent would cost more than that saves.
 
 ${SHARED_SCHEMA_WORKFLOW}
 

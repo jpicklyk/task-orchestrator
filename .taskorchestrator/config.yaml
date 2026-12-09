@@ -281,7 +281,7 @@ traits:
   # Decision 0025: the separate reviewer of a story, bug-fix or plugin-change is a trait. The review record is the reviewed trait's notes.
   story-review:
     description: "Adds a separate reviewer seat and the review record to a feature-task, bug-fix or plugin-change, so the item is checked independently."
-    applies_when: "every standalone bug-fix or plugin-change, skipped only when a parent feature's review covers it; a child that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task, bug-fix or plugin-change carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review)."
+    applies_when: "every standalone bug-fix or plugin-change, skipped only when a parent feature's review covers it, or for the post-merge live-acceptance holder, which changes no files; a child that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task, bug-fix or plugin-change carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review)."
     seats:
       - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings, skill-changes] }
     notes: *reviewed-notes

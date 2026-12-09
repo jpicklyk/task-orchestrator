@@ -17,7 +17,7 @@ Each trait's applicability is its `appliesWhen` in `config` `effective`. What co
 - A `feature-task`, `bug-fix` or `plugin-change` has no reviewer or planner of its own: its
   implementer tests and self-reviews it (decision 0025).
   - Apply `story-review` to every standalone `bug-fix` or `plugin-change`; skip it only when a parent
-    feature's review covers the item.
+    feature's review covers the item, or for the post-merge live-acceptance holder (it changes no files).
   - Apply it also when a later child builds on the item and its risk justifies an independent check
     first, and always together with a trait that adds review notes (`needs-test-author`,
     `needs-plugin-update`, `needs-api-compat-review`, `needs-security-review`,

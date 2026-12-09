@@ -125,7 +125,7 @@ throws unless `prompt` is a non-empty string (the CLI exits non-zero without `--
 - A headless process fails rather than pauses on a usage limit. `--max-budget-usd` bounds the
   spend; a failed run is resumed from the server's run state, not from the process.
 - Do not set `TASK_ORCHESTRATOR_MODE`. `headless-iteration` is the Ralph driver's marker: it turns
-  off plugin hooks for the whole process, the dispatch-model and phase guards among them.
+  off the dispatch-model and phase guards, among other hooks.
 
 ## Orchestrator reports
 
