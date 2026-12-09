@@ -42,7 +42,6 @@ class NetworkntConfigStructuralValidator : ConfigStructuralValidator {
         return schema
             .validate(instance)
             .map(::toViolation)
-            .distinct()
             .sortedWith(compareBy({ it.path }, { it.reason }))
     }
 

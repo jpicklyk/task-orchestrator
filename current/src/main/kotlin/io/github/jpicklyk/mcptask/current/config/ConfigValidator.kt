@@ -50,9 +50,7 @@ fun interface ConfigStructuralValidator {
  * `work_item_schemas` and the legacy `note_schemas` cannot be combined; every `default_traits` entry must name a
  * trait defined in the document or in the server layer; every trait `resources[].key` must be declared in the server
  * resource registry; a `lifecycle: none` schema declares no `seats` of its own and no `required: true` note (a
- * lifecycle-free item has no phase, so no gate could ever enforce either); the `runs:` block (allowed in either scope)
- * follows [runsValueViolations], the `decision_classes:` block (either scope) [decisionClassesValueViolations] and
- * the `run_steps:` list (either scope) [runStepsValueViolations]; a
+ * lifecycle-free item has no phase, so no gate could ever enforce either); a
  * schema merged with its default traits, and a trait on its own, holds at most one `satisfied_by` entry. For
  * a [ConfigScope.SERVER] document the
  * document is the server layer, so it is checked against
@@ -71,7 +69,8 @@ class ConfigValidator(
 ) {
     /**
      * Validates an already-parsed [parsed] outcome. The document must have been parsed in [ParseMode.STRICT]; its
-     * `errors` are the parser's former soft skips.
+     * `errors` are the parser's findings, which own every value fact (a block's value rules live in the parser, never
+     * here: this pass adds only what needs more than the document alone, such as the server layer or the scope).
      */
     fun validate(
         parsed: ConfigDocumentParser.Outcome.Parsed,
@@ -90,21 +89,15 @@ class ConfigValidator(
     ): ConfigValidationResult {
         val document = parsed.document
         val root = parsed.rawRoot
-        val errors = LinkedHashMap<Pair<String, String>, ConfigViolation>()
+        val errors = document.errors.toMutableList()
         var semanticWarnings: List<ConfigViolation> = emptyList()
 
-        fun add(violation: ConfigViolation) {
-            errors.putIfAbsent(violation.path to violation.reason, violation)
-        }
-
-        document.errors.forEach(::add)
-        val parserPaths = document.errors.mapTo(HashSet()) { it.path }
         if (root != null) {
-            structural
-                .validate(root)
-                .filter { it.path !in parserPaths }
-                .forEach(::add)
-            semantic(document, root, scope, serverLayer).forEach(::add)
+            // The parser owns every value fact, so a value it flags is reported once, in its words: the structural
+            // pass, which states the same facts for editors, adds only what the parser did not flag.
+            val parserPaths = document.errors.mapTo(HashSet()) { it.path }
+            errors += structural.validate(root).filter { it.path !in parserPaths }
+            errors += semantic(document, root, scope, serverLayer)
             semanticWarnings =
                 traitOrderWarnings(document, root, scope, serverLayer) +
                 unownedRequiredNoteWarnings(document, scope, serverLayer) +
@@ -114,8 +107,8 @@ class ConfigValidator(
 
         val order = compareBy<ConfigViolation>({ it.path }, { it.reason })
         return ConfigValidationResult(
-            errors = errors.values.sortedWith(order),
-            warnings = (document.warningViolations + semanticWarnings).distinct().sortedWith(order),
+            errors = errors.sortedWith(order),
+            warnings = (document.warningViolations + semanticWarnings).sortedWith(order),
         )
     }
 
@@ -160,7 +153,7 @@ class ConfigValidator(
      * declares no `skills`; a seat of a type here whose dispatch (its type's `default_traits` dispatch for its phase and
      * seat, each unset or cleared field taking the seat entry's value) resolves without a model or an effort. The
      * required-unowned-note case is [validate]'s warning and is not repeated here. The result is
-     * distinct and sorted by path, then reason. The caller passes a valid document (the paths use the positions of a
+     * sorted by path, then reason. The caller passes a valid document (the paths use the positions of a
      * strict parse; the parser collapses a repeated seat rule or skill, so those two use raw positions).
      */
     fun lint(
@@ -575,7 +568,7 @@ class ConfigValidator(
             }
         }
 
-        return out.distinct().sortedWith(compareBy({ it.path }, { it.reason }))
+        return out.sortedWith(compareBy({ it.path }, { it.reason }))
     }
 
     /**
@@ -836,10 +829,6 @@ class ConfigValidator(
 
         out.addAll(satisfiedByCountViolations(document, scope, serverLayer))
 
-        if (root.containsKey("runs")) out.addAll(runsValueViolations(root["runs"]))
-        if (root.containsKey("decision_classes")) out.addAll(decisionClassesValueViolations(root["decision_classes"]))
-        if (root.containsKey("run_steps")) out.addAll(runStepsValueViolations(root["run_steps"]))
-
         val traits = root["traits"] as? Map<*, *>
         traits?.forEach { (traitName, traitValue) ->
             val resources = (traitValue as? Map<*, *>)?.get("resources") as? List<*> ?: return@forEach
@@ -902,229 +891,11 @@ class ConfigValidator(
     companion object {
         private val SERVER_ONLY_KEYS = listOf("resources")
 
-        /** The `runs.budgets` ceilings that are checked: both are integers. */
-        private val RUN_INTEGER_CEILINGS = listOf("attempts_per_seat", "max_active_seats")
-
-        /**
-         * The value rules of the top-level `runs:` block [raw]: it is a mapping; `stall_after` is an integer greater
-         * than 0; `budgets` is a mapping whose ceilings are each greater than 0 (`attempts_per_seat` and
-         * `max_active_seats`, integers). Unknown keys are not reported here (the
-         * parser and the structural schema report them). The parser reports the same findings with the same paths and
-         * reasons, so a strict validation lists each once.
-         */
-        fun runsValueViolations(raw: Any?): List<ConfigViolation> {
-            val runs = raw as? Map<*, *> ?: return listOf(ConfigViolation(pointer("runs"), "runs must be a mapping"))
-            val out = mutableListOf<ConfigViolation>()
-            if (runs.containsKey("stall_after") && !isPositiveInteger(runs["stall_after"], Int.MAX_VALUE.toLong())) {
-                out.add(ConfigViolation(pointer("runs", "stall_after"), "stall_after must be an integer greater than 0 (seconds)"))
-            }
-            if (runs.containsKey("budgets")) {
-                val budgets = runs["budgets"] as? Map<*, *>
-                if (budgets == null) {
-                    out.add(ConfigViolation(pointer("runs", "budgets"), "budgets must be a mapping"))
-                } else {
-                    for (key in RUN_INTEGER_CEILINGS) {
-                        if (!budgets.containsKey(key)) continue
-                        if (!isPositiveInteger(budgets[key], Int.MAX_VALUE.toLong())) {
-                            out.add(ConfigViolation(pointer("runs", "budgets", key), "$key must be an integer greater than 0"))
-                        }
-                    }
-                }
-            }
-            return out
-        }
-
-        /** The `when` values of a run step. */
-        private val RUN_STEP_WHEN = listOf("post-run", "post-merge", "accept")
-
-        /**
-         * The value rules of the top-level `run_steps:` list [raw] (allowed in either scope): it is a list of mappings;
-         * `step` is a rule-key-shaped name ([RuleService.KEY_PATTERN]) not used by an earlier entry; `when` is post-run,
-         * post-merge or accept; the entry names a `skill` (non-blank), a `rule` (a rule key) or both; `applies_to` is a
-         * non-empty list of repo-relative patterns. `command` is refused: a config document is shared by every client
-         * of a root, so a shell string in it would run on all of them. Other unknown keys are not reported here (the
-         * parser and the structural schema report them). The parser reports the same findings with the same paths and
-         * reasons, so a strict validation lists each once.
-         */
-        fun runStepsValueViolations(raw: Any?): List<ConfigViolation> {
-            val entries = raw as? List<*> ?: return listOf(ConfigViolation(pointer("run_steps"), "run_steps must be a list"))
-            val out = mutableListOf<ConfigViolation>()
-            val seen = mutableSetOf<String>()
-            entries.forEachIndexed { index, rawEntry ->
-                fun refuse(
-                    reason: String,
-                    vararg field: String,
-                ) {
-                    out.add(ConfigViolation(pointer("run_steps", index.toString(), *field), reason))
-                }
-
-                val entry = rawEntry as? Map<*, *>
-                if (entry == null) {
-                    refuse("a run step must be a mapping")
-                    return@forEachIndexed
-                }
-                val step = entry["step"]
-                if (!isRuleKey(step)) {
-                    refuse("step must be a name matching ${RuleService.KEY_PATTERN.pattern}", "step")
-                } else if (!seen.add(step.toString())) {
-                    refuse("step '$step' repeats an earlier step", "step")
-                }
-                if (entry["when"] !in RUN_STEP_WHEN) refuse("when must be post-run, post-merge or accept", "when")
-                if (!entry.containsKey("skill") && !entry.containsKey("rule")) refuse("a run step must name a skill, a rule or both")
-                if (entry.containsKey("skill") && (entry["skill"] as? String).isNullOrBlank()) {
-                    refuse("skill must be a non-empty string", "skill")
-                }
-                if (entry.containsKey("rule") && !isRuleKey(entry["rule"])) refuse("rule must be a rule key", "rule")
-                if (entry.containsKey("applies_to") && !isRepoRelativePatternList(entry["applies_to"])) {
-                    refuse("applies_to must be a non-empty list of repo-relative patterns", "applies_to")
-                }
-                if (entry.containsKey("command")) refuse("a step's command stays in the checkout", "command")
-            }
-            return out
-        }
-
-        private fun isRuleKey(value: Any?): Boolean = value is String && RuleService.KEY_PATTERN.matches(value)
-
-        private val REPEATED_SLASHES = Regex("/{2,}")
-        private val DRIVE_PREFIX = Regex("^[a-zA-Z]:")
-
-        /** The plugin's `appliesTo` rule: not absolute, not drive-qualified, no `..` segment, not empty or `.`. */
-        private fun isRepoRelativePatternList(value: Any?): Boolean {
-            val patterns = value as? List<*> ?: return false
-            return patterns.isNotEmpty() &&
-                patterns.all { raw ->
-                    if (raw !is String) return@all false
-                    val path = raw.replace('\\', '/').removePrefix("./").replace(REPEATED_SLASHES, "/")
-                    path.isNotEmpty() &&
-                        path != "." &&
-                        !path.startsWith("/") &&
-                        !DRIVE_PREFIX.containsMatchIn(path) &&
-                        ".." !in path.split('/')
-                }
-        }
-
-        /** The `answerers` values of a decision class. */
-        private val DECISION_ANSWERERS = listOf("human-only", "director-or-human", "any-actor")
-
-        /** The `severity` values of a decision class. */
-        private val DECISION_SEVERITIES = listOf("high", "normal", "low")
-
-        /** The `autonomy` values of a decision class. */
-        private val DECISION_AUTONOMY = listOf("answer", "ask")
-
-        /** The `on_expiry` values of a decision class. */
-        private val DECISION_ON_EXPIRY = listOf("escalate")
-
-        /** The classes whose answerers can be raised but never lowered to `any-actor`. */
-        private val DECISION_NEVER_ANY_ACTOR = setOf("attempt-cap")
-
         /**
          * The names of the built-in decision classes, none of them human-only unless a config says so. Mirrors the run
          * slice's table, which config cannot call; a test holds the two equal.
          */
         internal val BUILT_IN_DECISION_CLASSES: Set<String> = setOf("attempt-cap", "deviation", "question")
-
-        /** A decision class name. */
-        private val DECISION_CLASS_NAME = Regex("^[a-z][a-z0-9_-]{0,63}$")
-
-        /**
-         * The value rules of the top-level `decision_classes:` block [raw] (allowed in either scope): it is a mapping of
-         * class names (`^[a-z][a-z0-9_-]{0,63}$`) to mappings; `answerers` is human-only, director-or-human or any-actor,
-         * and never any-actor for `attempt-cap`; `severity` is high, normal or low; `expires_after` is an
-         * integer greater than 0 (seconds); `on_expiry` is escalate; `freeform` is a boolean; `autonomy` is answer or ask, and never answer for a human-only class. Unknown keys are not
-         * reported here (the parser and the structural schema report them). The parser reports the same findings with
-         * the same paths and reasons, so a strict validation lists each once.
-         */
-        fun decisionClassesValueViolations(raw: Any?): List<ConfigViolation> {
-            val classes =
-                raw as? Map<*, *>
-                    ?: return listOf(ConfigViolation(pointer("decision_classes"), "decision_classes must be a mapping"))
-            val out = mutableListOf<ConfigViolation>()
-            for ((rawName, rawEntry) in classes) {
-                val name = rawName.toString()
-                if (!DECISION_CLASS_NAME.matches(name)) {
-                    out.add(
-                        ConfigViolation(
-                            pointer("decision_classes", name),
-                            "a decision class name must match ${DECISION_CLASS_NAME.pattern}"
-                        )
-                    )
-                    continue
-                }
-                val entry = rawEntry as? Map<*, *>
-                if (entry == null) {
-                    out.add(ConfigViolation(pointer("decision_classes", name), "a decision class must be a mapping"))
-                    continue
-                }
-                if (entry.containsKey("answerers")) {
-                    val answerers = entry["answerers"]
-                    if (answerers !is String || answerers !in DECISION_ANSWERERS) {
-                        out.add(
-                            ConfigViolation(
-                                pointer("decision_classes", name, "answerers"),
-                                "answerers must be one of: ${DECISION_ANSWERERS.joinToString(", ")}"
-                            )
-                        )
-                    } else if (answerers == "any-actor" && name in DECISION_NEVER_ANY_ACTOR) {
-                        out.add(
-                            ConfigViolation(
-                                pointer("decision_classes", name, "answerers"),
-                                "cannot be lowered below director-or-human"
-                            )
-                        )
-                    }
-                }
-                if (entry.containsKey("severity") && entry["severity"] !in DECISION_SEVERITIES) {
-                    out.add(
-                        ConfigViolation(
-                            pointer("decision_classes", name, "severity"),
-                            "severity must be one of: ${DECISION_SEVERITIES.joinToString(", ")}"
-                        )
-                    )
-                }
-                if (entry.containsKey("expires_after") && !isPositiveInteger(entry["expires_after"], Int.MAX_VALUE.toLong())) {
-                    out.add(
-                        ConfigViolation(
-                            pointer("decision_classes", name, "expires_after"),
-                            "expires_after must be an integer greater than 0 (seconds)"
-                        )
-                    )
-                }
-                if (entry.containsKey("on_expiry") && entry["on_expiry"] !in DECISION_ON_EXPIRY) {
-                    out.add(ConfigViolation(pointer("decision_classes", name, "on_expiry"), "on_expiry must be escalate"))
-                }
-                if (entry.containsKey("freeform") && entry["freeform"] !is Boolean) {
-                    out.add(ConfigViolation(pointer("decision_classes", name, "freeform"), "freeform must be true or false"))
-                }
-                if (entry.containsKey("autonomy")) {
-                    val autonomy = entry["autonomy"]
-                    if (autonomy !is String || autonomy !in DECISION_AUTONOMY) {
-                        out.add(
-                            ConfigViolation(
-                                pointer("decision_classes", name, "autonomy"),
-                                "autonomy must be one of: ${DECISION_AUTONOMY.joinToString(", ")}"
-                            )
-                        )
-                    } else if (autonomy == "answer" && entry["answerers"] == "human-only") {
-                        out.add(
-                            ConfigViolation(pointer("decision_classes", name, "autonomy"), "a human-only class is always ask")
-                        )
-                    }
-                }
-            }
-            return out
-        }
-
-        /** True when [value] is a whole number in `1..max` (a YAML integer: Int, Long or BigInteger). */
-        fun isPositiveInteger(
-            value: Any?,
-            max: Long
-        ): Boolean =
-            when (value) {
-                is Int, is Long, is Short, is Byte -> (value as Number).toLong() in 1..max
-                is java.math.BigInteger -> value.signum() > 0 && value.bitLength() < 64 && value.toLong() <= max
-                else -> false
-            }
 
         /** Builds an RFC 6901 JSON Pointer from unescaped path [segments]. */
         fun pointer(vararg segments: String): String = segments.joinToString("") { "/" + escape(it) }
