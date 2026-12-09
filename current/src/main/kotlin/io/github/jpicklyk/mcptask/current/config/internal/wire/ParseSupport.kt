@@ -37,7 +37,6 @@ internal object ConfigKeyCatalog {
     val TOP_LEVEL: Set<String> =
         setOf(
             "work_item_schemas",
-            "note_schemas",
             "traits",
             "resources",
             "note_limits",

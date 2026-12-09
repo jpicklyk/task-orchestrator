@@ -3,11 +3,10 @@ package io.github.jpicklyk.mcptask.current.config.internal.wire
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigViolation
 import io.github.jpicklyk.mcptask.current.config.ParseMode
-import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 
 /**
- * Parses a already-YAML-deserialized config root map (`work_item_schemas:` / `note_schemas:` /
- * `traits:` / `note_limits:`) into the schema/trait structures the rest of the application
+ * Parses a already-YAML-deserialized config root map (`work_item_schemas:` / `traits:` /
+ * `note_limits:`) into the schema/trait structures the rest of the application
  * consumes.
  *
  * Shared so both the global config loader (file-backed,
@@ -30,15 +29,20 @@ internal object YamlSchemaParser {
         "schema_resolution was removed in 4.0 and has no effect; schemas resolve by one fixed precedence rule " +
             "(per-root type, server type, per-root default, server default)"
 
+    private const val REMOVED_NOTE_SCHEMAS_KEY = "note_schemas"
+
+    /** The one finding a document carrying the removed 3.x `note_schemas` section gets; the section has no effect. */
+    const val NOTE_SCHEMAS_REMOVED_WARNING =
+        "note_schemas was removed in 5.0; move each type's list of notes under that type's 'notes:' key in " +
+            "'work_item_schemas'; ignoring"
+
     /** Known top-level sections when reading existing config: the strict set plus what 3.x config still carries. */
     private val KNOWN_TOP_LEVEL_SECTIONS_MIGRATION = ConfigKeyCatalog.TOP_LEVEL + ConfigKeyCatalog.TOP_LEVEL_MIGRATION_ONLY
 
     /**
      * Parses [root] into a [ConfigDocument].
      *
-     * Precedence: `work_item_schemas:` wins entirely over `note_schemas:` when both are present;
-     * `note_schemas:` is the legacy format (wrapped into [WorkItemSchema] with AUTO lifecycle for
-     * backward compatibility). When neither key is present, [warnOnMissingSchemas] controls
+     * When `work_item_schemas:` is absent, [warnOnMissingSchemas] controls
      * whether a "no schemas loaded" warning is recorded — the global file-backed loader wants
      * this warning (a `.taskorchestrator/config.yaml` with no schema section is almost always a
      * mistake), but a per-root config document legitimately may carry only other settings with no
@@ -69,7 +73,9 @@ internal object YamlSchemaParser {
 
         val knownTopLevel = if (mode == ParseMode.STRICT) ConfigKeyCatalog.TOP_LEVEL else KNOWN_TOP_LEVEL_SECTIONS_MIGRATION
         for (key in root.keys) {
-            if (key !in knownTopLevel && key != "schema_resolution") {
+            if (key == REMOVED_NOTE_SCHEMAS_KEY) {
+                warnings.soft(ptr(key), NOTE_SCHEMAS_REMOVED_WARNING)
+            } else if (key !in knownTopLevel && key != "schema_resolution") {
                 warnings.soft(ptr(key), "Unknown top-level section '$key'; ignoring")
             }
         }
@@ -106,15 +112,13 @@ internal object YamlSchemaParser {
         val presentSections: Set<String> = LinkedHashSet(root.keys)
 
         val base =
-            when {
-                root.containsKey("work_item_schemas") -> SchemaParser.parseWorkItemSchemas(root, traitSeatsMap, warnings)
-                root.containsKey("note_schemas") -> SchemaParser.parseLegacyNoteSchemas(root, warnings)
-                else -> {
-                    if (warnOnMissingSchemas) {
-                        warnings.advisory("", "Config file is missing 'note_schemas' key; no schemas loaded")
-                    }
-                    ConfigDocument(workItemSchemas = emptyMap(), traits = emptyMap())
+            if (root.containsKey("work_item_schemas")) {
+                SchemaParser.parseWorkItemSchemas(root, traitSeatsMap, warnings)
+            } else {
+                if (warnOnMissingSchemas) {
+                    warnings.advisory("", "Config file is missing 'work_item_schemas' key; no schemas loaded")
                 }
+                ConfigDocument(workItemSchemas = emptyMap(), traits = emptyMap())
             }
 
         val findings = warnings.all()

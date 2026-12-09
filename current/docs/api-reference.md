@@ -1500,7 +1500,7 @@ skill as the rule key and echoes `resolvedFrom`. An absent rule is `not_found`.
 
 | Top-level key | Per-root? | Layering |
 |---|---|---|
-| `work_item_schemas`, `note_schemas` (legacy), `traits` | Yes | |
+| `work_item_schemas`, `traits` | Yes | |
 | `project` | Yes | Its `rootId` must name this root |
 | `note_limits`, `status_labels` | Yes | |
 | `independence` | Yes | Replaces the server block whole |

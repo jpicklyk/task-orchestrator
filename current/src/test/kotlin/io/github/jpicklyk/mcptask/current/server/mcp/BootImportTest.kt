@@ -602,13 +602,13 @@ class BootImportTest {
     }
 
     @Test
-    fun `S4 a root-targeted file combining note_schemas with work_item_schemas is rejected`() {
+    fun `S4 a root-targeted file carrying the removed note_schemas section is rejected naming the fix`() {
         seedRoot(dogfoodRoot)
         val both = "project:\n  rootId: \"$dogfoodRoot\"\nwork_item_schemas: {}\nnote_schemas: {}\n"
 
         val message = importFails(agent("a"), both)
 
-        assertTrue("/note_schemas" in message || "/work_item_schemas" in message, message)
+        assertTrue("/note_schemas" in message && "work_item_schemas" in message, message)
         assertEquals(emptyList(), versionRows())
     }
 
@@ -622,6 +622,17 @@ class BootImportTest {
         }
         boot(agent("rb-control"), base + "runs:\n  budgets:\n    attempts_per_seat: 2\n")
         assertEquals(1, versionRows().size, "control: the same file without the removed key imports")
+    }
+
+    @Test
+    fun `S4 a server file with the removed note_schemas section stops the data steps naming the fix, alone or beside work_item_schemas`() {
+        val legacy = "note_schemas:\n  feature-task:\n    - key: spec\n      role: queue\n      required: true\n"
+        for ((name, text) in mapOf("alone" to legacy, "beside" to legacy + base)) {
+            val message = importFails(agent("ns-$name"), text)
+
+            assertTrue("/note_schemas" in message && "work_item_schemas" in message, "$name: $message")
+            assertEquals(emptyList(), versionRows(), name)
+        }
     }
 
     @Test

@@ -30,6 +30,14 @@ the order to do it in and how to go back.
    `forbidden` `required` value to `coordinator` now compares it to `orchestrator`. A 4.x member seat named
    `orchestrator`, and what its token wrote, is served as `orchestrator-legacy`. Events and the call log keep the
    value they recorded.
+
+   The first start also converts every stored config version (server and per-root, every version) that holds a
+   `note_schemas:` section into `work_item_schemas:`, so items pinned to such a version stay readable. Each type's list
+   becomes that type's `notes:` with the lifecycle `auto`, as before. The stored YAML text and fingerprint do not
+   change. The 5.0 server no longer reads `note_schemas:`: a push or a server config file that carries it is refused
+   with the fix (move each type's list under that type's `notes:` key in `work_item_schemas:`), and a server config file
+   in that form stops the startup until you change it.
+   Upgrade a volume a 3.x server wrote to 4.0.x first: the 5.0 start does not read the 3.x form when it pins items.
 2. **Move the plugins to 5.x.** If you added the marketplace at a 4.x ref, remove it and add the stable channel again:
 
    ```

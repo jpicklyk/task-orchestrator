@@ -25,7 +25,8 @@ data class ConfigAppend(
 /**
  * The versioned config store: immutable version rows plus a head pointer per scope.
  *
- * Versions are never updated or deleted; the only in-place write is [fillCanonical] (NULL -> value).
+ * Versions are never updated or deleted; the only in-place writes are [fillCanonical] (NULL -> value) and [replaceCanonical]
+ * (the conversion of a removed config form).
  */
 interface ConfigStore {
     /** The head of ([scope], [rootId]), or null when the scope has no version at all. */
@@ -83,6 +84,16 @@ interface ConfigStore {
     ): Boolean
 
     suspend fun versionsMissingCanonical(limit: Int = 500): List<ConfigVersion>
+
+    /** Every version, any scope, whose canonical form contains [fragment] as text (a prefilter: the caller decodes). */
+    suspend fun versionsWithCanonicalContaining(fragment: String): List<ConfigVersion>
+
+    /** Rewrites the canonical form of a version that has one; the version's yaml and fingerprint stay. False when the row is missing or has none. */
+    @StoreWrite
+    suspend fun replaceCanonical(
+        id: UUID,
+        canonicalJson: String
+    ): Boolean
 
     /** The config fingerprint algorithm (SHA-256 over BOM-stripped, CRLF-normalized text). */
     fun computeFingerprint(yaml: String): String

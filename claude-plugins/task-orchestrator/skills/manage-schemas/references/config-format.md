@@ -81,7 +81,7 @@ resources:                      # Optional registry, SERVER FILE ONLY - describe
     description: "Deploy token; advisory, recorded in the audit trail only"
 ```
 
-The legacy `note_schemas` form (a type name mapped to its notes, auto lifecycle) is still accepted but cannot share a document with `work_item_schemas`; write `work_item_schemas`.
+The `note_schemas` form (a type name mapped straight to its list of notes) was removed in 5.0: a push or server config file that carries `note_schemas` is rejected, and the server names the fix. Move each type's list under that type's `notes:` key in `work_item_schemas`.
 
 ---
 

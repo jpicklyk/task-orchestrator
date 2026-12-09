@@ -154,18 +154,19 @@ class ConfigValidatorTest {
     }
 
     @Test
-    fun `S5 work_item_schemas together with note_schemas is rejected, each alone is admitted`() {
+    fun `S5 the removed note_schemas section is rejected alone and beside work_item_schemas, and work_item_schemas alone is admitted`() {
         val both = validate("work_item_schemas: {}\nnote_schemas: {}\n")
         val onlyWork = validate("work_item_schemas: {}\n")
         val onlyNote = validate("note_schemas: {}\n")
 
-        assertFalse(both.isValid, "both schema sections together must be rejected")
-        assertTrue(
-            both.errorPaths().any { it == "/note_schemas" || it == "/work_item_schemas" },
-            "the conflict is reported at one of the two top-level keys: ${both.errors}"
-        )
+        assertFalse(both.isValid, "note_schemas beside work_item_schemas must be rejected")
+        assertEquals(listOf("/note_schemas"), both.errorPaths(), "errors: ${both.errors}")
         assertEquals(emptyList(), onlyWork.errors)
-        assertEquals(emptyList(), onlyNote.errors)
+        assertFalse(onlyNote.isValid, "note_schemas alone must be rejected, never loaded as a document with no schemas")
+        assertTrue(
+            onlyNote.errors.any { it.path == "/note_schemas" && "work_item_schemas" in it.reason },
+            "the error names the fix: ${onlyNote.errors}"
+        )
     }
 
     // ---------------------------------------------------------------------------------------------
