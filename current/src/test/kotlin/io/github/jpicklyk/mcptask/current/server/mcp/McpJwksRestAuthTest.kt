@@ -7,7 +7,6 @@ import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
-import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.event.internal.wire.ApiEvent
 import io.github.jpicklyk.mcptask.current.event.internal.wire.ApiEventBus
@@ -156,12 +155,11 @@ class McpJwksRestAuthTest {
         installRestApiRoutes(
             apiConfig = jwksConfig(),
             eventBus = eventBus,
-            effectiveProvider = repositoryProvider,
+            provider = repositoryProvider,
             apiTokenEntries = emptyMap(), // jwks mode loads no bearer entries
             allowQueryToken = false,
             serverName = "jwks-rest-test",
             serverVersion = "1.0.0",
-            serverConfig = ServerConfigSource { null },
             toolContext =
                 ToolExecutionContext(
                     repositoryProvider,

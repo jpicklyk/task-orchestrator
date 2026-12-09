@@ -82,12 +82,11 @@ class RestHostCaptureTest {
         installRestApiRoutes(
             apiConfig = authConfig,
             eventBus = null,
-            effectiveProvider = composition.toolContext.repositoryProvider,
+            provider = composition.toolContext.repositoryProvider,
             apiTokenEntries = authConfig.tokens,
             allowQueryToken = false,
             serverName = "q7-rest-host",
             serverVersion = "test",
-            serverConfig = composition.serverConfig,
             toolContext = composition.toolContext,
             callLog = writer,
             appConfig = AppConfig.fromEnv { null },

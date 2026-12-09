@@ -4,7 +4,6 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
-import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.config.internal.app.PerRootConfigService
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
@@ -135,12 +134,11 @@ class DnsRebindingHostAllowlistTest {
         installRestApiRoutes(
             apiConfig = apiConfig,
             eventBus = null,
-            effectiveProvider = provider,
+            provider = provider,
             apiTokenEntries = tokenEntries,
             allowQueryToken = false,
             serverName = "dns-rebinding-test",
             serverVersion = "1.0.0",
-            serverConfig = ServerConfigSource { null },
             toolContext =
                 ToolExecutionContext(
                     provider,

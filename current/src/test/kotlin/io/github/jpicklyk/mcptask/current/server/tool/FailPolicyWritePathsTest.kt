@@ -76,13 +76,12 @@ class FailPolicyWritePathsTest {
         installRestApiRoutes(
             apiConfig = authConfig,
             eventBus = null,
-            effectiveProvider = composition.toolContext.repositoryProvider,
+            provider = composition.toolContext.repositoryProvider,
             apiTokenEntries =
                 (authConfig as ApiAuthConfig.Bearer).tokens,
             allowQueryToken = false,
             serverName = "fail-policy-write-paths",
             serverVersion = "test",
-            serverConfig = composition.serverConfig,
             toolContext = composition.toolContext,
             appConfig = AppConfig.fromEnv { null },
         )

@@ -153,12 +153,11 @@ work_item_schemas:
         installRestApiRoutes(
             apiConfig = authConfig,
             eventBus = null,
-            effectiveProvider = composition.toolContext.repositoryProvider,
+            provider = composition.toolContext.repositoryProvider,
             apiTokenEntries = tokenEntries,
             allowQueryToken = false,
             serverName = serverName,
             serverVersion = "1.0.0",
-            serverConfig = composition.serverConfig,
             toolContext = composition.toolContext,
             appConfig = AppConfig.fromEnv { null },
         )

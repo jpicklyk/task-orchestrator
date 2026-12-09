@@ -93,7 +93,7 @@ AskUserQuestion(questions: [{
   ]
 }])
 ```
-For **STDIO**, use the legacy interactive run (`docker run --rm -i -v mcp-task-data:/app/data [-v <pwd>/deploy/global-config/.taskorchestrator:/project/.taskorchestrator:ro -e AGENT_CONFIG_DIR=/project] [-e LOG_LEVEL=DEBUG -e DATABASE_SHOW_SQL=true] <image-tag>`) and skip the HTTP questions below.
+For **STDIO**, use the legacy interactive run (`docker run --rm -i -v mcp-task-data:/app/data [-v <pwd>/deploy/global-config/.taskorchestrator:/project/.taskorchestrator:ro -e AGENT_CONFIG_DIR=/project] [-e LOG_LEVEL=DEBUG] <image-tag>`) and skip the HTTP questions below.
 
 For **HTTP**, ask:
 
@@ -123,7 +123,7 @@ AskUserQuestion(questions: [{
 }])
 ```
 
-**Debug logging:** ask Yes/No (`LOG_LEVEL=DEBUG` + `DATABASE_SHOW_SQL=true`).
+**Debug logging:** ask Yes/No (`LOG_LEVEL=DEBUG`).
 
 #### 4d. Persist settings
 Write the resolved settings so the next deploy reuses them even if the container is later removed:

@@ -163,7 +163,6 @@ tasks.withType<Test>().configureEach {
     // Gradle forks the test worker with a default 512 MB max heap regardless of how much
     // physical RAM is free. The suite spins up many concurrent Ktor `testApplication`
     // instances over file-backed SQLite databases (notably the REST API route tests).
-    // HEAP_PLACEHOLDER
     maxHeapSize = "1g"
 
     // Run test classes in parallel worker JVMs. Each fork owns its own SQLite template and temp

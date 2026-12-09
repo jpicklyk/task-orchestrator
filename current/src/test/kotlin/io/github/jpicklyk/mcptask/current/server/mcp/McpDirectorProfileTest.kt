@@ -658,12 +658,11 @@ class McpDirectorProfileTest {
         installRestApiRoutes(
             apiConfig = ApiAuthConfig.Bearer(tokens = mapOf(key to BearerTokenStore.TokenEntry(principal, expiresAt = null))),
             eventBus = null,
-            effectiveProvider = s.rig.ctx.repositoryProvider,
+            provider = s.rig.ctx.repositoryProvider,
             apiTokenEntries = mapOf(key to BearerTokenStore.TokenEntry(principal, expiresAt = null)),
             allowQueryToken = false,
             serverName = "director-profile-test",
             serverVersion = "1.0.0",
-            serverConfig = s.rig.composition.serverConfig,
             toolContext = s.rig.ctx,
             appConfig = appConfig
         )

@@ -392,12 +392,11 @@ internal fun Application.installParityRestApp(
     installRestApiRoutes(
         apiConfig = authConfig,
         eventBus = null,
-        effectiveProvider = rig.composition.toolContext.repositoryProvider,
+        provider = rig.composition.toolContext.repositoryProvider,
         apiTokenEntries = authConfig.tokens,
         allowQueryToken = false,
         serverName = "parity-harness",
         serverVersion = "test",
-        serverConfig = rig.composition.serverConfig,
         toolContext = rig.composition.toolContext,
         callLog = callLog,
         toolRegistry = registry,

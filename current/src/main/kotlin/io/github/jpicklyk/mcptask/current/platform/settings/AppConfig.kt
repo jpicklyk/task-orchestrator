@@ -79,7 +79,6 @@ data class AppConfig(
     val databasePath: String,
     val agentConfigDir: String?,
     val databaseMaxConnections: Int,
-    val databaseShowSql: Boolean,
     val databaseBusyTimeoutMs: Long,
     /** Raw, unparsed value of DATABASE_BUSY_TIMEOUT_MS — retained so DatabaseManager can reproduce
      *  its existing per-case logging (unparseable / below-floor / set / unset) without re-reading env. */
@@ -173,7 +172,6 @@ data class AppConfig(
                 databasePath = env("DATABASE_PATH") ?: "data/current-tasks.db",
                 agentConfigDir = env("AGENT_CONFIG_DIR"),
                 databaseMaxConnections = env("DATABASE_MAX_CONNECTIONS")?.toIntOrNull() ?: 10,
-                databaseShowSql = EnvBoolean.parse("DATABASE_SHOW_SQL", env("DATABASE_SHOW_SQL"), false),
                 databaseBusyTimeoutMs = resolveBusyTimeoutMs(env("DATABASE_BUSY_TIMEOUT_MS")),
                 databaseBusyTimeoutRaw = env("DATABASE_BUSY_TIMEOUT_MS"),
                 // Flyway.

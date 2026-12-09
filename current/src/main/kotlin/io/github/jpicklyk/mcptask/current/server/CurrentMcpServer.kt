@@ -2,7 +2,6 @@ package io.github.jpicklyk.mcptask.current.server
 
 import io.github.jpicklyk.mcptask.current.claim.ClaimTools
 import io.github.jpicklyk.mcptask.current.config.ConfigTools
-import io.github.jpicklyk.mcptask.current.config.ServerConfigSource
 import io.github.jpicklyk.mcptask.current.event.EventStream
 import io.github.jpicklyk.mcptask.current.identity.ApiAuthConfig
 import io.github.jpicklyk.mcptask.current.identity.BearerTokenStore
@@ -248,7 +247,7 @@ class CurrentMcpServer(
                             composition.apiWiring.tokenEntries,
                             composition.apiWiring.jwksVerifier,
                             // JWT scope.root_ids anchors must be depth-0 roots (R15), on /mcp exactly as on /api/v1.
-                            { ids -> ScopeGuard.nonRoots(ids, composition.apiWiring.effectiveProvider.workItemRepository()) },
+                            { ids -> ScopeGuard.nonRoots(ids, composition.apiWiring.provider.workItemRepository()) },
                             { Instant.now() },
                             appConfig.mcpAllowUnauthenticated
                         )
@@ -269,7 +268,6 @@ class CurrentMcpServer(
             }
             val toolContext = composition.toolContext
             val apiWiring = composition.apiWiring
-            val serverConfig = composition.serverConfig
 
             // Expired idempotency records are pruned once now and then hourly. Registered AFTER Close Database
             // so the LIFO drain stops the pruner first.
@@ -376,7 +374,6 @@ class CurrentMcpServer(
                             directorServer,
                             serverName,
                             apiWiring,
-                            serverConfig,
                             toolContext,
                             readinessMarker,
                             mcpAuth,
@@ -487,7 +484,6 @@ class CurrentMcpServer(
         directorServer: Server,
         serverName: String,
         apiWiring: ApiWiring,
-        serverConfig: ServerConfigSource,
         toolContext: ToolExecutionContext,
         readinessMarker: ReadinessMarker,
         mcpAuth: McpAuthMode,
@@ -535,7 +531,7 @@ class CurrentMcpServer(
         // would subscribe to a different bus than the one MCP-tool writes publish to.
         val apiConfig = apiWiring.apiConfig
         val eventBus = apiWiring.eventBus
-        val effectiveProvider = apiWiring.effectiveProvider
+        val provider = apiWiring.provider
         val apiTokenEntries = apiWiring.tokenEntries
         val allowQueryToken = apiWiring.allowQueryToken
         val jwksVerifier = apiWiring.jwksVerifier
@@ -551,12 +547,11 @@ class CurrentMcpServer(
                 installRestApiRoutes(
                     apiConfig = apiConfig,
                     eventBus = eventBus,
-                    effectiveProvider = effectiveProvider,
+                    provider = provider,
                     apiTokenEntries = apiTokenEntries,
                     allowQueryToken = allowQueryToken,
                     serverName = serverName,
                     serverVersion = version,
-                    serverConfig = serverConfig,
                     toolContext = toolContext,
                     jwksVerifier = jwksVerifier,
                     appConfig = appConfig,
@@ -880,12 +875,11 @@ internal const val MCP_DIRECTOR_PATH = "/mcp/director"
 internal fun Application.installRestApiRoutes(
     apiConfig: ApiAuthConfig,
     eventBus: EventStream?,
-    effectiveProvider: RepositoryProvider,
+    provider: RepositoryProvider,
     apiTokenEntries: Map<HashBytes, BearerTokenStore.TokenEntry>,
     allowQueryToken: Boolean,
     serverName: String,
     serverVersion: String,
-    @Suppress("UNUSED_PARAMETER") serverConfig: ServerConfigSource,
     toolContext: ToolExecutionContext,
     jwksVerifier: JwksApiVerifier? = null,
     appConfig: AppConfig,
@@ -895,7 +889,7 @@ internal fun Application.installRestApiRoutes(
 ) {
     if (apiConfig is ApiAuthConfig.Disabled) return
 
-    val nonRootAnchors: suspend (Set<UUID>) -> Set<UUID> = { ids -> ScopeGuard.nonRoots(ids, effectiveProvider.workItemRepository()) }
+    val nonRootAnchors: suspend (Set<UUID>) -> Set<UUID> = { ids -> ScopeGuard.nonRoots(ids, provider.workItemRepository()) }
 
     // The REST safety net: an uncaught /api/v1 exception becomes a 500 `internal` body, never exception text.
     // Installed only here (API enabled) and scoped to /api/v1 paths, so API-disabled deployments are untouched.
@@ -936,7 +930,7 @@ internal fun Application.installRestApiRoutes(
                     extraPublicPaths = setOf("/api/v1/events")
                 ).install(this@installRestApiRoutes)
             serviceRoutes(
-                repositoryProvider = effectiveProvider,
+                repositoryProvider = provider,
                 serverName = serverName,
                 serverVersion = serverVersion,
                 verifier =
@@ -981,7 +975,7 @@ internal fun Application.installRestApiRoutes(
                         nonRootAnchors = nonRootAnchors,
                         authCheckIntervalSeconds = appConfig.apiSseAuthCheckIntervalSeconds,
                         authConfig = apiConfig,
-                        workItemRepository = effectiveProvider.workItemRepository(),
+                        workItemRepository = provider.workItemRepository(),
                         redactAttribution = appConfig.apiRedactNoteAttribution,
                     ).install(this)
             }

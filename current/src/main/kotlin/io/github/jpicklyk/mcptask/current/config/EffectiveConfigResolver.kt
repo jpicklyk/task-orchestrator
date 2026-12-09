@@ -49,14 +49,10 @@ class EffectiveConfigResolver private constructor(
     private val versions: ConfigVersionSource?,
 ) {
     /**
-     * The production form: the server layer is the DB head, read per call (memoised per [ConfigSession]). [versions]
-     * defaults to whichever source also serves stored versions by id (production: the one `PerRootConfigService`).
+     * The production form: one stored-config reader is the server layer (the DB head, read per call and memoised per
+     * [ConfigSession]), the per-root layer and the source of stored versions by id.
      */
-    constructor(
-        server: ServerConfigSource,
-        perRoot: PerRootConfigSource?,
-        versions: ConfigVersionSource? = (server as? ConfigVersionSource) ?: (perRoot as? ConfigVersionSource),
-    ) : this(server, perRoot, null, versions)
+    constructor(stored: StoredConfigSource) : this(stored, stored, null, stored)
 
     /**
      * A fixed server lookup (tests, and any caller that holds one document): never reads a server source. Pins are
