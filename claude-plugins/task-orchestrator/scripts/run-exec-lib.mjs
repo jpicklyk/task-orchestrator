@@ -1213,8 +1213,8 @@ export function discoverPriorResult(io, runDir, doc) {
 
 /**
  * parseGitLog(text) -> [{sha, subject, body, files:[]}] oldest-first.
- * Parses `git log --reverse --topo-order --format=%H%x1f%s%x1f%b%x1e --name-only <range>`
- * output. --name-only prints each commit's changed-file list AFTER that commit's format
+ * Parses `git -c core.quotepath=false log --reverse --topo-order --format=%H%x1f%s%x1f%b%x1e --name-only <range>`
+ * output (a path git still C-quotes, one holding '"', '\', a tab or a newline, stays quoted). --name-only prints each commit's changed-file list AFTER that commit's format
  * block, so splitting on the record separator (\x1e) alone puts commit N's file list at the
  * START of the (N+1)-th chunk, ahead of commit N+1's own %H%x1f header — attributing files to
  * the wrong commit if read naively. \x1f (unit separator) cannot occur in a real subject/body/
@@ -2818,7 +2818,8 @@ export function gatherGitFacts(doc, result, io) {
         }
       }
     }
-    const log = io.git(wt, ['log', '--reverse', '--topo-order', '--format=%H%x1f%s%x1f%b%x1e', '--name-only', `${doc.args.baseSha}..HEAD`])
+    // core.quotepath=false: a non-ASCII path prints as its UTF-8 bytes, not C-quoted, so it matches the declared path.
+    const log = io.git(wt, ['-c', 'core.quotepath=false', 'log', '--reverse', '--topo-order', '--format=%H%x1f%s%x1f%b%x1e', '--name-only', `${doc.args.baseSha}..HEAD`])
     commits.push(...parseGitLog(log.stdout))
   }
   const gitFacts = { exists, commits, resolved, roots }

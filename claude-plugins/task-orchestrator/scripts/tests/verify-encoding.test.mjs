@@ -80,7 +80,7 @@ test('EXEC_COMMANDS.verify reads blobs through io.gitBytes and exits 3 on a hit'
   const io = {
     readInput: (p) => (p === 'plan' ? doc : result),
     loadCore: () => ({}),
-    git: (cwd, args) => (args[0] === 'log' ? { status: 0, stdout: log } : { status: 1, stdout: '' }),
+    git: (cwd, args) => (args.includes('log') ? { status: 0, stdout: log } : { status: 1, stdout: '' }),
     gitBytes: (cwd, args) => {
       calls.push(args.join(' '))
       return args[2] === 'HEAD:src/a.md' ? { status: 0, stdout: enc('\u00C2\u00A0') } : { status: 128, stdout: new Uint8Array(0) }

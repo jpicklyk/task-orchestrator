@@ -365,7 +365,7 @@ function cliIo({ files, log, writes }) {
   return {
     readInput: (p) => (Object.hasOwn(files, p) ? files[p] : null),
     loadCore: () => loadWaveCore(),
-    git: (cwd, a) => (a[0] === 'log' ? { status: 0, stdout: log } : { status: 0, stdout: '' }),
+    git: (cwd, a) => (a.includes('log') ? { status: 0, stdout: log } : { status: 0, stdout: '' }),
     gitBytes: () => ({ status: 128, stdout: new Uint8Array(0) }),
     writeOut: (t) => { writes.out = t },
     exit: (c) => { writes.code = c },
