@@ -68,10 +68,10 @@ const transitionsOf = (a) => collect(a, (o) => typeof o.trigger === 'string')
 const kindsOf = (batch) => batch.map((a) => a.kind)
 const isFinal = (a) => a.kind === 'decide' || a.kind === 'wait' || a.kind === 'done'
 
-function planFor(dir, { method = 'B', mutate } = {}) {
+function planFor(dir, { method = 'B', mutate, fixture = 'independent-two.json' } = {}) {
   const sp = join(dir, 'sp')
   const draft = join(dir, 'draft.json')
-  let r = spawnSync(process.execPath, [CLI, 'plan', '--in', join(FIXTURES, 'independent-two.json'), '--now', NOW, '--scratchpad', sp, '--method', method, '--out', draft], { encoding: 'utf8' })
+  let r = spawnSync(process.execPath, [CLI, 'plan', '--in', join(FIXTURES, fixture), '--now', NOW, '--scratchpad', sp, '--method', method, '--out', draft], { encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
   r = spawnSync(process.execPath, [CLI, 'bind-run', '--in', draft, '--server-run', SERVER_RUN], { encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
@@ -181,7 +181,7 @@ class Executor {
         if (inner) inner(b)
       }
     }
-    const { bound, runDir } = planFor(this.dir, { method, mutate })
+    const { bound, runDir } = planFor(this.dir, { method, mutate, fixture: opts.fixture })
     this.bound = bound
     this.runDir = runDir
     this.executorPath = join(this.dir, 'executor.json')
@@ -1410,6 +1410,18 @@ test('[899] an item with no planner stage takes its declared files from an earli
   earlier(two, 'earlier-run-2', priorFor(['elsewhere.js']))
   assert.equal(two.run().code, 0)
   assert.match(JSON.stringify(two.readState().postRun.items.bbbbbbbb), /verify: /, 'two different earlier answers: the committed file stays unowned')
+})
+
+test('[21608a30] an item of a type with no planner seat passes verify and is advanced', () => {
+  const commitB = (repo) => {
+    writeFileSync(join(repo, 'b.js'), 'x')
+    gitIn(repo, ['add', 'b.js'])
+    return gitIn(repo, ['commit', '-q', '-m', 'feat: b [bbbbbbbb]', '-m', 'Seat: implementer'])
+  }
+  const ex = new Executor({ fixture: 'no-planner-seat.json', headRepo: true, baseFromRepo: true, commitB })
+  assert.equal(ex.run().code, 0)
+  assert.ok(!/verify: /.test(JSON.stringify(ex.readState().postRun.items.bbbbbbbb)), 'no ownership finding')
+  assert.ok(advanceIds(ex).includes(B), 'and the item is advanced')
 })
 
 test('AC2: run_paused on the notified update and, separately, on the advance element copies the answer to paused.json and sends one paused report; no assign or dispatch follows', () => {

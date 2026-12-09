@@ -155,7 +155,7 @@ Each `argument-hint` flag maps to a request field one-for-one:
 |---|---|---|
 | `ancestorId \| itemIds` | `target` | Scopes the snapshot; never a plan flag |
 | `--method A\|B` | `flags.method` | Forces the method instead of the server-capability default |
-| `--mode shared\|per-item` | `flags.mode` | |
+| `--mode shared\|per-item` | `flags.mode` | `shared` defers a writer with no planner stage as `no planning stage for lock keys` unless it is the only writer: re-plan those with `per-item`, or one per run |
 | `--worktree <path> --branch <name>` | `flags.worktree`, `flags.branch` | `shared` mode only; both or neither, else the plan is refused. Reuses an already-created feature worktree/branch instead of deriving a fresh one |
 | `--resume <runId>` | `resume` | Resumes that run instead of planning |
 | `--altitude-safe` | `flags.altitudeSafe` | implement-wave returns the altitude-safe result (`rollup` counts, statuses, SHAs, file lists, note keys, reasons cut to 120 characters, the planner `sweep` entries with kind, hits, disposed, unowned file names and the grep cut to 120 characters, both scenario lists, no seat prose). Post-run Step 0 saves and verifies it like a full result |
