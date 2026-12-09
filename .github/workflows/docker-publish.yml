@@ -63,16 +63,44 @@ jobs:
         echo "version=${VERSION}" >> $GITHUB_OUTPUT
         echo "Building version: ${VERSION}"
 
-    - name: Verify tag matches version.properties
+    # The tag must sit on a long-lived line (main or release/*), never on a stray branch.
+    - name: Verify the tag is on main or a release branch
       run: |
-        VERSION=${{ steps.version.outputs.version }}
-        TAG_VERSION="${GITHUB_REF_NAME#v}"
-        if [ "$VERSION" != "$TAG_VERSION" ]; then
-          echo "ERROR: Tag ${GITHUB_REF_NAME} does not match version.properties (${VERSION})"
-          exit 1
+        git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
+        for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin/main 'refs/remotes/origin/release/*'); do
+          if git merge-base --is-ancestor "$GITHUB_SHA" "$ref"; then
+            echo "Tag commit is on ${ref}"
+            exit 0
+          fi
+        done
+        echo "ERROR: ${GITHUB_REF_NAME} is not on main or a release/* branch"
+        exit 1
+
+    # Tag vs version.properties (an -rc.N tag carries the base version), marketplace vs plugin.json,
+    # and the core plugin's major. Writes `prerelease` for the steps below.
+    - name: Verify tag and plugin version files
+      id: release
+      run: node scripts/ci/release-check.mjs --tag "${GITHUB_REF_NAME}"
+
+    # latest, <major> and <major>.<minor> move only for a stable tag that is the highest stable
+    # version, so a 4.0.x patch tagged from release/4.0 never takes latest from 5.x.
+    - name: Decide which moving tags this release owns
+      id: moving
+      run: |
+        if [ "${{ steps.release.outputs.prerelease }}" = "true" ]; then
+          echo "moves=false" >> $GITHUB_OUTPUT
+          exit 0
+        fi
+        HIGHEST=$(git tag -l 'v*' | grep -Ev -- '-rc\.' | sort -V | tail -1)
+        if [ "$HIGHEST" = "${GITHUB_REF_NAME}" ]; then
+          echo "moves=true" >> $GITHUB_OUTPUT
+        else
+          echo "moves=false" >> $GITHUB_OUTPUT
+          echo "${GITHUB_REF_NAME} is not the highest stable tag (${HIGHEST}); latest stays put"
         fi
 
     - name: Verify server.json matches release version
+      if: steps.release.outputs.prerelease != 'true'
       run: |
         VERSION=${{ steps.version.outputs.version }}
         SJ_VERSION=$(jq -r '.version' server.json)
@@ -87,15 +115,18 @@ jobs:
           exit 1
         fi
 
+    # A release candidate is tagged vX.Y.Z-rc.N and gets only that image tag.
     - name: Extract Docker metadata
       id: meta
       uses: docker/metadata-action@v5
       with:
         images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
         tags: |
-          type=raw,value=latest
-          type=raw,value=${{ steps.version.outputs.version }}
-          type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }}
+          type=raw,value=${{ github.ref_name }},enable=${{ steps.release.outputs.prerelease == 'true' }}
+          type=raw,value=latest,enable=${{ steps.moving.outputs.moves == 'true' }}
+          type=raw,value=${{ steps.version.outputs.version }},enable=${{ steps.release.outputs.prerelease != 'true' }}
+          type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }},enable=${{ steps.moving.outputs.moves == 'true' }}
+          type=semver,pattern={{major}},value=${{ steps.version.outputs.version }},enable=${{ steps.moving.outputs.moves == 'true' }}
 
     - name: Build runtime-current image (amd64, local load only, pre-push gate)
       uses: docker/build-push-action@v5
@@ -137,6 +168,7 @@ jobs:
         cache-to: type=gha,mode=max
 
     - name: Install mcp-publisher
+      if: steps.release.outputs.prerelease != 'true'
       run: |
         OS=$(uname -s | tr '[:upper:]' '[:lower:]')
         ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
@@ -148,6 +180,7 @@ jobs:
     # so the registry entry never follows a mutable tag). OIDC authenticates the io.github.jpicklyk
     # namespace; the registry also verifies the image's io.modelcontextprotocol.server.name label.
     - name: Publish to MCP Registry
+      if: steps.release.outputs.prerelease != 'true'
       run: |
         ./mcp-publisher login github-oidc
         ./mcp-publisher publish
@@ -159,4 +192,11 @@ jobs:
         gh release create "${{ github.ref_name }}" \
           --title "${{ github.ref_name }}" \
           --generate-notes \
-          --verify-tag
+          --verify-tag \
+          ${{ steps.release.outputs.prerelease == 'true' && '--prerelease' || '' }}
+
+    # Users who add the marketplace at #stable follow this branch, so it moves only after the
+    # image, the registry entry and the release exist, and only forward (no force).
+    - name: Move the stable branch to this release
+      if: steps.moving.outputs.moves == 'true'
+      run: git push origin "${GITHUB_SHA}:refs/heads/stable"

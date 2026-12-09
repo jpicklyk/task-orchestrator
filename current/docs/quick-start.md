@@ -52,7 +52,7 @@ The plugin is optional, but in Claude Code it supplies the workflow: session con
 delegation and the `/task-orchestrator:*` commands.
 
 ```
-/plugin marketplace add https://github.com/jpicklyk/task-orchestrator
+/plugin marketplace add jpicklyk/task-orchestrator#stable
 /plugin install task-orchestrator@task-orchestrator-marketplace
 ```
 
