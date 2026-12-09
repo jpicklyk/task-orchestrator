@@ -268,6 +268,48 @@ class BearerTokenStoreTest {
     }
 
     @Test
+    fun `a duplicate token hash across entries fails startup naming both token ids and never the hash`() {
+        val hash = sha256Hex("shared-secret")
+        val yaml =
+            """
+            version: 1
+            tokens:
+              - id: first-entry
+                token_sha256: "$hash"
+                capabilities:
+                  - read
+              - id: second-entry
+                token_sha256: "$hash"
+                capabilities:
+                  - write-items
+            """.trimIndent()
+        val path = writeYaml(content = yaml)
+        val ex = assertThrows<IllegalArgumentException> { BearerTokenStore(path).loadWithEntries() }
+        val message = ex.message!!
+        assertTrue(message.contains("first-entry") && message.contains("second-entry"), "Error: $message")
+        assertTrue(message.contains("token_sha256", ignoreCase = true), "Error: $message")
+        assertTrue(!message.contains(hash) && !message.contains(hash.substring(0, 16)), "the hash must not be echoed: $message")
+    }
+
+    @Test
+    fun `distinct token hashes still load`() {
+        val yaml =
+            """
+            version: 1
+            tokens:
+              - id: first-entry
+                token_sha256: "${sha256Hex("one")}"
+                capabilities:
+                  - read
+              - id: second-entry
+                token_sha256: "${sha256Hex("two")}"
+                capabilities:
+                  - read
+            """.trimIndent()
+        assertEquals(2, BearerTokenStore(writeYaml(content = yaml)).loadWithEntries().size)
+    }
+
+    @Test
     fun `unparseable expires_at throws`() {
         val hash = sha256Hex("token")
         val yaml =
