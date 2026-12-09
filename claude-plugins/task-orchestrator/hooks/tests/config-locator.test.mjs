@@ -919,7 +919,7 @@ test('b2d81d68 S32: ceiling at the common parent of the main checkout and the wo
   mkdirSync(W, { recursive: true });
   writeFileSync(join(W, '.git'), `gitdir: ${join(M, '.git', 'worktrees', 'w')}\n`);
   const E = tmp('E');
-  const r = locateConfig({ cwd: W, env: { TASK_ORCHESTRATOR_HOME: E, TASK_ORCHESTRATOR_CEILING: dirname(P) } });
+  const r = locateConfig({ cwd: W, env: { TASK_ORCHESTRATOR_HOME: E, TASK_ORCHESTRATOR_CEILING: P } });
   assert.equal(r.scope, 'project');
   assert.equal(norm(r.path), norm(mFile));
   assert.equal(r.rootId, 'main-root');
