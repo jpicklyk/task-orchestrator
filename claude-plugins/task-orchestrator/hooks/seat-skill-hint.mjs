@@ -33,9 +33,11 @@
 // another key that answers not_found. Rule keys are hint only: nothing is recorded or refused for a rule.
 // Else `{}`. Fail-open: any error emits `{}`.
 
+import { isPlain } from './lib/plain.mjs';
 import { apiBaseUrl, callOp } from './lib/api-client.mjs';
 import { readHookInput } from './lib/stdin.mjs';
-import { emit, emitEmpty, contextOutput } from './lib/emit.mjs';
+import { contextOutput } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 import { parseToolResult } from './lib/envelope.mjs';
 import { existsSync } from 'node:fs';
 import { sessionMarkerPath, createMarkerOnce } from './lib/markers.mjs';
@@ -60,10 +62,6 @@ const SCHEMA_TIMEOUT_MS = 1500;
 const DEADLINE_MS = 4000;
 const ITEM_ID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{8,32})$/i;
 const deadline = Date.now() + (DEADLINE_MS - process.uptime() * 1000);
-
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
 
 function nonEmpty(v) {
   return typeof v === 'string' && v.trim() !== '' ? v : null;
@@ -272,11 +270,7 @@ async function main() {
   return mainSession(input, list);
 }
 
-let text = null;
-try {
-  text = await main();
-} catch {
-  text = null;
-}
-if (text) emit(contextOutput('PostToolUse', text));
-else emitEmpty();
+await runHook(async () => {
+  const text = await main();
+  return text ? contextOutput('PostToolUse', text) : {};
+});

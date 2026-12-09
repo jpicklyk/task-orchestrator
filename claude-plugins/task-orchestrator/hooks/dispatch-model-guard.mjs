@@ -14,7 +14,7 @@
 // Fail-open: any throw yields `{}` and exit 0.
 
 import { readHookInput } from './lib/stdin.mjs';
-import { emit } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 import { isHeadlessIteration } from './execution-mode.mjs';
 import { locateConfig } from './config-locator.mjs';
 import { parseOrchestrationConfig } from './orchestration-lib.mjs';
@@ -57,11 +57,4 @@ function main() {
   };
 }
 
-let out = {};
-try {
-  out = main();
-} catch {
-  out = {};
-}
-emit(out);
-process.exit(0);
+await runHook(main);

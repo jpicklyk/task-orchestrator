@@ -16,7 +16,8 @@
 // No REST call. Fail-open: any error emits `{}`.
 
 import { readHookInput } from './lib/stdin.mjs';
-import { emitEmpty, emitDeny } from './lib/emit.mjs';
+import { denyOutput } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 import { opsOf } from './lib/ops.mjs';
 import { isShellWrite } from './lib/shell-writes.mjs';
 import {
@@ -46,24 +47,20 @@ function gateOfCall(input, record) {
 
 function main() {
   const input = readHookInput();
-  if (!input) return emitEmpty();
+  if (!input) return {};
   const agentId = input.agent_id;
-  if (typeof agentId !== 'string' || agentId === '') return emitEmpty();
+  if (typeof agentId !== 'string' || agentId === '') return {};
   const record = readRequired(input.session_id, agentId);
-  if (!record || !record.enforce || !record.gate) return emitEmpty();
-  if (gateOfCall(input, record) !== record.gate) return emitEmpty();
+  if (!record || !record.enforce || !record.gate) return {};
+  if (gateOfCall(input, record) !== record.gate) return {};
   const missing = missingSkills(input.session_id, agentId, record.skills, record.preloaded);
-  if (missing.length === 0) return emitEmpty();
-  if (!armDenial(input.session_id, agentId)) return emitEmpty();
+  if (missing.length === 0) return {};
+  if (!armDenial(input.session_id, agentId)) return {};
   const point = record.gate !== 'edit' ? `a ${record.phase} note write` : SHELL_TOOLS[input.tool_name] ? 'a shell write' : 'a file edit';
-  return emitDeny(
+  return denyOutput(
     `${SEAT_SKILLS_REQUIRED_PREFIX} the ${record.seat} seat on item ${record.itemId} must load ${quoteList(missing)} before ${point}. ` +
       `Invoke each with the Skill tool, then retry this call. ${bindingSourceText(record.source)} ${UNKNOWN_SKILL_TEXT}`,
   );
 }
 
-try {
-  main();
-} catch {
-  emitEmpty();
-}
+await runHook(main);

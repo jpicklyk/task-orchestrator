@@ -20,6 +20,7 @@
 // The block between the shared markers below is copied, without `export`, into the generated
 // seat-rules region of workflows/implement-wave.js and workflows/review-wave.js by
 // scripts/gen-seat-rules.mjs, because a workflow script cannot import. Keep it import-free.
+import { isPlain as isMap } from './plain.mjs';
 import { readFileSync } from 'node:fs';
 
 /** The prefix of the hint text that names a seat's rule keys. */
@@ -44,7 +45,6 @@ function cleanCapabilities(raw) {
   return { entry, inPhase, readOnly, commit: str(raw.commit) };
 }
 
-const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * The table {roles: {<role>: {protocol}}, capabilities, inserted: {<stage seat>: {rules}}, grammar: {<purpose>: key}};

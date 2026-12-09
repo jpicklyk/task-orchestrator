@@ -6,6 +6,7 @@
 // skills/session-retrospective/references/metrics.md; the unit of every token figure is the
 // non-cached measure (input + cacheWrite + output), cacheRead kept apart, and 'unknown' is a gap, never zero.
 
+import { isPlain as isObj } from '../../hooks/lib/plain.mjs';
 import { createHash } from 'node:crypto';
 import { parseProvenance, parseExtraSeats, parseLayerMeters, parseReviewFails, STRUCTURED_RE, FIX_CYCLE_SEAT_RE, REVIEW_FAIL_RE, REVIEW_FAIL_CLASSES } from '../provenance-lib.mjs';
 import { TOOLS } from '../../hooks/lib/tool-names.mjs';
@@ -19,7 +20,6 @@ const METER_KEYS = ['input', 'cacheWrite', 'cacheRead', 'output'];
 const COVERAGE_CLASSES = ['seat', 'lane', 'red-proofs', 'retrospective', 'coordinator', 'research', 'unlabelled'];
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const round4 = (v) => Math.round(v * 10000) / 10000;
 const lf = (text) => String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 const shortOf = (id) => String(id || '').slice(0, 8).toLowerCase();

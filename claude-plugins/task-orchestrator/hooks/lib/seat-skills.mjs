@@ -11,13 +11,11 @@
 //   3. else, in the main session only, the seat that enters the item's phase, else that phase's one seat.
 // A fix-cycle seat `<seat>-a<n>` resolves to its base seat's entry (seatEntryFor).
 
+import { isPlain } from './plain.mjs';
+
 export const SEAT_SKILLS_FEATURE = 'seatSkills';
 
 const FIX_CYCLE_RE = /-a[1-9][0-9]*$/;
-
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
-}
 
 function cleanList(list) {
   const out = [];

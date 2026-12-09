@@ -5,7 +5,8 @@
 
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, rmSync } from 'node:fs';
+import fs, { mkdtempSync, mkdirSync, writeFileSync, realpathSync, rmSync, utimesSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import os, { tmpdir, homedir } from 'node:os';
 import { join, resolve, relative, sep, dirname, parse } from 'node:path';
 import { userHome, userConfigPath, userClientPath, locateConfig, projectClientPath, projectClientCandidates, isValidRootId } from '../config-locator.mjs';
@@ -918,7 +919,7 @@ test('b2d81d68 S32: ceiling at the common parent of the main checkout and the wo
   mkdirSync(W, { recursive: true });
   writeFileSync(join(W, '.git'), `gitdir: ${join(M, '.git', 'worktrees', 'w')}\n`);
   const E = tmp('E');
-  const r = locateConfig({ cwd: W, env: { TASK_ORCHESTRATOR_HOME: E, TASK_ORCHESTRATOR_CEILING: P } });
+  const r = locateConfig({ cwd: W, env: { TASK_ORCHESTRATOR_HOME: E, TASK_ORCHESTRATOR_CEILING: dirname(P) } });
   assert.equal(r.scope, 'project');
   assert.equal(norm(r.path), norm(mFile));
   assert.equal(r.rootId, 'main-root');
@@ -1286,4 +1287,102 @@ test('4e15b651 A2 probe: repeated calls agree for isValidRootId and locateConfig
   writeCfg(P, projectCfg('root-t5', 'Nm'));
   const env = { TASK_ORCHESTRATOR_HOME: tmp('E'), TASK_ORCHESTRATOR_CEILING: T };
   assert.deepEqual(locateConfig({ cwd: P, env }), locateConfig({ cwd: P, env }));
+});
+
+// ---- f007b425: locateConfig reads an unchanged config once per process ----
+// The memo is keyed on the config file's absolute path plus its mtime and size (re-checked with a stat on every
+// call) and only holds a file whose mtime is at least two seconds old; the candidate order is walked on every call.
+
+const HOUR_S = 3600;
+const age = (p, secondsAgo) => {
+  const t = new Date(Date.now() - secondsAgo * 1000);
+  utimesSync(p, t, t);
+};
+
+/** Runs `fn` with fs.readFileSync counting its calls; returns { result, reads } (reads = paths read). */
+function withReadCount(fn) {
+  const orig = fs.readFileSync;
+  const reads = [];
+  fs.readFileSync = function (p, ...rest) {
+    reads.push(String(p));
+    return orig.call(this, p, ...rest);
+  };
+  syncBuiltinESMExports();
+  try {
+    return { result: fn(), reads };
+  } finally {
+    fs.readFileSync = orig;
+    syncBuiltinESMExports();
+  }
+}
+const configReads = (reads) => reads.filter((r) => r.endsWith('config.yaml')).length;
+
+test('memo: an unchanged config (mtime well in the past) is read once across repeated locateConfig calls', () => {
+  const P = tmp('memoP');
+  const cfg = writeCfg(P, projectCfg('root-m1', 'Memo'));
+  age(cfg, HOUR_S);
+  const env = { TASK_ORCHESTRATOR_HOME: tmp('E'), TASK_ORCHESTRATOR_CEILING: dirname(P) };
+  const { result, reads } = withReadCount(() => [locateConfig({ cwd: P, env }), locateConfig({ cwd: P, env }), locateConfig({ cwd: P, env })]);
+  assert.equal(configReads(reads), 1, `config.yaml read ${configReads(reads)} times`);
+  for (const r of result) {
+    assert.equal(r.scope, 'project');
+    assert.equal(r.rootId, 'root-m1');
+    assert.equal(r.text, projectCfg('root-m1', 'Memo'));
+  }
+  assert.deepEqual(result[1], result[2]);
+  assert.notEqual(result[0], result[1], 'each call returns its own result object');
+});
+
+test('memo: a config rewritten with a different size is read again', () => {
+  const P = tmp('memoSize');
+  const cfg = writeCfg(P, projectCfg('root-m2', 'Old'));
+  age(cfg, HOUR_S);
+  const env = { TASK_ORCHESTRATOR_HOME: tmp('E'), TASK_ORCHESTRATOR_CEILING: dirname(P) };
+  assert.equal(locateConfig({ cwd: P, env }).rootId, 'root-m2');
+  writeCfg(P, projectCfg('root-m2b-longer', 'Newer name'));
+  age(cfg, HOUR_S);
+  const r = locateConfig({ cwd: P, env });
+  assert.equal(r.rootId, 'root-m2b-longer');
+  assert.equal(r.name, 'Newer name');
+});
+
+test('memo: a config rewritten to the same size with a different mtime is read again', () => {
+  const P = tmp('memoMtime');
+  const cfg = writeCfg(P, projectCfg('root-aaa', 'Same'));
+  age(cfg, HOUR_S);
+  const env = { TASK_ORCHESTRATOR_HOME: tmp('E'), TASK_ORCHESTRATOR_CEILING: dirname(P) };
+  assert.equal(locateConfig({ cwd: P, env }).rootId, 'root-aaa');
+  writeCfg(P, projectCfg('root-bbb', 'Same'));
+  age(cfg, HOUR_S - 60);
+  assert.equal(locateConfig({ cwd: P, env }).rootId, 'root-bbb');
+});
+
+test('memo: a config written moments ago is never held (a same-tick rewrite cannot be told apart by mtime)', () => {
+  const P = tmp('memoFresh');
+  writeCfg(P, projectCfg('root-aaa', 'Same'));
+  const env = { TASK_ORCHESTRATOR_HOME: tmp('E'), TASK_ORCHESTRATOR_CEILING: dirname(P) };
+  const { reads } = withReadCount(() => {
+    locateConfig({ cwd: P, env });
+    locateConfig({ cwd: P, env });
+  });
+  assert.equal(configReads(reads), 2);
+  writeCfg(P, projectCfg('root-bbb', 'Same'));
+  assert.equal(locateConfig({ cwd: P, env }).rootId, 'root-bbb');
+});
+
+test('memo: a nearer config that appears later wins over a memoised farther one, and a deleted config falls through', () => {
+  const T = tmp('memoOrder');
+  const sub = join(T, 'sub');
+  mkdirSync(sub, { recursive: true });
+  const far = writeCfg(T, projectCfg('root-far', 'Far'));
+  age(far, HOUR_S);
+  const env = { TASK_ORCHESTRATOR_HOME: tmp('E'), TASK_ORCHESTRATOR_CEILING: dirname(T) };
+  assert.equal(locateConfig({ cwd: sub, env }).rootId, 'root-far');
+  const near = writeCfg(sub, projectCfg('root-near', 'Near'));
+  age(near, HOUR_S);
+  assert.equal(locateConfig({ cwd: sub, env }).rootId, 'root-near');
+  rmSync(near);
+  assert.equal(locateConfig({ cwd: sub, env }).rootId, 'root-far');
+  rmSync(far);
+  assert.equal(locateConfig({ cwd: sub, env }).scope, 'none');
 });

@@ -6,6 +6,8 @@ every module is pure at import (no top-level I/O) and never throws.
 | Module | Role |
 |--------|------|
 | `lib/stdin.mjs` | `readHookInput()` / `parseHookInput(text)`: hook stdin as a plain object, or `null` when unreadable. |
+| `lib/hook-main.mjs` | `runHook(main)`: the one fail-open entry of a hook that answers with a JSON object. It awaits `main` (sync or async), writes a plain-object result, or `{}` for any other result and for any throw or rejection, once, and exits 0. Hooks that exit from inside their own helpers (retro-trigger, retro-backstop, retro-subagent-stop, phase-guard, phase-guard-record), fail closed (director-guard), accumulate output (session-start), emit from inside their own flow (config-sync, plan-capture) or read no input (subagent-start) keep their own entry. |
+| `lib/plain.mjs` | `isPlain(v)`: the one plain-object test (a non-null object that is not an array). |
 | `lib/emit.mjs` | Output builders (`contextOutput`, `denyOutput`, `blockOutput`, `systemMessageOutput`) and the matching one-write stdout writers (`emit`, `emitEmpty`, `emitContext`, `emitDeny`, `emitBlock`, `emitSystemMessage`). |
 | `lib/markers.mjs` | Temp-dir marker files: `sessionMarkerPath` (per session), `sharedMarkerPath` (cross-session), `readMarker`, atomic `writeMarker` (a rename another process blocks is retried briefly), `createMarkerOnce`, and `withMarkerLock(path, fn)`, the exclusive `<path>.lock` that makes a marker's read-modify-write safe across parallel hook processes (a stale lock is taken over; when the lock cannot be taken `fn` runs unlocked). |
 | `lib/marker-prune.mjs` | `pruneMarkerRoot()`: removes session folders under the marker root untouched for 14 days; session-start.mjs runs it. |

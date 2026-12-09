@@ -12,6 +12,7 @@
 //
 // Fail-open by design: any error leaves the state unchanged and answers `{}` with exit 0.
 
+import { isPlain } from './lib/plain.mjs';
 import { openSync, readSync, closeSync } from 'node:fs';
 import { readHookInput } from './lib/stdin.mjs';
 import { emitEmpty as writeEmpty } from './lib/emit.mjs';
@@ -26,10 +27,6 @@ const TRANSCRIPT_HEAD_BYTES = 256 * 1024;
 function emitEmpty() {
   writeEmpty();
   process.exit(0);
-}
-
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
 /** The first 256 KB of the transcript as text, or '' when unreadable. */

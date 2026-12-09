@@ -24,10 +24,12 @@
 // Inert (`{}`) for a headless ralph iteration, a subagent call (`agent_id`), a non-director
 // session, a failed tool result, any other select, and on any throw. Never blocks a tool call.
 
+import { isPlain as isPlainObject } from './lib/plain.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readHookInput } from './lib/stdin.mjs';
-import { emit, contextOutput } from './lib/emit.mjs';
+import { contextOutput } from './lib/emit.mjs';
+import { runHook } from './lib/hook-main.mjs';
 import { parseToolResult } from './lib/envelope.mjs';
 import { sessionMarkerPath, readMarker, writeMarker } from './lib/markers.mjs';
 import { isDirectorSession, isHeadlessIteration, isSubagentInvocation } from './execution-mode.mjs';
@@ -45,7 +47,6 @@ const MAX_RECORDED = 200;
 /** A closed run older than this is not dispatched by the watch (the REST path's 24 h list window). */
 const RETRO_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const strings = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -139,17 +140,6 @@ export function run(input, env = process.env, opts = {}) {
   }
 }
 
-function main() {
-  let out = {};
-  try {
-    out = run(readHookInput());
-  } catch {
-    out = {};
-  }
-  emit(out);
-}
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
-  process.exit(0);
+  await runHook(() => run(readHookInput()));
 }

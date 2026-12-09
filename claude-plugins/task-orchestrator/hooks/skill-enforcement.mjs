@@ -37,6 +37,7 @@
 // Time budget: one deadline, 4000 ms minus process.uptime(); each REST call gets min(its own timeout,
 // remaining - 250 ms), and under 100 ms left it is skipped as failed.
 
+import { isPlain } from './lib/plain.mjs';
 import { locateConfig } from './config-locator.mjs';
 import { parseRootId } from './lib/config-reader.mjs';
 import { apiBaseUrl, callOp } from './lib/api-client.mjs';
@@ -74,10 +75,6 @@ export const INERT_MESSAGE =
 function skillsOf(n) {
   if (Array.isArray(n.skills) && n.skills.length > 0) return n.skills.filter((s) => typeof s === 'string' && s);
   return typeof n.skill === 'string' && n.skill ? [n.skill] : [];
-}
-
-function isPlain(v) {
-  return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
 /**

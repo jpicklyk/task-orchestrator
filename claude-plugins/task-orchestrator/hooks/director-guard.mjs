@@ -31,6 +31,7 @@
 // hook emits `{}`. hooks-config also sets `onFailure: block`, which blocks in every session, marker or
 // not, when the script cannot start, crashes uncaught or times out.
 
+import { isPlain as isPlainObject } from './lib/plain.mjs';
 import { rmSync, existsSync, realpathSync, statSync, readFileSync } from 'node:fs';
 import { resolve, sep, dirname, join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -120,7 +121,6 @@ const HOST_TOKEN = 'task-orchestrator';
 const REMEDY =
   'Delegate the work through a background `Agent` (`run_in_background: true`; in Code Mode every `Agent` call is background) or `SendMessage` to the orchestrator of the run, or leave director mode with `/task-orchestrator:director off`.';
 
-const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const toolInputOf = (input) => (isPlainObject(input.tool_input) ? input.tool_input : {});
 
 /** True when `input` is a Skill call whose trimmed `tool_input.skill` names the director skill. */
