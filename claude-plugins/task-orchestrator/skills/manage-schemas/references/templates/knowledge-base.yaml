@@ -1,0 +1,54 @@
+extensions:
+  claude-code:
+    steering: off
+    template: {name: knowledge-base, version: 1, variant: base}
+    retrospective:
+      mode: off
+
+work_item_schemas:
+
+  project:
+    lifecycle: none
+    notes: []
+
+  topic:
+    lifecycle: none
+    notes:
+      - key: scope
+        role: queue
+        required: false
+        maxLength: 800
+        description: "What belongs under this topic and what does not."
+        guidance: "`Covers:` one or two sentences. `Not here:` neighbouring topics by `[[item:<id>]]`."
+      - key: write-up
+        role: queue
+        required: false
+        description: "The page's write-up note."
+        guidance: "This is the page's write-up note: write it beside the page. `Page:` [[page:<slug>]]. `Covers:` what the page covers, one or two sentences. `Changed:` what its latest version changed."
+        # skill: <your write-up skill>   # optional: invoked before this note is written
+
+  entry:
+    lifecycle: none
+    notes:
+      - key: content
+        role: queue
+        required: false
+        maxLength: 3000
+        description: "The idea itself, restated in the user's own words."
+        guidance: "One idea per entry. Lead with the claim in one sentence, then the reasoning or example. Link other entries inline as [[item:<id>]]; never paste a source verbatim beyond one short quote."
+      - key: source
+        role: queue
+        required: false
+        maxLength: 600
+        description: "Where the idea came from."
+        guidance: "`From:` title, author, link or [[page:<slug>]]. `Read:` date. `Where:` page or section. Empty for an original thought."
+
+  source:
+    lifecycle: none
+    notes:
+      - key: summary
+        role: queue
+        required: false
+        maxLength: 2500
+        description: "What the source argues, in a paragraph, and how far to trust it."
+        guidance: "`Argues:` three to five sentences. `Trust:` one line (evidence, bias, date). `Entries:` the entries drawn from it as [[item:<id>]]. A full text over 64 KB is kept as a page [[page:<slug>]], not here."

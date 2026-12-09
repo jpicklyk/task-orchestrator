@@ -117,7 +117,7 @@ class SetupTemplatesTest {
     }
 
     private companion object {
-        const val KNOWLEDGE_PROJECT_FINDING = "TBD from the run"
+        const val KNOWLEDGE_PROJECT_FINDING = "per-root type 'project' shadows the server type; differs in: lifecycle"
     }
 
     private fun repoRoot(): Path {
