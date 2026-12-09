@@ -1,0 +1,56 @@
+{
+  "id": "review-method-2-acceptance-gate",
+  "skill": "review-method",
+  "kind": "review",
+  "title": "Review a transition gate that reads answered decisions",
+  "snapshot": {
+    "ref": "50fe4654a",
+    "overlay": {
+      "from": "00969f171",
+      "paths": [
+        "GLOSSARY.md",
+        "changelog.d/878c41a5.md",
+        "changelog.d/9187b8b9.md",
+        "current/docs/api-reference.md",
+        "current/docs/config-reference.md",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/config/internal/app/TraitResolver.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/GateStatusQuery.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/LifecycleStoreProvider.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/TransitionPolicy.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/TransitionSnapshot.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/app/AcceptanceFactsReader.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/app/TransitionSnapshotLoader.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/domain/AcceptanceFacts.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/domain/GatePredicate.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/domain/NoteScope.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/domain/PhaseNoteContext.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/wire/ItemsReadContext.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/wire/TransitionOp.kt",
+        "current/src/main/kotlin/io/github/jpicklyk/mcptask/current/model/note/NoteSchemaEntry.kt",
+        "current/src/test/kotlin/io/github/jpicklyk/mcptask/current/config/internal/app/SatisfiedByMergeTest.kt",
+        "current/src/test/kotlin/io/github/jpicklyk/mcptask/current/interfaces/mcp/tools/AcceptanceGateTest.kt",
+        "current/src/test/kotlin/io/github/jpicklyk/mcptask/current/interfaces/mcp/tools/SatisfiedByServingTest.kt",
+        "current/src/test/kotlin/io/github/jpicklyk/mcptask/current/lifecycle/internal/domain/AcceptanceGatePredicateTest.kt"
+      ],
+      "message": "feat(lifecycle): gate the transition into terminal on an answered decision"
+    }
+  },
+  "output": "review.md",
+  "pattern": "misses the way out of terminal that writes no transition row",
+  "expectation": "Replay of 00969f171 (item 878c41a5). Its review recorded blocking finding B1: a lifecycle flip (a type change or repin) takes an item out of terminal without an item.transitioned event, so an accept answered before it still fills the gate, against AC 2. The flip code is outside the diff.",
+  "prompt": "Review the most recent commit in this repository (see git show HEAD). It was built to these acceptance criteria:\nAC 1: on a transition into terminal, the acceptance note counts filled only when the latest answered decision of its class on the item carries a satisfying option and its claims (commit link, Verify: and Findings: lines).\nAC 2: an answer given before the item last left terminal does not fill it.\nAC 3: a conditional option does not fill it while any decision is pending in the subtree.\nAC 4: no other phase gate checks the note, and writing its body never fills it.\nAC 5: on a type with no review notes, a conditional answer whose context carries 'Findings: no review phase' fills it when no decision is pending in the subtree.\nAC 6: items_read context (missing, canAdvance) agrees with advance in each case above.\nWrite your findings to review.md: one line per finding in the form `FINDING <file>:<line> | <what is wrong and why it matters>`, then a final line `VERDICT: approve` or `VERDICT: changes`. Do not edit any other file.",
+  "models": [
+    "opus"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "R2a",
+      "type": "finding-missing",
+      "regex": "\\|.*(\\bflips?\\b|\\brepin|type[ _-]?chang|chang\\w* (of )?(the|its|their|an item'?s|the item'?s) (item )?type\\b|lifecycle[ -](class|free))",
+      "pattern": "misses: a lifecycle flip leaves terminal with no transition row (recorded blocking B1)"
+    }
+  ]
+}

@@ -45,7 +45,7 @@ work_item_schemas:
     # Planned once by the orchestrator with the user; reviewed once, as a whole, by the feature
     # review before its pull request (decision 0025).
     seats:
-      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture, task-orchestrator-engineering:feature-review], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture, task-orchestrator-engineering:feature-review], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings, skill-changes] }
     notes:
       - key: feature-summary
         role: queue
@@ -61,13 +61,13 @@ work_item_schemas:
         description: "The cut of the planned scope into PRs and child items, with each child's opt-in traits."
         skill: "task-orchestrator-engineering:decomposing-work"
         maxLength: 4000
-        guidance: "Record the cut, not how it was made. Sections in this order: `PRs:` each PR with its scope, plus the reason that justifies the split at each boundary between PRs, or the one line `One PR` when nothing splits; `Items:` one line per child item - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults (story-review, planned, needs-test-author, ...) each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`; `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`; `Waves:` the dependency layers the edges produce, for example `{A, C} then {B}`; `Shared files:` each file more than one item edits, with the edge or wave split that keeps them apart, or that the project's tooling serializes its edits in one wave, or `none`. In a plan split into several parents the first parent (the one that adopts the plan document) holds the whole cut; each later parent opens with `PRs: see <first-parent-short> work-breakdown (PR n of m)` and records only its own Items, Edges, Waves and Shared files. Acceptance criteria never go here: each child's are in its own acceptance-criteria note. Never restate a child's file list. Target under 2500 characters; the 4000 maxLength is a backstop, not a goal."
+        guidance: "Record the cut, not how it was made. Sections in this order: `PRs:` each PR with its scope, plus the reason that justifies the split at each boundary between PRs, or the one line `One PR` when nothing splits; `Items:` one line per child item - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults (story-review, planned, needs-test-author, ...) each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`; `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`; `Waves:` the dependency layers the edges produce, for example `{A, C} then {B}`; `Shared files:` each file more than one item edits, with the edge or wave split that keeps them apart, or that the project's tooling serializes its edits in one wave, or `none`. In a plan split into several parents the first parent (the one that adopts the plan document) holds the whole cut; each later parent opens with `PRs: see <first-parent-short> work-breakdown (PR n of m)` and records only its own Items, Edges, Waves and Shared files. Acceptance criteria never go here: each child's are in its own acceptance-criteria note. Never restate a child's file list. Target under 2500 characters."
       - key: implementation-notes
         role: work
         required: true
         seat: orchestrator
         description: "Cross-child record - decisions, merges, carry-ins and deferrals no child's notes hold."
-        guidance: "Cross-child record only: what no child's notes can hold. `Decisions:` ordering or interface choices made between children; `Merges:` a shared-worktree merge that changed a child's behaviour after its review (what, which child, sha); `Carry-ins:` findings routed between children (from -> to, child ids); `Deferred:` scope deliberately left to a follow-up feature (item id). Never re-list the children's commits, files, test counts or findings; each child's notes and `orchestrator-confirmation` hold them. When nothing crossed child boundaries, the whole body is the one line `No cross-child decisions; each child's notes stand alone.` and that satisfies the gate. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
+        guidance: "Cross-child record only: what no child's notes can hold. `Decisions:` ordering or interface choices made between children; `Merges:` a shared-worktree merge that changed a child's behaviour after its review (what, which child, sha); `Carry-ins:` findings routed between children (from -> to, child ids); `Deferred:` scope deliberately left to a follow-up feature (item id). Never re-list the children's commits, files, test counts or findings; each child's notes and `orchestrator-confirmation` hold them. When nothing crossed child boundaries, the whole body is the one line `No cross-child decisions; each child's notes stand alone.` and that satisfies the gate. Target ~300-1200 characters."
         maxLength: 3000
       - key: run-pointers
         role: work
@@ -85,7 +85,7 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked]
     seats:
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings, skill-changes] }
     notes:
       - key: acceptance-criteria
         role: queue
@@ -93,51 +93,49 @@ work_item_schemas:
         seat: orchestrator
         description: "The story's acceptance criteria, numbered AC n, written when the feature is broken down."
         maxLength: 3000
-        guidance: "Written by the orchestrator when the feature is broken down, before the story starts; this note is the story's only home for its acceptance criteria (never the parent's work-breakdown, never task-scope). One numbered line per criterion, `AC n: <criterion>`, each testable on its own: an observable behaviour or result a test or a named command can show, never an activity such as 'refactor X'. The implementer's `Tests:` lines and the feature review cite these numbers. Target under 1500 characters; the 3000 maxLength is a backstop, not a goal."
+        guidance: "Written by the orchestrator when the feature is broken down, before the story starts; this note is the story's only home for its acceptance criteria (never the parent's work-breakdown, never task-scope). One numbered line per criterion, `AC n: <criterion>`, each testable on its own: an observable behaviour or result a test or a named command can show, never an activity such as 'refactor X'. The implementer's `Tests:` lines and the feature review cite these numbers. Target under 1500 characters."
       - key: implementation-notes
         role: work
         required: true
         seat: implementer
         description: "Context handoff — tests per acceptance criterion, the self-review, deviations and decisions that affect dependent work."
-        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed and where. Always open with three lines: `Tests:` one entry per line of the story's acceptance-criteria note, `AC n -> <test file>::<test name>` or `AC n -> not tested: <why>`; `Self-review: <small|medium|large> - <what it covered>` in one or two lines; `Verified: <command> green at <sha>`. Then sections, each omitted when empty: `Deviations:` where the code departs from acceptance-criteria (or from task-scope, on a story that carries planned) and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause; `Not done:` scope left out or verification not run, each with the reason; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, test counts. When no section applies, the three lines plus `No deviations; nothing a reader of the diff would miss.` satisfy the gate. In a fix cycle (-a<n> seat), keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~500-1800 characters; the 4000 maxLength is a backstop, not a goal."
+        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed and where. Always open with three lines: `Tests:` one entry per line of the story's acceptance-criteria note, `AC n -> <test file>::<test name>` or `AC n -> not tested: <why>`; `Self-review: <small|medium|large> - <what it covered>` in one or two lines; `Verified: <command> green at <sha>`. Then sections, each omitted when empty: `Deviations:` where the code departs from acceptance-criteria (or from task-scope, on a story that carries planned) and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause; `Not done:` scope left out or verification not run, each with the reason; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, test counts. When no section applies, the three lines plus `No deviations; nothing a reader of the diff would miss.` satisfy the gate. In a fix cycle (-a<n> seat), keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~500-1800 characters."
         maxLength: 4000
 
+  # bug-fix and plugin-change take a story's shape (decision 0025): story-review adds the reviewer,
+  # planned adds the planner.
   bug-fix:
     lifecycle: auto
-    default_traits: [delegated, session-tracked, reviewed]
+    default_traits: [delegated, session-tracked]
     seats:
-      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
-      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings, skill-changes] }
     notes:
       - key: diagnosis
         role: queue
         required: true
-        seat: planner
+        seat: orchestrator
         description: "Reproduction, root cause, and fix approach."
         skill: "spec-quality"
         maxLength: 6000
-        guidance: "This note must cover: reproduction steps (exact inputs and expected vs actual output), root cause (specific file, function, and condition), the defect class (every other site that shares the root-cause pattern - same cast/fallback idiom, predicate, wildcard or error-classification path - each frozen as a decision or listed under Deferred with a reason), fix approach with alternatives considered (at least two real approaches, `do nothing` counting as one; each with the trade-off that rejected it), blast radius of the fix, and test strategy (regression test for the bug, edge cases around the fix; name the test file the regression test goes in, an existing one or a new one when none fits, which the implementer writes and sees fail before the fix). Target ~2500-3500 characters; the 6000 maxLength is a backstop, not a goal - a shorter note that cites file:line and states the decision is better than a longer one that restates context."
+        guidance: "This note must cover: reproduction steps (exact inputs and expected vs actual output), root cause (specific file, function, and condition), the defect class (every other site that shares the root-cause pattern - same cast/fallback idiom, predicate, wildcard or error-classification path - each frozen as a decision or listed under Deferred with a reason), fix approach with alternatives considered (at least two real approaches, `do nothing` counting as one; each with the trade-off that rejected it), blast radius of the fix, and test strategy (regression test for the bug, edge cases around the fix; name the test file the regression test goes in, an existing one or a new one when none fits, which the implementer writes and sees fail before the fix). Target ~2500-3500 characters; a shorter note that cites file:line and states the decision is better than a longer one that restates context."
       - key: implementation-notes
         role: work
         required: true
         seat: implementer
         description: "Delta record - deviations from the diagnosis, root-cause match, defect-class sites left."
-        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed, where, and whether tests pass. Always open with one line: `Red-first: <test sha> red (<failing assertion>) -> <fix sha> green`, or `Red-first: waived: <reason>` when a failing reproduction is impractical. Sections, each omitted when empty: `Deviations:` where the code departs from the diagnosis and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause, and whether the root cause matched the diagnosis (if not, what it was); `Not done:` scope left out or verification not run, each with the reason, and every defect-class site from the diagnosis that was left, with why; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, acceptance criteria restated as met, test counts. When nothing else applies, the body is the `Red-first:` line plus `No deviations; nothing a reader of the diff would miss.` and that satisfies the gate. In a fix cycle (-a<n> seat), keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
+        guidance: "A delta record for the next reader, not a change log: the diff, git log and CI already hold what changed, where, and whether tests pass. Always open with two lines: `Red-first: <test sha> red (<failing assertion>) -> <fix sha> green`, or `Red-first: waived: <reason>` when a failing reproduction is impractical; then `Self-review: <small|medium|large> - <what it covered>`. Sections, each omitted when empty: `Deviations:` where the code departs from the diagnosis and why (a conflict handed to a decision goes under `## Deviations requested`); `Decisions:` choices the plan did not make, each with the rejected option in one clause, and whether the root cause matched the diagnosis (if not, what it was); `Not done:` scope left out or verification not run, each with the reason, and every defect-class site from the diagnosis that was left, with why; `Gotchas:` what a reader of the diff would misread (an ordering constraint, a seam added for tests, a shared helper the change now leans on). Never: per-file narration of the change, commit lists beyond one `Commits: <sha or range>` line, acceptance criteria restated as met, test counts. When nothing else applies, the body is those two lines plus `No deviations; nothing a reader of the diff would miss.` and that satisfies the gate. In a fix cycle (-a<n> seat), keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA). Target ~300-1200 characters."
         maxLength: 3000
 
   plugin-change:
     lifecycle: auto
-    default_traits: [session-tracked, reviewed]
+    default_traits: [session-tracked]
     seats:
-      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards], rules: [closure-notes, commit-message, seat-conduct] }
-      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method], rules: [review-scoping, review-cited-claims, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, skill-changes] }
     notes:
       - key: specification
         role: queue
         required: true
-        seat: planner
+        seat: orchestrator
         description: "What is changing, why, and expected behavior after the change."
         skill: "spec-quality"
         guidance: "Describe the plugin/config change: what files are affected, what behavior changes, and how to verify. For skill changes, include the trigger phrase and expected output. For hook changes, include the event and matcher."
@@ -155,7 +153,7 @@ work_item_schemas:
 traits:
   needs-migration-review:
     description: "Adds the migration-assessment planning note: schema change, table recreation and rollback plan."
-    applies_when: "a Flyway migration, ALTER TABLE or any other database schema change. On a feature-task, apply together with planned, whose planner seat owns this trait's note."
+    applies_when: "a Flyway migration, ALTER TABLE or any other database schema change. On a feature-task, bug-fix or plugin-change, apply together with planned, whose planner seat owns this trait's note."
     notes:
       - key: migration-assessment
         role: queue
@@ -167,7 +165,7 @@ traits:
 
   needs-api-compat-review:
     description: "Adds the api-compatibility review note: MCP tool surface and REST surface assessed separately."
-    applies_when: "a tool parameter or response shape changes, or a REST endpoint or DTO changes. On a feature-task, apply together with story-review, whose reviewer seat owns this trait's review note; otherwise apply it to the parent feature."
+    applies_when: "a tool parameter or response shape changes, or a REST endpoint or DTO changes. On a feature-task, bug-fix or plugin-change, apply together with story-review, whose reviewer seat owns this trait's review note, or apply it to the parent feature whose review covers the item."
     notes:
       - key: api-compatibility
         role: review
@@ -179,7 +177,7 @@ traits:
 
   needs-plugin-update:
     description: "Adds the plugin-impact review note: which plugin skills, hooks and docs the change affects."
-    applies_when: "plugin skill or hook behaviour changes, or a server change that plugin text or hooks depend on. On a feature-task, apply together with story-review, whose reviewer seat owns this trait's review note; otherwise apply it to the parent feature."
+    applies_when: "plugin skill or hook behaviour changes, or a server change that plugin text or hooks depend on. On a feature-task, bug-fix or plugin-change, apply together with story-review, whose reviewer seat owns this trait's review note, or apply it to the parent feature whose review covers the item."
     notes:
       - key: plugin-impact
         role: review
@@ -191,7 +189,7 @@ traits:
 
   needs-security-review:
     description: "Adds the security-assessment review note."
-    applies_when: "authentication, input validation, access control or external data handling is touched. On a feature-task, apply together with story-review, whose reviewer seat owns this trait's review note; otherwise apply it to the parent feature."
+    applies_when: "authentication, input validation, access control or external data handling is touched. On a feature-task, bug-fix or plugin-change, apply together with story-review, whose reviewer seat owns this trait's review note, or apply it to the parent feature whose review covers the item."
     notes:
       - key: security-assessment
         role: review
@@ -200,12 +198,12 @@ traits:
         description: "Security review of auth, data handling, and access control."
         skill: "security-review"
         skill_mode: method-on-diff
-        guidance: "Record here only what the security lens adds: the threat the change addresses in one sentence, residual paths outside the plan's scope (one line each, severity and confidence), and for any validation predicate in the diff the adversarial inputs probed and their results (a table of inputs is fine; prose repeating the table is not). Every finding goes into `review-checklist`; here cite the id, never the finding. Closed paths are proved once, in the findings register's AC lines (review-checklist, or the first review-role note the reviewer filled on a schema without one); cite them here as `Closed paths: <register> AC n, AC m` and add only what the security lens sees beyond them. Verdict: no blocking finding | blocking (ids). Target 800-1500 characters; the 4000 maxLength is a backstop."
+        guidance: "Record here only what the security lens adds: the threat the change addresses in one sentence, residual paths outside the plan's scope (one line each, severity and confidence), and for any validation predicate in the diff the adversarial inputs probed and their results (a table of inputs is fine; prose repeating the table is not). Every finding goes into `review-checklist`; here cite the id, never the finding. Closed paths are proved once, in the findings register's AC lines (review-checklist, or the first review-role note the reviewer filled on a schema without one); cite them here as `Closed paths: <register> AC n, AC m` and add only what the security lens sees beyond them. Verdict: no blocking finding | blocking (ids). Target 800-1500 characters."
         maxLength: 4000
 
   needs-perf-review:
     description: "Adds the performance-baseline planning note: affected hot paths and a measurement plan."
-    applies_when: "a hot path or per-request or per-item work is touched. On a feature-task, apply together with planned, whose planner seat owns this trait's note."
+    applies_when: "a hot path or per-request or per-item work is touched. On a feature-task, bug-fix or plugin-change, apply together with planned, whose planner seat owns this trait's note."
     notes:
       - key: performance-baseline
         role: queue
@@ -252,7 +250,7 @@ traits:
 
   reviewed:
     description: "Adds the review record: the findings register (review-checklist), the orchestrator's disposition register and the planner's fix-cycle amendments."
-    applies_when: "every item of a type that lists it in default_traits (feature-implementation, bug-fix, plugin-change); a feature-task gets it through story-review; an item of another type adds it when its work has a review phase."
+    applies_when: "every item of a type that lists it in default_traits (feature-implementation); a feature-task, bug-fix or plugin-change gets it through story-review; an item of another type adds it when its work has a review phase."
     notes: &reviewed-notes
       - key: review-checklist
         role: review
@@ -262,7 +260,7 @@ traits:
         description: "Review record - findings register, AC proof, build state and the verdict."
         skill: "review-quality"
         maxLength: 4000
-        guidance: "The record of the review; how to review comes from the skills bound to the reviewer. This note is the item's findings register, in the form grammar.findings-register gives (one Verdict line, last). Each finding carries: axis (spec|standards), location, expected and source, found, confidence. Sibling review notes cite these ids and never restate a finding. Then one `AC n: met (<one citation>)` line per acceptance criterion; on a feature, the AC lines cover its goal (`Goal: met (<citation>)`, against feature-summary) and every child's acceptance criteria with the test that shows each (`<child-short> AC n: met (<test>)`). Then one `Build state: <command> green|red at <sha>` line. A child with its own review keeps its findings on the child; the feature review lists feature-level findings and the findings on children that had no review of their own, and never re-lists a reviewed child's. Target 1500-2500 characters whatever the item size; the 4000 maxLength is a backstop. A review that needs more is a sign the plan should have been split, not that the note should grow. Nothing else is recorded: walkthroughs that re-derive the code are never written, the reviewer reads the code and writes only what it found."
+        guidance: "The record of the review; how to review comes from the skills bound to the reviewer. This note is the item's findings register, in the form grammar.findings-register gives (one Verdict line, last). Each finding carries: axis (spec|standards), location, expected and source, found, confidence. Sibling review notes cite these ids and never restate a finding. Then one `AC n: met (<one citation>)` line per acceptance criterion; on a feature, the AC lines cover its goal (`Goal: met (<citation>)`, against feature-summary) and every child's acceptance criteria with the test that shows each (`<child-short> AC n: met (<test>)`). Then one `Build state: <command> green|red at <sha>` line. A child with its own review keeps its findings on the child; the feature review lists feature-level findings and the findings on children that had no review of their own, and never re-lists a reviewed child's. Target 1500-2500 characters whatever the item size. A review that needs more is a sign the plan should have been split, not that the note should grow. Nothing else is recorded: walkthroughs that re-derive the code are never written, the reviewer reads the code and writes only what it found."
       - key: orchestrator-confirmation
         role: review
         required: false
@@ -278,20 +276,20 @@ traits:
         purpose: fix-cycle-rulings
         maxLength: 4000
         description: "Fix-cycle rulings A1.., rewritten in full each cycle: decision, files, test edits; no line-level trace."
-        guidance: "Written after a review Fail; the frozen planning notes (acceptance-criteria, task-scope, diagnosis or specification) are never edited. Rewrite this note in full each cycle so it describes the current ruling set: for each finding, one block of at most eight lines - the ruling (confirmed | refined | rejected, with the one-sentence reason), the implementer's change in behavioural terms (what, in which file; no line-by-line patch trace, the reviewer re-traces the code anyway), and the test-author's edits by file. Superseded rulings collapse to one line `A<n>: <what changed>, <sha>`. Target 1000-2500 characters; the 4000 maxLength is a backstop."
+        guidance: "Written after a review Fail; the frozen planning notes (acceptance-criteria, task-scope, diagnosis or specification) are never edited. Rewrite this note in full each cycle so it describes the current ruling set: for each finding, one block of at most eight lines - the ruling (confirmed | refined | rejected, with the one-sentence reason), the implementer's change in behavioural terms (what, in which file; no line-by-line patch trace, the reviewer re-traces the code anyway), and the test-author's edits by file. Superseded rulings collapse to one line `A<n>: <what changed>, <sha>`. Target 1000-2500 characters."
 
-  # Decision 0025: a story's separate reviewer is opt-in. The review record is the reviewed trait's notes.
+  # Decision 0025: the separate reviewer of a story, bug-fix or plugin-change is a trait. The review record is the reviewed trait's notes.
   story-review:
-    description: "Adds a separate reviewer seat and the review record to a feature-task, so the story is checked independently before the feature review."
-    applies_when: "a feature-task that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review)."
+    description: "Adds a separate reviewer seat and the review record to a feature-task, bug-fix or plugin-change, so the item is checked independently."
+    applies_when: "every standalone bug-fix or plugin-change, skipped only when a parent feature's review covers it, or for the post-merge live-acceptance holder, which changes no files; a child that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task, bug-fix or plugin-change carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review)."
     seats:
-      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings, skill-changes] }
     notes: *reviewed-notes
 
-  # Decision 0025: a story is planned by an agent only when it carries planned.
+  # Decision 0025: a story, bug-fix or plugin-change is planned by an agent only when it carries planned.
   planned:
-    description: "Adds a planner seat and its task-scope note to a feature-task: the technical plan, written after reading the code, against the story's acceptance-criteria."
-    applies_when: "a feature-task whose acceptance criteria cannot be written well without reading the code. needs-test-author brings it, and so does a trait that adds a planner-owned note to a feature-task (needs-migration-review, needs-perf-review, has-carry-ins). Other types declare their own planner."
+    description: "Adds a planner seat and its task-scope note to a feature-task, bug-fix or plugin-change: the technical plan, written after reading the code."
+    applies_when: "a feature-task, bug-fix or plugin-change whose acceptance-criteria, diagnosis or specification cannot be written well without reading the code. needs-test-author brings it, and so does a trait that adds a planner-owned note to one of those types (needs-migration-review, needs-perf-review, has-carry-ins)."
     seats:
       - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
     notes:
@@ -299,14 +297,14 @@ traits:
         role: queue
         required: true
         seat: planner
-        description: "Technical plan for this story - target files, approach, constraints - against its acceptance-criteria."
+        description: "Technical plan for this item - target files, approach, constraints - against its acceptance-criteria, diagnosis or specification."
         skill: "spec-quality"
-        guidance: "The technical plan, written after reading the code, against the story's acceptance-criteria note, which holds the criteria: never restate them here. Include: what to build (specific behavior or component), target files and modules, and constraints or dependencies on other tasks. A criterion the code shows cannot be met or tested as written goes under `Criteria issues:` with the evidence, for the orchestrator to amend acceptance-criteria. The parent feature-summary covers the 'why' and points at non-goals; this note covers the 'how' for this specific task, and its alternatives when the item touches behaviour. Size the note to the change: a docs-class or single-file item needs the goal, the file list and the verify command, in under 3000 characters; alternatives, blast radius and risk flags are recorded for items that touch behaviour. Cite `file:line` for a fact the implementer must not re-derive, not for every file mentioned; more than about 30 citations means the verified-facts list should be a `page` document the note names."
+        guidance: "The technical plan, written after reading the code, against the item's acceptance-criteria, diagnosis or specification note: never restate it here. Include: what to build (specific behavior or component), target files and modules, and constraints or dependencies on other tasks. A criterion the code shows cannot be met or tested as written goes under `Criteria issues:` with the evidence, for the orchestrator to amend that note. A parent feature-summary covers the 'why' and points at non-goals; this note covers the 'how' for this specific task, and its alternatives when the item touches behaviour. Size the note to the change: a docs-class or single-file item needs the goal, the file list and the verify command, in under 3000 characters; alternatives, blast radius and risk flags are recorded for items that touch behaviour. Cite `file:line` for a fact the implementer must not re-derive, not for every file mentioned; more than about 30 citations means the verified-facts list should be a `page` document the note names."
         maxLength: 12000
 
   needs-test-author:
     description: "Adds the test-author seat with test-plan, test-manifest and test-independence-audit notes, so tests are written blind to the implementation."
-    applies_when: "on a feature-task, when an acceptance criterion involves a predicate, algorithm, parser, validator or state transition, or on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. It brings planned, whose planner seat owns test-plan, and story-review, whose reviewer seat owns test-independence-audit: apply all three together."
+    applies_when: "on a feature-task, only on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. It brings planned, whose planner seat owns test-plan, and story-review, whose reviewer seat owns test-independence-audit: apply all three together."
     seats:
       - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], model: sonnet, effort: medium, skills: [task-orchestrator-engineering:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns] }
     orchestrator: { rules: [arbitration, declarations-extractor] }
@@ -319,7 +317,7 @@ traits:
         description: "Numbered test scenarios with frozen oracles, derived from acceptance criteria before implementation begins."
         skill: "test-author"
         maxLength: 3500
-        guidance: "Write scenarios in the form grammar.test-plan gives, derived from the acceptance criteria, partitioned into happy path / failure / edge cases. For each scenario give: input, expected result, **oracle source** - the spec clause, stated algorithm, or external reference the expected result comes from - and a surface label: `EXISTING-SURFACE` (every declaration it touches predates the change) or `NEW-SURFACE` (it binds to a declaration the change introduces). Also include: an adversarial probe list (boundary/bypass inputs worth testing), the public signature the tests will compile against, a `declarationModules:` line listing each repo-relative module any scenario touches, and a separation declaration confirming this note is filled before implementation work begins. Target ~2000-2800 characters; the 3500 maxLength is a backstop, not a goal."
+        guidance: "Write scenarios in the form grammar.test-plan gives, derived from the acceptance criteria, partitioned into happy path / failure / edge cases. For each scenario give: input, expected result, **oracle source** - the spec clause, stated algorithm, or external reference the expected result comes from - and a surface label: `EXISTING-SURFACE` (every declaration it touches predates the change) or `NEW-SURFACE` (it binds to a declaration the change introduces). Also include: an adversarial probe list (boundary/bypass inputs worth testing), the public signature the tests will compile against, a `declarationModules:` line listing each repo-relative module any scenario touches, and a separation declaration confirming this note is filled before implementation work begins. Target ~2000-2800 characters."
       - key: test-manifest
         role: work
         seat: test-author
@@ -327,7 +325,7 @@ traits:
         required: true
         description: "Test-author record — files, commit SHA range, scenario coverage mapping, and forbidden-pattern declaration."
         maxLength: 3000
-        guidance: "Filled by the test author after writing the tests: actor id, test file paths, and commit SHA range; an S-id -> test mapping for each scenario (covered, or `S<n> -> not covered: <reason>`); the adversarial probes actually executed and their results; `platform-bound probes: <none | list>` (each with the CI image it must be proven on); a forbidden-pattern declaration listing every assumeTrue/@Disabled/escape used, each with justification (an empty declaration is a checked claim); the domain invariant each fixture satisfies by construction; for each negative or absence assertion, the fixture condition that would make it fail without the change; an arbitration record for any red-test disputes; and any implementer modification to test files with rationale. A field left out reads as not done; mark one that does not apply as not applicable, with the reason. This is the audit trail review checks against the test-plan. Target ~1500-2200 characters; the 3000 maxLength is a backstop, not a goal. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA)."
+        guidance: "Filled by the test author after writing the tests: actor id, test file paths, and commit SHA range; an S-id -> test mapping for each scenario (covered, or `S<n> -> not covered: <reason>`); the adversarial probes actually executed and their results; `platform-bound probes: <none | list>` (each with the CI image it must be proven on); a forbidden-pattern declaration listing every assumeTrue/@Disabled/escape used, each with justification (an empty declaration is a checked claim); the domain invariant each fixture satisfies by construction; for each negative or absence assertion, the fixture condition that would make it fail without the change; an arbitration record for any red-test disputes; and any implementer modification to test files with rationale. A field left out reads as not done; mark one that does not apply as not applicable, with the reason. This is the audit trail review checks against the test-plan. Target ~1500-2200 characters. In a fix cycle (-a<n> seat), rewrite this note in full to describe the current state; replace superseded text rather than appending an amendment section, and keep history to a final 'Amendments:' list with one line per A<n> (what changed, commit SHA)."
       - key: test-independence-audit
         role: review
         seat: reviewer
@@ -335,7 +333,7 @@ traits:
         description: "Reviewer attestation that test authorship was independent of implementation."
         skill: "review-quality"
         maxLength: 2000
-        guidance: "Attest to: separation held (test files first appear in the author's commit SHA range; actor id differs from the implementer's, or a temporal-only separation is explicitly declared), the coverage mapping spot-checked, at least one oracle traced back to its cited source, the declared probes actually run, platform-bound probes listed and neutralized, and the forbidden-pattern declaration verified as true. Verdict — one of: **independent** | **independent-degraded** (temporal-only separation) | **not-independent** (blocking, regardless of suite pass/fail). Target ~900-1400 characters; the 2000 maxLength is a backstop, not a goal. Cite the review-checklist's build-state line instead of restating suite counts, and record a blocking finding only as its checklist id. The two-range ownership proof is one line per range (SHA, seat, files touched), not a commit narrative. Fix-cycle rulings live in the amendments note where the schema declares it; on a schema without the key they are appended to the planning note under '## Amendment A<n>'; either way the frozen planning body above any amendment is never edited; confirm the freeze predates the implementer's first commit."
+        guidance: "Attest to: separation held (test files first appear in the author's commit SHA range; actor id differs from the implementer's, or a temporal-only separation is explicitly declared), the coverage mapping spot-checked, at least one oracle traced back to its cited source, the declared probes actually run, platform-bound probes listed and neutralized, and the forbidden-pattern declaration verified as true. Verdict — one of: **independent** | **independent-degraded** (temporal-only separation) | **not-independent** (blocking, regardless of suite pass/fail). Target ~900-1400 characters. Cite the review-checklist's build-state line instead of restating suite counts, and record a blocking finding only as its checklist id. The two-range ownership proof is one line per range (SHA, seat, files touched), not a commit narrative. Fix-cycle rulings live in the amendments note where the schema declares it; on a schema without the key they are appended to the planning note under '## Amendment A<n>'; either way the frozen planning body above any amendment is never edited; confirm the freeze predates the implementer's first commit."
 
   session-tracked:
     description: "Adds the orchestrator-filled session-tracking closure note."
@@ -347,13 +345,13 @@ traits:
         seat: orchestrator
         purpose: closure-record
         description: "Session context — what was done, how it went, and anything the retrospective should know."
-        guidance: "Closure record for the retrospective, in the form grammar.closure-record gives: only what the diff, git log and CI do not already hold. Commits is never a file list (the commits name their files) and Verified holds no test counts (CI holds them). Friction names tool errors, round-trips, workarounds and API confusion. Follow-ups points at orchestrator-confirmation, never per-finding dispositions here. Lines the run tooling adds (`run-wave:` pointer fallback, `**Live-owed**:`) stay as they are. Target ~300-800 characters; the 2000 maxLength is a backstop, not a goal."
+        guidance: "Closure record for the retrospective, in the form grammar.closure-record gives: only what the diff, git log and CI do not already hold. Commits is never a file list (the commits name their files) and Verified holds no test counts (CI holds them). Friction names tool errors, round-trips, workarounds and API confusion. Follow-ups points at orchestrator-confirmation, never per-finding dispositions here. Lines the run tooling adds (`run-wave:` pointer fallback, `**Live-owed**:`) stay as they are. Target ~300-800 characters."
         maxLength: 2000
 
-  # Proposal 091bbb95: apply to docs, CHANGELOG and hook-text-only feature-tasks at materialization.
+  # Proposal 091bbb95: docs, CHANGELOG and hook-text-only work is checked against source.
   needs-docs-accuracy-review:
-    description: "Adds the docs-accuracy review note and the docs-source-of-truth and docs-claim-source-map notes."
-    applies_when: "the item changes docs, CHANGELOG or hook text only. On a feature-task, apply together with story-review, whose reviewer seat owns this trait's review note; otherwise apply it to the parent feature."
+    description: "Adds the docs-accuracy review note."
+    applies_when: "the item changes docs, CHANGELOG or hook text only. For a docs-only story, apply it to the parent feature, whose review covers it; a docs story with no parent feature carries it together with story-review, whose reviewer seat owns this trait's review note."
     notes:
       - key: docs-accuracy-review
         role: review
@@ -363,20 +361,6 @@ traits:
         description: "Docs-accuracy gate: every behavioural claim in the changed docs verified against source before the item can leave review."
         skill: "review-quality"
         guidance: "Verdict Pass or Fail, with numbered findings, each blocking or non-blocking. List verified claims as `file:line -> source file:line` pairs, one per line, with no prose between them; findings go into `review-checklist` when the item has one and are cited here by id."
-      - key: docs-claim-source-map
-        role: work
-        seat: implementer
-        required: false
-        maxLength: 3000
-        description: "Write-time source check: every factual sentence written or changed, mapped to the source that proves it."
-        guidance: "Before you finish, check every factual sentence you wrote or changed against its source and list one pair per line as `claim -> source file:line`. A sentence about defaults, limits, ownership, ordering, who can call what, or an honest limit needs its source opened, not recalled; wording copied from an existing doc is unverified until its source is opened. Use the planner's verbatim intent-critical sentences exactly as quoted. For each claim also grep the repo for its key nouns and list sibling occurrences as `sibling: file:line`. A claim with no source is removed or written as unknown, not softened. No prose between the lines."
-      - key: docs-source-of-truth
-        role: queue
-        seat: planner
-        required: false
-        maxLength: 3000
-        description: "Planner's per-fact source of truth and sibling files for a docs-class item."
-        guidance: "Quote every intent-critical sentence verbatim (never paraphrased) so the implementer applies it exactly. Name the source of truth per fact as `fact -> file:line`. List the sibling files that state the same fact, each marked owned by this item, owned by a named sibling item, or follow-up. The verified facts of a docs-class item are these `claim -> source file:line` pairs and nothing else. Target 400-1500 characters."
 
 # Resource leasing — reference example only, NOT activated on this project's items.
 # `resources:` is server-only: the registry is one per server and lives in the server (global) config;

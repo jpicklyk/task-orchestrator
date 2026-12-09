@@ -4,15 +4,19 @@
 
 **Amended 2026-12-02:** after a review of the records against each other and against #860. The feature type declares its reviewer seat; a trait that adds review notes brings `story-review`, and `needs-test-author` also brings `planned`; acceptance criteria have one home; every feature with a review phase is reviewed, one story or many; the orchestrator rules a Fail where no planner seat exists; the Fail record extends the `dispatch-provenance` purpose grammar. Why: the first text left a feature reviewer with no seat, a blind-test story with no owner for its `test-plan`, and two homes for acceptance criteria.
 
+**Amended 2026-12-08:** `bug-fix` and `plugin-change` take the story's shape: one implementer seat, with `reviewed` no longer a default, and `diagnosis` and `specification` written by the orchestrator. A docs-only story puts `needs-docs-accuracy-review` on its parent feature. Why: both types still ran a planner, an implementer and a reviewer per item whatever its size, the cost this record removed from stories.
+
 ## Decision
 
 **Stories.** A story (a child of a feature) is built by one agent by default. Its type declares one seat, the implementer, which writes the code and its tests, runs them, and reviews its own work against the story's acceptance criteria at a depth that fits the size of the change. The story has no review phase and no planner seat. Its acceptance criteria are an orchestrator note, `acceptance-criteria`, written when the feature is broken down; that note is their only home.
+
+**Bug fixes and plugin changes.** `bug-fix` and `plugin-change` declare the same single implementer seat, which loads the self-review skill. Their queue note (`diagnosis`, `specification`) is an orchestrator note. They get a reviewer through `story-review` and a planner through `planned`. A standalone one always carries `story-review`; it is skipped only when a parent feature's review covers the item, or for the post-merge live-acceptance holder, which changes no files. A trait that adds a review note brings `story-review`, and one that adds a planner note brings `planned`, as on a story.
 
 **Routing in the schema, method in skills.** The schema routes: it declares the story's single seat, binds the implementer's method skills ([0024](0024-seats-are-explicit.md)): its implementation standards, which carry its testing practice unless the project binds a testing skill of its own, and a self-review skill. It also requires the record. How to test and how to self-review at this stage is in those skills. The record is the implementer's own note, `implementation-notes`, which states the tests that show each acceptance criterion (`Tests: AC n -> <test>`), the self-review, and the verify command; the story cannot leave `work` without it. The self-review is the builder's check and is recorded as such, never in a review note.
 
 **Opt-in process per story.** A story gets more process only through a trait, chosen when the feature is broken down and recorded with its reason in `work-breakdown`:
 
-- `story-review`: a separate reviewer seat and a review phase for the story, when a later story depends on it and its risk justifies an independent check before that dependent is built. Any trait that adds a review note to a story (`needs-test-author`, `needs-plugin-update`, `needs-api-compat-review`, `needs-security-review`, `needs-docs-accuracy-review`) brings `story-review` with it, because its review note needs the reviewer seat that owns it.
+- `story-review`: a separate reviewer seat and a review phase for the story, when a later story depends on it and its risk justifies an independent check before that dependent is built. Any trait that adds a review note to a story (`needs-test-author`, `needs-plugin-update`, `needs-api-compat-review`, `needs-security-review`, `needs-docs-accuracy-review`) brings `story-review` with it, because its review note needs the reviewer seat that owns it. A docs-only story with a parent feature does not carry `needs-docs-accuracy-review`: the parent does, and its review covers the story.
 - `planned`: a planner seat that investigates the code and writes a technical plan before work, when the acceptance criteria cannot be written well without reading the code.
 - `needs-test-author`: blind test authorship ([0023](0023-test-ownership-follows-the-trait.md)). It brings `planned`, because its `test-plan` freezes the oracles before work and the planner owns that note, and `story-review`, because its `test-independence-audit` is a review note.
 
@@ -22,7 +26,7 @@
 
 **The phase holds the review.** An item whose schema has a review phase reaches `terminal` only from `review`: when its children complete, an `auto` parent with a review phase moves to `review`, not `terminal`, and `complete` from `work` is refused for it (`cancel` stays available). Rule `feature-closure` already assumes the parent is in `review`; the server now holds it there.
 
-**A failed review's ruling is recorded.** The run's `review-outcome` judgement still classes each Fail `mechanical` (one fix seat) or `ruling-needed`. A ruling-needed Fail is ruled by the item's planner seat where it has one, and by the orchestrator where it has none (a feature, or a story without `planned`). The run records the class, its one-line reason and who ruled, with the fix seats it dispatched, in the item's dispatch provenance (purpose `dispatch-provenance`, [0015](0015-note-purpose.md)).
+**A failed review's ruling is recorded.** The run's `review-outcome` judgement still classes each Fail `mechanical` (one fix seat) or `ruling-needed`. A ruling-needed Fail is ruled by the item's planner seat where it has one, and by the orchestrator where it has none (a feature, or an item without `planned`). The run records the class, its one-line reason and who ruled, with the fix seats it dispatched, in the item's dispatch provenance (purpose `dispatch-provenance`, [0015](0015-note-purpose.md)).
 
 ## Context
 

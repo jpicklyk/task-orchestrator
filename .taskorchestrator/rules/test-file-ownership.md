@@ -5,7 +5,7 @@ Who owns an item's test files follows the `needs-test-author` trait (decision 00
 - **An item carrying `needs-test-author`:** the test-author seat owns every test file, new or
   existing, and the implementer never creates or modifies a file under `src/test/**`. Keeping the
   trees apart is what makes those tests an independent check on the implementation.
-- **Any other item:** the implementer owns the test files its planner names, new or existing, and
+- **Any other item:** the implementer owns its test files, new or existing, and
   writes, runs and commits them with the change; the item's review reads them as part of the
   change, or the feature review for a story without one (decision 0025). A
   bug fix's regression test is written first, before the fix.

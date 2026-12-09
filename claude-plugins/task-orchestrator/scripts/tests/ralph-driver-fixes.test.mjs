@@ -725,3 +725,13 @@ test('REPORT NEW: a pause prints a TO report paused block naming the decision, t
     assert.equal(out.includes(t), false, 'no token value on stdout')
   }
 })
+
+// ---- d5beda74 AC4: the iteration is told its time limit -------------------------------------------------------
+
+test('d5beda74 AC4: the prompt the driver hands an iteration states the --iteration-timeout in seconds', async () => {
+  const A = 'aaaa1111'
+  const s = await scenario({ items: [A], args: ['--iteration-timeout', '321'] })
+  assert.ok(s.starts.length >= 1, tail(s))
+  const prompt = s.starts[0].argv.at(-1)
+  assert.ok(prompt.includes('**Iteration timeout:** `321` seconds'), prompt.slice(0, 600))
+})

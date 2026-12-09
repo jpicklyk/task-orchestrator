@@ -199,7 +199,7 @@ The iteration agent emits `RALPH_OUTCOME: {...}` as its final message, with an o
 | `ready-to-complete` | outcome | iteration | `ready-to-complete` | All notes are filled and the work is committed, but the iteration did NOT send the move into terminal. The driver sends the complete transition itself while the claim is still held, then ends the seat done. | continue |
 | `terminal` | outcome | iteration | `terminal` | The item already reached terminal per its schema (legacy; prefer ready-to-complete). The driver ends the seat done. | continue |
 | `gate-blocked` | outcome | iteration | `gate-blocked` | A required note cannot be filled autonomously. The driver ends the seat abandoned. | gate |
-| `error` | outcome | iteration | `error` | Tool error, build failure, budget cap, or a marker-less exit after every continuation. The driver ends the seat failed. | error |
+| `error` | outcome | iteration | `error` | Tool error, build failure, or a marker-less exit after every continuation. The driver ends the seat failed. | error |
 | `skip` | outcome | iteration | `skip` | The item cannot be worked now; put the catalog code in `code`. The driver ends the seat abandoned and skip-lists the item. | skip |
 | `idle` | outcome | driver | `idle` | No item is ready: an empty next page with a reason, or every candidate skip-listed. The driver waits, then selects again. | backoff |
 | `no-item` | outcome | driver | `no-item` | An empty next page with no reason: nothing matches the filter. The driver closes the run completed. | drained |
@@ -221,6 +221,8 @@ The iteration agent emits `RALPH_OUTCOME: {...}` as its final message, with an o
 | `iteration_timeout` | local | driver | `error` | The iteration outlived --iteration-timeout: SIGTERM, then SIGKILL after 10s. The driver ends the seat failed. | error |
 | `spawn_error` | local | driver | `error` | The iteration process could not start (for example --claude-bin missing). The driver ends the seat failed. | error |
 <!-- END GENERATED:ralph-outcomes -->
+
+An iteration that stops on its `--budget` cap also ends as `error`.
 
 The seat's end follows the final status: `ready-to-complete` (once the driver's `complete` lands, reported as `terminal`) and `terminal` end it `done`; `gate-blocked` and `skip` end it `abandoned`; `error` (including a timeout or spawn error) ends it `failed`. Every exit path ends any active seat before it closes the run (`completed`, or `cancelled` on SIGINT/SIGTERM). A paused run is never closed by the driver, and a run closed elsewhere is not closed again. An `end_seat` that fails leaves the seat active until `close`, where `completed` falls back to `cancelled`.
 

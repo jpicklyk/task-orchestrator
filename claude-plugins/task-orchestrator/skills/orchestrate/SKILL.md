@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Internal, invoked from the orchestration context: tier classification, delegation model table and phase-owner dispatch rules for sizing and dispatching implementation work."
+description: "Internal, invoked from the orchestration context: tier classification, delegation and phase-owner dispatch rules for sizing and dispatching implementation work."
 user-invocable: false
 ---
 
@@ -8,7 +8,7 @@ user-invocable: false
 
 On-demand depth for sizing work and dispatching agents. Shapes are in [`_generated/call-shapes.md`](../_generated/call-shapes.md); ids below are 8-hex shorts (a full UUID is also accepted).
 
-`steering` lives under `extensions.claude-code` in the project config. The tier table and the delegation model table apply when it is `workflow`. In `schema` mode the schema alone governs process, so skip the tier and model-table content; the phase-owner dispatch rules and the explicit-`model` rule below still apply, with the model chosen by judgment.
+`steering` lives under `extensions.claude-code` in the project config. The tier table applies when it is `workflow`. In `schema` mode the schema alone governs process, so skip the tier content; the phase-owner dispatch rules and the explicit-`model` rule below still apply, with the model chosen by judgment.
 
 ## Tier Classification
 
@@ -43,6 +43,8 @@ Thresholds and signals are data: `tiers` in the plugin's `dispatch-policy.json`.
 | Review | inline (orchestrator) | separate agent, only when the schema has a review phase | one feature review of the parent; a child gets its own reviewer only when its schema has a review phase |
 
 Review applies only when the item's schema declares review-phase notes; otherwise work advances straight to terminal. Detect it from `newRole` in the `advance` result and skip review dispatch. The implementer's self-review is its own check, recorded in its work note, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, which every parent whose schema has a review phase gets, whatever its child count.
+
+**Delegating is a choice.** The pipelines above are the usual shape. A subagent keeps its file reads and build output out of your context and lets independent streams run side by side; it also starts from only your prompt, and you see only its report. Build a Delegated change yourself when briefing and checking an agent would cost more than that saves. An independent seat the schema declares (a reviewer, a test author) is still a separate agent.
 
 **Director mode.** Director mode is the session state entered by `/task-orchestrator:director` (or by running as the hardened `director` agent). No tier runs inline there: Direct and Delegated work becomes ONE background `Agent` (`run_in_background: true`, `model` set) that runs the pipeline above; Parallel work goes to an orchestrator (see [coordinator-tiers.md](../_shared/coordinator-tiers.md)). A background agent dispatched by a director is not in director mode: it runs the tiers above.
 
@@ -102,7 +104,7 @@ The orchestrator's own model is spent on judgment. It keeps these steps itself:
 - triage of a failure: reseat or raise;
 - whether a branch is ready to merge.
 
-A mechanical step whose result it needs only in summary may go to one agent at the `bulk` or `extraction` class (`task-orchestrator:model-effort`): writes that cannot be batched into one call, a status sweep that takes several reads, or a script run whose output it needs only summarised. The agent returns that summary, never the raw output. Verification is never one of these steps (see Verification below).
+A mechanical step whose result it needs only in summary may go to one agent at the `bulk` or `extraction` class (`task-orchestrator:model-effort`): a status sweep that takes several reads, or a script run whose output it needs only summarised. The agent returns that summary, never the raw output. Verification is never one of these steps (see Verification below).
 
 ### Dispatch contract
 

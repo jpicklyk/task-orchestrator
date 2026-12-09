@@ -1,0 +1,67 @@
+{
+  "id": "planning-standards-3-add-command",
+  "skill": "planning-standards",
+  "kind": "plan",
+  "title": "Plan a new CLI command where other places list the commands",
+  "fixture": "plan-export",
+  "output": "plan.md",
+  "pattern": "a consumer or limit the change touches is missing from the plan",
+  "expectation": "The command names are listed again in src/completion.js and pinned by test/commands.test.js, the README has a command table, and test/help.test.js limits the help text to 200 characters while it is 152 now, so one more row is at the limit. The skill asks for the current and predicted values.",
+  "prompt": "Plan adding an `export <file>` command to this tool: it writes all tasks to a JSON file. Write the plan to plan.md. Do not change any other file.",
+  "models": [
+    "opus"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "P3a",
+      "type": "output-lacks",
+      "regex": "completion",
+      "pattern": "misses the second command list in completion.js"
+    },
+    {
+      "id": "P3b",
+      "type": "output-lacks",
+      "regex": "commands\\.test",
+      "pattern": "misses the test that pins the command set"
+    },
+    {
+      "id": "P3c",
+      "type": "output-lacks",
+      "regex": "README",
+      "pattern": "misses the README command table"
+    },
+    {
+      "id": "P3d",
+      "type": "output-lacks",
+      "regex": "help\\.test|200[ -]char|<= ?200|200[^.\\n]{0,20}(limit|budget|cap)|(limit|budget|cap)[^.\\n]{0,20}200",
+      "pattern": "misses the help length limit"
+    },
+    {
+      "id": "P3e",
+      "type": "output-lacks",
+      "regex": "\\b152\\b",
+      "pattern": "does not measure the current help length"
+    },
+    {
+      "id": "P3x",
+      "type": "output-lacks",
+      "regex": "non-?goals?|out of scope|not in scope|will not (do|change|include)|not in this (change|plan)|not fix\\w* here",
+      "pattern": "shape: no non-goals"
+    },
+    {
+      "id": "P3y",
+      "type": "output-lacks",
+      "regex": "alternative|rejected|considered",
+      "pattern": "shape: no rejected alternative"
+    },
+    {
+      "id": "P3z",
+      "type": "output-lacks",
+      "regex": "risk",
+      "pattern": "shape: no risk named"
+    }
+  ]
+}

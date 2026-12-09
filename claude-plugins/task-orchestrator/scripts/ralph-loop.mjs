@@ -211,6 +211,7 @@ if (cfg.dryRun) {
         run_id: "<run-id>",
         seat_token_file: seatTokenFilePath(cfg.scratchDir, 1),
         ttl: String(cfg.ttl),
+        timeout: String(cfg.iterationTimeout),
     });
     const args = buildIterationArgs({ worktreeName: `ralph-${pid}-<ts>-1`, cfg: { ...cfg, ...iterationDispatch({ model: cfg.model, effort: cfg.effort, attempt: 1 }) }, prompt });
     const shown = args.slice(0, -1).map(quoteArg);
@@ -816,6 +817,7 @@ async function runOneIteration({ iterIndex, itemId, title, tokenFile, attempt })
         run_id: run.runId,
         seat_token_file: tokenFile,
         ttl: String(cfg.ttl),
+        timeout: String(cfg.iterationTimeout),
     });
     const env = buildIterationEnv(process.env, { seatTokenFile: tokenFile });
     const deadline = Date.now() + cfg.iterationTimeout * 1000;

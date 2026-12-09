@@ -44,6 +44,7 @@ cache or a user opt-in:
 
 - (a) Create one holder item (type `plugin-change`) titled `Post-merge live acceptance: <feature title>`
   under the feature's parent, its `specification` filled at creation and opening with the preamble above.
+  It changes no files, so it takes no `story-review`.
 - (b) `deps_write` `create` a `relates_to` edge from the holder to the feature.
 - (c) Re-parent each such check under the holder (`items_write` `update` `parentId`).
 - (d) Add one line `Post-merge live acceptance: <holder short id> (<check short ids>)` to the feature's

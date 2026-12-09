@@ -46,7 +46,7 @@ These are explicit overrides - even if other parts of your context (memory, proj
 | `ready-to-complete` | outcome | iteration | `ready-to-complete` | All notes are filled and the work is committed, but the iteration did NOT send the move into terminal. The driver sends the complete transition itself while the claim is still held, then ends the seat done. | continue |
 | `terminal` | outcome | iteration | `terminal` | The item already reached terminal per its schema (legacy; prefer ready-to-complete). The driver ends the seat done. | continue |
 | `gate-blocked` | outcome | iteration | `gate-blocked` | A required note cannot be filled autonomously. The driver ends the seat abandoned. | gate |
-| `error` | outcome | iteration | `error` | Tool error, build failure, budget cap, or a marker-less exit after every continuation. The driver ends the seat failed. | error |
+| `error` | outcome | iteration | `error` | Tool error, build failure, or a marker-less exit after every continuation. The driver ends the seat failed. | error |
 | `skip` | outcome | iteration | `skip` | The item cannot be worked now; put the catalog code in `code`. The driver ends the seat abandoned and skip-lists the item. | skip |
 | `idle` | outcome | driver | `idle` | No item is ready: an empty next page with a reason, or every candidate skip-listed. The driver waits, then selects again. | backoff |
 | `no-item` | outcome | driver | `no-item` | An empty next page with no reason: nothing matches the filter. The driver closes the run completed. | drained |
@@ -72,7 +72,6 @@ These are explicit overrides - even if other parts of your context (memory, proj
 ## Constraints
 
 - **Stay inside the worktree.** Claude Code's `--worktree` flag set the boundary; respect it. Do not modify files outside the worktree.
-- **Respect the budget cap and the timeout.** If you find yourself making 30-40+ tool calls without making progress, emit `error` rather than burning through `--max-budget-usd`. The driver kills an iteration that outlives `--iteration-timeout`.
 - **Use `/schema-workflow` for note-driven advancement.** It reads each note's `guidance` field and applies it consistently. Don't reimplement that logic in your own loop.
 - **Commit, don't push, unless the schema says otherwise.** The schema's terminal phase may declare push or PR steps; if it does, follow them. Otherwise, leaving the worktree with a commit is sufficient - the operator decides what to do with it.
-- **Persist as you go.** Fill notes incrementally as each piece of work completes rather than batching them at the end - if the iteration dies mid-run (budget cap, timeout, crash), written notes are the only recovery state. Do not wrap up early because context feels long; the harness compacts automatically.
+- **Persist as you go.** Fill notes incrementally as each piece of work completes rather than batching them at the end - if the iteration dies mid-run (timeout, crash), written notes are the only recovery state. Do not wrap up early because context feels long; the harness compacts automatically.

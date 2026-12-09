@@ -216,9 +216,9 @@ test('S9 AC7: iteration-prompt.md has no selector step and no claim or release i
   assert.ok(body.includes('schema-workflow'), 'advance transition goes through /schema-workflow')
 })
 
-test('S9 AC7: iteration-prompt.md carries the four prompt variables', () => {
+test('S9 AC7: iteration-prompt.md carries the prompt variables, the iteration timeout among them', () => {
   const body = read(ITER)
-  for (const v of ['item_id', 'run_id', 'seat_token_file', 'ttl']) assert.ok(body.includes('${' + v + '}'), '${' + v + '}')
+  for (const v of ['item_id', 'run_id', 'seat_token_file', 'ttl', 'timeout']) assert.ok(body.includes('${' + v + '}'), '${' + v + '}')
 })
 
 test('S9 AC7/D8: the outcome marker description gains the optional code and retryAfterMs', () => {
