@@ -2,6 +2,8 @@
 
 **Status:** Accepted | **Date:** 2026-11-23 | **Source:** [glossary-alignment.md](../glossary-alignment.md) section C (C1 revised); Entry Skills Design review
 
+**Amended 2026-12-09:** the server's aliases are removed for 5.0: the `runs_*` decision ops and selects and the `coordinator*` wire keys are gone (item a5b315fd), and the plugin no longer reads the old names. The stored seat value `coordinator` is renamed by its own item. Why: this is the removal the record scheduled, and the record had not yet shipped in a release.
+
 ## Decision
 
 When the glossary renames a concept, code and the tool contract take the canonical name now. The old name stays as a deprecated alias through 4.x, behind a thin legacy adapter, and is removed in 5.0. Responses carry both keys while the alias lives. A storage column keeps its old name (for example `coordinator_seen_at`), since renaming it buys nothing.
