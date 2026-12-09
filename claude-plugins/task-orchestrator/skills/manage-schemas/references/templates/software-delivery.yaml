@@ -131,17 +131,11 @@ work_item_schemas:
         description: "Tests per acceptance criterion, the self-review and what the diff does not show."
         guidance: "Open with three lines: `Tests:` one entry per acceptance criterion, `AC n -> <test>` or `AC n -> not tested: <why>`; `Self-review: <what it covered>`; `Verified: <command> green at <sha>`. Then only what the diff, git log and CI do not show: deviations, decisions the criteria left open, work not done, traps for the next reader."
 
-  # A bug: diagnosed, then fixed against a failing test.
+  # A bug: diagnosed, then fixed against a failing test, by one seat. It has no planner and no review of its own.
   bug:
     lifecycle: auto
     default_traits: [delegated, session-tracked]
     seats:
-      - name: planner
-        phase: queue
-        model: opus
-        effort: high
-        skills: []
-        rules: [planning-sweeps, review-cited-claims, seat-conduct]
       - name: implementer
         phase: work
         enters: true
@@ -153,7 +147,7 @@ work_item_schemas:
       - key: diagnosis
         role: queue
         required: true
-        seat: planner
+        seat: orchestrator
         description: "Reproduction, root cause and fix approach."
         guidance: "Cover the reproduction steps, the root cause, the fix approach and the test file that gets the failing test."
       - key: implementation-notes
@@ -161,4 +155,4 @@ work_item_schemas:
         required: true
         seat: implementer
         description: "The failing test seen before the fix, and what the diff does not show."
-        guidance: "Open with `Red-first: <command> red at <sha>, <the failing test>`, run before the fix. Then only what the diff, git log and CI do not show: where the fix departs from the diagnosis, decisions it left open, work not done."
+        guidance: "Open with `Red-first: <command> red at <sha>, <the failing test>`, run before the fix, then `Self-review: <what it covered>`. Then only what the diff, git log and CI do not show: where the fix departs from the diagnosis, decisions it left open, work not done."
