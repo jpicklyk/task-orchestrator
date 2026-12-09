@@ -1,9 +1,9 @@
 package io.github.jpicklyk.mcptask.current.identity
 
 import io.github.jpicklyk.mcptask.current.platform.call.Principal
+import io.github.jpicklyk.mcptask.current.platform.security.sha256
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
 import org.slf4j.LoggerFactory
-import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -74,7 +74,7 @@ class CredentialResolver(
     /** Decides [raw] (the presented token, already stripped of its scheme). */
     suspend fun resolve(raw: String): TrustDecision {
         if (raw.isEmpty()) return TrustDecision.Unauthenticated
-        val entry = tokenEntries[HashBytes(sha256(raw))]
+        val entry = tokenEntries[HashBytes(sha256(raw.toByteArray(Charsets.UTF_8)))]
         if (entry != null) {
             val expiry = entry.expiresAt
             if (expiry != null && clock().isAfter(expiry)) {
@@ -116,8 +116,6 @@ class CredentialResolver(
             logger.warn("JWT sub '{}' is refused: scope.root_ids anchor {} is not a depth-0 root", sub, anchor)
         }
     }
-
-    private fun sha256(input: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
 }
 
 private const val MAX_WARNED_SUBS = 1024

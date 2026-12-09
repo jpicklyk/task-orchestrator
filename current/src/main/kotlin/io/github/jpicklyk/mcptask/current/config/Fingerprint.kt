@@ -1,11 +1,11 @@
 package io.github.jpicklyk.mcptask.current.config
 
+import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.security.MessageDigest
 
 /**
  * The request fingerprint of an idempotent call: a pure function of the request content.
@@ -18,8 +18,7 @@ object Fingerprint {
     fun of(element: JsonElement): String {
         val canonical = StringBuilder()
         append(canonical, element)
-        val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toString().toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
+        return sha256Hex(canonical.toString())
     }
 
     private fun append(

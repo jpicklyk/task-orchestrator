@@ -9,6 +9,7 @@ import io.github.jpicklyk.mcptask.current.item.resolveItemId
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersion
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigInvalidException
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.EntityKind
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -25,8 +26,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
-import io.github.jpicklyk.mcptask.current.config.ConfigViolation as AppViolation
-import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation as ErrorViolation
 
 /** The one documentation source of each field two or more `config` ops share (a shared name has one schema). */
 internal object ConfigDocs {
@@ -131,38 +130,36 @@ internal object ConfigSupport {
         )
 
     /** `config_invalid` over [errors]; a failure without a pointer is one root-pointer entry. */
-    fun configInvalid(errors: List<AppViolation>): DomainError {
-        val list = errors.map { ErrorViolation(it.path, it.reason) }
-        return DomainError(
+    fun configInvalid(errors: List<ConfigViolation>): DomainError =
+        DomainError(
             code = ErrorCode.CONFIG_INVALID,
-            message = "The config failed validation with ${list.size} error(s); nothing was stored.",
-            detail = ErrorDetail.ConfigInvalid(list)
+            message = "The config failed validation with ${errors.size} error(s); nothing was stored.",
+            detail = ErrorDetail.ConfigInvalid(errors)
         )
-    }
 
     /** The violations of a parse failure: its own pointers, else one root-pointer entry carrying [detail]. */
     fun parseViolations(
         detail: String,
-        violations: List<AppViolation>
-    ): List<AppViolation> = violations.ifEmpty { listOf(AppViolation("", detail)) }
+        violations: List<ConfigViolation>
+    ): List<ConfigViolation> = violations.ifEmpty { listOf(ConfigViolation("", detail)) }
 
     /** The violation of a `project.rootId` that names another root. */
     fun rootIdMismatch(
         target: UUID,
         embedded: UUID
-    ): AppViolation =
-        AppViolation(
+    ): ConfigViolation =
+        ConfigViolation(
             "/project/rootId",
             "embeds root $embedded, which differs from the target root $target; fix project.rootId or pass force: true"
         )
 
-    fun violationJson(v: AppViolation): JsonObject =
+    fun violationJson(v: ConfigViolation): JsonObject =
         buildJsonObject {
             put("path", v.path)
             put("reason", v.reason)
         }
 
-    fun violationsJson(list: List<AppViolation>): JsonArray = JsonArray(list.map(::violationJson))
+    fun violationsJson(list: List<ConfigViolation>): JsonArray = JsonArray(list.map(::violationJson))
 
     fun diffJson(diff: ConfigDiff): JsonObject =
         buildJsonObject {

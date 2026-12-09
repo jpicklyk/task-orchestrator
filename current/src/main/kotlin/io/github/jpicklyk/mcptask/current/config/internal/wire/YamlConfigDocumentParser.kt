@@ -2,8 +2,8 @@ package io.github.jpicklyk.mcptask.current.config.internal.wire
 
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigDocumentParser
-import io.github.jpicklyk.mcptask.current.config.ConfigViolation
 import io.github.jpicklyk.mcptask.current.config.ParseMode
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.platform.yaml.YamlLoaders
 
 /**

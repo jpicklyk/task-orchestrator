@@ -7,6 +7,7 @@ import io.github.jpicklyk.mcptask.current.config.ConfigValidateResult
 import io.github.jpicklyk.mcptask.current.config.internal.app.ConfigImpactService
 import io.github.jpicklyk.mcptask.current.config.internal.app.ImpactSide
 import io.github.jpicklyk.mcptask.current.config.internal.app.InFlightImpact
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.model.error.EntityKind
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
@@ -25,7 +26,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
-import io.github.jpicklyk.mcptask.current.config.ConfigViolation as AppViolation
 
 /** A `config` `validate` element: a dry run of `push`. */
 @Serializable
@@ -62,9 +62,9 @@ internal val configValidateOp =
             val service = ConfigSupport.service(env)
 
             fun report(
-                errors: List<AppViolation>,
-                warnings: List<AppViolation>,
-                lint: List<AppViolation> = emptyList(),
+                errors: List<ConfigViolation>,
+                warnings: List<ConfigViolation>,
+                lint: List<ConfigViolation> = emptyList(),
                 diff: JsonElement? = null,
                 affected: JsonElement? = null
             ): Outcome<JsonElement> =

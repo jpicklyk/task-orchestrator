@@ -5,9 +5,9 @@ import io.github.jpicklyk.mcptask.current.item.internal.sqlite.SQLiteWorkItemRep
 import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
 import io.github.jpicklyk.mcptask.current.model.config.FingerprintRelation
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
+import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.ConfigVersionsTable
-import io.github.jpicklyk.mcptask.current.platform.support.sha256Hex
 import io.github.jpicklyk.mcptask.current.test.configYaml
 import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.rootItemId

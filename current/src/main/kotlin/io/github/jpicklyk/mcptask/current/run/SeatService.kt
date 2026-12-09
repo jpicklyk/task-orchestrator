@@ -18,7 +18,7 @@ import io.github.jpicklyk.mcptask.current.model.run.RunStatus
 import io.github.jpicklyk.mcptask.current.model.run.pausedError
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
-import io.github.jpicklyk.mcptask.current.platform.support.sha256Hex
+import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 import io.github.jpicklyk.mcptask.current.run.internal.app.AssigneeHolder
 import io.github.jpicklyk.mcptask.current.run.internal.app.InFlightSeat
 import io.github.jpicklyk.mcptask.current.run.internal.app.RunSeatPort
