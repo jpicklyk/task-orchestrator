@@ -292,14 +292,13 @@ class WorkTreeService(
     }
 
     /** [plan] then [write] in one write unit (joining the caller's): a convenience for callers that hold no unit. */
-    suspend fun create(request: WorkTreeRequest): Outcome<WorkTreeResult> {
-        return unitOfWork.writeRethrowingConfigFault("WorkTreeService.create") {
+    suspend fun create(request: WorkTreeRequest): Outcome<WorkTreeResult> =
+        unitOfWork.writeRethrowingConfigFault("WorkTreeService.create") {
             when (val planned = plan(request)) {
                 is Outcome.Err -> planned
                 is Outcome.Ok -> write(planned.value)
             }
         }
-    }
 
     /** Reads and validates the whole tree; writes nothing. */
     suspend fun plan(request: WorkTreeRequest): Outcome<WorkTreePlan> {

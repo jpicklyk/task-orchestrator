@@ -960,8 +960,8 @@ class ItemCommandService(
     private suspend fun <T> guarded(
         op: String,
         block: suspend WriteScope<ItemWriteStoreProvider>.() -> Outcome<T>
-    ): Outcome<T> {
-        return try {
+    ): Outcome<T> =
+        try {
             unitOfWork.writeRethrowingConfigFault(op, block)
         } catch (e: PerRootConfigUnavailableException) {
             throw e
@@ -969,7 +969,6 @@ class ItemCommandService(
             e.rethrowIfCancellation()
             Outcome.Err(LegacyFaults.fault(e))
         }
-    }
 
     companion object {
         private const val CREATE_OP = "ItemCommandService.create"
