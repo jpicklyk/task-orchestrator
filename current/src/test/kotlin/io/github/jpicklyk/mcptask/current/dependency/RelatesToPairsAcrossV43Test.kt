@@ -113,13 +113,14 @@ class RelatesToPairsAcrossV43Test {
         runBlocking {
             val a = item("A")
             val b = item("B")
+            val deps = db.repositoryProvider().dependencyRepository()
             row(uid(1), a, b, DependencyType.RELATES_TO, early)
             row(uid(2), b, a, DependencyType.RELATES_TO, late)
-            assertEquals(2, db.repositoryProvider().dependencyRepository().findByItemId(a).size, "control: the legacy pair lists twice")
+            assertEquals(2, deps.findByItemId(a).size, "control: the legacy pair lists twice")
 
             applyV43()
 
-            assertEquals(listOf(uid(1)), db.repositoryProvider().dependencyRepository().findByItemId(a).map { it.id })
-            assertEquals(listOf(uid(1)), db.repositoryProvider().dependencyRepository().findByItemId(b).map { it.id })
+            assertEquals(listOf(uid(1)), deps.findByItemId(a).map { it.id })
+            assertEquals(listOf(uid(1)), deps.findByItemId(b).map { it.id })
         }
 }

@@ -194,13 +194,15 @@ class DependencyCommandService(
                 if (type == DependencyType.IS_BLOCKED_BY) {
                     depRepo.findByFromItemId(toItemId).filter { it.toItemId == fromItemId && it.type == DependencyType.BLOCKS }
                 } else {
-                    val forward = depRepo.findByFromItemId(fromItemId).filter { it.toItemId == toItemId && (type == null || it.type == type) }
-                    if (type == null || type == DependencyType.RELATES_TO) {
-                        forward +
+                    val forward =
+                        depRepo.findByFromItemId(fromItemId).filter { it.toItemId == toItemId && (type == null || it.type == type) }
+                    val reverse =
+                        if (type == null || type == DependencyType.RELATES_TO) {
                             depRepo.findByFromItemId(toItemId).filter { it.toItemId == fromItemId && it.type == DependencyType.RELATES_TO }
-                    } else {
-                        forward
-                    }
+                        } else {
+                            emptyList()
+                        }
+                    forward + reverse
                 }
             var deleted = 0
             for (dep in matches) {
