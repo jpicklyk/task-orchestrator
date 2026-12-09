@@ -234,7 +234,8 @@ body's Docs line; (b) require a `changelog.d/<item-short>.md` in that output unl
 after any merge round (a base merge or update-branch), before merge.
 
 **PR body.** Write it with `task-orchestrator-engineering:writing-pull-requests`: the `Work item`
-line carries the item's 8-hex tag, and a feature PR names the parent, then each child. This
+line carries the item's 8-hex tag, and a feature PR names the parent, then each child. It replaces
+the headings of `.github/PULL_REQUEST_TEMPLATE.md`, which serves hand-written contributions. This
 project adds these after Merge danger:
 
 ```markdown
