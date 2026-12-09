@@ -270,6 +270,12 @@ jobs:
         fi
         echo "Ran $test_count plugin script tests."
 
+    - name: Release version files agree
+      if: ${{ !cancelled() }}
+      run: |
+        node scripts/ci/release-check.mjs
+        node --test "scripts/ci/*.test.mjs"
+
     - name: Run project skill helper tests
       if: ${{ !cancelled() }}
       run: |

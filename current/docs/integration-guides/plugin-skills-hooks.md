@@ -7,7 +7,7 @@ The Claude Code plugin drives the server for you through hooks and `/task-orches
 ## Installation
 
 ```
-/plugin marketplace add https://github.com/jpicklyk/task-orchestrator
+/plugin marketplace add jpicklyk/task-orchestrator#stable
 /plugin install task-orchestrator@task-orchestrator-marketplace
 /plugin install task-orchestrator-engineering@task-orchestrator-marketplace
 ```
@@ -17,6 +17,24 @@ out if you have your own method.
 
 Restart Claude Code, then run `/task-orchestrator:init` in your project.
 
+### Release channels
+
+The `#<ref>` after the repository picks what the marketplace follows. Relative plugin sources resolve inside
+that checkout, so the ref decides the plugin version too.
+
+| Add | Follows | Use it for |
+|-----|---------|-----------|
+| `jpicklyk/task-orchestrator#stable` | The latest stable release; the branch moves forward with each one | Everyone, by default |
+| `jpicklyk/task-orchestrator#v5.0.0` | That release only | Pinning an exact version, or rolling back |
+| `jpicklyk/task-orchestrator#v5.0.0-rc.1` | A release candidate | Trying a large release before it is stable |
+| `jpicklyk/task-orchestrator` | `main`, unreleased work | Contributors; expect breakage |
+
+Third-party marketplaces do not auto-update, so you upgrade on purpose: `/plugin marketplace update
+task-orchestrator-marketplace`, then `/plugin update task-orchestrator@task-orchestrator-marketplace` (and the same for
+`task-orchestrator-engineering`). A marketplace name registers once, so switching channels means
+`/plugin marketplace remove task-orchestrator-marketplace` and an add at the new ref. The server image tags follow the
+same names: `X.Y.Z` pins, `X.Y` and `X` follow a line, `latest` is the newest stable release, and `X.Y.Z-rc.N` is a candidate.
+
 ### Compatibility with the server
 
 The plugin and the server share a major version. The 4.x plugin needs a 4.x server whose
@@ -24,6 +42,8 @@ The plugin and the server share a major version. The 4.x plugin needs a 4.x serv
 
 | Plugin | Server | Result |
 |--------|--------|--------|
+| 5.x | 5.x | Supported: see [Upgrading to 5.0](../upgrading-to-5.md). |
+| 5.x | 4.x or older | Not supported. |
 | 4.x | 4.x with `seats` | Supported. The work-summary Runs section and the director Dashboard also need the server to serve `report` select `board`. |
 | 4.x | 3.x, or 4.x without `seats` | Not supported; the plugin warns at session start. |
 | 3.x | 3.x | Supported (the `release/3.x` line). |

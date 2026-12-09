@@ -517,7 +517,23 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-This triggers the "Build, Publish, and Release" workflow (docker-publish.yml).
+This triggers the "Build, Publish, and Release" workflow (docker-publish.yml). It fails the release when the tag is not
+on `main` or a `release/*` branch, or when `scripts/ci/release-check.mjs` finds the version files out of agreement
+(run `node scripts/ci/release-check.mjs --tag vX.Y.Z` first: it is the same check). After the image, the registry entry
+and the GitHub release exist, the workflow moves the `stable` branch to the tagged commit, but only when this tag is the
+highest stable version, so a patch tagged from an older `release/*` branch never takes `latest`, `X`, `X.Y` or `stable`
+from a newer line.
+
+**Release candidate.** For a release that needs a stabilising period (a major, or a large feature change), run
+Steps 1-11d with the candidate's versions and tag `vX.Y.Z-rc.N` instead of `vX.Y.Z`:
+
+- `version.properties` and `server.json` already hold the final `X.Y.Z` (the workflow reads the tag's `-rc.N` as a
+  suffix of that base); the bumped plugins' `plugin.json` and marketplace entries carry `X.Y.Z-rc.N`, so a tester's update
+  is detected. Every later candidate bumps `N` in those plugin files.
+- The changelog section stays `## [Unreleased]` until the final release; do not fold fragments for a candidate.
+- The workflow publishes only the image tag `X.Y.Z-rc.N`, skips the MCP registry, creates a prerelease on GitHub, and
+  leaves `latest`, `X`, `X.Y` and the `stable` branch alone. Testers add the marketplace at `#vX.Y.Z-rc.N`.
+- The final release resets those plugin versions to `X.Y.Z` in its release PR (Step 8b) and is tagged `vX.Y.Z` as usual.
 
 ### 11f. Monitor the Docker build
 
@@ -610,8 +626,15 @@ gh release view vX.Y.Z --json body -q '.body' | head -20
 
 ### 11h. Plugin-only completion
 
-No tag or Docker rebuild needed — only plugin content changed.
-Plugin users pick up the new version when they reinstall the marketplace.
+No tag or Docker rebuild needed — only plugin content changed. The `stable` branch is what users follow, and no
+workflow moves it for a plugin-only release, so move it yourself to the release PR's merge commit once the user
+agrees (the push is outward-facing; never force it, and never use a later `main` commit, which may hold unreleased work):
+
+```bash
+git push origin <merge-commit-sha>:refs/heads/stable
+```
+
+Plugin users pick up the new version with `/plugin marketplace update` and `/plugin update`.
 
 Report:
 ```

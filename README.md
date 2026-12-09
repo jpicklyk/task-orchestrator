@@ -160,7 +160,7 @@ The plugin adds workflow automation on top of the MCP server: skills, hooks, and
 **Install:**
 
 ```
-/plugin marketplace add https://github.com/jpicklyk/task-orchestrator
+/plugin marketplace add jpicklyk/task-orchestrator#stable
 /plugin install task-orchestrator@task-orchestrator-marketplace
 ```
 
