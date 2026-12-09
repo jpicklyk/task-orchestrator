@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse on runs_write and decisions_write (any MCP entry whose name contains task-orchestrator) - the decision guard.
-// A subagent (hook input carries a non-empty string agent_id) never answers, acknowledges, pauses,
-// resumes or reissues (runs_write), nor acknowledges, answers, delegates or escalates (decisions_write):
+// A subagent (hook input carries a non-empty string agent_id) never pauses, resumes or reissues a run (runs_write),
+// nor acknowledges, answers, delegates or escalates a decision (decisions_write):
 // the call is denied when any ops[] element has an op exactly in the set for the tool_name. A name ending
 // __decisions_write uses the decisions set; any other name keeps the runs_write set. raise and withdraw stay allowed
 // (decisions_write raise is the way to raise).
@@ -12,7 +12,7 @@ import { isSubagentInvocation } from './execution-mode.mjs';
 import { readHookInput } from './lib/stdin.mjs';
 import { emit, emitEmpty, denyOutput } from './lib/emit.mjs';
 
-const DENIED_OPS = new Set(['answer', 'ack', 'pause', 'resume', 'reissue']);
+const DENIED_OPS = new Set(['pause', 'resume', 'reissue']);
 const DECISIONS_DENIED_OPS = new Set(['ack', 'answer', 'delegate', 'escalate']);
 
 export const DENY_MESSAGE =
