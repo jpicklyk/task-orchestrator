@@ -63,7 +63,7 @@ The engineering method skills that the recommended seat lists name are a second,
 ```
 
 Restart Claude Code, then run `/task-orchestrator:init` in your project. It creates the project's root item, writes
-`.taskorchestrator/config.yaml` and registers the director entry used to answer decisions. Run
+`.taskorchestrator/config.yaml`, applies the template you pick and registers the director entry used to answer decisions. Run
 `/task-orchestrator:init --user` once for a personal root that serves every directory with no project config. The
 commands are listed in [Plugin: Skills and Hooks](integration-guides/plugin-skills-hooks.md).
 
