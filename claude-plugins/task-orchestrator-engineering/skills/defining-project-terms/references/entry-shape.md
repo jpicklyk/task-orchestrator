@@ -1,15 +1,5 @@
 # Entry shape
 
-One heading per term. Write the meaning first; add a field only when it carries something the meaning does not.
-
-| Field | Required | Holds |
-|-------|----------|-------|
-| Meaning | yes | what the thing is, in as few words as keep it exact |
-| Distinct from | no | the nearest neighbour and the line between the two |
-| Don't call it | no | words not to use; old names after a rename |
-| In code | no | the symbol or folder name |
-| Example | no | the case that settled the meaning |
-
 ## Worked entry
 
 A community lending library, where "reservation" was used for two things and the project settled on one word for each.

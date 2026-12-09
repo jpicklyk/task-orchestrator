@@ -1,6 +1,6 @@
 # Decision records
 
-A decision record is a short note that explains a choice so that a later reader does not undo it by mistake. It sits beside the glossary or the code it explains, one note per decision. The practice of keeping one small dated note per significant decision comes from Michael Nygard, "Documenting Architecture Decisions" (2011).
+A decision record is a short note that explains a choice so that a later reader does not undo it by mistake. It sits beside the glossary or the code it explains, one note per decision.
 
 ## When a decision earns a record
 
