@@ -4,7 +4,7 @@
 
 **Amended 2026-11-26:** the rules across the layers, which root `CLAUDE.md` "Session Layers" held, moved here when that file was cut to what every session needs; the altitude rule is in [0002](0002-director-on-orchestrator-tools.md). The run token is named as the run's identity, never as a seat. Why: these rules are decisions with reasons, and an instruction file gives them no record and no supersede path ([0018](0018-content-placement.md)).
 
-**Amended 2026-12-09:** the run token's `coordinatorToken` wire alias is gone for 5.0 (item a5b315fd), so the consequence on the old term names only the stored value. Why: [0005](0005-renames-with-deprecated-aliases.md) scheduled that removal, and this record had not shipped in a release.
+**Amended 2026-12-09:** the run token's `coordinatorToken` wire alias is gone for 5.0 (item a5b315fd), and its stored seat value is `orchestrator` (item 18adfa9e, migration V42), so the consequence on the old term names only the `coordinator_seen_at` column. Why: [0005](0005-renames-with-deprecated-aliases.md) scheduled that removal, and this record had not shipped in a release.
 
 ## Decision
 
@@ -33,7 +33,7 @@ The original design had three tiers (director, run coordinator, seats), and "orc
 ## Consequences
 
 - Session modes are orchestration mode (the default: the user's session is the orchestrator and the user decides) and director mode. An open run is an indicator, not a mode.
-- The run token still carries the old term in code: its stored value `coordinator`, held by the constant `RunSeat.ORCHESTRATOR` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/model/run/RunSeat.kt`); see [0005](0005-renames-with-deprecated-aliases.md).
+- The run token carries the old term only in the `coordinator_seen_at` column; its stored seat value is `orchestrator`, the constant `RunSeat.ORCHESTRATOR` (`current/src/main/kotlin/io/github/jpicklyk/mcptask/current/model/run/RunSeat.kt`); see [0005](0005-renames-with-deprecated-aliases.md).
 - A seat may not be named `director`; `orchestrator` is a reserved seat name. Superseded in part by [0016](0016-seat-capability-and-orchestrator-notes.md): `orchestrator` is a reserved note owner, never a seat, and a seat of that name warns for one release, then is refused.
 
 ## Reopen when
