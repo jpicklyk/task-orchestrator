@@ -10,7 +10,7 @@ The loop driver has already picked your item, added it to its run, assigned you 
 - **Run:** `${run_id}`
 - **Seat token file:** `${seat_token_file}` (the same path is in the `TASK_ORCHESTRATOR_SEAT_TOKEN_FILE` environment variable)
 - **Claim TTL:** `${ttl}` seconds, held for you by the driver
-- **Iteration timeout:** `${iteration_timeout}` seconds; the driver then stops this process, and only your commits and notes survive
+- **Iteration timeout:** `${timeout}` seconds; the driver then stops this process, and only your commits and notes survive
 
 ## Your seat token
 
