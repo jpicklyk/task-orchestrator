@@ -207,7 +207,7 @@ Targets, not results. Deliverable 3 was to measure them by meter (input, cache w
 
 Deliverable 3. It answers one question per part of the build: does the part cost less than today, or at least no more, with the same run outcome? Bounded on purpose: a small fixed scope, one run per configuration, a low cap.
 
-**What the meters already give.** The orchestrator's own spend is measurable today without new code. `provenance --coordinator <label>` reads the transcript whose Agent description equals the label exactly and returns `layer-meters=coordinator:<input>/<cacheWrite>/<cacheRead>/<output>` (`scripts/lib/session-meters.mjs` `layerMeters`, meters from `scripts/lib/meters.mjs`). With no match it reports `coordinator:unknown` and a gap, never zero (`:2994`). Seat meters come from `dispatch-meta` the same way. That is why the label stays (map A4).
+**What the meters already give.** The orchestrator's own spend is measurable today without new code. `provenance --coordinator <label>` reads the transcript whose Agent description equals the label exactly and returns `layer-meters=coordinator:<input>/<cacheWrite>/<cacheRead>/<output>` (`scripts/lib/session-meters.mjs` `layerMeters`, meters from `scripts/lib/meters.mjs`). With no match it reports `coordinator:unknown` and a gap, never zero. Seat meters come from `dispatch-meta` the same way. That is why the label stays (map A4).
 
 **What the meters do not give,** read once per run from the orchestrator's transcript by a throwaway script in the scratchpad (a measurement, not a product feature):
 - tool calls and assistant turns, the round-trip count `step` batching must not inflate;
