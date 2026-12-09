@@ -101,6 +101,7 @@
               }
             }
           },
+          "noPlannerSeat": { "type": "boolean" },
           "reviewSeats": { "type": "array", "items": { "type": "string" } },
           "orchestratorNotes": { "type": "array", "items": { "type": "string" } },
           "unownedRequired": { "type": "array", "items": { "type": "string" } },

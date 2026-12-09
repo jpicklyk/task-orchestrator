@@ -1424,6 +1424,10 @@ export function scanTextEncoding(path, bytes) {
  * 'test-manifest misses plan scenario <id>'; manifest ids absent from the plan are ignored.
  * Optional priorResult (a raw earlier result-v1 or state-v1) supplies the planner output of an item
  * whose plan has no planner-v1 stage, see plannerOutputFor.
+ * An item the plan marks noPlannerSeat (its type declares no planner seat) and with no planner output has no
+ * declared files: no write is reported unowned, and the warning
+ * '<short> no planner seat: file ownership not checked' says so. A write to a file another item declares exactly
+ * is still a finding.
  * Each item's `redProof` is the budget redProofBudget builds. Its commands are the project's
  * `orchestrator`-seat verify entries, less each entry whose appliesTo matches no file of the item's
  * tagged commits (relativized; an entry without appliesTo is always kept).
@@ -1483,6 +1487,10 @@ export function verify(doc, result, gitFacts, priorResult) {
 
     const declared = declaredBy(argItem)
     const plannerOut = declared.plannerOut
+    // No planner seat in the type means no declaration to hold a write against; a stage merely absent from this
+    // plan (a resumed or retried item) still fails closed.
+    const ownershipUnchecked = !plannerOut && argItem.noPlannerSeat === true
+    if (ownershipUnchecked && itemCommits.length > 0) warnings.push(`${argItem.short} no planner seat: file ownership not checked`)
 
     // D5: with no independent-author-v1 stage on this item, the implementer's owned set widens to
     // include the planner's testFiles/existingTestEdits — those tests are "unowned" by anyone
@@ -1557,7 +1565,9 @@ export function verify(doc, result, gitFacts, priorResult) {
           for (const f of files) {
             const foreign = foreignOwner(f, owner)
             if (foreign) findings.push(`${who} wrote ${f} owned by item ${foreign}`)
-            else if (!owner.owns(f)) findings.push(`${who} wrote unowned ${f}`)
+            else if (!owner.owns(f)) {
+              if (!ownershipUnchecked) findings.push(`${who} wrote unowned ${f}`)
+            }
             else {
               const co = patternCoOwner(f, owner)
               if (co) findings.push(`${who} wrote ${f} also covered by item ${co}`)
@@ -1655,7 +1665,7 @@ export function verify(doc, result, gitFacts, priorResult) {
       findings.push(`item ${resItem.status}: ${resItem.reason || 'no reason given'}`)
     }
 
-    const status = plannerOut ? resItem.status || 'unknown' : 'skipped: no planner output'
+    const status = plannerOut || ownershipUnchecked ? resItem.status || 'unknown' : 'skipped: no planner output'
 
     return {
       id: argItem.id,

@@ -79,6 +79,10 @@ the file, or no single match leaves the output unchanged (the item still fails c
 `step` looks in the other run folders beside this one (each `result.json` and `state.json`) and takes
 the planner output only when every earlier answer for the item is the same.
 
+**A type with no planner seat.** Nothing declares files for its items (`noPlannerSeat` on the plan item), so
+verify reports none of their writes unowned and warns `<short> no planner seat: file ownership not checked`.
+A write to a file another item declares exactly is still a finding.
+
 On an item with planner output, verify also checks the planner's sweep and the test author's scenario
 coverage. Two findings fail the item: `planner sweep <kind> "<grep>" disposed <d> of <h>` (a `sweep`
 entry with fewer disposed than hits; the grep is cut to 60 characters) and `test-manifest misses plan

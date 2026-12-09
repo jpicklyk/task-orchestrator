@@ -999,6 +999,11 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
   );
 
   const stages = [];
+  // The type itself declares no seat that can plan (the planner-v1 rule below), so no run declares files for the
+  // item. A resumed item of a type that has one only lacks the stage in this plan.
+  const noPlannerSeat = !declaredSeats.some(
+    (s) => s.phase === 'queue' && s.name !== 'orchestrator' && !(s.after && s.after.length)
+  );
 
   {
     const queueSeats = orderByAfter(declaredSeats.filter((s) => s.phase === 'queue'));
@@ -1123,6 +1128,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
 
   return {
     stages,
+    noPlannerSeat,
     orchestratorNotes,
     unownedRequired: [],
     schemaFree: false,
@@ -1749,6 +1755,7 @@ export function assembleArgs(snap, planned, opts) {
       worktree,
       branch,
       stages: derived.stages || [],
+      ...(derived.noPlannerSeat ? { noPlannerSeat: true } : {}),
       ...(derived.reviewRules ? { reviewRules: derived.reviewRules } : {}),
       ...(derived.reviewSeatSkills ? { reviewSeatSkills: derived.reviewSeatSkills } : {}),
       ...(derived.reviewSeats && derived.reviewSeats.length ? { reviewSeats: derived.reviewSeats } : {}),
