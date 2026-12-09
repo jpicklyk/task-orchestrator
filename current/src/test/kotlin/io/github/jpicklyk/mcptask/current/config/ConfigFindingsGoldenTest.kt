@@ -48,7 +48,8 @@ class ConfigFindingsGoldenTest {
                     "decision_classes:\n" +
                         "  Bad_Name: { answerers: any-actor }\n" +
                         "  not-a-map: 3\n" +
-                        "  attempt-cap: { answerers: any-actor, severity: urgent, expires_after: 0, on_expiry: ignore, freeform: maybe, autonomy: sometimes }\n" +
+                        "  attempt-cap: { answerers: any-actor, severity: urgent, expires_after: 0, on_expiry: ignore, " +
+                        "freeform: maybe, autonomy: sometimes }\n" +
                         "  humans: { answerers: human-only, autonomy: answer }\n" +
                         "  odd: { answerers: [x], mystery: 1, expires_after: 1.5 }\n$base"
                 ),
@@ -62,7 +63,8 @@ class ConfigFindingsGoldenTest {
                         "  - { step: Live, when: now, rule: r }\n" +
                         "  - { step: a, when: accept }\n" +
                         "  - { step: b, when: accept, skill: '', rule: Bad Rule, applies_to: [] }\n" +
-                        "  - { step: a, when: post-run, skill: s, applies_to: ['/abs', '../up', 'C:/x', 5], command: 'rm -rf', extra: 1 }\n" +
+                        "  - { step: a, when: post-run, skill: s, applies_to: ['/abs', '../up', 'C:/x', 5], command: " +
+                        "'rm -rf', extra: 1 }\n" +
                         "  - { step: ok, when: post-merge, skill: s, applies_to: ['src/**'] }\n$base"
                 ),
                 Case("both schema styles", "note_schemas:\n  x: []\n$base"),
@@ -78,7 +80,8 @@ class ConfigFindingsGoldenTest {
                 ),
                 Case(
                     "undeclared trait resource, no server layer",
-                    "traits:\n  locked:\n    resources: [db-cred, { key: other-cred, mode: weird, ttlSeconds: x }, 5, { mode: exclusive }, BAD]\n"
+                    "traits:\n  locked:\n    resources: [db-cred, { key: other-cred, mode: weird, ttlSeconds: x }, 5, { " +
+                        "mode: exclusive }, BAD]\n"
                 ),
                 Case(
                     "trait resource against a server registry",
@@ -88,7 +91,8 @@ class ConfigFindingsGoldenTest {
                 Case(
                     "server registry defects",
                     "resources:\n  Bad Key: { description: d }\n  not-a-map: 3\n  two: { maxHolders: 2 }\n" +
-                        "  zero: { maxHolders: 0, defaultTtlSeconds: 999999, budgetLimit: 1 }\n  text: { maxHolders: x, defaultTtlSeconds: y }\n",
+                        "  zero: { maxHolders: 0, defaultTtlSeconds: 999999, budgetLimit: 1 }\n  text: { maxHolders: x, " +
+                        "defaultTtlSeconds: y }\n",
                     scope = ConfigScope.SERVER
                 ),
                 Case(
@@ -98,31 +102,40 @@ class ConfigFindingsGoldenTest {
                 ),
                 Case(
                     "dispatch defects",
-                    "traits:\n  t:\n    dispatch:\n      bogus: { agent: a }\n      work: { agent: 5, model: ' ', effort: HIGH, extra: 1 }\n" +
-                        "      review: x\n      queue: { seats: { s1: { effort: max, agent: null }, s2: nope, s3: {}, s4: { extra: 1 } } }\n      work2: {}\n"
+                    "traits:\n  t:\n    dispatch:\n      bogus: { agent: a }\n      work: { agent: 5, model: ' ', " +
+                        "effort: HIGH, extra: 1 }\n" +
+                        "      review: x\n      queue: { seats: { s1: { effort: max, agent: null }, s2: nope, s3: {}, " +
+                        "s4: { extra: 1 } } }\n      work2: {}\n"
                 ),
                 Case(
                     "trait and schema block defects",
-                    "traits:\n  t:\n    builds: maybe\n    description: 5\n    applies_when: [x]\n    orchestrator: { rules: [Bad Rule], skills: ['', 5], extra: 1 }\n    extra: 1\n" +
+                    "traits:\n  t:\n    builds: maybe\n    description: 5\n    applies_when: [x]\n    orchestrator: { " +
+                        "rules: [Bad Rule], skills: ['', 5], extra: 1 }\n    extra: 1\n" +
                         "work_item_schemas:\n  s:\n    builds: 1\n    extra: 1\n    seats:\n" +
                         "      - { name: a, phase: bogus }\n      - { phase: work }\n      - 7\n" +
-                        "      - { name: c, phase: work, enters: maybe, after: x, reads_exclude: 3, transitions: [start, complete, 4], writes: 1, rules: { add: [r], other: 1 }, skills: [x, '', x], effort: ultra }\n" +
+                        "      - { name: c, phase: work, enters: maybe, after: x, reads_exclude: 3, transitions: " +
+                        "[start, complete, 4], writes: 1, rules: { add: [r], other: 1 }, skills: [x, '', x], effort: ultra }\n" +
                         "      - { name: coordinator, phase: review }\n      - { name: orchestrator, phase: review }\n" +
                         "    notes:\n      - { role: work }\n      - { key: k }\n      - { key: k2, role: nope }\n"
                 ),
                 Case(
                     "note entry defects",
                     "work_item_schemas:\n  s:\n    notes:\n" +
-                        "      - { key: a, role: work, required: x, maxLength: y, shared: z, independent_of: q, skill_mode: bogus, purpose: nope, lane: { output: x } }\n" +
-                        "      - { key: b, role: review, lane: { output: bad, after: [b, c, c, ''], zz: 1 }, skill: [x, x, ''], skill_mode: invoke }\n" +
+                        "      - { key: a, role: work, required: x, maxLength: y, shared: z, independent_of: q, " +
+                        "skill_mode: bogus, purpose: nope, lane: { output: x } }\n" +
+                        "      - { key: b, role: review, lane: { output: bad, after: [b, c, c, ''], zz: 1 }, skill: [x, " +
+                        "x, ''], skill_mode: invoke }\n" +
                         "      - { key: c, role: review, lane: 3, skill: [] }\n" +
                         "      - { key: d, role: review, lane: { after: 5 }, skill: 7 }\n" +
-                        "      - { key: e, role: work, required: true, skill_mode: method-on-diff, satisfied_by: { decision_class: question, options: [a, a] } }\n" +
+                        "      - { key: e, role: work, required: true, skill_mode: method-on-diff, satisfied_by: { " +
+                        "decision_class: question, options: [a, a] } }\n" +
                         "      - { key: f, role: work, satisfied_by: { decision_class: question, options: [a] } }\n" +
                         "      - { key: g, role: work, required: true, satisfied_by: { decision_class: Bad, options: [a] } }\n" +
                         "      - { key: h, role: work, required: true, satisfied_by: { decision_class: question, options: [A] } }\n" +
-                        "      - { key: i, role: work, required: true, satisfied_by: { decision_class: question, options: [a], conditional_options: [] } }\n" +
-                        "      - { key: j, role: work, required: true, satisfied_by: { decision_class: question, options: [a], zz: 1 } }\n" +
+                        "      - { key: i, role: work, required: true, satisfied_by: { decision_class: question, " +
+                        "options: [a], conditional_options: [] } }\n" +
+                        "      - { key: j, role: work, required: true, satisfied_by: { decision_class: question, " +
+                        "options: [a], zz: 1 } }\n" +
                         "      - { key: k, role: work, required: true, satisfied_by: 3 }\n" +
                         "      - { key: l, role: work, lane: {} }\n"
                 ),
@@ -143,29 +156,36 @@ class ConfigFindingsGoldenTest {
                 ),
                 Case(
                     "satisfied_by two notes and an undeclared class",
-                    "work_item_schemas:\n  s:\n    seats:\n      - { name: a, phase: work, enters: true, skills: [], agent: x, model: m, effort: low }\n" +
-                        "    notes:\n      - { key: x, role: work, seat: a, required: true, satisfied_by: { decision_class: ghost, options: [go] } }\n" +
-                        "      - { key: y, role: work, seat: a, required: true, satisfied_by: { decision_class: question, options: [go] } }\n"
+                    "work_item_schemas:\n  s:\n    seats:\n      - { name: a, phase: work, enters: true, skills: [], " +
+                        "agent: x, model: m, effort: low }\n" +
+                        "    notes:\n      - { key: x, role: work, seat: a, required: true, satisfied_by: { " +
+                        "decision_class: ghost, options: [go] } }\n" +
+                        "      - { key: y, role: work, seat: a, required: true, satisfied_by: { decision_class: " +
+                        "question, options: [go] } }\n"
                 ),
                 Case(
                     "unowned required note and a purpose duplicate",
-                    "work_item_schemas:\n  s:\n    seats:\n      - { name: a, phase: work, enters: true, skills: [], agent: x, model: m, effort: low }\n" +
+                    "work_item_schemas:\n  s:\n    seats:\n      - { name: a, phase: work, enters: true, skills: [], " +
+                        "agent: x, model: m, effort: low }\n" +
                         "    notes:\n      - { key: x, role: work, required: true, seat: nobody, purpose: test-plan }\n" +
                         "      - { key: y, role: work, required: true, seat: a, purpose: test-plan }\n" +
                         "      - { key: z, role: work, required: true, seat: a, purpose: test-plan }\n"
                 ),
                 Case(
                     "default trait order",
-                    "traits:\n  first:\n    dispatch: { work: { seats: { a: { agent: x } } } }\n  second:\n    dispatch: { work: { seats: { a: { model: m } } } }\n" +
+                    "traits:\n  first:\n    dispatch: { work: { seats: { a: { agent: x } } } }\n  second:\n    " +
+                        "dispatch: { work: { seats: { a: { model: m } } } }\n" +
                         "work_item_schemas:\n  s:\n    default_traits: [first, second]\n    notes: []\n"
                 ),
                 Case("fan-out and no schemas", "traits:\n  a: { resources: [r] }\n  b: { resources: [r] }\n  c: { resources: [r] }\n"),
                 Case(
                     "lint findings",
                     "traits:\n  t:\n    notes:\n      - { key: n, role: work, guidance: same, skill: some-rule }\n" +
-                        "work_item_schemas:\n  s:\n    seats:\n      - { name: a, phase: work, enters: true, rules: [missing-rule], skills: [some-rule], after: [ghost] }\n" +
+                        "work_item_schemas:\n  s:\n    seats:\n      - { name: a, phase: work, enters: true, rules: " +
+                        "[missing-rule], skills: [some-rule], after: [ghost] }\n" +
                         "      - { name: b, phase: review }\n" +
-                        "    notes:\n      - { key: x, role: work, guidance: same, independent_of: [zed] }\n      - { key: y, role: queue }\n",
+                        "    notes:\n      - { key: x, role: work, guidance: same, independent_of: [zed] }\n      - { " +
+                        "key: y, role: queue }\n",
                     lint = true
                 )
             )
