@@ -312,7 +312,8 @@ export function windowTranscript(text, since, until) {
 /**
  * layerMeters({io, runId, coordinator?, roots, sessionTranscript?, since?, until?, windowFlag,
  * warnings}) -> the 'layer-meters=' line, or undefined when neither layer was asked for.
- * Coordinator: the dispatch-meta transcript whose stripped label equals `coordinator` exactly (a
+ * Coordinator: collectDispatchMeta's usage for the label `coordinator` - the summed meters of every
+ * transcript whose stripped label equals it exactly, in the newest such transcript's session folder (a
  * fix-cycle variant or a prefix is not it). Session: transcriptMeters over the transcript at
  * `sessionTranscript`, windowed when windowFlag and the lines carry timestamps. A layer with no
  * meters reads '<layer>:unknown' and pushes its gap warning; never zero.

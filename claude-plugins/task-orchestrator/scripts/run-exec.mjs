@@ -240,6 +240,9 @@ function execSessionMeters(argv, io) {
  * -> {contract:'run-wave/dispatch-meta-v1', roots, wanted, matched, meta}. Labels are every
  * '<seat>:<short>' of each plan item's stage seats plus 'planner' and 'reviewer' (deduplicated), so
  * the out-of-run 'planner-a<n>:<short>' and 'reviewer-a<n>:<short>' labels match too. Default root: <home>/.claude/projects (every session).
+ * Matching is collectDispatchMeta's: a wanted '<seat>:<short>' also takes its fix-cycle labels '<seat>-a<n>:<short>'
+ * and its review-lane labels '<seat>.<skill>:<short>', each recorded under its own full label, and a label's usage
+ * is the sum over every same-label transcript in the newest one's session folder.
  * The printed document is what provenance --meta <file> reads.
  */
 function execDispatchMeta(argv, io) {
