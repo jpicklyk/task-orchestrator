@@ -55,7 +55,6 @@ Rule `review-cited-claims` point 1 governs cited lines; on a docs item it also c
 defaults, limits, budgets and ordering, and wording copied from an existing doc is unverified
 until its source is opened.
 
-- Open each `claim -> source file:line` pair the `docs-source-of-truth` or `docs-claim-source-map` note lists.
 - Check the Docs and Changelog lines against `git diff --name-only origin/main...HEAD`: a
   changelog fragment under `changelog.d/`, never an edit to `CHANGELOG.md`.
 - Scan changed files for bytes below 0x20 other than TAB and LF, non-UTF-8 bytes and CR line
