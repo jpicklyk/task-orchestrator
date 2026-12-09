@@ -22,6 +22,7 @@ import { loadCore, planFixture, itemFixture, stages } from './workflow-harness.m
 import { loadCoreNamed } from './workflow-harness-ext.mjs'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import * as execLib from '../run-exec-lib.mjs'
+import { hasSeatLine } from '../../hooks/lib/parsed-formats.mjs'
 import { buildPlanDoc, probeFrom } from '../run-planner-lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -468,7 +469,7 @@ test('S13 (R1 fixture): the temp repository is built from the plugin COMMIT form
   assert.ok(prompt.includes('--trailer "Seat: test-author"'), 'the COMMIT form carries the Seat line as a --trailer')
   assert.ok(!prompt.includes('-m "Seat: test-author"'), 'the Seat line is no longer its own -m paragraph')
   const message = gitOut(repo.env, ['-C', repo.wt, 'log', '-1', '--format=%B', repo.hash.C2])
-  assert.ok(execLib.hasSeatLine(message, 'test-author'), 'the verify seat-line check finds the Seat trailer of a commit made in this form')
+  assert.ok(hasSeatLine(message, 'test-author'), 'the verify seat-line check finds the Seat trailer of a commit made in this form')
 })
 
 test('S13 (R1): at least one of POSIX sh and pwsh is installed to run the rendered command', () => {

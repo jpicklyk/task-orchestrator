@@ -10,7 +10,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { collectDispatchMeta, stripDisplayTag } from '../run-exec-lib.mjs'
+import { collectDispatchMeta, stripDisplayTag } from '../lib/session-meters.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const RUN_PLANNER = join(HERE, '..', 'run-planner.mjs')

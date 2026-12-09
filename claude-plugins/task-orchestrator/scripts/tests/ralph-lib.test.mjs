@@ -10,8 +10,6 @@ import fs from "node:fs";
 import path from "node:path";
 import {
     parseClaudeJson,
-    extractLastBalancedJson,
-    scanBalancedObject,
     extractOutcomeMarker,
     parseOutcome,
     updateSpend,
@@ -46,6 +44,7 @@ import {
     firstOpResult,
     iterationDispatch,
 } from "../ralph-lib.mjs";
+import { extractLastBalancedJson, scanBalancedObject } from "../lib/balanced-json.mjs";
 import { ERROR_KINDS } from "../../hooks/lib/tool-names.mjs";
 import { forClass, escalate } from "../lib/dispatch-policy.mjs";
 

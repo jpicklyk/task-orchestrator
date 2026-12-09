@@ -14,8 +14,10 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { loadSeatRules, seatProtocolFor, promptKeysFor } from '../../hooks/lib/seat-rules.mjs'
-import { deriveStages, ownership, laneSeatOf, SERVER_DEFAULT_TRANSITIONS } from '../run-planner-lib.mjs'
+import { deriveStages, ownership, SERVER_DEFAULT_TRANSITIONS } from '../run-planner-lib.mjs'
+import { laneSeatOf } from '../lib/run-kernel.mjs'
 import * as execLib from '../run-exec-lib.mjs'
+import * as verifyLib from '../lib/run-verify.mjs'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import { loadCore, planFixture, itemFixture, stages } from './workflow-harness.mjs'
 
@@ -336,7 +338,7 @@ function verifyRow(stageList, rows, commits) {
   }
   const exists = {}
   for (const r of rows) { exists[r.pre] = true; exists[r.post] = true }
-  const out = execLib.verify(doc, result, { exists, commits })
+  const out = verifyLib.verify(doc, result, { exists, commits })
   return out.items.find((i) => i.short === 'aaaaaaaa')
 }
 

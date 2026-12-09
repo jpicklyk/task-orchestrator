@@ -12,7 +12,8 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { validateSnapshot, buildPlanDoc, selectPostRunSteps } from '../run-planner-lib.mjs'
+import { validateSnapshot, buildPlanDoc } from '../run-planner-lib.mjs'
+import { selectPostRunSteps } from '../lib/run-kernel.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ROOT = join(HERE, '..', '..')
