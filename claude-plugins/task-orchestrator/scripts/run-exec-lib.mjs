@@ -27,75 +27,16 @@ import { selectPostRunSteps, POST_RUN_WHEN, laneSeatOf, resolveDispatch, ORCHEST
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
 import { hasSeatLine, subjectTag } from '../hooks/lib/parsed-formats.mjs'
 import { purposeKey } from '../hooks/lib/note-purpose.mjs'
+// relativizePath and normalizePath are the core's own copies (verify takes no core parameter).
+import { relativizePath, normalizePath } from './lib/wave-core.mjs'
 
 export const STATE_CONTRACT = 'run-wave/state-v1'
-
-/** Same behaviour-word list as implement-wave.js's scanDeclarations (kept in sync by hand). */
-export const SCAN_WORDS = ['returns', 'throws', 'falls back', 'catches', 'calls', 'if', 'when', 'otherwise', 'instead']
-
-// ---------------------------------------------------------------------------------------
-// Path normalization (duplicated from implement-wave.js's normalizePath — verify(doc, result,
-// gitFacts) is frozen without a core parameter, so it cannot reach core.normalizePath; this
-// is the same trivial, pure algorithm).
-// ---------------------------------------------------------------------------------------
-function normalizePath(p) {
-  let s = String(p).replace(/\\/g, '/')
-  if (s.slice(0, 2) === './') s = s.slice(2)
-  const m = /^([a-zA-Z]):\//.exec(s)
-  if (m) s = m[1].toLowerCase() + s.slice(1)
-  return s
-}
 
 // ---------------------------------------------------------------------------------------
 // Ownership matching (verify): root-relative normalization, directory and glob ownership.
 // ---------------------------------------------------------------------------------------
 
 const HEX_SHA_RE = /^[0-9a-f]{7,40}$/
-
-/**
- * relativizePath(p, roots) -> canonical repo-relative POSIX path ('' = the whole worktree).
- * Canonicalization (applied to p and to every root):
- *   1. every '\' becomes '/';
- *   2. an absolute prefix is kept ('/' or a drive 'x:/'); the remainder is split on '/', empty
- *      segments (from '//' runs, leading/trailing '/') and '.' segments are dropped, and '..'
- *      segments are kept verbatim (never resolved); the pieces are rejoined with '/';
- *   3. a drive letter is lowercased (normalizePath).
- *   So '.', './', './/' and '' -> ''; 'src/.' -> 'src'; 'src/./x.js' and 'src//x.js' ->
- *   'src/x.js'; '././x' -> 'x'; '//h/s/x' -> '/h/s/x'; 'src/../x' is unchanged; the filesystem
- *   roots '/' and 'x:/' stay '/' and 'x:/' (absolute, never '' or 'x:').
- * Root stripping: falsy roots and roots that canonicalize to '' or to a filesystem root ('/' or
- * 'x:/') are ignored. Roots are tried longest first; the comparison is case-insensitive when the
- * canonical path is a drive-letter path, exact otherwise. A path equal to a root returns ''; a
- * path under a root ('<root>/...') returns the remainder after '<root>/'. The first match wins.
- * A path under no root is returned in canonical form (an absolute path stays absolute, so callers
- * treat it as unrooted).
- * Duplicated from implement-wave.js's core relativizePath (verify has no core parameter); a
- * parity test pins the two copies together.
- */
-export function relativizePath(p, roots) {
-  const canon = (x) => {
-    const t = String(x).replace(/\\/g, '/')
-    const m = /^[a-zA-Z]:\//.exec(t) || /^\//.exec(t)
-    const prefix = m ? m[0] : ''
-    const segs = t.slice(prefix.length).split('/').filter((g) => g !== '' && g !== '.')
-    return normalizePath(prefix + segs.join('/'))
-  }
-  const s = canon(p)
-  const normRoots = (roots || [])
-    .filter((r) => r)
-    .map(canon)
-    .filter((r) => r && !r.endsWith('/'))
-    .sort((a, b) => b.length - a.length)
-  const drive = /^[a-z]:\//i.test(s)
-  const fold = (x) => (drive ? x.toLowerCase() : x)
-  for (const r of normRoots) {
-    const fs = fold(s)
-    const fr = fold(r)
-    if (fs === fr) return ''
-    if (fs.startsWith(fr + '/')) return s.slice(r.length + 1)
-  }
-  return s
-}
 
 function isGlob(entry) {
   return entry.includes('*') || entry.includes('?')
@@ -1017,15 +958,15 @@ export function stageResult(core, doc, state, idOrShort, seat, finalText, opts =
 
 /**
  * scanReport(core, text) -> {clean, hits:[{line (1-based), word}], redacted}.
- * hits.length === core.scanDeclarations(text).stripped.length by construction (same word
- * list, same 'runtime call order:' exemption; one hit recorded per stripped line).
+ * hits.length === core.scanDeclarations(text).stripped.length by construction (the core's own
+ * word list, core.SCAN_WORDS, the same 'runtime call order:' exemption; one hit recorded per stripped line).
  */
 export function scanReport(core, text) {
   const lines = String(text).split('\n')
   const hits = []
   lines.forEach((line, idx) => {
     if (line.trim().toLowerCase().startsWith('runtime call order:')) return
-    for (const w of SCAN_WORDS) {
+    for (const w of core.SCAN_WORDS) {
       const re = new RegExp(`\\b${w.replace(/ /g, '\\s+')}\\b`, 'i')
       if (re.test(line)) {
         hits.push({ line: idx + 1, word: w })

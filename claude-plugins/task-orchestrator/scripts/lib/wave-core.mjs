@@ -1,11 +1,13 @@
-// wave-core.mjs — loads B1's implement-wave.js core region so Method B (run-exec-lib.mjs)
-// calls the SAME seatPrompt/scanDeclarations/mapStageResult/etc bytes as Method A (the
-// Workflow script). This is the harness technique from scripts/tests/workflow-harness.mjs
-// (loadCore), duplicated here (not imported — the harness lives under scripts/tests/ and
-// this is production code) so wave-core.mjs and the harness stay independently red-proofable.
+// wave-core.mjs - loads the core region of workflows/implement-wave.js so Method B (run-exec-lib.mjs and the
+// modules beside it) calls the SAME seatPrompt/scanDeclarations/mapStageResult/etc bytes as Method A (the
+// Workflow script). This is the harness technique from scripts/tests/workflow-harness.mjs (loadCore),
+// duplicated here (not imported: the harness lives under scripts/tests/ and this is production code) so
+// wave-core.mjs and the harness stay independently red-proofable.
 //
-// Node 22, ESM, stdlib-only. This module is the only file-reading dependency in the
-// run-exec-lib/provenance-lib pair — both of those stay pure.
+// A Workflow script cannot import, so implement-wave.js holds the one copy of the helpers both methods
+// share; relativizePath and normalizePath below reach that copy through a core loaded on first use.
+//
+// Node 22, ESM, stdlib-only. Its one file read is workflows/implement-wave.js.
 
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -15,17 +17,16 @@ const CORE_BEGIN = '// @core-begin';
 const CORE_END = '// @core-end';
 
 /**
- * The exact 22 names the @core-begin/@core-end region of workflows/implement-wave.js
- * exports, in B1's own order (scripts/tests/workflow-harness.mjs CORE_EXPORT_NAMES).
- * Kept as a literal copy (not imported) — the harness lives under scripts/tests/, out of
- * production code's reach.
+ * The names the @core-begin/@core-end region of workflows/implement-wave.js exports, in B1's own order
+ * (scripts/tests/workflow-harness.mjs CORE_EXPORT_NAMES). Kept as a literal copy (not imported): the
+ * harness lives under scripts/tests/, out of production code's reach.
  */
 export const CORE_NAMES = [
   'ENVELOPE_VERSION', 'OUTPUT_SCHEMAS', 'normalizeArgs', 'normalizePath', 'preflight',
   'makeMilestones', 'makeLocks', 'lockKeysFor', 'overlapDeferral', 'envelopeSchema',
   'mapEntry', 'mapStageResult', 'seatTokenFile', 'seatPrompt', 'handoff', 'runItem', 'runPlan',
   'scanDeclarations', 'relativizePath', 'lockKeysConflict',
-  'declarationGap', 'stripTokens',
+  'declarationGap', 'stripTokens', 'SCAN_WORDS',
 ]
 
 /**
@@ -61,4 +62,22 @@ export function loadWaveCore({ pluginRoot } = {}) {
   }
 
   return core
+}
+
+let sharedCore = null
+
+/** The plugin's own core, loaded on the first call and kept for the process. */
+function shared() {
+  if (!sharedCore) sharedCore = loadWaveCore()
+  return sharedCore
+}
+
+/** relativizePath(p, roots): the core's relativizePath (its canonicalization and root stripping, documented there). */
+export function relativizePath(p, roots) {
+  return shared().relativizePath(p, roots)
+}
+
+/** normalizePath(p): the core's normalizePath ('\' to '/', a leading './' dropped, a drive letter lowercased). */
+export function normalizePath(p) {
+  return shared().normalizePath(p)
 }
