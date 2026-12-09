@@ -234,6 +234,7 @@
     },
     "phase-guard.mjs": {
       "ops": [
+        "PreToolUse",
         "SubagentStop"
       ],
       "codes": [
