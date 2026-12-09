@@ -181,12 +181,14 @@ function makeProject(rootId, { extra = '', text } = {}) {
 
 // ---- the bundled rules, listed at their current server hash --------------------------------------------
 
+// Keys with a body file. A retired key keeps its manifest entry (it shipped) but has no body, so the
+// hook never pushes it; it is still archived when a live copy sits at a shipped hash.
+const RETIRED_KEYS = ['commit-discipline'];
 const BUNDLED_KEYS = [
   'protocol.entry-seat',
   'protocol.in-phase-seat',
   'protocol.read-only-agent',
   'protocol.orchestrator',
-  'commit-discipline',
   'review-scoping',
   'closure-notes',
   'review-cited-claims',
@@ -208,7 +210,7 @@ function bundledNormalizedBytes(key) {
 }
 function bundledAtCurrentHash() {
   const manifest = JSON.parse(readFileSync(join(BUNDLED_DIR, 'manifest.json'), 'utf-8'));
-  return Object.keys(manifest).map((key) => ({ key, hash: sha256Hex(bundledNormalizedBytes(key)) }));
+  return Object.keys(manifest).filter((key) => !RETIRED_KEYS.includes(key)).map((key) => ({ key, hash: sha256Hex(bundledNormalizedBytes(key)) }));
 }
 
 // ---- API envelope builders (api-reference.md "Response envelope") ----------------------------------------
@@ -1405,13 +1407,13 @@ test('S16 (AC5): no workspace rules, none on the server - all bundled rules push
 
 test('S16 (AC5): an unknown server hash for a bundled key is never overwritten; every other bundled rule is pushed and the key is named', async () => {
   const { dir, configState } = inSyncProject('root-s16b');
-  await withStub({ config: configState, seedBundled: false, docs: { 'commit-discipline': { hash: 'a'.repeat(64), version: 5 } } }, async (stub) => {
+  await withStub({ config: configState, seedBundled: false, docs: { 'review-scoping': { hash: 'a'.repeat(64), version: 5 } } }, async (stub) => {
     const res = await runHook(dir, stub.url);
     assert.equal(res.status, 0, res.stderr);
     const slugs = stub.upserts().map(putKeyOf);
     assert.equal(slugs.length, BUNDLED_KEYS.length - 1);
-    assert.ok(!slugs.includes('commit-discipline'));
-    assert.ok(lineOf(res).includes('kept unrecognized server copy: commit-discipline'), lineOf(res));
+    assert.ok(!slugs.includes('review-scoping'));
+    assert.ok(lineOf(res).includes('kept unrecognized server copy: review-scoping'), lineOf(res));
   });
 });
 
@@ -2103,7 +2105,7 @@ test('4aee7d91 X2 (AC1): a live copy at an older manifest hash is archived too',
     const res = await runHook(dir, stub.url);
     assert.equal(res.status, 0, res.stderr);
     assert.deepEqual(stub.archives().find((a) => a.slug === 'commit-discipline'), archiveOp('root-x2', 'commit-discipline', 4));
-    assert.equal(stub.archives().length, BUNDLED_KEYS.length);
+    assert.equal(stub.archives().length, BUNDLED_KEYS.length + 1); // every body key plus the retired key's old copy
     assert.equal(stub.upserts().length, 0);
   });
 });
@@ -2121,13 +2123,13 @@ test('4aee7d91 X3 (AC2): a customised copy (unknown hash) gets no call and is na
 
 test('4aee7d91 X4 (AC2): a workspace rule with a bundled key is upserted as a workspace rule and never archived', async () => {
   const { dir, configState } = lifecycleFreeProject('root-x4');
-  writeRuleFile(dir, 'commit-discipline.md', 'Our own commit rule.\n');
+  writeRuleFile(dir, 'review-scoping.md', 'Our own scoping rule.\n');
   await withStub({ config: configState }, async (stub) => {
     const res = await runHook(dir, stub.url);
     assert.equal(res.status, 0, res.stderr);
-    assert.deepEqual(stub.upserts().map(putKeyOf), ['commit-discipline']);
-    assert.equal(stub.upserts()[0].body, 'Our own commit rule.\n');
-    assert.ok(!stub.archives().some((a) => a.slug === 'commit-discipline'));
+    assert.deepEqual(stub.upserts().map(putKeyOf), ['review-scoping']);
+    assert.equal(stub.upserts()[0].body, 'Our own scoping rule.\n');
+    assert.ok(!stub.archives().some((a) => a.slug === 'review-scoping'));
     assert.equal(stub.archives().length, BUNDLED_KEYS.length - 1);
   });
 });

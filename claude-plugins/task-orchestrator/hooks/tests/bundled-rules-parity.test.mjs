@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -33,6 +33,10 @@ const KEYS = [
   'grammar.finding-dispositions',
   'grammar.test-plan',
 ];
+// A retired key keeps its manifest entry (it shipped, so its hash history is append-only) but has no
+// body file: loadBundledRules skips a key whose body is missing, so nothing is pushed for it.
+const RETIRED_KEYS = ['commit-discipline'];
+const BODY_KEYS = KEYS.filter((k) => !RETIRED_KEYS.includes(k));
 const BUNDLED_DIR = fileURLToPath(new URL('../../bundled-rules/', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const REPO_RULES_DIR = join(REPO_ROOT, '.taskorchestrator', 'rules');
@@ -40,17 +44,27 @@ const REPO_RULES_DIR = join(REPO_ROOT, '.taskorchestrator', 'rules');
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const manifest = JSON.parse(readFileSync(join(BUNDLED_DIR, 'manifest.json'), 'utf-8'));
 
-test('bundled-rules holds exactly the rule files named in KEYS and the manifest names exactly those keys', () => {
+test('bundled-rules holds exactly the rule files of KEYS less RETIRED_KEYS and the manifest names exactly KEYS', () => {
   const mdKeys = readdirSync(BUNDLED_DIR)
     .filter((f) => f.endsWith('.md'))
     .map((f) => f.slice(0, -3))
     .sort();
-  assert.deepEqual(mdKeys, [...KEYS].sort());
+  assert.deepEqual(mdKeys, [...BODY_KEYS].sort());
   assert.ok(manifest !== null && typeof manifest === 'object' && !Array.isArray(manifest));
   assert.deepEqual(Object.keys(manifest).sort(), [...KEYS].sort());
 });
 
-for (const key of KEYS) {
+for (const key of RETIRED_KEYS) {
+  test(`retired ${key}: manifest entry kept (non-empty, duplicate-free sha256 hexes) and no body file`, () => {
+    const hashes = manifest[key];
+    assert.ok(Array.isArray(hashes) && hashes.length > 0);
+    for (const h of hashes) assert.match(h, /^[0-9a-f]{64}$/);
+    assert.equal(new Set(hashes).size, hashes.length);
+    assert.equal(existsSync(join(BUNDLED_DIR, `${key}.md`)), false);
+  });
+}
+
+for (const key of BODY_KEYS) {
   test(`manifest ${key}: non-empty, duplicate-free lowercase sha256 hexes, current hash last`, () => {
     const hashes = manifest[key];
     assert.ok(Array.isArray(hashes) && hashes.length > 0);
@@ -64,7 +78,7 @@ for (const key of KEYS) {
 test('.gitattributes pins bundled-rules/*.md to LF', () => {
   const out = execFileSync(
     'git',
-    ['check-attr', 'eol', '--', 'claude-plugins/task-orchestrator/bundled-rules/commit-discipline.md'],
+    ['check-attr', 'eol', '--', 'claude-plugins/task-orchestrator/bundled-rules/protocol.commit.md'],
     { cwd: REPO_ROOT, encoding: 'utf-8' },
   );
   assert.match(out.trim(), /eol: lf$/);
@@ -75,7 +89,7 @@ test('.gitattributes pins bundled-rules/*.md to LF', () => {
 const MAX_RULE_BODY_BYTES = 16384; // the server's per-rule limit (rule PUT rejects larger bodies)
 const MANIFEST_REL = 'claude-plugins/task-orchestrator/bundled-rules/manifest.json';
 
-for (const key of KEYS) {
+for (const key of BODY_KEYS) {
   test(`75f0e354 S16: bundled ${key} normalized body is within the ${MAX_RULE_BODY_BYTES}-byte rule limit`, () => {
     const bytes = normalizeForFingerprint(readFileSync(join(BUNDLED_DIR, `${key}.md`)));
     assert.ok(bytes.length <= MAX_RULE_BODY_BYTES, `${key} is ${bytes.length} bytes`);
@@ -177,40 +191,40 @@ function withTempRules(files, fn) {
 }
 
 test('75147ad1 S1: .taskorchestrator/rules holds no file for a bundled key beyond the intended overrides', () => {
-  assert.deepEqual(unintendedOverrides(REPO_RULES_DIR, KEYS, INTENDED_OVERRIDES), []);
+  assert.deepEqual(unintendedOverrides(REPO_RULES_DIR, BODY_KEYS, INTENDED_OVERRIDES), []);
   // Without the allow-list the project's full override of the generic extractor rule is reported.
-  assert.deepEqual(unintendedOverrides(REPO_RULES_DIR, KEYS, []), ['declarations-extractor']);
+  assert.deepEqual(unintendedOverrides(REPO_RULES_DIR, BODY_KEYS, []), ['declarations-extractor']);
   assert.deepEqual(INTENDED_OVERRIDES, ['declarations-extractor']);
 });
 
 test('75147ad1 S2: a file named after a bundled key, not allow-listed, is reported; a project-only key is not', () => {
-  withTempRules(['commit-discipline.md', 'live-checks.md'], (dir) => {
-    assert.deepEqual(unintendedOverrides(dir, KEYS, []), ['commit-discipline']);
+  withTempRules(['seat-conduct.md', 'live-checks.md'], (dir) => {
+    assert.deepEqual(unintendedOverrides(dir, BODY_KEYS, []), ['seat-conduct']);
   });
 });
 
 test('75147ad1 S3: an allow-listed bundled key passes', () => {
-  withTempRules(['commit-discipline.md', 'live-checks.md'], (dir) => {
-    assert.deepEqual(unintendedOverrides(dir, KEYS, ['commit-discipline']), []);
+  withTempRules(['seat-conduct.md', 'live-checks.md'], (dir) => {
+    assert.deepEqual(unintendedOverrides(dir, BODY_KEYS, ['seat-conduct']), []);
   });
 });
 
 test('75147ad1 S4: a directory holding only project keys has no override', () => {
   withTempRules(['live-checks.md', 'red-first.md'], (dir) => {
-    assert.deepEqual(unintendedOverrides(dir, KEYS, []), []);
+    assert.deepEqual(unintendedOverrides(dir, BODY_KEYS, []), []);
   });
 });
 
 test('75147ad1 S5: an empty directory and an absent directory both report no override and do not throw', () => {
   withTempRules([], (dir) => {
-    assert.deepEqual(unintendedOverrides(dir, KEYS, []), []);
-    assert.deepEqual(unintendedOverrides(join(dir, 'does-not-exist'), KEYS, []), []);
+    assert.deepEqual(unintendedOverrides(dir, BODY_KEYS, []), []);
+    assert.deepEqual(unintendedOverrides(join(dir, 'does-not-exist'), BODY_KEYS, []), []);
   });
 });
 
 test('75147ad1 S6: an allow-list entry for a non-bundled key is stale; the real allow-list has none', () => {
-  assert.deepEqual(staleOverrides(['not-a-bundled-key', 'commit-discipline'], KEYS), ['not-a-bundled-key']);
-  assert.deepEqual(staleOverrides(INTENDED_OVERRIDES, KEYS), []);
+  assert.deepEqual(staleOverrides(['not-a-bundled-key', 'seat-conduct'], BODY_KEYS), ['not-a-bundled-key']);
+  assert.deepEqual(staleOverrides(INTENDED_OVERRIDES, BODY_KEYS), []);
 });
 
 test('75147ad1 S7: names that cannot override a bundled key are not reported (case, extension, directory, nesting)', () => {
@@ -220,25 +234,25 @@ test('75147ad1 S7: names that cannot override a bundled key are not reported (ca
       'review-scoping.MD',
       'closure-notes.md.bak',
       'planning-sweeps.md/',
-      'sub/commit-discipline.md',
-      'commit-discipline .md',
+      'sub/seat-conduct.md',
+      'seat-conduct .md',
     ],
     (dir) => {
-      assert.deepEqual(unintendedOverrides(dir, KEYS, []), []);
+      assert.deepEqual(unintendedOverrides(dir, BODY_KEYS, []), []);
     },
   );
 });
 
 test('75147ad1 probes: duplicate allow-list entries, order independence, replay', () => {
-  withTempRules(['review-scoping.md', 'closure-notes.md', 'commit-discipline.md'], (dir) => {
-    const first = unintendedOverrides(dir, KEYS, []);
-    assert.deepEqual(first, ['closure-notes', 'commit-discipline', 'review-scoping']);
-    assert.deepEqual(unintendedOverrides(dir, KEYS, []), first);
-    assert.deepEqual(unintendedOverrides(dir, KEYS, ['closure-notes', 'closure-notes']), ['commit-discipline', 'review-scoping']);
+  withTempRules(['review-scoping.md', 'closure-notes.md', 'seat-conduct.md'], (dir) => {
+    const first = unintendedOverrides(dir, BODY_KEYS, []);
+    assert.deepEqual(first, ['closure-notes', 'review-scoping', 'seat-conduct']);
+    assert.deepEqual(unintendedOverrides(dir, BODY_KEYS, []), first);
+    assert.deepEqual(unintendedOverrides(dir, BODY_KEYS, ['closure-notes', 'closure-notes']), ['review-scoping', 'seat-conduct']);
     assert.deepEqual(
-      unintendedOverrides(dir, [...KEYS].reverse(), ['review-scoping', 'commit-discipline']),
+      unintendedOverrides(dir, [...BODY_KEYS].reverse(), ['review-scoping', 'seat-conduct']),
       ['closure-notes'],
     );
   });
-  assert.deepEqual(staleOverrides(['x', 'x'], KEYS), ['x']);
+  assert.deepEqual(staleOverrides(['x', 'x'], BODY_KEYS), ['x']);
 });
