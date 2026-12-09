@@ -100,6 +100,10 @@ internal object RunsParityScenarios {
     /** An open `deviation` decision on R1 (director-or-human, not freeform). */
     val dcDev: UUID = UUID.fromString("d1000005-0000-4000-8000-000000000005")
 
+    /** Two decisions whose ids share the 8-hex prefix `ac000000`. */
+    val dcAm1: UUID = UUID.fromString("ac000000-0000-4000-8000-000000000001")
+    val dcAm2: UUID = UUID.fromString("ac000000-0000-4000-8000-000000000002")
+
     private fun at(text: String): Instant = Instant.parse(text)
 
     /** The known token of [run]'s seeded coordinator seat (the principal is the opener, `api:rw-coord`). */

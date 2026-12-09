@@ -220,6 +220,13 @@ internal object DecisionsParityScenarios {
         decision(sLow, r1, dedupeKey = "s-low", raisedAt = at("2026-10-10T11:40:00Z"))
     }
 
+    /** Two open decisions on R1 whose ids share the 8-hex prefix `ac000000`. */
+    val seedAmbiguousDecisions: suspend ParitySeeder.() -> Unit = {
+        RunsParityScenarios.tree.invoke(this)
+        decision(RunsParityScenarios.dcAm1, r1, dedupeKey = "am-1")
+        decision(RunsParityScenarios.dcAm2, r1, dedupeKey = "am-2")
+    }
+
     /** [seedDecisions] plus a run [ra] with an active `implementer` seat on [c1] holding [seatToken]. */
     private val seedWithSeat: suspend ParitySeeder.() -> Unit = {
         seedDecisions()
@@ -602,6 +609,14 @@ internal object DecisionsParityScenarios {
                 ops(ack(dcDone)),
                 listOf("\"code\":\"decision_closed\"", "\"status\":\"answered\"", "\"decisionId\":\"$dcDone\"")
             ),
+            failed(
+                "ack through a shared prefix is ambiguous",
+                "ack",
+                decider,
+                ops(ack("ac000000")),
+                listOf("\"code\":\"ambiguous_id\""),
+                seed = seedAmbiguousDecisions
+            ),
             // ---- delegate
             wrote(
                 "delegate happy",
@@ -774,6 +789,22 @@ internal object DecisionsParityScenarios {
                 decider,
                 ops(answer(dcDone)),
                 listOf("\"code\":\"decision_closed\"", "\"status\":\"answered\"")
+            ),
+            failed(
+                "answer through a shared prefix is ambiguous",
+                "answer",
+                decider,
+                ops(answer("ac000000")),
+                listOf("\"code\":\"ambiguous_id\""),
+                seed = seedAmbiguousDecisions
+            ),
+            wrote(
+                "answer through a unique 8-hex prefix",
+                "answer",
+                ParityKind.OTHER,
+                decider,
+                ops(answer("d1000001")),
+                contains = listOf("\"$dcOpen\"", "\"status\":\"answered\"", "\"profile\":\"<PROFILE>\"")
             ),
             // ---- withdraw
             wrote(

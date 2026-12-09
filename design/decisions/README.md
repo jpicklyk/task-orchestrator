@@ -18,11 +18,11 @@ File `NNNN-short-title.md`, numbered in order. Fields: **Status** (Accepted, Sup
 
 | # | Decision | Status | Date |
 |---|---|---|---|
-| [0001](0001-two-session-layers.md) | Two session layers: the orchestrator drives, the director decides; "coordinator" is retired; the rules across the layers | Accepted, amended 2026-11-26 | 2026-11-23 |
-| [0002](0002-director-on-orchestrator-tools.md) | The director uses the orchestrator's tools, with decision ops on a second connection until 0003 lands; the guard hook alone enforces altitude | Accepted, amended 2026-11-26 | 2026-11-23 |
+| [0001](0001-two-session-layers.md) | Two session layers: the orchestrator drives, the director decides; "coordinator" is retired; the rules across the layers | Accepted, amended 2026-12-09 | 2026-11-23 |
+| [0002](0002-director-on-orchestrator-tools.md) | The director uses the orchestrator's tools, with decision ops on a second connection until 0003 lands; the guard hook alone enforces altitude | Accepted, amended 2026-12-09 | 2026-11-23 |
 | [0003](0003-role-neutral-decisions-surface.md) | Decisions get a role-neutral tool surface; authority comes from class and credential | Accepted | 2026-11-23 |
 | [0004](0004-next-means-startable.md) | `next` returns an item a build seat can start now | Accepted, amended 2026-11-26 | 2026-11-23 |
-| [0005](0005-renames-with-deprecated-aliases.md) | Renames use canonical names now, with deprecated aliases removed in 5.0 | Accepted | 2026-11-23 |
+| [0005](0005-renames-with-deprecated-aliases.md) | Renames use canonical names now, with deprecated aliases removed in 5.0 | Accepted, amended 2026-12-09 | 2026-11-23 |
 | [0006](0006-method-words-are-schema-vocabulary.md) | Method words (epic, story, charter, increment) are schema vocabulary, not tool concepts | Accepted | 2026-11-24 |
 | [0007](0007-certainty-is-judgement.md) | The certainty dial is judgement held in conversation, not config | Accepted | 2026-11-24 |
 | [0008](0008-acceptance-is-a-server-gate.md) | Acceptance becomes a server gate; plan approval is a conditional grant | Accepted, amended 2026-11-26 | 2026-11-24 |

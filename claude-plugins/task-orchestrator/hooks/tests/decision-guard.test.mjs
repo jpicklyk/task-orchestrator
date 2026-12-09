@@ -32,9 +32,9 @@ function exec(stdin) {
 const call = (ops, extra = {}) => ({ tool_name: TOOL, tool_input: { ops }, agent_id: 'a1', ...extra });
 const ops = (...names) => names.map((op) => ({ op }));
 
-test('S8 (AC3): a subagent op answer, ack, pause, resume or reissue is denied with the contract message, on both entry names', () => {
+test('S8 (AC3): a subagent op pause, resume or reissue is denied with the contract message, on both entry names', () => {
   for (const tool_name of [TOOL, DIRECTOR_TOOL]) {
-    for (const op of ['answer', 'ack', 'pause', 'resume', 'reissue']) {
+    for (const op of ['pause', 'resume', 'reissue']) {
       const { out } = exec(call(ops(op), { tool_name }));
       assert.deepEqual(out, DENY, `${tool_name} ${op}`);
     }
@@ -44,21 +44,22 @@ test('S8 (AC3): a subagent op answer, ack, pause, resume or reissue is denied wi
 });
 
 test('S9 (AC4): the same call with agent_id absent or an empty string is allowed', () => {
-  for (const op of ['answer', 'ack', 'pause', 'resume', 'reissue']) {
+  for (const op of ['pause', 'resume', 'reissue']) {
     const absent = { tool_name: TOOL, tool_input: { ops: ops(op) } };
     assert.deepEqual(exec(absent).out, {}, `absent ${op}`);
     assert.deepEqual(exec(call(ops(op), { agent_id: '' })).out, {}, `empty ${op}`);
   }
 });
 
-test('S10 (AC5): a subagent call of only raise, end_seat, assign, open, close, update, withdraw is allowed, each alone and in one batch', () => {
-  const allowed = ['raise', 'end_seat', 'assign', 'open', 'close', 'update', 'withdraw'];
+test('S10 (AC5): a subagent call of only raise, end_seat, assign, open, close, update, withdraw, answer or ack is allowed, each alone and in one batch', () => {
+  // answer and ack are not runs_write ops (the server refuses them there); a subagent's decisions_write answer or ack is S16.
+  const allowed = ['raise', 'end_seat', 'assign', 'open', 'close', 'update', 'withdraw', 'answer', 'ack'];
   for (const op of allowed) assert.deepEqual(exec(call(ops(op))).out, {}, op);
   assert.deepEqual(exec(call(ops(...allowed))).out, {}, 'all in one batch');
 });
 
 test('S11 (AC6): a batch mixing an allowed op with a denied one is denied, whatever the order', () => {
-  assert.deepEqual(exec(call(ops('raise', 'answer'))).out, DENY);
+  assert.deepEqual(exec(call(ops('raise', 'pause'))).out, DENY);
   assert.deepEqual(exec(call(ops('end_seat', 'pause'))).out, DENY);
   assert.deepEqual(exec(call(ops('resume', 'raise', 'assign'))).out, DENY);
   assert.deepEqual(exec(call(ops('raise', 'reissue'))).out, DENY);
@@ -70,7 +71,7 @@ test('S12 (AC7): malformed input is allowed, exit 0, never throws', () => {
   }
   assert.deepEqual(exec({ tool_name: TOOL, agent_id: 'a1' }).out, {}, 'no tool_input');
   assert.deepEqual(exec({ tool_name: TOOL, tool_input: null, agent_id: 'a1' }).out, {}, 'null tool_input');
-  const badOps = [undefined, {}, 'answer', [], [null], ['answer'], [{ op: 5 }], [{ op: null }], [{}], [[]], { 0: { op: 'answer' } }];
+  const badOps = [undefined, {}, 'pause', [], [null], ['pause'], [{ op: 5 }], [{ op: null }], [{}], [[]], { 0: { op: 'pause' } }];
   for (const o of badOps) {
     const input = { tool_name: TOOL, agent_id: 'a1', tool_input: o === undefined ? {} : { ops: o } };
     assert.deepEqual(exec(input).out, {}, `ops ${JSON.stringify(o)}`);
@@ -78,20 +79,20 @@ test('S12 (AC7): malformed input is allowed, exit 0, never throws', () => {
 });
 
 test('S13 (AC8): only the exact lower-case op names are denied; other spellings are allowed', () => {
-  for (const op of ['Answer', 'ANSWER', ' answer', 'answer ', 'Ack', 'PAUSE', 'resume\n', '\tresume', 'answers']) {
+  for (const op of ['Pause', 'PAUSE', ' pause', 'pause ', 'Reissue', 'RESUME', 'resume\n', '\tresume', 'pauses']) {
     assert.deepEqual(exec(call(ops(op))).out, {}, JSON.stringify(op));
   }
 });
 
 test('S14 (contract item 5): a non-string agent_id does not mark a subagent', () => {
   for (const agent_id of [7, true, {}, [], null]) {
-    assert.deepEqual(exec(call(ops('answer'), { agent_id })).out, {}, JSON.stringify(agent_id));
+    assert.deepEqual(exec(call(ops('pause'), { agent_id })).out, {}, JSON.stringify(agent_id));
   }
 });
 
 test('S12-S14 probes: duplicate denied ops still deny; one input twice gives one identical output', () => {
-  assert.deepEqual(exec(call(ops('answer', 'answer'))).out, DENY);
-  const input = call(ops('raise', 'answer'));
+  assert.deepEqual(exec(call(ops('pause', 'pause'))).out, DENY);
+  const input = call(ops('raise', 'pause'));
   const a = exec(input);
   const b = exec(input);
   assert.equal(a.raw, b.raw);
