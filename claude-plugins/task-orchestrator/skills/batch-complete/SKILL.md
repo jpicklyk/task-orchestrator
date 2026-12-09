@@ -10,7 +10,7 @@ Close a feature subtree, cancel an abandoned workstream or clean up stale items 
 
 ## Director mode
 
-Director mode is the session state entered by `/task-orchestrator:director` (or by running as the hardened `director` agent). Nothing here runs inline except run control: closing a whole run is `runs_write` `close` on the director profile. Closing or cancelling items is delegated: `SendMessage` the run's orchestrator when the items are members of an open or paused run, otherwise dispatch ONE background `Agent` (`run_in_background: true`, `model` set) that runs the steps below. The agent reports the counts `applied`, `skipped` and `failed` and the ids of any failed item, never note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
+In director mode nothing here runs inline except run control: closing a whole run is `runs_write` `close` on the director profile. Closing or cancelling items is delegated: `SendMessage` the run's orchestrator when the items are members of an open or paused run, otherwise dispatch ONE background `Agent` (`run_in_background: true`, `model` set) that runs the steps below. The agent reports the counts `applied`, `skipped` and `failed` and the ids of any failed item, never note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
 
 ## Step 1 - Identify scope
 
