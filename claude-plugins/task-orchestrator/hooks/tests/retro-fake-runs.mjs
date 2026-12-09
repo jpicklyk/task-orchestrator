@@ -398,7 +398,7 @@ export async function startFakeRuns(init = {}) {
       if (!r) return send(res, 404, errEnvelope('not_found'));
       const rows = b.ended === true ? (r.seats ?? []) : [];
       // {runId, seats: [{assignmentId, itemId?, seat, attempt, status, assignedAt, endedAt?}]};
-      // the coordinator pseudo-seat has no itemId.
+      // the run-token seat row has no itemId.
       const out = rows
         .filter((x) => b.itemId === undefined || x.itemId === b.itemId)
         .map((x, n) => ({ assignmentId: `seat-${n}`, itemId: x.itemId, seat: x.seat ?? 'implementer', attempt: 1, status: 'ended', outcome: 'done', assignedAt: '2026-10-16T10:00:00Z', endedAt: '2026-10-16T10:30:00Z' }));
