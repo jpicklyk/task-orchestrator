@@ -16,14 +16,12 @@
                 "update",
                 "close",
                 "assign",
-                "end_seat",
-                "raise",
-                "withdraw"
+                "end_seat"
               ]
             },
             "rootId": {
               "type": "string",
-              "description": "The root item the run belongs to. Item id: UUID or 8-32 hex. [ops: open, raise]"
+              "description": "The root item the run belongs to. Item id: UUID or 8-32 hex. [ops: open]"
             },
             "items": {
               "type": "array",
@@ -71,7 +69,7 @@
             },
             "runId": {
               "type": "string",
-              "description": "Run id: UUID or 8-32 hex. [ops: update, close, assign, raise]"
+              "description": "Run id: UUID or 8-32 hex. [ops: update, close, assign]"
             },
             "addItems": {
               "type": "array",
@@ -103,7 +101,7 @@
             },
             "itemId": {
               "type": "string",
-              "description": "Item id: UUID or 8-32 hex. [ops: assign, raise]"
+              "description": "Item id: UUID or 8-32 hex. [ops: assign]"
             },
             "seat": {
               "type": "string",
@@ -124,54 +122,10 @@
             },
             "links": {
               "type": "array",
-              "description": "Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. [ops: end_seat, raise]",
+              "description": "Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. [ops: end_seat]",
               "items": {
                 "type": "object"
               }
-            },
-            "class": {
-              "type": "string",
-              "description": "Decision class (for example question or deviation); it decides who may answer. [ops: raise]"
-            },
-            "question": {
-              "type": "string",
-              "description": "The question, at most 500 characters. [ops: raise]"
-            },
-            "options": {
-              "type": "array",
-              "description": "1 to 8 choices, each {key, label, consequence}. [ops: raise]",
-              "items": {
-                "type": "object"
-              }
-            },
-            "recommended": {
-              "type": "string",
-              "description": "Key of the recommended option. [ops: raise]"
-            },
-            "context": {
-              "type": "string",
-              "description": "Background for the answerer, at most 1000 characters. [ops: raise]"
-            },
-            "dedupeKey": {
-              "type": "string",
-              "description": "Re-raising the same key returns the open or answered decision instead of a new one; after a reopen use a new key. [ops: raise]"
-            },
-            "severity": {
-              "type": "string",
-              "description": "Class default. [ops: raise]",
-              "enum": [
-                "high",
-                "normal",
-                "low"
-              ]
-            },
-            "block": {
-              "type": "boolean",
-              "description": "true: also block itemId as awaiting_decision in the same unit. [ops: raise]"
-            },
-            "decisionId": {
-              "type": "string",
-              "description": "Decision id: UUID or 8-32 hex. [ops: withdraw]"
             },
             "idempotencyKey": {
               "type": "string",
@@ -198,7 +152,7 @@
     },
     "type": "object"
   },
-  "description": "Open, update and close runs; assign and end seats; raise and withdraw decisions. Each op needs the runs capability and a root in scope. close: run token, director or a human; update, assign: run token; end_seat: the seat's own token. Result: the run (close adds snapshot) or the decision. Call with describe:true for parameters and errors.",
+  "description": "Open, update and close runs; assign and end seats. Each op needs the runs capability and a root in scope. close: run token, director or a human; update, assign: run token; end_seat: the seat's own token. Result: the run (close adds snapshot). Call with describe:true for parameters and errors.",
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": true,

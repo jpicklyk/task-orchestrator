@@ -81,7 +81,7 @@ class RunLimitDecisionWithdrawTest {
         coordinatorToken: String? = null
     ): Reply =
         w.director(
-            "runs_write",
+            "decisions_write",
             "{" + (if (coordinatorToken != null) """"seatToken":"$coordinatorToken",""" else "") +
                 """"ops":[{"op":"withdraw","decisionId":"$decisionId"}]}""",
             by
@@ -164,7 +164,7 @@ class RunLimitDecisionWithdrawTest {
 
             val answer =
                 w.director(
-                    "runs_write",
+                    "decisions_write",
                     """{"ops":[{"op":"answer","decisionId":"$decisionId","option":"extend"}]}""",
                     director
                 )
@@ -180,7 +180,7 @@ class RunLimitDecisionWithdrawTest {
             assertEquals("forbidden", withdraw(w, decisionId, director).code())
 
             val answer =
-                w.director("runs_write", """{"ops":[{"op":"answer","decisionId":"$decisionId","option":"allow_one"}]}""", director)
+                w.director("decisions_write", """{"ops":[{"op":"answer","decisionId":"$decisionId","option":"allow_one"}]}""", director)
 
             assertTrue(answer.ok(), answer.toString())
             assertEquals("open", status(w, run))
@@ -192,7 +192,7 @@ class RunLimitDecisionWithdrawTest {
             val run = w.open()
             val raised =
                 w.ops(
-                    "runs_write",
+                    "decisions_write",
                     """{"op":"raise","class":"question","question":"Which one?","options":[{"key":"a","label":"A"},""" +
                         """{"key":"b","label":"B"}],"dedupeKey":"wd-w4","runId":"${run.runId}"}""",
                     by = w.orch

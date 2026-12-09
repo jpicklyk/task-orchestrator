@@ -54,7 +54,7 @@ export const REASON_PREFIX = 'Director altitude rule:';
 export const DIRECTOR_HOST_MCP_ALLOW = Object.freeze(['start_session', 'send_message', 'update_plan', 'wrap_up', 'mark_chapter', 'archive_session', 'get_settings', 'set_session_output_style']);
 
 /** The runs_read selects a director session may use (the director profile set). */
-export const DIRECTOR_RUNS_READ_SELECTS = Object.freeze(['get', 'list', 'frontier', 'decisions', 'decision']);
+export const DIRECTOR_RUNS_READ_SELECTS = Object.freeze(['get', 'list', 'frontier']);
 
 /** The `gh pr view` / `gh pr list` --json fields a director session may request: status and metadata, plus `body`. */
 export const GH_PR_JSON_FIELDS = Object.freeze([
@@ -100,10 +100,10 @@ export const DIRECTOR_DOCS_READ_SELECTS = Object.freeze(['list', 'history', 'lin
 const ALTITUDE_SAFE_WORKFLOW = 'task-orchestrator:implement-wave';
 
 /**
- * The runs_write ops a director session may send: decision ops and run control. Every other op (open, update, mark,
- * assign, end_seat, raise) drives a run, which is an orchestrator's job.
+ * The runs_write ops a director session may send: run control. Every other op (open, update, mark, assign, end_seat)
+ * drives a run, which is an orchestrator's job.
  */
-export const DIRECTOR_RUNS_WRITE_OPS = Object.freeze(['answer', 'ack', 'withdraw', 'pause', 'resume', 'close', 'reissue']);
+export const DIRECTOR_RUNS_WRITE_OPS = Object.freeze(['pause', 'resume', 'close', 'reissue']);
 
 /** The decisions_write ops a director session may send. raise (a run's own decision) is an orchestrator's job. */
 export const DIRECTOR_DECISIONS_WRITE_OPS = Object.freeze(['ack', 'answer', 'delegate', 'escalate', 'withdraw']);
@@ -467,7 +467,7 @@ export function guardDecision(input, { env = process.env, director, codeMode } =
       if (ti.describe === true) return null;
       const ops = Array.isArray(ti.ops) ? ti.ops : [];
       if (ops.length > 0 && ops.every((o) => isPlainObject(o) && DIRECTOR_RUNS_WRITE_OPS.includes(o.op))) return null;
-      return denyReason(tool, `only the ${DIRECTOR_RUNS_WRITE_OPS.map((e) => `\`${e}\``).join(', ')} ops run (decision ops and run control); every op of the call must be one of them`);
+      return denyReason(tool, `only the ${DIRECTOR_RUNS_WRITE_OPS.map((e) => `\`${e}\``).join(', ')} ops run (run control); every op of the call must be one of them`);
     }
     if (mcp[1] === 'decisions_write') {
       const ti = toolInputOf(input);

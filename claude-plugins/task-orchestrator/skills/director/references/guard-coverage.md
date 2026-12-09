@@ -32,9 +32,9 @@ Tool by tool (constants in `hooks/director-guard.mjs`):
 | `config` | Denied. |
 | `items_read` | `get`, `list`, `overview`, `blocked`, `context`, `next`, `history`, `related`; `search` with `snippet: false`; `schema` without `guidance`. |
 | `notes_read` / `docs_read` | `list`; for documents also `history` and `links`. |
-| `runs_read` | `get`, `list`, `frontier`, `decisions`, `decision`. |
+| `runs_read` | `get`, `list`, `frontier`. |
 | `decisions_read` | Not matched by the guard: `list` runs. |
-| `runs_write` | Every op one of `answer`, `ack`, `withdraw`, `pause`, `resume`, `close`, `reissue`. |
+| `runs_write` | Every op one of `pause`, `resume`, `close`, `reissue`. |
 | `decisions_write` | Every op one of `ack`, `answer`, `delegate`, `escalate`, `withdraw`. |
 | `advance`, `items_write`, `notes_write`, `deps_write`, `docs_write` | Denied. |
 | Host MCP tools (a name without `task-orchestrator`) | Only `start_session`, `send_message`, `update_plan`, `wrap_up`, `mark_chapter`, `archive_session`, `get_settings`, `set_session_output_style` (`DIRECTOR_HOST_MCP_ALLOW`): `archive_session` ends a finished orchestrator's session, `get_settings` and `set_session_output_style` are the tier-1 launch profile calls, `update_plan`, `wrap_up` and `mark_chapter` are desktop UI tools. |

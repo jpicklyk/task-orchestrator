@@ -65,20 +65,3 @@ data class RunsListRequest(
     @Doc(LIMIT_DOC) val limit: Int? = null,
     @Doc(CURSOR_DOC) val cursor: String? = null
 )
-
-/** `runs_read decisions`: decision requests, newest first. */
-@Serializable
-data class RunsDecisionsRequest(
-    @Doc(RUN_ID_DOC) val runId: IdRef? = null,
-    @Doc(ITEM_FILTER_DOC) val itemId: IdRef? = null,
-    @Doc(ROOT_FILTER_DOC) val rootId: IdRef? = null,
-    @Doc("true: only decisions past their expiry.") val overdue: Boolean? = null,
-    @Doc(LIMIT_DOC) val limit: Int? = null,
-    @Doc(CURSOR_DOC) val cursor: String? = null
-)
-
-/** `runs_read decision`: one decision request. */
-@Serializable
-data class RunsDecisionRequest(
-    @Doc(DECISION_ID_DOC) val decisionId: IdRef
-)

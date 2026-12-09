@@ -790,20 +790,20 @@ class RunsSeatOpsTest {
         val end = write.ops.single { it.name == "end_seat" }
         assertTrue(ErrorCode.UNAUTHENTICATED in end.errors && ErrorCode.FORBIDDEN in end.errors, "end_seat declares ${end.errors}")
 
-        // R24 adds `raise` to the orchestration set and ack, answer, withdraw, decisions and decision to the director's; withdraw is also an orchestration op.
+        // the decision ops and selects live on decisions_write and decisions_read only (5.0 removed their runs_* aliases)
         assertEquals(
-            setOf("open", "update", "close", "assign", "end_seat", "raise", "withdraw"),
+            setOf("open", "update", "close", "assign", "end_seat"),
             visibleNames(write, ToolProfile.ORCHESTRATION).toSet()
         )
         assertEquals(
-            setOf("close", "pause", "resume", "reissue", "ack", "answer", "withdraw"),
+            setOf("close", "pause", "resume", "reissue"),
             visibleNames(write, ToolProfile.DIRECTOR).toSet(),
             "the director sees neither seat op"
         )
         // R25 adds the frontier select to both profiles (task-scope Build 3); seats stays orchestration only
         assertEquals(setOf("get", "list", "seats", "frontier"), visibleNames(read, ToolProfile.ORCHESTRATION).toSet())
         assertEquals(
-            setOf("get", "list", "frontier", "decisions", "decision"),
+            setOf("get", "list", "frontier"),
             visibleNames(read, ToolProfile.DIRECTOR).toSet(),
             "the director does not see seats"
         )
@@ -849,7 +849,7 @@ class RunsSeatOpsTest {
                 .jsonArray
                 .map { it.jsonPrimitive.content }
                 .toSet()
-        assertEquals(setOf("open", "update", "close", "assign", "end_seat", "raise", "withdraw"), opEnum)
+        assertEquals(setOf("open", "update", "close", "assign", "end_seat"), opEnum)
 
         val read = rendered("runs_read", ToolProfile.ORCHESTRATION).properties()
         assertEquals(
@@ -862,7 +862,7 @@ class RunsSeatOpsTest {
                 .map { it.jsonPrimitive.content }
                 .toSet()
         )
-        // R24 generalized the filter text (the same itemId filters the decisions select, which this profile does not see)
+        // R24 generalized the filter text
         assertEquals("Only those on this item (a UUID or a hex prefix). [select: seats]", read.described("itemId"))
         assertEquals("true: include ended seats; default only active ones. [select: seats]", read.described("ended"))
 

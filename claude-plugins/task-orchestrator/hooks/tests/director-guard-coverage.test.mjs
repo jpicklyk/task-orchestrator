@@ -277,19 +277,19 @@ test('W1: advance, items_write, notes_write, deps_write and docs_write deny unde
   }
 });
 
-test('W2: runs_write decision ops and run control are allowed, alone or batched, on both connections', () => {
+test('W2: runs_write run control is allowed, alone or batched, on both connections', () => {
   for (const tool of [TO('runs_write'), TO_DIR('runs_write')]) {
-    for (const op of ['answer', 'ack', 'withdraw', 'pause', 'resume', 'close', 'reissue']) allows(call(tool, { ops: [{ op }] }), `${tool} ${op}`);
-    allows(call(tool, { ops: [{ op: 'ack' }, { op: 'answer' }] }), `${tool} batch`);
+    for (const op of ['pause', 'resume', 'close', 'reissue']) allows(call(tool, { ops: [{ op }] }), `${tool} ${op}`);
+    allows(call(tool, { ops: [{ op: 'pause' }, { op: 'close' }] }), `${tool} batch`);
     allows(call(tool, { describe: true }), `${tool} describe`);
   }
 });
 
 test('W3: runs_write ops that drive a run deny, and one such op denies the whole batch', () => {
   for (const tool of [TO('runs_write'), TO_DIR('runs_write')]) {
-    for (const op of ['open', 'update', 'mark', 'assign', 'end_seat', 'raise', 'unknown']) denies(call(tool, { ops: [{ op }] }), `${tool} ${op}`);
-    denies(call(tool, { ops: [{ op: 'answer' }, { op: 'open' }] }), `${tool} mixed batch`);
-    for (const ti of [{}, { ops: [] }, { ops: 'answer' }, { ops: [null] }, { ops: [{}] }]) denies(call(tool, ti), `${tool} ${JSON.stringify(ti)}`);
+    for (const op of ['open', 'update', 'mark', 'assign', 'end_seat', 'raise', 'ack', 'answer', 'withdraw', 'unknown']) denies(call(tool, { ops: [{ op }] }), `${tool} ${op}`);
+    denies(call(tool, { ops: [{ op: 'pause' }, { op: 'open' }] }), `${tool} mixed batch`);
+    for (const ti of [{}, { ops: [] }, { ops: 'pause' }, { ops: [null] }, { ops: [{}] }]) denies(call(tool, ti), `${tool} ${JSON.stringify(ti)}`);
   }
 });
 

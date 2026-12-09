@@ -37,8 +37,8 @@ internal val decisionsAckOp =
         execute = { env, ctx, req -> ackDecision(env, ctx, req.decisionId) }
     )
 
-/** The `ack` op text, shared by `decisions_write` and its deprecated `runs_write` alias. */
-internal const val ACK_DOC =
+/** The `ack` op text. */
+private const val ACK_DOC =
     "Acknowledge an open decision: the answerers of its class only. An acknowledged decision is returned " +
         "unchanged; an answered or withdrawn one is decision_closed. Returns the decision."
 

@@ -164,22 +164,22 @@ test('S4: config is denied for every op and for describe', () => {
   denies(call(CONFIG, {}));
 });
 
-test('S4: runs_read get|list|frontier|decisions|decision are allowed on both connections, describe too', () => {
+test('S4: runs_read get|list|frontier are allowed on both connections, describe too', () => {
   for (const tool of [RUNS_READ, RUNS_READ_DIRECTOR]) {
-    for (const select of ['get', 'list', 'frontier', 'decisions', 'decision']) allows(call(tool, { select }), `${tool} ${select}`);
+    for (const select of ['get', 'list', 'frontier']) allows(call(tool, { select }), `${tool} ${select}`);
     allows(call(tool, { describe: true }), `${tool} describe`);
   }
 });
 
-test('S4: runs_read seats and an absent select are denied on both connections', () => {
+test('S4: runs_read seats, the removed decisions and decision selects and an absent select are denied on both connections', () => {
   for (const tool of [RUNS_READ, RUNS_READ_DIRECTOR]) {
-    denies(call(tool, { select: 'seats' }), `${tool} seats`);
+    for (const select of ['seats', 'decisions', 'decision']) denies(call(tool, { select }), `${tool} ${select}`);
     denies(call(tool, {}), `${tool} absent select`);
   }
 });
 
 test('S4: DIRECTOR_RUNS_READ_SELECTS is frozen and is exactly the director profile set', () => {
-  assert.deepEqual([...DIRECTOR_RUNS_READ_SELECTS].sort(), ['decision', 'decisions', 'frontier', 'get', 'list']);
+  assert.deepEqual([...DIRECTOR_RUNS_READ_SELECTS].sort(), ['frontier', 'get', 'list']);
   assert.ok(Object.isFrozen(DIRECTOR_RUNS_READ_SELECTS));
 });
 

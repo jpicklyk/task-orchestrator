@@ -87,7 +87,7 @@ class RunBudgetStopLeaseReleaseTest {
             assertEquals(1, leases.findActiveForItem(leased.id).size, "still held while the run is only paused")
 
             val stopped =
-                w.director("runs_write", """{"ops":[{"op":"answer","decisionId":"$decisionId","option":"stop"}]}""", director)
+                w.director("decisions_write", """{"ops":[{"op":"answer","decisionId":"$decisionId","option":"stop"}]}""", director)
 
             assertTrue(stopped.ok(), "the director's stop must succeed: $stopped")
             assertEquals("closed", w.select("get", ""","runId":"${run.runId}"""").find("status"))

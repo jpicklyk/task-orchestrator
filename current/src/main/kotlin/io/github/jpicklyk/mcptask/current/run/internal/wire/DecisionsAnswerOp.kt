@@ -50,8 +50,8 @@ internal val decisionsAnswerOp =
         }
     )
 
-/** The `answer` op text, shared by `decisions_write` and its deprecated `runs_write` alias. */
-internal const val ANSWER_DOC =
+/** The `answer` op text. */
+private const val ANSWER_DOC =
     "Answer an open or acknowledged decision with an option key (text only for a freeform class) and an " +
         "optional rationale: the answerers of its class only, as for ack. The answer is final and records the " +
         "caller's kind, proof, seat and profile; a second answer is decision_closed. Returns the decision. " +

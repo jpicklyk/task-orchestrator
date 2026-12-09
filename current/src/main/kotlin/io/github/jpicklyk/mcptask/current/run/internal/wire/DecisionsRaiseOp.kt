@@ -63,8 +63,8 @@ internal val decisionsRaiseOp =
         execute = { env, ctx, req -> raiseDecision(env, ctx, req) }
     )
 
-/** The `raise` op text, shared by `decisions_write` and its deprecated `runs_write` alias. */
-internal const val RAISE_DOC =
+/** The `raise` op text. */
+private const val RAISE_DOC =
     "Raise a decision. Needs itemId, runId or rootId (a seat token supplies its run and item). The class sets " +
         "the answerers and default severity. Re-raising a dedupeKey in the same scope returns the pending or " +
         "answered decision (existing: true), or idempotency_mismatch if class, question or options differ or the " +

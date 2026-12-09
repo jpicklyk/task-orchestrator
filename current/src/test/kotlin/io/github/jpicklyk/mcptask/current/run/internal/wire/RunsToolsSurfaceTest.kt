@@ -97,11 +97,11 @@ class RunsToolsSurfaceTest {
     }
 
     @Test
-    fun `the members are exactly get list seats frontier decisions decision, and the thirteen write ops`() {
+    fun `the members are exactly get list seats frontier, and the nine write ops`() {
         // R22 adds the `seats` select and the `assign` / `end_seat` ops; R25 adds the `frontier` select (task-scope Build 3);
-        // R24 adds the `decisions` / `decision` selects and the `raise` / `ack` / `answer` / `withdraw` ops.
-        assertEquals(setOf("get", "list", "seats", "frontier", "decisions", "decision"), read.selects.map { it.name }.toSet())
-        assertEquals(6, read.selects.size)
+        // 5.0 removed the decision members R24 added (they live on decisions_read and decisions_write).
+        assertEquals(setOf("get", "list", "seats", "frontier"), read.selects.map { it.name }.toSet())
+        assertEquals(4, read.selects.size)
         assertEquals(
             setOf(
                 "open",
@@ -112,15 +112,11 @@ class RunsToolsSurfaceTest {
                 "reissue",
                 "mark",
                 "assign",
-                "end_seat",
-                "raise",
-                "ack",
-                "answer",
-                "withdraw"
+                "end_seat"
             ),
             write.ops.map { it.name }.toSet()
         )
-        assertEquals(13, write.ops.size)
+        assertEquals(9, write.ops.size)
     }
 
     @Test
@@ -141,37 +137,14 @@ class RunsToolsSurfaceTest {
         assertEquals(setOf(ToolProfile.ORCHESTRATION), readMember("seats").profiles)
         assertEquals(setOf(ToolProfile.ORCHESTRATION), writeMember("assign").profiles)
         assertEquals(setOf(ToolProfile.ORCHESTRATION), writeMember("end_seat").profiles)
-        // R24 (task-scope "Placement"): `raise` is orchestration; withdraw is on both profiles; ack, answer and both decision reads are director only.
-        assertEquals(setOf(ToolProfile.ORCHESTRATION), writeMember("raise").profiles)
-        assertEquals(setOf(ToolProfile.DIRECTOR), writeMember("ack").profiles)
-        assertEquals(setOf(ToolProfile.DIRECTOR), writeMember("answer").profiles)
-        assertEquals(both, writeMember("withdraw").profiles)
-        assertEquals(setOf(ToolProfile.DIRECTOR), readMember("decisions").profiles)
-        assertEquals(setOf(ToolProfile.DIRECTOR), readMember("decision").profiles)
     }
 
     @Test
-    fun `reads need READ, ack and answer need DECIDE, every other write op needs RUNS, and close is destructive`() {
-        assertTrue(read.selects.all { it.capability == ApiCapability.READ }, "reads need READ (decisions and decision included)")
-        // R24 (task-scope D6): raise and withdraw are RUNS, ack and answer are DECIDE.
-        assertEquals(
-            setOf("ack", "answer"),
-            write.ops
-                .filter { it.capability == ApiCapability.DECIDE }
-                .map { it.name }
-                .toSet(),
-            "ack and answer need the decide capability"
-        )
-        assertTrue(
-            write.ops.filter { it.name !in setOf("ack", "answer") }.all { it.capability == ApiCapability.RUNS },
-            "every other write op needs RUNS (assign, end_seat, raise and withdraw included)"
-        )
+    fun `reads need READ, every write op needs RUNS, and close is destructive`() {
+        assertTrue(read.selects.all { it.capability == ApiCapability.READ }, "reads need READ")
+        assertTrue(write.ops.all { it.capability == ApiCapability.RUNS }, "every write op needs RUNS (assign and end_seat included)")
         val destructive = write.ops.filter { it.destructive }.map { it.name }
-        assertTrue("close" in destructive, "close is destructive")
-        assertTrue(
-            destructive.none { it in setOf("open", "update", "pause", "resume", "mark", "assign", "end_seat", "raise", "ack", "answer") },
-            "only close and possibly withdraw are destructive: $destructive"
-        )
+        assertEquals(listOf("close"), destructive, "close is the only destructive op")
     }
 
     @Test
@@ -198,12 +171,12 @@ class RunsToolsSurfaceTest {
         assertEquals(emptySet(), visible("runs_write", ToolProfile.KNOWLEDGE))
         assertEquals(setOf("get", "list", "seats", "frontier"), visible("runs_read", ToolProfile.ORCHESTRATION))
         assertEquals(
-            setOf("open", "update", "close", "assign", "end_seat", "raise", "withdraw"),
+            setOf("open", "update", "close", "assign", "end_seat"),
             visible("runs_write", ToolProfile.ORCHESTRATION)
         )
-        assertEquals(setOf("get", "list", "frontier", "decisions", "decision"), visible("runs_read", ToolProfile.DIRECTOR))
+        assertEquals(setOf("get", "list", "frontier"), visible("runs_read", ToolProfile.DIRECTOR))
         assertEquals(
-            setOf("close", "pause", "resume", "reissue", "ack", "answer", "withdraw"),
+            setOf("close", "pause", "resume", "reissue"),
             visible("runs_write", ToolProfile.DIRECTOR)
         )
         for (profile in ToolProfile.entries) {
@@ -246,11 +219,11 @@ class RunsToolsSurfaceTest {
     @Test
     fun `the rendered op enum is the visible set of the profile and never carries mark`() {
         assertEquals(
-            setOf("open", "update", "close", "assign", "end_seat", "raise", "withdraw"),
+            setOf("open", "update", "close", "assign", "end_seat"),
             opEnum(rendered("runs_write", ToolProfile.ORCHESTRATION))
         )
         assertEquals(
-            setOf("close", "pause", "resume", "reissue", "ack", "answer", "withdraw"),
+            setOf("close", "pause", "resume", "reissue"),
             opEnum(rendered("runs_write", ToolProfile.DIRECTOR))
         )
         assertNull(McpOperationAdapter.toolFor(registry["runs_write"]!!, ToolProfile.KNOWLEDGE), "control: knowledge renders no runs_write")
@@ -281,11 +254,11 @@ class RunsToolsSurfaceTest {
                         .jsonPrimitive.content
                 }
         assertEquals(
-            setOf("open", "update", "close", "assign", "end_seat", "raise", "withdraw"),
+            setOf("open", "update", "close", "assign", "end_seat"),
             described(ToolProfile.ORCHESTRATION).toSet()
         )
         assertEquals(
-            setOf("close", "pause", "resume", "reissue", "ack", "answer", "withdraw"),
+            setOf("close", "pause", "resume", "reissue"),
             described(ToolProfile.DIRECTOR).toSet()
         )
         val selects =
@@ -298,7 +271,7 @@ class RunsToolsSurfaceTest {
                         .getValue("name")
                         .jsonPrimitive.content
                 }
-        assertEquals(setOf("get", "list", "frontier", "decisions", "decision"), selects.toSet())
+        assertEquals(setOf("get", "list", "frontier"), selects.toSet())
     }
 
     // ------------------------------------------------------------------ S20 budget, goldens, deltas
@@ -359,9 +332,8 @@ class RunsToolsSurfaceTest {
         }
         assertNull(resource("planned/runs_write.orchestration.delta.json"), "R26 shipped the `block` property, so its delta is gone")
         assertNull(resource("planned/runs_read.orchestration.delta.json"), "R22 shipped the seats select, so its delta is gone")
-        // R24 shipped decisions, decision, ack, answer and withdraw: both director deltas are spent.
-        assertNull(resource("planned/runs_read.director.delta.json"), "R24 shipped the decisions and decision selects")
-        assertNull(resource("planned/runs_write.director.delta.json"), "R24 shipped ack, answer and withdraw")
+        assertNull(resource("planned/runs_read.director.delta.json"), "no director delta of runs_read is planned")
+        assertNull(resource("planned/runs_write.director.delta.json"), "no director delta of runs_write is planned")
         assertNull(resource("planned/report.director.delta.json"), "R28 shipped the rollup runId, so no planned file remains")
     }
 

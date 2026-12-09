@@ -50,8 +50,7 @@ import kotlin.test.assertTrue
  * Oracles (never read from a run): the frozen task-scope decision D7 and the declared view members. In short: `full` gains
  * `waitingOn` and `waitingReason` when they are set (an unrouted decision has neither, a delegated one has `waitingOn` alone, an
  * escalated one has both) and, inside `answer`, `decidedBy`, `basis`, `relayed`, `withinAutonomy` and `links` as `[{kind, ref}]`;
- * an absent member is omitted, never JSON null; `relayed` and `withinAutonomy` are JSON booleans; `summary` is unchanged (no
- * routing member, and equal for a routed decision and its unrouted twin); a stored row whose new columns are NULL (a decision raised
+ * an absent member is omitted, never JSON null; `relayed` and `withinAutonomy` are JSON booleans; a stored row whose new columns are NULL (a decision raised
  * before the routing existed, or answered by a seat) shows no new key; and the values survive a round trip through storage.
  *
  * Negative-assertion fixture conditions: every absence assertion is paired with a view of the same decision with the member set
@@ -238,24 +237,6 @@ class DecisionViewRoutingTest {
         assertEquals(false, (human.getValue("relayed") as JsonPrimitive).boolean)
         assertFalse("basis" in human.keys, "$human")
         assertFalse("withinAutonomy" in human.keys, "$human")
-    }
-
-    @Test
-    fun `S23 the summary is unchanged by the routing - no routing member, and equal to its unrouted twin`() {
-        val plain = decision()
-        val routed =
-            listOf(
-                plain.copy(waitingOn = DecisionWaitingOn.DIRECTOR),
-                plain.copy(waitingOn = DecisionWaitingOn.USER, waitingReason = "needs the product owner")
-            )
-
-        for (twin in routed) {
-            val summary = DecisionView.summary(twin, now)
-            for (member in newMembers) assertFalse(member in summary.keys, "the summary has no $member: $summary")
-            assertEquals(DecisionView.summary(plain, now), summary, "the summary of a routed decision equals its unrouted twin")
-        }
-        // fixture condition: the full view of the same twins does differ, so the summary equality is not vacuous
-        assertTrue(full(routed.first()) != full(plain))
     }
 
     // ------------------------------------------------------------------ S24, S27: stored rows

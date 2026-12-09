@@ -38,8 +38,8 @@ internal val decisionsWithdrawOp =
         execute = { env, ctx, req -> withdrawDecision(env, ctx, req.decisionId) }
     )
 
-/** The `withdraw` op text, shared by `decisions_write` and its deprecated `runs_write` alias. */
-internal const val WITHDRAW_DOC =
+/** The `withdraw` op text. */
+private const val WITHDRAW_DOC =
     "Withdraw an open or acknowledged decision: its raiser (the same principal and seat) or the run " +
         "token of its run. An answered or withdrawn decision is decision_closed. The dedupeKey is then free for a " +
         "new decision. Returns the decision."

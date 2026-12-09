@@ -61,7 +61,7 @@ import kotlin.test.assertTrue
  * Independent tests (test-author seat, item a53e6875, R24; the director rows rewritten by item b00cdc00) for the answerer matrix,
  * the consent boundary of a decision: who may ack and answer a decision of each class. Two seams: the pure predicate over a
  * [DecisionCaller] built from a [CallContext] (class x kind x proof x profile x capabilities x token, exhaustively) and the REST routes
- * (`/ops/runs_write` served as `rest`, `/ops/director/runs_write` served as `director`) with real bearer principals, where the
+ * (`/ops/decisions_write` served as `rest`, `/ops/director/decisions_write` served as `director`) with real bearer principals, where the
  * refusal is the wire shape.
  *
  * Oracles (never read from a run): plan 3.3 and task-scope D6: `human-only` admits a caller whose credential kind is HUMAN, who
@@ -416,7 +416,7 @@ class DecisionAnswererMatrixTest {
     }
 
     private suspend fun HttpClient.raised(cls: String): String {
-        val response = send("/api/v1/ops/runs_write", raiseBody(cls), orchestrator)
+        val response = send("/api/v1/ops/decisions_write", raiseBody(cls), orchestrator)
         val text = response.bodyAsText()
         assertEquals(200, response.status.value, "raise $cls: $text")
         return decisionIdIn(text)
@@ -440,7 +440,7 @@ class DecisionAnswererMatrixTest {
             var admitted = 0
             var refused = 0
             for (answerers in DecisionRequestAnswerers.entries) {
-                for (mount in listOf("/api/v1/ops/runs_write", "/api/v1/ops/director/runs_write")) {
+                for (mount in listOf("/api/v1/ops/decisions_write", "/api/v1/ops/director/decisions_write")) {
                     for (b in bearers.filter { it !== orchestrator && it !== runsOnly }) {
                         val decisionId = client.raised(classOf(answerers))
                         val response = client.send(mount, answerBody(decisionId), b)
@@ -480,17 +480,17 @@ class DecisionAnswererMatrixTest {
             val human = bearers.single { it.id == "dm-human-issued" }
             val decisionId = client.raised("signoff")
 
-            val refused = client.send("/api/v1/ops/runs_write", answerBody(decisionId), agent)
+            val refused = client.send("/api/v1/ops/decisions_write", answerBody(decisionId), agent)
             assertEquals(207, refused.status.value)
             val stillOpen =
                 client.send(
-                    "/api/v1/ops/director/runs_read",
-                    """{"select":"decision","decisionId":"$decisionId"}""",
+                    "/api/v1/ops/director/decisions_read",
+                    """{"select":"list","decisionIds":["$decisionId"]}""",
                     human
                 )
             assertTrue("\"status\":\"open\"" in stillOpen.bodyAsText(), "the refused answer changed nothing: ${stillOpen.bodyAsText()}")
 
-            val answered = client.send("/api/v1/ops/runs_write", answerBody(decisionId), human)
+            val answered = client.send("/api/v1/ops/decisions_write", answerBody(decisionId), human)
             assertEquals(200, answered.status.value, answered.bodyAsText())
             assertTrue(answeredMarker in answered.bodyAsText())
         }
@@ -503,12 +503,12 @@ class DecisionAnswererMatrixTest {
 
             // director-or-human: the service credential on the director mount is the director WITHOUT a seat token (control) ...
             val control = client.raised("deviation")
-            val admitted = client.send("/api/v1/ops/director/runs_write", answerBody(control), service)
+            val admitted = client.send("/api/v1/ops/director/decisions_write", answerBody(control), service)
             assertEquals(200, admitted.status.value, admitted.bodyAsText())
 
             // ... and refused with the director,human requirement once it presents its member seat token
             val seated = client.raised("deviation")
-            val refused = client.send("/api/v1/ops/director/runs_write", answerBody(seated, seatTokenOf(service)), service)
+            val refused = client.send("/api/v1/ops/director/decisions_write", answerBody(seated, seatTokenOf(service)), service)
             val text = refused.bodyAsText()
             assertEquals(207, refused.status.value, text)
             assertTrue(
@@ -518,16 +518,16 @@ class DecisionAnswererMatrixTest {
 
             // human-only: the human credential (control) is admitted, the same credential under a seat token is refused as not a human
             val humanControl = client.raised("signoff")
-            assertEquals(200, client.send("/api/v1/ops/runs_write", answerBody(humanControl), human).status.value)
+            assertEquals(200, client.send("/api/v1/ops/decisions_write", answerBody(humanControl), human).status.value)
             val humanSeated = client.raised("signoff")
-            val humanRefused = client.send("/api/v1/ops/runs_write", answerBody(humanSeated, seatTokenOf(human)), human)
+            val humanRefused = client.send("/api/v1/ops/decisions_write", answerBody(humanSeated, seatTokenOf(human)), human)
             val humanText = humanRefused.bodyAsText()
             assertEquals(207, humanRefused.status.value, humanText)
             assertTrue("\"required\":\"human\"" in humanText && "\"scope\":\"principal_kind\"" in humanText, humanText)
 
             // any-actor: a seat token is admitted (control that the seat token itself is accepted by the dispatcher)
             val anyActor = client.raised("question")
-            val anyText = client.send("/api/v1/ops/runs_write", answerBody(anyActor, seatTokenOf(service)), service)
+            val anyText = client.send("/api/v1/ops/decisions_write", answerBody(anyActor, seatTokenOf(service)), service)
             assertEquals(200, anyText.status.value, anyText.bodyAsText())
         }
 
@@ -538,12 +538,12 @@ class DecisionAnswererMatrixTest {
             val human = bearers.single { it.id == "dm-human-issued" }
             val decisionId = client.raised("signoff")
 
-            val refused = client.send("/api/v1/ops/runs_write", """{"ops":[{"op":"ack","decisionId":"$decisionId"}]}""", agent)
+            val refused = client.send("/api/v1/ops/decisions_write", """{"ops":[{"op":"ack","decisionId":"$decisionId"}]}""", agent)
             val refusedText = refused.bodyAsText()
             assertEquals(207, refused.status.value, refusedText)
             assertTrue("\"scope\":\"principal_kind\"" in refusedText && "\"required\":\"human\"" in refusedText, refusedText)
 
-            val acked = client.send("/api/v1/ops/runs_write", """{"ops":[{"op":"ack","decisionId":"$decisionId"}]}""", human)
+            val acked = client.send("/api/v1/ops/decisions_write", """{"ops":[{"op":"ack","decisionId":"$decisionId"}]}""", human)
             assertEquals(200, acked.status.value, acked.bodyAsText())
             assertTrue("\"status\":\"acknowledged\"" in acked.bodyAsText(), acked.bodyAsText())
         }
@@ -553,18 +553,18 @@ class DecisionAnswererMatrixTest {
         withApp {
             val service = bearers.single { it.id == "dm-service-issued" }
             val deviation = client.raised("deviation")
-            val answered = client.send("/api/v1/ops/runs_write", answerBody(deviation), service)
+            val answered = client.send("/api/v1/ops/decisions_write", answerBody(deviation), service)
             assertEquals(200, answered.status.value, answered.bodyAsText())
             assertTrue(answeredMarker in answered.bodyAsText(), answered.bodyAsText())
 
             val refusedDeviation = client.raised("deviation")
-            val refused = client.send("/api/v1/ops/runs_write", answerBody(refusedDeviation), runsOnly)
+            val refused = client.send("/api/v1/ops/decisions_write", answerBody(refusedDeviation), runsOnly)
             val text = refused.bodyAsText()
             assertEquals(207, refused.status.value, text)
             assertTrue("\"code\":\"forbidden\"" in text && "decide" in text, text)
 
             // control: the same decision, still open, is then answered by the decide holder
-            val retried = client.send("/api/v1/ops/runs_write", answerBody(refusedDeviation), service)
+            val retried = client.send("/api/v1/ops/decisions_write", answerBody(refusedDeviation), service)
             assertEquals(200, retried.status.value, retried.bodyAsText())
         }
 }

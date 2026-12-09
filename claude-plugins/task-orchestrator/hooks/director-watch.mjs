@@ -2,12 +2,11 @@
 // Director Watch Hook - PostToolUse on runs_read and decisions_read, director sessions only. Two jobs, both deduped
 // per session in code rather than in skill prose:
 //
-// 1. Decision push. A `runs_read` `decisions` or `decisions_read` `list` result listing a decision with status exactly
+// 1. Decision push. A `decisions_read` `list` result listing a decision with status exactly
 //    `open` that this session has not pushed yet yields one directive: `Decision waiting:` naming
 //    each new id once and telling the director to call PushNotification once. The server records
-//    a decision but fires nothing, so this is the only push. Pushed ids are kept in the state file and
-//    shared by both tools, so an id is pushed once whichever tool read it. The directive names
-//    decisions_write (answer), whichever tool read it.
+//    a decision but fires nothing, so this is the only push. Pushed ids are kept in the state file,
+//    so an id is pushed once. The directive names decisions_write (answer).
 // 2. Run-ended retrospective. A `runs_read` `get` result (the run view) for a run whose status is
 //    `closed` (idle or paused is not done) and that carries no `retro` mark yields the
 //    retrospective dispatch directive from retro-lib, once per run per session, for a run this session
@@ -130,11 +129,11 @@ export function run(input, env = process.env, opts = {}) {
     if (!parsed || parsed.ok !== true) return {};
     const toolInput = isPlainObject(input.tool_input) ? input.tool_input : {};
     const select = toolInput.select;
-    if (decisionsTool ? select !== 'list' : select !== 'decisions' && select !== 'get') return {};
+    if (decisionsTool ? select !== 'list' : select !== 'get') return {};
     const statePath = typeof o.statePath === 'string' && o.statePath !== '' ? o.statePath : sessionMarkerPath(input.session_id, WATCH_STATE_NAME);
     const state = readState(statePath);
     if (decisionsTool) return decisionsOutput(parsed.data, state, statePath);
-    return select === 'decisions' ? decisionsOutput(parsed.data, state, statePath) : runEndedOutput(parsed.data, toolInput, state, statePath, { ...o, transcriptPath: input.transcript_path, sessionId: input.session_id });
+    return runEndedOutput(parsed.data, toolInput, state, statePath, { ...o, transcriptPath: input.transcript_path, sessionId: input.session_id });
   } catch {
     return {};
   }
