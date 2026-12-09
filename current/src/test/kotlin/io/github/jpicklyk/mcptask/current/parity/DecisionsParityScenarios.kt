@@ -875,7 +875,7 @@ internal object DecisionsParityScenarios {
  *
  * Oracles: task-scope D8 (rows raisedAt descending, then id ascending; `classes` is `{rootId: {name: {answerers, severity,
  * expiresAfterSeconds?, freeform, serverRaised}}}`; context only with `includeContext true`), `DecisionClasses` (built-ins
- * `run-budget`, `attempt-cap`, `deviation` expiring after 14,400 s, `question` freeform) and the event names of the decision events.
+ * `attempt-cap`, `deviation` expiring after 14,400 s, `question` freeform) and the event names of the decision events.
  *
  * Forbidden-construct declaration: none. No assumeTrue, no @Disabled, no swallowed assertions.
  */
@@ -1046,7 +1046,7 @@ class DecisionsParityTest {
                 .jsonObject
                 .getValue(RunsParityScenarios.r1.toString())
                 .jsonObject
-        assertEquals(setOf("run-budget", "attempt-cap", "deviation", "question"), classes.keys)
+        assertEquals(setOf("attempt-cap", "deviation", "question"), classes.keys)
         assertEquals(
             14_400L,
             classes
@@ -1075,7 +1075,7 @@ class DecisionsParityTest {
         assertEquals(
             true,
             classes
-                .getValue("run-budget")
+                .getValue("attempt-cap")
                 .jsonObject
                 .getValue("serverRaised")
                 .jsonPrimitive.booleanOrNull

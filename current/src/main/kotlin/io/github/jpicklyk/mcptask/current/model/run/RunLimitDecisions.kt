@@ -5,16 +5,10 @@ package io.github.jpicklyk.mcptask.current.model.run
  * the side that raises them (the run limits) and the side that answers them (the decision service and its effects).
  */
 object RunLimitDecisions {
-    /** The class of the 4.0.0 token and cost budget decision: never raised again, kept so stored rows and config still load. */
-    const val RUN_BUDGET = "run-budget"
-
     /** Raised when an assign would exceed the attempts allowed for one (item, seat). */
     const val ATTEMPT_CAP = "attempt-cap"
 
-    /** `run-budget` (legacy 4.0.0 state): resume the run; nothing is raised. */
-    const val EXTEND = "extend"
-
-    /** `run-budget` and `attempt-cap`: close the run with `budget_exhausted`. */
+    /** `attempt-cap`: close the run with `budget_exhausted`. */
     const val STOP = "stop"
 
     /** `attempt-cap`: allow that (item, seat) one more attempt and resume. */

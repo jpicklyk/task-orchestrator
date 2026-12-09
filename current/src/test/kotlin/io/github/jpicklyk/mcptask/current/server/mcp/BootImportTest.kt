@@ -613,6 +613,18 @@ class BootImportTest {
     }
 
     @Test
+    fun `S4 a server file still carrying the removed runs budgets tokens or cost_usd key stops the boot import at its pointer`() {
+        for (key in listOf("tokens", "cost_usd")) {
+            val message = importFails(agent("rb-$key"), base + "runs:\n  budgets:\n    $key: 5\n    attempts_per_seat: 2\n")
+
+            assertTrue("/runs/budgets/$key" in message, message)
+            assertEquals(emptyList(), versionRows(), "$key: nothing is stored")
+        }
+        boot(agent("rb-control"), base + "runs:\n  budgets:\n    attempts_per_seat: 2\n")
+        assertEquals(1, versionRows().size, "control: the same file without the removed key imports")
+    }
+
+    @Test
     fun `S4 a project rootId naming a depth-1 item is rejected and stores nothing`() {
         val root = seedRoot(dogfoodRoot)
         val child =

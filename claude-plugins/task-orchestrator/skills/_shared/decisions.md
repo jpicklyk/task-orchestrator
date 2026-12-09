@@ -14,7 +14,7 @@ orchestrator side (the orchestration connection). The director side is in
 | Orchestrator (the user's session, or the run's orchestrator) | Raises for a token-less agent that returned `awaiting_decision`; later resumes the item and re-dispatches. Withdraws a decision it raised; under the run token, any decision of its run. |
 | Director or human | Answers. Withdraws only a decision this principal raised without a seat, never a seat's decision. The director has no `advance`, so it cannot resume. |
 
-Nobody withdraws a server-raised decision (`attempt-cap`, `run-budget`).
+Nobody withdraws a server-raised decision (`attempt-cap`).
 
 ## 2. Raise
 
@@ -44,9 +44,8 @@ hold the duty.
 
 ## 3. Declared classes
 
-The built-in classes are `deviation` and `question`; `run-budget` and `attempt-cap` are raised by
-the server only, and `run-budget` is legacy: raised only by 4.0.0 and still answerable on stored
-rows (`extend` with no amount, or `stop`). A custom class must be declared under
+The built-in classes are `deviation` and `question`; `attempt-cap` is raised by the server only.
+A custom class must be declared under
 `decision_classes:` in config, or the raise fails `invalid_request /class`. See
 `/task-orchestrator:manage-schemas` (Decision classes). A class with `answerers: human-only` cannot
 be answered over stdio: the answer needs a credential of kind `human`.

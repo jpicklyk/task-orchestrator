@@ -21,7 +21,7 @@ internal val runsResumeOp =
     OpSpec<RunToolServices, RunsResumeRequest, JsonObject, RunStoreProvider>(
         name = "resume",
         doc =
-            "Resume a manually paused run. Director or a human only. An attempts pause, or a run-budget pause left by 4.0.0, " +
+            "Resume a manually paused run. Director or a human only. An attempts pause " +
                 "cannot be resumed, only closed (invalid_run_state, allowed close). Returns the run.",
         profiles = director(),
         capability = ApiCapability.RUNS,

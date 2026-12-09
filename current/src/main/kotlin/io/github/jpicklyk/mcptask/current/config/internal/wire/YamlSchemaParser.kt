@@ -122,7 +122,7 @@ internal object ConfigKeyCatalog {
     val NOTE_LIMITS: Set<String> = setOf("mode")
     val RUNS: Set<String> = setOf("stall_after", "budgets")
     val RUN_STEP_ENTRY: Set<String> = setOf("step", "when", "skill", "rule", "applies_to")
-    val RUN_BUDGETS: Set<String> = setOf("tokens", "cost_usd", "attempts_per_seat", "max_active_seats")
+    val RUN_BUDGETS: Set<String> = setOf("attempts_per_seat", "max_active_seats")
     val DECISION_CLASS: Set<String> = setOf("answerers", "severity", "expires_after", "on_expiry", "freeform", "autonomy")
     val RESOURCE_DEFINITION: Set<String> = setOf("description", "maxHolders", "defaultTtlSeconds")
     val RESOURCE_REQUIREMENT: Set<String> = setOf("key", "mode", "ttlSeconds")
@@ -208,12 +208,16 @@ internal object YamlSchemaParser {
         "schema_resolution was removed in 4.0 and has no effect; schemas resolve by one fixed precedence rule " +
             "(per-root type, server type, per-root default, server default)"
 
-    /** The advisory a document carrying a removed 4.0.0 run budget key gets, formatted with the key; the key has no effect. */
-    fun runBudgetKeyRemovedWarning(key: String): String =
-        "runs.budgets.$key was removed in 4.0.1 and has no effect; run token and cost budgets are no longer enforced"
+    /**
+     * The 4.0.0 `runs.budgets` keys: never applied since 4.0.1, and no longer known keys in 5.0. Each gets the finding
+     * [removedRunBudgetKeyReason] instead of the generic unknown-key one.
+     */
+    private val REMOVED_RUN_BUDGET_KEYS = setOf("tokens", "cost_usd")
 
-    /** The `runs.budgets` keys 4.0.1 removed: still declared (the structural schema forbids extra keys), never applied. */
-    private val REMOVED_RUN_BUDGET_KEYS = listOf("tokens", "cost_usd")
+    /** The finding a removed `runs.budgets` [key] gets: it says the key is gone and names the ceilings that remain. */
+    private fun removedRunBudgetKeyReason(key: String): String =
+        "runs.budgets.$key was removed in 5.0 (run token and cost budgets stopped applying in 4.0.1); delete it. " +
+            "The run ceilings are runs.budgets.attempts_per_seat and runs.budgets.max_active_seats; ignoring"
 
     /** Recognized `note_limits.mode` values. */
     private val VALID_NOTE_LIMITS_MODES = setOf("warn", "reject")
@@ -2073,8 +2077,8 @@ internal object YamlSchemaParser {
      * Parses the top-level `runs:` block into a [RunsConfig], or null when the key is absent. Every invalid value
      * ([ConfigValidator.runsValueViolations], same paths and reasons) and every unknown key is a soft finding and is
      * left out, so a field that does not parse falls through to the next layer like an absent one. The removed
-     * `runs.budgets.tokens` and `cost_usd` keys draw one advisory finding each and set nothing. A block whose fields all
-     * fail still yields a (field-less) [RunsConfig].
+     * `runs.budgets.tokens` and `cost_usd` keys are unknown keys whose finding says they were removed
+     * ([REMOVED_RUN_BUDGET_KEYS]). A block whose fields all fail still yields a (field-less) [RunsConfig].
      */
     private fun parseRunsConfig(
         root: Map<String, Any>,
@@ -2100,13 +2104,13 @@ internal object YamlSchemaParser {
                 null
             } else {
                 for (key in budgetsRaw.keys) {
-                    if (key.toString() !in ConfigKeyCatalog.RUN_BUDGETS) {
-                        warnings.soft(ptr("runs", "budgets", key.toString()), "Unknown key 'runs.budgets.$key'; ignoring")
+                    val name = key.toString()
+                    when {
+                        name in REMOVED_RUN_BUDGET_KEYS ->
+                            warnings.soft(ptr("runs", "budgets", name), removedRunBudgetKeyReason(name))
+                        name !in ConfigKeyCatalog.RUN_BUDGETS ->
+                            warnings.soft(ptr("runs", "budgets", name), "Unknown key 'runs.budgets.$key'; ignoring")
                     }
-                }
-                // Advisory, not soft: a soft finding is an error in STRICT mode, and a removed key must still push.
-                for (key in REMOVED_RUN_BUDGET_KEYS) {
-                    if (budgetsRaw.containsKey(key)) warnings.advisory(ptr("runs", "budgets", key), runBudgetKeyRemovedWarning(key))
                 }
 
                 fun valid(key: String): Any? =

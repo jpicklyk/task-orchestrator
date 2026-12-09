@@ -1335,8 +1335,7 @@ return are in its generated Errors line). Beyond the code: `invalid_request` poi
 or trigger on a lifecycle-free item (`fromRole` `none`, nothing allowed, the caller's other claims kept);
 `gate_blocked` carries `detail.missing[]`, and for an independence block `missing` is empty and `detail.violations` is
 `[{gate: "independence", reason}]` (a `complete` refused for open children carries `open-children` the same way); `seat_forbidden` means a run seat token may not send the trigger (see `blocked: seat`
-above); `run_paused` is a `start` under a seat token while the run is paused for the attempt limit, or by a `run-budget`
-decision left by 4.0.0; `claim_held` carries `detail.expiresAt` and `detail.retryAfterMs`; `resource_unavailable` carries
+above); `run_paused` is a `start` under a seat token while the run is paused for the attempt limit; `claim_held` carries `detail.expiresAt` and `detail.retryAfterMs`; `resource_unavailable` carries
 `detail.resources[]` (the contended key and its mode) and `retryAfterMs`, never the holder; `unavailable` is a per-root
 config that could not be read (`retryAfterMs` 1000); `config_invalid` is a config head with no loadable canonical form
 (permanent, `detail.errors[0].path` empty, never `internal`).
@@ -2250,7 +2249,7 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 
 Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `invalid_run_state`, `not_found`, `partial_failure`, `run_closed`, `unavailable`, `unknown_parameter`
 
-**`runs_write` op `resume`** (director profile only; capability `runs`): Resume a manually paused run. Director or a human only. An attempts pause, or a run-budget pause left by 4.0.0, cannot be resumed, only closed (invalid_run_state, allowed close). Returns the run.
+**`runs_write` op `resume`** (director profile only; capability `runs`): Resume a manually paused run. Director or a human only. An attempts pause cannot be resumed, only closed (invalid_run_state, allowed close). Returns the run.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2351,7 +2350,7 @@ A decision is a question raised under a class (see
 `ack` uses the same answerer check as `answer`; an acknowledged decision is returned unchanged by a second `ack`. `delegate` needs the same answerers and is refused (`invalid_request` on `/decisionId`) for a `human-only` decision, which the director could not answer; `escalate` takes those answerers or the director, which may hand a `human-only` decision to the user. Delegating an already delegated decision, or escalating with the same `reason`, returns it unchanged with no event. An answer
 is final and immutable: a later `ack`, `answer` or `withdraw` of an answered or withdrawn decision is `decision_closed`,
 checked after the permission. `withdraw` is allowed for the raiser (the same principal and seat) or the run token of
-the decision's run. The decisions the server raises for a limit (`attempt-cap`, and a `run-budget` left by 4.0.0, which is never raised again) are never withdrawable; they stay
+the decision's run. The decisions the server raises for a limit (`attempt-cap`) are never withdrawable; they stay
 pending until answered; closing the run is the other way out of the pause (the decision stays pending and is recorded in the close snapshot's `openDecisions`). Expiry (a class's `expires_after`) escalates the severity only: the decision reads
 one step more urgent (`effectiveSeverity`, `overdue: true`) and the server takes no other action. A close withdraws no
 decision and reports the pending ones in `snapshot.openDecisions`. The `cancel` of an item whose type has a
@@ -2412,7 +2411,7 @@ Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, 
 
 Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unavailable`, `unknown_parameter`, `version_conflict`
 
-**`decisions_write` op `answer`** (director profile only; capability `decide`): Answer an open or acknowledged decision with an option key (text only for a freeform class) and an optional rationale: the answerers of its class only, as for ack. The answer is final and records the caller's kind, proof, seat and profile; a second answer is decision_closed. Returns the decision. Answering an attempt-cap decision acts on its paused run (allow_one, skip_item, stop); a run-budget decision left by 4.0.0 resumes on extend and closes on stop.
+**`decisions_write` op `answer`** (director profile only; capability `decide`): Answer an open or acknowledged decision with an option key (text only for a freeform class) and an optional rationale: the answerers of its class only, as for ack. The answer is final and records the caller's kind, proof, seat and profile; a second answer is decision_closed. Returns the decision. Answering an attempt-cap decision acts on its paused run (allow_one, skip_item, stop).
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2551,7 +2550,7 @@ return `partial_failure` (the call) and `idempotency_mismatch`.
 | `note_too_long` | permanent | 413 | `key`: string; `max`: integer; `actual`: integer |
 | `resource_unavailable` | transient | 409 | `itemId`: string (UUID); `resources`: array of {name: string, mode: string}; `retryAfterMs`: integer, optional |
 | `run_closed` | permanent | 409 | `runId`: string (UUID); `terminalReason`: string |
-| `run_paused` | permanent | 409 | `runId`: string (UUID); `pauseReason`: string: budget \| attempts \| manual; `pauseDecisionId`: string (UUID), optional |
+| `run_paused` | permanent | 409 | `runId`: string (UUID); `pauseReason`: string: attempts \| manual; `pauseDecisionId`: string (UUID), optional |
 | `run_at_capacity` | transient | 409 | `runId`: string (UUID); `active`: integer; `max`: integer |
 | `invalid_run_state` | permanent | 409 | `runId`: string (UUID); `status`: string: open \| paused \| closed; `allowed`: array of string |
 | `decision_closed` | permanent | 409 | `decisionId`: string (UUID); `status`: string: answered \| withdrawn |

@@ -34,11 +34,13 @@ import kotlin.test.assertTrue
  *
  * Scenarios: S8 (parse and layered resolution) and S16 (validator errors at /runs/... paths) of the frozen test-plan.
  * Oracles: task-scope "Config `runs:`" and the planner additions (stall_after default 600; the two budget ceilings
- * attempts_per_seat, max_active_seats (tokens and cost_usd were removed in 4.0.1: accepted with one advisory warning
- * each, whatever the value, applying no ceiling); budgets are opt-in so an absent ceiling is null and never invented;
+ * attempts_per_seat, max_active_seats (the 4.0.0 tokens and cost_usd keys are gone in 5.0: unknown keys whose one
+ * finding says the key was removed in 5.0 and names the two remaining ceilings, read with a warning from stored config
+ * and refused by a strict push); budgets are opt-in so an absent ceiling is null
+ * and never invented;
  * resolution is per FIELD: per-root value, else server value, else default;
  * `runs:` is allowed in both a server and a per-root document; the block is strict, so an unknown key is a finding),
- * the declared JSON schema (stall_after integer 1..2147483647; tokens and cost_usd deprecated and untyped; attempts_per_seat and
+ * the declared JSON schema (stall_after integer 1..2147483647; attempts_per_seat and
  * max_active_seats integer 1..2147483647; additionalProperties false) and RFC 6901 for the error paths (the leading-slash
  * pointer is the form every existing ConfigValidatorTest assertion uses, e.g. "/bogus_section").
  * Expected values are written out from those clauses, never read from the parser, resolver or validator.
@@ -93,15 +95,17 @@ class RunsConfigParseTest {
     }
 
     @Test
-    fun `S8 the removed tokens and cost_usd keys parse with one advisory each, whatever the value, and apply no ceiling`() {
+    fun `S8 a stored document still carrying the 4_0_0 tokens and cost_usd keys loads its caps with one removed-key warning each`() {
         for (value in listOf("5", "-5", "0", "2.5", "\"x\"")) {
             val yaml =
                 base + "runs:\n  budgets:\n    tokens: $value\n    cost_usd: $value\n    attempts_per_seat: 2\n    max_active_seats: 3\n"
             val doc = parsed(yaml)
             assertEquals(RunBudget(2, 3), doc.runs?.budgets, "value $value: only the caps are kept")
+            assertEquals(emptyList(), doc.errors, "value $value: reading stored config never rejects it")
             for (key in listOf("tokens", "cost_usd")) {
-                val expected = YamlSchemaParser.runBudgetKeyRemovedWarning(key)
-                assertEquals(1, doc.warnings.count { it.contains(expected) }, "value $value, key $key: ${doc.warnings}")
+                val findings = doc.warningViolations.filter { it.path == "/runs/budgets/$key" }
+                assertEquals(1, findings.size, "value $value, key $key: ${doc.warningViolations}")
+                assertRemovedRunBudgetKeyReason(key, findings.single().reason)
             }
         }
         val onlyRemoved = parsed(base + "runs:\n  budgets:\n    tokens: 9000000000\n    cost_usd: 12.5\n")
@@ -336,22 +340,43 @@ class RunsConfigParseTest {
     }
 
     @Test
-    fun `S16 the removed tokens and cost_usd keys validate at both scopes, any value, with one warning each at its pointer`() {
+    fun `S16 a push still carrying the 4_0_0 tokens or cost_usd key is refused at its pointer, at both scopes`() {
         for (scope in listOf(ConfigScope.ROOT, ConfigScope.SERVER)) {
-            for (value in listOf("5", "-5", "0", "2.5", "\"x\"")) {
-                val yaml = base + "runs:\n  budgets:\n    tokens: $value\n    cost_usd: $value\n"
-                val result = validate(yaml, scope)
-                assertEquals(emptyList(), result.errors, "scope $scope value $value")
-                for (key in listOf("tokens", "cost_usd")) {
-                    val matching = result.warnings.filter { it.path == "/runs/budgets/$key" }
-                    assertEquals(1, matching.size, "scope $scope value $value key $key: ${result.warnings}")
-                    assertEquals(YamlSchemaParser.runBudgetKeyRemovedWarning(key), matching.single().reason)
-                }
+            for (key in listOf("tokens", "cost_usd")) {
+                val result = validate(base + "runs:\n  budgets:\n    attempts_per_seat: 2\n    $key: 5\n", scope)
+                assertFalse(result.isValid, "scope $scope key $key")
+                assertEquals(
+                    listOf("/runs/budgets/$key"),
+                    result.errors.map { it.path },
+                    "scope $scope key $key: one error, no second generic one for the same key: ${result.errors}"
+                )
+                assertRemovedRunBudgetKeyReason(key, result.errors.single().reason)
+                assertTrue(validate(base + "runs:\n  budgets:\n    attempts_per_seat: 2\n", scope).isValid, "control: scope $scope")
             }
         }
-        for (key in listOf("attempts_per_seat", "max_active_seats")) {
-            assertFalse(validate(base + "runs:\n  budgets:\n    $key: 0\n    tokens: 5\n").isValid, "$key keeps its value check")
-        }
+    }
+
+    @Test
+    fun `S16 any other unknown runs budgets key keeps the generic unknown-key error`() {
+        val result = validate(base + "runs:\n  budgets:\n    attempts_per_seat: 2\n    bogus: 5\n")
+
+        assertEquals(listOf("/runs/budgets/bogus"), result.errors.map { it.path }, "errors: ${result.errors}")
+        val reason = result.errors.single().reason
+        assertFalse(reason.contains("removed in 5.0"), "reason: $reason")
+    }
+
+    /**
+     * The finding for a removed 4.0.0 key (oracle: the fix-pass ruling on review Obs 5): it names the key, says it was
+     * removed in 5.0, and names the two ceilings a run still has, never the generic unknown-key text.
+     */
+    private fun assertRemovedRunBudgetKeyReason(
+        key: String,
+        reason: String
+    ) {
+        assertTrue(reason.contains("runs.budgets.$key"), "names the key: $reason")
+        assertTrue(reason.contains("removed in 5.0"), "says it was removed: $reason")
+        assertTrue(reason.contains("attempts_per_seat") && reason.contains("max_active_seats"), "names the ceilings: $reason")
+        assertFalse(reason.startsWith("Unknown key"), "not the generic unknown-key text: $reason")
     }
 
     @Test

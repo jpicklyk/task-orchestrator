@@ -295,7 +295,6 @@ Built-in classes:
 
 | Class | Answerers | Severity | Expires after | Notes |
 |-------|-----------|----------|---------------|-------|
-| `run-budget` | `director-or-human` | `high` | never | Raised only by the server, at a limit |
 | `attempt-cap` | `director-or-human` | `high` | never | Raised only by the server, at an attempt cap |
 | `deviation` | `director-or-human` | `normal` | 14400 | |
 | `question` | `any-actor` | `low` | never | `freeform: true` |

@@ -902,13 +902,13 @@ class ConfigValidator(
     companion object {
         private val SERVER_ONLY_KEYS = listOf("resources")
 
-        /** The `runs.budgets` ceilings that are checked: both are integers. `tokens` and `cost_usd` were removed in 4.0.1. */
+        /** The `runs.budgets` ceilings that are checked: both are integers. */
         private val RUN_INTEGER_CEILINGS = listOf("attempts_per_seat", "max_active_seats")
 
         /**
          * The value rules of the top-level `runs:` block [raw]: it is a mapping; `stall_after` is an integer greater
          * than 0; `budgets` is a mapping whose ceilings are each greater than 0 (`attempts_per_seat` and
-         * `max_active_seats`, integers; the removed `tokens` and `cost_usd` keys are not checked). Unknown keys are not reported here (the
+         * `max_active_seats`, integers). Unknown keys are not reported here (the
          * parser and the structural schema report them). The parser reports the same findings with the same paths and
          * reasons, so a strict validation lists each once.
          */
@@ -1016,13 +1016,13 @@ class ConfigValidator(
         private val DECISION_ON_EXPIRY = listOf("escalate")
 
         /** The classes whose answerers can be raised but never lowered to `any-actor`. */
-        private val DECISION_NEVER_ANY_ACTOR = setOf("run-budget", "attempt-cap")
+        private val DECISION_NEVER_ANY_ACTOR = setOf("attempt-cap")
 
         /**
          * The names of the built-in decision classes, none of them human-only unless a config says so. Mirrors the run
          * slice's table, which config cannot call; a test holds the two equal.
          */
-        internal val BUILT_IN_DECISION_CLASSES: Set<String> = setOf("run-budget", "attempt-cap", "deviation", "question")
+        internal val BUILT_IN_DECISION_CLASSES: Set<String> = setOf("attempt-cap", "deviation", "question")
 
         /** A decision class name. */
         private val DECISION_CLASS_NAME = Regex("^[a-z][a-z0-9_-]{0,63}$")
@@ -1030,7 +1030,7 @@ class ConfigValidator(
         /**
          * The value rules of the top-level `decision_classes:` block [raw] (allowed in either scope): it is a mapping of
          * class names (`^[a-z][a-z0-9_-]{0,63}$`) to mappings; `answerers` is human-only, director-or-human or any-actor,
-         * and never any-actor for `run-budget` or `attempt-cap`; `severity` is high, normal or low; `expires_after` is an
+         * and never any-actor for `attempt-cap`; `severity` is high, normal or low; `expires_after` is an
          * integer greater than 0 (seconds); `on_expiry` is escalate; `freeform` is a boolean; `autonomy` is answer or ask, and never answer for a human-only class. Unknown keys are not
          * reported here (the parser and the structural schema report them). The parser reports the same findings with
          * the same paths and reasons, so a strict validation lists each once.

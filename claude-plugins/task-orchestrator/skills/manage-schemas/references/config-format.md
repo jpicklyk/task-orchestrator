@@ -854,7 +854,7 @@ The top-level `runs:` block (server file or per-root document, resolved per fiel
 | `budgets.attempts_per_seat` | integer, 1 or more | Ceiling on attempts one seat may make on one item |
 | `budgets.max_active_seats` | integer, 1 or more | Ceiling on seats active at once |
 
-An absent ceiling means unlimited; a run's own budget may only lower a ceiling. The run token and cost ceilings were removed in 4.0.1; a config that still sets them loads with a warning and the keys have no effect.
+An absent ceiling means unlimited; a run's own budget may only lower a ceiling. The 4.0.0 run token and cost ceilings under `budgets` were removed in 5.0 (they stopped applying in 4.0.1): a push or a server config file that still sets either one is refused at that key's `/runs/budgets/...` pointer, and a config already stored with one loads with a warning, the key ignored. Delete them.
 
 ## Run Steps (`run_steps:`)
 
@@ -888,12 +888,12 @@ decision_classes:
     expires_after: 86400
 ```
 
-- Built-in classes: `run-budget` and `attempt-cap` (raised by the server only; `run-budget` is legacy, raised only by 4.0.0 and still answerable on stored rows with `extend` and no amount, or `stop`), `deviation` and `question`. A built-in entry in config overrides it field by field.
+- Built-in classes: `attempt-cap` (raised by the server only), `deviation` and `question`. A built-in entry in config overrides it field by field.
 - Merge: a per-root entry replaces the server entry of the same name as a whole.
-- The limit classes (`run-budget`, `attempt-cap`) may be raised to `human-only` but are never `any-actor`; a push that lowers them is rejected at `/decision_classes/<name>/answerers`.
+- The limit class `attempt-cap` may be raised to `human-only` but is never `any-actor`; a push that lowers them is rejected at `/decision_classes/<name>/answerers`.
 - A `human-only` class cannot be answered on a stdio server: every caller there is the `local` agent principal.
 - Raising a class that is not declared fails `invalid_request /class`.
-- Built-in defaults: `attempt-cap` and `run-budget` are `director-or-human`, `high`, never expire; `deviation` is `director-or-human`, `normal`, 14400; `question` is `any-actor`, `low`, never, `freeform: true`.
+- Built-in defaults: `attempt-cap` is `director-or-human`, `high`, never expires; `deviation` is `director-or-human`, `normal`, 14400; `question` is `any-actor`, `low`, never, `freeform: true`.
 
 ## Key Stability Warning
 

@@ -37,7 +37,7 @@ import java.util.UUID
  *
  * `open` -> OPEN; [pause] (manual) OPEN -> PAUSED; [resume] PAUSED(manual) -> OPEN; [close] OPEN|PAUSED -> CLOSED.
  * Any operation on a CLOSED run is `run_closed`; [update] on a PAUSED run is `run_paused`; [pause] when not OPEN and
- * [resume] when not PAUSED are `invalid_run_state` with the operations the run accepts now; a budget or attempts pause
+ * [resume] when not PAUSED are `invalid_run_state` with the operations the run accepts now; an attempts pause
  * can only be closed (`invalid_run_state`, allowed `[close]`).
  *
  * ## Membership
@@ -60,7 +60,7 @@ import java.util.UUID
  *
  * ## Limits (R27)
  *
- * [pauseForLimit] pauses an OPEN run for an attempts limit (a 4.0.0 budget pause still loads) with its pause decision; only an answer to that
+ * [pauseForLimit] pauses an OPEN run for an attempts limit with its pause decision; only an answer to that
  * decision lifts it ([resumeAfterDecision], driven by `RunDecisionEffects`) or a close. The checks themselves live in
  * `RunLimits`.
  */
@@ -202,7 +202,7 @@ class RunService(
             Outcome.Ok(stored)
         }
 
-    /** Resumes a manually PAUSED run. A budget or attempts pause cannot be resumed, only closed. */
+    /** Resumes a manually PAUSED run. An attempts pause cannot be resumed, only closed. */
     suspend fun resume(runId: UUID): Outcome<Run> =
         unitOfWork.write(OP_RESUME) {
             val run = runs.getById(runId) ?: return@write err(runNotFound(runId))
@@ -221,7 +221,7 @@ class RunService(
     // -------------------------------------------------------------------------
 
     /**
-     * Pauses the OPEN run [runId] for a limit: [reason] `budget` or `attempts`, with its pause decision [decisionId].
+     * Pauses the OPEN run [runId] for a limit: [reason] `attempts`, with its pause decision [decisionId].
      * Records `run.paused` with the decision. Not OPEN is `invalid_run_state`; closed is `run_closed`.
      */
     suspend fun pauseForLimit(
@@ -230,7 +230,7 @@ class RunService(
         decisionId: UUID
     ): Outcome<Run> =
         unitOfWork.write(OP_PAUSE_LIMIT) {
-            require(reason != RunPauseReason.MANUAL) { "a limit pause is budget or attempts" }
+            require(reason != RunPauseReason.MANUAL) { "a limit pause is not manual" }
             val run = runs.getById(runId) ?: return@write err(runNotFound(runId))
             stateGuard(run)?.let { return@write err(it) }
             if (run.status != RunStatus.OPEN) return@write err(invalidState(run, allowedNow(run)))
@@ -566,7 +566,7 @@ class RunService(
         /** The role bucket of a lifecycle-free member in `countsByRole`. */
         const val ROLE_NONE = "none"
 
-        /** The single allowed operation of a budget or attempts pause. */
+        /** The single allowed operation of an attempts pause. */
         const val ALLOWED_CLOSE = "close"
 
         fun runClosed(run: Run): DomainError {

@@ -55,7 +55,7 @@ private const val ANSWER_DOC =
     "Answer an open or acknowledged decision with an option key (text only for a freeform class) and an " +
         "optional rationale: the answerers of its class only, as for ack. The answer is final and records the " +
         "caller's kind, proof, seat and profile; a second answer is decision_closed. Returns the decision. " +
-        "Answering an attempt-cap decision acts on its paused run (allow_one, skip_item, stop); a run-budget decision left by 4.0.0 resumes on extend and closes on stop."
+        "Answering an attempt-cap decision acts on its paused run (allow_one, skip_item, stop)."
 
 /** Answers decision [decisionId] with [command] for both tools: the one body of the op. */
 internal suspend fun WriteScope<RunStoreProvider>.answerDecision(

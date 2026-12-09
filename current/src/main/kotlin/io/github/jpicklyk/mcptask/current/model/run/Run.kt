@@ -3,7 +3,7 @@ package io.github.jpicklyk.mcptask.current.model.run
 import java.time.Instant
 import java.util.UUID
 
-/** Where a run is in its lifecycle: open, paused (manually, or by a budget or attempts limit), or closed for good. */
+/** Where a run is in its lifecycle: open, paused (manually, or by an attempts limit), or closed for good. */
 enum class RunStatus(
     val wire: String
 ) {
@@ -16,11 +16,10 @@ enum class RunStatus(
     }
 }
 
-/** Why a run is paused. Only [MANUAL] can be resumed; a [BUDGET] or [ATTEMPTS] pause can only be closed. */
+/** Why a run is paused. Only [MANUAL] can be resumed; an [ATTEMPTS] pause is lifted by answering its decision, or closed. */
 enum class RunPauseReason(
     val wire: String
 ) {
-    BUDGET("budget"),
     ATTEMPTS("attempts"),
     MANUAL("manual");
 

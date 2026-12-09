@@ -216,7 +216,6 @@ An attempt-cap decision is answered with these options:
 | Class | Options |
 |---|---|
 | `attempt-cap` | `allow_one`, `skip_item` or `stop` |
-| legacy budget class (stored 4.0.0 runs only) | `extend` or `stop`, with no other field |
 
 Before answering, check the class: `answerers: human-only` cannot be answered from this session
 (`forbidden`, `principal_kind` `human`). `ack` marks a decision seen but deferred; it does not answer it.

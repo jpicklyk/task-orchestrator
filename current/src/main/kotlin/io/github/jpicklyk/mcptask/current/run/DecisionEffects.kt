@@ -6,8 +6,8 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
 /**
  * Called once per answer, inside the answer's unit, after the answered row is stored and before `decision.answered` is
  * recorded. [decision] is the answered request as stored. A thrown exception rolls the whole answer back. [NONE] does
- * nothing. The server-class effects (R27, `RunDecisionEffects`) act on the run the answered `run-budget` or
- * `attempt-cap` request paused.
+ * nothing. The server-class effects (R27, `RunDecisionEffects`) act on the run the answered `attempt-cap` request
+ * paused.
  */
 fun interface DecisionEffects {
     suspend fun onAnswered(decision: DecisionRequest)

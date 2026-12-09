@@ -34,15 +34,15 @@ import kotlin.test.assertTrue
  * Independent tests (test-author seat, item a53e6875, R24) for the `decision_classes:` config block and the class table built
  * from it: parsing, per-key layering, the built-in classes with their per-FIELD override, and validation.
  *
- * Scenarios: S8 (a configured class is read, the built-ins resolve undeclared) and S16 (`run-budget` and `attempt-cap` cannot be
+ * Scenarios: S8 (a configured class is read, the built-ins resolve undeclared) and S16 (`attempt-cap` cannot be
  * lowered to `any-actor`, plus the other defects of the block) of the frozen test-plan.
  *
  * Oracles (never read from a run): task-scope D5 (the entry shape `answerers` human-only | director-or-human | any-actor, `severity`
  * high | normal | low defaulting to normal, `expires_after` an integer number of seconds above zero, `on_expiry` whose only value is
- * `escalate`, `freeform` a boolean defaulting to false; a class name matches `^[a-z][a-z0-9_-]{0,63}$`; the four built-ins
- * `run-budget` and `attempt-cap` (director-or-human, high, server-raised), `deviation` (director-or-human, normal, 14,400 seconds,
+ * `escalate`, `freeform` a boolean defaulting to false; a class name matches `^[a-z][a-z0-9_-]{0,63}$`; the three built-ins
+ * `attempt-cap` (director-or-human, high, server-raised), `deviation` (director-or-human, normal, 14,400 seconds,
  * escalate) and `question` (any-actor, low, freeform); a declared entry overrides the built-in per FIELD, between layers the per-root
- * entry replaces the server entry per KEY; the validator reports `config_invalid` at `/decision_classes/run-budget/answerers` and
+ * entry replaces the server entry per KEY; the validator reports `config_invalid` at
  * `/decision_classes/attempt-cap/answerers` for `any-actor`, with the reason "cannot be lowered below director-or-human"; unknown
  * values, a non-positive `expires_after` and unknown entry keys are errors at the entry's own pointer), plan 3.3 and the RFC 6901
  * pointer form every existing ConfigValidatorTest assertion uses. Expected values are written out from those clauses.
@@ -235,11 +235,11 @@ class DecisionClassesConfigTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    fun `S8 the four built-in classes carry the answerers, severity, expiry and flags of task-scope D5`() {
+    fun `S8 the three built-in classes carry the answerers, severity, expiry and flags of task-scope D5`() {
         val table = DecisionClasses.resolve(emptyMap())
 
-        assertEquals(setOf("run-budget", "attempt-cap", "deviation", "question"), table.keys)
-        for (name in listOf("run-budget", "attempt-cap")) {
+        assertEquals(setOf("attempt-cap", "deviation", "question"), table.keys)
+        for (name in listOf("attempt-cap")) {
             val c = table.getValue(name)
             assertEquals(DecisionRequestAnswerers.DIRECTOR_OR_HUMAN, c.answerers, name)
             assertEquals(DecisionRequestSeverity.HIGH, c.severity, name)
@@ -265,8 +265,8 @@ class DecisionClassesConfigTest {
     fun `S1 autonomy defaults to answer for every built-in, and the exposed built-in table equals it`() {
         val table = DecisionClasses.resolve(emptyMap())
 
-        assertEquals(setOf("run-budget", "attempt-cap", "deviation", "question"), table.keys)
-        for (name in listOf("run-budget", "attempt-cap", "deviation", "question")) {
+        assertEquals(setOf("attempt-cap", "deviation", "question"), table.keys)
+        for (name in listOf("attempt-cap", "deviation", "question")) {
             assertEquals(DecisionAutonomy.ANSWER, table.getValue(name).autonomy, name)
         }
         assertEquals(table, DecisionClasses.BUILT_IN)
@@ -286,7 +286,7 @@ class DecisionClassesConfigTest {
         for (name in listOf("fresh", "deviation", "anyone")) {
             assertEquals(DecisionAutonomy.ANSWER, table.getValue(name).autonomy, name)
         }
-        assertEquals(setOf("run-budget", "attempt-cap", "deviation", "question", "fresh", "anyone"), table.keys)
+        assertEquals(setOf("attempt-cap", "deviation", "question", "fresh", "anyone"), table.keys)
     }
 
     @Test
@@ -315,13 +315,13 @@ class DecisionClassesConfigTest {
             DecisionClasses.resolve(
                 mapOf(
                     "signoff" to DecisionClassConfig(answerers = DecisionRequestAnswerers.HUMAN_ONLY),
-                    "run-budget" to DecisionClassConfig(answerers = DecisionRequestAnswerers.HUMAN_ONLY),
+                    "attempt-cap" to DecisionClassConfig(answerers = DecisionRequestAnswerers.HUMAN_ONLY),
                     "open" to DecisionClassConfig(answerers = DecisionRequestAnswerers.DIRECTOR_OR_HUMAN)
                 )
             )
 
         assertEquals(DecisionAutonomy.ASK, table.getValue("signoff").autonomy)
-        assertEquals(DecisionAutonomy.ASK, table.getValue("run-budget").autonomy)
+        assertEquals(DecisionAutonomy.ASK, table.getValue("attempt-cap").autonomy)
         assertEquals(DecisionAutonomy.ANSWER, table.getValue("open").autonomy, "control: the default turns on human-only")
     }
 
@@ -388,12 +388,11 @@ class DecisionClassesConfigTest {
     @Test
     fun `S8 the exposed built-in table is the table of an empty declaration`() {
         assertEquals(DecisionClasses.BUILT_IN, DecisionClasses.resolve(emptyMap()))
-        assertEquals("run-budget", DecisionClasses.RUN_BUDGET)
         assertEquals("attempt-cap", DecisionClasses.ATTEMPT_CAP)
         assertEquals("deviation", DecisionClasses.DEVIATION)
         assertEquals("question", DecisionClasses.QUESTION)
         assertEquals(14_400L, DecisionClasses.DEVIATION_EXPIRES_AFTER_SECONDS)
-        assertEquals(setOf("run-budget", "attempt-cap"), DecisionClasses.NEVER_ANY_ACTOR)
+        assertEquals(setOf("attempt-cap"), DecisionClasses.NEVER_ANY_ACTOR)
     }
 
     @Test
@@ -417,14 +416,26 @@ class DecisionClassesConfigTest {
         val table =
             DecisionClasses.resolve(
                 mapOf(
-                    "run-budget" to DecisionClassConfig(answerers = DecisionRequestAnswerers.HUMAN_ONLY),
+                    "attempt-cap" to DecisionClassConfig(answerers = DecisionRequestAnswerers.HUMAN_ONLY),
                     "signoff" to DecisionClassConfig(answerers = DecisionRequestAnswerers.HUMAN_ONLY)
                 )
             )
 
-        assertEquals(DecisionRequestAnswerers.HUMAN_ONLY, table.getValue("run-budget").answerers, "raisable")
-        assertTrue(table.getValue("run-budget").serverRaised, "the server-raised flag survives an override")
-        assertEquals(setOf("run-budget", "attempt-cap", "deviation", "question", "signoff"), table.keys)
+        assertEquals(DecisionRequestAnswerers.HUMAN_ONLY, table.getValue("attempt-cap").answerers, "raisable")
+        assertTrue(table.getValue("attempt-cap").serverRaised, "the server-raised flag survives an override")
+        assertEquals(setOf("attempt-cap", "deviation", "question", "signoff"), table.keys)
+    }
+
+    @Test
+    fun `S8 run-budget is no longer built in, so a declared run-budget entry is an ordinary declared class`() {
+        val table =
+            DecisionClasses.resolve(mapOf("run-budget" to DecisionClassConfig(answerers = DecisionRequestAnswerers.ANY_ACTOR)))
+
+        val declared = table.getValue("run-budget")
+        assertFalse(declared.serverRaised, "nothing raises run-budget for the server any more")
+        assertEquals(DecisionRequestAnswerers.ANY_ACTOR, declared.answerers, "an ordinary class may be any-actor")
+        assertEquals(DecisionRequestSeverity.NORMAL, declared.severity, "the defaults of a class that is not built in")
+        assertEquals(emptyList(), validate(base + "decision_classes:\n  run-budget:\n    answerers: any-actor\n").errors)
     }
 
     @Test
@@ -494,8 +505,8 @@ class DecisionClassesConfigTest {
     }
 
     @Test
-    fun `S16 run-budget and attempt-cap cannot be lowered to any-actor and the error names the rule`() {
-        for (name in listOf("run-budget", "attempt-cap")) {
+    fun `S16 attempt-cap cannot be lowered to any-actor and the error names the rule`() {
+        for (name in listOf("attempt-cap")) {
             val broken = validate(base + "decision_classes:\n  $name:\n    answerers: any-actor\n")
 
             assertFalse(broken.isValid, "$name any-actor must be rejected")
@@ -764,11 +775,11 @@ class DecisionClassesConfigTest {
 
     @Test
     fun `S16 two defects in one document are both reported and the list is stable across runs`() {
-        val yaml = base + "decision_classes:\n  run-budget:\n    answerers: any-actor\n  x:\n    expires_after: 0\n"
+        val yaml = base + "decision_classes:\n  attempt-cap:\n    answerers: any-actor\n  x:\n    expires_after: 0\n"
 
         val runs = (1..3).map { validate(yaml) }
 
-        assertTrue(runs[0].hasErrorAt("/decision_classes/run-budget/answerers", within = false), "errors: ${runs[0].errors}")
+        assertTrue(runs[0].hasErrorAt("/decision_classes/attempt-cap/answerers", within = false), "errors: ${runs[0].errors}")
         assertTrue(runs[0].hasErrorAt("/decision_classes/x/expires_after", within = false), "errors: ${runs[0].errors}")
         assertEquals(runs[0].errors, runs[1].errors)
         assertEquals(runs[0].errors, runs[2].errors)
