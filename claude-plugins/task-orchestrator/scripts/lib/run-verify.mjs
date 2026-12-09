@@ -990,11 +990,18 @@ export function ownedDiffFor(plan, item, result, priorResult, base) {
 /**
  * The diff command of an item's fix, <base>..HEAD restricted to its owned files (the reviewer prompt's pathspec);
  * a bare diff when the planner output is unknown. Owned entries the pathspec cannot carry are named in a trailing
- * shell comment, ' # UNROOTED (not in pathspec): ...', so running the command as given still works.
+ * shell comment, ' # UNROOTED (not in pathspec): ...', so running the command as given still works. An unrooted
+ * entry holding a control character (a newline would end the comment) throws 'invalid args: ...', the character
+ * written as \xNN.
  */
 export function ownedDiffCommand(core, doc, idOrShort, result, priorResult, base) {
   const { plan } = resolvePlan(core, doc)
   const { command, unrooted } = ownedDiffFor(plan, findItem(plan, idOrShort), result, priorResult, base)
+  const unsafe = unrooted.find((e) => /[\x00-\x1f\x7f]/.test(e))
+  if (unsafe !== undefined) {
+    const shown = unsafe.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)
+    throw new Error(`invalid args: the unrooted owned entry "${shown}" holds a control character; the diff command cannot name it`)
+  }
   return unrooted.length > 0 ? `${command} # UNROOTED (not in pathspec): ${unrooted.join(' ')}` : command
 }
 
