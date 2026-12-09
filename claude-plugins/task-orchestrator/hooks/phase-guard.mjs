@@ -84,21 +84,27 @@
 // violations, mirroring the seat-only note-missing filter above. A `warn`-mode item never trips
 // this (its `canAdvance` stays true), and a waived violation never blocks in any mode.
 
-import { unlinkSync } from 'fs';
+import { unlinkSync, existsSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
-import { apiBaseUrl, callOp } from './lib/api-client.mjs';
+import { apiBaseUrl } from './lib/api-client.mjs';
+import { makeDeadline } from './lib/deadline.mjs';
 import { readHookInput } from './lib/stdin.mjs';
 import { emitEmpty as writeEmpty, emitBlock as writeBlock, emitDeny, emitUpdatedInput, emitSystemMessage } from './lib/emit.mjs';
 import { createMarkerOnce, sessionMarkerPath } from './lib/markers.mjs';
-import { loadServedRuleKeys } from './lib/served-rules.mjs';
+import { loadServedRuleKeys, RULES_TIMEOUT_MS } from './lib/served-rules.mjs';
 import { locateConfig } from './config-locator.mjs';
-import { phaseGuardMarkerPath, readPhaseGuardMarker, writePhaseGuardMarker, contextSeatOf, unresolvedReadsPath, readUnresolvedReads } from './phase-guard-record.mjs';
+import { phaseGuardMarkerPath, readPhaseGuardMarker, updatePhaseGuardMarker, contextSeatOf, unresolvedReadsPath, readUnresolvedReads } from './phase-guard-record.mjs';
 import { isHeadlessIteration } from './execution-mode.mjs';
 import { seatNameFor } from './lib/seat-skills.mjs';
 
 const MAX_BLOCKS_PER_AGENT = 2;
 const GATE_TIMEOUT_MS = 2000;
+// One deadline for every network round of a run, from the hook's start: the gate, schema and rule-key reads
+// are sequential rounds, and separate timeouts would add up past the 5 s the hook is given (hooks-config.json).
+// What is left after it covers process start, the marker write and the answer.
+const HOOK_BUDGET_MS = 4000;
+const LOCK_SLACK_MS = 250;
 const BLOCKING_ROLES = new Set(['work', 'review']);
 
 function emitEmpty() {
@@ -131,9 +137,9 @@ function missingKey(entry) {
  * returns). Any non-ok envelope (not_found, forbidden, unauthenticated, unavailable, client_error)
  * or null yields null, which never blocks that item.
  */
-async function fetchGate(itemId) {
+async function fetchGate(deadline, itemId) {
   try {
-    const res = await callOp('items_read', { select: 'context', itemId }, { timeoutMs: GATE_TIMEOUT_MS });
+    const res = await deadline.call('items_read', { select: 'context', itemId });
     if (!res || res.ok !== true || !res.data || typeof res.data !== 'object') return null;
     const d = res.data;
     return {
@@ -152,9 +158,9 @@ async function fetchGate(itemId) {
 }
 
 /** The item's served schema (`items_read` `select: "schema"`) when it carries `notes`, or null. */
-async function fetchSchema(itemId) {
+async function fetchSchema(deadline, itemId) {
   try {
-    const res = await callOp('items_read', { select: 'schema', itemId }, { timeoutMs: GATE_TIMEOUT_MS });
+    const res = await deadline.call('items_read', { select: 'schema', itemId });
     const d = res && res.ok === true ? res.data : null;
     return d && typeof d === 'object' && Array.isArray(d.notes) ? d : null;
   } catch {
@@ -229,6 +235,7 @@ function handbackReason(blockers, served) {
 }
 
 async function main() {
+  const deadline = makeDeadline(HOOK_BUDGET_MS, Date.now(), { perRequestMs: GATE_TIMEOUT_MS });
   try {
     const hookInput = readHookInput();
     if (!hookInput) emitEmpty();
@@ -271,7 +278,7 @@ async function main() {
       emitEmpty();
     }
 
-    const gates = await Promise.all(marker.items.map((itemId) => fetchGate(itemId)));
+    const gates = await Promise.all(marker.items.map((itemId) => fetchGate(deadline, itemId)));
     // The served schema (the declared seats of every phase, each note's owner and `satisfiedBy`), read once per item
     // and only for a gate that could block: a work or review gate with a missing note or a refused advance. With no
     // agent type there is no seat to name, so only a missing note (which may be a `satisfiedBy` one) needs the read.
@@ -286,7 +293,7 @@ async function main() {
     const conditionalGate = reads.conditional && marker.items.includes(reads.conditional) ? gates.find((g) => g && g.itemId === reads.conditional) : null;
     const settle = Boolean(conditionalGate && mayBlock(conditionalGate));
     const keptIds = settle && !reads.overflow && agentType ? reads.items : [];
-    const fetched = await Promise.all([...schemaIds, ...keptIds].map((itemId) => fetchSchema(itemId)));
+    const fetched = await Promise.all([...schemaIds, ...keptIds].map((itemId) => fetchSchema(deadline, itemId)));
     const schemaByItem = new Map(schemaIds.map((itemId, i) => [itemId, fetched[i]]));
     const kept = fetched.slice(schemaIds.length).map(seatSchema);
     let dropped = null;
@@ -389,16 +396,21 @@ async function main() {
       process.exit(0);
     }
 
-    const keptRoles = { ...(marker.enteredRoles || {}) };
-    if (dropped) delete keptRoles[dropped];
-    writePhaseGuardMarker(path, { items: marker.items.filter((id) => id !== dropped), blocks: marker.blocks + 1, enteredRoles: keptRoles,
-      contextReadSeen: marker.contextReadSeen,
-    });
+    // The marker is re-read under its lock: an item the agent recorded while the reads above ran stays. A marker
+    // that is gone (a concurrent delete) is written back from what this run read. The lock wait is bounded by the
+    // deadline's time left, so the budget stays a bound.
+    updatePhaseGuardMarker(path, (read) => {
+      const current = existsSync(path) ? read : marker;
+      const keptRoles = { ...current.enteredRoles };
+      if (dropped) delete keptRoles[dropped];
+      return { items: current.items.filter((id) => id !== dropped), blocks: Math.max(current.blocks, marker.blocks) + 1, enteredRoles: keptRoles,
+        contextReadSeen: current.contextReadSeen || marker.contextReadSeen };
+    }, { timeoutMs: Math.min(1000, Math.max(0, deadline.remaining()) + LOCK_SLACK_MS) });
     // Served rule keys, read lazily: only when a hint would name a skillPointer, and only with a rootId.
     let served = null;
     if (blockers.some((b) => b.hintValid && b.gate.skillPointer)) {
       const rootId = locateConfig().rootId;
-      const keys = rootId ? await loadServedRuleKeys(hookInput.session_id, rootId) : null;
+      const keys = rootId && deadline.remaining() > 0 ? await loadServedRuleKeys(hookInput.session_id, rootId, { timeoutMs: Math.min(RULES_TIMEOUT_MS, deadline.remaining()) }) : null;
       if (keys) served = { rootId, keys };
     }
     if (handback) {

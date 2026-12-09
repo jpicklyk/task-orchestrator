@@ -137,7 +137,13 @@ class CurrentMcpServer(
             outcome = runServer()
             return outcome
         } finally {
-            if (outcome !is Started) databaseManager.shutdown()
+            if (outcome !is Started) {
+                // Drain the registered cleanup actions (LIFO: workers and servers first, Close Database last), so
+                // nothing started after the database opened outlives its pools. Idempotent with a signal-driven drain.
+                shutdownCoordinator.initiateShutdown("startup did not reach serving")
+                // Backstop for a failure before Close Database was registered; a second shutdown() is a no-op.
+                databaseManager.shutdown()
+            }
         }
     }
 
@@ -182,6 +188,14 @@ class CurrentMcpServer(
                         ToolProfile.entries.joinToString(", ") { it.wire }
                 logger.error(detail)
                 return@runBlocking Failed(Reason.UNKNOWN_TOOL_PROFILE, detail)
+            }
+
+            // An unknown MCP_TRANSPORT can never start: refuse it here, before the database opens and any worker exists.
+            // The dispatch below keeps its else branch as a defensive fallback.
+            if (appConfig.mcpTransport != "stdio" && appConfig.mcpTransport != "http") {
+                val detail = "Unknown MCP_TRANSPORT: '${appConfig.mcpTransport}'. Valid values: stdio, http"
+                logger.error(detail)
+                return@runBlocking Failed(Reason.UNKNOWN_TRANSPORT, detail)
             }
 
             // Initialize database (DatabaseManager already holds the AppConfig snapshot)

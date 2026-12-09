@@ -35,6 +35,7 @@ import io.github.jpicklyk.mcptask.current.note.NoteCommandService
 import io.github.jpicklyk.mcptask.current.note.NoteLengthWarning
 import io.github.jpicklyk.mcptask.current.note.NoteUpsertCommand
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
+import io.github.jpicklyk.mcptask.current.platform.support.writeRethrowingConfigFault
 import java.util.UUID
 
 /** One note of a tree item cut from the tree's plan document: the section under [anchor] becomes note [noteKey]. */
@@ -291,25 +292,13 @@ class WorkTreeService(
     }
 
     /** [plan] then [write] in one write unit (joining the caller's): a convenience for callers that hold no unit. */
-    suspend fun create(request: WorkTreeRequest): Outcome<WorkTreeResult> {
-        var configFault: PerRootConfigUnavailableException? = null
-        val outcome =
-            unitOfWork.write("WorkTreeService.create") {
-                configFault = null
-                try {
-                    when (val planned = plan(request)) {
-                        is Outcome.Err -> planned
-                        is Outcome.Ok -> write(planned.value)
-                    }
-                } catch (e: PerRootConfigUnavailableException) {
-                    // Caught inside the unit and rethrown after it, so an outermost unit rolls back instead of translating it.
-                    configFault = e
-                    Outcome.Err(DomainError(ErrorCode.INTERNAL, "Unit 'WorkTreeService.create' rolled back: ${e.message}"))
-                }
+    suspend fun create(request: WorkTreeRequest): Outcome<WorkTreeResult> =
+        unitOfWork.writeRethrowingConfigFault("WorkTreeService.create") {
+            when (val planned = plan(request)) {
+                is Outcome.Err -> planned
+                is Outcome.Ok -> write(planned.value)
             }
-        configFault?.let { throw it }
-        return outcome
-    }
+        }
 
     /** Reads and validates the whole tree; writes nothing. */
     suspend fun plan(request: WorkTreeRequest): Outcome<WorkTreePlan> {
@@ -378,7 +367,15 @@ class WorkTreeService(
         }
 
         val deps =
-            when (val checked = planDeps(request.deps, refToId, (request.root as? TreeRootInput.Attach)?.itemId)) {
+            when (
+                val checked =
+                    planDeps(
+                        request.deps,
+                        refToId,
+                        (request.root as? TreeRootInput.Attach)?.itemId,
+                        treeAncestry(request, rootId, refToId, orderedRefs, childByRef)
+                    )
+            ) {
                 is Outcome.Err -> return checked
                 is Outcome.Ok -> checked.value
             }
@@ -588,6 +585,35 @@ class WorkTreeService(
         }
 
     /**
+     * The ancestor ids of every item of the tree, for the edge policy's ancestor-descendant rule: the root's are the
+     * stored ancestors of its anchor (the attached root's own chain, or the new root's parent and that parent's chain),
+     * and each child's are its parent's plus the parent. [orderedRefs] lists the children parent before child.
+     */
+    private suspend fun treeAncestry(
+        request: WorkTreeRequest,
+        rootId: UUID,
+        refToId: Map<String, UUID>,
+        orderedRefs: List<String>,
+        childByRef: Map<String, TreeItemInput>
+    ): Map<UUID, Set<UUID>> {
+        val items = repositoryProvider.workItemRepository()
+        val anchorId: UUID? =
+            when (val root = request.root) {
+                is TreeRootInput.Attach -> root.itemId
+                is TreeRootInput.Create -> root.parentId
+            }
+        val anchorChain = anchorId?.let { items.findAncestorChains(setOf(it))[it].orEmpty().mapTo(LinkedHashSet()) { a -> a.id } }.orEmpty()
+        val ancestry = HashMap<UUID, Set<UUID>>()
+        // An attached root is its own anchor; a new root under a parent has that parent as an ancestor.
+        ancestry[rootId] = if (request.root is TreeRootInput.Create && anchorId != null) anchorChain + anchorId else anchorChain
+        for (ref in orderedRefs) {
+            val parentId = refToId.getValue(childByRef.getValue(ref).parentRef ?: ROOT_REF)
+            ancestry[refToId.getValue(ref)] = ancestry.getValue(parentId) + parentId
+        }
+        return ancestry
+    }
+
+    /**
      * The tree's dependencies through the edge policy: normalized, a restated pair `duplicate`, a cycle `cycle_detected`
      * (path: ids; the message names the first ref on it). When an end names an existing item, or the root is the
      * attached [attachedRootId], the stored edges are checked too ([DependencyCommandService.validateTreeEdges] over the
@@ -597,7 +623,8 @@ class WorkTreeService(
     private suspend fun planDeps(
         specs: List<TreeDepInput>,
         refToId: Map<String, UUID>,
-        attachedRootId: UUID?
+        attachedRootId: UUID?,
+        treeAncestry: Map<UUID, Set<UUID>>
     ): Outcome<List<TreeDepResult>> {
         if (specs.isEmpty()) return Outcome.Ok(emptyList())
         val deps = ArrayList<Dependency>(specs.size)
@@ -628,9 +655,9 @@ class WorkTreeService(
         val storedEndpoints = if (attachedRootId == null) external else external + attachedRootId
         val checked =
             if (storedEndpoints.isEmpty()) {
-                dependencyCommandService.validateTreeEdges(deps)
+                dependencyCommandService.validateTreeEdges(deps, treeAncestry)
             } else {
-                dependencyCommandService.validateTreeEdges(deps, storedEndpoints)
+                dependencyCommandService.validateTreeEdges(deps, storedEndpoints, treeAncestry)
             }
 
         fun withRefs(message: String): String = idToRef.entries.fold(message) { text, (id, ref) -> text.replace(id.toString(), "'$ref'") }

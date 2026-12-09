@@ -17,7 +17,7 @@
 //
 // All calls share ONE deadline measured from hook start (SESSION_START_BUDGET_MS /
 // FILE_CHANGED_BUDGET_MS, kept below the hooks-config.json timeouts); each call's own timeout is
-// min(PER_REQUEST_TIMEOUT_MS, time remaining), and no call is sent once the deadline has passed.
+// min(its per-request timeout, time remaining) (lib/deadline.mjs), and no call is sent once the deadline has passed.
 //
 // Fail-open by design: ANY error, missing env, or unreachable API results in exit 0 with
 // (at most) a one-line note — it must never block session start. A rejected config (validate
@@ -40,13 +40,16 @@ import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { createHash } from 'crypto';
 import { readSection, scalar } from './yaml-lite.mjs';
-import { apiBaseUrl, callOp } from './lib/api-client.mjs';
+import { apiBaseUrl } from './lib/api-client.mjs';
+import { makeDeadline } from './lib/deadline.mjs';
 // readHookInput is fail-open: an unreadable or unparseable stdin (including no stdin at all, as when
 // this script is run manually) yields null, treated exactly like a SessionStart invocation.
 import { readHookInput } from './lib/stdin.mjs';
 import { emitContext, emitSystemMessage } from './lib/emit.mjs';
 import { locateConfig, isValidRootId } from './config-locator.mjs';
 import { isLifecycleFreeConfig } from './lib/session-profile.mjs';
+
+export { makeDeadline };
 
 // Mirrors RuleService.KEY_PATTERN (current/.../config/RuleService.kt) exactly - a rule
 // key must match this server-side grammar or the upsert would be rejected anyway; validated client-side
@@ -57,10 +60,9 @@ const RULE_KEY_PATTERN = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 // oversized rule body is never sent at all.
 const MAX_RULE_BODY_BYTES = 16384;
 
-// Shared deadline budgets (ms from hook start). hooks-config.json kills the hook at 10s / 5s.
+// Shared deadline budgets (ms from hook start; the deadline itself is lib/deadline.mjs). hooks-config.json kills the hook at 10s / 5s.
 const SESSION_START_BUDGET_MS = 8000;
 const FILE_CHANGED_BUDGET_MS = 3500;
-const PER_REQUEST_TIMEOUT_MS = 2000;
 
 // Plugin-shipped rule bodies + manifest.json ({key: [hash, ...]}, oldest first, current last).
 const BUNDLED_RULES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'bundled-rules');
@@ -69,62 +71,6 @@ const BUNDLED_RULES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'b
 export const GRAMMAR_RULE_PREFIX = 'grammar.';
 
 const isGrammarKey = (key) => key.startsWith(GRAMMAR_RULE_PREFIX);
-
-/** Result handed back for a call that was never sent because the shared deadline had already passed. */
-function notSentResult() {
-  return {
-    ok: false,
-    legacy: false,
-    data: null,
-    error: {
-      code: 'client_error',
-      kind: 'transient',
-      message: 'client_error: deadline',
-      retryAfterMs: null,
-      detail: { reason: 'deadline' },
-      fix: null,
-      index: null,
-    },
-    results: [],
-    summary: null,
-    reqId: null,
-    httpStatus: null,
-  };
-}
-
-/**
- * The shared deadline. `call(tool, body)` runs `callImpl(tool, body, {timeoutMs})` (callOp) with
- * timeout = min(PER_REQUEST_TIMEOUT_MS, remaining); when remaining <= 0 nothing is sent and a
- * not-sent result comes back. A call is deadline-capped when remaining <= PER_REQUEST_TIMEOUT_MS at
- * SEND time, decided once there, never from the clock afterwards. `isDeadlineResult(res)` is true
- * for the not-sent result and for a capped call that timed out (callOp's `client_error` with reason
- * `timeout`); a timeout of an uncapped call is an ordinary failure. `callImpl` may resolve null (no
- * REST API configured), which `call` passes through.
- */
-export function makeDeadline(budgetMs, startedAt, { now = Date.now, callImpl = callOp } = {}) {
-  const remaining = () => budgetMs - (now() - startedAt);
-  const deadlineResults = new WeakSet();
-  return {
-    remaining,
-    async call(tool, body) {
-      const rem = remaining();
-      if (rem <= 0) {
-        const res = notSentResult();
-        deadlineResults.add(res);
-        return res;
-      }
-      const capped = rem <= PER_REQUEST_TIMEOUT_MS;
-      const res = await callImpl(tool, body, { timeoutMs: Math.min(PER_REQUEST_TIMEOUT_MS, rem) });
-      if (capped && res && typeof res === 'object' && res.error?.code === 'client_error' && res.error?.detail?.reason === 'timeout') {
-        deadlineResults.add(res);
-      }
-      return res;
-    },
-    isDeadlineResult(res) {
-      return !!res && typeof res === 'object' && deadlineResults.has(res);
-    },
-  };
-}
 
 /**
  * Normalizes `buf` for fingerprinting: strips exactly one leading UTF-8 BOM (U+FEFF) if present,

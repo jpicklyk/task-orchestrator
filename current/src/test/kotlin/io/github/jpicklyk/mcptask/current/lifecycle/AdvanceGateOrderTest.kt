@@ -25,6 +25,7 @@ import io.github.jpicklyk.mcptask.current.test.rawExec
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.str
 import io.github.jpicklyk.mcptask.current.test.success
+import io.github.jpicklyk.mcptask.current.test.testAdvanceService
 import io.github.jpicklyk.mcptask.current.test.testClaimService
 import io.github.jpicklyk.mcptask.current.test.tools.ItemContextProbe
 import kotlinx.coroutines.runBlocking
@@ -472,7 +473,7 @@ class AdvanceGateOrderTest {
                         .WorkItem(title = "t", role = Role.QUEUE)
                 )
             val service =
-                AdvanceService(
+                testAdvanceService(
                     workItemRepository = provider.workItemRepository(),
                     dependencyRepository = provider.dependencyRepository(),
                     noteRepository = provider.noteRepository(),

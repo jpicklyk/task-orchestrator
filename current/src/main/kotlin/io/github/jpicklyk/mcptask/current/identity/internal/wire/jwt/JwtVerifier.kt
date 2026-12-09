@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.identity.internal.wire.jwt
 
+import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSVerifier
 import com.nimbusds.jose.crypto.ECDSAVerifier
 import com.nimbusds.jose.crypto.Ed25519Verifier
@@ -9,6 +10,7 @@ import com.nimbusds.jose.jwk.JWK
 import com.nimbusds.jose.jwk.JWKMatcher
 import com.nimbusds.jose.jwk.JWKSelector
 import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.KeyUse
 import com.nimbusds.jose.jwk.OctetKeyPair
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jwt.JWTClaimsSet
@@ -29,8 +31,8 @@ import java.time.Instant
  * 1. parse ([FailureKind.CRYPTO])
  * 2. algorithm allowlist ([FailureKind.POLICY]; an empty list accepts any algorithm)
  * 3. key set from the provider; any key-set failure is [JwtVerdict.Unavailable]
- * 4. key selection by `kid`; no match triggers one [JwksKeySetProvider.refreshForUnknownKid] and a
- *    reselect; still none = CRYPTO
+ * 4. key selection by `kid`, key use and algorithm (a token without `kid` selects only a single remaining candidate);
+ *    no match triggers one [JwksKeySetProvider.refreshForUnknownKid] and a reselect; still none = CRYPTO
  * 5. key type and signature (CRYPTO)
  * 6. claims parse, `exp` required, `nbf`, lifetime cap, `iss`, `aud` (CLAIMS)
  * 7. [JwtPolicy.requireSub] (CLAIMS)
@@ -85,7 +87,7 @@ class JwtVerifier(
 
         val kid = signedJWT.header.keyID
         val (jwk, cacheState) =
-            selectKey(kid, fetched)
+            selectKey(kid, alg, fetched)
                 ?: return rejected("no matching key for kid: $kid", FailureKind.CRYPTO)
 
         val jwsVerifier: JWSVerifier =
@@ -132,9 +134,10 @@ class JwtVerifier(
      */
     private suspend fun selectKey(
         kid: String?,
+        alg: JWSAlgorithm,
         fetched: JwksResult,
     ): Pair<JWK, CacheState>? {
-        matchByKid(kid, fetched.keys)?.let { return it to fetched.cacheState }
+        matchKey(kid, alg, fetched.keys)?.let { return it to fetched.cacheState }
 
         val refreshed =
             try {
@@ -147,16 +150,31 @@ class JwtVerifier(
                 null
             }
         if (refreshed != null) {
-            matchByKid(kid, refreshed.keys)?.let { return it to refreshed.cacheState }
+            matchKey(kid, alg, refreshed.keys)?.let { return it to refreshed.cacheState }
         }
 
         return null
     }
 
-    private fun matchByKid(
+    /**
+     * The key that may verify a token with [kid] and [alg]: a key of the set whose use is signature or unspecified and
+     * whose declared algorithm, when it declares one, is [alg]. With a [kid] the key must also carry exactly that id.
+     * Without one the token names no key, so a key is selected only when exactly one candidate remains; with several the
+     * result is null (the token is rejected) rather than a guess by set order.
+     */
+    private fun matchKey(
         kid: String?,
+        alg: JWSAlgorithm,
         set: JWKSet,
-    ): JWK? = JWKSelector(JWKMatcher.Builder().keyID(kid).build()).select(set).firstOrNull()
+    ): JWK? {
+        val candidates =
+            JWKSelector(JWKMatcher.Builder().keyID(kid).build())
+                .select(set)
+                .filter { key ->
+                    (key.keyUse == null || key.keyUse == KeyUse.SIGNATURE) && (key.algorithm == null || key.algorithm.name == alg.name)
+                }
+        return if (kid == null) candidates.singleOrNull() else candidates.firstOrNull()
+    }
 
     /** Returns the first claims-level rejection, or null when every claim check passes. */
     private fun checkClaims(claims: JWTClaimsSet): JwtVerdict.Rejected? {

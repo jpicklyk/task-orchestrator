@@ -64,7 +64,7 @@ internal object ItemsWriteTreeParity {
         rootExtra: String = "",
         parentId: UUID? = null,
         children: String =
-            """[{"ref":"a","title":"Child A","type":"test-item"},{"ref":"b","title":"Child B","type":"test-item","parentRef":"a"}]""",
+            """[{"ref":"a","title":"Child A","type":"test-item"},{"ref":"b","title":"Child B","type":"test-item"}]""",
         deps: String = """[{"from":"a","to":"b"}]""",
         notes: String = """[{"itemRef":"a","key":"k1","role":"work","body":"hello"}]"""
     ) = """{"op":"create_tree","root":{"title":"Tree root","type":"test-item"$rootExtra},""" +

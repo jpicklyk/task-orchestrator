@@ -21,6 +21,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.TransitionSnapshot
 import io.github.jpicklyk.mcptask.current.lifecycle.wireOrNone
 import io.github.jpicklyk.mcptask.current.model.claim.ClaimHolder
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
+import io.github.jpicklyk.mcptask.current.model.dependency.Dependency
 import io.github.jpicklyk.mcptask.current.model.dependency.DependencyType
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.EntityKind
@@ -51,6 +52,7 @@ import io.github.jpicklyk.mcptask.current.platform.support.LegacyFaults
 import io.github.jpicklyk.mcptask.current.platform.support.eventRootOf
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
 import io.github.jpicklyk.mcptask.current.platform.support.runCatchingNonCancellation
+import io.github.jpicklyk.mcptask.current.platform.support.writeRethrowingConfigFault
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.util.UUID
@@ -336,6 +338,50 @@ class ItemCommandService(
     }
 
     /**
+     * The `invalid_request` for a reparent of [movedId] under [newParentId] when a stored BLOCKS dependency joins an item
+     * of the moved subtree ([movedId] and its descendants) to one of [newAncestors] (the new parent and its ancestors): the
+     * move would turn that edge into one between an item and its own ancestor, the class [Dependency.ANCESTOR_DESCENDANT_REASON]
+     * refuses. Null when none does. RELATES_TO edges are not judged.
+     */
+    private suspend fun blocksAcrossNewAncestry(
+        movedId: UUID,
+        newParentId: UUID,
+        newAncestors: Set<UUID>
+    ): DomainError? {
+        val moved = hierarchy.descendantIds(movedId) + movedId
+        val edges = repositoryProvider.dependencyRepository().findByItemIds(moved)
+        for (dep in edges.values.flatten()) {
+            if (dep.type == DependencyType.RELATES_TO) continue
+            when {
+                dep.fromItemId in newAncestors && dep.toItemId in moved ->
+                    return ItemCommandErrors.blocksAcrossNewAncestry(movedId, newParentId, dep.fromItemId, dep.toItemId)
+                dep.toItemId in newAncestors && dep.fromItemId in moved ->
+                    return ItemCommandErrors.blocksAcrossNewAncestry(movedId, newParentId, dep.toItemId, dep.fromItemId)
+            }
+        }
+        return null
+    }
+
+    /**
+     * The undeclared-name rejection of a move to [rootId]: the item's final [type] (when non-blank) and every one of its
+     * [traits] must be declared there whenever that root declares any (an empty declared set accepts anything). One error
+     * names every undeclared name; with a single fault it is the same error [undeclaredTypeError] or [undeclaredTraitError]
+     * gives. A blank type or the legacy [LEGACY_UNTYPED_TYPE] residue is never a fault here (an untyped item can move).
+     */
+    private suspend fun undeclaredOnMoveError(
+        type: String?,
+        traits: List<String>,
+        rootId: UUID
+    ): DomainError? {
+        val availableTypes = configResolver.availableTypes(rootId)
+        val badType =
+            type?.takeIf { it.isNotBlank() && it != LEGACY_UNTYPED_TYPE && availableTypes.isNotEmpty() && it !in availableTypes }
+        val availableTraits = configResolver.availableTraits(listOf(rootId))
+        val badTraits = if (availableTraits.isEmpty()) emptyList() else traits.filter { it !in availableTraits }
+        return ItemCommandErrors.undeclaredOnMove(badType, availableTypes, badTraits, availableTraits)
+    }
+
+    /**
      * `traits` is a typed field: a `properties` string that parses to a JSON object holding a `traits` key is rejected. An
      * unparseable or non-object string is not inspected (it is stored as-is, as before).
      */
@@ -392,6 +438,7 @@ class ItemCommandService(
                     val openRuns = openRunsOnRoot(existing.id)
                     if (openRuns > 0) return Outcome.Err(ItemCommandErrors.rootHasOpenRuns(existing.id, openRuns))
                 }
+                blocksAcrossNewAncestry(existing.id, target, chain.mapTo(HashSet()) { it.id } + target)?.let { return Outcome.Err(it) }
                 facts = parentFacts(parent)
             }
             val decision = policy.evaluate(snapshotOf(existing), Trigger.Structural.Reparent(facts))
@@ -413,19 +460,25 @@ class ItemCommandService(
         }
         val reparented = change != ParentChange.Keep
 
+        // A patch that moves the item to another root re-checks its final type and traits against the destination root
+        // (bug 13); without a move the rules below apply only to what the patch changes.
+        val movesRoot = reparented && newRootId != existing.rootId
+
         // The type rule applies only when the patch changes or clears the type (D2): `untyped` and stale pre-4.0
         // values stay editable. Rejection precedes the write, so version and modifiedAt are untouched.
         if (cmd.type != existing.type) {
             if (cmd.type.isNullOrBlank()) {
                 return Outcome.Err(ItemCommandErrors.typeRequired(configResolver.availableTypes(newRootId ?: existing.id)))
             }
-            undeclaredTypeError(cmd.type, newRootId ?: existing.id)?.let { return Outcome.Err(it) }
+            if (!movesRoot) undeclaredTypeError(cmd.type, newRootId ?: existing.id)?.let { return Outcome.Err(it) }
         }
 
         // A changed `properties` value holding a traits key is rejected (an unchanged legacy residue stays editable).
         if (cmd.properties != existing.properties) propertiesCarryTraits(cmd.properties)?.let { return Outcome.Err(it) }
-        // Declared-set rule only when the patch changes the list (a stale trait name already on the item stays editable).
-        if (cmd.traits != existing.traits) {
+        if (movesRoot) {
+            undeclaredOnMoveError(cmd.type, cmd.traits, newRootId ?: existing.id)?.let { return Outcome.Err(it) }
+        } else if (cmd.traits != existing.traits) {
+            // Declared-set rule only when the patch changes the list (a stale trait name already on the item stays editable).
             undeclaredTraitError(cmd.traits, newRootId ?: existing.id)?.let { return Outcome.Err(it) }
         }
 
@@ -959,34 +1012,28 @@ class ItemCommandService(
     private suspend fun <T> guarded(
         op: String,
         block: suspend WriteScope<ItemWriteStoreProvider>.() -> Outcome<T>
-    ): Outcome<T> {
-        var configFault: PerRootConfigUnavailableException? = null
-        val outcome =
-            try {
-                unitOfWork.write(op) {
-                    configFault = null
-                    try {
-                        block()
-                    } catch (e: PerRootConfigUnavailableException) {
-                        configFault = e
-                        Outcome.Err(DomainError(ErrorCode.INTERNAL, "Unit '$op' rolled back: ${e.message}"))
-                    }
-                }
-            } catch (e: PerRootConfigUnavailableException) {
-                throw e
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                Outcome.Err(LegacyFaults.fault(e))
-            }
-        configFault?.let { throw it }
-        return outcome
-    }
+    ): Outcome<T> =
+        try {
+            unitOfWork.writeRethrowingConfigFault(op, block)
+        } catch (e: PerRootConfigUnavailableException) {
+            throw e
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            Outcome.Err(LegacyFaults.fault(e))
+        }
 
     companion object {
         private const val CREATE_OP = "ItemCommandService.create"
         private const val PATCH_OP = "ItemCommandService.patch"
         private const val DELETE_OP = "ItemCommandService.delete"
         private const val REPIN_OP = "ItemCommandService.repin"
+
+        /**
+         * The type the 3.x upgrade's `type-backfill` stored on an item no schema key matched: a reserved residue that
+         * resolves as no type did, not a declared name. A literal here because only the composition root may import the
+         * upgrade slice, whose `LegacyTypeInference.UNTYPED` owns the value.
+         */
+        private const val LEGACY_UNTYPED_TYPE = "untyped"
 
         /** Ids per pre-read query of a delete's cascade rows (the edge query binds each id twice). */
         private const val PRE_READ_CHUNK = 200
@@ -1111,6 +1158,68 @@ object ItemCommandErrors {
             code = ErrorCode.SCHEMA_VIOLATION,
             message = "trait '$trait' is not declared; available traits: ${availableTraits.joinToString(", ")}",
             detail = ErrorDetail.SchemaViolation(type = null, reason = "trait '$trait' is not declared", availableTraits = availableTraits)
+        )
+
+    /**
+     * A move to a root that does not declare the item's [badType] (null when it is declared or blank) or every one of its
+     * [badTraits]. One fault is the single-name error of [undeclaredType] or [undeclaredTrait]; several are one error that
+     * names them all and carries both declared sets. Null when nothing is undeclared.
+     */
+    fun undeclaredOnMove(
+        badType: String?,
+        availableTypes: List<String>,
+        badTraits: List<String>,
+        availableTraits: List<String>
+    ): DomainError? {
+        if (badType == null && badTraits.isEmpty()) return null
+        if (badTraits.isEmpty()) return undeclaredType(badType!!, availableTypes)
+        if (badType == null && badTraits.size == 1) return undeclaredTrait(badTraits.single(), availableTraits)
+        val faults =
+            listOfNotNull(badType?.let { "type '$it' is not declared" }) +
+                if (badTraits.size == 1) {
+                    listOf("trait '${badTraits.single()}' is not declared")
+                } else {
+                    listOf("traits ${badTraits.joinToString(", ") { "'$it'" }} are not declared")
+                }
+        val reason = faults.joinToString("; ")
+        val available =
+            listOfNotNull(
+                badType?.let { "available types: ${availableTypes.joinToString(", ")}" },
+                "available traits: ${availableTraits.joinToString(", ")}"
+            )
+        return DomainError(
+            code = ErrorCode.SCHEMA_VIOLATION,
+            message = "$reason; ${available.joinToString("; ")}",
+            detail =
+                ErrorDetail.SchemaViolation(
+                    type = badType,
+                    reason = reason,
+                    availableTypes = availableTypes.takeIf { badType != null && it.isNotEmpty() },
+                    availableTraits = availableTraits
+                )
+        )
+    }
+
+    /**
+     * A reparent of [movedId] (or one of its descendants) under [newParentId] refused because a BLOCKS dependency already
+     * joins [ancestorId], an ancestor the move creates, and [descendantId], inside the moved subtree.
+     */
+    fun blocksAcrossNewAncestry(
+        movedId: UUID,
+        newParentId: UUID,
+        ancestorId: UUID,
+        descendantId: UUID
+    ): DomainError =
+        DomainError(
+            code = ErrorCode.INVALID_REQUEST,
+            message =
+                "Moving item $movedId under $newParentId would make item $ancestorId an ancestor of item $descendantId, " +
+                    "which a BLOCKS dependency already joins: a BLOCKS dependency cannot join an item and its own ancestor " +
+                    "or descendant; delete the dependency or use RELATES_TO",
+            detail =
+                ErrorDetail.InvalidRequest(
+                    listOf(FieldViolation(FIELD_ITEM_ID, Dependency.ANCESTOR_DESCENDANT_REASON, descendantId.toString()))
+                )
         )
 
     /** A `properties` value that carries a `traits` key (traits is a typed field). */

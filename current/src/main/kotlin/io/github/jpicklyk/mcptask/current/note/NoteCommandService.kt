@@ -30,7 +30,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.StoreWrite
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.support.UnitResult
 import io.github.jpicklyk.mcptask.current.platform.support.eventRootOf
-import io.github.jpicklyk.mcptask.current.platform.support.writeUnit
+import io.github.jpicklyk.mcptask.current.platform.support.writeUnitRethrowingConfigFault
 import java.util.UUID
 
 /**
@@ -222,31 +222,23 @@ class NoteCommandService(
     suspend fun upsert(cmd: NoteUpsertCommand): Outcome<NoteWriteResult> {
         val noteRepo = repositoryProvider.noteRepository()
         // writeUnit maps any thrown exception to a store fault; config-unavailable must still propagate (not an Outcome).
-        var configUnavailable: PerRootConfigUnavailableException? = null
         val result =
-            unitOfWork.writeUnit<NoteStoreProvider, Outcome<NoteWriteResult>>(
+            unitOfWork.writeUnitRethrowingConfigFault<NoteStoreProvider, Outcome<NoteWriteResult>>(
                 "NoteCommandService.upsert",
                 onFault = { Outcome.Err(it) }
-            ) {
+            ) unit@{
                 val item =
                     repositoryProvider.workItemRepository().getById(cmd.itemId)
-                        ?: return@writeUnit UnitResult.Rollback(
+                        ?: return@unit UnitResult.Rollback(
                             Outcome.Err(notFound(EntityKind.ITEM, cmd.itemId.toString(), "WorkItem '${cmd.itemId}' not found"))
                         )
-                FenceGuard.check(item, cmd.caller, now).let { if (it is Outcome.Err) return@writeUnit UnitResult.Rollback(it) }
-                var schema: WorkItemSchema? = null
+                FenceGuard.check(item, cmd.caller, now).let { if (it is Outcome.Err) return@unit UnitResult.Rollback(it) }
                 val prepared =
-                    try {
-                        when (val p = prepare(item, cmd.key, cmd.role, cmd.body)) {
-                            is Outcome.Ok -> p.value
-                            is Outcome.Err -> return@writeUnit UnitResult.Rollback(p)
-                        }.also { schema = configResolver.resolveSchema(item) }
-                    } catch (e: PerRootConfigUnavailableException) {
-                        configUnavailable = e
-                        return@writeUnit UnitResult.Rollback(
-                            Outcome.Err(notFound(EntityKind.ITEM, cmd.itemId.toString(), "config unavailable"))
-                        )
+                    when (val p = prepare(item, cmd.key, cmd.role, cmd.body)) {
+                        is Outcome.Ok -> p.value
+                        is Outcome.Err -> return@unit UnitResult.Rollback(p)
                     }
+                val schema = configResolver.resolveSchema(item)
                 val entry = schema?.notes?.firstOrNull { it.key == cmd.key }
                 val seatRule = seatRuleFor(item, entry, schema, cmd.seatCaller)
                 val existing = noteRepo.findByItemIdAndKey(cmd.itemId, cmd.key)
@@ -266,11 +258,11 @@ class NoteCommandService(
                                 ownerSeat = existing?.ownerSeat
                             )
                     ) {
-                        is Outcome.Err -> return@writeUnit UnitResult.Rollback(decided)
+                        is Outcome.Err -> return@unit UnitResult.Rollback(decided)
                         is Outcome.Ok -> decided.value
                     }
                 cmd.expectedVersion?.let { expected ->
-                    versionMismatch(cmd.itemId, cmd.key, existing, expected)?.let { return@writeUnit UnitResult.Rollback(Outcome.Err(it)) }
+                    versionMismatch(cmd.itemId, cmd.key, existing, expected)?.let { return@unit UnitResult.Rollback(Outcome.Err(it)) }
                 }
                 // The owner seat is written together with the owner id (create, adopt, transfer) and kept otherwise. A
                 // takeover is never under a token, so a transfer clears it. The attribution seat (`seat`) is the caller's on
@@ -315,7 +307,7 @@ class NoteCommandService(
                             ownerSeat = ownerSeat
                         )
                     } catch (e: ValidationException) {
-                        return@writeUnit UnitResult.Rollback(
+                        return@unit UnitResult.Rollback(
                             Outcome.Err(invalidRequest("key", e.message ?: "Invalid note", cmd.key))
                         )
                     }
@@ -332,8 +324,6 @@ class NoteCommandService(
                 links.syncNote(stored.id, rootId, stored.body, existing?.body, now)
                 UnitResult.Commit(Outcome.Ok(NoteWriteResult(stored, existing == null, prepared.warning)))
             }
-        val unavailable = configUnavailable
-        if (unavailable != null) throw unavailable
         return result
     }
 
@@ -355,31 +345,25 @@ class NoteCommandService(
         callerSeat: String? = null,
         seatCaller: SeatCaller = SeatCaller.NONE
     ): Outcome<Note> {
-        var configUnavailable: PerRootConfigUnavailableException? = null
         val result =
-            unitOfWork.writeUnit<NoteStoreProvider, Outcome<Note>>("NoteCommandService.delete", onFault = { Outcome.Err(it) }) {
+            unitOfWork.writeUnitRethrowingConfigFault<NoteStoreProvider, Outcome<Note>>(
+                "NoteCommandService.delete",
+                onFault = { Outcome.Err(it) }
+            ) unit@{
                 val workItems = repositoryProvider.workItemRepository()
                 val item =
                     workItems.getById(itemId)
-                        ?: return@writeUnit UnitResult.Rollback(
+                        ?: return@unit UnitResult.Rollback(
                             Outcome.Err(notFound(EntityKind.ITEM, itemId.toString(), "WorkItem '$itemId' not found"))
                         )
-                FenceGuard.check(item, caller, now).let { if (it is Outcome.Err) return@writeUnit UnitResult.Rollback(it) }
+                FenceGuard.check(item, caller, now).let { if (it is Outcome.Err) return@unit UnitResult.Rollback(it) }
                 val noteRepo = repositoryProvider.noteRepository()
                 val existing =
                     noteRepo.findByItemIdAndKey(itemId, key)
-                        ?: return@writeUnit UnitResult.Rollback(
+                        ?: return@unit UnitResult.Rollback(
                             Outcome.Err(notFound(EntityKind.NOTE, noteRef(itemId, key), "Note '$key' not found on item $itemId"))
                         )
-                val schema =
-                    try {
-                        configResolver.resolveSchema(item)
-                    } catch (e: PerRootConfigUnavailableException) {
-                        configUnavailable = e
-                        return@writeUnit UnitResult.Rollback(
-                            Outcome.Err(notFound(EntityKind.ITEM, itemId.toString(), "config unavailable"))
-                        )
-                    }
+                val schema = configResolver.resolveSchema(item)
                 val entry = schema?.notes?.firstOrNull { it.key == key }
                 NoteOwnership
                     .decide(
@@ -393,17 +377,15 @@ class NoteCommandService(
                         takeoverAllowed = false,
                         seatRule = seatRuleFor(item, entry, schema, seatCaller),
                         ownerSeat = existing.ownerSeat
-                    ).let { if (it is Outcome.Err) return@writeUnit UnitResult.Rollback(it) }
+                    ).let { if (it is Outcome.Err) return@unit UnitResult.Rollback(it) }
                 expectedVersion?.let { expected ->
-                    versionMismatch(itemId, key, existing, expected)?.let { return@writeUnit UnitResult.Rollback(Outcome.Err(it)) }
+                    versionMismatch(itemId, key, existing, expected)?.let { return@unit UnitResult.Rollback(Outcome.Err(it)) }
                 }
                 noteRepo.delete(existing.id)
                 events.record(noteDeletedEvent(existing, eventRootOf(item, workItems), DeleteCause.EXPLICIT))
                 links.onNoteDeleted(existing.id)
                 UnitResult.Commit(Outcome.Ok(existing))
             }
-        val unavailable = configUnavailable
-        if (unavailable != null) throw unavailable
         return result
     }
 
