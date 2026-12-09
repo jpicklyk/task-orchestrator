@@ -117,6 +117,8 @@ If nothing is ready, tell the user and stop here (mention the `reason` when ther
 
 ## Step 4 - Emit the command
 
+Resolve `<ralph-loop>` once, before printing the command: `${CLAUDE_PLUGIN_ROOT}/scripts/ralph-loop.mjs` (the variable substitutes inside a plugin skill body; confirm the literal `${CLAUDE_PLUGIN_ROOT}` did not survive and the file exists). If it did not resolve, use `<git toplevel>/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs` when that path exists; if neither does, stop and tell the user to refresh the plugin cache. Print the resolved absolute path in every command below.
+
 Print the exact command to run. The user copies and pastes it.
 
 ```
@@ -149,7 +151,6 @@ Print the exact command to run. The user copies and pastes it.
     node <ralph-loop> --dry-run --filter "tag=bug-fix priority=high"
 ```
 
-Resolve `<ralph-loop>` once, before printing: `${CLAUDE_PLUGIN_ROOT}/scripts/ralph-loop.mjs` (the variable substitutes inside a plugin skill body; confirm the literal `${CLAUDE_PLUGIN_ROOT}` did not survive and the file exists). If it did not resolve, use `<git toplevel>/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs` when that path exists; if neither does, stop and tell the user to refresh the plugin cache. Print the resolved absolute path in every command below.
 
 If the user wants the skill to launch the script directly (rather than emit a command), suggest using the Bash tool - but flag the tradeoff:
 
@@ -255,7 +256,7 @@ The script's own exit code:
 | Resume a single gate-blocked item from Ralph | Ask Claude to resume `<item-id>` (runs `status-progression`) |
 | Clean up a preserved worktree | `git worktree remove <path>` |
 | Check the iteration prompt template | Read `skills/ralph/iteration-prompt.md` in this plugin |
-| Regenerate the outcome table after editing `OUTCOME_TABLE` | `node <plugin root>/scripts/render-ralph-prompts.mjs` (`--check` verifies) |
+| Regenerate the outcome table after editing `OUTCOME_TABLE` | `node <scripts dir of <ralph-loop>>/render-ralph-prompts.mjs` (`--check` verifies) |
 
 **Under a director.** Ralph is a tier-3 orchestrator (see `skills/_shared/coordinator-tiers.md`).
 It cannot `SendMessage`, so it prints the orchestrator report instead: a `TO report:` block with event

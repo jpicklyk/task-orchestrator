@@ -1,6 +1,6 @@
 ---
 name: run-audit
-description: "Front door for the deep codebase audit workflow: builds the launch arguments, confirms the cost, measures the code, launches task-orchestrator:deep-codebase-audit, checks the measured claims, renders the HTML report against the previous audit and offers to turn findings into items. Use when a user says: run an audit, deep audit, run the deep codebase audit. Not for a single-pass audit in this session (auditing-codebase) or documents alone (auditing-documentation)."
+description: "Front door for the deep codebase audit workflow: builds the launch arguments, confirms the cost, measures the code, launches task-orchestrator:deep-codebase-audit, checks the measured claims, renders the HTML report against the previous audit and offers to turn findings into items. Use when a user says: run an audit, deep audit, audit the codebase with the workflow, run the deep codebase audit. Not for a single-pass audit in this session (auditing-codebase) or documents alone (auditing-documentation)."
 disable-model-invocation: true
 argument-hint: "[paths...] [--preset quick|standard|full] [--focus code|docs|all] [--out <file.html>]"
 ---

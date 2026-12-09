@@ -1,6 +1,6 @@
 ---
 name: run-wave
-description: "Front door for running a multi-item wave of work items through a generated run plan: resolves the ready frontier, derives each item's seat stages, opens a server run and executes the plan (Workflow tool, or direct Agent dispatch when it is unavailable). Use when a user says: run the wave, launch the wave, run a wave over <feature>, run-wave, resume run r-..., or when a task notification arrives from task-orchestrator:implement-wave. Not for a single Direct-tier fix or headless queue draining (ralph)."
+description: "Front door for running a multi-item wave of work items through a generated run plan: resolves the ready frontier, derives each item's seat stages, opens a server run and executes the plan (Workflow tool, or direct Agent dispatch when it is unavailable). Use when a user says: run the wave, launch the wave, run a wave over <feature>, run these ready items as a wave, run-wave, resume run r-..., or when a task notification arrives from task-orchestrator:implement-wave. Not for a single Direct-tier fix (status-progression or a direct dispatch) or headless queue draining (ralph)."
 argument-hint: "[ancestorId | itemIds] [--method A|B] [--mode shared|per-item] [--worktree <path> --branch <name>] [--resume <runId>] [--altitude-safe]"
 ---
 
