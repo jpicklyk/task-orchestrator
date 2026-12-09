@@ -45,7 +45,7 @@ work_item_schemas:
     # Planned once by the orchestrator with the user; reviewed once, as a whole, by the feature
     # review before its pull request (decision 0025).
     seats:
-      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture, task-orchestrator-engineering:feature-review], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: reviewer,     phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture, task-orchestrator-engineering:feature-review], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings, skill-changes] }
     notes:
       - key: feature-summary
         role: queue
@@ -85,7 +85,7 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked]
     seats:
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings, skill-changes] }
     notes:
       - key: acceptance-criteria
         role: queue
@@ -108,7 +108,7 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [delegated, session-tracked]
     seats:
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, repo-architecture, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, zero-warnings, skill-changes] }
     notes:
       - key: diagnosis
         role: queue
@@ -130,7 +130,7 @@ work_item_schemas:
     lifecycle: auto
     default_traits: [session-tracked]
     seats:
-      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct] }
+      - { name: implementer,  phase: work, enters: true, agent: task-orchestrator:implementer, model: sonnet, effort: medium, skills: [task-orchestrator-engineering:implementation-standards, task-orchestrator-engineering:self-review], rules: [closure-notes, commit-message, seat-conduct, skill-changes] }
     notes:
       - key: specification
         role: queue
@@ -283,7 +283,7 @@ traits:
     description: "Adds a separate reviewer seat and the review record to a feature-task, bug-fix or plugin-change, so the item is checked independently."
     applies_when: "every standalone bug-fix or plugin-change, skipped only when a parent feature's review covers it; a child that a later child builds on and whose risk justifies an independent check before that child is built; or a feature-task, bug-fix or plugin-change carrying a trait that adds review notes (needs-test-author, needs-plugin-update, needs-api-compat-review, needs-security-review, needs-docs-accuracy-review)."
     seats:
-      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings] }
+      - { name: reviewer, phase: review, agent: task-orchestrator:reviewer, model: opus, effort: high, skills: [task-orchestrator-engineering:review-method, repo-architecture], rules: [review-scoping, review-cited-claims, seat-conduct, zero-warnings, skill-changes] }
     notes: *reviewed-notes
 
   # Decision 0025: a story, bug-fix or plugin-change is planned by an agent only when it carries planned.
