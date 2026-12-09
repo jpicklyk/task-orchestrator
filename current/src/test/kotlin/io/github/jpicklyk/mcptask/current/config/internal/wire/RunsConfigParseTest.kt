@@ -34,8 +34,9 @@ import kotlin.test.assertTrue
  *
  * Scenarios: S8 (parse and layered resolution) and S16 (validator errors at /runs/... paths) of the frozen test-plan.
  * Oracles: task-scope "Config `runs:`" and the planner additions (stall_after default 600; the two budget ceilings
- * attempts_per_seat, max_active_seats (the 4.0.0 tokens and cost_usd keys are gone in 5.0: unknown keys like any other,
- * read with a warning from stored config and refused by a strict push); budgets are opt-in so an absent ceiling is null
+ * attempts_per_seat, max_active_seats (the 4.0.0 tokens and cost_usd keys are gone in 5.0: unknown keys whose one
+ * finding says the key was removed in 5.0 and names the two remaining ceilings, read with a warning from stored config
+ * and refused by a strict push); budgets are opt-in so an absent ceiling is null
  * and never invented;
  * resolution is per FIELD: per-root value, else server value, else default;
  * `runs:` is allowed in both a server and a per-root document; the block is strict, so an unknown key is a finding),
@@ -94,14 +95,17 @@ class RunsConfigParseTest {
     }
 
     @Test
-    fun `S8 a stored document still carrying the 4_0_0 tokens and cost_usd keys loads its caps with one unknown-key warning each`() {
+    fun `S8 a stored document still carrying the 4_0_0 tokens and cost_usd keys loads its caps with one removed-key warning each`() {
         for (value in listOf("5", "-5", "0", "2.5", "\"x\"")) {
             val yaml =
                 base + "runs:\n  budgets:\n    tokens: $value\n    cost_usd: $value\n    attempts_per_seat: 2\n    max_active_seats: 3\n"
             val doc = parsed(yaml)
             assertEquals(RunBudget(2, 3), doc.runs?.budgets, "value $value: only the caps are kept")
+            assertEquals(emptyList(), doc.errors, "value $value: reading stored config never rejects it")
             for (key in listOf("tokens", "cost_usd")) {
-                assertEquals(1, doc.warnings.count { it.contains("runs.budgets.$key") }, "value $value, key $key: ${doc.warnings}")
+                val findings = doc.warningViolations.filter { it.path == "/runs/budgets/$key" }
+                assertEquals(1, findings.size, "value $value, key $key: ${doc.warningViolations}")
+                assertRemovedRunBudgetKeyReason(key, findings.single().reason)
             }
         }
         val onlyRemoved = parsed(base + "runs:\n  budgets:\n    tokens: 9000000000\n    cost_usd: 12.5\n")
@@ -341,11 +345,37 @@ class RunsConfigParseTest {
             for (key in listOf("tokens", "cost_usd")) {
                 val result = validate(base + "runs:\n  budgets:\n    attempts_per_seat: 2\n    $key: 5\n", scope)
                 assertFalse(result.isValid, "scope $scope key $key")
-                assertTrue(result.hasErrorAt("/runs/budgets", within = true), "scope $scope key $key: ${result.errors}")
-                assertTrue(result.errors.any { it.reason.contains(key) }, "the error names $key: ${result.errors}")
+                assertEquals(
+                    listOf("/runs/budgets/$key"),
+                    result.errors.map { it.path },
+                    "scope $scope key $key: one error, no second generic one for the same key: ${result.errors}"
+                )
+                assertRemovedRunBudgetKeyReason(key, result.errors.single().reason)
                 assertTrue(validate(base + "runs:\n  budgets:\n    attempts_per_seat: 2\n", scope).isValid, "control: scope $scope")
             }
         }
+    }
+
+    @Test
+    fun `S16 any other unknown runs budgets key keeps the generic unknown-key error`() {
+        val result = validate(base + "runs:\n  budgets:\n    attempts_per_seat: 2\n    bogus: 5\n")
+
+        assertEquals(listOf("/runs/budgets/bogus"), result.errors.map { it.path }, "errors: ${result.errors}")
+        assertFalse(result.errors.single().reason.contains("removed in 5.0"), "reason: ${result.errors.single().reason}")
+    }
+
+    /**
+     * The finding for a removed 4.0.0 key (oracle: the fix-pass ruling on review Obs 5): it names the key, says it was
+     * removed in 5.0, and names the two ceilings a run still has, never the generic unknown-key text.
+     */
+    private fun assertRemovedRunBudgetKeyReason(
+        key: String,
+        reason: String
+    ) {
+        assertTrue(reason.contains("runs.budgets.$key"), "names the key: $reason")
+        assertTrue(reason.contains("removed in 5.0"), "says it was removed: $reason")
+        assertTrue(reason.contains("attempts_per_seat") && reason.contains("max_active_seats"), "names the ceilings: $reason")
+        assertFalse(reason.startsWith("Unknown key"), "not the generic unknown-key text: $reason")
     }
 
     @Test

@@ -854,7 +854,7 @@ The top-level `runs:` block (server file or per-root document, resolved per fiel
 | `budgets.attempts_per_seat` | integer, 1 or more | Ceiling on attempts one seat may make on one item |
 | `budgets.max_active_seats` | integer, 1 or more | Ceiling on seats active at once |
 
-An absent ceiling means unlimited; a run's own budget may only lower a ceiling. The run token and cost ceilings were removed in 4.0.1; a config that still sets them loads with a warning and the keys have no effect.
+An absent ceiling means unlimited; a run's own budget may only lower a ceiling. The 4.0.0 run token and cost ceilings under `budgets` were removed in 5.0 (they stopped applying in 4.0.1): a push or a server config file that still sets either one is refused at that key's `/runs/budgets/...` pointer, and a config already stored with one loads with a warning, the key ignored. Delete them.
 
 ## Run Steps (`run_steps:`)
 

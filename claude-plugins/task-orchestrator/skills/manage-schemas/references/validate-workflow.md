@@ -86,7 +86,7 @@ For each note in each schema (and trait):
 - `default_traits` values should reference trait keys defined in the `traits:` section (error on a push if neither the document nor the server config defines the trait; warn when checking locally)
 
 ### 7. Runs and Decision Classes
-- `runs.stall_after` is an integer of at least 1; `runs.budgets.attempts_per_seat` and `max_active_seats` are integers of at least 1 (error otherwise); the removed token and cost ceilings load with a warning
+- `runs.stall_after` is an integer of at least 1; `runs.budgets.attempts_per_seat` and `max_active_seats` are integers of at least 1 (error otherwise); any other key under `runs.budgets`, the removed 4.0.0 token and cost ceilings included, is an error: the server refuses a push that carries one
 - Each `decision_classes` name matches `^[a-z][a-z0-9_-]{0,63}$` (error otherwise)
 - `answerers` is one of `human-only`, `director-or-human`, `any-actor`; `severity` is one of `high`, `normal`, `low`; `on_expiry` is `escalate`; `expires_after` is an integer of at least 1 (error otherwise)
 - The limit class `attempt-cap` must not use `answerers: any-actor` (error)

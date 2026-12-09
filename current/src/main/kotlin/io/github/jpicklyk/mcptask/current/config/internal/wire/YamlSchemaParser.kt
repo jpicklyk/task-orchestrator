@@ -208,6 +208,17 @@ internal object YamlSchemaParser {
         "schema_resolution was removed in 4.0 and has no effect; schemas resolve by one fixed precedence rule " +
             "(per-root type, server type, per-root default, server default)"
 
+    /**
+     * The 4.0.0 `runs.budgets` keys: never applied since 4.0.1, and no longer known keys in 5.0. Each gets the finding
+     * [removedRunBudgetKeyReason] instead of the generic unknown-key one.
+     */
+    private val REMOVED_RUN_BUDGET_KEYS = setOf("tokens", "cost_usd")
+
+    /** The finding a removed `runs.budgets` [key] gets: it says the key is gone and names the ceilings that remain. */
+    private fun removedRunBudgetKeyReason(key: String): String =
+        "runs.budgets.$key was removed in 5.0 (run token and cost budgets stopped applying in 4.0.1); delete it. " +
+            "The run ceilings are runs.budgets.attempts_per_seat and runs.budgets.max_active_seats; ignoring"
+
     /** Recognized `note_limits.mode` values. */
     private val VALID_NOTE_LIMITS_MODES = setOf("warn", "reject")
 
@@ -2065,8 +2076,9 @@ internal object YamlSchemaParser {
     /**
      * Parses the top-level `runs:` block into a [RunsConfig], or null when the key is absent. Every invalid value
      * ([ConfigValidator.runsValueViolations], same paths and reasons) and every unknown key is a soft finding and is
-     * left out, so a field that does not parse falls through to the next layer like an absent one. A block whose fields
-     * all fail still yields a (field-less) [RunsConfig].
+     * left out, so a field that does not parse falls through to the next layer like an absent one. The removed
+     * `runs.budgets.tokens` and `cost_usd` keys are unknown keys whose finding says they were removed
+     * ([REMOVED_RUN_BUDGET_KEYS]). A block whose fields all fail still yields a (field-less) [RunsConfig].
      */
     private fun parseRunsConfig(
         root: Map<String, Any>,
@@ -2092,8 +2104,12 @@ internal object YamlSchemaParser {
                 null
             } else {
                 for (key in budgetsRaw.keys) {
-                    if (key.toString() !in ConfigKeyCatalog.RUN_BUDGETS) {
-                        warnings.soft(ptr("runs", "budgets", key.toString()), "Unknown key 'runs.budgets.$key'; ignoring")
+                    val name = key.toString()
+                    when {
+                        name in REMOVED_RUN_BUDGET_KEYS ->
+                            warnings.soft(ptr("runs", "budgets", name), removedRunBudgetKeyReason(name))
+                        name !in ConfigKeyCatalog.RUN_BUDGETS ->
+                            warnings.soft(ptr("runs", "budgets", name), "Unknown key 'runs.budgets.$key'; ignoring")
                     }
                 }
 

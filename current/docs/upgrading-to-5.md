@@ -19,8 +19,10 @@ the order to do it in and how to go back.
 
 1. **Stop every server process** that uses the volume, then start the 5.x image against the same volume:
    `ghcr.io/jpicklyk/task-orchestrator:5.0.0` to pin, or `:5` to follow the 5.x line. The migration turns a run
-   still paused by a 4.0.0 token or cost budget into a manual pause, which `resume` or `close` ends, and withdraws its
-   pending `run-budget` decision.
+   still paused by a 4.0.0 token or cost budget into a manual pause and withdraws its pending `run-budget` decision.
+   A director or a human ends that pause with `resume`, or ends the run with `close`; until then a `start` under one of
+   the run's seat tokens is no longer refused, as under any manual pause. The migration records no events: the run's
+   earlier `run.paused` event still reads `budget`, and the withdrawn decision has no `decision.withdrawn` event.
 2. **Move the plugins to 5.x.** If you added the marketplace at a 4.x ref, remove it and add the stable channel again:
 
    ```
@@ -38,9 +40,10 @@ the order to do it in and how to go back.
    `extensions.claude-code.orchestration.mode`, so a project that set it to `off` or `schema` runs as `workflow` until
    you rename the key.
 
-   The `runs.budgets.tokens` and `cost_usd` keys are refused on a push and in the server config file; a stored config
-   that still holds them loads with a warning. A `run-budget` entry under `decision_classes:` is now an ordinary
-   declared class: delete it.
+   The `runs.budgets.tokens` and `cost_usd` keys are refused on a push and in the server config file, with a message
+   that says they were removed and names the remaining ceilings, `attempts_per_seat` and `max_active_seats`; a stored
+   config that still holds them loads with the same message as a warning. Delete them. A `run-budget` entry under
+   `decision_classes:` is now an ordinary declared class: delete it too.
 4. **Re-run `/task-orchestrator:init`** in each project. It offers the setup templates that 5.0 ships.
 5. **Restart Claude Code**, then confirm the plugin warns about nothing at session start. A plugin and server of
    different majors do not work together, and the plugin says so there.
