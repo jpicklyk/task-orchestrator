@@ -339,8 +339,8 @@ class ItemCommandService(
     /**
      * The `invalid_request` for a reparent of [movedId] under [newParentId] when a stored BLOCKS dependency joins an item
      * of the moved subtree ([movedId] and its descendants) to one of [newAncestors] (the new parent and its ancestors): the
-     * move would turn that edge into one between an item and its own ancestor, which deadlocks a gated parent. Null when
-     * none does. RELATES_TO edges are not judged.
+     * move would turn that edge into one between an item and its own ancestor, the class [Dependency.ANCESTOR_DESCENDANT_REASON]
+     * refuses. Null when none does. RELATES_TO edges are not judged.
      */
     private suspend fun blocksAcrossNewAncestry(
         movedId: UUID,
@@ -365,7 +365,7 @@ class ItemCommandService(
      * The undeclared-name rejection of a move to [rootId]: the item's final [type] (when non-blank) and every one of its
      * [traits] must be declared there whenever that root declares any (an empty declared set accepts anything). One error
      * names every undeclared name; with a single fault it is the same error [undeclaredTypeError] or [undeclaredTraitError]
-     * gives. A blank type is never a fault here (an untyped item can move).
+     * gives. A blank type or the legacy [LEGACY_UNTYPED_TYPE] residue is never a fault here (an untyped item can move).
      */
     private suspend fun undeclaredOnMoveError(
         type: String?,
@@ -373,7 +373,8 @@ class ItemCommandService(
         rootId: UUID
     ): DomainError? {
         val availableTypes = configResolver.availableTypes(rootId)
-        val badType = type?.takeIf { it.isNotBlank() && availableTypes.isNotEmpty() && it !in availableTypes }
+        val badType =
+            type?.takeIf { it.isNotBlank() && it != LEGACY_UNTYPED_TYPE && availableTypes.isNotEmpty() && it !in availableTypes }
         val availableTraits = configResolver.availableTraits(listOf(rootId))
         val badTraits = if (availableTraits.isEmpty()) emptyList() else traits.filter { it !in availableTraits }
         return ItemCommandErrors.undeclaredOnMove(badType, availableTypes, badTraits, availableTraits)
@@ -1038,6 +1039,13 @@ class ItemCommandService(
         private const val PATCH_OP = "ItemCommandService.patch"
         private const val DELETE_OP = "ItemCommandService.delete"
         private const val REPIN_OP = "ItemCommandService.repin"
+
+        /**
+         * The type the 3.x upgrade's `type-backfill` stored on an item no schema key matched: a reserved residue that
+         * resolves as no type did, not a declared name. A literal here because only the composition root may import the
+         * upgrade slice, whose `LegacyTypeInference.UNTYPED` owns the value.
+         */
+        private const val LEGACY_UNTYPED_TYPE = "untyped"
 
         /** Ids per pre-read query of a delete's cascade rows (the edge query binds each id twice). */
         private const val PRE_READ_CHUNK = 200

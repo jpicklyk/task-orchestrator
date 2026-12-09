@@ -106,8 +106,10 @@ it goes dangling if that root's document is deleted). Document-sourced links kee
 `type` cannot be cleared; a changed type is checked against the destination root's declared types. A patch that moves
 the item to another root also checks its type and traits, changed or not, against the destination root: an undeclared
 name is one `schema_violation` naming every undeclared type and trait, and nothing is written or converted (an item
-with no type still moves; the item's descendants are not checked). A reparent that would turn a stored `blocks`
-dependency into one between an item and its own ancestor or descendant is `invalid_request` (see `deps_write`).
+with no type, or with the legacy stored type `untyped`, still moves; the item's descendants are not checked). A
+reparent that would turn a stored `blocks` dependency into one between an item and its own ancestor or descendant is
+`invalid_request` whose violation names the moved item (`itemId`), with the edge's descendant end as `received` (see
+`deps_write`).
 
 **Delete semantics.** A parent without `recursive: true` fails `invalid_request` with a violation on `recursive`
 whose `received` is the child count; nothing is deleted. `recursive: true` deletes the whole subtree, deepest first,
@@ -1147,10 +1149,13 @@ capability (`manage-dependencies`); `delete` is destructive.
   are allowed. The same rule applies to `items_write` `create_tree` `deps`, where the violation names the request's own
 end (`/deps/<i>/from`, `fromId`, `to` or `toId`).
 - **Ancestor and descendant.** A `blocks` edge between an item and its own ancestor or descendant is `invalid_request`
-  (the violation names `toItemId`); nothing is written. The parent could not finish while its child is open, and the
-  child would wait on the parent. `relates_to` edges are allowed. The same rule applies to `items_write` `create_tree`
-  `deps` (new items, the attached root and existing ends included) and to an `items_write` reparent that would create such
-  an edge.
+  (the violation names `toItemId`); nothing is written. Such an edge ties an item to its own subtree: a gated parent
+  cannot complete before its children, so an ancestor that blocks a descendant at terminal deadlocks, and the rule
+  refuses the whole class. `relates_to` edges are allowed. The same rule applies to `items_write` `create_tree` `deps`
+  (new items, the attached root and existing ends included; the violation names `toItemId` there too) and to an
+  `items_write` reparent that would create such an edge (the violation names the moved item, `itemId`). An end whose
+  stored ancestor chain cannot be read in full (a `parent_id` cycle or a missing ancestor row) is `internal`, and
+  nothing is written.
 - **Patterns are one element.** `linear`, `fan_out` and `fan_in` create all their edges in one unit or
   none: a duplicate edge (`duplicate`) or a cycle (`cycle_detected`, with the cycle path) anywhere in
   the pattern leaves nothing written.

@@ -78,8 +78,9 @@ data class Dependency(
         const val LIFECYCLE_FREE_ENDPOINT_REASON = "a lifecycle-free item cannot be an endpoint of a BLOCKS dependency; use RELATES_TO"
 
         /**
-         * The `invalid_request` field reason of a BLOCKS edge between an item and its own ancestor or descendant: the
-         * ancestor cannot finish while the descendant is open and the descendant waits on the ancestor, so both deadlock.
+         * The `invalid_request` field reason of a BLOCKS edge between an item and its own ancestor or descendant: such an
+         * edge ties an item to its own subtree. A gated parent cannot complete before its children, so an ancestor that
+         * blocks a descendant at terminal deadlocks, and the rule refuses the whole class.
          */
         const val ANCESTOR_DESCENDANT_REASON =
             "a BLOCKS dependency cannot join an item and its own ancestor or descendant; use RELATES_TO"

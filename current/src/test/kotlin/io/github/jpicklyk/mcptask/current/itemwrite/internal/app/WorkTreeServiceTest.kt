@@ -525,16 +525,28 @@ class WorkTreeServiceTest {
             // A new tree under Project: Project is an ancestor of every new item.
             assertAncestorRejected(
                 service
-                    .plan(request(children = listOf(item("c1")), parentId = project.id, deps = listOf(TreeDepInput(existing(project.id), ref("c1")))))
-                    .err()
+                    .plan(
+                        request(
+                            children = listOf(item("c1")),
+                            parentId = project.id,
+                            deps = listOf(TreeDepInput(existing(project.id), ref("c1")))
+                        )
+                    ).err()
             )
             assertAncestorRejected(
                 service
-                    .plan(request(children = listOf(item("c1")), parentId = x.id, deps = listOf(TreeDepInput(ref("c1"), existing(project.id)))))
-                    .err()
+                    .plan(
+                        request(
+                            children = listOf(item("c1")),
+                            parentId = x.id,
+                            deps = listOf(TreeDepInput(ref("c1"), existing(project.id)))
+                        )
+                    ).err()
             )
+
             // A tree attached to X: its stored descendant and its stored ancestor are on the other end of an ancestry line.
-            fun attach(dep: TreeDepInput) = WorkTreeRequest(root = TreeRootInput.Attach(x.id), children = listOf(item("c1")), deps = listOf(dep), caller = null)
+            fun attach(dep: TreeDepInput) =
+                WorkTreeRequest(root = TreeRootInput.Attach(x.id), children = listOf(item("c1")), deps = listOf(dep), caller = null)
             assertAncestorRejected(service.plan(attach(TreeDepInput(ref(WorkTreeService.ROOT_REF), existing(stored.id)))).err())
             assertAncestorRejected(service.plan(attach(TreeDepInput(existing(project.id), ref("c1")))).err())
             assertEquals(0, count("dependencies"))

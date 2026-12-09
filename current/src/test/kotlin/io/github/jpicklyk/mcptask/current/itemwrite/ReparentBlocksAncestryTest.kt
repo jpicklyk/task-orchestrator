@@ -42,7 +42,8 @@ class ReparentBlocksAncestryTest {
     private suspend fun EventLogRig.moveUnder(
         item: WorkItem,
         parent: WorkItem
-    ): Outcome<ItemPatchResult> = ctx.itemCommandService.patch(patchOf(reload(item), parent = ParentChange.MoveUnder(parent.id)), caller = null)
+    ): Outcome<ItemPatchResult> =
+        ctx.itemCommandService.patch(patchOf(reload(item), parent = ParentChange.MoveUnder(parent.id)), caller = null)
 
     private fun <T> Outcome<T>.errorOrFail(): DomainError =
         when (this) {

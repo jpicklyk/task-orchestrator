@@ -188,7 +188,10 @@ class CrossRootMoveSchemaCheckTest {
             val f = fixture(dir)
             val x = f.rig.make("X", f.rootA, "only-a-type")
 
-            val err = f.rig.svc.patch(patchOf(f.rig.reload(x), parent = ParentChange.MoveToRoot), caller = null).errorOrFail()
+            val err =
+                f.rig.svc
+                    .patch(patchOf(f.rig.reload(x), parent = ParentChange.MoveToRoot), caller = null)
+                    .errorOrFail()
 
             assertEquals(ErrorCode.SCHEMA_VIOLATION, err.code)
             assertEquals(f.rootA.id, f.rig.reload(x).parentId)
@@ -203,10 +206,16 @@ class CrossRootMoveSchemaCheckTest {
             val sibling = f.rig.make("sibling", f.rootA, "gamma-type")
             val x = f.rig.make("X", f.rootA, "only-a-type", listOf("only-a-trait"))
             // The declaration goes away after the item was created: its values are now stale.
-            f.rig.raw.configStore().upsert(f.rootA.id, "work_item_schemas:\n  other-type:\n    notes: []\n")
+            f.rig.raw
+                .configStore()
+                .upsert(f.rootA.id, "work_item_schemas:\n  other-type:\n    notes: []\n")
 
-            f.rig.svc.patch(patchOf(f.rig.reload(x), title = "renamed"), caller = null).orFail()
-            f.rig.svc.patch(patchOf(f.rig.reload(x), parent = ParentChange.MoveUnder(sibling.id)), caller = null).orFail()
+            f.rig.svc
+                .patch(patchOf(f.rig.reload(x), title = "renamed"), caller = null)
+                .orFail()
+            f.rig.svc
+                .patch(patchOf(f.rig.reload(x), parent = ParentChange.MoveUnder(sibling.id)), caller = null)
+                .orFail()
 
             val stored = f.rig.reload(x)
             assertEquals(sibling.id, stored.parentId)

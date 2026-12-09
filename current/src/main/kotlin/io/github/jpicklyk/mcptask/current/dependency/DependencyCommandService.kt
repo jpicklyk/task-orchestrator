@@ -290,6 +290,8 @@ class DependencyCommandService(
     /**
      * [ancestorDescendantFault] over the stored hierarchy: the ancestors of an endpoint are its stored ancestor chain plus
      * the ids [treeAncestry] gives it (a work tree's items are not stored yet). An id with no row has no stored ancestors.
+     * Fails CLOSED: an endpoint whose stored chain is truncated (a `parent_id` cycle or a missing ancestor row) is an
+     * `internal` error, since an unknown ancestry cannot be judged and must not let such an edge through.
      */
     private suspend fun ancestorDescendantEndpoint(
         normalized: List<Dependency>,
@@ -297,14 +299,23 @@ class DependencyCommandService(
     ): DomainError? {
         val ends = normalized.filter { it.type == DependencyType.BLOCKS }.flatMapTo(LinkedHashSet()) { listOf(it.fromItemId, it.toItemId) }
         if (ends.isEmpty()) return null
-        val chains = repositoryProvider.workItemRepository().findAncestorChains(ends)
-        return ancestorDescendantFault(normalized) { id -> treeAncestry[id].orEmpty() + chains[id].orEmpty().map { it.id } }
+        val chains = repositoryProvider.workItemRepository().findAncestorChainsDetailed(ends)
+        for ((id, chain) in chains) {
+            if (chain.truncated) {
+                return DomainError(
+                    ErrorCode.INTERNAL,
+                    "failed to verify hierarchy for item '$id': its ancestor chain is truncated (${chain.truncationReason})"
+                )
+            }
+        }
+        return ancestorDescendantFault(normalized) { id -> treeAncestry[id].orEmpty() + chains[id]?.ancestors.orEmpty().map { it.id } }
     }
 
     /**
      * The `invalid_request` for the first BLOCKS edge of [normalized] whose ends are an item and its own ancestor or
-     * descendant (either direction), or null. Such an edge deadlocks a gated parent: it cannot finish while the child is
-     * open, and the child waits on it. RELATES_TO edges are unaffected. [ancestorsOf] gives an item's ancestor ids.
+     * descendant (either direction), or null. Such an edge ties an item to its own subtree: a gated parent cannot complete
+     * before its children, so an ancestor that blocks a descendant at terminal deadlocks, and the rule refuses the whole
+     * class. RELATES_TO edges are unaffected. [ancestorsOf] gives an item's ancestor ids.
      */
     private fun ancestorDescendantFault(
         normalized: List<Dependency>,
@@ -320,8 +331,9 @@ class DependencyCommandService(
                 }
             return DomainError(
                 code = ErrorCode.INVALID_REQUEST,
-                message = "Item $ancestor is an ancestor of item $descendant: a BLOCKS dependency cannot join an item and its own " +
-                    "ancestor or descendant (both would wait on each other); use RELATES_TO",
+                message =
+                    "Item $ancestor is an ancestor of item $descendant: a BLOCKS dependency cannot join an item and its own " +
+                        "ancestor or descendant, because it ties the item to its own subtree; use RELATES_TO",
                 detail =
                     ErrorDetail.InvalidRequest(
                         listOf(FieldViolation(FIELD_TO, Dependency.ANCESTOR_DESCENDANT_REASON, dep.toItemId.toString()))
