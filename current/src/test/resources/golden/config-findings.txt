@@ -74,7 +74,7 @@ E /run_steps/5/command | a step's command stays in the checkout
 E /run_steps/5/extra | Unknown key 'run_steps[5].extra'
 E /run_steps/5/step | step 'a' repeats an earlier step
 == both schema styles [root]
-E /note_schemas | 'note_schemas' cannot be combined with 'work_item_schemas'; use 'work_item_schemas' only
+E /note_schemas | note_schemas was removed in 5.0; move each type's list of notes under that type's 'notes:' key in 'work_item_schemas'
 == server-only key in a root document [root]
 E /resources | 'resources' is server-only and cannot be set in a per-root config
 == lifecycle none declares seats and a required note [root]
