@@ -80,17 +80,17 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 ### P6 Setup and the template library
 
 - **Records:** [0009](decisions/0009-setup-applies-tested-templates.md), [0010](decisions/0010-two-domains.md).
-- **Layer:** plugin (the start skill, the library, CI), with config read by the plugin.
+- **Layer:** plugin (`init`, the library, CI), with config read by the plugin.
 - **Contents:**
-  - The start skill: check the connected profile, ask the domain, ask two to four work questions with defaults, apply one template including steering, record the template and version, register only the endpoints the domain needs.
-  - The library: pre-built templates validated in CI, starting with a light template, a software template with add-ons (acceptance, review, questions and probes, delegated seats) and a knowledge-base template. Built on the ten manage-schemas profiles.
+  - `init`: check the connected profile, list the templates with a recommendation, apply the one picked including steering, record the template and version, register only the endpoints the domain needs.
+  - The library: pre-built templates validated in CI, starting with light tracking and software delivery, the latter with an engineering-skills variant; a knowledge-base template follows. Built on the ten manage-schemas profiles.
   - Upgrades: compare the recorded template and version, replace what matches a known old version, leave customised parts and report them (the bundled-rules policy).
   - Approval routing: an `extensions.claude-code` key saying what plan approval sets in motion (materialize only, materialize and build inline, or materialize and dispatch), defaulting to today's behaviour and set by each template. The post-plan skill and hook read it instead of deciding it in their own text.
   - Templates mark their notes with note purposes (P10).
   - Template guidance for the build-to-learn small node's `finding` note: the kept and the thrown commits, by SHA. How thrown code leaves a shared branch is a project rule bound through the orchestrator binding or the writing seat's `rules:`; the plugin ships none, since projects differ (revert, squash, no rebase) (pass 10 decision G4).
   - The knowledge template: the topic type gains an optional synthesis note beside the page, whose guidance is a pointer to the page and what it covers and whose `skill:` the user may set (S03, pass 10 decision G6); and a maturity rule document under the plugin-owned key (S69, pass 10 decision G7).
-  - start says that learn needs network access to the repository host, a host permission ([0019](decisions/0019-learn-reads-upstream-sources.md)).
-  - `init` and `quick-start` fold into start, or call it.
+  - `init` says that learn needs network access to the repository host, a host permission ([0019](decisions/0019-learn-reads-upstream-sources.md)).
+  - Folding `quick-start` into `init`, or having it call `init`, is item 33c150e0.
 - **Depends on:** P5 (the knowledge template needs profile-aware hooks), the steering rename in P0, and P10 for the purposes the templates carry.
 - **Size:** L.
 

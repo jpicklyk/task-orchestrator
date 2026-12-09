@@ -26,7 +26,7 @@ File `NNNN-short-title.md`, numbered in order. Fields: **Status** (Accepted, Sup
 | [0006](0006-method-words-are-schema-vocabulary.md) | Method words (epic, story, charter, increment) are schema vocabulary, not tool concepts | Accepted | 2026-11-24 |
 | [0007](0007-certainty-is-judgement.md) | The certainty dial is judgement held in conversation, not config | Accepted | 2026-11-24 |
 | [0008](0008-acceptance-is-a-server-gate.md) | Acceptance becomes a server gate; plan approval is a conditional grant | Accepted, amended 2026-11-26 | 2026-11-24 |
-| [0009](0009-setup-applies-tested-templates.md) | Setup applies one pre-built, tested template from a reference library | Accepted | 2026-11-24 |
+| [0009](0009-setup-applies-tested-templates.md) | Setup applies one pre-built, tested template from a reference library | Accepted, amended 2026-12-08 | 2026-11-24 |
 | [0010](0010-two-domains.md) | Two domains: software development and keeping a knowledge base | Accepted | 2026-11-24 |
 | [0011](0011-no-sync-with-outside-tools.md) | No synchronisation with outside tools | Accepted | 2026-11-24 |
 | [0012](0012-acceptance-gate-note-form.md) | The acceptance gate is a note satisfied by an answered decision | Accepted, amended 2026-11-26 | 2026-11-24 |

@@ -7,5 +7,13 @@
   { "file": "skills/session-retrospective/references/metrics.md", "text": "adapter=claude-workflow run=r-20260928-b2d", "comment": "provenance line format example parsed by the retrospective" },
   { "file": "skills/session-retrospective/SKILL.md", "text": "model: sonnet", "comment": "skill frontmatter: the research class model, host integration pinned by a test to dispatch-policy.json" },
   { "file": "skills/session-retrospective/SKILL.md", "text": "effort: medium", "comment": "skill frontmatter: the research class effort, host integration pinned by a test to dispatch-policy.json" },
-  { "file": "skills/manage-schemas/references/config-format.md", "text": "{ \"classes\": { \"review\": { \"model\": \"sonnet\" } }", "comment": "dispatch overlay example" }
+  { "file": "skills/manage-schemas/references/config-format.md", "text": "{ \"classes\": { \"review\": { \"model\": \"sonnet\" } }", "comment": "dispatch overlay example" },
+  { "file": "skills/manage-schemas/references/templates/software-delivery.yaml", "text": "model: opus", "comment": "setup template seat dispatch, pinned by a test to dispatch-policy.json" },
+  { "file": "skills/manage-schemas/references/templates/software-delivery.yaml", "text": "effort: high", "comment": "setup template seat dispatch, pinned by a test to dispatch-policy.json" },
+  { "file": "skills/manage-schemas/references/templates/software-delivery.yaml", "text": "model: sonnet", "comment": "setup template seat dispatch, pinned by a test to dispatch-policy.json" },
+  { "file": "skills/manage-schemas/references/templates/software-delivery.yaml", "text": "effort: medium", "comment": "setup template seat dispatch, pinned by a test to dispatch-policy.json" },
+  { "file": "skills/manage-schemas/references/templates/software-delivery-engineering.yaml", "text": "model: opus", "comment": "setup template seat dispatch, pinned by a test to dispatch-policy.json" },
+  { "file": "skills/manage-schemas/references/templates/software-delivery-engineering.yaml", "text": "effort: high", "comment": "setup template seat dispatch, pinned by a test to dispatch-policy.json" },
+  { "file": "skills/manage-schemas/references/templates/software-delivery-engineering.yaml", "text": "model: sonnet", "comment": "setup template seat dispatch, pinned by a test to dispatch-policy.json" },
+  { "file": "skills/manage-schemas/references/templates/software-delivery-engineering.yaml", "text": "effort: medium", "comment": "setup template seat dispatch, pinned by a test to dispatch-policy.json" }
 ]

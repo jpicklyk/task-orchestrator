@@ -1,0 +1,164 @@
+extensions:
+  claude-code:
+    steering: workflow
+    template: {name: software-delivery, version: 1, variant: base}
+
+decision_classes:
+  acceptance:
+    answerers: director-or-human
+    severity: high
+    freeform: true
+
+orchestrator:
+  rules: [orchestration-discipline, closure-notes, feature-closure]
+
+# The traits the types below name, as the shipped server config declares them, so this file also
+# resolves on a server that has none.
+traits:
+
+  session-tracked:
+    description: "Adds the orchestrator-filled closure record."
+    applies_when: "name it in a type's default_traits."
+    notes:
+      - key: session-tracking
+        role: work
+        required: true
+        seat: orchestrator
+        purpose: closure-record
+        maxLength: 2000
+        description: "Closure record of the work: outcome, verification and what the diff does not show."
+        guidance: "The orchestrator writes it when the work ends, in the form grammar.closure-record gives. It holds only what the diff, git log and CI do not: no file list, no test counts."
+
+  delegated:
+    description: "Makes the orchestrator-filled dispatch provenance note visible."
+    applies_when: "name it in a type's default_traits."
+    notes:
+      - key: delegation-metadata
+        role: work
+        required: false
+        seat: orchestrator
+        purpose: dispatch-provenance
+        description: "Who did a delegated dispatch and how it went."
+        guidance: "On a run, filled from the run's provenance after the seats finish; never retype a run-written line. On a hand dispatch, a short prose account per dispatch (seat, model, outcome) is the record. Absent is tolerated."
+
+  reviewed:
+    description: "Adds the review record: the findings register, the finding dispositions and the fix-cycle rulings."
+    applies_when: "name it in a type's default_traits."
+    notes:
+      - key: review-checklist
+        role: review
+        required: true
+        seat: reviewer
+        purpose: findings-register
+        maxLength: 4000
+        description: "The item's findings register."
+        guidance: "The item's findings register, in the form grammar.findings-register gives. Sibling review notes cite its finding ids and never restate a finding. How to review comes from the reviewer's skills."
+      - key: orchestrator-confirmation
+        role: review
+        required: false
+        seat: orchestrator
+        purpose: finding-dispositions
+        maxLength: 2500
+        description: "How each review finding on this item was settled."
+        guidance: "Written when the review returns, in the form grammar.finding-dispositions gives. Read the current body first and upsert it whole, never dropping a line."
+      - key: amendments
+        role: queue
+        required: false
+        seat: planner
+        purpose: fix-cycle-rulings
+        maxLength: 4000
+        description: "Rulings on the findings of a failed review."
+        guidance: "Written after a review Fail; the frozen planning notes are never edited. Rewrite it in full each cycle: for each finding, the ruling, the reason and the change asked for."
+
+work_item_schemas:
+
+  # A feature: planned once, reviewed once as a whole, then accepted by the user.
+  feature:
+    lifecycle: auto
+    default_traits: [delegated, session-tracked, reviewed]
+    seats:
+      - name: reviewer
+        phase: review
+        model: opus
+        effort: high
+        skills: []
+        rules: [review-scoping, review-cited-claims, seat-conduct]
+    notes:
+      - key: feature-summary
+        role: queue
+        required: true
+        seat: orchestrator
+        purpose: goal
+        description: "The feature's goal."
+        guidance: "The goal in two or three sentences, and what is out of scope. Each story's acceptance criteria are in its own acceptance-criteria note, not here."
+      - key: work-breakdown
+        role: queue
+        required: true
+        seat: orchestrator
+        description: "The cut of the feature into stories, with their dependencies."
+        guidance: "`Items:` one line per child: a label, its type and its scope in one line. `Edges:` one line per dependency, `A -> B: <reason>`, or `none`."
+      - key: acceptance
+        role: review
+        required: true
+        seat: orchestrator
+        satisfied_by: {decision_class: acceptance, options: [accept], conditional_options: [accept-on-green]}
+        description: "The user's acceptance of the finished feature."
+        guidance: "Filled only by an answered acceptance decision; writing a body does not satisfy it."
+
+  # A story: a child of a feature, built by one seat. It has no review of its own.
+  story:
+    lifecycle: auto
+    default_traits: [delegated, session-tracked]
+    seats:
+      - name: implementer
+        phase: work
+        enters: true
+        model: sonnet
+        effort: medium
+        skills: []
+        rules: [closure-notes, commit-message, seat-conduct]
+    notes:
+      - key: acceptance-criteria
+        role: queue
+        required: true
+        seat: orchestrator
+        description: "The story's acceptance criteria."
+        guidance: "One numbered line per criterion, `AC n: <criterion>`, each an observable result that a test or a named command can show."
+      - key: implementation-notes
+        role: work
+        required: true
+        seat: implementer
+        description: "Tests per acceptance criterion, the self-review and what the diff does not show."
+        guidance: "Open with three lines: `Tests:` one entry per acceptance criterion, `AC n -> <test>` or `AC n -> not tested: <why>`; `Self-review: <what it covered>`; `Verified: <command> green at <sha>`. Then only what the diff, git log and CI do not show: deviations, decisions the criteria left open, work not done, traps for the next reader."
+
+  # A bug: diagnosed, then fixed against a failing test.
+  bug:
+    lifecycle: auto
+    default_traits: [delegated, session-tracked]
+    seats:
+      - name: planner
+        phase: queue
+        model: opus
+        effort: high
+        skills: []
+        rules: [planning-sweeps, review-cited-claims, seat-conduct]
+      - name: implementer
+        phase: work
+        enters: true
+        model: sonnet
+        effort: medium
+        skills: []
+        rules: [closure-notes, commit-message, seat-conduct]
+    notes:
+      - key: diagnosis
+        role: queue
+        required: true
+        seat: planner
+        description: "Reproduction, root cause and fix approach."
+        guidance: "Cover the reproduction steps, the root cause, the fix approach and the test file that gets the failing test."
+      - key: implementation-notes
+        role: work
+        required: true
+        seat: implementer
+        description: "The failing test seen before the fix, and what the diff does not show."
+        guidance: "Open with `Red-first: <command> red at <sha>, <the failing test>`, run before the fix. Then only what the diff, git log and CI do not show: where the fix departs from the diagnosis, decisions it left open, work not done."

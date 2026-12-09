@@ -116,8 +116,8 @@ sequenceDiagram
   participant T as Seat agent
   U->>E: Set this up
   E->>S: Check the connected profile and find roots
-  E->>U: Domain first, then two to four questions with defaults
-  U->>E: Software, take the defaults
+  E->>U: The templates, with a recommendation
+  U->>E: Light tracking
   E->>S: Push the light template with its steering, record template and version
   rect rgb(235, 225, 250)
     H->>A: CC: session start injects session context, and the orchestration core unless steering is off
@@ -154,7 +154,6 @@ sequenceDiagram
 
 ### Owner missing, ambiguous or split
 
-- **Step 5: who sets steering (conflict between today and the design).** [0009](decisions/0009-setup-applies-tested-templates.md) makes steering part of the template. Today init must not write the `extensions` block, and an absent key means `workflow`. A light user therefore gets the workflow core: sizing tiers and "Materialize before implement".
 - **Step 8: who sizes (ambiguous).** Sizing tiers live in the orchestrate mechanics skill, which only hook text points to, and only under `workflow` steering. Under `schema` or `off` steering nothing names who sizes. The journey wants the agent to size by judgement; no document says so.
 - **Steps 12 to 15: what approval sets in motion (owner is hook text, not config).** Approval always means materialize and dispatch, and two or more unblocked leaves route to run-wave (config-fit gap 3, R14). A light project cannot say "materialize only" or "build inline".
 - **Steps 16 and 17: the grant (settled 2026-11-26).** The first design split it across Hook and Agent: a hook read the permission mode and the agent recorded the grant. Now the agent offers the grant as one plain choice and records the user's own words as the answer; no hook reads the mode, so both steps are harness-neutral (pass 10 decision G1; [0008](decisions/0008-acceptance-is-a-server-gate.md), [0012](decisions/0012-acceptance-gate-note-form.md), amended). The lightest template declares no gated type, so the opt never runs there, and an ungated type's merge is armed by the project's own merge step, as today ([0008](decisions/0008-acceptance-is-a-server-gate.md), amended).
@@ -166,7 +165,7 @@ sequenceDiagram
 
 | Steps | Lane | Owner concept | Today | The design adds |
 |---|---|---|---|---|
-| 1-5 | Entry skill | mechanics skill | init verifies with `context` and `runs_read` (`PLUG/skills/init/SKILL.md:35-43`); must not write `extensions` (`:190-194`); default steering `workflow` (`PLUG/hooks/orchestration-lib.mjs:18`); no light template (R21) | start applies one light template with steering and records it (0009, architecture P6) |
+| 1-5 | Entry skill | mechanics skill | init verifies with `context` and `runs_read` (`PLUG/skills/init/SKILL.md:35-43`); default steering `workflow` (`PLUG/hooks/orchestration-lib.mjs:18`) | init applies the picked template with steering and records it (0009, architecture P6) |
 | 6 | Hook | hook | workflow core with tiers and "Materialize before implement" (`PLUG/hooks/orchestration-context.mjs:66-78,140-141`) | the template's steering decides what is injected |
 | 8 | Agent | judgement or mechanics skill | tiers named by hook text (`PLUG/hooks/orchestration-context.mjs:66`) | nothing |
 | 9-14 | Hook | hook | `PLUG/hooks/pre-plan.mjs:28-36`, `PLUG/hooks/plan-capture.mjs:1-5`, `PLUG/hooks/post-plan.mjs:28-36` | unchanged |
@@ -193,7 +192,7 @@ sequenceDiagram
   participant S as Server
   U->>E: I want somewhere to keep what I learn
   E->>S: Check the connected profile, which is knowledge
-  E->>U: Domain first, then two or three questions
+  E->>U: The templates, with a recommendation
   E->>S: Create a lifecycle-free anchor
   rect rgb(235, 225, 250)
     H->>S: CC: config-sync pushes the template over REST, with no bundled build rules

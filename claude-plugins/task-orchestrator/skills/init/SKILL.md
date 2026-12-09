@@ -1,6 +1,6 @@
 ---
 name: init
-description: "Sets up Task Orchestrator for a project or for the user: registers the MCP entries, creates (or finds) the project anchor root, writes the project: block into .taskorchestrator/config.yaml at the main checkout root, validates and pushes it to the server, and seeds the bundled process rules. In project mode it also writes a project-level client.json when the server is a loopback HTTP server. With --user it creates a personal root and writes the user-level config.yaml and client.json instead. Use when a user says: initialize task orchestrator, task-orchestrator init, set up task orchestrator for this project, set up a personal root, init --user, or when the SessionStart notice says to run /task-orchestrator:init. NOT Claude Code's built-in /init (that writes CLAUDE.md), NOT tutorial onboarding (quick-start), NOT migrating an already-populated unscoped database (adopt-project-scope), and NOT launching or reconfiguring the server (configure-server)."
+description: "Sets up Task Orchestrator for a project or for the user: registers the MCP entries, creates (or finds) the project anchor root, writes the project: block into .taskorchestrator/config.yaml at the main checkout root, applies a setup template, validates and pushes it to the server, and seeds the bundled process rules. In project mode it also writes a project-level client.json when the server is a loopback HTTP server. With --user it creates a personal root and writes the user-level config.yaml and client.json instead. Use when a user says: initialize task orchestrator, task-orchestrator init, set up task orchestrator for this project, set up a personal root, init --user, or when the SessionStart notice says to run /task-orchestrator:init. NOT Claude Code's built-in /init (that writes CLAUDE.md), NOT tutorial onboarding (quick-start), NOT migrating an already-populated unscoped database (adopt-project-scope), and NOT launching or reconfiguring the server (configure-server)."
 argument-hint: "[--user] [--no-director] [project name]"
 ---
 
@@ -98,7 +98,7 @@ The target root is the parent of `git rev-parse --path-format=absolute --git-com
 
 ### P2 - Already initialized?
 
-If `<main>/.taskorchestrator/config.yaml` exists with a non-empty `project.rootId`, the project is initialized. Skip to P5 (push), then the P5b `client.json` step, then Rule seeding, so an already-initialized project still gets its `client.json`. Re-running is idempotent.
+If `<main>/.taskorchestrator/config.yaml` exists with a non-empty `project.rootId`, the project is initialized. Skip to P4b (template), then P5 (push), then the P5b `client.json` step, then Rule seeding, so an already-initialized project still gets its `client.json`. Re-running is idempotent.
 
 ### P3 - Find or create the anchor
 
@@ -139,6 +139,34 @@ project:
 ```
 
 Read-modify-write surgically: preserve all other content byte for byte; update an existing `project:` key in place rather than duplicating it. Create the file with only the block when it does not exist.
+
+### P4b - Apply a setup template
+
+A template is applied only when the file has none of the keys `work_item_schemas`, `note_schemas`, `traits`, `decision_classes` and `orchestrator`; an existing `extensions:` block is merged as below. Otherwise leave the file alone and say so in one line.
+
+```
+AskUserQuestion(questions: [{
+  question: "Which setup template should this project start from?",
+  header: "Template",
+  multiSelect: false,
+  options: [
+    { label: "Software delivery (recommended)", description: "Features, stories and bugs, with agent seats, a feature review and your acceptance." },
+    { label: "Light tracking", description: "One task type with a short intent note; no seats and no review." }
+  ]
+}])
+```
+
+The files are in [the templates directory](../manage-schemas/references/templates/):
+
+| Choice | File |
+|---|---|
+| Software delivery, when the session's skill list has skills of the `task-orchestrator-engineering` plugin | `software-delivery-engineering.yaml` |
+| Software delivery, otherwise | `software-delivery.yaml` |
+| Light tracking | `light-tracking.yaml` |
+
+Append the file's text below the `project:` block, as written. When the config already has an `extensions:` block, do not add a second one: add under its `claude-code:` only the template's keys that are absent, in block form, and keep the user's values (`orchestration.mode` counts as a set `steering`).
+
+Under `--no-director`, a software delivery choice gets one line: accepting a feature needs the director entry.
 
 ### P5 - Validate, then push
 
@@ -191,7 +219,7 @@ Close with one line on the steering setting, because a located config turns the 
 
 > Steering: `<mode>`. The plugin now injects its orchestration core at session start, denies `Agent` dispatches that omit `model`, and adds a dispatch hint after `advance`. Set `extensions.claude-code.steering` to `schema` (no tiers or model table) or `off` (all three hooks silent) in `.taskorchestrator/config.yaml` to change it.
 
-Do not write the `extensions:` block yourself in project mode. An absent `steering` key already means `workflow`, and init touches this file surgically.
+Beyond what P4b writes, leave the `extensions:` block alone in project mode.
 
 ---
 
@@ -310,4 +338,4 @@ Rule documents live under a root: they anchor to the project root that P3 or U2 
 
 ## End report
 
-State: mode; root id and name; each MCP entry (orchestration and director: file and mode, or "not registered: --no-director"), with one line each: the orchestration entry carries item, note, dependency, document and config work, phase transitions and claims, and the run ops of an orchestrator and its seats; not answer, ack, pause or resume; the director entry is where decisions are answered and acknowledged and runs are paused or resumed, and what director mode uses; each file written (resolved path); the validate and push result; a rule table (key, action: pushed / in sync / kept / failed); and the next step: reload the MCP servers and start a new session so the setup status changes from not-set-up to configured.
+State: mode; root id and name; each MCP entry (orchestration and director: file and mode, or "not registered: --no-director"), with one line each: the orchestration entry carries item, note, dependency, document and config work, phase transitions and claims, and the run ops of an orchestrator and its seats; not answer, ack, pause or resume; the director entry is where decisions are answered and acknowledged and runs are paused or resumed, and what director mode uses; each file written (resolved path); in project mode, the template and variant applied, or that the config was left as it was; the validate and push result; a rule table (key, action: pushed / in sync / kept / failed); and the next step: reload the MCP servers and start a new session so the setup status changes from not-set-up to configured.

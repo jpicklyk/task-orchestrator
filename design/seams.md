@@ -67,7 +67,7 @@ Contracts the plugin defines and reads. Several are written by the project insid
 | Id | Seam | Contract | Writer | Reader | Default from | Enforcement | Status |
 |---|---|---|---|---|---|---|---|
 | S20 | `extensions.claude-code` | `steering`, `retrospective.*` | Project; user config | Hooks only | `workflow`, `nudge` | Push rejects top-level copies | exists |
-| S21 | Template record | Applied template id and version, under `extensions.claude-code` | start | start, learn | none | None | **new** ([0009](decisions/0009-setup-applies-tested-templates.md)) |
+| S21 | Template record | Applied template id and version, under `extensions.claude-code` | `init` | `init`, learn | none | None | **new** ([0009](decisions/0009-setup-applies-tested-templates.md)) |
 | S22 | Approval routing | What plan approval sets in motion: materialize only, materialize and build inline, or materialize and dispatch; an `extensions.claude-code` key set by each template | Project; template | Post-plan skill and hook | Today's behaviour (materialize and dispatch) | None | **new**; today plugin text decides it (`skills/post-plan-workflow/SKILL.md:9`) |
 | S27 | Run profile: toolchain fields | `shell`, `verify[]` (`name`, `command`, `appliesTo`, `ownedTestsPattern`, placeholders), `searchScope`, `worktreeRoot`, `appendOnlyFiles`, `knownRed` | Project | run-wave helper, hand paths | `{}` | Run planner validation | **leaky**: the contract exists only in code |
 | S28 | Run profile: process fields | `branchPrefix`, `maxItems`, `verify[].seats`, `redProofShapesWithoutOrchestrator`, `review.{mode, skill, onFail}` | Project | run-wave; target also the hand paths | `{}` | Run planner validation | **leaky**: `review.step` names a prose heading; `onFail` is unread on hand paths |
