@@ -6,7 +6,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { markerRoot, withMarkerLock } from '../lib/markers.mjs';
@@ -48,6 +48,20 @@ test('withMarkerLock runs its function once, releases the lock, and steals a sta
   const old = new Date(Date.now() - 60_000);
   utimesSync(`${path}.lock`, old, old);
   assert.equal(withMarkerLock(path, () => ++ran), 2, 'a lock older than the stale age is taken over');
+  assert.equal(existsSync(`${path}.lock`), false);
+  assert.deepEqual(readdirSync(dir), [], 'the taken-over file does not linger');
+});
+
+test('a stale lock taken over while the caller holds a fresh lock leaves the fresh lock alone', () => {
+  const dir = fresh('to-race-lock-fresh-');
+  const path = join(dir, 'marker.json');
+  withMarkerLock(path, () => {
+    // Inside the lock: a second caller that sees a live lock does not take it over, and gives up unlocked.
+    let ran = false;
+    withMarkerLock(path, () => (ran = true), { timeoutMs: 50 });
+    assert.equal(ran, true);
+    assert.equal(existsSync(`${path}.lock`), true, 'the holder lock is still there');
+  });
   assert.equal(existsSync(`${path}.lock`), false);
 });
 

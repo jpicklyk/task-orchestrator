@@ -84,7 +84,7 @@
 // violations, mirroring the seat-only note-missing filter above. A `warn`-mode item never trips
 // this (its `canAdvance` stays true), and a waived violation never blocks in any mode.
 
-import { unlinkSync } from 'fs';
+import { unlinkSync, existsSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { apiBaseUrl } from './lib/api-client.mjs';
@@ -104,6 +104,7 @@ const GATE_TIMEOUT_MS = 2000;
 // are sequential rounds, and separate timeouts would add up past the 5 s the hook is given (hooks-config.json).
 // What is left after it covers process start, the marker write and the answer.
 const HOOK_BUDGET_MS = 4000;
+const LOCK_SLACK_MS = 250;
 const BLOCKING_ROLES = new Set(['work', 'review']);
 
 function emitEmpty() {
@@ -395,13 +396,16 @@ async function main() {
       process.exit(0);
     }
 
-    // The marker is re-read under its lock: an item the agent recorded while the reads above ran stays.
-    updatePhaseGuardMarker(path, (current) => {
+    // The marker is re-read under its lock: an item the agent recorded while the reads above ran stays. A marker
+    // that is gone (a concurrent delete) is written back from what this run read. The lock wait is bounded by the
+    // deadline's time left, so the budget stays a bound.
+    updatePhaseGuardMarker(path, (read) => {
+      const current = existsSync(path) ? read : marker;
       const keptRoles = { ...current.enteredRoles };
       if (dropped) delete keptRoles[dropped];
       return { items: current.items.filter((id) => id !== dropped), blocks: Math.max(current.blocks, marker.blocks) + 1, enteredRoles: keptRoles,
         contextReadSeen: current.contextReadSeen || marker.contextReadSeen };
-    });
+    }, { timeoutMs: Math.min(1000, Math.max(0, deadline.remaining()) + LOCK_SLACK_MS) });
     // Served rule keys, read lazily: only when a hint would name a skillPointer, and only with a rootId.
     let served = null;
     if (blockers.some((b) => b.hintValid && b.gate.skillPointer)) {

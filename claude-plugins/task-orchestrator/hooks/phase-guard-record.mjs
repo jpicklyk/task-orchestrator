@@ -106,14 +106,15 @@ export function writePhaseGuardMarker(path, obj) {
 /**
  * Read-modify-write of the marker under its lock, so parallel hook runs (an agent's parallel tool calls, or the
  * guard's write after its network wait) take turns and none drops another's items. `change(marker)` gets the
- * marker as it is now and returns the marker to write, or null to write nothing. Returns what it returned.
+ * marker as it is now and returns the marker to write, or null to write nothing. `lockOptions` is
+ * withMarkerLock's (`timeoutMs`). Returns what it returned.
  */
-export function updatePhaseGuardMarker(path, change) {
+export function updatePhaseGuardMarker(path, change, lockOptions) {
   return withMarkerLock(path, () => {
     const next = change(readPhaseGuardMarker(path));
     if (next) writePhaseGuardMarker(path, next);
     return next;
-  });
+  }, lockOptions);
 }
 
 /**

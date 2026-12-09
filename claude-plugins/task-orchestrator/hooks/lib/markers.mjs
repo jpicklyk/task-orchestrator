@@ -1,5 +1,5 @@
 // Temp-dir marker files shared by the hooks. Pure at import; every function is fail-open.
-import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, openSync, closeSync, statSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, openSync, closeSync, statSync, linkSync } from 'fs';
 import { join, dirname } from 'path';
 import os from 'os';
 import { randomBytes } from 'crypto';
@@ -80,6 +80,29 @@ export function createMarkerOnce(path) {
 }
 
 /**
+ * Takes a lock file older than `staleMs` out of the way; true when it did (the caller retries at once). The lock is
+ * renamed to a name of its own, which only one waiter can win, never deleted by name: a waiter that deleted by
+ * name could remove the fresh lock the winner has just created. A file taken that turns out not to be stale
+ * (it was replaced between the check and the rename) is put back.
+ */
+function takeOverStaleLock(lock, staleMs) {
+  try {
+    if (Date.now() - statSync(lock).mtimeMs <= staleMs) return false;
+    const taken = `${lock}.stale.${process.pid}.${randomBytes(4).toString('hex')}`;
+    renameSync(lock, taken);
+    try {
+      if (Date.now() - statSync(taken).mtimeMs <= staleMs) linkSync(taken, lock); // fails when a new lock exists: fine
+    } catch {
+      // not restored: the holder's work is short and the lock is advisory
+    }
+    rmSync(taken, { force: true });
+    return true;
+  } catch {
+    return false; // released, or taken by another waiter, in the meantime
+  }
+}
+
+/**
  * Runs `fn` while holding the exclusive lock `<path>.lock`, so parallel hook processes take turns at a
  * read-modify-write of one marker. The lock is an exclusive-create file removed when `fn` returns; one older
  * than `staleMs` is a dead holder's and is taken over. Fail-open: when the lock cannot be taken within
@@ -98,15 +121,9 @@ export function withMarkerLock(path, fn, { timeoutMs = 1000, staleMs = 5000 } = 
         held = true;
         break;
       } catch (err) {
-        if (err?.code !== 'EEXIST') break;
-        try {
-          if (Date.now() - statSync(lock).mtimeMs > staleMs) {
-            rmSync(lock, { force: true });
-            continue;
-          }
-        } catch {
-          continue; // released between the create and the stat: try again
-        }
+        // EEXIST: held. EPERM, EACCES and EBUSY: on Windows a lock being deleted answers like a held one.
+        if (err?.code !== 'EEXIST' && !BUSY_CODES.has(err?.code)) break;
+        if (takeOverStaleLock(lock, staleMs)) continue;
         sleepSync(LOCK_POLL_MS);
       }
     }

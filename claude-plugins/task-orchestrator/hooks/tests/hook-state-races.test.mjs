@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -212,6 +212,8 @@ test('bug 2: parallel phase-guard-record runs each keep the item they recorded',
 
 function startGateStub({ gateDelayMs = 0, schemaDelayMs = 0, rulesHang = false, itemId }) {
   const sockets = new Set();
+  let gateSeen;
+  const gateArrived = new Promise((r) => (gateSeen = r));
   const span = { first: null, last: null }; // arrival of the first request, end of the last one (answered or given up on)
   const server = createServer((req, res) => {
     span.first ??= Date.now();
@@ -232,6 +234,7 @@ function startGateStub({ gateDelayMs = 0, schemaDelayMs = 0, rulesHang = false, 
         res.end(JSON.stringify(payload));
       }, delay);
       if (req.url === '/api/v1/ops/items_read' && body.select === 'context') {
+        gateSeen();
         reply(gateDelayMs, 200, {
           ok: true,
           data: {
@@ -259,6 +262,7 @@ function startGateStub({ gateDelayMs = 0, schemaDelayMs = 0, rulesHang = false, 
   return new Promise((r) =>
     server.listen(0, '127.0.0.1', () => {
       server.span = span;
+      server.gateArrived = gateArrived;
       server.origin = `http://127.0.0.1:${server.address().port}`;
       server.stop = () => {
         for (const s of sockets) s.destroy();
@@ -279,7 +283,7 @@ test('bug 2: an item recorded while phase-guard awaits the gate is kept when the
   const server = await startGateStub({ gateDelayMs: 1500, itemId: first });
   try {
     const guard = spawnNode(PG_HOOK, { session_id: sid, agent_id: AGENT, agent_type: 'task-orchestrator:implementer' }, tmp, { TASK_ORCHESTRATOR_API_URL: server.origin, cwd });
-    await new Promise((r) => setTimeout(r, 500)); // the guard has read its marker and waits for the gate
+    await server.gateArrived; // the guard has read its marker and now waits for the gate
     const rec = await spawnNode(RECORD_HOOK, advanceHookInput(sid, second), tmp, { TASK_ORCHESTRATOR_API_URL: server.origin });
     assert.equal(rec.status, 0, rec.stderr);
     const res = await guard;
@@ -288,6 +292,29 @@ test('bug 2: an item recorded while phase-guard awaits the gate is kept when the
     assert.equal(marker.blocks, 1);
     assert.deepEqual([...marker.items].sort(), [first, second].sort());
     assert.equal(marker.enteredRoles[second], 'work');
+  } finally {
+    await server.stop();
+  }
+});
+
+test('bug 2: a marker deleted while phase-guard awaits the gate is written back from what the guard read', async () => {
+  const tmp = fresh('to-race-gone-');
+  const cwd = fresh('to-race-gone-cwd-');
+  const sid = `race-${randomUUID()}`;
+  const first = uuid(1);
+  const path = withTmp(tmp, () => phaseGuardMarkerPath(sid, AGENT));
+  withTmp(tmp, () => writePhaseGuardMarker(path, { items: [first], blocks: 0, enteredRoles: { [first]: 'work' }, contextReadSeen: false }));
+  const server = await startGateStub({ gateDelayMs: 1000, itemId: first });
+  try {
+    const guard = spawnNode(PG_HOOK, { session_id: sid, agent_id: AGENT, agent_type: 'task-orchestrator:implementer' }, tmp, { TASK_ORCHESTRATOR_API_URL: server.origin, cwd });
+    await server.gateArrived;
+    unlinkSync(path);
+    const res = await guard;
+    assert.equal(JSON.parse(res.stdout).decision, 'block', res.stdout);
+    const marker = withTmp(tmp, () => readPhaseGuardMarker(path));
+    assert.equal(marker.blocks, 1);
+    assert.deepEqual(marker.items, [first]);
+    assert.equal(marker.enteredRoles[first], 'work');
   } finally {
     await server.stop();
   }
@@ -303,14 +330,14 @@ test('bug 9: phase-guard finishes inside its 5 s hook timeout when every network
   const sid = `race-${randomUUID()}`;
   const item = uuid(1);
   withTmp(tmp, () => writePhaseGuardMarker(phaseGuardMarkerPath(sid, AGENT), { items: [item], blocks: 0, enteredRoles: { [item]: 'work' }, contextReadSeen: false }));
-  // Gate and schema each answer just inside their own 2 s timeout, and the rules read never answers: the
-  // three rounds are sequential, so separate timeouts add up to about 5 s.
-  const server = await startGateStub({ gateDelayMs: 1900, schemaDelayMs: 1900, rulesHang: true, itemId: item });
+  // Gate and schema each answer inside their own 2 s timeout, and the rules read never answers: the three
+  // rounds are sequential, so separate timeouts add up to about 4.6 s, against 4.0 s under one deadline.
+  const server = await startGateStub({ gateDelayMs: 1800, schemaDelayMs: 1800, rulesHang: true, itemId: item });
   try {
     const res = await spawnNode(PG_HOOK, { session_id: sid, agent_id: AGENT, agent_type: 'task-orchestrator:implementer' }, tmp, { TASK_ORCHESTRATOR_API_URL: server.origin, cwd });
     assert.equal(JSON.parse(res.stdout).decision, 'block', res.stdout);
     // Measured at the stub, from the first request to the last one's end, so process start (slow under load)
-    // does not count: the unfixed hook gives the rules read its own full second and ends near 4.9 s.
+    // does not count: the unfixed hook gives the rules read its own full second and ends near 4.6 s.
     const spanMs = server.span.last - server.span.first;
     assert.ok(spanMs < 4300, `its network rounds took ${spanMs} ms, the shared deadline is 4 s`);
     const marker = withTmp(tmp, () => readPhaseGuardMarker(phaseGuardMarkerPath(sid, AGENT)));
