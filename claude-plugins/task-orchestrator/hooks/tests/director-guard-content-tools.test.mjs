@@ -38,8 +38,8 @@ const matcherRe = (m) => new RegExp('^(?:' + m + ')$');
 
 function group1Matcher() {
   const cfg = JSON.parse(readFileSync(HOOKS_CONFIG_PATH, 'utf8'));
-  const g = cfg.hooks.PreToolUse.filter((x) => !x.matcher.startsWith('^mcp__') && x.hooks.some((h) => String(h.command).includes('director-guard.mjs')));
-  assert.equal(g.length, 1, 'exactly one non-mcp director-guard group');
+  const g = cfg.hooks.PreToolUse.filter((x) => x.hooks.some((h) => String(h.command).includes('director-guard.mjs')));
+  assert.equal(g.length, 1, 'exactly one director-guard group');
   return g[0].matcher;
 }
 
@@ -57,20 +57,20 @@ test('S1: Artifact, ArtifactData, ArtifactComments, TaskOutput and LSP calls are
   for (const i of S1_INPUTS) denies(i, i.tool_name + ' ' + JSON.stringify(i.tool_input));
 });
 
-test('S2: the group-1 matcher covers the five new tools, still Read and REPL, and not SendMessage, ListAgents, TaskStop, ToolSearch', () => {
+test('S2: the guard matcher covers the five new tools, still Read and REPL, and not SendMessage, ListAgents, TaskStop, ToolSearch', () => {
   const m = group1Matcher();
-  assert.equal(m, "Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|WebFetch|WebSearch|ReadMcpResourceTool|ReadMcpResourceDirTool|Artifact|ArtifactData|ArtifactComments|TaskOutput|LSP|REPL");
+  assert.equal(m, "^(?:Skill|Read|Edit|Write|Bash|PowerShell|Monitor|Agent|Grep|Glob|NotebookEdit|Workflow|WebFetch|WebSearch|ReadMcpResourceTool|ReadMcpResourceDirTool|Artifact|ArtifactData|ArtifactComments|TaskOutput|LSP|REPL|mcp__.*)$");
   const re = matcherRe(m);
   for (const t of [...NEW_FIVE, 'Read', 'REPL']) assert.ok(re.test(t), t + ' should match');
   for (const t of ['SendMessage', 'ListAgents', 'TaskStop', 'ToolSearch']) assert.ok(!re.test(t), t + ' should not match');
 });
 
-test('S3: CONTENT_TOOLS is frozen, holds the nine names, and each is matched by group 1 and denies with {} input', () => {
+test('S3: CONTENT_TOOLS is frozen, holds the nine names, and each is matched by the guard matcher and denies with {} input', () => {
   assert.ok(Object.isFrozen(CONTENT_TOOLS));
   assert.deepEqual([...CONTENT_TOOLS].sort(), [...NINE].sort());
   const re = matcherRe(group1Matcher());
   for (const t of CONTENT_TOOLS) {
-    assert.ok(re.test(t), t + ' must be matched by the group-1 matcher');
+    assert.ok(re.test(t), t + ' must be matched by the guard matcher');
     denies(call(t, {}), t + ' with {}');
   }
 });

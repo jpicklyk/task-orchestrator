@@ -18,6 +18,7 @@
 //                                absent, requests are sent with no Authorization header.
 
 import { readFileSync } from 'fs';
+import { randomBytes } from 'crypto';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { locateConfig } from './config-locator.mjs';
@@ -27,9 +28,18 @@ import { callOp } from './lib/api-client.mjs';
 import { isKnowledgeSession } from './lib/session-profile.mjs';
 
 const MAX_SLUG_LENGTH = 64;
+const SUFFIX_LENGTH = 6;
 
-/** Derives a URL-safe slug from the plan's first H1 heading; falls back to a timestamp slug. */
+/**
+ * Derives a URL-safe slug from the plan's first H1 heading (a timestamp slug without one) and appends `-` plus a
+ * random hex suffix, so two plans with the same heading, or approved in the same minute, never share a slug. The
+ * whole slug stays within MAX_SLUG_LENGTH.
+ */
 function deriveSlug(planText) {
+  return `${deriveBaseSlug(planText)}-${randomBytes(SUFFIX_LENGTH / 2).toString('hex')}`;
+}
+
+function deriveBaseSlug(planText) {
   const headingMatch = planText.match(/^#\s+(.+)$/m);
   if (headingMatch) {
     const slug = headingMatch[1]
@@ -37,7 +47,7 @@ function deriveSlug(planText) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, MAX_SLUG_LENGTH)
+      .slice(0, MAX_SLUG_LENGTH - SUFFIX_LENGTH - 1)
       .replace(/-+$/g, '');
     if (slug) return slug;
   }
@@ -99,11 +109,12 @@ async function main() {
 
   const slug = deriveSlug(planText);
 
-  // One unconditional upsert (as the 3.x PUT was). callOp resolves null when no REST API is
-  // configured (stdio/local setups) and never rejects.
+  // One create-only upsert (expectedVersion 0: it never overwrites a document that already holds the slug; the
+  // random suffix makes that a collision only by chance, and a collision reports 'write failed' like any other
+  // failure). callOp resolves null when no REST API is configured (stdio/local setups) and never rejects.
   try {
     const res = await callOp('docs_write', {
-      ops: [{ op: 'upsert', rootId, kind: 'plan', slug, body: planText }],
+      ops: [{ op: 'upsert', rootId, kind: 'plan', slug, body: planText, expectedVersion: 0 }],
     });
     if (res === null) return notStashed('no REST API URL configured');
     const first = res.results && res.results[0];

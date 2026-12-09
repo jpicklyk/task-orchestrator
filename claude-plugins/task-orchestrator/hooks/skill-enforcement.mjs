@@ -55,6 +55,7 @@ import {
   preloadedSkills,
 } from './lib/seat-skill-state.mjs';
 import { SEAT_SKILLS_FEATURE } from './lib/seat-skills.mjs';
+import { configFingerprint } from './lib/config-fingerprint.mjs';
 
 const FACTS_TIMEOUT_MS = 1500;
 const DEADLINE_MS = 4000;
@@ -98,11 +99,15 @@ function mapsFromNotes(lists) {
   return { skillMap, maxLengthMap };
 }
 
-/** The session's schema facts: the cached marker, else one `config` `effective` read. Null when unavailable. */
-async function loadFacts(sessionId, rootId) {
+/**
+ * The session's schema facts: the cached marker, else one `config` `effective` read. Null when unavailable. The
+ * marker is keyed on the root id and the config fingerprint, so a mid-session edit or push of the config reads the
+ * facts again instead of serving the old ones.
+ */
+async function loadFacts(sessionId, rootId, fingerprint) {
   const path = sessionMarkerPath(sessionId, 'schema-facts');
   const cached = readMarker(path, null);
-  if (cached && isPlain(cached.skillMap) && isPlain(cached.maxLengthMap) && (cached.rootId ?? null) === rootId) {
+  if (cached && isPlain(cached.skillMap) && isPlain(cached.maxLengthMap) && (cached.rootId ?? null) === rootId && (cached.configFingerprint ?? null) === fingerprint) {
     return { skillMap: cached.skillMap, maxLengthMap: cached.maxLengthMap };
   }
   const op = rootId ? { op: 'effective', rootId } : { op: 'effective' };
@@ -114,222 +119,232 @@ async function loadFacts(sessionId, rootId) {
   const lists = r.schemas.filter(isPlain).map((sc) => sc.notes);
   if (isPlain(r.defaultSchema)) lists.push(r.defaultSchema.notes);
   const facts = mapsFromNotes(lists);
-  writeMarker(path, { rootId, ...facts });
+  writeMarker(path, { rootId, configFingerprint: fingerprint, ...facts });
   return facts;
 }
 
-// Read hook input from stdin
-const hookInput = readHookInput();
-if (!hookInput) process.exit(0);
+/** One hook call. A throw out of it is caught below: the hook fails open like its siblings. */
+async function main() {
+  // Read hook input from stdin
+  const hookInput = readHookInput();
+  if (!hookInput) process.exit(0);
 
-const ops = opsOf(hookInput.tool_input).filter((o) => o.op === 'upsert');
-if (ops.length === 0) process.exit(0);
+  const ops = opsOf(hookInput.tool_input).filter((o) => o.op === 'upsert');
+  if (ops.length === 0) process.exit(0);
 
-const configContent = locateConfig().text;
-if (!configContent) {
-  // No config file found — no skill requirements to enforce
-  process.exit(0);
-}
-
-if (!apiBaseUrl()) {
-  if (createMarkerOnce(sessionMarkerPath(hookInput.session_id, 'inert-skill-enforcement'))) {
-    emitSystemMessage(INERT_MESSAGE);
-  } else {
-    emitEmpty();
+  const located = locateConfig();
+  const configContent = located.text;
+  if (!configContent) {
+    // No config file found — no skill requirements to enforce
+    process.exit(0);
   }
-  process.exit(0);
-}
 
-const sessionFacts = await loadFacts(hookInput.session_id, parseRootId(configContent));
-if (!sessionFacts) process.exit(0);
+  if (!apiBaseUrl()) {
+    if (createMarkerOnce(sessionMarkerPath(hookInput.session_id, 'inert-skill-enforcement'))) {
+      emitSystemMessage(INERT_MESSAGE);
+    } else {
+      emitEmpty();
+    }
+    process.exit(0);
+  }
 
-// --- Once-per-(session, item, key) marker -----------------------------------------------
-// Fail-open discipline lives in lib/markers.mjs: any I/O error is treated as "no marker" /
-// "write silently dropped"; a marker failure must never crash the hook. The file is
-// <tmp>/task-orchestrator/<session>/skill-enforce.json.
+  const sessionFacts = await loadFacts(hookInput.session_id, parseRootId(configContent), configFingerprint(located.bytes));
+  if (!sessionFacts) process.exit(0);
 
-const marker = sessionMarkerPath(hookInput.session_id, 'skill-enforce');
-const warnedPairs = readMarker(marker);
+  // --- Once-per-(session, item, key) marker -----------------------------------------------
+  // Fail-open discipline lives in lib/markers.mjs: any I/O error is treated as "no marker" /
+  // "write silently dropped"; a marker failure must never crash the hook. The file is
+  // <tmp>/task-orchestrator/<session>/skill-enforce.json.
 
-// Per-item schema view, once per distinct itemId per invocation. A usable view (not schemaFree)
-// replaces the session maps for that item's ops. `enforceable` is true only for a usable view whose
-// `features` lists seatSkills: the subagent denial rests on that view alone, never on the session maps.
-const itemMaps = new Map();
-async function mapsFor(itemId) {
-  if (typeof itemId !== 'string' || !ITEM_ID_RE.test(itemId)) return { ...sessionFacts, enforceable: false };
-  if (!itemMaps.has(itemId)) {
-    let view = { ...sessionFacts, enforceable: false };
-    try {
-      const timeoutMs = budgetFor(FACTS_TIMEOUT_MS);
-      const res = timeoutMs === null ? null : await callOp('items_read', { select: 'schema', itemId }, { timeoutMs });
-      if (res && res.ok === true && isPlain(res.data) && res.data.schemaFree !== true && Array.isArray(res.data.notes)) {
-        const features = res.data.features;
-        view = {
-          ...mapsFromNotes([res.data.notes]),
-          enforceable: Array.isArray(features) && features.includes(SEAT_SKILLS_FEATURE),
-        };
+  const marker = sessionMarkerPath(hookInput.session_id, 'skill-enforce');
+  const warnedPairs = readMarker(marker);
+
+  // Per-item schema view, once per distinct itemId per invocation. A usable view (not schemaFree)
+  // replaces the session maps for that item's ops. `enforceable` is true only for a usable view whose
+  // `features` lists seatSkills: the subagent denial rests on that view alone, never on the session maps.
+  const itemMaps = new Map();
+  async function mapsFor(itemId) {
+    if (typeof itemId !== 'string' || !ITEM_ID_RE.test(itemId)) return { ...sessionFacts, enforceable: false };
+    if (!itemMaps.has(itemId)) {
+      let view = { ...sessionFacts, enforceable: false };
+      try {
+        const timeoutMs = budgetFor(FACTS_TIMEOUT_MS);
+        const res = timeoutMs === null ? null : await callOp('items_read', { select: 'schema', itemId }, { timeoutMs });
+        if (res && res.ok === true && isPlain(res.data) && res.data.schemaFree !== true && Array.isArray(res.data.notes)) {
+          const features = res.data.features;
+          view = {
+            ...mapsFromNotes([res.data.notes]),
+            enforceable: Array.isArray(features) && features.includes(SEAT_SKILLS_FEATURE),
+          };
+        }
+      } catch {
+        // keep the session maps, never enforceable
       }
-    } catch {
-      // keep the session maps, never enforceable
+      itemMaps.set(itemId, view);
     }
-    itemMaps.set(itemId, view);
-  }
-  return itemMaps.get(itemId);
-}
-
-// Placeholder patterns that indicate the skill framework was NOT followed.
-// Defined at module scope — compiled once, shared across all note checks.
-const PLACEHOLDER_PATTERNS = [
-  /^n\/?a$/i,
-  /^looks?\s+(fine|good|ok)/i,
-  /^no\s+issues?\s*(found)?/i,
-  /^todo$/i,
-  /^placeholder$/i,
-  /^tbd$/i,
-  /^pending$/i,
-  /^will\s+fill\s+(later|soon)/i
-];
-
-// Default minimum character count for a note body to be considered substantive.
-const DEFAULT_SUBSTANTIVE_LENGTH = 200;
-
-// Effective substantive floor for a key: when the key's configured maxLength is small
-// (< 800), a flat 200-char floor would be unreachable for a compliant note, so the floor
-// scales down with maxLength instead. Otherwise the default 200-char floor applies.
-function substantiveFloor(maxLengthMap, key) {
-  const maxLength = Object.prototype.hasOwnProperty.call(maxLengthMap, key) ? maxLengthMap[key] : undefined;
-  if (Number.isInteger(maxLength) && maxLength < 800) {
-    return Math.min(DEFAULT_SUBSTANTIVE_LENGTH, Math.floor(maxLength / 4));
-  }
-  return DEFAULT_SUBSTANTIVE_LENGTH;
-}
-
-// Check each note being upserted against skill requirements
-const warnings = [];
-const candidates = [];
-const newlyWarnedPairs = [];
-// Subagent only: every upsert op whose note has pointers in an enforceable item view, whatever its body
-// (the loaded-skill check).
-const agentId = typeof hookInput.agent_id === 'string' && hookInput.agent_id !== '' ? hookInput.agent_id : null;
-const pointerOps = [];
-
-for (const note of ops) {
-  const { key, body, bodyFromFile, itemId } = note;
-  if (!key) continue;
-  const { skillMap, maxLengthMap, enforceable } = await mapsFor(itemId);
-  if (!Object.prototype.hasOwnProperty.call(skillMap, key)) continue;
-  if (agentId && enforceable) {
-    const names = (Array.isArray(skillMap[key]) ? skillMap[key] : [skillMap[key]]).filter((s) => typeof s === 'string' && s);
-    if (names.length > 0) pointerOps.push({ itemId, key, names });
+    return itemMaps.get(itemId);
   }
 
-  // bodyFromFile notes are resolved and size-checked server-side (the server validates
-  // existence and the 65536-byte cap); the hook has no access to that file's content, so
-  // it cannot apply the length/placeholder heuristic. Skip it rather than misjudging a
-  // substantive file-backed note as length 0. A short literal `body` is unaffected.
-  if (typeof bodyFromFile === 'string' && bodyFromFile.length > 0) continue;
+  // Placeholder patterns that indicate the skill framework was NOT followed.
+  // Defined at module scope — compiled once, shared across all note checks.
+  const PLACEHOLDER_PATTERNS = [
+    /^n\/?a$/i,
+    /^looks?\s+(fine|good|ok)/i,
+    /^no\s+issues?\s*(found)?/i,
+    /^todo$/i,
+    /^placeholder$/i,
+    /^tbd$/i,
+    /^pending$/i,
+    /^will\s+fill\s+(later|soon)/i
+  ];
 
-  const dedupKey = `${itemId}::${key}`;
-  if (warnedPairs[dedupKey]) continue; // already suggested once this session for this item+key
+  // Default minimum character count for a note body to be considered substantive.
+  const DEFAULT_SUBSTANTIVE_LENGTH = 200;
 
-  const raw = skillMap[key];
-  const skills = (Array.isArray(raw) ? raw : [raw]).filter((s) => typeof s === 'string' && s);
-  if (skills.length === 0) continue;
-  const trimmedBody = (body || '').trim();
-  const bodyLen = trimmedBody.length;
-  const floor = substantiveFloor(maxLengthMap, key);
-
-  // Only check placeholders on short bodies — long notes that happen to start
-  // with "Looks fine..." followed by substantive analysis should not be flagged.
-  const isPlaceholder = bodyLen < floor &&
-    PLACEHOLDER_PATTERNS.some(p => p.test(trimmedBody));
-
-  if (!body || bodyLen < floor || isPlaceholder) {
-    candidates.push({ key, skills, pair: dedupKey });
-  }
-}
-
-if (candidates.length === 0 && pointerOps.length === 0) {
-  process.exit(0);
-}
-
-// Served rule keys, read once and only now that advice or the loaded-skill check would name a pointer.
-const rootId = parseRootId(configContent);
-const rulesTimeoutMs = budgetFor(RULES_TIMEOUT_MS);
-const servedKeys =
-  rootId && rulesTimeoutMs !== null ? await loadServedRuleKeys(hookInput.session_id, rootId, { timeoutMs: rulesTimeoutMs }) : null;
-
-// Subagent loaded-skill check: never without a served-rules answer (a rule pointer is never required).
-// An unwritable probe (the marker root cannot record the fix) turns the check off for this call: no denial,
-// and the skill advice comes back.
-// `checked` holds the (item, key) pairs the check covered; only those lose their skill advice.
-const checked = new Set();
-const denials = [];
-if (agentId !== null && servedKeys !== null && pointerOps.length > 0) {
-  const preloaded = preloadedSkills(hookInput.agent_type);
-  let armed = null;
-  for (const { itemId, key, names } of pointerOps) {
-    const pair = `${itemId}::${key}`;
-    if (checked.has(pair)) continue;
-    checked.add(pair);
-    const { skills } = splitPointers(names, servedKeys);
-    const missing = missingSkills(hookInput.session_id, agentId, skills, preloaded);
-    if (missing.length === 0) continue;
-    if (armed === null) armed = armDenial(hookInput.session_id, agentId);
-    if (!armed) {
-      checked.clear();
-      denials.length = 0;
-      break;
+  // Effective substantive floor for a key: when the key's configured maxLength is small
+  // (< 800), a flat 200-char floor would be unreachable for a compliant note, so the floor
+  // scales down with maxLength instead. Otherwise the default 200-char floor applies.
+  function substantiveFloor(maxLengthMap, key) {
+    const maxLength = Object.prototype.hasOwnProperty.call(maxLengthMap, key) ? maxLengthMap[key] : undefined;
+    if (Number.isInteger(maxLength) && maxLength < 800) {
+      return Math.min(DEFAULT_SUBSTANTIVE_LENGTH, Math.floor(maxLength / 4));
     }
-    denials.push(
-      `${NOTE_SKILL_REQUIRED_PREFIX} the note "${key}" on item ${itemId} needs ${quoteList(missing)} loaded first. ` +
-        `Invoke each with the Skill tool, then retry this write. ${bindingSourceText('schema')} ${UNKNOWN_SKILL_TEXT}`,
-    );
+    return DEFAULT_SUBSTANTIVE_LENGTH;
   }
-}
 
-if (denials.length > 0) {
-  emitDeny(denials.join('\n\n'));
-  process.exit(0);
-}
+  // Check each note being upserted against skill requirements
+  const warnings = [];
+  const candidates = [];
+  const newlyWarnedPairs = [];
+  // Subagent only: every upsert op whose note has pointers in an enforceable item view, whatever its body
+  // (the loaded-skill check).
+  const agentId = typeof hookInput.agent_id === 'string' && hookInput.agent_id !== '' ? hookInput.agent_id : null;
+  const pointerOps = [];
 
-for (const { key, skills: names, pair } of candidates) {
-  const { rules, skills } = splitPointers(names, servedKeys);
-  const paragraphs = [];
-  if (rules.length > 0) {
-    paragraphs.push(
-      `⊘ RULE SUGGESTED — the note "${key}" is schema-bound to served rule(s) ${rules.map((r) => `"${r}"`).join(', ')}. ` +
-      `If you have not already, fetch ${rules.map((r) => `rule "${r}"`).join(', then ')} with config op "rules" (rootId ${rootId}) ` +
-      `and follow it before finalizing this note. (Shown once per item+key per session.)`
-    );
+  for (const note of ops) {
+    const { key, body, bodyFromFile, itemId } = note;
+    if (!key) continue;
+    const { skillMap, maxLengthMap, enforceable } = await mapsFor(itemId);
+    if (!Object.prototype.hasOwnProperty.call(skillMap, key)) continue;
+    if (agentId && enforceable) {
+      const names = (Array.isArray(skillMap[key]) ? skillMap[key] : [skillMap[key]]).filter((s) => typeof s === 'string' && s);
+      if (names.length > 0) pointerOps.push({ itemId, key, names });
+    }
+
+    // bodyFromFile notes are resolved and size-checked server-side (the server validates
+    // existence and the 65536-byte cap); the hook has no access to that file's content, so
+    // it cannot apply the length/placeholder heuristic. Skip it rather than misjudging a
+    // substantive file-backed note as length 0. A short literal `body` is unaffected.
+    if (typeof bodyFromFile === 'string' && bodyFromFile.length > 0) continue;
+
+    const dedupKey = `${itemId}::${key}`;
+    if (warnedPairs[dedupKey]) continue; // already suggested once this session for this item+key
+
+    const raw = skillMap[key];
+    const skills = (Array.isArray(raw) ? raw : [raw]).filter((s) => typeof s === 'string' && s);
+    if (skills.length === 0) continue;
+    const trimmedBody = (body || '').trim();
+    const bodyLen = trimmedBody.length;
+    const floor = substantiveFloor(maxLengthMap, key);
+
+    // Only check placeholders on short bodies — long notes that happen to start
+    // with "Looks fine..." followed by substantive analysis should not be flagged.
+    const isPlaceholder = bodyLen < floor &&
+      PLACEHOLDER_PATTERNS.some(p => p.test(trimmedBody));
+
+    if (!body || bodyLen < floor || isPlaceholder) {
+      candidates.push({ key, skills, pair: dedupKey });
+    }
   }
-  // A pair the loaded-skill check covered is denied or already on record: no skill advice for it.
-  if (skills.length > 0 && !checked.has(pair)) {
-    paragraphs.push(
-      `⊘ SKILL SUGGESTED — the note "${key}" is schema-bound to the ${skills.map((s) => `/${s}`).join(', ')} framework${skills.length > 1 ? 's' : ''}. ` +
-      `If you have not already, invoke the Skill tool with ${skills.map((s) => `skill="${s}"`).join(', then ')} and incorporate ` +
-      `its structured evaluation before finalizing this note. If the Skill tool reports ` +
-      `'Unknown skill', the schema's skill pointer is invalid — log that as an observation ` +
-      `instead of retrying. (Shown once per item+key per session.)`
-    );
+
+  if (candidates.length === 0 && pointerOps.length === 0) {
+    process.exit(0);
   }
-  if (paragraphs.length === 0) continue;
-  warnings.push(paragraphs.join('\n'));
-  newlyWarnedPairs.push(pair);
-}
 
-for (const pair of newlyWarnedPairs) {
-  warnedPairs[pair] = true;
-}
-if (newlyWarnedPairs.length > 0) writeMarker(marker, warnedPairs);
+  // Served rule keys, read once and only now that advice or the loaded-skill check would name a pointer.
+  const rootId = parseRootId(configContent);
+  const rulesTimeoutMs = budgetFor(RULES_TIMEOUT_MS);
+  const servedKeys =
+    rootId && rulesTimeoutMs !== null ? await loadServedRuleKeys(hookInput.session_id, rootId, { timeoutMs: rulesTimeoutMs }) : null;
 
-if (warnings.length === 0) {
-  process.exit(0);
-}
-
-emit({
-  hookSpecificOutput: {
-    hookEventName: "PreToolUse",
-    additionalContext: warnings.join('\n\n')
+  // Subagent loaded-skill check: never without a served-rules answer (a rule pointer is never required).
+  // An unwritable probe (the marker root cannot record the fix) turns the check off for this call: no denial,
+  // and the skill advice comes back.
+  // `checked` holds the (item, key) pairs the check covered; only those lose their skill advice.
+  const checked = new Set();
+  const denials = [];
+  if (agentId !== null && servedKeys !== null && pointerOps.length > 0) {
+    const preloaded = preloadedSkills(hookInput.agent_type);
+    let armed = null;
+    for (const { itemId, key, names } of pointerOps) {
+      const pair = `${itemId}::${key}`;
+      if (checked.has(pair)) continue;
+      checked.add(pair);
+      const { skills } = splitPointers(names, servedKeys);
+      const missing = missingSkills(hookInput.session_id, agentId, skills, preloaded);
+      if (missing.length === 0) continue;
+      if (armed === null) armed = armDenial(hookInput.session_id, agentId);
+      if (!armed) {
+        checked.clear();
+        denials.length = 0;
+        break;
+      }
+      denials.push(
+        `${NOTE_SKILL_REQUIRED_PREFIX} the note "${key}" on item ${itemId} needs ${quoteList(missing)} loaded first. ` +
+          `Invoke each with the Skill tool, then retry this write. ${bindingSourceText('schema')} ${UNKNOWN_SKILL_TEXT}`,
+      );
+    }
   }
-});
+
+  if (denials.length > 0) {
+    emitDeny(denials.join('\n\n'));
+    process.exit(0);
+  }
+
+  for (const { key, skills: names, pair } of candidates) {
+    const { rules, skills } = splitPointers(names, servedKeys);
+    const paragraphs = [];
+    if (rules.length > 0) {
+      paragraphs.push(
+        `⊘ RULE SUGGESTED — the note "${key}" is schema-bound to served rule(s) ${rules.map((r) => `"${r}"`).join(', ')}. ` +
+        `If you have not already, fetch ${rules.map((r) => `rule "${r}"`).join(', then ')} with config op "rules" (rootId ${rootId}) ` +
+        `and follow it before finalizing this note. (Shown once per item+key per session.)`
+      );
+    }
+    // A pair the loaded-skill check covered is denied or already on record: no skill advice for it.
+    if (skills.length > 0 && !checked.has(pair)) {
+      paragraphs.push(
+        `⊘ SKILL SUGGESTED — the note "${key}" is schema-bound to the ${skills.map((s) => `/${s}`).join(', ')} framework${skills.length > 1 ? 's' : ''}. ` +
+        `If you have not already, invoke the Skill tool with ${skills.map((s) => `skill="${s}"`).join(', then ')} and incorporate ` +
+        `its structured evaluation before finalizing this note. If the Skill tool reports ` +
+        `'Unknown skill', the schema's skill pointer is invalid — log that as an observation ` +
+        `instead of retrying. (Shown once per item+key per session.)`
+      );
+    }
+    if (paragraphs.length === 0) continue;
+    warnings.push(paragraphs.join('\n'));
+    newlyWarnedPairs.push(pair);
+  }
+
+  for (const pair of newlyWarnedPairs) {
+    warnedPairs[pair] = true;
+  }
+  if (newlyWarnedPairs.length > 0) writeMarker(marker, warnedPairs);
+
+  if (warnings.length === 0) {
+    process.exit(0);
+  }
+
+  emit({
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      additionalContext: warnings.join('\n\n')
+    }
+  });
+}
+
+try {
+  await main();
+} catch {
+  emitEmpty();
+}

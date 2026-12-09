@@ -45,7 +45,7 @@ function profileLine(entry, mode) {
   const fallback = mode === 'schema' ? 'unset' : 'class default';
   const model = str(d.model) ?? fallback;
   const effort = str(d.effort) ?? fallback;
-  return `↳ ${entry.itemId} now in ${entry.newRole}; dispatch profile: agent=${agent} model=${model} effort=${effort} - pass model and effort explicitly`;
+  return `\u21b3 ${entry.itemId} now in ${entry.newRole}; dispatch profile: agent=${agent} model=${model} effort=${effort} - pass model and effort explicitly`;
 }
 
 /**
@@ -67,7 +67,7 @@ function seatLine(entry, schema) {
   const agent = str(d.agent) ?? 'none';
   const model = str(d.model) ?? 'unset';
   const effort = str(d.effort) ?? 'unset';
-  return `↳ ${entry.itemId} now in ${entry.newRole}; seat ${owner.name} dispatch: agent=${agent} model=${model} effort=${effort} - pass model and effort explicitly`;
+  return `\u21b3 ${entry.itemId} now in ${entry.newRole}; seat ${owner.name} dispatch: agent=${agent} model=${model} effort=${effort} - pass model and effort explicitly`;
 }
 
 /** The served schema of one item, or null on any failure (an error envelope, a timeout). */

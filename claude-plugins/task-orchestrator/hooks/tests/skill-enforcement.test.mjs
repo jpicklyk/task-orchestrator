@@ -573,3 +573,41 @@ test('S12: the inert line is not emitted for a non-upsert call even with a locat
   assert.ok(['', '{}'].includes(res.stdout.trim()), res.stdout);
   assert.ok(!res.stdout.includes('inert'), res.stdout);
 });
+
+// ── bug 17 (f007b425): the cached facts follow the config, and the hook fails open ───────────────
+
+const NEW_NOTE = { key: 'fresh-note', role: 'review', required: true, description: 'Added by a later push', skill: 'review-quality' };
+
+test('bug 17: the session facts are keyed on the config fingerprint -- changed config bytes in the same session fetch the facts again', async () => {
+  const effective = (n) => (n === 1 ? effectiveReply(effectiveData(UNION_NOTES)) : effectiveReply(effectiveData([NEW_NOTE])));
+  await withStub({ effective }, BOOTSTRAP, async (server, fx) => {
+    const sessionId = `test-fingerprint-${randomUUID()}`;
+    const first = await runHook(fx.dir, upsertPayload(sessionId, [{ itemId: 'item-1', key: 'security-assessment', role: 'review', body: 'too short' }]), { apiUrl: server.origin, tmp: fx.tmp });
+    assert.ok(adv(first).includes('security-assessment'), first.stdout);
+    // a mid-session edit of the config (same rootId) is a push: the schema facts behind it may have changed
+    writeConfig(fx.dir, `${BOOTSTRAP}# edited mid-session\n`);
+    const second = await runHook(fx.dir, upsertPayload(sessionId, [{ itemId: 'item-2', key: 'fresh-note', role: 'review', body: 'too short' }]), { apiUrl: server.origin, tmp: fx.tmp });
+    assert.equal(server.effectiveRequests().length, 2, 'changed config bytes must not reuse the cached facts');
+    assert.ok(adv(second).includes('fresh-note'), second.stdout);
+  });
+});
+
+test('bug 17: identical config bytes keep reusing the cached facts (one effective request per session)', async () => {
+  await withStub({}, BOOTSTRAP, async (server, fx) => {
+    const sessionId = `test-fingerprint-same-${randomUUID()}`;
+    await runHook(fx.dir, upsertPayload(sessionId, [{ itemId: 'item-1', key: 'security-assessment', role: 'review', body: 'too short' }]), { apiUrl: server.origin, tmp: fx.tmp });
+    writeConfig(fx.dir, BOOTSTRAP);
+    await runHook(fx.dir, upsertPayload(sessionId, [{ itemId: 'item-2', key: 'quick-review', role: 'review', body: 'x'.repeat(20) }]), { apiUrl: server.origin, tmp: fx.tmp });
+    assert.equal(server.effectiveRequests().length, 1);
+  });
+});
+
+test('bug 17: a throw inside the hook fails open like its siblings (exit 0, {}), not a noisy exit 1', async () => {
+  await withStub({}, BOOTSTRAP, async (server, fx) => {
+    // a non-string body on a skill-bound key makes the length check throw a TypeError
+    const res = await runHook(fx.dir, upsertPayload(`test-throw-${randomUUID()}`, [{ itemId: 'item-1', key: 'security-assessment', role: 'review', body: 42 }]), { apiUrl: server.origin, tmp: fx.tmp });
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(res.stdout.trim(), '{}');
+    assert.equal(res.stderr.trim(), '', 'a fail-open hook leaves stderr quiet');
+  });
+});
