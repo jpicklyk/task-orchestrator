@@ -20,7 +20,6 @@ import io.github.jpicklyk.mcptask.current.lifecycle.NextItemRecommender
 import io.github.jpicklyk.mcptask.current.lifecycle.PendingDecisionWithdrawal
 import io.github.jpicklyk.mcptask.current.lifecycle.WorkViewQueries
 import io.github.jpicklyk.mcptask.current.note.NoteCommandService
-import io.github.jpicklyk.mcptask.current.platform.eventrecording.UnscopedUnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.idempotency.IdempotencyService
 import io.github.jpicklyk.mcptask.current.platform.port.BodySource
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
@@ -32,6 +31,7 @@ import io.github.jpicklyk.mcptask.current.run.RunDecisionPort
 import io.github.jpicklyk.mcptask.current.run.RunRollupSnapshot
 import io.github.jpicklyk.mcptask.current.run.RunService
 import io.github.jpicklyk.mcptask.current.run.SeatService
+import io.github.jpicklyk.mcptask.current.server.eventrecording.UnscopedUnitOfWork
 import java.util.UUID
 
 /**

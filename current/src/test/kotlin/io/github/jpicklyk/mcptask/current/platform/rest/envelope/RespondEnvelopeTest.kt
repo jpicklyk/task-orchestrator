@@ -11,7 +11,7 @@ import io.github.jpicklyk.mcptask.current.model.error.ErrorFixtures
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.platform.envelope.EnvelopeEncoder
 import io.github.jpicklyk.mcptask.current.platform.port.BatchExecution
-import io.github.jpicklyk.mcptask.current.platform.rest.error.installApiStatusPages
+import io.github.jpicklyk.mcptask.current.server.rest.error.installApiStatusPages
 import io.github.jpicklyk.mcptask.current.test.EnvelopeConformance
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse

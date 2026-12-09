@@ -1,7 +1,7 @@
 package io.github.jpicklyk.mcptask.current.item.internal.sqlite
 
 import io.github.jpicklyk.mcptask.current.item.WorkItemRepository
-import io.github.jpicklyk.mcptask.current.model.item.AncestorChain
+import io.github.jpicklyk.mcptask.current.item.internal.domain.AncestorChain
 import io.github.jpicklyk.mcptask.current.model.item.MAX_TRAVERSAL_DEPTH
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem

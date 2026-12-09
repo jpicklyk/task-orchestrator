@@ -20,7 +20,7 @@ import io.github.jpicklyk.mcptask.current.model.knowledge.RefKind
 import io.github.jpicklyk.mcptask.current.platform.port.StoreWrite
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
-import java.security.MessageDigest
+import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 import java.util.UUID
 
 /**
@@ -332,11 +332,7 @@ class DocumentService(
         fun normalize(body: String): String = body.replace("\r\n", "\n")
 
         /** SHA-256 hex (lowercase) of [body]'s UTF-8 bytes. */
-        fun contentHash(body: String): String =
-            MessageDigest
-                .getInstance("SHA-256")
-                .digest(body.toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it) }
+        fun contentHash(body: String): String = sha256Hex(body)
 
         private fun invalidRequest(
             field: String,

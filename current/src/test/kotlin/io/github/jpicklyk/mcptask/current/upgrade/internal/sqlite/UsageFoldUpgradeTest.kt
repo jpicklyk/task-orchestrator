@@ -1,12 +1,12 @@
 package io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite
 
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
-import io.github.jpicklyk.mcptask.current.platform.retention.RetentionPruner
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.platform.settings.RetentionSettings
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.sqlite.SqliteUnitOfWork
 import io.github.jpicklyk.mcptask.current.server.DefaultRepositoryProvider
+import io.github.jpicklyk.mcptask.current.server.retention.RetentionPruner
 import io.github.jpicklyk.mcptask.current.telemetry.internal.app.UsageDailyFolder
 import io.github.jpicklyk.mcptask.current.telemetry.internal.sqlite.CallRow
 import io.github.jpicklyk.mcptask.current.telemetry.internal.sqlite.FoldRow

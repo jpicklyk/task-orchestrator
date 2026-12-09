@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 /**
  * Independent guard (test-author seat, item ad684e46 / Q17, scenario S11): production code reads the process environment in
  * exactly three files, `platform/settings/AppConfig.kt`, `platform/settings/EnvBoolean.kt` and
- * `platform/logging/LogFileAppenderInstaller.kt`. A plain ban with a fixed allow-list and no ratchet baseline (decision
+ * `server/logging/LogFileAppenderInstaller.kt`. A plain ban with a fixed allow-list and no ratchet baseline (decision
  * D11): any code line outside those files that mentions `System.getenv` or `System::getenv` fails with the file list.
  *
  * Oracle: task-scope section 1.7 ("Production `System.getenv` / `System::getenv` survives only in ..."), the guard description
@@ -32,7 +32,7 @@ class EnvAccessTest {
         setOf(
             "platform/settings/AppConfig.kt",
             "platform/settings/EnvBoolean.kt",
-            "platform/logging/LogFileAppenderInstaller.kt"
+            "server/logging/LogFileAppenderInstaller.kt"
         )
 
     private val envAccess =

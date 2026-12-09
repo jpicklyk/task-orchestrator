@@ -1,6 +1,18 @@
 package io.github.jpicklyk.mcptask.current.platform.security
 
-import io.github.jpicklyk.mcptask.current.platform.support.sha256Hex
+import java.security.MessageDigest
+
+/**
+ * The SHA-256 digest of [bytes]. This file is the single server-side definition of the SHA-256 primitives: every digest
+ * in the server goes through [sha256], [sha256Hex] or [configFingerprint].
+ */
+fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
+
+/** The SHA-256 digest of [bytes] as a lowercase hex string. */
+fun sha256Hex(bytes: ByteArray): String = sha256(bytes).joinToString("") { "%02x".format(it) }
+
+/** The SHA-256 digest of the UTF-8 bytes of [text] as a lowercase hex string. */
+fun sha256Hex(text: String): String = sha256Hex(text.toByteArray(Charsets.UTF_8))
 
 /**
  * Normalizes [configYaml] for fingerprinting: strips exactly one leading UTF-8 BOM (U+FEFF) if

@@ -10,8 +10,8 @@ import com.networknt.schema.SpecVersion
 import com.networknt.schema.ValidationMessage
 import io.github.jpicklyk.mcptask.current.config.ConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
-import io.github.jpicklyk.mcptask.current.config.ConfigViolation
 import io.github.jpicklyk.mcptask.current.config.internal.app.CanonicalConfigJson
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 
 /**
  * The ONE production admission validator (Q32): the JSON Schema pass ([NetworkntConfigStructuralValidator]) in front of

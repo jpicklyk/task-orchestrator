@@ -4,6 +4,7 @@ import io.github.jpicklyk.mcptask.current.config.internal.wire.GlobalConfigFile
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.test.withoutSeatsExplicitAdvisories
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test

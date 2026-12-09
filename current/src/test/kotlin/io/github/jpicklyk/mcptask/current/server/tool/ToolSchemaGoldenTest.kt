@@ -2,9 +2,9 @@ package io.github.jpicklyk.mcptask.current.server.tool
 
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
-import io.github.jpicklyk.mcptask.current.platform.tool.ToolSchemaRenderer
 import io.github.jpicklyk.mcptask.current.platform.tool.knowledge
 import io.github.jpicklyk.mcptask.current.platform.tool.orchestration
+import io.github.jpicklyk.mcptask.current.server.tool.ToolSchemaRenderer
 import io.github.jpicklyk.mcptask.current.test.tools.FixtureTools
 import io.github.jpicklyk.mcptask.current.test.tools.ToolGoldens
 import kotlinx.serialization.json.Json

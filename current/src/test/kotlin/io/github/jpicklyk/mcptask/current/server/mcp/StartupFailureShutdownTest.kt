@@ -1,11 +1,11 @@
 package io.github.jpicklyk.mcptask.current.server.mcp
 
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.server.CurrentMcpServer
 import io.github.jpicklyk.mcptask.current.server.Failed
 import io.github.jpicklyk.mcptask.current.server.Reason
 import io.github.jpicklyk.mcptask.current.server.RepairCompleted
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.mockk.every
 import io.mockk.spyk
 import io.mockk.unmockkAll

@@ -5,7 +5,6 @@ import io.github.jpicklyk.mcptask.current.config.ConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.config.ConfigLayer
 import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
-import io.github.jpicklyk.mcptask.current.config.ConfigViolation
 import io.github.jpicklyk.mcptask.current.config.GlobalConfigSource
 import io.github.jpicklyk.mcptask.current.config.LayerBackedGlobalLookup
 import io.github.jpicklyk.mcptask.current.config.OrchestratorBinding
@@ -13,6 +12,7 @@ import io.github.jpicklyk.mcptask.current.config.ParseMode
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals

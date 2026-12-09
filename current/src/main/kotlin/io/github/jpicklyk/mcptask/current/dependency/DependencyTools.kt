@@ -7,21 +7,14 @@ import io.github.jpicklyk.mcptask.current.dependency.internal.wire.depsFanOutOp
 import io.github.jpicklyk.mcptask.current.dependency.internal.wire.depsGraphSelect
 import io.github.jpicklyk.mcptask.current.dependency.internal.wire.depsLinearOp
 import io.github.jpicklyk.mcptask.current.dependency.internal.wire.depsListSelect
-import io.github.jpicklyk.mcptask.current.platform.idempotency.IdempotencyCodec
+import io.github.jpicklyk.mcptask.current.platform.idempotency.JsonObjectCodec
 import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 const val DEPS_READ = "deps_read"
 
 const val DEPS_WRITE = "deps_write"
-
-private object JsonObjectCodec : IdempotencyCodec<JsonObject> {
-    override fun encode(value: JsonObject): JsonElement = value
-
-    override fun decode(json: JsonElement): JsonObject = json as JsonObject
-}
 
 /** The dependency slice's contribution to the tool registry: the `deps_read` and `deps_write` tools, in the registry's order. */
 object DependencyTools {

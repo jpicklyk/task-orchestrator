@@ -1,7 +1,7 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
 import io.github.jpicklyk.mcptask.current.config.ConfigStructuralValidator
-import io.github.jpicklyk.mcptask.current.config.ConfigViolation
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import org.junit.jupiter.api.Test
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml

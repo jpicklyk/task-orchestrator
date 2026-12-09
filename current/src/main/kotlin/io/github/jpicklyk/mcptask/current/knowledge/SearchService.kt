@@ -11,7 +11,7 @@ import io.github.jpicklyk.mcptask.current.platform.calltelemetry.recordCallSearc
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.recordCallTargetVersion
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
-import java.security.MessageDigest
+import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 import java.util.Locale
 import java.util.UUID
 
@@ -289,8 +289,7 @@ class SearchService(
          */
         fun queryHash(terms: List<String>): String {
             val normalized = terms.joinToString(" ") { it.lowercase(Locale.ROOT) }
-            val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
-            return digest.joinToString("") { "%02x".format(it) }.take(QUERY_HASH_HEX_LENGTH)
+            return sha256Hex(normalized).take(QUERY_HASH_HEX_LENGTH)
         }
     }
 }

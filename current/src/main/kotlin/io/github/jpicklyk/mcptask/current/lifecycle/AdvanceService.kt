@@ -16,6 +16,7 @@ import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.LoadedSnapshot
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.OwnershipInput
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.SeatInput
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.TransitionSnapshotLoader
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.RoleTransition
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.TransitionTable
 import io.github.jpicklyk.mcptask.current.lifecycle.internal.domain.acceptanceClasses
 import io.github.jpicklyk.mcptask.current.model.claim.ActorClaim
@@ -32,7 +33,6 @@ import io.github.jpicklyk.mcptask.current.model.event.PinReason
 import io.github.jpicklyk.mcptask.current.model.event.TransitionOrigin
 import io.github.jpicklyk.mcptask.current.model.item.BlockedReason
 import io.github.jpicklyk.mcptask.current.model.item.Role
-import io.github.jpicklyk.mcptask.current.model.item.RoleTransition
 import io.github.jpicklyk.mcptask.current.model.item.Trigger
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceDefinition

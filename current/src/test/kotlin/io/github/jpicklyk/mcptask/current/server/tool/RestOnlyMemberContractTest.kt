@@ -13,7 +13,6 @@ import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
-import io.github.jpicklyk.mcptask.current.platform.tool.ToolSchemaRenderer
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolView
 import io.github.jpicklyk.mcptask.current.platform.tool.director
 import io.github.jpicklyk.mcptask.current.platform.tool.knowledge
@@ -25,6 +24,7 @@ import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.buildProfileServer
 import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
 import io.github.jpicklyk.mcptask.current.server.mcp.McpOperationAdapter
+import io.github.jpicklyk.mcptask.current.server.tool.ToolSchemaRenderer
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.test.tools.ApiReferenceDocs

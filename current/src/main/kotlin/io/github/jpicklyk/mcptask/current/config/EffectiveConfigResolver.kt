@@ -35,7 +35,7 @@ import kotlin.coroutines.coroutineContext
  * The item-facet methods (schema, review phase, resources, dispatch by role and by seat) resolve an item through
  * [forItem]: a pinned item against the config VERSIONS and base schema it is pinned to, an unpinned item at the heads.
  * The root-wide methods (labels, note limits, independence, registry, type and trait lists, every `*ForType`) always
- * read the heads. Pins need a [ConfigVersionSource]: a resolver without one ([pinsEnabled] false) resolves every item
+ * read the heads. Pins need a [PinnedConfigSource]: a resolver without one ([pinsEnabled] false) resolves every item
  * at the heads and its callers write no pins.
  *
  * `PerRootConfigUnavailableException` from [perRoot] (and from a pinned version read) propagates unchanged from every
@@ -46,7 +46,7 @@ class EffectiveConfigResolver private constructor(
     private val server: ServerConfigSource,
     private val perRoot: PerRootConfigSource?,
     private val fixedGlobal: GlobalConfigLookup?,
-    private val versions: ConfigVersionSource?,
+    private val versions: PinnedConfigSource?,
 ) {
     /**
      * The production form: one stored-config reader is the server layer (the DB head, read per call and memoised per
@@ -62,7 +62,7 @@ class EffectiveConfigResolver private constructor(
     constructor(
         global: GlobalConfigLookup,
         perRoot: PerRootConfigSource?,
-        versions: ConfigVersionSource? = null,
+        versions: PinnedConfigSource? = null,
     ) : this({ null }, perRoot, global, versions)
 
     /** Session-memo key of pinned version reads (distinct from the per-root and server sources). */
@@ -108,7 +108,7 @@ class EffectiveConfigResolver private constructor(
 
     /** One read of a stored version by id, memoised per ambient [ConfigSession]; fresh with no session. */
     private suspend fun pinnedLayer(
-        source: ConfigVersionSource,
+        source: PinnedConfigSource,
         versionId: UUID
     ): ConfigLayer? {
         val session = coroutineContext[ConfigSession.Key]
@@ -120,7 +120,7 @@ class EffectiveConfigResolver private constructor(
     }
 
     /**
-     * The stored version [versionId] as a layer (see [ConfigVersionSource.layerAt]), or null when pins are off or no
+     * The stored version [versionId] as a layer (see [PinnedConfigSource.layerAt]), or null when pins are off or no
      * such version exists.
      */
     suspend fun versionLayer(versionId: UUID): ConfigLayer? = versions?.let { pinnedLayer(it, versionId) }

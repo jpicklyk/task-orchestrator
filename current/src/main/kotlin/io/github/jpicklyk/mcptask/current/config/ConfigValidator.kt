@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.config
 import io.github.jpicklyk.mcptask.current.config.internal.app.LayeredConfig
 import io.github.jpicklyk.mcptask.current.config.internal.app.TraitResolver
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.model.item.LifecycleMode
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
@@ -10,15 +11,6 @@ import io.github.jpicklyk.mcptask.current.model.note.OwningSeat
 import io.github.jpicklyk.mcptask.current.model.note.requiredEntries
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
-
-/**
- * One validation finding: [path] is an RFC 6901 JSON Pointer into the config document (the root is the empty
- * string; an object key containing `~` or `/` is escaped as `~0` / `~1`) and [reason] says what is wrong there.
- */
-data class ConfigViolation(
-    val path: String,
-    val reason: String,
-)
 
 /** What [ConfigValidator] found: [errors] reject the document, [warnings] never do. Both are in a stable order. */
 data class ConfigValidationResult(

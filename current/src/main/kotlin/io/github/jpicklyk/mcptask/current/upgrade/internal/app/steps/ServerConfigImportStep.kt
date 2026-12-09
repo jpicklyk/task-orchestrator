@@ -3,7 +3,7 @@ package io.github.jpicklyk.mcptask.current.upgrade.internal.app.steps
 import io.github.jpicklyk.mcptask.current.config.ConfigFileSource
 import io.github.jpicklyk.mcptask.current.config.ConfigImportResult
 import io.github.jpicklyk.mcptask.current.config.ConfigService
-import io.github.jpicklyk.mcptask.current.config.ConfigViolation
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
 import io.github.jpicklyk.mcptask.current.upgrade.DataStep
 import io.github.jpicklyk.mcptask.current.upgrade.DataStepException

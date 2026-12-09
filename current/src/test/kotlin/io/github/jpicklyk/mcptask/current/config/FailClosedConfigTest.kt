@@ -5,12 +5,12 @@ import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableE
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.server.CompositionResult
 import io.github.jpicklyk.mcptask.current.server.ServerComposition
 import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
 import io.github.jpicklyk.mcptask.current.server.rest.TEST_TOKEN
 import io.github.jpicklyk.mcptask.current.server.rest.makeWriteAuthConfig
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.test.actorArg
 import io.github.jpicklyk.mcptask.current.test.callTool
 import io.github.jpicklyk.mcptask.current.test.rawExec

@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.server.tool
 
-import io.github.jpicklyk.mcptask.current.config.Fingerprint
 import io.github.jpicklyk.mcptask.current.model.error.BatchResult
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
@@ -15,6 +14,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.BatchExecution
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
 import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
+import io.github.jpicklyk.mcptask.current.server.tool.Fingerprint
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 

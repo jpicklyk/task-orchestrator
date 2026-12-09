@@ -1,6 +1,7 @@
 package io.github.jpicklyk.mcptask.current.config
 
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
+import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import java.util.UUID
 
 /**
@@ -38,7 +39,7 @@ interface PerRootConfigSource {
  * `PerRootConfigInvalidException`; a read fault throws `PerRootConfigUnavailableException` (fail closed: a pinned
  * item never resolves against a guessed version).
  */
-interface ConfigVersionSource {
+interface PinnedConfigSource {
     suspend fun layerAt(versionId: UUID): ConfigLayer?
 }
 
@@ -46,7 +47,7 @@ interface ConfigVersionSource {
 interface StoredConfigSource :
     PerRootConfigSource,
     ServerConfigSource,
-    ConfigVersionSource
+    PinnedConfigSource
 
 /**
  * Shared YAML -> [ConfigDocument] parse for per-root config readers and writers (currently

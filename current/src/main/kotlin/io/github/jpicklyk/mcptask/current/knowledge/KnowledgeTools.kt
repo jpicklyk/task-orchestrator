@@ -12,21 +12,14 @@ import io.github.jpicklyk.mcptask.current.knowledge.internal.wire.docsLinksSelec
 import io.github.jpicklyk.mcptask.current.knowledge.internal.wire.docsListSelect
 import io.github.jpicklyk.mcptask.current.knowledge.internal.wire.docsUnarchiveOp
 import io.github.jpicklyk.mcptask.current.knowledge.internal.wire.docsUpsertOp
-import io.github.jpicklyk.mcptask.current.platform.idempotency.IdempotencyCodec
+import io.github.jpicklyk.mcptask.current.platform.idempotency.JsonObjectCodec
 import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectToolSpec
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 const val DOCS_READ = "docs_read"
 
 const val DOCS_WRITE = "docs_write"
-
-private object JsonObjectCodec : IdempotencyCodec<JsonObject> {
-    override fun encode(value: JsonObject): JsonElement = value
-
-    override fun decode(json: JsonElement): JsonObject = json as JsonObject
-}
 
 /**
  * The knowledge slice's contribution to the tool registry: the `docs_read` and `docs_write` tools, and the `search` and

@@ -1,13 +1,13 @@
 package io.github.jpicklyk.mcptask.current.server.mcp
 
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
-import io.github.jpicklyk.mcptask.current.platform.shutdown.ShutdownCoordinator
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.server.CurrentMcpServer
 import io.github.jpicklyk.mcptask.current.server.Failed
 import io.github.jpicklyk.mcptask.current.server.Reason
 import io.github.jpicklyk.mcptask.current.server.Started
 import io.github.jpicklyk.mcptask.current.server.StartupOutcome
+import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

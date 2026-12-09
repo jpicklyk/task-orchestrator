@@ -5,7 +5,7 @@ server/CurrentMcpServer.kt 9
 config/internal/wire/GlobalConfigFile.kt 3
 config/internal/wire/YamlConfigDocumentParser.kt 1
 identity/BearerTokenStore.kt 1
-platform/shutdown/ShutdownCoordinator.kt 1
+server/shutdown/ShutdownCoordinator.kt 1
 platform/support/ConfigSession.kt 1
 platform/sqlite/StartupCompaction.kt 1
 platform/sqlite/StartupIntegrity.kt 1

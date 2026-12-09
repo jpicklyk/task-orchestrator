@@ -1,6 +1,6 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
-import java.security.MessageDigest
+import io.github.jpicklyk.mcptask.current.platform.security.sha256Hex
 
 /**
  * The published JSON Schema (draft 2020-12) for a config document: ONE hand-authored copy on the classpath at
@@ -24,7 +24,6 @@ object ConfigJsonSchema {
 
     /** A strong ETag (quoted SHA-256 prefix of [bytes]) that changes exactly when the schema does. */
     val etag: String by lazy {
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        "\"cfgschema-" + digest.joinToString("") { "%02x".format(it) }.take(32) + "\""
+        "\"cfgschema-" + sha256Hex(bytes).take(32) + "\""
     }
 }

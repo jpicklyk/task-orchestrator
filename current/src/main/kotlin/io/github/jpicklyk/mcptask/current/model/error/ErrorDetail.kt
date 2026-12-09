@@ -41,7 +41,10 @@ data class GateViolation(
     val reason: String
 )
 
-/** One configuration problem. */
+/**
+ * One configuration finding: [path] is an RFC 6901 JSON Pointer into the config document (the root is the empty
+ * string; an object key containing `~` or `/` is escaped as `~0` / `~1`) and [reason] says what is wrong there.
+ */
 data class ConfigViolation(
     val path: String,
     val reason: String

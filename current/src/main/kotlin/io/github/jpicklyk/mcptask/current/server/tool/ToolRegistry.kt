@@ -6,7 +6,6 @@ import io.github.jpicklyk.mcptask.current.itemwrite.ItemWriteTools
 import io.github.jpicklyk.mcptask.current.knowledge.KnowledgeTools
 import io.github.jpicklyk.mcptask.current.lifecycle.LifecycleTools
 import io.github.jpicklyk.mcptask.current.note.NoteTools
-import io.github.jpicklyk.mcptask.current.platform.tool.JsonSchemaGenerator
 import io.github.jpicklyk.mcptask.current.platform.tool.OpSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.OpsToolSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.SelectSpec
@@ -16,6 +15,7 @@ import io.github.jpicklyk.mcptask.current.platform.tool.ToolView
 import io.github.jpicklyk.mcptask.current.platform.tool.visibleNames
 import io.github.jpicklyk.mcptask.current.report.ReportTools
 import io.github.jpicklyk.mcptask.current.run.RunTools
+import io.github.jpicklyk.mcptask.current.server.tool.JsonSchemaGenerator
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.json.JsonObject

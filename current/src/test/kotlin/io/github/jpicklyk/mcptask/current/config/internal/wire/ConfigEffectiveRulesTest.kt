@@ -1,7 +1,7 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
 import io.github.jpicklyk.mcptask.current.config.ConfigAppend
-import io.github.jpicklyk.mcptask.current.model.config.ConfigAppendOutcome
+import io.github.jpicklyk.mcptask.current.config.internal.domain.ConfigAppendOutcome
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
 import io.github.jpicklyk.mcptask.current.model.config.ConfigVersionSource
 import io.github.jpicklyk.mcptask.current.parity.detail

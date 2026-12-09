@@ -54,6 +54,13 @@ object JsonElementCodec : IdempotencyCodec<JsonElement> {
     override fun decode(json: JsonElement): JsonElement = json
 }
 
+/** The codec of results that already are a JSON object. */
+object JsonObjectCodec : IdempotencyCodec<JsonObject> {
+    override fun encode(value: JsonObject): JsonElement = value
+
+    override fun decode(json: JsonElement): JsonObject = json as JsonObject
+}
+
 /**
  * Durable, per-element idempotency over the
  * [IdempotencyStore][io.github.jpicklyk.mcptask.current.platform.port.IdempotencyStore].

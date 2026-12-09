@@ -2,12 +2,12 @@ package io.github.jpicklyk.mcptask.current.dependency.internal.sqlite
 
 import io.github.jpicklyk.mcptask.current.dependency.DependencyEdges
 import io.github.jpicklyk.mcptask.current.dependency.DependencyStore
+import io.github.jpicklyk.mcptask.current.dependency.internal.domain.BacklinkRow
 import io.github.jpicklyk.mcptask.current.model.dependency.BlockingEdge
 import io.github.jpicklyk.mcptask.current.model.dependency.Dependency
 import io.github.jpicklyk.mcptask.current.model.dependency.DependencyType
 import io.github.jpicklyk.mcptask.current.model.error.DuplicateDependencyException
 import io.github.jpicklyk.mcptask.current.model.error.ValidationException
-import io.github.jpicklyk.mcptask.current.model.knowledge.BacklinkRow
 import io.github.jpicklyk.mcptask.current.platform.port.StoreWrite
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.SQL_IN_CHUNK_SIZE
