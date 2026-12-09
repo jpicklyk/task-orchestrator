@@ -10,11 +10,14 @@ import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
+import io.github.jpicklyk.mcptask.current.test.P7Raw
+import io.github.jpicklyk.mcptask.current.test.sqlite.CycleTriggers
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import java.sql.DriverManager
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -468,5 +471,92 @@ class DependencyCommandServiceTest {
         runBlocking {
             assertEquals(0, service.deleteByRelationship(a, b, DependencyType.IS_BLOCKED_BY, caller = null).ok())
             assertEquals(0, service.deleteByRelationship(a, b, null, caller = null).ok())
+        }
+
+    // ------------------------------------------------------------------
+    // create: a BLOCKS edge between an item and its own ancestor or descendant (bug 11)
+    // ------------------------------------------------------------------
+
+    private suspend fun childOf(
+        title: String,
+        parent: UUID
+    ): UUID {
+        val repo = context.workItemRepository()
+        val p = repo.getById(parent)!!
+        return repo.create(WorkItem(title = title, parentId = p.id, depth = p.depth + 1, rootId = p.rootId ?: p.id)).id
+    }
+
+    private fun assertAncestorRejected(error: DomainError) {
+        assertEquals(ErrorCode.INVALID_REQUEST, error.code)
+        assertTrue(error.message.contains("ancestor") && error.message.contains("descendant"), error.message)
+    }
+
+    @Test
+    fun `create rejects a BLOCKS edge from an item to its child and from a grandchild up to the item, storing nothing`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+            val grandchild = childOf("grandchild", child)
+
+            assertAncestorRejected(service.create(listOf(dep(a, child)), caller = null).err())
+            assertAncestorRejected(service.create(listOf(dep(grandchild, a)), caller = null).err())
+            assertAncestorRejected(service.create(listOf(dep(a, grandchild)), caller = null).err())
+            assertEquals(0, stored(a, child, grandchild).size, "a rejected request stores nothing")
+        }
+
+    @Test
+    fun `create rejects the IS_BLOCKED_BY form of an ancestor-descendant edge`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+
+            assertAncestorRejected(service.create(listOf(dep(child, a, DependencyType.IS_BLOCKED_BY)), caller = null).err())
+            assertAncestorRejected(service.create(listOf(dep(a, child, DependencyType.IS_BLOCKED_BY)), caller = null).err())
+            assertEquals(0, stored(a, child).size)
+        }
+
+    @Test
+    fun `create stores nothing when only the second edge of a request joins an ancestor and a descendant`(): Unit =
+        runBlocking {
+            val child = childOf("child", a)
+
+            assertAncestorRejected(service.create(listOf(dep(b, c), dep(a, child)), caller = null).err())
+            assertEquals(0, stored(a, b, c, child).size)
+        }
+
+    @Test
+    fun `create fails closed when an endpoint's ancestor chain is truncated by a missing ancestor or a cycle`(): Unit =
+        runBlocking {
+            val orphan = childOf("orphan", a)
+            // The orphan's parent row is gone: its chain is unknown, so the edge cannot be judged and nothing is stored.
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET parent_id = ? WHERE id = ?", UUID.randomUUID(), orphan)
+
+            val missing = service.create(listOf(dep(orphan, b)), caller = null).err()
+            assertEquals(ErrorCode.INTERNAL, missing.code)
+            assertTrue(missing.message.contains(orphan.toString()), missing.message)
+            assertEquals(0, stored(orphan, b).size, "a refused request stores nothing")
+
+            val x = childOf("x", a)
+            val y = childOf("y", a)
+            // The cycle triggers abort a cyclic write on real SQLite; drop them to simulate pre-guard data.
+            DriverManager.getConnection(db.jdbcUrl).use { CycleTriggers.drop(it) }
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET parent_id = ? WHERE id = ?", y, x)
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET parent_id = ? WHERE id = ?", x, y)
+
+            val cyclic = service.create(listOf(dep(c, x)), caller = null).err()
+            assertEquals(ErrorCode.INTERNAL, cyclic.code)
+            assertEquals(0, stored(c, x).size)
+
+            // RELATES_TO never reads the hierarchy, so it still stores between the same items.
+            service.create(listOf(dep(orphan, b, DependencyType.RELATES_TO)), caller = null).ok()
+        }
+
+    @Test
+    fun `create accepts RELATES_TO between an ancestor and a descendant and BLOCKS between siblings`(): Unit =
+        runBlocking {
+            val first = childOf("first", a)
+            val second = childOf("second", a)
+
+            service.create(listOf(dep(a, first, DependencyType.RELATES_TO), dep(first, second)), caller = null).ok()
+
+            assertEquals(2, stored(a, first, second).size)
         }
 }

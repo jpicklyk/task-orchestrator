@@ -30,6 +30,8 @@ An item is lifecycle-free when `items_read` `get` returns no `role` for it. When
 - DIAGNOSE is not offered: a lifecycle-free item has no phase to wait for.
 - Call such edges and items "related" in every answer.
 
+A `blocks` edge between an item and its own ancestor or descendant is `invalid_request` too, lifecycle or not: use `relates_to` between them.
+
 ## Step 1: Determine intent
 
 Resolve `$ARGUMENTS` to an item id with a search; if several match, show them via `AskUserQuestion`. An argument that is already an id defaults to VIEW.
