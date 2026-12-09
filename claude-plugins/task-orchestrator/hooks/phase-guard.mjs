@@ -1,10 +1,17 @@
 #!/usr/bin/env node
-// SubagentStop — re-checks the phase gate for every item this subagent recorded via
+// SubagentStop and PreToolUse:SubagentHandback — re-checks the phase gate for every item this subagent recorded via
 // phase-guard-record.mjs (PostToolUse:advance|items_read) and, when required notes are still missing
 // for a work/review-phase item, blocks the subagent's stop so it gets sent back with the missing
 // keys named. This implements a harness-level backstop for a subagent that ends its turn with a
 // progress report instead of finished work: treat the early stop as a report, check the external
 // checklist (the item's gate status), and send a capped continuation naming what's still open.
+//
+// Hand-back: where the host gives a subagent the SubagentHandback tool, the report is delivered by
+// that call, before SubagentStop fires, and a stop block then reaches nobody. So the same check
+// answers the call itself: it is denied with the reason, which keeps the subagent running. Past the
+// block cap the call goes through with the open notes appended to its `message`, so the caller
+// learns them. The cap stays below the host's own limit of denied hand-backs, after which no report
+// is delivered at all. A hand-back that goes through removes the marker, so the later stop is silent.
 //
 // Entered-role gating: phase-guard-record.mjs also records, per item, the ROLE this agent
 // entered (`marker.enteredRoles[itemId]` — `newRole` on a successful `start`, or the role the
@@ -82,7 +89,7 @@ import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { apiBaseUrl, callOp } from './lib/api-client.mjs';
 import { readHookInput } from './lib/stdin.mjs';
-import { emitEmpty as writeEmpty, emitBlock as writeBlock, emitSystemMessage } from './lib/emit.mjs';
+import { emitEmpty as writeEmpty, emitBlock as writeBlock, emitDeny, emitUpdatedInput, emitSystemMessage } from './lib/emit.mjs';
 import { createMarkerOnce, sessionMarkerPath } from './lib/markers.mjs';
 import { loadServedRuleKeys } from './lib/served-rules.mjs';
 import { locateConfig } from './config-locator.mjs';
@@ -183,7 +190,8 @@ function formatViolation(v) {
   return `${v.key} (${v.constraint})`;
 }
 
-function buildReason(blockers, served = null) {
+/** One sentence per blocked item: what is still open, and (when it applies) where its guidance is. */
+function describeBlockers(blockers, served = null) {
   const parts = blockers.map(({ gate, missing, hintValid, violationBlockers }) => {
     const uuid8 = gate.itemId.slice(0, 8);
     const hint = !hintValid
@@ -202,9 +210,21 @@ function buildReason(blockers, served = null) {
     }
     return `Item ${uuid8} "${gate.title}" is in ${gate.role} with ${segments.join(' and ')}.${hint}`;
   });
+  return parts.join(' ');
+}
+
+function stopReason(blockers, served) {
   return (
-    `${parts.join(' ')} Fill them via notes_write (op "upsert") before returning. ` +
+    `${describeBlockers(blockers, served)} Fill them via notes_write (op "upsert") before returning. ` +
     `If something blocks you, say what blocks you and stop.`
+  );
+}
+
+function handbackReason(blockers, served) {
+  return (
+    `Your report is not delivered yet. ${describeBlockers(blockers, served)} ` +
+    `Fill them via notes_write (op "upsert"), then hand back again. ` +
+    `If something blocks you, say what blocks you in the report and hand back again.`
   );
 }
 
@@ -212,6 +232,8 @@ async function main() {
   try {
     const hookInput = readHookInput();
     if (!hookInput) emitEmpty();
+
+    const handback = hookInput.hook_event_name === 'PreToolUse';
 
     // The task-orchestrator-mod plugin already guarded this stop in-process (it sets `to_mod_active`
     // before forwarding), so this command hook stands down.
@@ -241,7 +263,9 @@ async function main() {
     const marker = readPhaseGuardMarker(path);
     if (!marker.items || marker.items.length === 0) emitEmpty();
 
-    if (marker.blocks >= MAX_BLOCKS_PER_AGENT) {
+    const capped = marker.blocks >= MAX_BLOCKS_PER_AGENT;
+    // A capped stop needs no reads. A capped hand-back still reads the gates, to tell the caller what is open.
+    if (capped && !handback) {
       deleteMarker(path);
       deleteMarker(readsPath);
       emitEmpty();
@@ -355,6 +379,18 @@ async function main() {
       emitEmpty();
     }
 
+    if (capped) {
+      deleteMarker(path);
+      deleteMarker(readsPath);
+      const { message } = hookInput.tool_input ?? {};
+      if (typeof message !== 'string') emitEmpty();
+      const open = `[task-orchestrator phase guard] ${describeBlockers(blockers)}`;
+      emitUpdatedInput({ ...hookInput.tool_input, message: `${message}
+
+${open}` });
+      process.exit(0);
+    }
+
     const keptRoles = { ...(marker.enteredRoles || {}) };
     if (dropped) delete keptRoles[dropped];
     writePhaseGuardMarker(path, { items: marker.items.filter((id) => id !== dropped), blocks: marker.blocks + 1, enteredRoles: keptRoles,
@@ -367,7 +403,11 @@ async function main() {
       const keys = rootId ? await loadServedRuleKeys(hookInput.session_id, rootId) : null;
       if (keys) served = { rootId, keys };
     }
-    emitBlock(buildReason(blockers, served));
+    if (handback) {
+      emitDeny(handbackReason(blockers, served));
+      process.exit(0);
+    }
+    emitBlock(stopReason(blockers, served));
   } catch {
     emitEmpty();
   }
