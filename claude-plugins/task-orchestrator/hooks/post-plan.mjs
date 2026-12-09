@@ -28,7 +28,7 @@ function main() {
   return {
     hookSpecificOutput: {
       hookEventName: "PostToolUse",
-      additionalContext: `## NEXT STEP — Required before implementation
+      additionalContext: `## Post-plan step — before implementation
 
 The plan has been approved. Invoke the \`task-orchestrator:post-plan-workflow\` skill before implementing: it materializes the plan as MCP items and dispatches them, so the work is tracked and gated from the start.`
     }

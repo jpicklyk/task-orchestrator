@@ -28,7 +28,7 @@ function main() {
   return {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
-      additionalContext: `## PREREQUISITE — Complete before exploring or planning
+      additionalContext: `## Pre-plan step — before exploring or planning
 
 Invoke the \`task-orchestrator:pre-plan-workflow\` skill before you explore the code or draft the plan: it reads the tracked items and the declared note schemas, so the plan builds on that work and meets its gates.`
     }

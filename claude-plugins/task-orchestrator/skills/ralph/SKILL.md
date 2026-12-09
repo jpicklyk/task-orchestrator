@@ -222,6 +222,8 @@ The iteration agent emits `RALPH_OUTCOME: {...}` as its final message, with an o
 | `spawn_error` | local | driver | `error` | The iteration process could not start (for example --claude-bin missing). The driver ends the seat failed. | error |
 <!-- END GENERATED:ralph-outcomes -->
 
+An iteration that stops on its `--budget` cap also ends as `error`.
+
 The seat's end follows the final status: `ready-to-complete` (once the driver's `complete` lands, reported as `terminal`) and `terminal` end it `done`; `gate-blocked` and `skip` end it `abandoned`; `error` (including a timeout or spawn error) ends it `failed`. Every exit path ends any active seat before it closes the run (`completed`, or `cancelled` on SIGINT/SIGTERM). A paused run is never closed by the driver, and a run closed elsewhere is not closed again. An `end_seat` that fails leaves the seat active until `close`, where `completed` falls back to `cancelled`.
 
 **Complete handshake.** Entering terminal clears the claim, so the iteration stops at `ready-to-complete`; the driver sends `transition` `complete` under the seat token (a transient answer is retried up to 3 times). Between claim and the end of the iteration the driver also heartbeats the claim every `--heartbeat-interval` seconds (default half of `--ttl`), so a long iteration outlives the TTL. **Skip-listing.** An item whose iteration ends `gate-blocked` or `error` is skip-listed for the rest of the loop.
