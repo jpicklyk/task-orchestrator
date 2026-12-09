@@ -206,8 +206,7 @@ class RunPermissionsTest {
     // ------------------------------------------------------------------ isOrchestrator (D3: the coordinator TOKEN, R22)
 
     /** The seat context a coordinator token resolves to for [run] (the run-scoped pseudo-seat has no item). */
-    private fun runTokenSeat(run: Run) =
-        SeatContext(runId = run.id, assignmentId = UUID.randomUUID(), itemId = null, seat = "orchestrator")
+    private fun runTokenSeat(run: Run) = SeatContext(runId = run.id, assignmentId = UUID.randomUUID(), itemId = null, seat = "orchestrator")
 
     /** The seat context of a member seat token for [run]. */
     private fun memberSeat(
