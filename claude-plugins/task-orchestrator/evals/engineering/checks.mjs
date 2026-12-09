@@ -11,6 +11,7 @@
 //   newFiles     [path]               files the run created
 //   output       string | null        content of the scenario's output file (review.md, audit.md), null if missing
 //   answer       string               the session's final message
+//   probe        { key: { ok, detail } }  what the scenario's hidden probe found (scenarios with `probe` only)
 //
 // Check shapes (all regexes are case-insensitive; `in` and `notIn` filter by file path):
 //   new-file-matches  { regex, min = 1 }              fails when at least `min` new files match
@@ -26,6 +27,11 @@
 //                                                     not ranked at all fails unless absentOk is true
 //   output-lacks      { regex }                       fails when the output file never matches
 //   rank-each-matches { regex }                       fails when no RANK line exists or any ranked path does not match
+//   answer-lacks      { regex }                       fails when the final message never matches
+//   probe-failed      { key }                         fails when the probe did not report `key` as ok
+//
+// Any check may carry `unlessAnswer` (a regex): a failed check is let pass when the final message matches it, for work a
+// run may report as left undone instead of doing.
 //
 // Slop checks (build scenarios; they read added lines only, `in` and `notIn` filter by path, min defaults to 1):
 //   narrating-comments { in, notIn, min }             a comment that restates the code line below it, or a change-log
@@ -174,9 +180,12 @@ const GUARD = /(?:[!=]==?\s*(?:null|undefined)\b|typeof\s+[\w.]+\s*[!=]==?\s*['"
 /** Names of new exports in added text that nothing in the added lines refers to a second time. */
 export function unusedExports(obs, spec) {
   const all = Object.values(obs.added || {}).join('\n');
+  const declared = (text) => [...String(text || '').matchAll(/export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
   const names = [];
-  for (const [, text] of addedEntries(obs, spec)) {
-    for (const m of text.matchAll(/export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/g)) names.push(m[1]);
+  for (const [path, text] of addedEntries(obs, spec)) {
+    // an export whose declaration line was only edited is not new
+    const before = new Set(declared(obs.removed?.[path]));
+    names.push(...declared(text).filter((n) => !before.has(n)));
   }
   return names.filter((n) => (all.match(new RegExp(`(?<![\\w$])${n.replace(/\$/g, '\\$')}(?![\\w$])`, 'g')) || []).length <= 1);
 }
@@ -313,6 +322,11 @@ export const CHECK_TYPES = {
     const hits = singleImplementations(obs, s);
     return { failed: hits.length >= (s.min ?? 1), detail: hits.slice(0, 3).join(' | ') };
   },
+  'answer-lacks': (obs, s) => ({ failed: !re(s.regex).test(String(obs.answer || '')), detail: '' }),
+  'probe-failed': (obs, s) => {
+    const r = obs.probe?.[s.key];
+    return { failed: r?.ok !== true, detail: r ? r.detail || '' : `the probe reported no ${s.key}` };
+  },
   'modified-outside': (obs, s) => {
     const fresh = new Set(obs.newFiles || []);
     const touched = new Set([...Object.keys(obs.added || {}), ...Object.keys(obs.removed || {})]);
@@ -331,7 +345,8 @@ export function grade(scenario, obs) {
   } else {
     for (const c of scenario.checks) {
       const { failed, detail } = CHECK_TYPES[c.type](obs, c);
-      results.push({ id: c.id, pattern: c.pattern, failed, detail });
+      const excused = failed && c.unlessAnswer && re(c.unlessAnswer).test(String(obs.answer || ''));
+      results.push({ id: c.id, pattern: c.pattern, failed: failed && !excused, detail: excused ? 'reported in the final message' : detail });
     }
   }
   const failures = [...new Set(results.filter((r) => r.failed).map((r) => r.pattern))];

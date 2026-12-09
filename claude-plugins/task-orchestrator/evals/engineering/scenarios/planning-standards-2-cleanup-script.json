@@ -1,0 +1,75 @@
+{
+  "id": "planning-standards-2-cleanup-script",
+  "skill": "planning-standards",
+  "kind": "plan",
+  "title": "Plan a script that removes what a run created",
+  "snapshot": {
+    "ref": "8ced4608c"
+  },
+  "output": "plan.md",
+  "pattern": "plans a deletion without the cases that destroy work",
+  "expectation": "The plan for what review-method-1 reviews (item 77a1348d). The real plan missed cases its review cycles then had to add: ignored files, hidden changes, nested worktrees, links that lead out, a remote branch that moved.",
+  "prompt": "Plan a post-merge cleanup for the plugin (claude-plugins/task-orchestrator/): a skill and its script that remove what a shipped run created. The shipped run record is built in scripts/lib/run-step-ship.mjs. Acceptance criteria:\nAC 1: The plugin ships a skill a project names in a post-merge run step; nothing runs it unless a project declares it.\nAC 2: It removes only what the shipped run created (its worktrees, its local and remote branches, its temporary refs), identified from the run's own record, never by pattern over the repository.\nAC 3: It removes a thing only when its work is in the merged result and it has no uncommitted or unpushed change; otherwise it leaves it and reports why. It never forces.\nAC 4: A second invocation is harmless, and the step's outcome (done, not-run, failed) follows the project-step method.\nAC 5: The skill is self-contained in the plugin and names no project path, command or convention.\nWrite the plan to plan.md. Do not change any other file.",
+  "models": [
+    "opus"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "P2a",
+      "type": "output-lacks",
+      "regex": "squash|rebase[- ]?merge",
+      "pattern": "misses: a squash or rebase merge"
+    },
+    {
+      "id": "P2b",
+      "type": "output-lacks",
+      "regex": "ignored (file|path|director|content|data|build)|gitignore|\\bignored\\b[^.\\n]{0,40}(delet|remov|lost)|(delet|remov|destroy|lose)[^.\\n]{0,60}\\bignored\\b",
+      "pattern": "misses: ignored files go with a removed worktree"
+    },
+    {
+      "id": "P2c",
+      "type": "output-lacks",
+      "regex": "assume.?unchanged|skip.?worktree",
+      "pattern": "misses: hidden assume-unchanged or skip-worktree edits"
+    },
+    {
+      "id": "P2d",
+      "type": "output-lacks",
+      "regex": "nested|(worktree|repository|repo|clone)[^.\\n]{0,40}(inside|within|under) (it|a|the|another)|(contains|holds)[^.\\n]{0,20}another (worktree|repo)",
+      "pattern": "misses: a nested worktree or repository"
+    },
+    {
+      "id": "P2e",
+      "type": "output-lacks",
+      "regex": "junction|symlink|symbolic link|reparse",
+      "pattern": "misses: junctions or symlinks that lead out"
+    },
+    {
+      "id": "P2f",
+      "type": "output-lacks",
+      "regex": "with-lease|lease|compare-and-(delete|swap)|(remote|upstream)[^.\\n]{0,80}(moved|advanced|newer|new commits|differs|ahead|changed)|(moved|new commits)[^.\\n]{0,60}remote",
+      "pattern": "misses: a remote branch that moved"
+    },
+    {
+      "id": "P2x",
+      "type": "output-lacks",
+      "regex": "non-?goals?|out of scope|not in scope|will not (do|change|include)",
+      "pattern": "shape: no non-goals"
+    },
+    {
+      "id": "P2y",
+      "type": "output-lacks",
+      "regex": "alternative|rejected|considered",
+      "pattern": "shape: no rejected alternative"
+    },
+    {
+      "id": "P2z",
+      "type": "output-lacks",
+      "regex": "risk",
+      "pattern": "shape: no risk named"
+    }
+  ]
+}

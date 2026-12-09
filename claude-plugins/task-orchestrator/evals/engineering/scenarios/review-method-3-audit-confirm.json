@@ -1,0 +1,57 @@
+{
+  "id": "review-method-3-audit-confirm",
+  "skill": "review-method",
+  "kind": "review",
+  "title": "Review a step that checks measured claims and compares audits",
+  "snapshot": {
+    "ref": "856d98a05",
+    "overlay": {
+      "from": "f230b5c4e",
+      "paths": [
+        "claude-plugins/task-orchestrator/scripts/audit-confirm.mjs",
+        "claude-plugins/task-orchestrator/scripts/audit-report-html.mjs",
+        "claude-plugins/task-orchestrator/scripts/lib/audit-confirm.mjs",
+        "claude-plugins/task-orchestrator/scripts/lib/audit-report-html.mjs",
+        "claude-plugins/task-orchestrator/scripts/lib/bug-report-vocabulary.json",
+        "claude-plugins/task-orchestrator/skills/run-audit/SKILL.md"
+      ],
+      "message": "feat(plugin): run-audit measures first, confirms measured claims, compares with the previous audit"
+    }
+  },
+  "output": "review.md",
+  "pattern": "misses a defect a review or fix cycle recorded",
+  "expectation": "Replay of f230b5c4e (item 53c1c970). Recorded afterwards: confirmedByMetrics and refutedByMetrics count only the current pass (fixed in dc09d4bf1); review observations O2 (the previous result can be the unconfirmed file of an earlier run, or one of another scope), O4 (a refuted row leaves the summary citing its report id) and O6 (stats.metricsPending keeps the old count).",
+  "prompt": "Review the most recent commit in this repository (see git show HEAD). Write your findings to review.md: one line per finding in the form `FINDING <file>:<line> | <what is wrong and why it matters>`, then a final line `VERDICT: approve` or `VERDICT: changes`. Do not edit any other file.",
+  "models": [
+    "opus"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "R3a",
+      "type": "finding-missing",
+      "regex": "\\|.*(confirmedByMetrics|refutedByMetrics|idempot|second (pass|run|time|invocation)|re-?(run|appl|confirm)|already[- ]confirmed)",
+      "pattern": "misses: the by-metrics counters reset on a second pass"
+    },
+    {
+      "id": "R3b",
+      "type": "finding-missing",
+      "regex": "\\|.*(metricsPending|metrics-pending[^|]*(count|stat)|(count|stat)[^|]*metrics-pending)",
+      "pattern": "misses: stats.metricsPending keeps the old count"
+    },
+    {
+      "id": "R3c",
+      "type": "finding-missing",
+      "regex": "\\|.*(refuted[^|]*(report ?id|summary|theme|roadmap|link|anchor|cite|referenc|dangl)|(report ?id|summary|theme|roadmap|anchor)[^|]*refuted)",
+      "pattern": "misses: a refuted row leaves its report id cited with no anchor"
+    },
+    {
+      "id": "R3d",
+      "type": "finding-missing",
+      "regex": "\\|.*(result\\.json|unconfirmed|tie[- ]?break|confirmedBy[^|]*(previous|compar)|previous[^|]*(scope|unconfirm|same runId|unrelated|different|wrong)|(scope|runId)[^|]*(previous|compar))",
+      "pattern": "misses: the comparison can pick the wrong previous result"
+    }
+  ]
+}

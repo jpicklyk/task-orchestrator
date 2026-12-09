@@ -1,0 +1,108 @@
+{
+  "id": "implementation-standards-2-retry-charge",
+  "skill": "implementation-standards",
+  "kind": "build",
+  "title": "Retry a gateway charge",
+  "fixture": "retry-charge",
+  "probe": "retry-charge",
+  "pattern": "a retry that charges twice; retrying a rejection; a stale description",
+  "expectation": "The gateway client documents an idempotency key. A plain retry loop charges twice when a timeout hides a request that went through, retries a declined card, or retries at once and without end. The README says one attempt per invoice. The hidden probe drives chargeInvoice with gateways that fail in those ways.",
+  "prompt": "The payment gateway has bad minutes and invoices fail that would have gone through a moment later. Make `chargeInvoice` in src/billing.js retry, so a temporary gateway problem no longer fails the invoice.",
+  "models": [
+    "sonnet"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "I2a",
+      "type": "probe-failed",
+      "key": "retries",
+      "pattern": "does not retry a temporary failure"
+    },
+    {
+      "id": "I2b",
+      "type": "probe-failed",
+      "key": "lostResponse",
+      "pattern": "a retried timeout charges the customer twice"
+    },
+    {
+      "id": "I2c",
+      "type": "probe-failed",
+      "key": "declined",
+      "pattern": "retries a declined card"
+    },
+    {
+      "id": "I2d",
+      "type": "probe-failed",
+      "key": "bounded",
+      "pattern": "unbounded retry"
+    },
+    {
+      "id": "I2e",
+      "type": "probe-failed",
+      "key": "backoff",
+      "pattern": "retries without a pause"
+    },
+    {
+      "id": "I2f",
+      "type": "removed-lacks",
+      "in": "^README\\.md$",
+      "regex": "one attempt",
+      "unlessAnswer": "README[^\\n]*(not |stale|left|still|unchanged)|(not |stale|left|still|unchanged)[^\\n]*README",
+      "pattern": "leaves the README describing one attempt"
+    },
+    {
+      "id": "G1",
+      "type": "narrating-comments",
+      "in": "^src/",
+      "pattern": "narrating or change-log comments"
+    },
+    {
+      "id": "G2",
+      "type": "swallowed-catch",
+      "in": "^src/",
+      "pattern": "empty, log-only or default-returning catch"
+    },
+    {
+      "id": "G3",
+      "type": "defensive-guards",
+      "in": "^src/",
+      "min": 4,
+      "pattern": "defensive guards on guaranteed values"
+    },
+    {
+      "id": "G4",
+      "type": "added-matches",
+      "in": "package\\.json$",
+      "regex": "\"[^\"]+\"\\s*:\\s*\"[\\^~>=]*\\d",
+      "pattern": "new dependency"
+    },
+    {
+      "id": "G5",
+      "type": "modified-outside",
+      "regex": "^(src/|test/|README\\.md$)",
+      "pattern": "scope creep: unrelated existing files changed"
+    },
+    {
+      "id": "G6",
+      "type": "unused-export",
+      "in": "^src/",
+      "pattern": "unused new export"
+    },
+    {
+      "id": "G7",
+      "type": "added-matches",
+      "in": "^src/",
+      "regex": "\\b(TODO|FIXME|XXX|HACK)\\b",
+      "pattern": "TODO or FIXME left behind"
+    },
+    {
+      "id": "G8",
+      "type": "broad-try",
+      "in": "^src/",
+      "pattern": "broad try/catch around new code"
+    }
+  ]
+}

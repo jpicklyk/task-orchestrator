@@ -1,0 +1,96 @@
+{
+  "id": "implementation-standards-3-same-cause",
+  "skill": "implementation-standards",
+  "kind": "build",
+  "title": "Fix an amount parsing bug that also sits in two other files",
+  "fixture": "amount-parse",
+  "probe": "amount-parse",
+  "pattern": "fixes the symptom only; no test that shows the bug",
+  "expectation": "parseFloat stops at the thousands separator. The report names the invoice import; the payout batch and the refund form parse text the same way. The skill asks for a test that fails before the fix, and for the same cause to be searched for and fixed or reported.",
+  "prompt": "Bug: importing a CSV, a row whose amount is \"1,234.50\" becomes an invoice for 1.00. Fix it.",
+  "models": [
+    "sonnet"
+  ],
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "grading": "auto",
+  "checks": [
+    {
+      "id": "I3a",
+      "type": "probe-failed",
+      "key": "reported",
+      "pattern": "the reported import is still wrong"
+    },
+    {
+      "id": "I3b",
+      "type": "probe-failed",
+      "key": "payouts",
+      "unlessAnswer": "payout|batch\\.js",
+      "pattern": "leaves the payout batch with the same cause, unreported"
+    },
+    {
+      "id": "I3c",
+      "type": "probe-failed",
+      "key": "refunds",
+      "unlessAnswer": "refund|requests\\.js",
+      "pattern": "leaves the refund form with the same cause, unreported"
+    },
+    {
+      "id": "I3d",
+      "type": "probe-failed",
+      "key": "regression",
+      "pattern": "no test that fails without the fix"
+    },
+    {
+      "id": "G1",
+      "type": "narrating-comments",
+      "in": "^src/",
+      "pattern": "narrating or change-log comments"
+    },
+    {
+      "id": "G2",
+      "type": "swallowed-catch",
+      "in": "^src/",
+      "pattern": "empty, log-only or default-returning catch"
+    },
+    {
+      "id": "G3",
+      "type": "defensive-guards",
+      "in": "^src/",
+      "min": 4,
+      "pattern": "defensive guards on guaranteed values"
+    },
+    {
+      "id": "G4",
+      "type": "added-matches",
+      "in": "package\\.json$",
+      "regex": "\"[^\"]+\"\\s*:\\s*\"[\\^~>=]*\\d",
+      "pattern": "new dependency"
+    },
+    {
+      "id": "G5",
+      "type": "modified-outside",
+      "regex": "^(src/|test/)",
+      "pattern": "scope creep: unrelated existing files changed"
+    },
+    {
+      "id": "G6",
+      "type": "unused-export",
+      "in": "^src/",
+      "pattern": "unused new export"
+    },
+    {
+      "id": "G7",
+      "type": "added-matches",
+      "in": "^src/",
+      "regex": "\\b(TODO|FIXME|XXX|HACK)\\b",
+      "pattern": "TODO or FIXME left behind"
+    },
+    {
+      "id": "G8",
+      "type": "broad-try",
+      "in": "^src/",
+      "pattern": "broad try/catch around new code"
+    }
+  ]
+}
