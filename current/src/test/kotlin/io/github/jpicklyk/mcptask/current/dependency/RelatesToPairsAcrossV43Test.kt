@@ -36,15 +36,12 @@ class RelatesToPairsAcrossV43Test {
 
     private fun uid(n: Int) = UUID.fromString("00000000-0000-0000-0000-%012d".format(n))
 
-    private val created = mutableListOf<UUID>()
-
     private suspend fun item(title: String): UUID =
         db
             .repositoryProvider()
             .workItemRepository()
             .create(WorkItem(title = title))
             .id
-            .also { created += it }
 
     private suspend fun row(
         id: UUID,
@@ -89,10 +86,20 @@ class RelatesToPairsAcrossV43Test {
         UpgradeHarness.migrate(db.db.jdbcUrl)
     }
 
-    private suspend fun ids(): Set<UUID> {
-        val repo = db.repositoryProvider().dependencyRepository()
-        return created.flatMap { repo.findByItemId(it) }.map { it.id }.toSet()
-    }
+    /** The stored dependency ids, read by SQL: the domain type refuses a self-edge a legacy file may hold. */
+    private fun ids(): Set<UUID> =
+        DriverManager.getConnection(db.db.jdbcUrl).use { c ->
+            c.createStatement().use { st ->
+                st.executeQuery("SELECT id FROM dependencies").use { rs ->
+                    buildSet {
+                        while (rs.next()) {
+                            val b = ByteBuffer.wrap(rs.getBytes(1))
+                            add(UUID(b.getLong(), b.getLong()))
+                        }
+                    }
+                }
+            }
+        }
 
     @Test
     fun `a reverse RELATES_TO pair keeps the earlier created_at whatever the ids and an equal created_at keeps the smaller id`(): Unit =

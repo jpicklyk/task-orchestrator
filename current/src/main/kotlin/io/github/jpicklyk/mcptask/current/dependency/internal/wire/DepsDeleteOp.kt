@@ -31,7 +31,8 @@ internal val depsDeleteOp =
         doc =
             "Delete dependency edges. Give exactly one of: id (one edge, full UUID), from + to (with optional type), or " +
                 "item (every edge touching it). A relates_to edge matches in either order; a blocks edge matches only when from blocks to. " +
-                "An unknown id is not_found; a from/to or item that matches nothing deletes 0.",
+                "An unknown id is not_found; " +
+                "a from/to or item that matches nothing deletes 0.",
         destructive = true,
         capability = ApiCapability.MANAGE_DEPENDENCIES,
         profiles = knowledge(),
