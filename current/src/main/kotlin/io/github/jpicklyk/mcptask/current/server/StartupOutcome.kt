@@ -3,7 +3,7 @@ package io.github.jpicklyk.mcptask.current.server
 /**
  * Result of [CurrentMcpServer.run] — the testable seam that lets startup failures translate into a
  * non-zero process exit instead of a silent `exit 0` (the bug this type exists to fix: a failed DB
- * init, a failed schema update, or an unrecognized `MCP_TRANSPORT` used to log an error and then
+ * init, or a failed schema update used to log an error and then
  * `return` from `run()`, leaving the JVM to exit 0 with no server ever having come up).
  *
  * [CurrentMain.main] maps [Failed] to a thrown [StartupFailedException] — never `exitProcess` (that
@@ -37,7 +37,6 @@ enum class Reason {
     /** The pre-upgrade backup of a 3.x database could not be taken or verified (UPGRADE_BACKUP); startup stops before any migration. */
     UPGRADE_BACKUP,
 
-    UNKNOWN_TRANSPORT,
     UNKNOWN_TOOL_PROFILE,
     READINESS_MARKER,
     TRANSPORT_START,

@@ -183,13 +183,6 @@ class DatabasePoolsTest {
     }
 
     @Test
-    fun `DATABASE_MAX_CONNECTIONS unparseable falls back to the default of 10 readers`(
-        @TempDir dir: File,
-    ) {
-        assertEquals(10, maxConcurrentReads(dir, "x", threads = 14, holdMs = 400))
-    }
-
-    @Test
     fun `DATABASE_MAX_CONNECTIONS 999 is clamped down to 64 readers`(
         @TempDir dir: File,
     ) {

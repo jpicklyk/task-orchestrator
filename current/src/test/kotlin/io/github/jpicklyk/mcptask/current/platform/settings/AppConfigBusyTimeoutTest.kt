@@ -48,35 +48,6 @@ class AppConfigBusyTimeoutTest {
     }
 
     // ------------------------------------------------------------------
-    // Unparseable input → default
-    // ------------------------------------------------------------------
-
-    @Test
-    fun `returns default when env var is not a valid Long`() {
-        val result = AppConfig.resolveBusyTimeoutMs("not-a-number")
-        assertEquals(5000L, result)
-    }
-
-    @Test
-    fun `returns default when env var is an empty string`() {
-        val result = AppConfig.resolveBusyTimeoutMs("")
-        assertEquals(5000L, result)
-    }
-
-    @Test
-    fun `returns default 5000 when env var is whitespace only`() {
-        // NICE-N4: "   ".toLongOrNull() returns null, so whitespace must fall back to the default.
-        val result = AppConfig.resolveBusyTimeoutMs("   ")
-        assertEquals(5000L, result)
-    }
-
-    @Test
-    fun `returns default when env var is a decimal float string`() {
-        val result = AppConfig.resolveBusyTimeoutMs("5000.5")
-        assertEquals(5000L, result)
-    }
-
-    // ------------------------------------------------------------------
     // Below-floor input → 100 ms sanity floor
     // ------------------------------------------------------------------
 

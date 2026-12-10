@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
 
 /**
  * Unit tests for [AppConfig.fromEnv] — verifies every env var parses with the correct type and
- * default, env-over-default precedence, the AGENT_CONFIG_DIR → user.dir fallback, and that invalid
- * numeric inputs degrade to defaults exactly as the original inline call sites did.
+ * default, env-over-default precedence and the AGENT_CONFIG_DIR -> user.dir fallback. An unset variable takes its
+ * default; an unparseable numeric value fails startup ([AppConfigFailFastTest]).
  *
  * Tests inject a fake resolver (a map lookup) so no JVM environment mutation is required.
  */
@@ -31,7 +31,7 @@ class AppConfigTest {
         val c = AppConfig.fromEnv { null }
 
         assertEquals("mcp-task-orchestrator-current", c.mcpServerName)
-        assertEquals("stdio", c.mcpTransport)
+        assertEquals(McpTransport.STDIO, c.mcpTransport)
         assertEquals("0.0.0.0", c.mcpHttpHost)
         assertEquals(3001, c.mcpHttpPort)
 
@@ -87,8 +87,8 @@ class AppConfigTest {
             )
 
         assertEquals("custom-name", c.mcpServerName)
-        // MCP_TRANSPORT is lowercased.
-        assertEquals("http", c.mcpTransport)
+        // MCP_TRANSPORT is case-insensitive.
+        assertEquals(McpTransport.HTTP, c.mcpTransport)
         assertEquals("127.0.0.1", c.mcpHttpHost)
         assertEquals(8080, c.mcpHttpPort)
         assertEquals("/tmp/x.db", c.databasePath)
@@ -102,46 +102,12 @@ class AppConfigTest {
         assertEquals(7200L, c.corsMaxAgeSeconds)
     }
 
-    // ------------------------------------------------------------------
-    // Numeric parsing: invalid input falls back to the default
-    // ------------------------------------------------------------------
-
-    @Test
-    fun `invalid numeric port falls back to default`() {
-        val c = AppConfig.fromEnv(env("MCP_HTTP_PORT" to "not-a-number"))
-        assertEquals(3001, c.mcpHttpPort)
-    }
-
-    @Test
-    fun `invalid max connections falls back to default`() {
-        val c = AppConfig.fromEnv(env("DATABASE_MAX_CONNECTIONS" to "abc"))
-        assertEquals(10, c.databaseMaxConnections)
-    }
-
-    @Test
-    fun `invalid sse buffer size falls back to default`() {
-        val c = AppConfig.fromEnv(env("API_SSE_BUFFER_SIZE" to "x"))
-        assertEquals(1000, c.apiSseBufferSize)
-    }
-
-    @Test
-    fun `invalid cors max age falls back to default`() {
-        val c = AppConfig.fromEnv(env("CORS_MAX_AGE_SECONDS" to "abc"))
-        assertEquals(3600L, c.corsMaxAgeSeconds)
-    }
-
     @Test
     fun `busy timeout below floor is clamped to 100`() {
         val c = AppConfig.fromEnv(env("DATABASE_BUSY_TIMEOUT_MS" to "50"))
         assertEquals(100L, c.databaseBusyTimeoutMs)
         // Raw value is preserved unparsed for logging.
         assertEquals("50", c.databaseBusyTimeoutRaw)
-    }
-
-    @Test
-    fun `busy timeout unparseable falls back to default`() {
-        val c = AppConfig.fromEnv(env("DATABASE_BUSY_TIMEOUT_MS" to "nope"))
-        assertEquals(5000L, c.databaseBusyTimeoutMs)
     }
 
     // ------------------------------------------------------------------

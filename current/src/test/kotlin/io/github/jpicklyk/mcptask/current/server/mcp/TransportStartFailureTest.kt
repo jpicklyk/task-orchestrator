@@ -244,33 +244,6 @@ class TransportStartFailureTest {
         assertTrue(outcome.reason != Reason.TRANSPORT_START)
     }
 
-    @Test
-    fun `S6 unknown transport still reports UNKNOWN_TRANSPORT, not TRANSPORT_START`(
-        @TempDir tempDir: Path
-    ) {
-        val server =
-            CurrentMcpServer(
-                version = "test",
-                shutdownCoordinator = ShutdownCoordinator(),
-                appConfig = appConfigFor(tempDir, "sse")
-            )
-
-        val outcome = server.run()
-
-        assertTrue(outcome is Failed, "expected Failed, got $outcome")
-        assertEquals(Reason.UNKNOWN_TRANSPORT, outcome.reason)
-        assertTrue(outcome.reason != Reason.TRANSPORT_START)
-    }
-
-    @Test
-    fun `S6 Reason still declares all four wave-1 names`() {
-        val names = Reason.entries.map { it.name }.toSet()
-        assertTrue(
-            names.containsAll(listOf("DATABASE_INIT", "SCHEMA_UPDATE", "UNKNOWN_TRANSPORT", "READINESS_MARKER")),
-            "Reason must still declare every wave-1 name, got $names"
-        )
-    }
-
     // ---- S7: the default onBeforeTransportStart hook is a true no-op ----
 
     @Test

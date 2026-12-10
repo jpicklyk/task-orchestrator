@@ -13,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
+import io.github.jpicklyk.mcptask.current.platform.settings.McpTransport
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.server.buildProfileServer
@@ -299,7 +300,7 @@ internal class McpAuthHttpFixture(
         ): McpAuthMode {
             val resolution =
                 McpAuthMode.resolve(
-                    "http",
+                    McpTransport.HTTP,
                     ApiAuthConfig.Bearer(tokens = entries),
                     entries,
                     null,
@@ -686,7 +687,7 @@ class McpBearerAuthTest {
                 algorithms = listOf("RS256"),
                 cacheTtlSeconds = 300
             )
-        val resolution = McpAuthMode.resolve("http", jwks, emptyMap(), null, { emptySet() }, { Instant.now() }, false)
+        val resolution = McpAuthMode.resolve(McpTransport.HTTP, jwks, emptyMap(), null, { emptySet() }, { Instant.now() }, false)
         val mode = assertIs<McpAuthResolution.Resolved>(resolution).mode
         testApplication {
             application { with(f) { mount(mode) } }
