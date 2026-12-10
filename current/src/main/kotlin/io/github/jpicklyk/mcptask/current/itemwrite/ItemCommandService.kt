@@ -359,6 +359,83 @@ class ItemCommandService(
                     return ItemCommandErrors.blocksAcrossNewAncestry(movedId, newParentId, dep.toItemId, dep.fromItemId)
             }
         }
+        // A chain from an ancestor the item keeps is not created by the move, so only the gained ancestors start the walk.
+        val kept = hierarchy.findAncestorChains(setOf(movedId))[movedId].orEmpty().mapTo(HashSet()) { it.id }
+        return blocksChainAcrossNewAncestry(movedId, newParentId, moved, newAncestors - kept, kept)
+    }
+
+    /**
+     * The `invalid_request` for a reparent of [movedId] under [newParentId] when the move closes a wait cycle that runs
+     * through stored BLOCKS edges and the rule that an item completes after its descendants: from one of [newAncestors] (the
+     * ancestors the moved item gains, [kept] being the ones it already had) a
+     * chain of BLOCKS edges, and child-to-parent hops, reaches an item of [moved] (the moved item and its descendants), and
+     * that item then completes before the ancestor it now has. The chain is the one `deps_write` refuses when it is created
+     * with the hierarchy already in place; here it is the move that creates it. Null when none exists. The walk starts at the
+     * new ancestors and stops at the first item of [moved]; the stored ancestry of every other item is unchanged by the
+     * move, and RELATES_TO edges are not followed.
+     */
+    private suspend fun blocksChainAcrossNewAncestry(
+        movedId: UUID,
+        newParentId: UUID,
+        moved: Set<UUID>,
+        newAncestors: Set<UUID>,
+        kept: Set<UUID>
+    ): DomainError? {
+        val depRepo = repositoryProvider.dependencyRepository()
+        val itemRepo = repositoryProvider.workItemRepository()
+        // A path through an ancestor the item keeps shows a cycle that its hop to that ancestor already closed: never entered.
+        val seen = HashSet(newAncestors + kept)
+        val cameFrom = HashMap<UUID, UUID>()
+        val ancestorsOf = HashMap<UUID, Set<UUID>>()
+        var frontier: Set<UUID> = newAncestors
+        while (frontier.isNotEmpty()) {
+            val chains = itemRepo.findAncestorChainsDetailed(frontier)
+            for ((id, chain) in chains) {
+                if (chain.truncated) {
+                    // Fail CLOSED, as for the new parent's own chain: a chain that cannot be read cannot be judged.
+                    val reason = "its ancestor chain is truncated (${chain.truncationReason})"
+                    return ItemCommandErrors.hierarchyLookupFailed(id, reason)
+                }
+            }
+            val steps = LinkedHashMap<UUID, MutableList<UUID>>()
+            for (node in frontier) {
+                val above = chains[node]?.ancestors.orEmpty().mapTo(HashSet()) { it.id }
+                ancestorsOf[node] = above
+                steps.getOrPut(node) { ArrayList() } += above
+            }
+            for ((node, deps) in depRepo.findByItemIds(frontier)) {
+                for (dep in deps) {
+                    val n = dep.normalized()
+                    if (n.type == DependencyType.BLOCKS && n.fromItemId == node) steps.getOrPut(node) { ArrayList() } += n.toItemId
+                }
+            }
+            val next = LinkedHashSet<UUID>()
+            for ((from, targets) in steps) {
+                for (to in targets) {
+                    if (to in moved) {
+                        val path = ArrayList<UUID>()
+                        var cursor: UUID? = from
+                        while (cursor != null) {
+                            path += cursor
+                            cursor = cameFrom[cursor]
+                        }
+                        path.reverse()
+                        path += to
+                        path += path.first()
+                        val text =
+                            path.zipWithNext().joinToString(" ", prefix = "${path.first()}") { (a, b) ->
+                                if (b in ancestorsOf[a].orEmpty() || a in moved) "-(child -> parent)-> $b" else "-> $b"
+                            }
+                        return ItemCommandErrors.blocksChainAcrossNewAncestry(movedId, newParentId, to, text)
+                    }
+                    if (seen.add(to)) {
+                        cameFrom[to] = from
+                        next += to
+                    }
+                }
+            }
+            frontier = next
+        }
         return null
     }
 
@@ -1219,6 +1296,29 @@ object ItemCommandErrors {
             detail =
                 ErrorDetail.InvalidRequest(
                     listOf(FieldViolation(FIELD_ITEM_ID, Dependency.ANCESTOR_DESCENDANT_REASON, descendantId.toString()))
+                )
+        )
+
+    /**
+     * A reparent of [movedId] under [newParentId] refused because the new ancestry closes a wait cycle ([cycle], the
+     * closed path with each child-to-parent hop marked) through BLOCKS edges that already exist; [reachedId] is the item of
+     * the moved subtree the chain reaches.
+     */
+    fun blocksChainAcrossNewAncestry(
+        movedId: UUID,
+        newParentId: UUID,
+        reachedId: UUID,
+        cycle: String
+    ): DomainError =
+        DomainError(
+            code = ErrorCode.INVALID_REQUEST,
+            message =
+                "Moving item $movedId under $newParentId would chain BLOCKS dependencies from an item to its own descendant: " +
+                    "with the rule that an ancestor completes after its descendants they form a wait cycle ($cycle); " +
+                    "delete a dependency of the chain or use RELATES_TO",
+            detail =
+                ErrorDetail.InvalidRequest(
+                    listOf(FieldViolation(FIELD_ITEM_ID, Dependency.ANCESTOR_DESCENDANT_REASON, reachedId.toString()))
                 )
         )
 
