@@ -30,7 +30,7 @@ The original design had three tiers (director, run coordinator, seats), and "orc
 
 - **Keep three named layers.** The coordinator and the orchestrator did the same work; a third name only added confusion.
 - **"Lead" and "run lead".** Considered and dropped: both describe the orchestrator.
-- **Let every orchestrator answer routine decisions.** A background orchestrator would be ruling on its own run with nobody placed to see it, so driving and deciding stay apart there. The unattended exception is narrower: the user's own session, on the user's instruction, with each answer labelled and reported.
+- **Let every orchestrator answer routine decisions.** A background orchestrator would be ruling on its own run with nobody placed to see it, so driving and deciding stay apart there. The unattended exception is narrower: the user's own session, on the user's instruction, with each answer recorded as the orchestrator's and reported.
 
 ## Consequences
 

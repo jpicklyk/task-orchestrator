@@ -238,7 +238,7 @@ In code: `decisions_read` `list`. It returns full records, filtered by `itemId`,
 
 ### Answer
 
-Choosing one option on a decision, together with the rationale and who decided: the user, whose own words are carried verbatim, or the director acting autonomously. The authority to answer comes from the decision's class and the caller's credential, never from the role or profile making the call.
+Choosing one option on a decision, together with the rationale and who decided: the user, whose own words are carried verbatim, the director acting autonomously, or the orchestrator of the user's own session answering unattended. The authority to answer comes from the decision's class and the caller's credential, never from the role or profile making the call.
 
 Distinct from: acknowledging a decision (`ack`), which records that it was seen and settles nothing.
 In code: `decisions_write` `answer` (director profile only).
@@ -254,7 +254,7 @@ The named kind a decision is raised under. It sets who may answer it (`answerers
 
 The server tests the caller's credential, never its role.
 
-In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` admits a human, or a seat-less caller whose credential grants decide (`DecisionCallers.of`). A class also carries `autonomy` (`answer` or `ask`), the director's own answer-or-ask posture, recorded as `withinAutonomy`; the default is `answer`, and a `human-only` class is always `ask`.
+In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` admits a human, or a seat-less caller whose credential grants decide (`DecisionCallers.of`). A class also carries `autonomy` (`answer` or `ask`), the director's own answer-or-ask posture, recorded as `withinAutonomy` and enforced only for an answer that claims `decidedBy` `orchestrator` (refused on an `ask` class); the default is `answer`, and a `human-only` class is always `ask`.
 
 ### Escalation
 
