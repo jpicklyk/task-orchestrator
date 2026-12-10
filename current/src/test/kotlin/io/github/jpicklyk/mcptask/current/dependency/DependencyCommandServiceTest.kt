@@ -566,11 +566,16 @@ class DependencyCommandServiceTest {
 
     private fun assertChainRejected(
         error: DomainError,
+        closingBlocked: UUID,
         vararg named: UUID
     ) {
         assertAncestorRejected(error)
         val violation = assertIs<ErrorDetail.InvalidRequest>(error.detail).fields.single()
+        assertEquals("toItemId", violation.field)
         assertEquals(Dependency.ANCESTOR_DESCENDANT_REASON, violation.reason)
+        assertEquals(closingBlocked.toString(), violation.received)
+        assertTrue(error.message.contains("child -> parent"), "the message marks the hierarchy hop: ${error.message}")
+        assertTrue(!error.message.contains("deadlock"), "the message does not claim a deadlock: ${error.message}")
         for (id in named) assertTrue(error.message.contains(id.toString()), "the message names the chain item $id: ${error.message}")
     }
 
@@ -580,7 +585,7 @@ class DependencyCommandServiceTest {
             val child = childOf("child", a)
             service.create(listOf(dep(a, b)), caller = null).ok()
 
-            assertChainRejected(service.create(listOf(dep(b, child)), caller = null).err(), a, b, child)
+            assertChainRejected(service.create(listOf(dep(b, child)), caller = null).err(), child, a, b, child)
             assertEquals(1, stored(a, b, child).size, "the refused edge is not stored")
         }
 
@@ -590,7 +595,7 @@ class DependencyCommandServiceTest {
             val child = childOf("child", a)
             service.create(listOf(dep(b, child)), caller = null).ok()
 
-            assertChainRejected(service.create(listOf(dep(a, b)), caller = null).err(), a, b, child)
+            assertChainRejected(service.create(listOf(dep(a, b)), caller = null).err(), b, a, b, child)
             assertEquals(1, stored(a, b, child).size)
         }
 
@@ -599,10 +604,10 @@ class DependencyCommandServiceTest {
         runBlocking {
             val child = childOf("child", a)
 
-            assertChainRejected(service.create(listOf(dep(a, b), dep(b, child)), caller = null).err(), a, b, child)
-            assertChainRejected(service.create(listOf(dep(b, child), dep(a, b)), caller = null).err(), a, b, child)
+            assertChainRejected(service.create(listOf(dep(a, b), dep(b, child)), caller = null).err(), b, a, b, child)
+            assertChainRejected(service.create(listOf(dep(b, child), dep(a, b)), caller = null).err(), child, a, b, child)
             val restated = listOf(dep(child, b, DependencyType.IS_BLOCKED_BY), dep(b, a, DependencyType.IS_BLOCKED_BY))
-            assertChainRejected(service.create(restated, caller = null).err(), a, b, child)
+            assertChainRejected(service.create(restated, caller = null).err(), child, a, b, child)
             assertEquals(0, stored(a, b, child).size)
         }
 
@@ -613,8 +618,8 @@ class DependencyCommandServiceTest {
             val grandchild = childOf("grandchild", child)
             service.create(listOf(dep(a, b), dep(b, c)), caller = null).ok()
 
-            assertChainRejected(service.create(listOf(dep(c, child)), caller = null).err(), a, b, c, child)
-            assertChainRejected(service.create(listOf(dep(c, grandchild)), caller = null).err(), a, b, c, grandchild)
+            assertChainRejected(service.create(listOf(dep(c, child)), caller = null).err(), child, a, b, c, child)
+            assertChainRejected(service.create(listOf(dep(c, grandchild)), caller = null).err(), grandchild, a, b, c, grandchild)
             assertEquals(2, stored(a, b, c, child, grandchild).size)
         }
 
@@ -624,8 +629,34 @@ class DependencyCommandServiceTest {
             val child = childOf("child", a)
             service.create(listOf(dep(a, b, unblockAt = "work")), caller = null).ok()
 
-            assertChainRejected(service.create(listOf(dep(b, child, unblockAt = "work")), caller = null).err(), a, b, child)
-            assertChainRejected(service.create(listOf(dep(b, child)), caller = null).err(), a, b, child)
+            assertChainRejected(service.create(listOf(dep(b, child, unblockAt = "work")), caller = null).err(), child, a, b, child)
+            assertChainRejected(service.create(listOf(dep(b, child)), caller = null).err(), child, a, b, child)
+        }
+
+    @Test
+    fun `create refuses a loop that climbs two parent hops`(): Unit =
+        runBlocking {
+            val c1 = childOf("c1", a)
+            val c2 = childOf("c2", b)
+            // a waits on c1, c1 waits on b, b waits on c2, c2 waits on a.
+            service.create(listOf(dep(a, c2)), caller = null).ok()
+
+            assertChainRejected(service.create(listOf(dep(b, c1)), caller = null).err(), c1, a, b, c1, c2)
+            assertEquals(1, stored(a, b, c1, c2).size)
+        }
+
+    @Test
+    fun `create fails closed when the ancestor chain of an item the walk reaches, not an end, is truncated`(): Unit =
+        runBlocking {
+            val orphan = childOf("orphan", a)
+            service.create(listOf(dep(b, orphan)), caller = null).ok()
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET parent_id = ? WHERE id = ?", UUID.randomUUID(), orphan)
+
+            val error = service.create(listOf(dep(c, b)), caller = null).err()
+
+            assertEquals(ErrorCode.INTERNAL, error.code)
+            assertTrue(error.message.contains(orphan.toString()), error.message)
+            assertEquals(1, stored(b, c, orphan).size, "a refused request stores nothing")
         }
 
     @Test

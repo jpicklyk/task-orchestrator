@@ -164,8 +164,8 @@ class DependencyCommandService(
 
         val blockingCandidates = normalized.filter { it.type == DependencyType.BLOCKS }
         if (blockingCandidates.isNotEmpty()) {
-            // Every end starts the walk: an end's ancestors lead to blocking edges that no other start reaches.
-            val starts = downstreamStarts + blockingCandidates.flatMap { listOf(it.fromItemId, it.toItemId) }
+            // The walk also starts from each blocked end: a new tree item's stored ancestors lead to edges no stored start reaches.
+            val starts = downstreamStarts + blockingCandidates.map { it.toItemId }
             val downstream = loadDownstream(starts, treeAncestry)
             downstream.fault?.let { return it }
             val existingEdges = DependencyEdges.normalize(downstream.rows).blocking.toMutableList()
@@ -354,10 +354,11 @@ class DependencyCommandService(
     }
 
     /**
-     * The `invalid_request` for the first of [candidates] that, with [edges], chains an item to its own descendant through
-     * other BLOCKS dependencies (a path from the item through other items down to a descendant), or null. The error is the
-     * one of a direct ancestor-descendant edge, and its message names the chain. The caller has already refused a cycle
-     * among [edges] alone. [ancestorsOf] gives an item's ancestor ids.
+     * The `invalid_request` for the first of [candidates] that, with [edges] and the rule that an item completes after its
+     * descendants, closes a wait cycle (for example P blocks X and X blocks a child of P, or P1 blocks the child of P2 and
+     * P2 blocks the child of P1), or null. The error is the one of a direct ancestor-descendant edge; its message names the
+     * cycle with each hierarchy hop marked. The caller has already refused a cycle among [edges] alone. [ancestorsOf] gives
+     * an item's ancestor ids.
      */
     private fun hierarchyChainFault(
         edges: List<BlockingEdge>,
@@ -365,16 +366,16 @@ class DependencyCommandService(
         ancestorsOf: (UUID) -> Set<UUID>
     ): DomainError? {
         val (candidate, closed) = CycleDetector.cycleThroughHierarchy(edges, candidates, ancestorsOf) ?: return null
-        val cycle = closed.dropLast(1)
-        // The hop from a descendant up to its ancestor is the implicit one; the chain starts at that ancestor.
-        val hop = cycle.indices.first { cycle[(it + 1) % cycle.size] in ancestorsOf(cycle[it]) }
-        val chain = cycle.drop(hop + 1) + cycle.take(hop + 1)
+        // A step from an item to one of its ancestors is the completion rule, not a dependency.
+        val path =
+            closed.zipWithNext().joinToString(" ", prefix = "${closed.first()}") { (from, to) ->
+                if (to in ancestorsOf(from)) "-(child -> parent)-> $to" else "-> $to"
+            }
         return DomainError(
             code = ErrorCode.INVALID_REQUEST,
             message =
-                "Item ${chain.first()} is an ancestor of item ${chain.last()} and these BLOCKS dependencies chain them " +
-                    "(${chain.joinToString(" -> ")}): an ancestor cannot complete before its descendants, so the chain " +
-                    "deadlocks; use RELATES_TO or drop an edge of the chain",
+                "These BLOCKS dependencies chain an item to its own ancestor or descendant: with the rule that an ancestor " +
+                    "completes after its descendants they form a wait cycle ($path); use RELATES_TO or drop an edge of the chain",
             detail =
                 ErrorDetail.InvalidRequest(
                     listOf(FieldViolation(FIELD_TO, Dependency.ANCESTOR_DESCENDANT_REASON, candidate.blocked.toString()))

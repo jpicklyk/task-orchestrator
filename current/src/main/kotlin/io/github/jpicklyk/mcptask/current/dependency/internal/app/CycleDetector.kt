@@ -7,7 +7,8 @@ import java.util.UUID
 
 /**
  * The single blocking-cycle detector. Only blocking edges count; RELATES_TO links never form a
- * cycle. Paths are closed: the first node is repeated at the end. Traversal is deterministic:
+ * cycle. [cycleThroughHierarchy] also counts the implicit edge from each item to its ancestors (an ancestor
+ * completes after its descendants). Paths are closed: the first node is repeated at the end. Traversal is deterministic:
  * neighbors are visited in ascending UUID order.
  */
 object CycleDetector {
