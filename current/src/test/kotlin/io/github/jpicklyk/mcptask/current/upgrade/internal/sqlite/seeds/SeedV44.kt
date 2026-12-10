@@ -115,7 +115,11 @@ object SeedV44 : MigrationSeed(44) {
         assertEquals(foreignKeysBefore, foreignKeys(conn), "decision_requests keeps its foreign keys")
         assertEquals(emptyList(), triggers(conn), "decision_requests has no trigger")
         assertEquals(rowidsBefore, rowids(conn), "every row keeps its rowid")
-        assertEquals(7L, scalar(conn, "SELECT count(*) FROM decision_requests WHERE dedupe_key LIKE 's44-%'"), "the seven seeded rows survive")
+        assertEquals(
+            7L,
+            scalar(conn, "SELECT count(*) FROM decision_requests WHERE dedupe_key LIKE 's44-%'"),
+            "the seven seeded rows survive"
+        )
         val counts = before ?: error("SeedV44.seed did not run before the migration")
         for ((table, rows) in SeedV29.afterRelocation(counts) - "data_steps") {
             assertEquals(rows, scalar(conn, "SELECT count(*) FROM $table").toInt(), "$table row count changed across V44")
@@ -230,7 +234,11 @@ object SeedV44 : MigrationSeed(44) {
             st.executeQuery("PRAGMA table_xinfo(decision_requests)").use { rs ->
                 buildList {
                     while (rs.next()) {
-                        add("${rs.getString("name")}|${rs.getString("type").uppercase()}|${rs.getInt("notnull")}|${rs.getString("dflt_value")}|${rs.getInt("pk")}")
+                        add(
+                            "${rs.getString(
+                                "name"
+                            )}|${rs.getString("type").uppercase()}|${rs.getInt("notnull")}|${rs.getString("dflt_value")}|${rs.getInt("pk")}"
+                        )
                     }
                 }
             }

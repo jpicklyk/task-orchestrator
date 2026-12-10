@@ -8,28 +8,22 @@ import io.github.jpicklyk.mcptask.current.model.run.DecisionAnswerBasis
 import io.github.jpicklyk.mcptask.current.model.run.DecisionDecidedBy
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequest
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestOption
-import io.github.jpicklyk.mcptask.current.model.run.RunSeatLink
 import io.github.jpicklyk.mcptask.current.parity.ParitySeeder
 import io.github.jpicklyk.mcptask.current.platform.call.AnswerProvenance
 import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.envelope.EnvelopeEncoder
-import io.github.jpicklyk.mcptask.current.platform.tool.ToolProfile
 import io.github.jpicklyk.mcptask.current.server.ToolServiceRegistry
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.SettableClock
-import io.github.jpicklyk.mcptask.current.test.callTool
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.github.jpicklyk.mcptask.current.upgrade.internal.sqlite.BaselineDataset
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -40,9 +34,7 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -264,7 +256,7 @@ work_item_schemas:
     }
 
     @Test
-    fun `S1 a decide holder claiming orchestrator on an unrouted autonomy-answer decision is recorded orchestrator on the autonomy basis`(): Unit =
+    fun `S1 a decide holder claiming orchestrator on an unrouted autonomy-answer decision is recorded as orchestrator, autonomy`(): Unit =
         runBlocking {
             val f = fixture()
             val d = f.raise("routine")
@@ -327,7 +319,13 @@ work_item_schemas:
     fun `S7 a caller without the decide capability claiming orchestrator on an any-actor class is refused on decidedBy`(): Unit =
         runBlocking {
             val f = fixture(NO_CLASSES)
-            assertRefusedThenAnswerable(f, f.raise("question"), agentNoDecide, "without the decide capability", "no-decide claiming orchestrator")
+            assertRefusedThenAnswerable(
+                f,
+                f.raise("question"),
+                agentNoDecide,
+                "without the decide capability",
+                "no-decide claiming orchestrator"
+            )
         }
 
     @Test

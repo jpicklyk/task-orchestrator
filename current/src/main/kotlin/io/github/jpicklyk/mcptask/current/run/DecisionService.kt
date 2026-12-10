@@ -511,7 +511,9 @@ class DecisionService(
                 }
                 claimed == DecisionDecidedBy.ORCHESTRATOR -> {
                     decision.waitingOn?.let {
-                        return refusedClaim("the request waits on the ${it.wire}; an orchestrator answers only a request that is not routed")
+                        return refusedClaim(
+                            "the request waits on the ${it.wire}; an orchestrator answers only a request that is not routed"
+                        )
                     }
                     if (autonomy != DecisionAutonomy.ANSWER) {
                         return refusedClaim(
