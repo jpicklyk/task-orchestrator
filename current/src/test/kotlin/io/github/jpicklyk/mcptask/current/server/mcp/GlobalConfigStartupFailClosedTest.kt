@@ -79,11 +79,11 @@ class GlobalConfigStartupFailClosedTest {
 
     // -------------------------------------------------------------------------
     // S6 -- a broken global config makes CurrentMcpServer.run() THROW an IAE instead of returning
-    // Failed(UNKNOWN_TRANSPORT); no readiness marker is ever written. D1/D3
+    // a Failed outcome; no readiness marker is ever written. D1/D3
     // -------------------------------------------------------------------------
 
     @Test
-    fun `S6 a broken global config makes run() throw IAE instead of Failed(UNKNOWN_TRANSPORT), no readiness marker written`(
+    fun `S6 a broken global config makes run() throw IAE instead of a Failed outcome, no readiness marker written`(
         @TempDir tempDir: Path
     ) {
         val configDir = tempDir.resolve("agent-config")

@@ -6,6 +6,7 @@ import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
+import io.github.jpicklyk.mcptask.current.platform.settings.McpTransport
 import io.github.jpicklyk.mcptask.current.server.CurrentMcpServer
 import io.github.jpicklyk.mcptask.current.server.Failed
 import io.github.jpicklyk.mcptask.current.server.Reason
@@ -74,7 +75,7 @@ class McpAuthModeTest {
         api: ApiAuthConfig,
         allow: Boolean,
         entries: Map<HashBytes, BearerTokenStore.TokenEntry> = emptyMap()
-    ): McpAuthResolution = McpAuthMode.resolve(transport, api, entries, null, { emptySet() }, clock, allow)
+    ): McpAuthResolution = McpAuthMode.resolve(McpTransport.parse(transport)!!, api, entries, null, { emptySet() }, clock, allow)
 
     private fun mode(resolution: McpAuthResolution): McpAuthMode = assertIs<McpAuthResolution.Resolved>(resolution).mode
 

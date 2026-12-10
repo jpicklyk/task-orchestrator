@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -216,6 +217,19 @@ tasks.withType<Test>().configureEach {
     // are not declared above (.taskorchestrator/config.yaml, deploy/global-config, the plugin tree, ...), so
     // a cache hit could report green for a change the tests never saw. Compile tasks stay cached.
     outputs.cacheIf("tests read undeclared repo files") { false }
+
+    // FatJarServiceFilesTest inspects the jar this build produces and the runtime dependency jars it is assembled from.
+    val fatJar = tasks.jar.flatMap { it.archiveFile }
+    val runtimeJars = configurations.runtimeClasspath
+    inputs.files(fatJar, runtimeJars).withPropertyName("fatJarInputs")
+    val fatJarPath = fatJar.map { it.asFile.absolutePath }
+    val runtimeJarPaths =
+        runtimeJars.flatMap { it.incoming.files.elements }.map { files ->
+            files.joinToString(File.pathSeparator) { it.asFile.absolutePath }
+        }
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider { listOf("-Dfatjar.path=${fatJarPath.get()}", "-Dfatjar.runtimeClasspath=${runtimeJarPaths.get()}") },
+    )
 }
 
 // CI shards the non-serial suite across parallel jobs: -PtestShard=<index>/<count> (1-based) keeps the
@@ -328,13 +342,62 @@ tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileTestKotlin"
     }
 }
 
+// The runnable jar unzips every dependency jar with duplicatesStrategy EXCLUDE, which keeps only the first copy of a path.
+// A META-INF/services/<spi> file provided by several jars (e.g. jackson-core and jackson-dataformat-yaml both name
+// com.fasterxml.jackson.core.JsonFactory) would lose every provider after the first, so those files are merged here
+// and the jar takes this directory instead of the per-jar copies.
+val mergedServiceFilesDir = layout.buildDirectory.dir("generated/merged-service-files")
+val mergeServiceFiles by tasks.registering {
+    val sources: FileCollection = sourceSets.main.get().output + configurations.runtimeClasspath.get()
+    val outDir = mergedServiceFilesDir
+    inputs.files(sources).withPropertyName("serviceFileSources")
+    outputs.dir(outDir)
+    doLast {
+        val prefix = "META-INF/services/"
+        val merged = sortedMapOf<String, LinkedHashSet<String>>()
+
+        fun collect(
+            name: String,
+            text: String
+        ) {
+            val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
+            merged.getOrPut(name) { LinkedHashSet() }.addAll(lines.toList())
+        }
+        sources.files.forEach { file ->
+            if (file.isDirectory) {
+                file
+                    .resolve(prefix)
+                    .listFiles()
+                    ?.filter { it.isFile }
+                    ?.forEach { collect(prefix + it.name, it.readText()) }
+            } else if (file.name.endsWith(".jar")) {
+                ZipFile(file).use { zip ->
+                    zip
+                        .entries()
+                        .asSequence()
+                        .filter { !it.isDirectory && it.name.startsWith(prefix) && it.name.length > prefix.length }
+                        .forEach { collect(it.name, zip.getInputStream(it).reader().readText()) }
+                }
+            }
+        }
+        val root = outDir.get().asFile
+        root.deleteRecursively()
+        merged.forEach { (name, providers) ->
+            val target = root.resolve(name)
+            target.parentFile.mkdirs()
+            val newline = 10.toChar().toString()
+            target.writeText(providers.joinToString(newline, postfix = newline))
+        }
+    }
+}
+
 tasks.jar {
     manifest {
         attributes["Main-Class"] = "io.github.jpicklyk.mcptask.current.CurrentMainKt"
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
-    from(sourceSets.main.get().output)
+    from(sourceSets.main.get().output) { exclude("META-INF/services/**") }
 
     dependsOn(configurations.runtimeClasspath)
     from({
@@ -342,8 +405,11 @@ tasks.jar {
             .get()
             .filter { it.name.endsWith("jar") }
             .map { zipTree(it) }
-    })
+    }) { exclude("META-INF/services/**") }
 
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+    // Service files come from the merged directory (a task output, so the jar depends on it), never from the per-jar
+    // copies that EXCLUDE would pick one of.
+    from(mergeServiceFiles.map { mergedServiceFilesDir })
     archiveBaseName.set("mcp-task-orchestrator-current")
 }

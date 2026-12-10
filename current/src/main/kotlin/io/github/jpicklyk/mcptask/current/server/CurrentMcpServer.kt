@@ -19,6 +19,7 @@ import io.github.jpicklyk.mcptask.current.platform.request.RequestDecoder
 import io.github.jpicklyk.mcptask.current.platform.rest.correlation.installRequestCorrelation
 import io.github.jpicklyk.mcptask.current.platform.rest.ops.toCallAccess
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
+import io.github.jpicklyk.mcptask.current.platform.settings.McpTransport
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.platform.sqlite.SchemaStartupOutcome
 import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
@@ -189,14 +190,6 @@ class CurrentMcpServer(
                 return@runBlocking Failed(Reason.UNKNOWN_TOOL_PROFILE, detail)
             }
 
-            // An unknown MCP_TRANSPORT can never start: refuse it here, before the database opens and any worker exists.
-            // The dispatch below keeps its else branch as a defensive fallback.
-            if (appConfig.mcpTransport != "stdio" && appConfig.mcpTransport != "http") {
-                val detail = "Unknown MCP_TRANSPORT: '${appConfig.mcpTransport}'. Valid values: stdio, http"
-                logger.error(detail)
-                return@runBlocking Failed(Reason.UNKNOWN_TRANSPORT, detail)
-            }
-
             // Initialize database (DatabaseManager already holds the AppConfig snapshot)
             val dbPath = appConfig.databasePath
             if (!databaseManager.initialize(dbPath)) {
@@ -331,7 +324,7 @@ class CurrentMcpServer(
                 McpOperationAdapter(
                     toolDispatcher,
                     callLog = callLogWriter,
-                    access = if (appConfig.mcpTransport == "http") sessionPrincipals::access else { _ -> stdioAccess }
+                    access = if (appConfig.mcpTransport == McpTransport.HTTP) sessionPrincipals::access else { _ -> stdioAccess }
                 )
 
             fun serverFor(profile: ToolProfile): Server =
@@ -347,7 +340,7 @@ class CurrentMcpServer(
             val transportType = appConfig.mcpTransport
             val outcome: StartupOutcome =
                 when (transportType) {
-                    "stdio" -> {
+                    McpTransport.STDIO -> {
                         // stdio transport does NOT serve the REST/SSE API. Every write still records
                         // its events rows (the decorator is always installed); with no HTTP server
                         // there is simply no SSE subscriber, and another process serving
@@ -363,7 +356,7 @@ class CurrentMcpServer(
                         mcpSdkServers = listOf(server)
                         runStdioTransport(server, serverName, readinessMarker, onReady = retentionPruner::launch)
                     }
-                    "http" -> {
+                    McpTransport.HTTP -> {
                         val server = serverFor(ToolProfile.ORCHESTRATION)
                         val knowledgeServer = serverFor(ToolProfile.KNOWLEDGE)
                         val directorServer = serverFor(ToolProfile.DIRECTOR)
@@ -382,13 +375,6 @@ class CurrentMcpServer(
                             registry,
                             toolDispatcher,
                             onReady = retentionPruner::launch
-                        )
-                    }
-                    else -> {
-                        logger.error("Unknown MCP_TRANSPORT: '$transportType'. Valid values: stdio, http")
-                        Failed(
-                            Reason.UNKNOWN_TRANSPORT,
-                            "Unknown MCP_TRANSPORT: '$transportType'. Valid values: stdio, http"
                         )
                     }
                 }

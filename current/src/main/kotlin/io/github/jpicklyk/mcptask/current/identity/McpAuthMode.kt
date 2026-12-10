@@ -1,5 +1,6 @@
 package io.github.jpicklyk.mcptask.current.identity
 
+import io.github.jpicklyk.mcptask.current.platform.settings.McpTransport
 import java.time.Instant
 import java.util.UUID
 
@@ -24,7 +25,7 @@ sealed interface McpAuthMode {
         const val ALLOW_UNAUTHENTICATED_ENV = "MCP_ALLOW_UNAUTHENTICATED"
 
         /**
-         * The mode of [transport] (the `MCP_TRANSPORT` value) under [apiConfig]. Pure: no I/O, no logging.
+         * The mode of [transport] (`MCP_TRANSPORT`) under [apiConfig]. Pure: no I/O, no logging.
          *
          * - any transport other than `http` (stdio) -> [Local];
          * - `http` + [ApiAuthConfig.Unauthenticated] -> [Local];
@@ -35,7 +36,7 @@ sealed interface McpAuthMode {
          *   applies; required, so no wiring can skip it).
          */
         fun resolve(
-            transport: String,
+            transport: McpTransport,
             apiConfig: ApiAuthConfig,
             tokenEntries: Map<HashBytes, BearerTokenStore.TokenEntry>,
             jwksVerifier: JwksApiVerifier?,
@@ -43,7 +44,7 @@ sealed interface McpAuthMode {
             clock: () -> Instant,
             allowUnauthenticated: Boolean
         ): McpAuthResolution {
-            if (transport != HTTP_TRANSPORT) return McpAuthResolution.Resolved(Local)
+            if (transport != McpTransport.HTTP) return McpAuthResolution.Resolved(Local)
             return when (apiConfig) {
                 is ApiAuthConfig.Unauthenticated -> McpAuthResolution.Resolved(Local)
                 is ApiAuthConfig.Disabled ->
@@ -63,8 +64,6 @@ sealed interface McpAuthMode {
                     )
             }
         }
-
-        private const val HTTP_TRANSPORT = "http"
     }
 }
 

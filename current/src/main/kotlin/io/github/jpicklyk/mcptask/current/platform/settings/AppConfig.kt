@@ -64,7 +64,7 @@ enum class FtsIntegrityMode {
 data class AppConfig(
     // ---- MCP server / transport (CurrentMcpServer) ----
     val mcpServerName: String,
-    val mcpTransport: String,
+    val mcpTransport: McpTransport,
     val mcpHttpHost: String,
     val mcpHttpPort: Int,
     /** `MCP_ALLOWED_HOSTS` — raw, unvalidated CSV of extra hosts for the Host-header allowlist;
@@ -80,9 +80,11 @@ data class AppConfig(
     val agentConfigDir: String?,
     val databaseMaxConnections: Int,
     val databaseBusyTimeoutMs: Long,
-    /** Raw, unparsed value of DATABASE_BUSY_TIMEOUT_MS — retained so DatabaseManager can reproduce
-     *  its existing per-case logging (unparseable / below-floor / set / unset) without re-reading env. */
+    /** Raw, unparsed value of DATABASE_BUSY_TIMEOUT_MS: retained so DatabaseManager can log which case applied
+     *  (set / unset; the below-floor case is [databaseBusyTimeoutClamped]) without re-reading env. */
     val databaseBusyTimeoutRaw: String?,
+    /** True when DATABASE_BUSY_TIMEOUT_MS was set below the 100 ms floor and [databaseBusyTimeoutMs] is the floor instead. */
+    val databaseBusyTimeoutClamped: Boolean = false,
     // ---- Flyway (FlywayDatabaseSchemaManager) ----
     val flywayRepair: Boolean,
     /** `DB_COMPACT_ON_UPGRADE` -- when true (default), [io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager.updateSchema]
@@ -157,13 +159,14 @@ data class AppConfig(
          * @param env the environment-variable resolver. Defaults to [System.getenv]; tests inject a
          *   fake (e.g. a map lookup) to avoid mutating the JVM environment.
          */
-        fun fromEnv(env: (String) -> String? = System::getenv): AppConfig =
-            AppConfig(
+        fun fromEnv(env: (String) -> String? = System::getenv): AppConfig {
+            val busyTimeout = resolveBusyTimeout(env("DATABASE_BUSY_TIMEOUT_MS"))
+            return AppConfig(
                 // MCP server / transport — preserves CurrentMcpServer defaults.
                 mcpServerName = env("MCP_SERVER_NAME") ?: "mcp-task-orchestrator-current",
-                mcpTransport = env("MCP_TRANSPORT")?.lowercase() ?: "stdio",
+                mcpTransport = McpTransport.resolve(env("MCP_TRANSPORT")),
                 mcpHttpHost = env("MCP_HTTP_HOST") ?: "0.0.0.0",
-                mcpHttpPort = env("MCP_HTTP_PORT")?.toIntOrNull() ?: 3001,
+                mcpHttpPort = parseInt("MCP_HTTP_PORT", env("MCP_HTTP_PORT"), 3001),
                 mcpAllowedHosts = parseCsv(env("MCP_ALLOWED_HOSTS")) ?: emptyList(),
                 // V9 opt-in -- fail fast on an unrecognized value (EnvBoolean.require), like API_ENABLED.
                 mcpAllowUnauthenticated =
@@ -171,9 +174,10 @@ data class AppConfig(
                 // Database.
                 databasePath = env("DATABASE_PATH") ?: "data/current-tasks.db",
                 agentConfigDir = env("AGENT_CONFIG_DIR"),
-                databaseMaxConnections = env("DATABASE_MAX_CONNECTIONS")?.toIntOrNull() ?: 10,
-                databaseBusyTimeoutMs = resolveBusyTimeoutMs(env("DATABASE_BUSY_TIMEOUT_MS")),
+                databaseMaxConnections = parseInt("DATABASE_MAX_CONNECTIONS", env("DATABASE_MAX_CONNECTIONS"), 10),
+                databaseBusyTimeoutMs = busyTimeout.ms,
                 databaseBusyTimeoutRaw = env("DATABASE_BUSY_TIMEOUT_MS"),
+                databaseBusyTimeoutClamped = busyTimeout.clamped,
                 // Flyway.
                 flywayRepair = EnvBoolean.parse("FLYWAY_REPAIR", env("FLYWAY_REPAIR"), false),
                 dbCompactOnUpgrade = EnvBoolean.parse("DB_COMPACT_ON_UPGRADE", env("DB_COMPACT_ON_UPGRADE"), true),
@@ -189,8 +193,9 @@ data class AppConfig(
                 // REST API SSE / events.
                 apiAllowQueryTokenForSse =
                     EnvBoolean.parse("API_ALLOW_QUERY_TOKEN_FOR_SSE", env("API_ALLOW_QUERY_TOKEN_FOR_SSE"), false),
-                apiSseAuthCheckIntervalSeconds = env("API_SSE_AUTH_CHECK_INTERVAL_SECONDS")?.toIntOrNull() ?: 30,
-                apiSseBufferSize = env("API_SSE_BUFFER_SIZE")?.toIntOrNull() ?: 1000,
+                apiSseAuthCheckIntervalSeconds =
+                    parseInt("API_SSE_AUTH_CHECK_INTERVAL_SECONDS", env("API_SSE_AUTH_CHECK_INTERVAL_SECONDS"), 30),
+                apiSseBufferSize = parseInt("API_SSE_BUFFER_SIZE", env("API_SSE_BUFFER_SIZE"), 1000),
                 // REST API redaction — default true (redact); unified EnvBoolean vocabulary
                 // (true/1/yes vs false/0/no) now disables via "0"/"no" too, not only "false".
                 apiRedactNoteAttribution =
@@ -200,11 +205,12 @@ data class AppConfig(
                 corsAllowedMethods = parseCsv(env("CORS_ALLOWED_METHODS")) ?: DEFAULT_CORS_METHODS,
                 corsAllowedHeaders = parseCsv(env("CORS_ALLOWED_HEADERS")) ?: DEFAULT_CORS_HEADERS,
                 corsExposeHeaders = parseCsv(env("CORS_EXPOSE_HEADERS")) ?: DEFAULT_CORS_EXPOSE_HEADERS,
-                corsMaxAgeSeconds = env("CORS_MAX_AGE_SECONDS")?.trim()?.toLongOrNull() ?: 3600L,
+                corsMaxAgeSeconds = parseLong("CORS_MAX_AGE_SECONDS", env("CORS_MAX_AGE_SECONDS"), 3600L),
                 // Readiness marker — plain string, no boolean parsing involved.
                 readinessFile = env("READINESS_FILE") ?: DEFAULT_READINESS_FILE,
                 envResolver = env,
             )
+        }
 
         /**
          * Resolves the directory that contains the `.taskorchestrator/` config folder, applying the
@@ -221,15 +227,47 @@ data class AppConfig(
          */
         internal fun parseCsv(raw: String?): List<String>? = raw?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }
 
-        /**
-         * Resolves DATABASE_BUSY_TIMEOUT_MS: unset → default 5000 ms, unparseable → default,
-         * below the 100 ms floor → 100 ms.
-         */
-        internal fun resolveBusyTimeoutMs(rawValue: String?): Long {
-            rawValue ?: return DEFAULT_BUSY_TIMEOUT_MS
-            val parsed = rawValue.toLongOrNull() ?: return DEFAULT_BUSY_TIMEOUT_MS
-            return if (parsed < MIN_BUSY_TIMEOUT_MS) MIN_BUSY_TIMEOUT_MS else parsed
+        /** A whole-number variable: unset is [default]; a set value that is not a whole number throws [IllegalArgumentException]. */
+        internal fun parseInt(
+            name: String,
+            raw: String?,
+            default: Int
+        ): Int {
+            if (raw == null) return default
+            return raw.trim().toIntOrNull() ?: throw invalidNumber(name, raw)
         }
+
+        /** The [Long] counterpart of [parseInt]. */
+        internal fun parseLong(
+            name: String,
+            raw: String?,
+            default: Long
+        ): Long {
+            if (raw == null) return default
+            return raw.trim().toLongOrNull() ?: throw invalidNumber(name, raw)
+        }
+
+        private fun invalidNumber(
+            name: String,
+            raw: String
+        ) = IllegalArgumentException("Environment variable '$name' has invalid value '$raw': expected a whole number")
+
+        /** The resolved `DATABASE_BUSY_TIMEOUT_MS` and whether the set value was raised to the floor. */
+        internal class BusyTimeout(
+            val ms: Long,
+            val clamped: Boolean
+        )
+
+        /**
+         * Resolves DATABASE_BUSY_TIMEOUT_MS: unset -> default 5000 ms, below the 100 ms floor -> 100 ms (clamped), not a
+         * whole number -> [IllegalArgumentException].
+         */
+        internal fun resolveBusyTimeout(rawValue: String?): BusyTimeout {
+            val parsed = parseLong("DATABASE_BUSY_TIMEOUT_MS", rawValue, DEFAULT_BUSY_TIMEOUT_MS)
+            return if (parsed < MIN_BUSY_TIMEOUT_MS) BusyTimeout(MIN_BUSY_TIMEOUT_MS, true) else BusyTimeout(parsed, false)
+        }
+
+        internal fun resolveBusyTimeoutMs(rawValue: String?): Long = resolveBusyTimeout(rawValue).ms
 
         internal const val DEFAULT_BUSY_TIMEOUT_MS = 5000L
         internal const val MIN_BUSY_TIMEOUT_MS = 100L
