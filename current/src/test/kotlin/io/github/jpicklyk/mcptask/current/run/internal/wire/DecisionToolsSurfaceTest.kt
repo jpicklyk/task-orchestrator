@@ -572,4 +572,37 @@ class DecisionToolsSurfaceTest {
         val rig = rig(DecisionsParityScenarios.seedDecisions)
         assertEquals(JsonPrimitive("user"), answeredBy(rig, humanDecider, DecisionsParityScenarios.dcOpen))
     }
+
+    @Test
+    fun `an orchestrator claim by a decide holder is recorded as orchestrator and read back`() {
+        val rig = rig(DecisionsParityScenarios.seedDecisions)
+        val dcDev = DecisionsParityScenarios.dcDev
+        val element = DecisionsParityScenarios.answer(dcDev, "b", ""","decidedBy":"orchestrator"""")
+        val result = mcp(rig, decider, "decisions_write", DecisionsParityScenarios.ops(element), ToolProfile.DIRECTOR)
+        assertFalse(result.isError, "decisions_write answer: ${result.structured}")
+        val answer = results(result).single().getValue("answer").jsonObject
+        assertEquals(JsonPrimitive("orchestrator"), answer["decidedBy"])
+        assertEquals(JsonPrimitive("autonomy"), answer["basis"])
+        assertEquals(JsonPrimitive(false), answer["relayed"])
+        assertEquals(JsonPrimitive(true), answer["withinAutonomy"])
+        val listed =
+            items(mcp(rig, decider, "decisions_read", DecisionsParityScenarios.list(""), ToolProfile.DIRECTOR))
+                .single { it.getValue("id").jsonPrimitive.content == dcDev.toString() }
+                .getValue("answer")
+                .jsonObject
+        assertEquals(JsonPrimitive("orchestrator"), listed["decidedBy"])
+        assertEquals(JsonPrimitive("autonomy"), listed["basis"])
+        assertEquals(JsonPrimitive(false), listed["relayed"])
+        assertEquals(JsonPrimitive(true), listed["withinAutonomy"])
+    }
+
+    @Test
+    fun `an orchestrator claim on a human-only decision is forbidden and writes nothing`() {
+        val rig = rig(DecisionsParityScenarios.seedDecisions)
+        val before = snapshot()
+        val element = DecisionsParityScenarios.answer(DecisionsParityScenarios.dcHuman, "b", ""","decidedBy":"orchestrator"""")
+        val result = mcp(rig, decider, "decisions_write", DecisionsParityScenarios.ops(element), ToolProfile.DIRECTOR)
+        assertTrue(result.structured.toString().contains("\"code\":\"forbidden\""), result.structured.toString())
+        assertEquals(before, snapshot())
+    }
 }

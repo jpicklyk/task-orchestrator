@@ -146,7 +146,7 @@ Distinct from: seat, a position in one item's workflow, and session mode, which 
 
 ### Orchestrator
 
-The layer that drives work forward. It plans and sizes work, dispatches seats, advances phases, resumes an item once its decision is answered, and carries decisions up. An orchestrator another session or a director started never answers a decision. In the user's own session it may answer an ordinary one when the user has told it to go on without them, within the conditions of rule `protocol.orchestrator`, and it says so in the answer. Its scope is either ad hoc items or one run; for a run it holds that run's token, the run token.
+The layer that drives work forward. It plans and sizes work, dispatches seats, advances phases, resumes an item once its decision is answered, and carries decisions up. An orchestrator another session or a director started never answers a decision. In the user's own session it may answer an ordinary one when the user has told it to go on without them, within the conditions of rule `protocol.orchestrator`, and the answer is recorded as the orchestrator's (`decidedBy` `orchestrator`). Its scope is either ad hoc items or one run; for a run it holds that run's token, the run token.
 
 Distinct from: director, which decides and never drives. The user's session is an orchestrator in orchestration mode, but a background agent handed a run is also an orchestrator, of that run.
 Don't call it: coordinator, run coordinator, lead. ("Coordinator" was the name for an orchestrator scoped to one run.)
@@ -237,7 +237,7 @@ In code: `decisions_read` `list`. It returns full records, filtered by `itemId`,
 
 ### Answer
 
-Choosing one option on a decision, together with the rationale and who decided: the user, whose own words are carried verbatim, or the director acting autonomously. The authority to answer comes from the decision's class and the caller's credential, never from the role or profile making the call.
+Choosing one option on a decision, together with the rationale and who decided: the user, whose own words are carried verbatim, the director acting autonomously, or the orchestrator of the user's own session answering unattended. The authority to answer comes from the decision's class and the caller's credential, never from the role or profile making the call.
 
 Distinct from: acknowledging a decision (`ack`), which records that it was seen and settles nothing.
 In code: `decisions_write` `answer` (director profile only).
@@ -253,7 +253,7 @@ The named kind a decision is raised under. It sets who may answer it (`answerers
 
 The server tests the caller's credential, never its role.
 
-In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` admits a human, or a seat-less caller whose credential grants decide (`DecisionCallers.of`). A class also carries `autonomy` (`answer` or `ask`), the director's own answer-or-ask posture, recorded as `withinAutonomy`; the default is `answer`, and a `human-only` class is always `ask`.
+In code: `decision_classes:`, `DecisionRequestAnswerers`. `director-or-human` admits a human, or a seat-less caller whose credential grants decide (`DecisionCallers.of`). A class also carries `autonomy` (`answer` or `ask`), the director's own answer-or-ask posture, recorded as `withinAutonomy` and enforced only for an answer that claims `decidedBy` `orchestrator` (refused on an `ask` class); the default is `answer`, and a `human-only` class is always `ask`.
 
 ### Escalation
 

@@ -748,7 +748,7 @@
               "required": false
             },
             "decidedBy": {
-              "type": "string: user | director",
+              "type": "string: user | director | orchestrator",
               "required": false
             },
             "links": {
