@@ -293,9 +293,17 @@ class SeatService(
 
     /**
      * Marks [seat] as seen now (task-scope D9), in its own small unit: `last_seen_at`, and for the run-token row also the
-     * run's `coordinator_seen_at`. Skipped while the stored `last_seen_at` is less than [TOUCH_INTERVAL] old.
+     * run's `coordinator_seen_at`. Skipped while the stored `last_seen_at` is less than [TOUCH_INTERVAL] old: that is read
+     * in a read unit first, so the common fresh case never opens a write unit (and never takes the single writer connection);
+     * the write unit re-checks the row, as a concurrent touch may land between the two.
      */
     suspend fun touch(seat: RunSeat) {
+        val skip =
+            unitOfWork.read {
+                val current = store.getById(seat.id)
+                current == null || !current.isActive || isFresh(current.lastSeenAt, now)
+            }
+        if (skip) return
         unitOfWork.write(OP_TOUCH) {
             val current = store.getById(seat.id)
             if (current == null || !current.isActive || isFresh(current.lastSeenAt, now)) return@write Outcome.Ok(Unit)
