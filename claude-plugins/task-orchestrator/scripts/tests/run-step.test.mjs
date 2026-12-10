@@ -168,6 +168,17 @@ class Executor {
         it.stages.push(copy)
       }
     }
+    if (opts.orchLaneless || opts.orchWorkNotes) {
+      // f92c1dce: the keys the stub schema gives the orchestrator are in the item's planned orchestratorNotes
+      const inner = mutate
+      mutate = (b) => {
+        if (inner) inner(b)
+        for (const it of b.args.items) {
+          const keys = [...((opts.orchLaneless || []).includes(it.short) ? ['merge-check'] : []), ...((opts.orchWorkNotes || {})[it.short] || [])]
+          if (keys.length > 0) it.orchestratorNotes = [...(it.orchestratorNotes || []), ...keys]
+        }
+      }
+    }
     if (opts.headRepo) {
       // every item's worktree is one real git repo the test controls; `this.heads` lists its HEADs in order
       this.repo = join(this.dir, 'repo')
@@ -367,6 +378,9 @@ class Executor {
           notes.push({ key: 'orchestrator-confirmation', role: 'review', required: false, seat: 'orchestrator' })
           seats.push({ name: 'reviewer', phase: 'review', model: 'opus', effort: 'high' })
         }
+        // f92c1dce: a review phase of orchestrator-owned notes only (no reviewer seat), and required orchestrator work notes
+        if ((h.orchLaneless || []).includes(item.short)) notes.push({ key: 'merge-check', role: 'review', required: true, seat: 'orchestrator' })
+        for (const key of (h.orchWorkNotes || {})[item.short] || []) notes.push({ key, role: 'work', required: true, seat: 'orchestrator' })
         if (h.delegationMetadata) notes.push({ key: 'delegation-metadata', role: 'work', required: false, seat: 'orchestrator' })
         // A type that declares no planner seat (a story without one): its queue note is the orchestrator's.
         if (h.noPlannerSeat) {
@@ -575,6 +589,95 @@ test('S2 (review): an item whose saved schema has a review-role note is advanced
   assert.ok(ex.all.some((a) => a.kind === 'dispatch' && /reviewer:aaaaaaaa/.test(JSON.stringify(a.agent))), 'a reviewer:<short> dispatch')
   assert.ok(ex.all.some((a) => a.kind === 'decide' && ex.kindOf(a) === 'review-outcome'))
   assert.equal(ex.readState().phase, 'closed')
+})
+
+// f92c1dce: a type whose review phase holds only orchestrator-owned notes and declares no reviewer seat has no review lane;
+// a required orchestrator-owned work note the helper does not write reaches the orchestrator as a step before the advance.
+const BG_EXEC = { kind: 'background-agent', reportTo: 'main' }
+const LANELESS = { orchLaneless: ['aaaaaaaa'], reviewItems: ['bbbbbbbb'] }
+const laneAssignsOf = (ex, id) => ex.all.filter((a) => hasOp(a, 'runs_write', 'assign') && opsOf(a).some((o) => o.op === 'assign' && o.itemId === id))
+
+test('f92c1dce AC1: an item with orchestrator-owned review notes only gets no reviewer lane: no assign, no reviewer dispatch, no review-outcome, reviewed with reason no review lane', () => {
+  const ex = runToDone(LANELESS)
+  const ts = transitionsOf(ex.all.find((a) => isTool(a, 'advance')))
+  assert.equal(ts.find((t) => t.itemId === A).trigger, 'start')
+  assert.equal(laneAssignsOf(ex, A).length, 0, 'no assign of a lane seat for aaaaaaaa')
+  assert.ok(!ex.all.some((a) => a.kind === 'dispatch' && /reviewer:aaaaaaaa/.test(JSON.stringify(a.agent))), 'no reviewer:aaaaaaaa dispatch')
+  assert.ok(!ex.all.some((a) => a.kind === 'decide' && ex.kindOf(a) === 'review-outcome' && a.inputs.short === 'aaaaaaaa'), 'no review-outcome for aaaaaaaa')
+  const items = ex.readState().postRun.items
+  assert.equal(items.aaaaaaaa.status, 'reviewed')
+  assert.equal(items.aaaaaaaa.reason, 'no review lane')
+  assert.equal(laneAssignsOf(ex, B).length > 0, true, 'bbbbbbbb is still assigned its reviewer')
+  assert.ok(ex.all.some((a) => a.kind === 'dispatch' && /reviewer:bbbbbbbb/.test(JSON.stringify(a.agent))))
+  assert.equal(items.bbbbbbbb.status, 'reviewed')
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('f92c1dce AC1 handoff: the project-step decide names only the item that has a lane; an item alone with no lane raises none', () => {
+  const handoff = (b) => { b.meta.review = { mode: 'handoff', skill: 'implement', step: 'wave.md Step 5', onFail: 'stop' } }
+  const both = runToDone({ ...LANELESS, mutatePlan: handoff })
+  const decide = both.all.filter((a) => a.kind === 'decide' && both.kindOf(a) === 'project-step')
+  assert.equal(decide.length, 1)
+  assert.deepEqual(decide[0].inputs.items, ['bbbbbbbb'])
+  assert.equal(laneAssignsOf(both, A).length, 0)
+  const alone = runToDone({ orchLaneless: ['aaaaaaaa'], mutatePlan: handoff })
+  assert.ok(!alone.all.some((a) => a.kind === 'decide' && alone.kindOf(a) === 'project-step'), 'no handoff decide')
+  assert.equal(alone.readState().postRun.items.aaaaaaaa.reason, 'no review lane')
+})
+
+test('f92c1dce AC1 workflow: the review-wave args name only the item that has a lane', () => {
+  const ex = runToDone({ ...LANELESS, executor: { workflow: true } })
+  const wave = ex.all.find((a) => a.kind === 'workflow')
+  assert.ok(wave, 'a review-wave workflow is emitted')
+  assert.deepEqual(wave.args.items.map((i) => i.short), ['bbbbbbbb'])
+  assert.equal(laneAssignsOf(ex, A).length, 0)
+})
+
+const ORCH_NOTES_NEEDS = 'orchestrator notes aaaaaaaa handoff-record: the orchestrator writes each note under the run token, then answers written (or stop)'
+const absentFirstRead = (a) => (isTool(a, 'notes_read') && (a.args || {}).select === 'list' && /orchestrator-notes\.json$/.test(norm(a.saveAs)) ? { ok: true, data: { items: [] } } : undefined)
+const notesWait = (a) => a.kind === 'decide' && /orchestrator-notes-wait\.json$/.test(norm(a.saveAs))
+const NOTES_OPTS = { orchWorkNotes: { aaaaaaaa: ['handoff-record'] }, executor: BG_EXEC, fault: absentFirstRead }
+
+test('f92c1dce AC2: a required orchestrator work note the helper does not write is an orchestrator step before the advance; the advance follows the re-read', () => {
+  const ex = runToDone(NOTES_OPTS)
+  const waits = ex.all.filter(notesWait)
+  assert.equal(waits.length, 1)
+  assert.equal(ex.kindOf(waits[0]), 'orchestrator-step')
+  assert.deepEqual(waits[0].inputs, { step: 'orchestrator-notes', needs: ORCH_NOTES_NEEDS, accept: ['written', 'stop'], items: ['aaaaaaaa'] })
+  const adv = ex.all.findIndex((a) => isTool(a, 'advance'))
+  const at = ex.all.indexOf(waits[0])
+  const reread = ex.all.findIndex((a) => isTool(a, 'notes_read') && /orchestrator-notes-r1\.json$/.test(norm(a.saveAs)))
+  assert.ok(at >= 0 && at < reread && reread < adv, `decide ${at}, re-read ${reread}, advance ${adv}`)
+  assert.ok(transitionsOf(ex.all[adv]).some((t) => t.itemId === A))
+  assert.ok(ex.reports.some((r) => r.event === 'notice' && /orchestrator-notes aaaaaaaa: written by the orchestrator/.test(r.text)))
+  assert.ok(!ex.reports.some((r) => r.event === 'decision' && /orchestrator notes/.test(r.text)), 'no decision report for it')
+})
+
+test('f92c1dce AC2 stop: the item is stopped and left out of the advance', () => {
+  const ex = runToDone({ ...NOTES_OPTS, waitText: undefined, stepText: (a) => (notesWait(a) ? 'stop' : undefined) })
+  assert.equal(ex.readState().postRun.items.aaaaaaaa.status, 'stopped')
+  assert.equal(ex.readState().postRun.items.aaaaaaaa.reason, 'orchestrator notes not written')
+  assert.ok(!ex.all.filter((a) => isTool(a, 'advance')).flatMap(transitionsOf).some((t) => t.itemId === A))
+})
+
+test('f92c1dce AC2 still missing: a note still absent after written stops the item naming the key', () => {
+  const ex = runToDone({ ...NOTES_OPTS, fault: (a) => (isTool(a, 'notes_read') && (a.args || {}).select === 'list' && /orchestrator-notes(-r1)?\.json$/.test(norm(a.saveAs)) ? { ok: true, data: { items: [] } } : undefined) })
+  assert.match(ex.readState().postRun.items.aaaaaaaa.reason, /^orchestrator note handoff-record not written$/)
+  assert.ok(!ex.all.filter((a) => isTool(a, 'advance')).flatMap(transitionsOf).some((t) => t.itemId === A))
+})
+
+test('f92c1dce AC2 user session: a decision report and a wait, no orchestrator-step decide', () => {
+  const ex = runToDone({ orchWorkNotes: { aaaaaaaa: ['handoff-record'] }, fault: absentFirstRead })
+  assert.ok(ex.reports.some((r) => r.event === 'decision' && r.text.includes(ORCH_NOTES_NEEDS)))
+  assert.ok(ex.all.some((a) => a.kind === 'wait' && /orchestrator-notes-wait\.json$/.test(norm(a.saveAs))))
+  assert.ok(!ex.all.some(notesWait))
+})
+
+test('f92c1dce AC2 control: the note is present, so the read is made and nothing is asked', () => {
+  const ex = runToDone({ orchWorkNotes: { aaaaaaaa: ['handoff-record'] }, executor: BG_EXEC })
+  assert.ok(ex.all.some((a) => isTool(a, 'notes_read') && /orchestrator-notes\.json$/.test(norm(a.saveAs))))
+  assert.ok(!ex.all.some(notesWait))
+  assert.ok(transitionsOf(ex.all.find((a) => isTool(a, 'advance'))).some((t) => t.itemId === A))
 })
 
 test('S3 (AC5): report `to` is "user" for a user-session executor and the declared reportTo for a background-agent executor', () => {
