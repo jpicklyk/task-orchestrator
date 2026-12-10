@@ -12,6 +12,7 @@ import io.github.jpicklyk.mcptask.current.platform.call.PrincipalKind
 import io.github.jpicklyk.mcptask.current.platform.call.ProofStatus
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
+import io.github.jpicklyk.mcptask.current.platform.settings.McpTransport
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
 import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
@@ -95,7 +96,7 @@ class AuthDotSegmentFullWiringTest {
             val provider = db.repositoryProvider()
             val mcpAuth =
                 assertIs<McpAuthResolution.Resolved>(
-                    McpAuthMode.resolve("http", apiConfig, entries, null, { emptySet() }, { Instant.now() }, false)
+                    McpAuthMode.resolve(McpTransport.HTTP, apiConfig, entries, null, { emptySet() }, { Instant.now() }, false)
                 ).mode
             val seenPaths = CopyOnWriteArrayList<String>()
             application {
