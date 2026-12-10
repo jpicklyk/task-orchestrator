@@ -441,20 +441,8 @@ When adding features, update:
    - Include test results
    - Add screenshots for UI changes
 
-3. **PR Description Template**:
-   ```markdown
-   ## Summary
-   Brief description of changes
-
-   ## Changes
-   - List of specific changes
-
-   ## Testing
-   - How you tested the changes
-
-   ## Related Issues
-   Closes #issue-number
-   ```
+3. **PR description**: fill in [the pull request template](.github/PULL_REQUEST_TEMPLATE.md);
+   GitHub loads it when you open the pull request.
 
 ### Review Process
 
