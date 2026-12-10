@@ -229,7 +229,7 @@ then each `fromId`/`toId` (`not_found` for an unknown one, `forbidden` under a r
 an undeclared or blank `type` (`schema_violation`, the item service's rule), a dependency cycle (`cycle_detected`, the
 path holds item ids, the message names a ref; stored edges of the existing ends and an attached root count) or
 restatement (`duplicate`, a stored edge included), a lifecycle-free existing end or attached root of a `blocks` edge (`invalid_request`
-on that end's pointer), a `blocks` edge between an item and its own ancestor or descendant (`invalid_request`), a note policy rejection
+on that end's pointer), a `blocks` edge between an item and its own ancestor or descendant, or a chain of `blocks` edges that loops back through the parent-completes-after-its-children rule (`invalid_request`), a note policy rejection
 (`schema_violation`, `payload_too_large`, `note_too_long`), a missing document (`not_found`, kind `document`), an
 already-adopted document (`duplicate`, kind `document`), an anchor miss (`invalid_request` on
 `/root/noteAnchors/<j>/anchor` or `/children/<i>/noteAnchors/<j>/anchor`), a `docRef.rootId` mismatch
@@ -1151,7 +1151,12 @@ end (`/deps/<i>/from`, `fromId`, `to` or `toId`).
 - **Ancestor and descendant.** A `blocks` edge between an item and its own ancestor or descendant is `invalid_request`
   (the violation names `toItemId`); nothing is written. Such an edge ties an item to its own subtree: a gated parent
   cannot complete before its children, so an ancestor that blocks a descendant at terminal deadlocks, and the rule
-  refuses the whole class. `relates_to` edges are allowed. The same rule applies to `items_write` `create_tree` `deps`
+  refuses the whole class. So is a chain of `blocks` edges that, with the rule that a parent completes after its
+  children, loops back (`P` blocks `X`, `X` blocks a child of `P`; or `P1` blocks a child of `P2` and `P2` blocks a
+  child of `P1`): the edge that closes the loop is `invalid_request` with the same violation, whatever the creation
+  order, the chain's length or `unblockAt`, and the message names the loop with each child-to-parent hop marked; a
+  chain between siblings, or through a `relates_to` link, is allowed, and chains already stored
+  are not changed. `relates_to` edges are allowed. The same rule applies to `items_write` `create_tree` `deps`
   (new items, the attached root and existing ends included; the violation names `toItemId` there too) and to an
   `items_write` reparent that would create such an edge (the violation names the moved item, `itemId`). An end whose
   stored ancestor chain cannot be read in full (a `parent_id` cycle or a missing ancestor row) is `internal`, and

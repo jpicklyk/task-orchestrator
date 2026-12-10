@@ -7,7 +7,8 @@ import java.util.UUID
 
 /**
  * The single blocking-cycle detector. Only blocking edges count; RELATES_TO links never form a
- * cycle. Paths are closed: the first node is repeated at the end. Traversal is deterministic:
+ * cycle. [cycleThroughHierarchy] also counts the implicit edge from each item to its ancestors (an ancestor
+ * completes after its descendants). Paths are closed: the first node is repeated at the end. Traversal is deterministic:
  * neighbors are visited in ascending UUID order.
  */
 object CycleDetector {
@@ -34,6 +35,33 @@ object CycleDetector {
     ): List<UUID>? {
         val edge = DependencyEdges.toBlockingEdge(candidate) ?: return null
         return cycleIfAdded(DependencyEdges.normalize(existing).blocking, edge)
+    }
+
+    /**
+     * The first of [candidates] (blocking edges also present in [edges]) that closes a cycle once every item also waits on
+     * its ancestors' completion, with that cycle as a closed path, or null. A parent cannot complete before its children, so
+     * each item has an implicit edge to each of its [ancestorsOf]: the cycle `P -> X -> C -> P` is a blocking chain from a
+     * parent P through X to its own child C. The caller has already refused any cycle among [edges] alone, so a path found
+     * here uses an implicit edge. The graph is [edges] plus the implicit edge of each of their ends, built once; the search
+     * keeps a visited set, so it ends on any input.
+     */
+    fun cycleThroughHierarchy(
+        edges: List<BlockingEdge>,
+        candidates: List<BlockingEdge>,
+        ancestorsOf: (UUID) -> Set<UUID>
+    ): Pair<BlockingEdge, List<UUID>>? {
+        val nodes = LinkedHashSet<UUID>()
+        edges.forEach {
+            nodes += it.blocker
+            nodes += it.blocked
+        }
+        val implicit = nodes.flatMap { node -> ancestorsOf(node).map { BlockingEdge(blocker = node, blocked = it) } }
+        val adj = adjacency(edges + implicit)
+        for (candidate in candidates) {
+            val path = shortestPath(adj, candidate.blocked, candidate.blocker) ?: continue
+            return candidate to listOf(candidate.blocker) + path
+        }
+        return null
     }
 
     /**
