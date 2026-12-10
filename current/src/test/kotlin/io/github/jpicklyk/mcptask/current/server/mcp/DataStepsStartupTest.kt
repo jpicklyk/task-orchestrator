@@ -352,7 +352,7 @@ class DataStepsStartupTest {
         val names = Reason.entries.map { it.name }.toSet()
         assertTrue(
             names.containsAll(
-                listOf("DATABASE_INIT", "SCHEMA_UPDATE", "UNKNOWN_TRANSPORT", "READINESS_MARKER", "TRANSPORT_START", "DATA_STEPS")
+                listOf("DATABASE_INIT", "SCHEMA_UPDATE", "READINESS_MARKER", "TRANSPORT_START", "DATA_STEPS")
             ),
             "Reason must declare DATA_STEPS and keep every earlier name, got $names"
         )

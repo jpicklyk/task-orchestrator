@@ -10,9 +10,21 @@ This skill is a **launcher** for the Ralph drain script (`scripts/ralph-loop.mjs
 
 The actual loop runs as a separate Node process that talks to the server over the REST API. It opens **one run per loop**. Each iteration selects the oldest ready queue item with `items_read next`, adds it to the run, assigns it an `implementer` seat, claims it under that seat's token, and spawns a fresh `claude -p` in its own git worktree (via Claude Code's `--worktree` flag) to work the item to terminal per its schema. The seat token reaches the iteration only as a file path. The iteration signals its outcome with a `RALPH_OUTCOME:` JSON marker; the driver then ends the seat, and on exit closes the run.
 
-> **Why a separate script, not a slash-command loop?** Per Geoff Huntley's canonical Ralph: the value comes from carving off small bits of work into independent context windows. Each iteration is a fresh process - fresh context, fresh worktree, isolated logs, clean exit codes. The skill-as-orchestrator pattern (one session, internal loop) accumulates context within a session and doesn't preserve fresh-context isolation. For autonomous cadence, compose with `/loop`: `/loop 30m node scripts/ralph-loop.mjs --filter "tag=bug-fix"`.
+> **Why a separate script, not a slash-command loop?** Per Geoff Huntley's canonical Ralph: the value comes from carving off small bits of work into independent context windows. Each iteration is a fresh process - fresh context, fresh worktree, isolated logs, clean exit codes. The skill-as-orchestrator pattern (one session, internal loop) accumulates context within a session and doesn't preserve fresh-context isolation. For autonomous cadence, compose with `/loop`: `/loop 30m node "<ralph-loop>" --filter "tag=bug-fix"`.
 
 **Requirements.** The REST API must be reachable: `TASK_ORCHESTRATOR_API_URL` (or `apiUrl` in `.taskorchestrator/client.json`), plus `TASK_ORCHESTRATOR_API_TOKEN` when the server requires a credential. The loop also needs a project root: `--root`, an `ancestorId=` in the filter, or `project.rootId` in the project config. Without either the script exits 64.
+
+---
+
+## Helper resolution
+
+Every command this skill prints runs the drain script, so resolve `<ralph-loop>` once, before Step 1, and print the same resolved absolute path in every command, in double quotes (`node "<ralph-loop>"`) because a Windows profile path can hold a space. The user runs the command in their own terminal, where `${CLAUDE_PLUGIN_ROOT}` does not exist, so a path left unresolved is a command that cannot run.
+
+1. Try `${CLAUDE_PLUGIN_ROOT}/scripts/ralph-loop.mjs`. `${CLAUDE_PLUGIN_ROOT}` substitutes inside plugin skill bodies - confirm the literal string `${CLAUDE_PLUGIN_ROOT}` did **not** survive into the command you are about to run, and that `node "<ralph-loop>" --help` exits 0.
+2. If the literal survived, or `--help` exits non-zero, fall back to the dev-checkout path `<git toplevel>/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs`, when that path exists, and tell the user the script came from the checkout, not the installed plugin.
+3. If neither resolves, **stop** and tell the user to refresh the plugin cache (see `claude-plugins/CLAUDE.md` -> "Plugin Discovery and Cache Refresh"); do not print a command.
+
+The script finds its own iteration prompts and `render-ralph-prompts.mjs` beside itself, so one resolved path serves the whole skill.
 
 ---
 
@@ -117,14 +129,12 @@ If nothing is ready, tell the user and stop here (mention the `reason` when ther
 
 ## Step 4 - Emit the command
 
-Resolve `<ralph-loop>` once, before printing the command: `${CLAUDE_PLUGIN_ROOT}/scripts/ralph-loop.mjs` (the variable substitutes inside a plugin skill body; confirm the literal `${CLAUDE_PLUGIN_ROOT}` did not survive and the file exists). If it did not resolve, use `<git toplevel>/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs` when that path exists; if neither does, stop and tell the user to refresh the plugin cache. Print the resolved absolute path in every command below.
-
-Print the exact command to run. The user copies and pastes it.
+Print the exact command to run, with `<ralph-loop>` as resolved under "Helper resolution". The user copies and pastes it.
 
 ```
 * Ready to launch. Run this command:
 
-  node <ralph-loop> \
+  node "<ralph-loop>" \
     --filter "tag=bug-fix priority=high" \
     --max 10 \
     --budget 5 \
@@ -145,10 +155,10 @@ Print the exact command to run. The user copies and pastes it.
   Optional flags: --root <rootId>, --items <id,...>, --max-attempts <n>, --scratch-dir <dir>, --claude-bin <path>
 
   For autonomous cadence (re-run every 30 min until empty):
-    /loop 30m node <ralph-loop> --filter "tag=bug-fix priority=high"
+    /loop 30m node "<ralph-loop>" --filter "tag=bug-fix priority=high"
 
   Dry-run first (no request is sent; prints the run open op and the iteration command):
-    node <ralph-loop> --dry-run --filter "tag=bug-fix priority=high"
+    node "<ralph-loop>" --dry-run --filter "tag=bug-fix priority=high"
 ```
 
 
@@ -219,7 +229,7 @@ The iteration agent emits `RALPH_OUTCOME: {...}` as its final message, with an o
 | `run_at_capacity` | transient | driver | `idle` | assign hit the run's maxActiveSeats. The driver waits 30s, then retries the assign, up to 10 times, then ends the loop. | wait-retry |
 | `unavailable` | shedding | driver | `idle` | The server shed load on a driver call. The driver waits retryAfterMs, then tries again. | backoff |
 | `internal` | transient | driver | `idle` | A driver call failed inside the server (transient, no retryAfterMs). The driver waits 30s, then repeats the same step. | backoff |
-| `iteration_timeout` | local | driver | `error` | The iteration outlived --iteration-timeout: SIGTERM, then SIGKILL after 10s. The driver ends the seat failed. | error |
+| `iteration_timeout` | local | driver | `error` | The iteration outlived --iteration-timeout: SIGTERM, then SIGKILL after 10s; on Windows its process tree is killed at once. The driver ends the seat failed. | error |
 | `spawn_error` | local | driver | `error` | The iteration process could not start (for example --claude-bin missing). The driver ends the seat failed. | error |
 <!-- END GENERATED:ralph-outcomes -->
 
@@ -256,7 +266,7 @@ The script's own exit code:
 | Resume a single gate-blocked item from Ralph | Ask Claude to resume `<item-id>` (runs `status-progression`) |
 | Clean up a preserved worktree | `git worktree remove <path>` |
 | Check the iteration prompt template | Read `skills/ralph/iteration-prompt.md` in this plugin |
-| Regenerate the outcome table after editing `OUTCOME_TABLE` | `node <scripts dir of <ralph-loop>>/render-ralph-prompts.mjs` (`--check` verifies) |
+| Regenerate the outcome table after editing `OUTCOME_TABLE` | `node "<scripts dir of <ralph-loop>>/render-ralph-prompts.mjs"` (`--check` verifies) |
 
 **Under a director.** Ralph is a tier-3 orchestrator (see `skills/_shared/coordinator-tiers.md`).
 It cannot `SendMessage`, so it prints the orchestrator report instead: a `TO report:` block with event
@@ -289,7 +299,7 @@ $ARGUMENTS = "type=quick-fix"
 **Step 4** emits:
 
 ```
-node <ralph-loop> \
+node "<ralph-loop>" \
   --filter "type=quick-fix" \
   --max 10
 ```
@@ -307,7 +317,7 @@ User wants the queue drained periodically.
 After Step 4 emits the standard command, suggest:
 
 ```
-/loop 1h node <ralph-loop> --filter "tag=bug-fix priority=high"
+/loop 1h node "<ralph-loop>" --filter "tag=bug-fix priority=high"
 ```
 
 The `/loop` skill schedules it. Every hour, the script runs, opening a fresh run. If nothing is ready, it closes the run and exits within seconds. If items appear (e.g., from CI or other agents), they get drained on the next tick.
@@ -323,7 +333,7 @@ User: "ralph everything in tech debt, but give up on an item after 3 attempts"
 **Step 4** emits:
 
 ```
-node <ralph-loop> \
+node "<ralph-loop>" \
   --filter "parentId=89d02e32" \
   --max 20 \
   --max-attempts 3
@@ -361,7 +371,7 @@ The seat token value lives in exactly one place: `<scratch-dir>/tokens/<iter>.im
 
 Cause: a driver killed with SIGKILL (or a crash) cannot close its run, and its run token died with it. Its members are `duplicate` for a new run's `update addItems`, so the new loop skips them.
 
-Solution: close the stale run from a director or human credential: `runs_write(ops=[{op: "close", runId: "<run id from the warning>", reason: "abandoned"}])`, and delete `<scratch-dir>/tokens`. That ends its seats and releases their claims. Recovery is manual by design; SIGINT and SIGTERM are handled and always close the run.
+Solution: close the stale run from a director or human credential: `runs_write(ops=[{op: "close", runId: "<run id from the warning>", reason: "abandoned"}])`, and delete `<scratch-dir>/tokens`. That ends its seats and releases their claims. Recovery is manual by design; an interrupt (Ctrl+C, and SIGTERM on POSIX) is handled and closes the run, but a Windows process killed from outside cannot.
 
 ---
 

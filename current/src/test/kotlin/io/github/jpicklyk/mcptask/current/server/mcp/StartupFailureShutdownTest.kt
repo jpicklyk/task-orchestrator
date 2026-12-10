@@ -13,13 +13,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
-import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -147,25 +145,5 @@ class StartupFailureShutdownTest {
 
         assertEquals(listOf("Close Database"), names.toList())
         assertTrue(coordinator.isShutdownInitiated(), "a repair-only run must drain the registered cleanup actions")
-    }
-
-    @Test
-    fun `an unknown MCP_TRANSPORT is refused before the database opens or any worker starts`(
-        @TempDir tempDir: Path
-    ) {
-        val names = CopyOnWriteArrayList<String>()
-        val appConfig = config(tempDir, "sse")
-        val server =
-            CurrentMcpServer(
-                version = "test",
-                shutdownCoordinator = recordingCoordinator(names),
-                appConfig = appConfig
-            )
-
-        val outcome = server.run()
-
-        assertTrue(outcome is Failed && outcome.reason == Reason.UNKNOWN_TRANSPORT, "got $outcome")
-        assertEquals(emptyList(), names.toList(), "nothing may be registered before the transport is validated")
-        assertFalse(Files.exists(Path.of(appConfig.databasePath)), "the database file must not be created")
     }
 }

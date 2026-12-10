@@ -52,6 +52,8 @@ import {
     seatTokenFilePath,
     firstOpResult,
     iterationDispatch,
+    resolveClaudeCommand,
+    stopChild,
 } from "./ralph-lib.mjs";
 import { callOp, apiBaseUrl } from "../hooks/lib/api-client.mjs";
 import { locateConfig } from "../hooks/config-locator.mjs";
@@ -240,7 +242,8 @@ function warn(line) {
 }
 
 // -- Signals ------------------------------------------------------------------
-// SIGINT/SIGTERM: stop the iteration child (SIGTERM, then SIGKILL after the grace), wake any wait,
+// SIGINT/SIGTERM: stop the iteration child (SIGTERM, then SIGKILL after the grace; on Windows its whole
+// process tree is killed at once with taskkill), wake any wait,
 // and let the main flow end the active seat and close the run cancelled. A backstop timer forces
 // the exit if cleanup hangs.
 let currentChild = null;
@@ -258,25 +261,6 @@ function installSignalHandler(sig, exitCode) {
 }
 installSignalHandler("SIGINT", 130);
 installSignalHandler("SIGTERM", 143);
-
-function stopChild(child) {
-    if (!child || child.exitCode !== null || child.signalCode !== null) return;
-    try {
-        child.kill("SIGTERM");
-    } catch {
-        // best effort
-    }
-    const t = setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) {
-            try {
-                child.kill("SIGKILL");
-            } catch {
-                // best effort
-            }
-        }
-    }, KILL_GRACE_MS);
-    t.unref();
-}
 
 function sleep(ms) {
     return new Promise((resolve) => {
@@ -901,8 +885,17 @@ function spawnClaude(args, { cwd, env, timeoutMs }) {
             resolve({ exitCode: -1, envelope: {}, error: `${bin} not found`, timedOut: false });
             return;
         }
-        const command = isScript ? process.execPath : bin;
-        const argv = isScript ? [bin, ...args] : args;
+        let command = process.execPath;
+        let argv = [bin, ...args];
+        if (!isScript) {
+            const target = resolveClaudeCommand(bin);
+            if (target.error) {
+                resolve({ exitCode: -1, envelope: {}, error: target.error, timedOut: false });
+                return;
+            }
+            command = target.command;
+            argv = [...target.args, ...args];
+        }
         const stdoutChunks = [];
         let settled = false;
         let timedOut = false;
@@ -1156,7 +1149,8 @@ Options:
   --heartbeat-interval <s>   Heartbeat the claim this often while an iteration runs
                              (default: ttl/2, range 1 to ttl-1)
   --iteration-timeout <s>    Kill an iteration after this many seconds: SIGTERM,
-                             then SIGKILL 10s later (default: ${DEFAULTS.iterationTimeout})
+                             then SIGKILL 10s later; on Windows the process tree
+                             is killed at once (default: ${DEFAULTS.iterationTimeout})
   --model <name>             Model for the iteration agent (default: the dispatch
                              policy's implementation class)
   --effort <level>           Effort for the iteration agent (default: the class effort,
