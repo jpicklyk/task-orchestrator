@@ -1329,7 +1329,7 @@ export function runPausedError(value, depth = 0) {
 
 /**
  * reportFields(doc, opts) -> the fields formatCoordinatorReport takes, built from ids, counts and
- * short reasons only. opts: {event, result, run, close, paused, needs, friction, routes}. `paused` is a saved run_paused answer. `result` is a result-v1, `run` a saved
+ * short reasons only. opts: {event, result, run, close, paused, needs, friction, settled, routes, headline}. `paused` is a saved run_paused answer. `result` is a result-v1, `run` a saved
  * runs_read get (or runs_write) answer, `close` a saved runs_write close answer.
  */
 export function reportFields(doc, opts = {}) {
@@ -1358,6 +1358,7 @@ export function reportFields(doc, opts = {}) {
     needs: opts.needs || '',
   }
   if (opts.friction !== undefined) fields.friction = opts.friction
+  if (opts.settled !== undefined) fields.settled = opts.settled
   if (opts.routes !== undefined) fields.routes = opts.routes
 
   const deferredPlan = (Array.isArray(args.deferred) ? args.deferred : meta.deferred) || []
@@ -1418,10 +1419,15 @@ export function reportFields(doc, opts = {}) {
     fields.status = 'paused'
     fields.headline = `run paused (${fields.pauseReason || 'unknown'})`
     if (!fields.needs) fields.needs = 'answer the pause decision (a manual pause is resumed instead), or close the run'
+  } else if (event === 'notice') {
+    // nothing waits on a notice: it names no decision, whatever the result's seats raised
+    fields.decisions = []
+    if (!fields.needs) fields.needs = 'nothing'
   } else {
     fields.headline = `${fields.decisions.length} open decision${fields.decisions.length === 1 ? '' : 's'}`
     if (!fields.needs) fields.needs = 'answer the decision'
   }
+  if (opts.headline !== undefined) fields.headline = opts.headline
   return fields
 }
 

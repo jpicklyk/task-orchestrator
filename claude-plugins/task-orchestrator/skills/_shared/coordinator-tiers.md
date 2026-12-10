@@ -129,22 +129,23 @@ throws unless `prompt` is a non-empty string (the CLI exits non-zero without `--
 
 ## Orchestrator reports
 
-An orchestrator tells the director four things and nothing else. The director otherwise learns of a
+An orchestrator tells the director five things and nothing else. The director otherwise learns of a
 decision only from a manual refresh.
 
 - **When.** `planned` (end of run-wave Step 5a; the tier-2 orchestrator's return), `decision` (a seat
   stopped `awaiting_decision`, or the orchestrator raised one), `paused` (`run_paused`, or a
   stalled seat whose re-assign hit the attempt cap), `closed`
-  (any close: completed, failed, cancelled, abandoned, or closed elsewhere).
+  (any close: completed, failed, cancelled, abandoned, or closed elsewhere), `notice` (something the
+  orchestrator did or noticed that waits on nobody: a step it settled itself, follow-ups, a feature-review line).
 - **What.** Only the output of `node scripts/run-planner.mjs report --plan <plan.json> --event
-  <planned|decision|paused|closed> [--result F] [--run F] [--close F] [--paused F] [--needs TEXT]`, the text of
+  <planned|decision|paused|closed|notice> [--result F] [--run F] [--close F] [--paused F] [--needs TEXT]`, the text of
   a `step` report action, or ralph's own block. It is a fixed plain-text block (`TO report: run <label> (<run8>)
   <event>: <headline>`, then `run:`, `decisions:`, `items:`, `stopped:`, `close:` and `needs:` lines) of ids cut
   to 8 hex, counts and reasons cut to 120 characters. A report `step` builds can also carry `friction:` (a closed
-  report with run friction) and `routes:` (a decision report that asks for routes to be applied); the `report`
+  report with run friction), `settled:` (a closed report: what the orchestrator settled) and `routes:` (a decision report that asks for routes to be applied); the `report`
   command has no input for either, so a report it prints never has them. What a report may carry is rule `protocol.orchestrator`.
 - **To whom.** Rule `protocol.orchestrator`'s claude section.
-- **What the director sends back.** After `decision` or `paused`: the decision answered, the run resumed or
+- **What the director sends back.** Nothing after a `notice`. After `decision` or `paused`: the decision answered, the run resumed or
   the run closed. An orchestrator whose `planned` report's `needs:` line is not `nothing`: `approved`
   or `stop` (see the launch gate above). The orchestrator's wait is rule `protocol.orchestrator`.
 

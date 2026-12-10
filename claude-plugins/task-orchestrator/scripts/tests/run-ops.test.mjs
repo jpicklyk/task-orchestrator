@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import { formatCoordinatorReport } from '../lib/coordinator-report.mjs'
 import {
-  CLOSE_REASONS, closeReason, advanceFollowUps, initState, next, stageResult, resultFromState,
+  CLOSE_REASONS, closeReason, advanceFollowUps, initState, next, stageResult, resultFromState, reportFields,
 } from '../run-exec-lib.mjs'
 import { provenance } from '../lib/run-verify.mjs'
 import { SNAPSHOT_CONTRACT } from '../run-planner-lib.mjs'
@@ -876,4 +876,34 @@ test('REPORT friction: a closed report puts friction: between close: and needs:,
   }
   assert.ok(!keys({ event: 'decision', friction: 'x' }).includes('friction'), 'only a closed report carries it')
   assert.equal(text({ friction: 'y'.repeat(300) }).split('\n').find((l) => l.startsWith('friction:')).length, 'friction: '.length + 120)
+})
+
+test('REPORT notice (8934e6dd N3): notice is a report event; a headline given to reportFields becomes the headline, and none leaves every other block unchanged', () => {
+  const { bound } = boundDoc()
+  const notice = formatCoordinatorReport(reportFields(bound, { event: 'notice', headline: 'routes aaaaaaaa: routed by the orchestrator', needs: 'nothing' }))
+  const lines = notice.split('\n')
+  assert.match(lines[0], /^TO report: run \S+ \([0-9a-f-]{1,8}\) notice: routes aaaaaaaa: routed by the orchestrator$/)
+  assert.equal(lines.at(-1), 'needs: nothing')
+  assert.equal(lines.find((l) => l.startsWith('decisions:')), 'decisions: none', 'a notice waits on nothing')
+  assert.match(formatCoordinatorReport(reportFields(bound, { event: 'notice' })), /^TO report: .* notice: notice\n/)
+  for (const event of ['planned', 'decision', 'paused', 'closed']) {
+    const plain = formatCoordinatorReport(reportFields(bound, { event, result: resultDoc() }))
+    assert.equal(plain, formatCoordinatorReport(reportFields(bound, { event, result: resultDoc(), headline: undefined })), event)
+    assert.ok(formatCoordinatorReport(reportFields(bound, { event, result: resultDoc(), headline: 'custom' })).startsWith(`TO report: run `), event)
+  }
+  assert.throws(() => reportFields(bound, { event: 'nope' }), /--event must be one of planned, decision, paused, closed, notice/)
+})
+
+test('REPORT settled (8934e6dd S5): a closed report puts settled: between friction: and needs:, and prints it only when given', () => {
+  const base = { event: 'closed', label: 'r-1', runId: '8f14e45f-ceea-4672-8a3e-5e8f4a9b7c10', closeReason: 'completed', counts: { done: 2 }, friction: 'one lock race' }
+  const keys = (fields) => formatCoordinatorReport({ ...base, ...fields }).split('\n').map((l) => l.split(':')[0])
+  const line = 'findings fixed 2, follow-up 1, accepted 3; carry-ins rejected 0; ownership declared 1'
+  assert.deepEqual(keys({ settled: line }), ['TO report', 'run', 'decisions', 'items', 'close', 'friction', 'settled', 'needs'])
+  assert.ok(formatCoordinatorReport({ ...base, settled: line }).includes(`\nsettled: ${line}\nneeds: nothing`))
+  assert.ok(!keys({}).includes('settled'), 'absent when not given')
+  assert.ok(!keys({ settled: '' }).includes('settled'))
+  assert.ok(!formatCoordinatorReport({ ...base, event: 'decision', settled: line }).includes('settled:'), 'only a closed report carries it')
+  const { bound } = boundDoc()
+  assert.equal(reportFields(bound, { event: 'closed', result: resultDoc(), close: {}, settled: line }).settled, line)
+  assert.equal(Object.hasOwn(reportFields(bound, { event: 'closed', result: resultDoc(), close: {} }), 'settled'), false)
 })

@@ -280,7 +280,7 @@ separate orchestrator: dispatch one background agent (explicit `model` and `effo
 ## Waking up
 
 A message starting `TO report:` is an orchestrator report (events `planned`, `decision`, `paused`,
-`closed`): read the run it names by its id (never search the board for your run), then act on the ids
+`closed`, `notice`): read the run it names by its id (never search the board for your run), then act on the ids
 it names only, then Answering. A `planned` whose `needs:` is exactly `approve launch` (only exclusions
 or degradations) you approve yourself, in one line containing the word approved, for example
 `Launch approved: 5e6f7a8b, needs was approve launch (one item excluded)`. Approving is: tier 2, call
@@ -289,7 +289,7 @@ id, run id and script path (on the task notification, send it the result JSON ve
 file path when the notification is cut short); any other tier, `SendMessage` the reporting orchestrator
 `approved`. When a `planned` report names `allow rules missing`, or any other `needs:` text, the user decides:
 name the rules; the user adds them, accepts the prompts or stops. A `decision` or `paused` report's `needs:` asks
-to answer the decision: that is Answering below, not a launch gate, and the user hears of it only by an escalation. Tier 2b: the `planned` report you woke on
+to answer the decision (or a run action on your profile: reissue, close): that is Answering below, not a launch gate, and the user hears of it only by an escalation. A `notice` needs no answer: read it, and any work its `needs:` names is the orchestrator's follow-through, not yours. Tier 2b: the `planned` report you woke on
 is answered with `approved` or `stop`. A linked session's turn note with no
 `TO report:` needs no board read: note it in one line and wait.
 

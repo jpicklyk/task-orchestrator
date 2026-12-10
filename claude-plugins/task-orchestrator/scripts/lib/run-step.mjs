@@ -56,6 +56,13 @@
 // - Item c48dcbbb: a target stopped while step applies its amendment route (a planner-a<n> or implementer-a<n>
 //   assign error) sets postRun.routeApply[T].stopped on every entry; its routes are not applied: they wait for
 //   routed or stop with the owner mark amendment:<T> stopped (T is the 8-hex short).
+// - Item 8934e6dd: a `decision` report always means something waits for the director or the user. The orchestrator's
+//   own steps (the live-owed, routes, amended, unraised and close waits) are, for a background orchestrator or a
+//   repl, a decide of kind orchestrator-step at the wait's name and then a `notice` report; in the user's session
+//   they stay a decision report and a wait. Under onFail stop a review fail is a deviation decision raised by
+//   step (state: postRun.items[<short>].failDecisions). The follow-ups and feature-review lines are `notice`
+//   reports. An item whose only verify findings are `wrote unowned <file>` is judged by a decide of kind
+//   unowned-writes (state: postRun.unowned). The closed report carries a settled: line.
 // - Item adb6cc21: Ship (lib/run-step-ship.mjs). A closed run takes --result [{"event":"ship","items"?}] (the accept
 //   steps), [{"event":"merged","sha","items"?}] (post-merge steps, ship record, `start`, then Step 7b) or
 //   [{"event":"closure"}]; `items` narrows to those plan shorts. project-step may answer `failed`. State gains
@@ -99,7 +106,7 @@ export const EXECUTOR_KINDS = ['user-session', 'background-agent', 'repl']
 export const DECIDE_KINDS = [
   'red-proof', 'closure-lines', 'route-unowned', 'review-outcome', 'dispositions', 'project-step',
   'scopes', 'late-carry-ins', 'snapshot-by-hand', 'workflow-status',
-  'observation-fix',
+  'observation-fix', 'orchestrator-step', 'unowned-writes',
 ]
 const REVIEW_NOTE_RULE = 'Review: pending - verdict in'
 const CHECKPOINT_NEEDS = 'reissue run token'
@@ -233,6 +240,14 @@ export const DECIDE_SCHEMAS = {
   'observation-fix': {
     type: 'object', required: ['beyondFinding'], properties: { beyondFinding: { type: 'boolean' }, reason: STR },
   },
+  'orchestrator-step': {
+    type: 'object', required: ['text'], properties: { text: STR },
+  },
+  'unowned-writes': {
+    type: 'object', required: ['items'],
+    properties: { items: { type: 'array', items: { type: 'object', required: ['short', 'verdict', 'reason'],
+      properties: { short: STR, verdict: { type: 'string', enum: ['declared', 'undeclared'] }, reason: STR } } } },
+  },
 }
 
 /** checkDecide(kind, inputs, output) -> string[] of problems (empty when the output is good). */
@@ -240,10 +255,16 @@ export function checkDecide(kind, inputs, output) {
   const problems = validateAgainst(DECIDE_SCHEMAS[kind], output)
   if (problems.length > 0) return problems
   const asked = (inputs && inputs.items ? inputs.items.map((i) => i.short) : [])
-  if (kind === 'red-proof' || kind === 'closure-lines') {
+  if (kind === 'red-proof' || kind === 'closure-lines' || kind === 'unowned-writes') {
     const got = output.items.map((i) => i.short)
     for (const s of asked) if (got.filter((g) => g === s).length !== 1) problems.push(`items: ${s} must appear once`)
     for (const g of got) if (!asked.includes(g)) problems.push(`items: ${g} was not asked`)
+    if (kind === 'unowned-writes') {
+      for (const r of output.items) if (r.verdict === 'declared' && !r.reason.trim()) problems.push(`items: ${r.short} declared needs a reason`)
+    }
+  } else if (kind === 'orchestrator-step') {
+    const accept = inputs && Array.isArray(inputs.accept) ? inputs.accept : []
+    if (!accept.includes(String(output.text).trim().split(/\s+/)[0].toLowerCase())) problems.push(`text: must start with one of: ${accept.join(', ')}`)
   } else if (kind === 'route-unowned') {
     const files = output.routes.map((r) => r.file)
     for (const f of inputs.files) if (files.filter((x) => x === f).length !== 1) problems.push(`routes: ${f} must appear once`)
@@ -313,6 +334,31 @@ export function checkDecide(kind, inputs, output) {
 // The post-run stages, each (ctx) -> true when finished, false while waiting on answers
 // ---------------------------------------------------------------------------------------
 
+/** The name a step's notice is saved under: its report's name with `notice-` before the last segment. */
+const noticeName = (report) => report.replace(/[^/]*$/, (last) => `notice-${last}`)
+
+/**
+ * The orchestrator's own step (the waits answered resolved, routed, amended, ruled, retry or abandon). In the user's
+ * session it stays a decision report and a wait, the text saying the orchestrator does the step. A background
+ * orchestrator or a Code Mode loop does it as its own action: a decide of kind orchestrator-step saved under the
+ * wait's own name (an answer an earlier folder saved at that name still reads), no decision report before it, and a
+ * notice after it. -> {word, text} (`bad` set when the answer was invalid twice and `word` is the step's stop word,
+ * null when it has none), or PENDING.
+ */
+function handOff(ctx, { report, wait, accept, stopWord, step, items, needs, routes }) {
+  if (ctx.executor.kind === 'user-session') {
+    ctx.report(report, 'decision', reportText(ctx, 'decision', routes ? { needs, routes } : { needs }))
+    return ctx.ask(wait, accept)
+  }
+  const out = ctx.decide(wait, 'orchestrator-step', { step, needs, accept, items, ...(routes ? { routes } : {}) })
+  if (out === PENDING) return PENDING
+  if (out === BAD) return { word: stopWord, text: stopWord || '', bad: true }
+  const text = out.text.trim()
+  const word = text.split(/\s+/)[0].toLowerCase()
+  ctx.report(noticeName(report), 'notice', reportText(ctx, 'notice', { headline: `${step} ${items.join(',')}: ${word} by the orchestrator`, needs: 'nothing' }))
+  return { word, text }
+}
+
 /** Step 0: the result, the notified phase, the run view; paused and decision reports. */
 function stage0(ctx) {
   const runId = ctx.plan.serverRunId
@@ -378,13 +424,38 @@ function gatherItemReads(ctx) {
   return !waiting
 }
 
-/** Step 1: verify (git facts gathered here), then the red-proof judgement for the items whose budget has orchestrator work. */
+const UNOWNED_RE = /^\S+ wrote unowned (\S.*)$/
+
+/** A failed verify row whose findings are all `<seat> wrote unowned <file>`: judged, not stopped at once. */
+const ownershipOnly = (row) => row.ok === false && Array.isArray(row.findings) && row.findings.length > 0 && row.findings.every((f) => UNOWNED_RE.test(String(f)))
+
+/** The items a judgement declared to have written files outside their declared set: {<short>: {reason, files}}. */
+const declaredOwnership = (ctx) => ctx.pr.unowned || {}
+
+/** Step 1: verify (git facts gathered here), the ownership-only findings judged, then the red-proof judgement for the items whose budget has orchestrator work. */
 function stage1(ctx) {
   if (!ctx.pr.verify) {
     const out = verify(ctx.doc, ctx.result, gatherGitFacts(ctx.doc, ctx.result, ctx.io), ctx.prior())
     ctx.pr.verify = out
     for (const it of out.items || []) {
-      if (it.ok === false) ctx.stop(it.short, `verify: ${(it.findings || [])[0] || 'failed'}`)
+      if (it.ok === false && !ownershipOnly(it)) ctx.stop(it.short, `verify: ${(it.findings || [])[0] || 'failed'}`)
+    }
+  }
+  const unowned = (ctx.pr.verify.items || []).filter((it) => ownershipOnly(it) && ctx.live(it.short))
+  if (unowned.length > 0 && !ctx.pr.unowned) {
+    const inputs = {
+      items: unowned.map((it) => ({
+        short: it.short, worktree: findItem(ctx.plan, it.short).worktree,
+        files: it.findings.map((f) => UNOWNED_RE.exec(String(f))[1]), findings: it.findings,
+      })),
+    }
+    const judged = ctx.decide('unowned-writes', 'unowned-writes', inputs)
+    if (judged === PENDING) return false
+    ctx.pr.unowned = {}
+    for (const row of inputs.items) {
+      const verdict = judged === BAD ? null : judged.items.find((r) => r.short === row.short)
+      if (verdict && verdict.verdict === 'declared') ctx.pr.unowned[row.short] = { reason: verdict.reason.trim(), files: row.files }
+      else ctx.stop(row.short, `verify: ${row.findings[0]}`)
     }
   }
   const budget = (ctx.pr.verify.items || []).filter((it) => ctx.live(it.short) && redProofHasWork(it.redProof))
@@ -502,6 +573,11 @@ function stage3(ctx) {
     }
     const stKey = keyOf(it, 'closure-record')
     const st = schemaNote(schema, stKey)
+    // a seat owns this record, so step cannot write the declared ownership finding into its Deviations line
+    if (st && stageOwns(it, stKey) && declaredOwnership(ctx)[it.short]) {
+      const gap = `${it.short} ownership declared, Deviations not written`
+      if (!ctx.gaps.includes(gap)) (ctx.pr.gaps = ctx.pr.gaps || []).push(gap)
+    }
     const judged = lines && lines.items.find((x) => x.short === it.short)
     if (st && judged && !stageOwns(it, stKey)) {
       const op = { op: 'upsert', itemId: it.id, key: stKey, role: st.role || 'work', body: trackingBody(ctx, it, schema, judged) }
@@ -604,11 +680,16 @@ function trackingBody(ctx, item, schema, judged) {
     ? `${rp.verified.command} ${rp.verified.green ? 'green' : 'red'} at ${rp.verified.sha}`
     : 'not run (no orchestrator verify command)'
   const existing = ctx.answer(`${item.short}/${keyOf(item, 'closure-record')}`)
+  // a declared ownership finding joins the judged deviations (judgement unowned-writes)
+  const own = declaredOwnership(ctx)[item.short]
+  const judgedDeviations = String(judged.deviations || 'none')
+  const ownership = own ? `wrote ${own.files.join(', ')} outside its declared files: ${own.reason}` : ''
+  const deviations = ownership ? (/^none$/i.test(judgedDeviations.trim()) ? ownership : `${judgedDeviations}; ${ownership}`) : judgedDeviations
   const out = [
     `Outcome: ${outcome}`,
     `Commits: ${commitsLine(resItem)}`,
     `Verified: ${verified}`,
-    `Deviations: ${judged.deviations || 'none'}`,
+    `Deviations: ${deviations}`,
     `Friction: ${judged.friction || 'none'}`,
   ]
   if (judged.observations) out.push(`Observations: ${judged.observations}`)
@@ -658,7 +739,7 @@ function sendAdvance(ctx, name, ops) {
   // A parent another run holds back, or a note it lacks, needs a person; unblocked and review-pending are by design.
   const parts = followUpNeeds(followUps[name])
   if (parts.length > 0) {
-    ctx.report(name === 'advance' ? 'report-follow-ups' : `report-follow-ups-${name}`, 'decision', reportText(ctx, 'decision', { needs: parts.join('; ') }))
+    ctx.report(name === 'advance' ? 'report-follow-ups' : `report-follow-ups-${name}`, 'notice', reportText(ctx, 'notice', { needs: parts.join('; ') }))
   }
   return true
 }
@@ -681,10 +762,11 @@ function liveOwedWait(ctx) {
     const held = ctx.plan.items.filter((it) => ctx.item(it.short).status === 'held' && ctx.item(it.short).reason === 'live-owed')
     if (held.length === 0) return true
     const shorts = held.map((it) => it.short).join(',')
-    ctx.report(`report-live-owed${tag}`, 'decision', reportText(ctx, 'decision', {
-      needs: `live-owed ${shorts}: run or defer the open entries, then answer resolved (or hold: stays in work)`,
-    }))
-    const w = ctx.ask(`live-owed-wait${tag}`, ['hold', 'resolved'])
+    const w = handOff(ctx, {
+      report: `report-live-owed${tag}`, wait: `live-owed-wait${tag}`, accept: ['hold', 'resolved'], stopWord: 'hold', step: 'live-owed',
+      items: held.map((it) => it.short),
+      needs: `live-owed ${shorts}: the orchestrator runs or defers the open entries, then answers resolved (or hold: stays in work)`,
+    })
     if (w === PENDING) return false
     if (w.word === 'hold') {
       lw.hold = true
@@ -864,10 +946,12 @@ function stage5Entry(ctx) {
     }
     const needed = routes.filter((r) => (r.owner.startsWith('amendment:') && !applied(r)) || missing.some((x) => x.route === r))
     if (needed.length > 0) {
-      ctx.report('report-routes', 'decision', reportText(ctx, 'decision', {
-        needs: 'apply the routes, then answer routed', routes: needed.map((r) => ({ file: r.file, owner: (missing.find((x) => x.route === r) || {}).mark || markOf(r) })),
-      }))
-      const w = ctx.ask('routes-wait', ['routed', 'stop'])
+      const w = handOff(ctx, {
+        report: 'report-routes', wait: 'routes-wait', accept: ['routed', 'stop'], stopWord: 'stop', step: 'routes',
+        items: [...new Set(hits.filter((h) => needed.some((r) => r.file === h.file)).map((h) => h.short))],
+        needs: 'the orchestrator applies the routes, then answers routed (or stop)',
+        routes: needed.map((r) => ({ file: r.file, owner: (missing.find((x) => x.route === r) || {}).mark || markOf(r) })),
+      })
       if (w === PENDING) return false
       if (w.word === 'stop') for (const h of hits) if (needed.some((r) => r.file === h.file)) ctx.stop(h.short, 'route-unowned stopped by ruling')
     }
@@ -1124,6 +1208,85 @@ function writeFailProvenance(ctx, item) {
   return we ? gap(we.code || 'failed') : true
 }
 
+/**
+ * Under onFail stop a review Fail is a ruling the orchestrator cannot give itself: it is raised as a deviation decision
+ * (the pattern Ship uses for a failed post-merge step, under the run token and not blocking), reported, waited on and
+ * read. The wait takes the item's id, its short or `answered`; the step reads the decision after it. A decision still
+ * open is waited on again under the next names; a withdrawn one, or an option the item does not offer, is raised anew
+ * under the next key. -> PENDING, {stop: reason}, or {cls, reason, fixBase}.
+ */
+function ruleReviewFail(ctx, item, k, n, outcome, seats) {
+  const s = item.short
+  const it = ctx.item(s)
+  const book = it.failDecisions || (it.failDecisions = {})
+  const fd = book[k] || (book[k] = { r: 0 })
+  const judgedSeat = outcome.fixSeat || seats.entry
+  const options = [
+    ...seats.work.map((w) => ({ key: `mechanical-${w}`, label: `Fix it mechanically: ${w}`, consequence: `${w}-a${n} fixes the blocking findings, then the item is reviewed again.` })),
+    { key: 'ruling-needed', label: 'Rule a fix cycle', consequence: 'The ruling seat amends the plan, then the work seats fix it and the item is reviewed again.' },
+    { key: 'stop', label: 'Stop the item', consequence: 'The item stops with the review fail unresolved.' },
+  ]
+  const wanted = outcome.class === 'mechanical' ? `mechanical-${judgedSeat}` : outcome.class
+  const recommended = options.some((o) => o.key === wanted) ? wanted : 'ruling-needed'
+  const note = keyOf(item, 'findings-register')
+  for (;;) {
+    const tag = fd.r === 0 ? '' : `-${fd.r}`
+    if (!fd.id) {
+      const raised = ctx.call(`${s}/fail-raise-${k}${tag}`, runTokenCall(ctx, {
+        tool: 'decisions_write',
+        ops: [{
+          op: 'raise',
+          rootId: ctx.plan.rootId,
+          runId: ctx.plan.serverRunId,
+          itemId: item.id,
+          class: 'deviation',
+          dedupeKey: `review-fail-${ctx.plan.serverRunId}-${s}-${k}-${fd.r}`,
+          block: false,
+          question: `Review of ${s} failed (cycle A${n}), judged ${outcome.class}. Fix it mechanically, rule a fix cycle, or stop the item?`.slice(0, 500),
+          options,
+          recommended,
+          context: `Judged ${outcome.class}: ${String(outcome.reason || '').replace(/\s+/g, ' ').trim()}. Blocking: ${outcome.blocking.join(', ')}. Run ${ctx.doc.args.runId}.`.slice(0, 1000),
+          links: [{ kind: 'note', ref: `item:${item.id}#${note}` }],
+        }],
+      }))
+      if (raised === PENDING) return PENDING
+      const error = firstError(raised)
+      const id = !error && (elementsOf(raised)[0] || {}).id
+      if (!id) return { stop: `review fail decision not raised (${(error && error.code) || 'no id'})` }
+      fd.id = id
+    }
+    ctx.report(`${s}/report-fail-${k}${tag}`, 'decision', reportText(ctx, 'decision', {
+      needs: `answer decision ${String(fd.id).replace(/-/g, '').toLowerCase().slice(0, 8)} (mechanical-<seat>, ruling-needed or stop) on review fail of ${s} (A${n}), then send ${s}`,
+    }))
+    const w = ctx.ask(`${s}/fail-answered-${k}-${fd.r}`, [item.id.toLowerCase(), s, 'answered'])
+    if (w === PENDING) return PENDING
+    const read = ctx.call(`${s}/fail-read-${k}-${fd.r}`, { tool: 'decisions_read', args: { select: 'list', decisionIds: [fd.id] } })
+    if (read === PENDING) return PENDING
+    const error = callError(read)
+    const decision = error ? null : (dataOf(read).items || [])[0]
+    if (!decision) return { stop: `review fail decision unreadable (${(error && error.code) || 'not found'})` }
+    if (decision.status === 'open' || decision.status === 'acknowledged') {
+      fd.r += 1
+      continue
+    }
+    const answer = decision.status === 'answered' && decision.answer ? decision.answer : {}
+    const option = typeof answer.option === 'string' ? answer.option : ''
+    const rationale = typeof answer.rationale === 'string' ? answer.rationale.replace(/\s+/g, ' ').trim() : ''
+    if (option === 'stop') return { stop: 'review fail stopped by ruling' }
+    const mechanical = /^mechanical-(.+)$/.exec(option)
+    const seat = mechanical && seats.work.find((x) => x.toLowerCase() === mechanical[1].toLowerCase())
+    const cls = option === 'ruling-needed' ? 'ruling-needed' : seat ? 'mechanical' : null
+    if (cls) {
+      // An answer that changes the judged class carries its rationale as the reason, else says it was ruled by decision.
+      const reason = rationale || (cls === outcome.class ? outcome.reason : `ruled ${cls} by decision`)
+      return { cls, reason, fixBase: seat || judgedSeat }
+    }
+    // withdrawn, or an option the item does not offer: raised anew
+    fd.id = null
+    fd.r += 1
+  }
+}
+
 /** Step 5, per item in review: reviewer, verdict, fix cycles on the same run, dispositions. -> true when settled. */
 function reviewItem(ctx, item, reviewWave) {
   const s = item.short
@@ -1224,7 +1387,8 @@ function reviewItem(ctx, item, reviewWave) {
     let cls = outcome.class
     let reason = outcome.reason
     let fixBase = outcome.fixSeat || seats.entry
-    if (onFail === 'stop') {
+    if (onFail === 'stop' && ctx.read(ctx.file(`${s}/ruling-${k}`)) !== undefined) {
+      // A folder that saved a ruling word before the fail became a decision keeps asking for the word.
       ctx.report(`${s}/report-fail-${k}`, 'decision', reportText(ctx, 'decision', { needs: `rule the review fail class of ${s} (cycle A${off + k + 1}): mechanical [seat], ruling-needed or stop` }))
       const ruling = ctx.ask(`${s}/ruling-${k}`, ['mechanical', 'ruling-needed', 'stop'])
       if (ruling === PENDING) return false
@@ -1241,6 +1405,16 @@ function reviewItem(ctx, item, reviewWave) {
       cls = ruling.word
       const seatWord = String(ruling.text.split(/\s+/)[1] || '').toLowerCase()
       fixBase = seats.work.find((w) => w.toLowerCase() === seatWord) || seats.entry
+    } else if (onFail === 'stop') {
+      const ruled = ruleReviewFail(ctx, item, k, off + k + 1, outcome, seats)
+      if (ruled === PENDING) return false
+      if (ruled.stop) {
+        ctx.stop(s, ruled.stop)
+        return true
+      }
+      cls = ruled.cls
+      reason = ruled.reason
+      fixBase = ruled.fixBase
     }
     const n = off + k + 1
     // Record 0025: the class, its reason and who rules the fix. A ruling-needed Fail is ruled by the planner seat the
@@ -1255,8 +1429,10 @@ function reviewItem(ctx, item, reviewWave) {
       if (!planner) {
         // No planner seat (a story without one): the orchestrator rules the Fail and writes amendment A<n>, then the
         // fix seats run. No planner-a<n> seat is dispatched for an item that declares no planner.
-        ctx.report(`${s}/report-ruling-${k}`, 'decision', reportText(ctx, 'decision', { needs: `the orchestrator rules fail A${n} of ${s} (no planner seat): write amendment A${n}, then answer amended` }))
-        const amended = ctx.ask(`${s}/amended-${k}`, ['amended', 'stop'])
+        const amended = handOff(ctx, {
+          report: `${s}/report-ruling-${k}`, wait: `${s}/amended-${k}`, accept: ['amended', 'stop'], stopWord: 'stop', step: 'amended', items: [s],
+          needs: `the orchestrator rules fail A${n} of ${s} (no planner seat): write amendment A${n}, then answer amended`,
+        })
         if (amended === PENDING) return false
         if (amended.word === 'stop') {
           ctx.stop(s, 'ruling-needed fix cycle stopped by ruling')
@@ -1354,8 +1530,21 @@ function stage6(ctx) {
   const unraised = (ctx.result.items || []).filter((it) => (it.stages || []).some((st) =>
     st.status === 'stopped' && /awaiting_decision/.test(String(st.reason || '')) && !(typeof st.decisionId === 'string' && st.decisionId)))
   if (unraised.length === 0) return true
-  ctx.report('report-unraised', 'decision', reportText(ctx, 'decision', { needs: `raise the decision for ${unraised.map((i) => i.short).join(', ')}` }))
-  return ctx.ask('unraised-ruling', ['ruled']) !== PENDING
+  const shorts = unraised.map((i) => i.short)
+  const w = handOff(ctx, {
+    report: 'report-unraised', wait: 'unraised-ruling', accept: ['ruled'], stopWord: null, step: 'unraised', items: shorts,
+    needs: `the orchestrator raises the decision for ${shorts.join(', ')}, then answers ruled`,
+  })
+  if (w === PENDING) return false
+  if (w.bad) {
+    // the orchestrator's answer was invalid twice: no decision was raised, and the closed report says so
+    const gap = `decision for ${shorts.join(', ')} not raised`
+    if (!ctx.gaps.includes(gap)) (ctx.pr.gaps = ctx.pr.gaps || []).push(gap)
+    return true
+  }
+  // a decision now waits on the director, so this one is a decision report
+  ctx.report('report-unraised-raised', 'decision', reportText(ctx, 'decision', { needs: `answer the decision raised for ${shorts.join(', ')}` }))
+  return true
 }
 
 /**
@@ -1381,9 +1570,10 @@ function closeRun(ctx) {
     }
     if (e && e.code === 'run_closed') return { close, elsewhere: true }
     if (!e) return { close }
-    const needs = `the close of run ${run8} was refused ${e.code || 'failed'}; clear the cause, then answer retry, or abandon`
-    ctx.report(`report-close-failed${tag}`, 'decision', reportText(ctx, 'decision', { needs }))
-    const w = ctx.ask(`close-retry${tag}`, ['retry', 'abandon'])
+    const w = handOff(ctx, {
+      report: `report-close-failed${tag}`, wait: `close-retry${tag}`, accept: ['retry', 'abandon'], stopWord: 'abandon', step: 'close', items: [run8],
+      needs: `the close of run ${run8} was refused ${e.code || 'failed'}; the orchestrator clears the cause, then answers retry (or abandon)`,
+    })
     if (w === PENDING) return PENDING
     if (w.word === 'abandon') {
       const text = reportText(ctx, 'decision', { needs: `close run ${run8} by hand` })
@@ -1404,6 +1594,33 @@ function closedNeeds(ctx, close) {
   if (held.length > 0) needs.push(`held live-owed ${held.join(',')}`)
   // the gaps first: the line is clipped, and a gap is the one a person cannot see elsewhere
   return [...ctx.gaps, ...needs]
+}
+
+/**
+ * What the orchestrator settled, counted from the answers saved in the run folder: the item dispositions (the second
+ * answer when the first was re-asked; an item stopped on invalid dispositions counts none), the late carry-ins
+ * rejected, and the ownership findings declared. Feature dispositions come after the close and are not counted.
+ */
+function settledLine(ctx) {
+  let fixed = 0
+  let followUp = 0
+  let accepted = 0
+  for (const item of ctx.plan.items) {
+    const it = ctx.item(item.short)
+    if (it.status === 'stopped' && it.reason === 'dispositions judgement invalid twice') continue
+    const out = ctx.read(ctx.file(`${item.short}/dispositions.r1`)) || ctx.read(ctx.file(`${item.short}/dispositions`))
+    for (const line of out && Array.isArray(out.lines) ? out.lines : []) {
+      const m = DISPOSITION_RE.exec(String(line))
+      if (!m) continue
+      if (m[2].startsWith('fixed ')) fixed += 1
+      else if (m[2].startsWith('follow-up ')) followUp += 1
+      else accepted += 1
+    }
+  }
+  const late = ctx.read(ctx.file('plan/late-carry-ins.r1')) || ctx.read(ctx.file('plan/late-carry-ins'))
+  const rejected = (late && Array.isArray(late.lines) ? late.lines : []).filter((l) => l && /^\S+: rejected because /.test(String(l.line))).length
+  const declared = Object.keys(declaredOwnership(ctx)).length
+  return `findings fixed ${fixed}, follow-up ${followUp}, accepted ${accepted}; carry-ins rejected ${rejected}; ownership declared ${declared}`
 }
 
 /** Step 7: the sweep, the declared post-run steps, close, the closed report, done. */
@@ -1457,7 +1674,7 @@ function stage7(ctx) {
     }
     if (!parentMerge(ctx, 'closure-record', edit)) return false
   }
-  const text = reportText(ctx, 'closed', { close, friction: planned.length > 0 ? friction : ctx.pr.runFriction, needs: closedNeeds(ctx, close).join('; ') })
+  const text = reportText(ctx, 'closed', { close, friction: planned.length > 0 ? friction : ctx.pr.runFriction, settled: settledLine(ctx), needs: closedNeeds(ctx, close).join('; ') })
   ctx.report('report-closed', 'closed', text)
   ctx.pr.closedReport = text
   ctx.removeDirs.push(`${ctx.runDir}/tokens`)
@@ -1523,13 +1740,13 @@ function featureClosure(ctx, turn) {
   if (parentSchema === PENDING) return false
   const se = callError(parentSchema)
   if (se) {
-    ctx.report(`feature-${p}/report-schema`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `read the schema of the feature ${p} (${se.code || 'failed'}), then retry the feature review` }))
+    ctx.report(`feature-${p}/report-schema`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `read the schema of the feature ${p} (${se.code || 'failed'}), then retry the feature review` }))
     return true
   }
   const parentData = dataOf(parentSchema)
   const d = resolveDispatch(parentData, reviewSeatOf(parentData), 'review', { implicitOwner: true })
   if (!d.model || !d.effort) {
-    ctx.report(`feature-${p}/report-dispatch`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `declare model and effort on the review seat of ${p}` }))
+    ctx.report(`feature-${p}/report-dispatch`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `declare model and effort on the review seat of ${p}` }))
     return true
   }
   const role = cx.item && cx.item.role
@@ -1539,7 +1756,7 @@ function featureClosure(ctx, turn) {
     const ae = firstError(adv)
     if (ae) {
       // no reviewer is dispatched at a parent that did not enter review
-      ctx.report(`feature-${p}/report-start`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `start the feature ${p} into review (${ae.code})` }))
+      ctx.report(`feature-${p}/report-start`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `start the feature ${p} into review (${ae.code})` }))
       return true
     }
   }
@@ -1569,11 +1786,11 @@ function featureClosure(ctx, turn) {
       return lines.join('\n')
     }
     if (!parentMerge(ctx, 'dispatch-provenance', edit, '-review-fail')) return false
-    ctx.report(`feature-${p}/report`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `feature review of ${p} failed (${outcome.class}): the orchestrator rules its fix cycle` }))
+    ctx.report(`feature-${p}/report`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `feature review of ${p} failed (${outcome.class}): the orchestrator rules its fix cycle` }))
     return true
   }
   if (outcome === BAD) {
-    ctx.report(`feature-${p}/report`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `feature review of ${p} needs a fix cycle` }))
+    ctx.report(`feature-${p}/report`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `feature review of ${p} needs a fix cycle` }))
     return true
   }
   const findings = [...outcome.blocking, ...outcome.observations]
@@ -1581,7 +1798,7 @@ function featureClosure(ctx, turn) {
   if (disp === PENDING) return false
   if (disp === BAD) {
     // the parent is not completed without its dispositions
-    ctx.report(`feature-${p}/report-dispositions`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `feature dispositions of ${p} invalid twice` }))
+    ctx.report(`feature-${p}/report-dispositions`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `feature dispositions of ${p} invalid twice` }))
     return true
   }
   const confirmKey = purposeKey(ctx.doc.meta && ctx.doc.meta.scopeNotePurposes, 'finding-dispositions')
@@ -1590,7 +1807,7 @@ function featureClosure(ctx, turn) {
   const we = firstError(w)
   if (we) {
     // the parent is not completed without its dispositions
-    ctx.report(`feature-${p}/report-confirmation`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `write the ${confirmKey} of ${p} (${we.code})` }))
+    ctx.report(`feature-${p}/report-confirmation`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `write the ${confirmKey} of ${p} (${we.code})` }))
     return true
   }
   const done = ctx.call(`feature-${p}/complete`, { tool: 'advance', ops: [{ op: 'transition', itemId: parentId, trigger: 'complete' }] })
@@ -1598,7 +1815,7 @@ function featureClosure(ctx, turn) {
   const de = firstError(done)
   if (de) {
     // the feature is not closed: its complete was refused
-    ctx.report(`feature-${p}/report-complete`, 'decision', reportBlock(ctx.doc, { event: 'decision', needs: `complete the feature ${p} (${de.code})` }))
+    ctx.report(`feature-${p}/report-complete`, 'notice', reportBlock(ctx.doc, { event: 'notice', needs: `complete the feature ${p} (${de.code})` }))
   }
   return true
 }

@@ -4,6 +4,18 @@ The run helper's `step` subcommand owns the order of these steps, the run phase 
 
 **Carrying out a batch.** `step --start <request> --executor <file>` begins a run and `step --run <folder> --executor <file>` goes on; each prints `{contract, run, actions}`, and the next call takes `--run <run>` (the pre folder until the plan exists, then the run folder). Each action has an `id` of the form `<seq>.<i>`. Carry the actions out in order; a `decide`, `wait` or `done` is always the last of its batch. A `call` names a `tool` and its `args` (else `{ops}`); when it names a `tokenFile`, send that file's content, trimmed, as the top-level `seatToken`; when it carries `afterMs`, wait that long first; `profile` `director` sends it on the director profile (the run-token reissue, which runs only when the executor file says `reissue` true). A `tokenOut` list of `{path, field}` is applied to the answer before it is saved: write the value at the dotted `field` to `path`, delete that field from the answer, then save; a field the answer lacks is skipped (the `open` names `orchestratorToken`), so a file is never overwritten with nothing. A `git` action runs git with `argv`, with the variables of `env` set when it has one, and is answered `{"status": <exit>, "stdout": "<text>"}`. A `helper` action runs `node <script> ...argv` and is answered `{"exit": <code>, "stdout": "<text>", "stderr": "<text>"}`. A `report` sends its `text` to `to`, where `user` is the person; event `checkpoint` is Checkpoint 1's table, shown to the user. A `dispatch` starts an Agent with the fields of its `agent`, in the background unless the executor is the user session (a Code Mode step loop still starts it in the background and holds it pending until its notification, whatever its `background` flag; see code-mode.md); with `redactTokenFiles`, replace every value read from those files in the seat's text with `[redacted-token]` before saving; a `dispatch` with `sendTo` instead sends its `message` to that agent (`SendMessage`) and saves the reply. A `dispatch` answer is `{"ok": true, "text": "<the seat's final message>", "agentId": "<id>"}` (`agentId` when the host names the agent), or `{"ok": false, "error": {"code": "unknown_agent_type"}}` when the host has no such `subagent_type`. A background `dispatch` is answered only once its finish notification arrives: save its answer then, and send the batch's `--result` only when every dispatch in it has a saved answer, because an `ok` true entry for a dispatch with no saved answer makes `step` start that seat again. A `workflow` starts the named workflow with its `args` and is answered `{"ok": true, "taskId", "runId", "scriptPath"}` from the call's result; with `handoff` `director` it is not called here but handed to the director with the planned report (answered `{"ok": true}`); with `resume` `{scriptPath, resumeFromRunId}` it first stops the task `stopTask` names, then relaunches `Workflow({scriptPath, resumeFromRunId})`. A `wait` for `notification` is answered with the result-v1 or `{"outputFile": "<path>"}`. A `decide` is judged from its `method` file and its `inputs`, and answered with JSON that fits its `outputSchema`; a `reason` on it means the last answer failed that check, so judge again. After `done`, stop and send no `--result`. Save every answer as JSON at its `saveAs`, an error answer too, with no token key at any depth (`step` exits 3 on one). Then call `step` again with `--result <file>`, a JSON array holding one `{id, ok, error?}` per action of the batch in order, the closing `decide` or `wait` included; `ok` false records its `error`.
 
+**Wait words.** A `decision` report always means something waits for the director or the user. What the orchestrator does itself is not reported to the director first: for a background orchestrator or a Code Mode loop `step` emits a `decide` of kind `orchestrator-step` (`methods/orchestrator-step.md`) saved under the wait's own name, and tells the outcome in a `notice` report (`<step> <items>: <word> by the orchestrator`, `needs: nothing`). In the user's session the same wait stays a `decision` report and a wait, its text saying the orchestrator does the step.
+
+| Wait | The orchestrator does | Words |
+|---|---|---|
+| `live-owed-wait` | runs or defers each open entry | `resolved`, `hold` |
+| `routes-wait` | applies the routes | `routed`, `stop` |
+| `<short>/amended-<k>` | writes the amendment of a ruling-needed Fail (no planner seat) | `amended`, `stop` |
+| `unraised-ruling` | raises the decision of a stopped item that has none | `ruled` |
+| `close-retry` | clears the cause of a refused close | `retry`, `abandon` |
+
+An answer invalid twice takes the step's stop word: `hold`, `stop`, `stop`, `abandon`; `unraised-ruling` has none, so the closed report names the gap `decision for <shorts> not raised`. After `ruled` a `decision` report asks the director to answer the decision raised.
+
 ---
 
 ## Step 0 — Load the result
@@ -117,6 +129,8 @@ writer covers a file only through a directory or glob and another item's directo
 it too, it is reported as `implementer wrote <file> also covered by item <short>`; two items that
 both declare the same file exactly are not flagged (their writes are serialized by locks). A file
 outside everything the writer declared stays `implementer wrote unowned <file>`.
+
+`step` does not stop an item whose only findings are `<seat> wrote unowned <file>`: it asks one `decide` of kind `unowned-writes` (`methods/unowned-writes.md`) whether a planning note declared each file. A declared item stays live and its `Deviations:` line gains `wrote <files> outside its declared files: <reason>`; an undeclared one stops `verify: <finding>`. Where a seat owns the closure record, `step` cannot write the line and the closed report names the gap `<short> ownership declared, Deviations not written`.
 
 **Lock keys and the review diff use the same normalization.** In shared mode a writer stage locks
 `file:<repo-relative path>` per declared entry, relativized against the item worktree and then
@@ -317,8 +331,8 @@ gateBlocked, reviewPending, gateMissing}` (item ids):
 - An element error is per element (`data.results[i].error`): `run_paused` stops this step and is
   surfaced; anything else is reported for that item.
 
-**A held item waits with the run open.** Then send a `decision` report naming each held item, and
-wait for `resolved` or `hold`. Before answering `resolved`, run each open entry, or defer it to a
+**A held item waits with the run open.** Then the orchestrator's step `live-owed` (see Wait words) names each held item, and
+waits for `resolved` or `hold`. Before answering `resolved`, run each open entry, or defer it to a
 tracked item (an entry that can only run after the merge is deferred this way, since the Step 7b
 holder does not exist yet). On `resolved`, read each held item's `session-tracking` again: an item
 with no open entry left goes into one more `advance` call of the same shape, so a review-phase item
@@ -379,7 +393,7 @@ prompt; each review note's guidance says how its pointed skill applies to that d
 **Who rules, and the record.** A ruling-needed Fail is ruled by the planner seat the item's type
 declares (its served schema's first queue seat), dispatched as `<planner>-a<n>` even when the plan has
 no planner stage (an item resumed in work), and by the orchestrator only when the type declares none:
-on such an item `step` sends a `decision` report and waits for `amended`, and no `planner-a<n>` seat
+on such an item `step` hands the orchestrator the amended step (see Wait words) and waits for `amended`, and no `planner-a<n>` seat
 is dispatched for a planner the item does not declare. The orchestrator then writes amendment `A<n>` itself (step 1
 below, by the orchestrator instead of the planner) and the cycle goes on from step 2. A mechanical
 Fail needs no ruling beyond its class. Each Fail is recorded in the item's dispatch provenance (its
@@ -588,12 +602,11 @@ process requires:
 
 - Ruling on a red test authored by an independent test-author seat is a **human or a
   separately-dispatched agent's** call, not this skill's.
-- Under `meta.review.onFail` `stop`, a review Fail waits here for a human ruling on its class; the
-  fix-cycle recipe of Step 5 runs only after it.
+- Under `meta.review.onFail` `stop`, a review Fail waits here for a ruling on its class: `step` raises a `deviation` decision (options `mechanical-<seat>` per work seat, `ruling-needed`, `stop`; not blocking) under the run token, sends a `decision` report and waits for the item id, its short or `answered`, then reads the decision. An open one is waited on again, a withdrawn one raised anew. The fix-cycle recipe of Step 5 runs only after it.
 - A decision a seat raised (`awaiting_decision`, with its `decisionId`) or a pause decision of the
   run is answered by a human or a director, never by an orchestrator another session or a director
   started (the one exception, for the user's own session, is rule `protocol.orchestrator` rule 2). Each one is reported with a
-  `decision` report (a decision the orchestrator raises itself is reported the same way).
+  `decision` report (a decision the orchestrator raises itself is reported the same way). A report about follow-ups or feature review that waits on nobody is a `notice`.
   For each item stopped `awaiting_decision`, read `items_read(select:"get")`. With no `decisionId`
   (a token-less seat could not raise), the orchestrator raises under the run token with
   `block: true`, building the question and options from the seat's `## Deviations requested`
@@ -628,7 +641,7 @@ stop or `--reason abandoned` for a Resume re-plan of an unrecoverable run (any o
 2). Send it under the run token. Close through the `runs_write` tool, not REST: the retrospective trigger watches the tool call. `invalid_run_state` on a `completed` close means a seat is
 still active: run Step 0b's sweep, then close again. The answer's `snapshot` carries `openDecisions`,
 the number of decisions still open (a close withdraws none): save the close answer as `close.json`, then send the `closed` report
-(`report --event closed --result <result.json> --close <close.json>`). The `closed` report `step` builds carries a `friction:` line (between `close:` and `needs:`, absent when none) with the judged `runFriction` (methods/closure-lines.md), joined with the planning friction when planning left any; the `report` command prints neither `friction:` nor `routes:`. `step` appends that friction text, the same joined text, to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
+(`report --event closed --result <result.json> --close <close.json>`). The `closed` report `step` builds carries a `settled:` line (between `friction:` and `needs:`: `findings fixed F, follow-up U, accepted A; carry-ins rejected R; ownership declared D`, counted from the saved answers) and a `friction:` line (between `close:` and `needs:`, absent when none) with the judged `runFriction` (methods/closure-lines.md), joined with the planning friction when planning left any; the `report` command prints neither `friction:` nor `routes:`. `step` appends that friction text, the same joined text, to the target parent's `session-tracking` `Friction:` as `run <run8>: <text>`, once per run.
 
 Report, in one place, every item that was **deferred** (cross-run edge, resource contention,
 run-size cap — with reasons), every item that was **stopped** (invalid envelope, verify/notes-audit
@@ -745,7 +758,7 @@ into review, never to terminal, and `complete` from work is refused for it.
    never rewrites them.
 2. **On Fail**, the orchestrator rules it: a parent declares no planner seat. `step` records the Fail as a
    `review-fail=` line (`ruled-by=orchestrator`, `fix-seats=none`) in the parent's `delegation-metadata` and sends a
-   `decision` report. First read `meta.review.onFail` (Step 5): `stop` makes the Fail a Step 6 human checkpoint, and the
+   `notice` report. First read `meta.review.onFail` (Step 5): `stop` makes the Fail a Step 6 human checkpoint, and the
    path below runs only after the human rules the class. A parent declares no work seat, so no fix seat is ever
    dispatched against the parent itself (never an `implementer-a<n>` on the parent): each finding is fixed by a seat
    the child it belongs to declares, the child whose files the finding names (one fix per child when it spans
