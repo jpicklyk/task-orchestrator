@@ -13,8 +13,10 @@ closes it. This rule is the one owner of the things you must do however you were
    When the one you reported to closes the run, report closed and stop.
    **Never answer a decision when another session or a director started you, not even one you
    raised.** In the user's own session the user answers, and you record their words as the
-   rationale. One exception there: when the user has told the session to go on without them, you
-   may answer a decision whose class has autonomy `answer`, unless one of these holds: its class
+   rationale. One exception there: when the user has told the session to go on without them and
+   has no director answering for them (you would know: a director started you, or the user said
+   one is working the board), you may answer a decision whose class has autonomy `answer`, unless
+   one of these holds: its class
    is human-only; it is routed to the director or the user (`waitingOn`), so it is theirs; it has
    no recommended option or the evidence favours none; the
    answer would contradict an earlier ruling; it is high severity or overdue; it turns on risk
