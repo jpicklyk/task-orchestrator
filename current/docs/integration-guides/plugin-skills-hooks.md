@@ -62,7 +62,7 @@ To stay on a 3.x server, install the plugin from a checkout of `release/3.x`: re
 | the orchestration entry (for example `mcp-task-orchestrator`) | `orchestration` | Items, notes, dependencies, documents, config, transitions, claims, and the run ops of an orchestrator and its seats |
 | `mcp-task-orchestrator-director` | `director` | Answering and acknowledging decisions, pausing and resuming runs; what director mode uses |
 
-An agent raises a decision on the orchestration entry and never answers one. Pass `--no-director` to skip the second
+A background agent raises a decision on the orchestration entry and never answers one. Pass `--no-director` to skip the second
 entry. The profiles are listed in the [API reference](../api-reference.md#tool-profiles).
 
 ### Steering

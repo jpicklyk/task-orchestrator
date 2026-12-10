@@ -1,7 +1,7 @@
 # Decisions: raise, answer, resume
 
 The decision loop has five steps: **raise** (a seat or orchestrator asks), **declare** (the class
-exists in config), **see** (the board shows it), **answer** (a director or human rules),
+exists in config), **see** (the board shows it), **answer** (a director or human rules; section 1 names the one case where an orchestrator does),
 **resume** (the orchestrator, or the run's orchestrator for a run member, unblocks the item and re-dispatches). This page is the
 orchestrator side (the orchestration connection). The director side is in
 `/task-orchestrator:director`.
