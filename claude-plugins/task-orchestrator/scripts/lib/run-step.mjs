@@ -64,6 +64,10 @@
 //   step (state: postRun.items[<short>].failDecisions). The follow-ups and feature-review lines are `notice`
 //   reports. An item whose only verify findings are `wrote unowned <file>` is judged by a decide of kind
 //   unowned-writes (state: postRun.unowned). The closed report carries a settled: line.
+// - Item f92c1dce: a review phase whose notes are all orchestrator-owned has no review lane: step settles the item as
+//   reviewed with reason `no review lane` (no assign, no reviewer, no project-step for it), decided from its saved
+//   schema answer. A required orchestrator-owned work note the helper does not write is an orchestrator step
+//   (`orchestrator-notes`, wait `orchestrator-notes-wait`) before the work-exit advance; state: postRun.orchestratorNotesDone.
 // - Item adb6cc21: Ship (lib/run-step-ship.mjs). A closed run takes --result [{"event":"ship","items"?}] (the accept
 //   steps), [{"event":"merged","sha","items"?}] (post-merge steps, ship record, `start`, then Step 7b) or
 //   [{"event":"closure"}]; `items` narrows to those plan shorts. project-step may answer `failed`. State gains
@@ -77,7 +81,7 @@ import {
   resultFromState, runOps, reportBlock, advanceFollowUps, runPausedError, reviewPrompt, reviewWaveArgs,
   reseat, validateAgainst, next,
 } from '../run-exec-lib.mjs'
-import { STATE_CONTRACT, resolvePlan, findItem } from './run-kernel.mjs'
+import { STATE_CONTRACT, resolvePlan, findItem, laneReviewNotes, noteOwnerOf, ORCHESTRATOR_NOTES_FEATURE } from './run-kernel.mjs'
 import {
   verify, notesAudit, provenance, gatherGitFacts, ownedDiffCommand, priorResultProblem, redProofHasWork,
 } from './run-verify.mjs'
@@ -794,8 +798,79 @@ function liveOwedWait(ctx) {
   }
 }
 
+/** Whether the served schemas carry each note's computed owner (the plan's capabilities, as the planner read them). */
+const ownerServedOf = (ctx) => Boolean(ctx.plan.capabilities && Array.isArray(ctx.plan.capabilities.features) && ctx.plan.capabilities.features.includes(ORCHESTRATOR_NOTES_FEATURE))
+
+/** The required orchestrator-owned work notes of an item that nothing in the run writes: not the helper's own notes, not a seat's. */
+function owedOrchestratorNotes(ctx, item) {
+  const served = ownerServedOf(ctx)
+  const owned = new Set(item.orchestratorNotes || [])
+  const helper = ['closure-record', 'dispatch-provenance', 'run-pointer'].map((p) => keyOf(item, p))
+  return (dataOf(ctx.answer(`${item.short}/schema`)).notes || [])
+    .filter((n) => n && n.role === 'work' && n.required === true && (noteOwnerOf(n, served) === 'orchestrator' || owned.has(n.key)) &&
+      !helper.includes(n.key) && !stageOwns(item, n.key))
+    .map((n) => n.key)
+}
+
+/**
+ * Step 4, before the work-exit advance: the orchestrator writes each required orchestrator-owned work note the helper does
+ * not write (a decide of kind orchestrator-step, or a decision report and wait in the user's session). One list read per
+ * item that owes any; `written` is checked by a second read. -> true when settled, false while an answer is pending.
+ */
+function orchestratorNotesStep(ctx) {
+  if (ctx.pr.orchestratorNotesDone) return true
+  const owed = []
+  for (const item of ctx.plan.items) {
+    if (!ctx.live(item.short)) continue
+    const keys = owedOrchestratorNotes(ctx, item)
+    if (keys.length > 0) owed.push({ item, keys })
+  }
+  // `tag` names the read: '' for the first, '-r1' for the check after `written`. -> the rows still missing a key, or PENDING.
+  const missingAfter = (rows, tag) => {
+    const out = []
+    let pending = false
+    for (const row of rows) {
+      const ans = ctx.call(`${row.item.short}/orchestrator-notes${tag}`, runTokenCall(ctx, { tool: 'notes_read', args: { select: 'list', itemId: row.item.id, keys: row.keys } }))
+      if (ans === PENDING) {
+        pending = true
+        continue
+      }
+      const err = callError(ans)
+      if (err) {
+        ctx.stop(row.item.short, `read orchestrator-notes ${err.code || 'failed'}`)
+        continue
+      }
+      const have = (dataOf(ans).items || []).map((r) => r && r.key)
+      const keys = row.keys.filter((k) => !have.includes(k))
+      if (keys.length > 0) out.push({ item: row.item, keys })
+    }
+    return pending ? PENDING : out
+  }
+  const missing = missingAfter(owed, '')
+  if (missing === PENDING) return false
+  if (missing.length > 0) {
+    const w = handOff(ctx, {
+      report: 'report-orchestrator-notes', wait: 'orchestrator-notes-wait', accept: ['written', 'stop'], stopWord: 'stop', step: 'orchestrator-notes',
+      items: missing.map((m) => m.item.short),
+      needs: `orchestrator notes ${missing.map((m) => `${m.item.short} ${m.keys.join(',')}`).join('; ')}: the orchestrator writes each note under the run token, then answers written (or stop)`,
+    })
+    if (w === PENDING) return false
+    if (w.word === 'stop') {
+      for (const m of missing) ctx.stop(m.item.short, w.bad ? 'orchestrator-notes: orchestrator answer invalid twice' : 'orchestrator notes not written')
+    } else {
+      const still = missingAfter(missing, '-r1')
+      if (still === PENDING) return false
+      for (const m of still) ctx.stop(m.item.short, `orchestrator note ${m.keys.join(',')} not written`)
+    }
+  }
+  ctx.pr.orchestratorNotesDone = true
+  return true
+}
+
 /** Step 4: the live-owed hold, one batched advance, the follow-ups, the held items' wait, the post-run phase. */
 function stage4(ctx) {
+  // only before the advance ops are built, so a re-advance after the live-owed wait, and a folder an older step saved, skip it
+  if (!ctx.pr.advanceOps && !orchestratorNotesStep(ctx)) return false
   if (!ctx.pr.advanceOps) {
     const ops = []
     for (const item of ctx.plan.items) {
@@ -897,8 +972,27 @@ function applyAmendmentRoutes(ctx, routes, hits) {
   return true
 }
 
+/** An item with no review lane: its saved schema holds no review note a lane could take (never read from item.reviewSeats, which a legacy plan lacks). */
+function lanelessIn(ctx, item) {
+  const schema = dataOf(ctx.answer(`${item.short}/schema`))
+  return laneReviewNotes(schema, ownerServedOf(ctx), item.orchestratorNotes).length === 0
+}
+
+/** The items just advanced into review that have no review lane are reviewed: no assign, no reviewer, no project step. */
+function settleLaneless(ctx) {
+  for (const item of ctx.plan.items) {
+    const it = ctx.item(item.short)
+    if (it.status !== 'reviewing' || !lanelessIn(ctx, item)) continue
+    it.status = 'reviewed'
+    it.reason = NO_LANE
+  }
+}
+
+const NO_LANE = 'no review lane'
+
 /** Step 5 entry: route the unowned docs hits, record the review phase. */
 function stage5Entry(ctx) {
+  settleLaneless(ctx)
   const files = []
   const hits = []
   for (const w of ctx.pr.verify.warnings || []) {
@@ -1482,7 +1576,9 @@ function stage5(ctx) {
   if (review.mode === 'handoff') {
     // a review lane seat per item, then the project's own review step with the run open
     if (!assignLanes(ctx, reviewing)) return false
-    const out = ctx.decide('handoff', 'project-step', { step: review.step || review.skill || 'review', skill: review.skill || null, items: reviewing.map((i) => i.short) })
+    const asked = reviewing.filter((i) => !(ctx.item(i.short).status === 'reviewed' && ctx.item(i.short).reason === NO_LANE))
+    if (asked.length === 0) return true
+    const out = ctx.decide('handoff', 'project-step', { step: review.step || review.skill || 'review', skill: review.skill || null, items: asked.map((i) => i.short) })
     if (out === PENDING) return false
     for (const it of reviewing) {
       const st = ctx.item(it.short)

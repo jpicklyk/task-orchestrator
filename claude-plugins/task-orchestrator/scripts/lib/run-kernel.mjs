@@ -15,6 +15,18 @@ export function noteOwnerOf(n, served) {
 }
 
 /**
+ * laneReviewNotes(schema, served, orchestratorOwned) -> the review-role notes a review lane can hold: those whose owner is
+ * not the orchestrator and whose key is not in `orchestratorOwned` (a planned item's orchestratorNotes). Empty means the
+ * item has no review lane.
+ */
+export function laneReviewNotes(schema, served, orchestratorOwned) {
+  const owned = orchestratorOwned instanceof Set ? orchestratorOwned : new Set(orchestratorOwned || []);
+  return ((schema && schema.notes) || []).filter(
+    (n) => n && n.role === 'review' && noteOwnerOf(n, served) !== 'orchestrator' && !owned.has(n.key)
+  );
+}
+
+/**
  * laneSeatOf(note, schema, served) -> the review lane seat of a review-role note: its owner (served: owningSeat,
  * else seat), else its reviewer, else the schema's one declared review-phase seat when exactly one, else
  * 'reviewer' (the server default seat).

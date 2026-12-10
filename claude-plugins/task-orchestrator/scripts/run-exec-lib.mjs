@@ -18,7 +18,7 @@ import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report
 // effort with the policy; reseat, the review prompt and review-wave args take seat keys from the table.
 import { escalate, ceilingReached, loadPolicy } from './lib/dispatch-policy.mjs'
 import { loadSeatRules, promptKeysFor, seatProtocolFor } from '../hooks/lib/seat-rules.mjs'
-import { STATE_CONTRACT, resolvePlan, findItem, findStage, itemRootsOf, laneSeatOf, ORCHESTRATOR_NOTES_FEATURE } from './lib/run-kernel.mjs'
+import { STATE_CONTRACT, resolvePlan, findItem, findStage, itemRootsOf, laneSeatOf, laneReviewNotes, ORCHESTRATOR_NOTES_FEATURE } from './lib/run-kernel.mjs'
 import { resolveSeatDispatch } from '../hooks/lib/seat-skills.mjs'
 import { purposeKey } from '../hooks/lib/note-purpose.mjs'
 import { plannerOutputFor, ownedDiffFor, isUnrooted } from './lib/run-verify.mjs'
@@ -1482,10 +1482,7 @@ export function reviewWaveArgs(core, doc, snapshot, result, shorts, priorResult)
     // Orchestrator-owned review notes (seat orchestrator, or listed in the planned item's
     // orchestratorNotes) are written by the orchestrator: they belong to no lane and to neither list.
     const orchestratorOwned = new Set(item.orchestratorNotes || [])
-    // old path (the n.seat branch): remove one release after seatWrites/orchestratorNotes
-    const reviewNotes = (schema.notes || []).filter(
-      (n) => n && n.role === 'review' && (ownerServed ? n.owningSeat : n.seat) !== 'orchestrator' && !orchestratorOwned.has(n.key)
-    )
+    const reviewNotes = laneReviewNotes(schema, ownerServed, orchestratorOwned)
     if (reviewNotes.length === 0) throw new Error(`invalid args: ${item.short} has no review-phase notes`)
     const groups = new Map()
     for (const n of reviewNotes) {

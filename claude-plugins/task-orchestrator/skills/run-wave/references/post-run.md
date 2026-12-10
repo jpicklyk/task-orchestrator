@@ -9,13 +9,14 @@ The run helper's `step` subcommand owns the order of these steps, the run phase 
 | Wait | The orchestrator does | Words | Who answers |
 |---|---|---|---|
 | `live-owed-wait` | runs or defers each open entry | `resolved`, `hold` | the orchestrator |
+| `orchestrator-notes-wait` | writes the missing orchestrator-owned work notes | `written`, `stop` | the orchestrator |
 | `routes-wait` | applies the routes | `routed`, `stop` | the orchestrator |
 | `<short>/amended-<k>` | writes the amendment of a ruling-needed Fail (no planner seat) | `amended`, `stop` | the orchestrator |
 | `unraised-ruling` | raises the decision of a stopped item that has none | `ruled` | the orchestrator |
 | `close-retry` | clears the cause of a refused close | `retry`, `abandon` | the orchestrator |
 | `<short>/fail-answered-<k>-<r>` | nothing: `step` raised a deviation decision for a review Fail under `onFail` `stop` | the item id, its short or `answered` | the director or the user answers the decision, then sends the item id, its short or `answered` |
 
-An answer invalid twice takes the step's stop word: `hold`, `stop`, `stop`, `abandon`; `unraised-ruling` has none, so the closed report names the gap `decision for <shorts> not raised`. After `ruled` a `decision` report asks the director to answer the decision raised.
+An answer invalid twice takes the step's stop word: `hold`, `stop`, `stop`, `stop`, `abandon`; `unraised-ruling` has none, so the closed report names the gap `decision for <shorts> not raised`. After `ruled` a `decision` report asks the director to answer the decision raised.
 
 ---
 
@@ -311,7 +312,7 @@ says.
 **One** `advance` call, under the run token, with one `transition` element per item that
 passed Steps 1–2 and is not held: `trigger: "start"` for an item whose schema has a review phase,
 `trigger: "complete"` for one that doesn't ("final for this run" means "no review phase to enter",
-not "this is the item's last ever transition"). An item that failed Step 1 or Step 2 is
+not "this is the item's last ever transition"). Before this call, `step` asks for each required work-phase note that the orchestrator owns and the helper does not write (the helper writes the closure record, the dispatch provenance and the run pointer): it reads the item's notes, and for any still missing it sends the `orchestrator-notes` step, which you answer `written` once you have written each named note under the run token, or `stop`. An item still missing a note after `written` is stopped, not advanced. An item that failed Step 1 or Step 2 is
 **excluded** from this call entirely — it stays in its current phase for a human or a follow-up run
 to sort out, it does not get force-advanced.
 
@@ -351,7 +352,7 @@ held items stay in work and are not advanced, and the Step 7 closed report's nee
 **Under `meta.review.mode` `handoff`.** Method: `methods/project-step.md`.
 
 **Otherwise**, per advanced item that entered a review phase: on a bound run, first assign its
-review lane like any schema seat (`<lane>` is the plan item's `reviewSeats[0]`, `reviewer` when the item has none) — `node "<helper>" run-ops --plan <plan> --phase assign --item
+review lane like any schema seat (`<lane>` is the plan item's `reviewSeats[0]`, `reviewer` when the item has none; an item whose review notes are all orchestrator-owned has no lane: `step` assigns none and settles it reviewed, reason `no review lane`) — `node "<helper>" run-ops --plan <plan> --phase assign --item
 <short> --seat <lane>`, sent under the run token (`run_at_capacity` is a plain back-off: wait for a reviewer to end its seat, then re-send the assign), the `seatToken` written to the rendered
 token file (a token-less write to a seat-owned key of a run member is `note_owned_by_other`). Then
 `node "<helper>" review-prompt --plan <scratchpad>/run-wave/<runId>/plan.json --item <short>
