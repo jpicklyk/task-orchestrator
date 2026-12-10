@@ -483,8 +483,10 @@ class DecisionService(
      * records none; a seat-less caller without the decide capability records none and may claim nothing; any other
      * caller is the director (it is not the user): by delegation when the request waits on the director (within its
      * autonomy), within its autonomy when the class is [autonomy] `answer`, and otherwise without a basis (an ask class
-     * the director answered itself), unless it says it relayed the user's decision. A claim the credential contradicts
-     * is refused, and while the request waits on the user only the user may answer it.
+     * the director answered itself), unless it says it relayed the user's decision. A caller that claims `orchestrator` is
+     * recorded as the orchestrator (autonomy basis, within autonomy) only on a request that is not routed and a class whose
+     * autonomy is `answer`, and is refused otherwise (routing first). A claim the credential contradicts is refused, and
+     * while the request waits on the user only the user may answer it.
      */
     private fun derivedProvenance(
         decision: DecisionRequest,
@@ -496,7 +498,7 @@ class DecisionService(
         val derived =
             when {
                 caller.isHuman() -> {
-                    if (claimed == DecisionDecidedBy.DIRECTOR) return refusedClaim("a human answers as the user")
+                    if (claimed != null && claimed != DecisionDecidedBy.USER) return refusedClaim("a human answers as the user")
                     Derivation.Decided(DecisionDecidedBy.USER, null, relayed = false, withinAutonomy = null)
                 }
                 caller.seat != null -> {
@@ -506,6 +508,17 @@ class DecisionService(
                 !caller.isDirector() -> {
                     if (claimed != null) return refusedClaim("a caller without the decide capability records no decidedBy")
                     Derivation.Decided(null, null, null, null)
+                }
+                claimed == DecisionDecidedBy.ORCHESTRATOR -> {
+                    decision.waitingOn?.let {
+                        return refusedClaim("the request waits on the ${it.wire}; an orchestrator answers only a request that is not routed")
+                    }
+                    if (autonomy != DecisionAutonomy.ANSWER) {
+                        return refusedClaim(
+                            "an orchestrator answers only a decision whose class has autonomy answer; this class's autonomy is ${autonomy.wire}"
+                        )
+                    }
+                    Derivation.Decided(DecisionDecidedBy.ORCHESTRATOR, DecisionAnswerBasis.AUTONOMY, relayed = false, withinAutonomy = true)
                 }
                 claimed == DecisionDecidedBy.USER ->
                     Derivation.Decided(DecisionDecidedBy.USER, DecisionAnswerBasis.RELAYED, relayed = true, withinAutonomy = null)

@@ -289,7 +289,7 @@ A decision is raised under a class, which sets who may answer it, its default se
 | `severity` | Severity of a decision raised without one |
 | `expires_after` | Seconds after which an unanswered decision reads one step more urgent. The server does nothing else. |
 | `freeform` | `true` lets an answer be free text instead of an option |
-| `autonomy` | `ask` tells a director to ask the user instead of answering itself (recorded, not enforced) |
+| `autonomy` | `ask` tells a director to ask the user instead of answering itself (recorded, not enforced for the director); an answer claiming `decidedBy` `orchestrator` is refused unless the class is `answer` |
 
 Built-in classes:
 

@@ -279,7 +279,7 @@ Profiles: director; capability `decide`.
 | `option` | string | no |
 | `text` | string | no |
 | `rationale` | string | no |
-| `decidedBy` | string: user \| director | no |
+| `decidedBy` | string: user \| director \| orchestrator | no |
 | `links` | array of object | no |
 
 Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`, `version_conflict`

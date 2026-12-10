@@ -60,8 +60,8 @@ enum class DecisionRequestAnswerers(
 
 /**
  * Whether the director may answer a decision class itself ([ANSWER]) or should ask the user ([ASK], the per-class
- * opt-out). [ANSWER] is the default. It is recorded as `withinAutonomy` on a director answer and never enforced; a
- * human-only class is always [ASK].
+ * opt-out). [ANSWER] is the default. It is recorded as `withinAutonomy` on a director answer and never enforced there; an
+ * answer that claims `orchestrator` is refused unless the class is [ANSWER]. A human-only class is always [ASK].
  */
 enum class DecisionAutonomy(
     val wire: String
@@ -86,12 +86,16 @@ enum class DecisionWaitingOn(
     }
 }
 
-/** Who made the decision an answer records: the [USER], or the [DIRECTOR] (an agent that is not the user). */
+/**
+ * Who made the decision an answer records: the [USER], the [DIRECTOR] (an agent that is not the user), or the [ORCHESTRATOR]
+ * (an orchestrator answering on its own, within the class's autonomy, a request that is not routed).
+ */
 enum class DecisionDecidedBy(
     val wire: String
 ) {
     USER("user"),
-    DIRECTOR("director");
+    DIRECTOR("director"),
+    ORCHESTRATOR("orchestrator");
 
     companion object {
         fun fromWire(value: String): DecisionDecidedBy? = entries.firstOrNull { it.wire == value }
@@ -125,8 +129,8 @@ data class DecisionRequestOption(
  * [answeredById], [host] and [sessionId] are shown to an ADMIN reader only.
  *
  * Decision provenance, server-derived and null when it does not apply (a seat answer, a pre-V39 answer): [decidedBy] who
- * made the decision, [basis] why they could, [relayed] whether an agent relayed the user's decision, [withinAutonomy]
- * whether the director decided within its autonomy; [links] is the evidence the answerer cited.
+ * made the decision (user, director or orchestrator), [basis] why they could, [relayed] whether an agent relayed the user's
+ * decision, [withinAutonomy] whether the director or orchestrator decided within its autonomy; [links] is the evidence the answerer cited.
  */
 data class DecisionRequestAnswer(
     val option: String? = null,

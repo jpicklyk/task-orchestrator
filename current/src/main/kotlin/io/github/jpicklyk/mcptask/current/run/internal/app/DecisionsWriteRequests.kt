@@ -27,7 +27,7 @@ enum class DecisionSeverityRequest(
     LOW(DecisionRequestSeverity.LOW)
 }
 
-/** Who a caller says decided an answer: the user, or the director (an agent that is not the user). */
+/** Who a caller says decided an answer: the user, the director (an agent that is not the user), or an orchestrator on its own. */
 @Serializable
 enum class DecisionDecidedByRequest(
     val domain: DecisionDecidedBy
@@ -36,7 +36,10 @@ enum class DecisionDecidedByRequest(
     USER(DecisionDecidedBy.USER),
 
     @SerialName("director")
-    DIRECTOR(DecisionDecidedBy.DIRECTOR)
+    DIRECTOR(DecisionDecidedBy.DIRECTOR),
+
+    @SerialName("orchestrator")
+    ORCHESTRATOR(DecisionDecidedBy.ORCHESTRATOR)
 }
 
 /**
@@ -87,7 +90,10 @@ data class DecisionsAnswerRequest(
     @Doc("Key of the chosen option.") val option: String? = null,
     @Doc("Free-form answer, at most 1000 characters; freeform classes only.") val text: String? = null,
     @Doc("Why this answer, at most 1000 characters.") val rationale: String? = null,
-    @Doc("Who decided: user or director. Absent: derived from the caller; a claim the credential contradicts is refused.")
+    @Doc(
+        "Who decided: user, director or orchestrator (an orchestrator's own answer: only on a class with autonomy answer and " +
+            "a request not routed). Absent: derived from the caller; a claim the credential contradicts is refused."
+    )
     val decidedBy: DecisionDecidedByRequest? = null,
     @Doc(LINKS_DOC) val links: List<JsonObject>? = null
 )
