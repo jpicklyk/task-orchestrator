@@ -46,6 +46,7 @@ import {
     resolveClaudeCommand,
     taskkillArgs,
     killChild,
+    stopChild,
 } from "../ralph-lib.mjs";
 import { extractLastBalancedJson, scanBalancedObject } from "../lib/balanced-json.mjs";
 import { ERROR_KINDS } from "../../hooks/lib/tool-names.mjs";
@@ -1036,4 +1037,52 @@ test("killChild: on POSIX the signal is sent and taskkill is never run", () => {
     assert.equal(how, "signal");
     assert.equal(signalled, "SIGKILL");
     assert.equal(ran, 0);
+});
+
+test("resolveClaudeCommand: on win32 a .cmd shim runs the bin/claude.exe its npm package ships, before any cli.js", () => {
+    const exe = w("C:/npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe");
+    const files = ["C:/npm/claude.cmd", "C:/npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe", "C:/npm/node_modules/@anthropic-ai/claude-code/cli.js"];
+    const base = { platform: "win32", env: { PATH: w("C:/npm"), PATHEXT: ".EXE;.CMD" }, nodePath: WIN_NODE };
+    assert.deepEqual(resolveClaudeCommand("claude", { ...base, exists: winExists(...files) }), { command: exe, args: [] });
+    assert.deepEqual(resolveClaudeCommand("claude", { ...base, exists: winExists(files[0], files[1]) }), { command: exe, args: [] });
+});
+
+test("resolveClaudeCommand: on win32 surrounding quotes on a PATH entry are stripped", () => {
+    const r = resolveClaudeCommand("claude", {
+        platform: "win32",
+        env: { PATH: `"${w("C:/a b")}";"${w("C:/c d")}"`, PATHEXT: ".EXE" },
+        exists: winExists("C:/c d/claude.exe"),
+    });
+    assert.equal(r.command, w("C:/c d/claude.exe"));
+});
+
+test("stopChild: after a tree kill there is no SIGKILL escalation timer", () => {
+    const timers = [];
+    const child = { exitCode: null, signalCode: null };
+    stopChild(child, { kill: () => "tree", setTimer: (fn, ms) => (timers.push({ fn, ms }), { unref() {} }) });
+    assert.equal(timers.length, 0);
+});
+
+test("stopChild: after a signal kill a SIGKILL follows the grace period if the child is still running", () => {
+    const sent = [];
+    const timers = [];
+    const child = { exitCode: null, signalCode: null };
+    stopChild(child, { kill: (c, sig) => (sent.push(sig), "signal"), setTimer: (fn, ms) => (timers.push({ fn, ms }), { unref() {} }) });
+    assert.deepEqual(sent, ["SIGTERM"]);
+    assert.equal(timers.length, 1);
+    assert.equal(timers[0].ms, KILL_GRACE_MS);
+    timers[0].fn();
+    assert.deepEqual(sent, ["SIGTERM", "SIGKILL"]);
+});
+
+test("stopChild: a child that already exited is left alone, and one that exits during the grace gets no SIGKILL", () => {
+    const sent = [];
+    stopChild({ exitCode: 0, signalCode: null }, { kill: (c, sig) => (sent.push(sig), "signal") });
+    assert.deepEqual(sent, []);
+    const timers = [];
+    const child = { exitCode: null, signalCode: null };
+    stopChild(child, { kill: (c, sig) => (sent.push(sig), "signal"), setTimer: (fn) => (timers.push(fn), { unref() {} }) });
+    child.exitCode = 0;
+    timers[0]();
+    assert.deepEqual(sent, ["SIGTERM"]);
 });
