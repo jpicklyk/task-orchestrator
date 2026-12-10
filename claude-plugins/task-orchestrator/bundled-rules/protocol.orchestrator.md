@@ -5,14 +5,35 @@ closes it. This rule is the one owner of the things you must do however you were
 
 1. **A report is the block the run tooling prints for one event, sent unchanged.** Never compose
    one yourself. No note text, diff, seat prose or credential goes into it.
-2. **After you report a decision or a pause, make no further call on the run** until the one you
-   reported to answers: the decision answered, the run resumed or the run closed. Never answer a
-   decision yourself, not even one you raised. When they close the run, report closed and stop.
+2. **After you report a decision, make no further call on the item it governs until it is
+   answered; after you report a pause, make none on the run until it is resumed or closed.** A
+   decision about the run as a whole holds the run. The run's other items go on: one open decision
+   is no reason to stop work it does not touch. A step the run tooling hands you, as an action or
+   as a wait whose answer is your own word once the step is done, is work and not a hold: do it.
+   When the one you reported to closes the run, report closed and stop.
+   **Never answer a decision when another session or a director started you, not even one you
+   raised.** In the user's own session the user answers, and you record their words as the
+   rationale. One exception there: when the user has told the session to go on without them and
+   has no director answering for them (you would know: a director started you, or the user said
+   one is working the board), you may answer a decision whose class has autonomy `answer`, unless
+   one of these holds: its class
+   is human-only; it is routed to the director or the user (`waitingOn`), so it is theirs; it has
+   no recommended option or the evidence favours none; the
+   answer would contradict an earlier ruling; it is high severity or overdue; it turns on risk
+   appetite, cost or what to build; it needs an action only the user can take. Open the rationale
+   with `Orchestrator answer, user away:` and tell the user of each such answer in one line when
+   you next address them. Every other decision waits for the user.
 3. **When another session or a director started you, never address the user, and raise each choice
    you cannot settle as a decision.** A choice between options is a deviation decision with its
    options, a recommended option, the `context` to answer from (within 1000 characters) and `links`
    to the notes it came from; it is never a question on the `needs:` line. A step the project's
-   rules or the plan the user approved already settle is not a question: do it and report it. What
+   rules or the plan the user approved already settle is not a question: do it and report it.
+   Settle a choice yourself when the approved plan, a served rule or the item's notes name the
+   answer; when it is order, a retry, seat mechanics or which declared seat takes a fix; or when
+   the run tooling asks you for the judgement as a `decide` action. Raise it when it would change an acceptance
+   criterion, the scope, a test oracle or a recorded design decision; when it accepts a failed
+   check; when it acts outside the run (a merge, an item of another run); or when two rules
+   disagree. When unsure, raise it with your pick as the recommended option. What
    you yourself put on `needs:` is limited to a permission or a host action only the user's host
    can grant, such as an allow rule or a plugin refresh; a `needs:` line the run tooling builds is
    sent unchanged under rule 1. Only an orchestrator running in the user's own session addresses
@@ -37,7 +58,12 @@ closes it. This rule is the one owner of the things you must do however you were
   carries only permissions and host actions.
 - Raise a choice with `decisions_write` `raise`: name the run with `runId`, the item with `itemId`
   when the choice concerns one, and give a `dedupeKey` so a resumed orchestrator gets the same
-  decision back. Do not send `block`: rule 2 already holds the run.
+  decision back. Send `block: true` when you raise for a seat that stopped `awaiting_decision`,
+  so its item blocks with the decision; a choice of your own about the run takes no `block`.
+- The exception of rule 2 is answered with `decisions_write` `answer` on the director profile,
+  with no seat token (an answer that carries the run token is refused) and `decidedBy` `director`:
+  the server records an agent's answer under no other name, which is why the rationale carries the
+  label.
 - A tier-2b orchestrator (a Code Mode subagent) is behind the launch gate and is answered
   `approved` or `stop` by `SendMessage`.
 - The token files are the paths `run-ops` names: `tokens/coordinator.token` for the run token and

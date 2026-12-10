@@ -1,7 +1,7 @@
 # Decisions: raise, answer, resume
 
 The decision loop has five steps: **raise** (a seat or orchestrator asks), **declare** (the class
-exists in config), **see** (the board shows it), **answer** (a director or human rules),
+exists in config), **see** (the board shows it), **answer** (a director or human rules; section 1 names the one case where an orchestrator does),
 **resume** (the orchestrator, or the run's orchestrator for a run member, unblocks the item and re-dispatches). This page is the
 orchestrator side (the orchestration connection). The director side is in
 `/task-orchestrator:director`.
@@ -13,13 +13,17 @@ orchestrator side (the orchestration connection). The director side is in
 | A seat (implementer, reviewer, ...) | Raises under its own seat token, with `block: true`. May withdraw a decision it raised, under the same seat. Never resumes. |
 | Orchestrator (the user's session, or the run's orchestrator) | Raises for a token-less agent that returned `awaiting_decision`; later resumes the item and re-dispatches. Withdraws a decision it raised; under the run token, any decision of its run. |
 | Director or human | Answers. Withdraws only a decision this principal raised without a seat, never a seat's decision. The director has no `advance`, so it cannot resume. |
+| Orchestrator in the user's own session, told to go on without the user | Answers only under the exception of rule `protocol.orchestrator` rule 2, which holds its conditions and the rationale label. An orchestrator another session or a director started never answers. |
 
 Nobody withdraws a server-raised decision (`attempt-cap`).
 
 ## 2. Raise
 
-Raise with `block: true` so the item blocks as `awaiting_decision` in the same unit. A bare
-`block` has no `decisionId` and nothing for anyone to answer.
+A seat raises with `block: true`, and so does an orchestrator raising for a seat that stopped
+`awaiting_decision`: the item blocks as `awaiting_decision` in the same unit, so nothing works on
+it before the ruling. A choice of the orchestrator's own about the run is raised without `block`:
+no item waits on it, and a blocked item would need a resume nobody owes. A bare `block` (an
+`advance` with no raise) has no `decisionId` and nothing for anyone to answer.
 
 A raise carries its evidence: `context` holds what the answer needs (at most 1000 characters) and
 `links` points at the notes or commits it came from (at most 10, `{kind, ref}`, kind `item`, `note`,

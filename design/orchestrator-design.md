@@ -110,7 +110,7 @@ One owner per concern. "Copies to remove" are the places that stated it at `28dd
 | MCP call bodies | M2 (`run-ops`, `step` `call`) | already single-owned |
 | Report format | M2 (`coordinator-report.mjs`) | already single-owned |
 | When to report, to whom | M2 `step` `report` action | `SKILL.md:95-101`; `coordinator-tiers.md:154-173`; `code-mode.md:302-326` |
-| Wait after `decision` or `paused`; never answer a decision | M4 `protocol.orchestrator` (the must-do); M2 emits the `wait` (the mechanism) | `coordinator-tiers.md:129, 172-174`; `SKILL.md:100-101`; `code-mode.md:1174`; `method-b.md:35` |
+| Wait after `decision` or `paused`; never answer a decision (one exception for the user's own session, rule 2) | M4 `protocol.orchestrator` (the must-do); M2 emits the `wait` (the mechanism) | `coordinator-tiers.md:129, 172-174`; `SKILL.md:100-101`; `code-mode.md:1174`; `method-b.md:35` |
 | Never address the user from a subagent; needs go on the `needs:` line | M4 | `coordinator-tiers.md:131, 187`; `SKILL.md:101` |
 | Token handling (never in prose, file only) | M4 for the must-do; M2 for the file paths, `tokenOut` and redaction; the executor for writing and stripping the value | `SKILL.md:47-63, 202`; `code-mode.md:227, 870`; `post-run.md` |
 | Host-dependent branches (Checkpoint 1 audience, F1, reissue or report, tier-2 hand-off, F8) | M2, from the declared executor capabilities | `SKILL.md:61, 101, 144, 151, 178-189` |

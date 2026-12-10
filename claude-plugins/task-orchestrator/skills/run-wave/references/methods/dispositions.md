@@ -13,8 +13,9 @@ review to carry.
 ## Dispose every finding
 
 **Dispose every finding.** In the parent's finding-dispositions note, settle every finding in the
-forms of `grammar.finding-dispositions`. A follow-up item must exist before its line is written
-(`/task-orchestrator:create-item`).
+forms of `grammar.finding-dispositions`. Create a follow-up item yourself before its line is
+written (`/task-orchestrator:create-item`); it is the orchestrator's own step, never a request to
+the director or the user.
 
 ## Output
 
