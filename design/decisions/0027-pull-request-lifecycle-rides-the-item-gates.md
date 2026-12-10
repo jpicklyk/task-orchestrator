@@ -19,9 +19,9 @@ Pull requests 960 to 970 mostly missed the skill's shape: no work item line, no 
 ## Alternatives rejected
 
 - **A pull request seat.** It would re-read the diff and the review notes to write what the implementer and reviewer already know, at a cost per pull request far above the skill's own.
-- **A run step with a new `when:` value.** A run step fires only at Ship, after acceptance, never at the draft, and the server's allowed values (an enum) would change for a rule a note gate already holds.
+- **A run step with a new `when:` value.** A run step fires at the run's close or at Ship (before and after the merge), never at the draft, and the server's allowed values (an enum) would change for a rule a note gate already holds.
 - **A hook on `gh pr create` as the first line.** It enforces before the gate has been shown to miss. It stays the next step if untracked work keeps missing the shape.
-- **Binding the skill to the orchestrator.** It loads the skill every session and cannot be held to the moment the body is written.
+- **Binding the skill to the orchestrator.** It names the skill every session and cannot be held to the moment the body is written.
 
 ## Consequences
 
