@@ -146,7 +146,7 @@ Distinct from: seat, a position in one item's workflow, and session mode, which 
 
 ### Orchestrator
 
-The layer that drives work forward. It plans and sizes work, dispatches seats, advances phases, resumes an item once its decision is answered, and carries decisions up. It never answers a decision. Its scope is either ad hoc items or one run; for a run it holds that run's token, the run token.
+The layer that drives work forward. It plans and sizes work, dispatches seats, advances phases, resumes an item once its decision is answered, and carries decisions up. It answers a decision only in the user's own session, when the user has told it to go on without them, and says so in the answer; an orchestrator another session or a director started never answers one. Its scope is either ad hoc items or one run; for a run it holds that run's token, the run token.
 
 Distinct from: director, which decides and never drives. The user's session is an orchestrator in orchestration mode, but a background agent handed a run is also an orchestrator, of that run.
 Don't call it: coordinator, run coordinator, lead. ("Coordinator" was the name for an orchestrator scoped to one run.)
