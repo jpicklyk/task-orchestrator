@@ -51,8 +51,6 @@ try {
   const hookInput = readHookInput();
   if (!hookInput) emitEmpty();
 
-  // The task-orchestrator-mod plugin owns retrospective handling for this event: step aside first.
-  if (hookInput.to_mod_retro === true) emitEmpty();
   if (hookInput.stop_hook_active === true) emitEmpty();
   if (isHeadlessIteration()) emitEmpty();
 

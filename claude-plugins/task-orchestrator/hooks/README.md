@@ -132,7 +132,7 @@ Both ask REST `runs_read` `list` with `unmarked: retro` and `endedSince = now - 
 
 **Label and session folder.** The dispatched agent is labelled `retrospective:<run8>` (`<run8>` is the first 8 characters of the first run id; `retrospective:unknown` with no run id) and its invocation gains `--session-dir "<dir>"` when the hook saw a transcript path ending in `.jsonl` (the folder is that path without the extension, backslashes turned into `/`). The label rule is in the run-wave `references/post-run.md`.
 
-The settings (`mode`: `nudge` | `dispatch` | `off`; `minItems`, an integer of 0 or more; `boundary`: `scope` | `run`, default `scope`, an invalid value reads as `scope`) are read ONLY from `extensions.claude-code.retrospective`; a top-level `retrospective:` block is ignored and `cooldownMinutes` is gone. Headless iterations, `to_mod_retro` and `mode: off` make both hooks inert.
+The settings (`mode`: `nudge` | `dispatch` | `off`; `minItems`, an integer of 0 or more; `boundary`: `scope` | `run`, default `scope`, an invalid value reads as `scope`) are read ONLY from `extensions.claude-code.retrospective`; a top-level `retrospective:` block is ignored and `cooldownMinutes` is gone. Headless iterations and `mode: off` make both hooks inert.
 
 **Honest limit.** The mark is REST-only. Without a resolvable REST API URL (Step 8b prints `not marked ...: no REST API configured`), a manually run retrospective leaves its run unmarked, so it can nudge or dispatch again in a later session inside the 24 h window; Step 5b's `run:<runId>` search keeps that repeat from creating a second retrospective item.
 

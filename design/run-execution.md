@@ -113,7 +113,7 @@ Token cost is read from Claude Code transcripts after a run by label ([0001](dec
 
 **Triage, and the false trigger it fixes.** A scope smaller than `minItems` is skipped only when every item's closure record reads clean. **Today** the triage reads the note `session-tracking` by key and counts a missing note as a signal (`claude-plugins/task-orchestrator/hooks/retro-lib.mjs:586-588`). A project on the server config alone has no such note, so every small scope owes a retrospective and `minItems` never skips one. **Target**: the triage reads the note with purpose `closure-record`. A type with no such note skips the triage and falls back to `minItems` alone, reported once as a gap.
 
-**Dispatch.** The directive names the `research` class's model and effort and the label `retrospective:<run8>` (`retro-lib.mjs:844`, `:861`); its text names notes by purpose (target). **Today** the in-process retrospective of the mod plugin has drifted: it spawns with a fixed model, no effort and an unlabelled description (`claude-plugins/task-orchestrator-mod/src/retro/index.ts:175-176`), so it bypasses the dispatch policy and meters as unlabelled. **Target**: the mod takes model, effort, label and text from the plugin's libraries, generated in as the mod already does for its YAML reader.
+**Dispatch.** The directive names the `research` class's model and effort and the label `retrospective:<run8>` (`retro-lib.mjs:844`, `:861`); its text names notes by purpose (target).
 
 ## Sequence (target)
 

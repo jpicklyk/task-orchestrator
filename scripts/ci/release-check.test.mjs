@@ -55,8 +55,8 @@ test('marketplace entry and plugin.json must agree', () => {
 test('core plugin shares the server major; other plugins do not have to', () => {
   const old = fixture({ entries: [core({ version: '4.0.1', pluginVersion: '4.0.1' })] });
   assert.match(checkRelease({ root: old })[0], /must share the server major 5/);
-  const mod = fixture({ entries: [core(), { name: 'orchestration-mode', version: '0.1.1', pluginVersion: '0.1.1' }] });
-  assert.deepEqual(checkRelease({ root: mod }), []);
+  const other = fixture({ entries: [core(), { name: 'task-orchestrator-engineering', version: '0.1.1', pluginVersion: '0.1.1' }] });
+  assert.deepEqual(checkRelease({ root: other }), []);
 });
 
 test('sources must be relative so they follow the marketplace ref', () => {

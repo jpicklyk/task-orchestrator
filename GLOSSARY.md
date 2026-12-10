@@ -167,7 +167,6 @@ The layer the user's own session plays, which also says who decides:
 
 Distinct from: steering, the hook config that sets how strongly the plugin hooks steer a session whatever its session mode.
 Don't call it: coordinator mode (an open run in orchestration mode), orchestrator mode.
-In code: the `orchestration-mode` mod's footer labels.
 
 ### Board
 

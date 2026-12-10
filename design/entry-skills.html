@@ -304,7 +304,6 @@ flowchart LR
   B[report board by root or anchor] --> M[Board model]
   Q[question counts, builds false] --> M
   M --> L[One layout in the board skill]
-  M --> Band[mod band, one read per tick]
   L --> S{Session mode}
   S -->|orchestration| O1[You answer in your own words]
   O1 --> O2[Answer by id, orchestrator resumes]

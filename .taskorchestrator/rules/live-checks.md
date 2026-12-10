@@ -4,7 +4,7 @@ A change to behaviour seen in a running session or server process is not proven 
 A State matrix lists what must be run live, and an open entry holds the item in work.
 
 **State matrix.** Required when a change alters behaviour observed in a running session or server
-process: plugin hooks, hook-injected context or skill text, output styles, mod modules, server startup,
+process: plugin hooks, hook-injected context or skill text, output styles, server startup,
 config load or hot-reload, transport or REST behaviour. Otherwise the spec carries one line,
 `State matrix: n/a - <reason>` (docs-only, test-only, pure refactor, domain logic fully unit-tested,
 agent-read process prose). A missing line is an omission, not a decision. The matrix lives in the
