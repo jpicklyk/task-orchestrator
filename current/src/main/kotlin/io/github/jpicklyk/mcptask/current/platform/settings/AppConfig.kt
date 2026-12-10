@@ -81,7 +81,7 @@ data class AppConfig(
     val databaseMaxConnections: Int,
     val databaseBusyTimeoutMs: Long,
     /** Raw, unparsed value of DATABASE_BUSY_TIMEOUT_MS: retained so DatabaseManager can log which case applied
-     *  (below-floor / set / unset) without re-reading env. */
+     *  (set / unset; the below-floor case is [databaseBusyTimeoutClamped]) without re-reading env. */
     val databaseBusyTimeoutRaw: String?,
     /** True when DATABASE_BUSY_TIMEOUT_MS was set below the 100 ms floor and [databaseBusyTimeoutMs] is the floor instead. */
     val databaseBusyTimeoutClamped: Boolean = false,

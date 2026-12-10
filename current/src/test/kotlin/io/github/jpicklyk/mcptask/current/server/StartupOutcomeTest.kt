@@ -42,7 +42,8 @@ import kotlin.test.assertTrue
  *   *parsing* precondition behind S7 (that `"HTTP"` and `"STDIO"` resolve to their
  *   transports) is covered directly against [AppConfig]. S2 (marker cleared on clean shutdown)
  *   and S10 (unwritable readiness dir) are covered at the
- *   [io.github.jpicklyk.mcptask.current.server.health.ReadinessMarker] unit level in `ReadinessMarkerTest`, which does not need a live transport either.
+ *   [io.github.jpicklyk.mcptask.current.server.health.ReadinessMarker] unit level in `ReadinessMarkerTest`,
+ *   which does not need a live transport either.
  * - S6 (`main()` maps `Failed` to a thrown [StartupFailedException], never `exitProcess`) is
  *   covered at the exception-contract level: constructing [StartupFailedException] from a [Failed]
  *   and asserting it is a plain [RuntimeException] whose message is the failure detail. Invoking
