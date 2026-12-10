@@ -175,9 +175,11 @@ class DependencyCommandService(
 
     /**
      * Deletes the dependencies from [fromItemId] to [toItemId], in one write unit, returning how many were removed.
-     * [type] IS_BLOCKED_BY deletes the stored BLOCKS row from [toItemId] to [fromItemId]; another type deletes the
-     * stored rows of that type from [fromItemId] to [toItemId]; null matches stored rows from [fromItemId] to
-     * [toItemId] of any type only (a former IS_BLOCKED_BY stored the other way round is not matched).
+     * [type] IS_BLOCKED_BY deletes the stored BLOCKS row from [toItemId] to [fromItemId]; BLOCKS deletes the stored BLOCKS
+     * row from [fromItemId] to [toItemId] only; RELATES_TO has no direction, so it deletes the stored RELATES_TO rows
+     * between the two items in either order (a legacy pair stored both ways goes together); null matches stored rows from
+     * [fromItemId] to [toItemId] of any type, plus a RELATES_TO row stored the other way round (a BLOCKS row stored the
+     * other way round is not matched).
      */
     suspend fun deleteByRelationship(
         fromItemId: UUID,
@@ -192,7 +194,15 @@ class DependencyCommandService(
                 if (type == DependencyType.IS_BLOCKED_BY) {
                     depRepo.findByFromItemId(toItemId).filter { it.toItemId == fromItemId && it.type == DependencyType.BLOCKS }
                 } else {
-                    depRepo.findByFromItemId(fromItemId).filter { it.toItemId == toItemId && (type == null || it.type == type) }
+                    val forward =
+                        depRepo.findByFromItemId(fromItemId).filter { it.toItemId == toItemId && (type == null || it.type == type) }
+                    val reverse =
+                        if (type == null || type == DependencyType.RELATES_TO) {
+                            depRepo.findByFromItemId(toItemId).filter { it.toItemId == fromItemId && it.type == DependencyType.RELATES_TO }
+                        } else {
+                            emptyList()
+                        }
+                    (forward + reverse).distinctBy { it.id }
                 }
             var deleted = 0
             for (dep in matches) {
