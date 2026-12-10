@@ -53,7 +53,7 @@ import {
     firstOpResult,
     iterationDispatch,
     resolveClaudeCommand,
-    killChild,
+    stopChild,
 } from "./ralph-lib.mjs";
 import { callOp, apiBaseUrl } from "../hooks/lib/api-client.mjs";
 import { locateConfig } from "../hooks/config-locator.mjs";
@@ -261,27 +261,6 @@ function installSignalHandler(sig, exitCode) {
 }
 installSignalHandler("SIGINT", 130);
 installSignalHandler("SIGTERM", 143);
-
-function stopChild(child) {
-    if (!child || child.exitCode !== null || child.signalCode !== null) return;
-    let how = "signal";
-    try {
-        how = killChild(child, "SIGTERM");
-    } catch {
-        // best effort
-    }
-    if (how === "tree") return; // taskkill /T /F already ended the child and everything it started
-    const t = setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) {
-            try {
-                killChild(child, "SIGKILL");
-            } catch {
-                // best effort
-            }
-        }
-    }, KILL_GRACE_MS);
-    t.unref();
-}
 
 function sleep(ms) {
     return new Promise((resolve) => {

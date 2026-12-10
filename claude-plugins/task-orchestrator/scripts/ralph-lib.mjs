@@ -374,7 +374,7 @@ export function taskkillArgs(pid) {
 }
 
 function runTaskkill(pid) {
-    const r = spawnSync("taskkill", taskkillArgs(pid), { stdio: "ignore", windowsHide: true });
+    const r = spawnSync("taskkill", taskkillArgs(pid), { stdio: "ignore", windowsHide: true, timeout: 5000 });
     return r.status === 0;
 }
 
@@ -387,6 +387,32 @@ export function killChild(child, signal, { platform = process.platform, taskkill
     if (platform === "win32" && Number.isInteger(child.pid) && taskkill(child.pid)) return "tree";
     child.kill(signal);
     return "signal";
+}
+
+/**
+ * Stop an iteration child: kill it now, and when that was only a signal, follow with SIGKILL once the
+ * grace passes if it is still running. A tree kill (win32) is final, so no timer is set.
+ * `kill` and `setTimer` are the test seams.
+ */
+export function stopChild(child, { kill = killChild, setTimer = setTimeout } = {}) {
+    if (!child || child.exitCode !== null || child.signalCode !== null) return;
+    let how = "signal";
+    try {
+        how = kill(child, "SIGTERM");
+    } catch {
+        // best effort
+    }
+    if (how === "tree") return;
+    const t = setTimer(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+            try {
+                kill(child, "SIGKILL");
+            } catch {
+                // best effort
+            }
+        }
+    }, KILL_GRACE_MS);
+    t.unref();
 }
 
 const WINDOWS_SPAWNABLE = [".exe", ".com"];
@@ -404,8 +430,9 @@ function isFile(p) {
  * Work out what to spawn for `--claude-bin`: `{ command, args }` (args go before the iteration's own),
  * or `{ error }` when it cannot be started without a shell. POSIX uses the name as given. On win32 a
  * bare name is looked up on PATH with the PATHEXT extensions (a directly spawnable .exe or .com wins
- * over a shim); a .cmd or .bat shim cannot be spawned without a shell, so the npm install's sibling
- * cli.js runs under node instead. A name found nowhere passes through, so the spawn error reports it.
+ * over a shim); a .cmd or .bat shim cannot be spawned without a shell, so the npm package's
+ * bin/claude.exe next to it is run directly, or for an older install its cli.js under node. A name
+ * found nowhere passes through, so the spawn error reports it. Quotes around a PATH entry are dropped.
  * `platform`, `env`, `exists` and `nodePath` are the test seams.
  */
 export function resolveClaudeCommand(bin, { platform = process.platform, env = process.env, exists = isFile, nodePath = process.execPath } = {}) {
@@ -417,7 +444,7 @@ export function resolveClaudeCommand(bin, { platform = process.platform, env = p
     const exts = [...new Set([...(pathExt.length ? pathExt : [".com", ".exe", ".bat", ".cmd"]), ...WINDOWS_SPAWNABLE, ...WINDOWS_SHIM])];
     const ordered = [...exts.filter((e) => WINDOWS_SPAWNABLE.includes(e)), ...exts.filter((e) => !WINDOWS_SPAWNABLE.includes(e))];
     const hasDir = bin.includes("/") || bin.includes(p.sep);
-    const dirs = hasDir ? [""] : String(key ? env[key] : "").split(";").filter(Boolean);
+    const dirs = hasDir ? [""] : String(key ? env[key] : "").split(";").map((d) => d.trim().replace(/^"(.*)"$/, "$1")).filter(Boolean);
     const hasExt = exts.includes(p.extname(bin).toLowerCase());
     for (const dir of dirs) {
         const base = hasDir ? bin : p.join(dir, bin);
@@ -426,9 +453,12 @@ export function resolveClaudeCommand(bin, { platform = process.platform, env = p
             if (!exists(found)) continue;
             const kind = p.extname(found).toLowerCase();
             if (!WINDOWS_SHIM.includes(kind)) return { command: found, args: [] };
-            const cli = p.join(p.dirname(found), "node_modules", "@anthropic-ai", "claude-code", "cli.js");
+            const pkg = p.join(p.dirname(found), "node_modules", "@anthropic-ai", "claude-code");
+            const packaged = p.join(pkg, "bin", "claude.exe");
+            if (exists(packaged)) return { command: packaged, args: [] };
+            const cli = p.join(pkg, "cli.js");
             if (exists(cli)) return { command: nodePath, args: [cli] };
-            return { error: `${found} is a ${kind} shim, which cannot be started without a shell; pass --claude-bin <path to claude.exe or its cli.js>` };
+            return { error: `${found} is a ${kind} shim, which cannot be started without a shell; pass --claude-bin <path to claude.exe>` };
         }
     }
     return { command: bin, args: [] };
@@ -665,7 +695,7 @@ export const OUTCOME_TABLE = Object.freeze([
     { code: "run_at_capacity", kind: ERROR_KINDS.run_at_capacity, by: "driver", status: "idle", action: "assign hit the run's maxActiveSeats. The driver waits 30s, then retries the assign, up to 10 times, then ends the loop.", loop: "wait-retry" },
     { code: "unavailable", kind: ERROR_KINDS.unavailable, by: "driver", status: "idle", action: "The server shed load on a driver call. The driver waits retryAfterMs, then tries again.", loop: "backoff" },
     { code: "internal", kind: ERROR_KINDS.internal, by: "driver", status: "idle", action: "A driver call failed inside the server (transient, no retryAfterMs). The driver waits 30s, then repeats the same step.", loop: "backoff" },
-    { code: "iteration_timeout", kind: "local", by: "driver", status: "error", action: "The iteration outlived --iteration-timeout: SIGTERM, then SIGKILL after 10s. The driver ends the seat failed.", loop: "error" },
+    { code: "iteration_timeout", kind: "local", by: "driver", status: "error", action: "The iteration outlived --iteration-timeout: SIGTERM, then SIGKILL after 10s; on Windows its process tree is killed at once. The driver ends the seat failed.", loop: "error" },
     { code: "spawn_error", kind: "local", by: "driver", status: "error", action: "The iteration process could not start (for example --claude-bin missing). The driver ends the seat failed.", loop: "error" },
 ].map((row) => Object.freeze(row)));
 
