@@ -591,7 +591,8 @@ process requires:
 - Under `meta.review.onFail` `stop`, a review Fail waits here for a human ruling on its class; the
   fix-cycle recipe of Step 5 runs only after it.
 - A decision a seat raised (`awaiting_decision`, with its `decisionId`) or a pause decision of the
-  run is answered by a human or a director, never by the orchestrator. Each one is reported with a
+  run is answered by a human or a director, never by an orchestrator another session or a director
+  started (the one exception, for the user's own session, is rule `protocol.orchestrator` rule 2). Each one is reported with a
   `decision` report (a decision the orchestrator raises itself is reported the same way).
   For each item stopped `awaiting_decision`, read `items_read(select:"get")`. With no `decisionId`
   (a token-less seat could not raise), the orchestrator raises under the run token with

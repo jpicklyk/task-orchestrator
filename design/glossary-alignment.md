@@ -6,7 +6,7 @@ Each row below is a place where code, skills, hooks or docs disagree with [GLOSS
 
 - **Seats do the work, the orchestrator drives it, and the user decides, or the director decides for them.**
 - **Two session layers:**
-  - The **orchestrator** drives: it dispatches, advances, resumes and carries decisions up. It never answers. Its scope is ad hoc items or one run.
+  - The **orchestrator** drives: it dispatches, advances, resumes and carries decisions up. It answers only in the user's own session, under rule `protocol.orchestrator` rule 2. Its scope is ad hoc items or one run.
   - The **director** decides within class authority. It researches, answers and escalates, and never drives.
 - **Two session modes:**
   - **Orchestration mode** is the default: the user's session is the orchestrator and the user decides.

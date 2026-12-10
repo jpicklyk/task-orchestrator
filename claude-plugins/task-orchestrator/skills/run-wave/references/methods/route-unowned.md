@@ -10,7 +10,7 @@ result's `sweep`) gets an owner, either a sibling item's amendment (`reseat --ca
 follow-up item created first, and the orchestrator's disposition for it names that owner. A hit with
 no owner is not left for the reviewer to find.
 
-A `follow-up:` item is created before the answer names it. An `amendment:` route is applied by `step` itself when its target is in review with a planner and an implementer stage (it writes the carry-in note and reseats `planner-a<n>` with `--carry-in`, then `implementer-a<n>`); otherwise it is carried out by hand through "Late carry-ins and orchestrator-originated fixes" in `post-run.md` Step 5. A route to a target that stopped while `step` applied it takes a new owner or its hit stops; it is not a late carry-in.
+Create a `follow-up:` item yourself (`/task-orchestrator:create-item`) before the answer names it; creating one is the orchestrator's own step and is never asked of the director or the user. An `amendment:` route is applied by `step` itself when its target is in review with a planner and an implementer stage (it writes the carry-in note and reseats `planner-a<n>` with `--carry-in`, then `implementer-a<n>`); otherwise it is carried out by hand through "Late carry-ins and orchestrator-originated fixes" in `post-run.md` Step 5. A route to a target that stopped while `step` applied it takes a new owner or its hit stops; it is not a late carry-in.
 
 ## Output
 
