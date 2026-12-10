@@ -2341,7 +2341,7 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_cursor`, `invalid_requ
 
 ### decisions_write
 
-**Ops.** `raise`, `ack`, `delegate` (routes a pending decision to the director: `waitingOn` `director`), `escalate` (routes it to the user with a `reason`: `waitingOn` `user`, `waitingReason`), `answer` (takes `decidedBy`, `user` or `director`, and `links`, the evidence cited; recorded in the answer's `decidedBy`, `basis`, `relayed`, `withinAutonomy` and `links`) and `withdraw`. Every op takes one `decisionId` (raise: none) and a batch is several `ops[]` elements. Every op needs the `runs` capability (`ack`, `answer`, `delegate` and `escalate` need `decide`) and a decision whose root is in scope.
+**Ops.** `raise`, `ack`, `delegate` (routes a pending decision to the director: `waitingOn` `director`), `escalate` (routes it to the user with a `reason`: `waitingOn` `user`, `waitingReason`), `answer` (takes `decidedBy`, `user`, `director` or `orchestrator`, and `links`, the evidence cited; recorded in the answer's `decidedBy`, `basis`, `relayed`, `withinAutonomy` and `links`; an `orchestrator` claim is accepted only from a caller with the decide capability and no seat token, on a request that is not routed and a class whose `autonomy` is `answer`, and is refused as a `/decidedBy` violation otherwise) and `withdraw`. Every op takes one `decisionId` (raise: none) and a batch is several `ops[]` elements. Every op needs the `runs` capability (`ack`, `answer`, `delegate` and `escalate` need `decide`) and a decision whose root is in scope.
 
 A decision is a question raised under a class (see
 [Decision classes](config-reference.md#decision-classes-decision_classes)) that a human or a director answers.
@@ -2426,7 +2426,7 @@ Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, 
 | `option` | string | no | Key of the chosen option. |
 | `text` | string | no | Free-form answer, at most 1000 characters; freeform classes only. |
 | `rationale` | string | no | Why this answer, at most 1000 characters. |
-| `decidedBy` | string: user \| director | no | Who decided: user or director. Absent: derived from the caller; a claim the credential contradicts is refused. |
+| `decidedBy` | string: user \| director \| orchestrator | no | Who decided: user, director or orchestrator (an orchestrator's own answer: only on a class with autonomy answer and a request not routed). Absent: derived from the caller; a claim the credential contradicts is refused. |
 | `links` | array of object | no | Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. |
 
 Errors: `ambiguous_id`, `decision_closed`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`, `version_conflict`

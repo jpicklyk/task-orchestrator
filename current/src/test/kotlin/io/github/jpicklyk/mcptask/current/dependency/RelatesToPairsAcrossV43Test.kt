@@ -81,7 +81,7 @@ class RelatesToPairsAcrossV43Test {
 
     private fun applyV43() {
         DriverManager.getConnection(db.db.jdbcUrl).use { c ->
-            c.createStatement().use { it.executeUpdate("DELETE FROM flyway_schema_history WHERE version = '43'") }
+            c.createStatement().use { it.executeUpdate("DELETE FROM flyway_schema_history WHERE version IN ('43', '44')") }
         }
         UpgradeHarness.migrate(db.db.jdbcUrl)
     }

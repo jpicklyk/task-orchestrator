@@ -102,7 +102,8 @@ data class DecisionRaiseResult(
 /**
  * Answers a decision request with an [option] key and/or free [text] (freeform classes only), and a [rationale].
  * [decidedBy] is what the caller claims about who decided (null: derive it); the service records the derived value and
- * refuses a claim the caller's credential contradicts. [links] is the evidence cited, checked like a raise's links.
+ * refuses a claim the caller's credential contradicts, and an `orchestrator` claim on a routed request or a class whose
+ * autonomy is not `answer`. [links] is the evidence cited, checked like a raise's links.
  */
 data class DecisionAnswerCommand(
     val option: String? = null,

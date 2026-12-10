@@ -14,15 +14,14 @@ closes it. This rule is the one owner of the things you must do however you were
    **Never answer a decision when another session or a director started you, not even one you
    raised.** In the user's own session the user answers, and you record their words as the
    rationale. One exception there: when the user has told the session to go on without them and
-   has no director answering for them (you would know: a director started you, or the user said
-   one is working the board), you may answer a decision whose class has autonomy `answer`, unless
-   one of these holds: its class
-   is human-only; it is routed to the director or the user (`waitingOn`), so it is theirs; it has
-   no recommended option or the evidence favours none; the
-   answer would contradict an earlier ruling; it is high severity or overdue; it turns on risk
-   appetite, cost or what to build; it needs an action only the user can take. Open the rationale
-   with `Orchestrator answer, user away:` and tell the user of each such answer in one line when
-   you next address them. Every other decision waits for the user.
+   has no director answering for them (you would know: the user said one is working the board),
+   you may answer a decision whose class has autonomy `answer`, unless one of these holds: its
+   class is human-only; it is routed to the director or the user (`waitingOn`), so it is theirs;
+   it has no recommended option or the evidence favours none; the answer would contradict an
+   earlier ruling; it is high severity or overdue; it turns on risk appetite, cost or what to
+   build; it needs an action only the user can take. Answer as the orchestrator, so the record
+   shows who decided, and tell the user of each such answer in one line when you next address
+   them. Every other decision waits for the user.
 3. **When another session or a director started you, never address the user, and raise each choice
    you cannot settle as a decision.** A choice between options is a deviation decision with its
    options, a recommended option, the `context` to answer from (within 1000 characters) and `links`
@@ -61,9 +60,10 @@ closes it. This rule is the one owner of the things you must do however you were
   decision back. Send `block: true` when you raise for a seat that stopped `awaiting_decision`,
   so its item blocks with the decision; a choice of your own about the run takes no `block`.
 - The exception of rule 2 is answered with `decisions_write` `answer` on the director profile,
-  with no seat token (an answer that carries the run token is refused) and `decidedBy` `director`:
-  the server records an agent's answer under no other name, which is why the rationale carries the
-  label.
+  with no seat token (an answer that carries the run token is refused) and `decidedBy`
+  `orchestrator`. The server refuses that value for a routed decision and for a class whose
+  autonomy is `ask` (a human-only class is one); the other conditions of rule 2 it never
+  checks: those stay yours.
 - A tier-2b orchestrator (a Code Mode subagent) is behind the launch gate and is answered
   `approved` or `stop` by `SendMessage`.
 - The token files are the paths `run-ops` names: `tokens/coordinator.token` for the run token and

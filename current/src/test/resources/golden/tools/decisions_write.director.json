@@ -41,10 +41,11 @@
             },
             "decidedBy": {
               "type": "string",
-              "description": "Who decided: user or director. Absent: derived from the caller; a claim the credential contradicts is refused. [ops: answer]",
+              "description": "Who decided: user, director or orchestrator (an orchestrator's own answer: only on a class with autonomy answer and a request not routed). Absent: derived from the caller; a claim the credential contradicts is refused. [ops: answer]",
               "enum": [
                 "user",
-                "director"
+                "director",
+                "orchestrator"
               ]
             },
             "links": {

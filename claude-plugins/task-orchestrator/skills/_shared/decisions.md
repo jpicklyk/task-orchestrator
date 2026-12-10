@@ -13,7 +13,7 @@ orchestrator side (the orchestration connection). The director side is in
 | A seat (implementer, reviewer, ...) | Raises under its own seat token, with `block: true`. May withdraw a decision it raised, under the same seat. Never resumes. |
 | Orchestrator (the user's session, or the run's orchestrator) | Raises for a token-less agent that returned `awaiting_decision`; later resumes the item and re-dispatches. Withdraws a decision it raised; under the run token, any decision of its run. |
 | Director or human | Answers. Withdraws only a decision this principal raised without a seat, never a seat's decision. The director has no `advance`, so it cannot resume. |
-| Orchestrator in the user's own session, told to go on without the user | Answers only under the exception of rule `protocol.orchestrator` rule 2, which holds its conditions and the rationale label. An orchestrator another session or a director started never answers. |
+| Orchestrator in the user's own session, told to go on without the user | Answers only under the exception of rule `protocol.orchestrator` rule 2, which holds its conditions; the answer carries `decidedBy` `orchestrator`. An orchestrator another session or a director started never answers. |
 
 Nobody withdraws a server-raised decision (`attempt-cap`).
 

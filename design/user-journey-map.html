@@ -194,7 +194,7 @@ td.num{font-family:var(--mono);color:var(--muted);font-variant-numeric:tabular-n
 <section>
   <div class="eyebrow">Inside Decide</div>
   <h2>Who answers depends on your session mode</h2>
-  <p class="lede">A seat or the orchestrator raises a decision. You or the director answer it, as the decision class allows. A background orchestrator never answers. The orchestrator in your own session may answer an ordinary decision when you have told it to go on without you, within the conditions of rule <code>protocol.orchestrator</code>, and labels each such answer. The director never drives. Answer authority comes from the decision class and the caller's credential, never from the role or the profile.</p>
+  <p class="lede">A seat or the orchestrator raises a decision. You or the director answer it, as the decision class allows. A background orchestrator never answers. The orchestrator in your own session may answer an ordinary decision when you have told it to go on without you, within the conditions of rule <code>protocol.orchestrator</code>, and each such answer is recorded as the orchestrator's. The director never drives. Answer authority comes from the decision class and the caller's credential, never from the role or the profile.</p>
   <div class="scroll"><div class="layers">
     <div class="lcol"><div class="lbox"><span class="who">Raise</span><b>Seat or orchestrator</b><span>A question comes up. <code>decisions_write raise</code> with options and a recommendation. A blocking raise stops only that item, and the rest keeps going.</span><span style="color:var(--muted)">A seat rule sets which class it picks: goal change, irreversible choice, or shared interface.</span></div></div>
     <div class="arrowcol">→</div>
