@@ -181,7 +181,7 @@ Each row is a step id `step` reports and the owner of what it does; the text in 
 | 6a Launch A | `step`; the notification `wait`: end the turn and say so |
 | 6b Launch B | `step`; `references/method-b.md` |
 | 7 Post-run | `step`; `references/post-run.md` |
-| 8 Review | `step`: Method B generic review unless `meta.review` (the project's `run-profile.json` `review`) has `mode` `handoff`, in which case the run stays open, a reviewer seat is assigned per item, and control passes to the review step it names; `onFail` `stop` makes a review Fail a human checkpoint |
+| 8 Review | `step`: Method B generic review unless `meta.review` (the project's `run-profile.json` `review`) has `mode` `handoff`, in which case the run stays open, a reviewer seat is assigned per item that has a review lane, and control passes to the review step it names; `onFail` `stop` makes a review Fail a human checkpoint |
 | 8a Declared post-merge steps | Ship, on the closed run: `step --run <run> --result <file>` holding `[{"event": "ship"}]` runs the `accept` steps before the merge is armed; once the PR has merged, `[{"event": "merged", "sha": "<merged sha>"}]` runs the declared `post-merge` steps, writes each declared ship record and completes the shipped items; see `references/post-run.md` Ship and Step 7a |
 | 8b Feature closure | A parent with 2+ children and a review phase: once every child is terminal, `step` runs one feature reviewer after Step 7a (not while a post-merge step waits on a decision), or on `[{"event": "closure"}]` in shared mode; see `references/post-run.md` Step 7b |
 | 9 Loop | Re-run from Step 2 without waiting for 8a. Items surfaced in the last orchestrator `advance` answer's `unblocked[]` join the next frontier automatically |

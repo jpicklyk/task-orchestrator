@@ -50,13 +50,13 @@ const CHECKLIST = { key: 'review-checklist', role: 'review', required: true, sea
 const CONFIRM = (over = {}) => ({ key: 'orchestrator-confirmation', role: 'review', required: false, seat: 'orchestrator', ...over })
 
 // reviewNotes: the item review-phase notes; seatAware: declare seats, else the schema is seat-less.
-function fixture({ reviewNotes, seatAware, bind = true, extraSeats = [] }) {
+function fixture({ reviewNotes, seatAware, bind = true, extraSeats = [], seats = SEATS }) {
   const dir = mkdtempSync(join(tmpdir(), 'review-lane-orch-'))
   const snap = JSON.parse(readFileSync(join(HERE, 'fixtures', 'run-planner', 'independent-two.json'), 'utf8'))
   const schema = snap.schemas[A]
   if (seatAware) {
     schema.notes = seatAwareNotes(reviewNotes)
-    schema.seats = [...SEATS, ...extraSeats]
+    schema.seats = [...seats, ...extraSeats]
   } else {
     // 0024: a seat-less schema declares no seats and owns no note.
     delete schema.seats
@@ -149,6 +149,18 @@ test('S4: an item whose only review note is orchestrator-owned exits 2', () => {
   const fx = fixture({ reviewNotes: [CONFIRM({ required: true })], seatAware: true })
   const res = reviewArgs(fx)
   assert.equal(res.status, 2, res.stdout + res.stderr)
+})
+
+// ---- f92c1dce: no reviewer seat, only orchestrator-owned review notes: planned with no lane -----------
+
+test('f92c1dce: a type with no reviewer seat and only a required orchestrator review note is planned with no review seats, rules or dispatch error', () => {
+  const fx = fixture({ reviewNotes: [CONFIRM({ required: true })], seatAware: true, seats: SEATS.filter((s) => s.name !== 'reviewer') })
+  const item = plannedItem(fx)
+  assert.ok(item, 'the item is planned')
+  assert.deepEqual(item.reviewSeats || [], [])
+  assert.deepEqual(item.reviewRules || [], [])
+  assert.ok(!JSON.stringify(fx.doc.meta).includes('"error"'), 'no dispatch error in the plan meta')
+  assert.equal(item.stages.some((st) => st.seat === 'reviewer'), false)
 })
 
 // ---- S5: planner seat prompt ---------------------------------------------------------------

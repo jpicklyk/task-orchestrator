@@ -668,7 +668,7 @@ test('f92c1dce AC2 still missing: a note still absent after written stops the it
 
 test('f92c1dce AC2 user session: a decision report and a wait, no orchestrator-step decide', () => {
   const ex = runToDone({ orchWorkNotes: { aaaaaaaa: ['handoff-record'] }, fault: absentFirstRead })
-  assert.ok(ex.reports.some((r) => r.event === 'decision' && r.text.includes(ORCH_NOTES_NEEDS)))
+  assert.ok(ex.reports.some((r) => r.event === 'decision' && /orchestrator notes aaaaaaaa handoff-record/.test(r.text)))
   assert.ok(ex.all.some((a) => a.kind === 'wait' && /orchestrator-notes-wait\.json$/.test(norm(a.saveAs))))
   assert.ok(!ex.all.some(notesWait))
 })

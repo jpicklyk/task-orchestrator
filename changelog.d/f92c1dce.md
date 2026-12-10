@@ -1,0 +1,3 @@
+### Plugin
+
+- **A run no longer sends a reviewer to an item whose review notes are all the orchestrator's, and no longer stops an item on an orchestrator work note nobody wrote.** An item whose review phase holds only orchestrator-owned notes has no review lane: the run helper assigns no reviewer, asks for no review step for it and settles it reviewed with the reason `no review lane`. A required work-phase note owned by the orchestrator that the helper does not write is now an `orchestrator-notes` step before the work-exit advance, answered `written` or `stop`, where the advance used to be refused and the item stopped.
