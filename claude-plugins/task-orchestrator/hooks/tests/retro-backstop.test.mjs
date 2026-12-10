@@ -212,24 +212,6 @@ for (const c of NO_ROOT_CASES) {
 
 // ---- S8 gating ------------------------------------------------------------------------------------
 
-test('S8: to_mod_retro true -> {} and zero requests; a recorded close is left for a later normal Stop', async () => {
-  await withFixture({ config: cfg(), runs: [runFixture(1, { terminal: 3 })] }, async ({ trigger, stop, fake }) => {
-    const session = sid('s8mod');
-    const noApi = { apiUrl: undefined };
-    await trigger(closePayload(session, rid(1)), noApi);
-    assert.deepEqual((await stop(stopPayload(session, { to_mod_retro: true }))).json, {});
-    assert.equal(fake.requests.length, 0);
-    assertBlock(await stop(stopPayload(session), noApi), [`--run ${rid(1)}`]);
-  });
-});
-
-test('S8: to_mod_retro true on the REST path -> {} and no state written', async () => {
-  await withFixture({ config: cfg(), runs: [runFixture(1, { terminal: 3 })] }, async ({ stop, fake, sbx }) => {
-    assertSilent(await stop(stopPayload(sid('s8modrest'), { to_mod_retro: true })), fake);
-    assert.deepEqual(listTree(sbx.tmp), []);
-  });
-});
-
 test('S8: headless iteration -> {} and zero requests; the recorded close survives for a later interactive Stop', async () => {
   await withFixture({ config: cfg(), runs: [runFixture(1, { terminal: 3 })] }, async ({ trigger, stop, fake }) => {
     const session = sid('s8head');

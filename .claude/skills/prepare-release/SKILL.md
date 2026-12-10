@@ -240,8 +240,7 @@ The skill lives only at `.claude/skills/prepare-release/SKILL.md`; do not create
 
 Skip this step if no plugin files changed in Step 4d (`claude-plugins/`).
 
-The plugins listed in `.claude-plugin/marketplace.json`, and the unlisted `task-orchestrator-mod`
-(its `plugin.json` only), are each versioned on their own. Bump only a
+The plugins listed in `.claude-plugin/marketplace.json` are each versioned on their own. Bump only a
 plugin whose directory under `claude-plugins/` changed. Read each one's current version from
 `claude-plugins/<plugin>/.claude-plugin/plugin.json` and calculate the new version using the plugin
 bump level from Step 4d.

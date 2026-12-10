@@ -54,7 +54,6 @@ function transcriptHead(path) {
 try {
   const hookInput = readHookInput();
   if (!hookInput) emitEmpty();
-  if (hookInput.to_mod_retro === true) emitEmpty();
   if (isHeadlessIteration()) emitEmpty();
 
   const located = locateConfig();

@@ -50,7 +50,6 @@ Paths are relative to `claude-plugins/task-orchestrator/hooks/`.
 | H8 | Phase guard: a seat's stop is sent back while its required notes are missing, at most `MAX_BLOCKS_PER_AGENT` times | A seat stopping with a progress report instead of finished notes | `phase-guard.mjs`, `phase-guard-record.mjs` | keep; the stopping seat and the notes it owns come from the served schema, never from seat names (#872, #875) |
 | H9 | SubagentStart pointer reaches only `implementer` and `reviewer` agent types | n/a (a reach gap) | `subagent-start.mjs:45`, `execution-mode.mjs` `isPhaseOwnerAgentType` | **move**: reach every seat agent; its retry lines go to the protocol rules, the hook keeps the generated code lists |
 | H10 | Retrospective backstop and triage | An owed retrospective forgotten | `retro-backstop.mjs`, `retro-lib.mjs:586-588` | **narrow**: triage by the `closure-record` purpose; a type with none skips the triage (`minItems` alone) and the gap is reported, never read as a signal. See [run-execution.md](run-execution.md), "Retrospective" |
-| H11 | Mod plugin retrospective spawn | Premature or duplicate retrospectives | `claude-plugins/task-orchestrator-mod/src/retro/` (fixed model, no effort, unlabelled) | **move**: model, effort, label and text from the plugin's libraries |
 | H12 | `config-sync`: a rule file whose key fails the server's grammar is skipped; a lifecycle-free root gets no bundled rules | A push the server refuses; build rules on a root with no seats | `config-sync.mjs` | keep |
 | H13 | `config-sync`: a warning when closure-note guidance asks for file lists or test results | Bloated closure notes | `config-sync.mjs:158-198`, by literal key and phrase | **cut**: the `manage-schemas` audit owns schema review |
 
@@ -90,7 +89,7 @@ These bind nothing; each is either a hint for something enforced above, or condu
 | T10 | "Do not retry or spin" | `hooks/subagent-start.mjs` | **move**: the protocol rules own it (H9) |
 | T11 | Never request any later transition | `bundled-rules/protocol.in-phase-seat.md`, `protocol.entry-seat.md`, `protocol.read-only-agent.md` | **narrow** (boundary decision 5): "send only the triggers your dispatch lists"; the dispatch lists the effective `transitions` |
 | T12 | The test author and the planner never call `advance` | `agents/test-author.md:32`, `agents/planner.md` | **cut**: G2 and the protocol rule own it |
-| T13 | Personal scope: do not pass `ancestorId` | `hooks/session-start.mjs` | keep (the mod must follow the same scope) |
+| T13 | Personal scope: do not pass `ancestorId` | `hooks/session-start.mjs` | keep |
 | T14 | Director rule and, in a project-scoped config, the `Active project:` line re-injected after compaction; director watch "do not push these ids again" | `hooks/director-context.mjs`, `hooks/director-watch.mjs` | keep |
 | T15 | A `not_found` for the seat's protocol rule is fatal | `hooks/seat-skill-hint.mjs` | keep |
 

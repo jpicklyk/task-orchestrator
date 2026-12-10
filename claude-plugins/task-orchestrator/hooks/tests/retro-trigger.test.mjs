@@ -495,21 +495,6 @@ test('S11: a user-scope config (personal root in the home config) never starts t
 
 // ---- S8 gating -----------------------------------------------------------------------------------
 
-test('S8: to_mod_retro true -> {}, zero requests, no state written', async () => {
-  await withFixture({ config: cfg(), runs: [runFixture(1, { terminal: 3 })] }, async ({ trigger, fake, sbx }) => {
-    const res = await trigger(closePayload(sid('s8mod'), rid(1), { extra: { to_mod_retro: true } }));
-    assertSilent(res, fake);
-    assert.deepEqual(listTree(sbx.tmp), []);
-  });
-});
-
-test('S8: to_mod_retro false or absent does not step aside', async () => {
-  await withFixture({ config: cfg(), runs: [runFixture(1, { terminal: 3 })] }, async ({ trigger }) => {
-    const res = await trigger(closePayload(sid('s8modfalse'), rid(1), { extra: { to_mod_retro: false } }));
-    assert.ok(contextOf(res)?.includes(DISPATCH), res.stdout);
-  });
-});
-
 test('S8: headless iteration -> {}, zero requests, no state written', async () => {
   await withFixture({ config: cfg(), runs: [runFixture(1, { terminal: 3 })] }, async ({ trigger, fake, sbx }) => {
     const res = await trigger(closePayload(sid('s8head'), rid(1)), { env: { TASK_ORCHESTRATOR_MODE: 'headless-iteration' } });

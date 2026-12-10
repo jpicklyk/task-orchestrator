@@ -69,14 +69,3 @@ Automatic GitHub bug reports from the session retrospective are internal, for th
 The plugin's view of the tool surface (call shapes, the tool catalog and names, the `TOOL_NAMES` region of the workflow scripts, the Code Mode prelude) is generated, never hand-edited. Run `scripts/gen-call-shapes.mjs` after the server's tool goldens or `current/docs/api-reference.md` change, and `scripts/gen-code-mode-prelude.mjs` after editing `scripts/lib/code-mode-helpers.mjs`; CI fails on a stale file. Workflow scripts run as function bodies and cannot import, which is why they carry a generated region.
 
 The contract tests (`hooks/tests/contract-*.test.mjs`) pin hook matchers to real tool names and reject a hard-coded retired 3.x tool name. Their baseline `scripts/lib/contract-names-baseline.json` is a two-way ratchet: a row for a file that no longer needs it also fails. Documented examples are ```to-call blocks validated against the catalog.
-
-## Mod plugin: loading and refresh
-
-`task-orchestrator-mod` is an in-repo experiment of in-process function hooks (see its [README](task-orchestrator-mod/README.md) and [CLAUDE.md](task-orchestrator-mod/CLAUDE.md)). It is NOT listed in `.claude-plugin/marketplace.json` and has no public install path: it loads only from a checkout, dev-only, via `--plugin-dir` or `CLAUDE_CODE_PLUGIN_DIRS`.
-
-- There is no marketplace copy to refresh, so the version-keyed cache and `marketplace update` steps above do not apply to it.
-- Loading, from a checkout: `--plugin-dir` or `CLAUDE_CODE_PLUGIN_DIRS` watch the folder, and a save reloads the module. A reload re-runs `register` and `session.start` and resets module variables; `$.state` and `$.store` survive.
-- A plugin-authoring dev-mods folder is a COPY, not a link. Re-sync it after edits and check it with `diff -rq`. The "Enable hot reloading?" answer is the switch.
-- Never load two copies at once (two dev folders, or a dev folder plus a stale cached copy).
-
-`orchestration-mode` ([README](orchestration-mode/README.md)) is a second, standalone mod with the same loading and refresh rules. Do not load it beside `task-orchestrator-mod`, which registers a `/to-band` of its own. It shares no code or state with `task-orchestrator-mod`; keep it that way (a feature for one never lands in the other). Its CI is `.github/workflows/orchestration-mode.yml`.

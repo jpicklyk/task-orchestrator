@@ -1,5 +1,5 @@
-// lib/config-reader.mjs is the one plugin reader of config.yaml facts; yaml-lite.mjs is its parser and has a byte
-// copy in the task-orchestrator-mod. Oracle: the declared fixture values and the file bytes.
+// lib/config-reader.mjs is the one plugin reader of config.yaml facts; yaml-lite.mjs is its parser.
+// Oracle: the declared fixture values and the file bytes.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,13 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { projectFacts, parseRootId, isValidRootId, readClaudeCodeSection, parseOrchestrationConfig, parseRetrospectiveConfig } from '../lib/config-reader.mjs';
 
 const PLUGIN = fileURLToPath(new URL('../../', import.meta.url)).replace(/[/\\]$/, '');
-const MOD_COPY = join(PLUGIN, '..', 'task-orchestrator-mod', 'src', 'lib', 'yaml-lite.mjs');
-
-test('the mod keeps a byte-identical copy of yaml-lite.mjs', () => {
-  const a = readFileSync(join(PLUGIN, 'hooks', 'yaml-lite.mjs'));
-  const b = readFileSync(MOD_COPY);
-  assert.ok(a.equals(b), 'claude-plugins/task-orchestrator-mod/src/lib/yaml-lite.mjs differs from hooks/yaml-lite.mjs: copy it over');
-});
 
 function sources(dir, out = []) {
   for (const name of readdirSync(dir)) {

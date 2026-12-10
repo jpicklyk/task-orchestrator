@@ -68,37 +68,6 @@
       ],
       "source": "./claude-plugins/task-orchestrator-engineering",
       "strict": true
-    },
-    {
-      "name": "orchestration-mode",
-      "version": "0.1.1",
-      "description": "Opt-in Claude Code mod that shows which Task Orchestrator orchestration mode a session is in (today: director): a footer label, a live run board above the prompt, a tinted desktop backdrop and enter/exit toasts (early-access function-hooks API)",
-      "author": {
-        "name": "Jeff Picklyk",
-        "url": "https://github.com/jpicklyk"
-      },
-      "homepage": "https://github.com/jpicklyk/task-orchestrator",
-      "repository": "https://github.com/jpicklyk/task-orchestrator",
-      "license": "MIT",
-      "keywords": [
-        "claude-code-mods",
-        "task-management",
-        "workflow",
-        "mcp",
-        "claude-code",
-        "director",
-        "orchestration",
-        "function-hooks"
-      ],
-      "category": "productivity",
-      "tags": [
-        "claude-code-mods",
-        "director",
-        "mcp-server",
-        "early-access"
-      ],
-      "source": "./claude-plugins/orchestration-mode",
-      "strict": true
     }
   ]
 }

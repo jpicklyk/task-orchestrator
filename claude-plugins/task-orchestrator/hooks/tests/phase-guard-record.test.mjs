@@ -494,27 +494,6 @@ test('S3: headless iteration records nothing even with agent_id, API URL and an 
   }
 });
 
-test('to_mod_active on stdin: emits {} and writes no marker even with agent_id, API URL and an ok:true result', () => {
-  const tempDir = freshTempDir();
-  const sessionId = `mod-${randomUUID()}`;
-  const itemId = '22222222-0000-0000-0000-000000000009';
-  try {
-    const res = spawnHook(
-      { ...advanceCall(sessionId, 'agent-1', [okResult(itemId)]), to_mod_active: true },
-      tempDir,
-      UNREACHABLE_API_URL,
-    );
-    assert.equal(res.status, 0);
-    assert.equal(res.stdout.trim(), '{}');
-    assert.deepEqual(readMarker(tempDir, sessionId, 'agent-1').items, []);
-    // Control: the same payload without the flag does record.
-    spawnHook(advanceCall(sessionId, 'agent-1', [okResult(itemId)]), tempDir, UNREACHABLE_API_URL);
-    assert.deepEqual(readMarker(tempDir, sessionId, 'agent-1').items, [itemId]);
-  } finally {
-    rmSync(tempDir, { recursive: true, force: true });
-  }
-});
-
 // ── Fail-open ─────────────────────────────────────────────────────────────────────────────────
 
 test('fail-open: malformed stdin yields {} and exit 0', () => {

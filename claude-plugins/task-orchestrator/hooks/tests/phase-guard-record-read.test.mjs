@@ -362,13 +362,12 @@ test('S7 probe: a mixed-case phase-owner type (task-orchestrator:Implementer) is
 
 // ── S8: the existing early exits still apply on the read path (AC2) ───────────────────────────
 
-test('S8: no record with a non-empty seatToken, no agent_id, no API URL, headless mode or to_mod_active', () => {
+test('S8: no record with a non-empty seatToken, no agent_id, no API URL or headless mode', () => {
   const variants = [
     ['seatToken', { inputExtra: { seatToken: 'seat-token-abc' } }, {}],
     ['no agent_id', { agentId: null }, {}],
     ['no API URL', {}, { apiUrl: null }],
     ['headless', {}, { mode: 'headless-iteration' }],
-    ['to_mod_active', { rest: { to_mod_active: true } }, {}],
   ];
   for (const [label, callOpts, runOpts] of variants) {
     withTemp('s8', (tempDir, sessionId) => {

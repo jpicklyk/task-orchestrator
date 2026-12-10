@@ -75,8 +75,6 @@ try {
   debugCapture(hookInput ? JSON.stringify(hookInput) : '');
   if (!hookInput) emitEmpty();
 
-  // The task-orchestrator-mod plugin owns retrospective handling for this event: step aside first.
-  if (hookInput.to_mod_retro === true) emitEmpty();
   if (isHeadlessIteration()) emitEmpty();
 
   const toolName = hookInput.tool_name || '';

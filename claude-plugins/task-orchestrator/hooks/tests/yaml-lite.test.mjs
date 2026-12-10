@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readSection, scalar, inlineScalar } from '../yaml-lite.mjs';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 test('readSection: column-0 comment inside a block stays inside the section', () => {
   const content = [
@@ -172,12 +169,4 @@ test('inlineScalar: key boundary and brace depth (F-012 T6)', () => {
   assert.equal(inlineScalar(' nested: { mode: off }, mode: dispatch ', 'mode'), 'dispatch');
   assert.equal(inlineScalar(' nested: { mode: off } ', 'mode'), null);
   assert.equal(inlineScalar(' a: 1 ', 'missing'), null);
-});
-
-test('yaml-lite: hook and mod copies stay byte-identical (F-012 T7)', () => {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const norm = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
-  const hook = norm(join(here, '..', 'yaml-lite.mjs'));
-  const mod = norm(join(here, '..', '..', '..', 'task-orchestrator-mod', 'src', 'lib', 'yaml-lite.mjs'));
-  assert.equal(mod, hook);
 });
