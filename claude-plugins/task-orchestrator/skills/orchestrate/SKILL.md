@@ -10,12 +10,6 @@ On-demand depth for sizing work and dispatching agents. Shapes are in [`_generat
 
 `steering` lives under `extensions.claude-code` in the project config. The tier table applies when it is `workflow`. In `schema` mode the schema alone governs process, so skip the tier content; the phase-owner dispatch rules and the explicit-`model` rule below still apply, with the model chosen by judgment.
 
-## Before sizing
-
-Fetch the remote first, then look in the remote's default branch (its log and tree, by the item's subject) for work that already does what was asked. When the fetch fails, say so and compare against the remote-tracking ref you have, naming its sha; with no remote, say so and skip the check. When the work is there, stop and report it with the commit; size and dispatch nothing. When it is not, record `remote head <sha>: work not merged` in the dispatch brief or the first status line. A dispatch brief names the fetched head.
-
-In director mode a background agent runs the fetch and the check and returns the fetched head and the result.
-
 ## Tier Classification
 
 Classify every piece of work into a tier before starting; the tier decides how much process to apply.
