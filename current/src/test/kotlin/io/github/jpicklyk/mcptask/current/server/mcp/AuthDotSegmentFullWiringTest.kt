@@ -15,7 +15,6 @@ import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
 import io.github.jpicklyk.mcptask.current.server.ToolExecutionContext
 import io.github.jpicklyk.mcptask.current.server.installMcpStreamableHttp
 import io.github.jpicklyk.mcptask.current.server.installRestApiRoutes
-import io.github.jpicklyk.mcptask.current.test.get
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -23,6 +22,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
+import io.ktor.server.request.path
 import io.ktor.server.testing.testApplication
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -35,6 +37,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertIs
 
 /**
@@ -94,7 +97,10 @@ class AuthDotSegmentFullWiringTest {
                 assertIs<McpAuthResolution.Resolved>(
                     McpAuthMode.resolve("http", apiConfig, entries, null, { emptySet() }, { Instant.now() }, false)
                 ).mode
+            val seenPaths = CopyOnWriteArrayList<String>()
             application {
+                // Records the path the server received, so the test cannot pass because something normalised the dots away.
+                intercept(ApplicationCallPipeline.Setup) { seenPaths += call.request.path() }
                 installMcpStreamableHttp(emptyServer(), appConfig = AppConfig.fromEnv { null }, mcpAuth = mcpAuth)
                 installRestApiRoutes(
                     apiConfig = apiConfig,
@@ -120,7 +126,12 @@ class AuthDotSegmentFullWiringTest {
             assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v1/resources/leases").status, "control: 401 without a token")
 
             for (path in escapes) {
+                seenPaths.clear()
                 val response = client.get(path)
+                assertTrue(
+                    seenPaths.any { it.contains("..") || it.contains("%2e", ignoreCase = true) },
+                    "$path reached the server with its dot segments intact (else the test does not probe them), saw $seenPaths",
+                )
                 val status = response.status
                 assertTrue(!status.isSuccess(), "$path answered $status without a credential")
                 assertNotEquals(protectedBody, response.bodyAsText(), "$path returned the protected body without a credential")
