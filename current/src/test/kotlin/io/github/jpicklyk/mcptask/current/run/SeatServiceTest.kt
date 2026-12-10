@@ -23,6 +23,7 @@ import io.github.jpicklyk.mcptask.current.parity.ParitySeeder
 import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.run.internal.app.AssigneeHolder
 import io.github.jpicklyk.mcptask.current.run.internal.app.InFlightSeat
+import io.github.jpicklyk.mcptask.current.test.CountingUnitOfWork
 import io.github.jpicklyk.mcptask.current.test.EventLogRig
 import io.github.jpicklyk.mcptask.current.test.SettableClock
 import io.github.jpicklyk.mcptask.current.test.payload
@@ -746,6 +747,33 @@ work_item_schemas:
             clock.advanceSeconds(60)
             f.seats.touch(issued.seat)
             assertEquals(t0.plusSeconds(65), stamp(seatRow(issued.seat.id)["last_seen_at"]), "well past 5 s: written")
+        }
+
+    @Test
+    fun `S10b a touch on a fresh seat opens no write unit and a touch on a stale one opens exactly one`(): Unit =
+        runBlocking {
+            val f = fixture()
+            val issued = f.assign(f.seated, "builder").ok()
+            clock.advanceSeconds(10)
+            val counting = CountingUnitOfWork(f.rig.composition.unitOfWork)
+            val seats = SeatService(f.rig.provider, counting, f.claims, f.rig.ctx.configResolver)
+
+            // never touched (lastSeenAt null): stale, one write unit
+            seats.touch(issued.seat)
+            assertEquals(1, counting.writes, "a seat never seen is written")
+            val seen = seats.resolve(issued.token, ORCH).let { assertNotNull(it) }
+            assertEquals(clock.now(), seen.lastSeenAt)
+
+            // fresh: no write unit at all
+            clock.advance(Duration.ofMillis(4_999))
+            seats.touch(seen)
+            assertEquals(1, counting.writes, "4.999 s old: no write unit opened")
+
+            // stale: exactly one more
+            clock.advance(Duration.ofMillis(1))
+            seats.touch(seen)
+            assertEquals(2, counting.writes, "5 s old: one write unit")
+            assertEquals(clock.now(), stamp(seatRow(issued.seat.id)["last_seen_at"]))
         }
 
     // ------------------------------------------------------------------ list
