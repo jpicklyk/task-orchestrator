@@ -377,14 +377,14 @@ class DatabaseManager(
      *
      * Validation rules (enforced in [AppConfig]):
      *   - Unset → default 5000 ms
-     *   - Not a whole number → startup fails
+     *   - Not a whole number -> startup fails
      *   - Below 100 ms → floor 100 ms (warns here)
      */
     private fun resolveBusyTimeout(): Long {
         val rawEnv = appConfig.databaseBusyTimeoutRaw
         val resolved = appConfig.databaseBusyTimeoutMs
         if (rawEnv != null) {
-            if (rawEnv.trim().toLong() < 100L) {
+            if (rawEnv.trim() != resolved.toString()) {
                 logger.warn("DATABASE_BUSY_TIMEOUT_MS=$rawEnv ms is below the 100 ms sanity floor; using 100 ms")
             } else {
                 logger.info("DATABASE_BUSY_TIMEOUT_MS set to $resolved ms")

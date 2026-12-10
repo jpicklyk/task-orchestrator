@@ -194,12 +194,16 @@ class ApiAuthConfigLoader(
             )
         }
 
+        val cacheTtlSecondsRaw = envResolver("API_JWKS_CACHE_TTL_SECONDS")
         val cacheTtlSeconds =
-            envResolver("API_JWKS_CACHE_TTL_SECONDS")
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
-                ?.toLongOrNull()
-                ?: 300L
+            if (cacheTtlSecondsRaw == null) {
+                300L
+            } else {
+                cacheTtlSecondsRaw.trim().toLongOrNull()
+                    ?: throw IllegalArgumentException(
+                        "API_JWKS_CACHE_TTL_SECONDS must be a positive integer, got '$cacheTtlSecondsRaw'.",
+                    )
+            }
 
         if (cacheTtlSeconds <= 0) {
             throw IllegalArgumentException(
@@ -207,9 +211,9 @@ class ApiAuthConfigLoader(
             )
         }
 
-        // Unlike API_JWKS_CACHE_TTL_SECONDS above, a non-numeric or non-positive value here fails
-        // startup rather than silently falling back to the default -- this knob directly controls
-        // how long a stolen token stays usable, so a typo must not be allowed to silently widen it.
+        // A non-numeric or non-positive value here fails startup rather than silently falling back to the
+        // default -- this knob directly controls how long a stolen token stays usable, so a typo must not
+        // be allowed to silently widen it.
         val maxTokenLifetimeSecondsRaw = envResolver("API_JWKS_MAX_TOKEN_LIFETIME_SECONDS")?.trim()
         val maxTokenLifetimeSeconds =
             if (maxTokenLifetimeSecondsRaw.isNullOrBlank()) {

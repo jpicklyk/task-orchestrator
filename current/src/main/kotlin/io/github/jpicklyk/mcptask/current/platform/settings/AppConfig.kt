@@ -80,8 +80,8 @@ data class AppConfig(
     val agentConfigDir: String?,
     val databaseMaxConnections: Int,
     val databaseBusyTimeoutMs: Long,
-    /** Raw, unparsed value of DATABASE_BUSY_TIMEOUT_MS — retained so DatabaseManager can reproduce
-     *  its existing per-case logging (unparseable / below-floor / set / unset) without re-reading env. */
+    /** Raw, unparsed value of DATABASE_BUSY_TIMEOUT_MS: retained so DatabaseManager can log which case applied
+     *  (below-floor / set / unset) without re-reading env. */
     val databaseBusyTimeoutRaw: String?,
     // ---- Flyway (FlywayDatabaseSchemaManager) ----
     val flywayRepair: Boolean,
@@ -189,7 +189,8 @@ data class AppConfig(
                 // REST API SSE / events.
                 apiAllowQueryTokenForSse =
                     EnvBoolean.parse("API_ALLOW_QUERY_TOKEN_FOR_SSE", env("API_ALLOW_QUERY_TOKEN_FOR_SSE"), false),
-                apiSseAuthCheckIntervalSeconds = parseInt("API_SSE_AUTH_CHECK_INTERVAL_SECONDS", env("API_SSE_AUTH_CHECK_INTERVAL_SECONDS"), 30),
+                apiSseAuthCheckIntervalSeconds =
+                    parseInt("API_SSE_AUTH_CHECK_INTERVAL_SECONDS", env("API_SSE_AUTH_CHECK_INTERVAL_SECONDS"), 30),
                 apiSseBufferSize = parseInt("API_SSE_BUFFER_SIZE", env("API_SSE_BUFFER_SIZE"), 1000),
                 // REST API redaction — default true (redact); unified EnvBoolean vocabulary
                 // (true/1/yes vs false/0/no) now disables via "0"/"no" too, not only "false".
@@ -244,11 +245,11 @@ data class AppConfig(
         private fun invalidNumber(
             name: String,
             raw: String
-        ) = IllegalArgumentException("Environment variable '$name' has invalid value '$raw': expected a whole number")
+        ) = IllegalArgumentException("Environment variable '$name' has invalid value '$raw': expected a whole number in range")
 
         /**
-         * Resolves DATABASE_BUSY_TIMEOUT_MS: unset → default 5000 ms, below the 100 ms floor → 100 ms, not a whole
-         * number → [IllegalArgumentException].
+         * Resolves DATABASE_BUSY_TIMEOUT_MS: unset -> default 5000 ms, below the 100 ms floor -> 100 ms, not a whole
+         * number in range -> [IllegalArgumentException].
          */
         internal fun resolveBusyTimeoutMs(rawValue: String?): Long {
             val parsed = parseLong("DATABASE_BUSY_TIMEOUT_MS", rawValue, DEFAULT_BUSY_TIMEOUT_MS)

@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
 
 /**
  * Unit tests for [AppConfig.fromEnv] — verifies every env var parses with the correct type and
- * default, env-over-default precedence, the AGENT_CONFIG_DIR → user.dir fallback, and that invalid
- * numeric inputs degrade to defaults ; unparseable numerics fail startup (AppConfigFailFastTest).
+ * default, env-over-default precedence and the AGENT_CONFIG_DIR -> user.dir fallback. An unset variable takes its
+ * default; an unparseable numeric value fails startup ([AppConfigFailFastTest]).
  *
  * Tests inject a fake resolver (a map lookup) so no JVM environment mutation is required.
  */

@@ -45,6 +45,7 @@ class AppConfigFailFastTest {
         assertRejects(name, "not-a-number")
         assertRejects(name, "")
         assertRejects(name, "12.5")
+        assertRejects(name, "99999999999999999999")
     }
 
     @Test
