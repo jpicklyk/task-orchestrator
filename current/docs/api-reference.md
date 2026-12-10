@@ -107,9 +107,11 @@ it goes dangling if that root's document is deleted). Document-sourced links kee
 the item to another root also checks its type and traits, changed or not, against the destination root: an undeclared
 name is one `schema_violation` naming every undeclared type and trait, and nothing is written or converted (an item
 with no type, or with the legacy stored type `untyped`, still moves; the item's descendants are not checked). A
-reparent that would turn a stored `blocks` dependency into one between an item and its own ancestor or descendant is
-`invalid_request` whose violation names the moved item (`itemId`), with the edge's descendant end as `received` (see
-`deps_write`).
+reparent that would turn a stored `blocks` dependency into one between an item and its own ancestor or descendant, or
+that would close a chain of stored `blocks` edges back through the parent-completes-after-its-children rule, is
+`invalid_request` whose violation names the moved item (`itemId`), with the edge's descendant end (for a chain, the
+moved-subtree item the chain reaches) as `received` (see `deps_write`). Edges already stored between an item and its own
+ancestor or descendant are not reported.
 
 **Delete semantics.** A parent without `recursive: true` fails `invalid_request` with a violation on `recursive`
 whose `received` is the child count; nothing is deleted. `recursive: true` deletes the whole subtree, deepest first,
@@ -1158,7 +1160,7 @@ end (`/deps/<i>/from`, `fromId`, `to` or `toId`).
   chain between siblings, or through a `relates_to` link, is allowed, and chains already stored
   are not changed. `relates_to` edges are allowed. The same rule applies to `items_write` `create_tree` `deps`
   (new items, the attached root and existing ends included; the violation names `toItemId` there too) and to an
-  `items_write` reparent that would create such an edge (the violation names the moved item, `itemId`). An end whose
+  `items_write` reparent that would create such an edge or such a chain (the violation names the moved item, `itemId`). An end whose
   stored ancestor chain cannot be read in full (a `parent_id` cycle or a missing ancestor row) is `internal`, and
   nothing is written.
 - **Patterns are one element.** `linear`, `fan_out` and `fan_in` create all their edges in one unit or
