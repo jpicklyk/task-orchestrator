@@ -10,9 +10,21 @@ This skill is a **launcher** for the Ralph drain script (`scripts/ralph-loop.mjs
 
 The actual loop runs as a separate Node process that talks to the server over the REST API. It opens **one run per loop**. Each iteration selects the oldest ready queue item with `items_read next`, adds it to the run, assigns it an `implementer` seat, claims it under that seat's token, and spawns a fresh `claude -p` in its own git worktree (via Claude Code's `--worktree` flag) to work the item to terminal per its schema. The seat token reaches the iteration only as a file path. The iteration signals its outcome with a `RALPH_OUTCOME:` JSON marker; the driver then ends the seat, and on exit closes the run.
 
-> **Why a separate script, not a slash-command loop?** Per Geoff Huntley's canonical Ralph: the value comes from carving off small bits of work into independent context windows. Each iteration is a fresh process - fresh context, fresh worktree, isolated logs, clean exit codes. The skill-as-orchestrator pattern (one session, internal loop) accumulates context within a session and doesn't preserve fresh-context isolation. For autonomous cadence, compose with `/loop`: `/loop 30m node scripts/ralph-loop.mjs --filter "tag=bug-fix"`.
+> **Why a separate script, not a slash-command loop?** Per Geoff Huntley's canonical Ralph: the value comes from carving off small bits of work into independent context windows. Each iteration is a fresh process - fresh context, fresh worktree, isolated logs, clean exit codes. The skill-as-orchestrator pattern (one session, internal loop) accumulates context within a session and doesn't preserve fresh-context isolation. For autonomous cadence, compose with `/loop`: `/loop 30m node <ralph-loop> --filter "tag=bug-fix"`.
 
 **Requirements.** The REST API must be reachable: `TASK_ORCHESTRATOR_API_URL` (or `apiUrl` in `.taskorchestrator/client.json`), plus `TASK_ORCHESTRATOR_API_TOKEN` when the server requires a credential. The loop also needs a project root: `--root`, an `ancestorId=` in the filter, or `project.rootId` in the project config. Without either the script exits 64.
+
+---
+
+## Helper resolution
+
+Every command this skill prints runs the drain script, so resolve `<ralph-loop>` once, before Step 1, and print the same resolved absolute path in every command. The user runs the command in their own terminal, where `${CLAUDE_PLUGIN_ROOT}` does not exist, so a path left unresolved is a command that cannot run.
+
+1. Try `${CLAUDE_PLUGIN_ROOT}/scripts/ralph-loop.mjs`. `${CLAUDE_PLUGIN_ROOT}` substitutes inside plugin skill bodies - confirm the literal string `${CLAUDE_PLUGIN_ROOT}` did **not** survive into the command you are about to run, and that `node "<ralph-loop>" --help` exits 0.
+2. If the literal survived, or `--help` exits non-zero, fall back to the dev-checkout path `<git toplevel>/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs`, when that path exists, and tell the user the script came from the checkout, not the installed plugin (`helper-fallback`).
+3. If neither resolves, **stop** and tell the user to refresh the plugin cache (see `claude-plugins/CLAUDE.md` -> "Plugin Discovery and Cache Refresh"); do not print a command. While the plugin version is unchanged, every plugin file reaches the installed cache only through that forced refresh.
+
+The script finds its own iteration prompts and `render-ralph-prompts.mjs` beside itself, so one resolved path serves the whole skill.
 
 ---
 
@@ -117,9 +129,7 @@ If nothing is ready, tell the user and stop here (mention the `reason` when ther
 
 ## Step 4 - Emit the command
 
-Resolve `<ralph-loop>` once, before printing the command: `${CLAUDE_PLUGIN_ROOT}/scripts/ralph-loop.mjs` (the variable substitutes inside a plugin skill body; confirm the literal `${CLAUDE_PLUGIN_ROOT}` did not survive and the file exists). If it did not resolve, use `<git toplevel>/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs` when that path exists; if neither does, stop and tell the user to refresh the plugin cache. Print the resolved absolute path in every command below.
-
-Print the exact command to run. The user copies and pastes it.
+Print the exact command to run, with `<ralph-loop>` as resolved under "Helper resolution". The user copies and pastes it.
 
 ```
 * Ready to launch. Run this command:

@@ -43,6 +43,9 @@ import {
     seatTokenFilePath,
     firstOpResult,
     iterationDispatch,
+    resolveClaudeCommand,
+    taskkillArgs,
+    killChild,
 } from "../ralph-lib.mjs";
 import { extractLastBalancedJson, scanBalancedObject } from "../lib/balanced-json.mjs";
 import { ERROR_KINDS } from "../../hooks/lib/tool-names.mjs";
@@ -934,4 +937,103 @@ test("AC5 probe: a token inside JSON and across newlines-in-context is masked", 
     const out = redactTokens(text, ["SEATTOK1"]);
     assert.equal(out.includes("SEATTOK1"), false);
     assert.equal(JSON.parse(out).other[0], "[redacted-token]");
+});
+
+// -- Windows: claude binary resolution and child-tree kill (injectable platform) --
+// Paths are written with "/" and turned into backslash paths by w(), so the source stays free of escapes.
+
+const w = (s) => s.split("/").join(String.fromCharCode(92));
+const winExists = (...files) => {
+    const set = files.map(w);
+    return (p) => set.includes(p);
+};
+const WIN_NODE = w("C:/node/node.exe");
+
+test("resolveClaudeCommand: on POSIX the binary is used as given and nothing is looked up", () => {
+    let looked = 0;
+    const r = resolveClaudeCommand("claude", { platform: "linux", env: { PATH: "/usr/bin" }, exists: () => (looked++, true) });
+    assert.deepEqual(r, { command: "claude", args: [] });
+    assert.equal(looked, 0);
+});
+
+test("resolveClaudeCommand: on win32 a bare name is searched on PATH with the PATHEXT extensions", () => {
+    const r = resolveClaudeCommand("claude", {
+        platform: "win32",
+        env: { PATH: w("C:/a;C:/b"), PATHEXT: ".COM;.EXE;.BAT;.CMD" },
+        exists: winExists("C:/b/claude.exe"),
+    });
+    assert.deepEqual(r, { command: w("C:/b/claude.exe"), args: [] });
+});
+
+test("resolveClaudeCommand: on win32 the PATH variable is found whatever its case (Path)", () => {
+    const r = resolveClaudeCommand("claude", { platform: "win32", env: { Path: w("C:/b"), PATHEXT: ".EXE" }, exists: winExists("C:/b/claude.exe") });
+    assert.equal(r.command, w("C:/b/claude.exe"));
+});
+
+test("resolveClaudeCommand: on win32 a directly spawnable .exe wins over a .cmd shim in the same folder", () => {
+    const r = resolveClaudeCommand("claude", {
+        platform: "win32",
+        env: { PATH: w("C:/b"), PATHEXT: ".CMD;.EXE" },
+        exists: winExists("C:/b/claude.cmd", "C:/b/claude.exe"),
+    });
+    assert.equal(r.command, w("C:/b/claude.exe"));
+});
+
+test("resolveClaudeCommand: on win32 an explicit path without an extension gets one; with one it is kept", () => {
+    const env = { PATH: "", PATHEXT: ".EXE;.CMD" };
+    const exists = winExists("C:/tools/claude.exe");
+    assert.equal(resolveClaudeCommand(w("C:/tools/claude"), { platform: "win32", env, exists }).command, w("C:/tools/claude.exe"));
+    assert.equal(resolveClaudeCommand(w("C:/tools/claude.exe"), { platform: "win32", env, exists }).command, w("C:/tools/claude.exe"));
+});
+
+test("resolveClaudeCommand: on win32 a .cmd shim runs its sibling cli.js under node (a .cmd cannot be spawned without a shell)", () => {
+    const cli = w("C:/npm/node_modules/@anthropic-ai/claude-code/cli.js");
+    const r = resolveClaudeCommand("claude", {
+        platform: "win32",
+        env: { PATH: w("C:/npm"), PATHEXT: ".EXE;.CMD" },
+        exists: winExists("C:/npm/claude.cmd", "C:/npm/node_modules/@anthropic-ai/claude-code/cli.js"),
+        nodePath: WIN_NODE,
+    });
+    assert.deepEqual(r, { command: WIN_NODE, args: [cli] });
+});
+
+test("resolveClaudeCommand: on win32 a .cmd shim with no sibling cli.js is an error that names --claude-bin", () => {
+    const r = resolveClaudeCommand("claude", { platform: "win32", env: { PATH: w("C:/npm"), PATHEXT: ".EXE;.CMD" }, exists: winExists("C:/npm/claude.cmd") });
+    assert.match(r.error, /claude\.cmd/);
+    assert.match(r.error, /--claude-bin/);
+});
+
+test("resolveClaudeCommand: on win32 a name found nowhere is passed through so the spawn error reports it", () => {
+    const r = resolveClaudeCommand("claude", { platform: "win32", env: { PATH: w("C:/a"), PATHEXT: ".EXE" }, exists: () => false });
+    assert.deepEqual(r, { command: "claude", args: [] });
+});
+
+test("taskkillArgs: kills the process tree by pid, forcibly", () => {
+    assert.deepEqual(taskkillArgs(4321), ["/pid", "4321", "/T", "/F"]);
+});
+
+test("killChild: on win32 the whole tree is killed with taskkill and the signal is not used", () => {
+    const calls = [];
+    let signalled = null;
+    const child = { pid: 777, kill: (s) => (signalled = s) };
+    const how = killChild(child, "SIGTERM", { platform: "win32", taskkill: (pid) => (calls.push(pid), true) });
+    assert.equal(how, "tree");
+    assert.deepEqual(calls, [777]);
+    assert.equal(signalled, null);
+});
+
+test("killChild: on win32 a taskkill that fails falls back to the plain signal", () => {
+    let signalled = null;
+    const how = killChild({ pid: 777, kill: (s) => (signalled = s) }, "SIGTERM", { platform: "win32", taskkill: () => false });
+    assert.equal(how, "signal");
+    assert.equal(signalled, "SIGTERM");
+});
+
+test("killChild: on POSIX the signal is sent and taskkill is never run", () => {
+    let ran = 0;
+    let signalled = null;
+    const how = killChild({ pid: 5, kill: (s) => (signalled = s) }, "SIGKILL", { platform: "linux", taskkill: () => (ran++, true) });
+    assert.equal(how, "signal");
+    assert.equal(signalled, "SIGKILL");
+    assert.equal(ran, 0);
 });

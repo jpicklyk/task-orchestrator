@@ -11,6 +11,8 @@
 // Stdlib-only. Node 18+.
 
 import path from "node:path";
+import { statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ERROR_KINDS } from "../hooks/lib/tool-names.mjs";
 import { escalate } from "./lib/dispatch-policy.mjs";
@@ -365,6 +367,72 @@ export const DEFAULT_ITERATION_TIMEOUT_SECONDS = 2700;
 
 /** Grace between SIGTERM and SIGKILL for a timed-out or interrupted iteration child. */
 export const KILL_GRACE_MS = 10_000;
+
+/** Arguments of the Windows `taskkill` that ends a process and every process it started. */
+export function taskkillArgs(pid) {
+    return ["/pid", String(pid), "/T", "/F"];
+}
+
+function runTaskkill(pid) {
+    const r = spawnSync("taskkill", taskkillArgs(pid), { stdio: "ignore", windowsHide: true });
+    return r.status === 0;
+}
+
+/**
+ * Stop an iteration child. On win32 a signal does not end the child's own children, so the whole
+ * tree is killed with `taskkill /T /F` ("tree": nothing is left to escalate); on POSIX, or when
+ * taskkill fails, the signal goes to the child ("signal"). `platform` and `taskkill` are the test seams.
+ */
+export function killChild(child, signal, { platform = process.platform, taskkill = runTaskkill } = {}) {
+    if (platform === "win32" && Number.isInteger(child.pid) && taskkill(child.pid)) return "tree";
+    child.kill(signal);
+    return "signal";
+}
+
+const WINDOWS_SPAWNABLE = [".exe", ".com"];
+const WINDOWS_SHIM = [".cmd", ".bat"];
+
+function isFile(p) {
+    try {
+        return statSync(p).isFile();
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Work out what to spawn for `--claude-bin`: `{ command, args }` (args go before the iteration's own),
+ * or `{ error }` when it cannot be started without a shell. POSIX uses the name as given. On win32 a
+ * bare name is looked up on PATH with the PATHEXT extensions (a directly spawnable .exe or .com wins
+ * over a shim); a .cmd or .bat shim cannot be spawned without a shell, so the npm install's sibling
+ * cli.js runs under node instead. A name found nowhere passes through, so the spawn error reports it.
+ * `platform`, `env`, `exists` and `nodePath` are the test seams.
+ */
+export function resolveClaudeCommand(bin, { platform = process.platform, env = process.env, exists = isFile, nodePath = process.execPath } = {}) {
+    if (platform !== "win32") return { command: bin, args: [] };
+    const p = path.win32;
+    const key = Object.keys(env).find((k) => k.toLowerCase() === "path");
+    const extKey = Object.keys(env).find((k) => k.toLowerCase() === "pathext");
+    const pathExt = String(extKey ? env[extKey] : "").split(";").map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const exts = [...new Set([...(pathExt.length ? pathExt : [".com", ".exe", ".bat", ".cmd"]), ...WINDOWS_SPAWNABLE, ...WINDOWS_SHIM])];
+    const ordered = [...exts.filter((e) => WINDOWS_SPAWNABLE.includes(e)), ...exts.filter((e) => !WINDOWS_SPAWNABLE.includes(e))];
+    const hasDir = bin.includes("/") || bin.includes(p.sep);
+    const dirs = hasDir ? [""] : String(key ? env[key] : "").split(";").filter(Boolean);
+    const hasExt = exts.includes(p.extname(bin).toLowerCase());
+    for (const dir of dirs) {
+        const base = hasDir ? bin : p.join(dir, bin);
+        for (const ext of hasExt ? [""] : ordered) {
+            const found = base + ext;
+            if (!exists(found)) continue;
+            const kind = p.extname(found).toLowerCase();
+            if (!WINDOWS_SHIM.includes(kind)) return { command: found, args: [] };
+            const cli = p.join(p.dirname(found), "node_modules", "@anthropic-ai", "claude-code", "cli.js");
+            if (exists(cli)) return { command: nodePath, args: [cli] };
+            return { error: `${found} is a ${kind} shim, which cannot be started without a shell; pass --claude-bin <path to claude.exe or its cli.js>` };
+        }
+    }
+    return { command: bin, args: [] };
+}
 
 /** Wait for an empty `next` page that carries a reason (matches exist, none ready yet). */
 export const NEXT_EMPTY_WAIT_MS = 30_000;
