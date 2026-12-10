@@ -88,11 +88,7 @@ Write the review note; do not advance until Step 6.
 
 1. Commit as front door "Merge gate" (Commit form) says, then run its CHANGELOG check and Docs
    line.
-2. Write the body as front door "Merge gate" (PR body) says, then push and open the PR:
-   ```bash
-   git push -u origin <branch-name>
-   gh pr create --base main --title "<type>(<scope>): <description>" --body-file <body-file>
-   ```
+2. Mark the draft ready per rule `pull-request`.
 3. Run front door "Merge gate" (the gate), then its cleanup.
 4. Once the gate reports `MERGED`, advance the item to terminal (Final `complete`). The closure
    notes are not rewritten to record the merge (front door "Final `complete`").
