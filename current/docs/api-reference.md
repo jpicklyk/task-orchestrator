@@ -110,8 +110,8 @@ with no type, or with the legacy stored type `untyped`, still moves; the item's 
 reparent that would turn a stored `blocks` dependency into one between an item and its own ancestor or descendant, or
 that would close a chain of stored `blocks` edges back through the parent-completes-after-its-children rule, is
 `invalid_request` whose violation names the moved item (`itemId`), with the edge's descendant end (for a chain, the
-moved-subtree item the chain reaches) as `received` (see `deps_write`). Edges already stored between an item and its own
-ancestor or descendant are not reported.
+moved-subtree item the chain reaches) as `received` (see `deps_write`). The chain check starts at the ancestors the moved
+item gains; a chain already stored from an ancestor it keeps is not reported.
 
 **Delete semantics.** A parent without `recursive: true` fails `invalid_request` with a violation on `recursive`
 whose `received` is the child count; nothing is deleted. `recursive: true` deletes the whole subtree, deepest first,

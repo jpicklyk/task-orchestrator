@@ -204,6 +204,25 @@ class ReparentBlocksAncestryTest {
         }
 
     @Test
+    fun `a BLOCKS chain from an ancestor the moved item already has is not reported by a move that keeps that ancestor`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val rig = EventLogRig.build(db.db, dir)
+            val project = rig.seed("Project")
+            val moved = rig.seed("Moved", project)
+            val target = rig.seed("Target", project)
+            val via = rig.seed("Via", project)
+            // Stored before the move: Project -> Via -> Moved loops through the hierarchy already; the move adds nothing to it.
+            rig.edge(project, via)
+            rig.edge(via, moved)
+
+            rig.moveUnder(moved, target).orFail()
+
+            assertEquals(target.id, rig.reload(moved).parentId)
+        }
+
+    @Test
     fun `a BLOCKS chain from the moved item to the new parent is not a wait cycle and the move is applied`(
         @TempDir dir: Path
     ): Unit =

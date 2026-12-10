@@ -359,12 +359,15 @@ class ItemCommandService(
                     return ItemCommandErrors.blocksAcrossNewAncestry(movedId, newParentId, dep.toItemId, dep.fromItemId)
             }
         }
-        return blocksChainAcrossNewAncestry(movedId, newParentId, moved, newAncestors)
+        // A chain from an ancestor the item keeps is not created by the move, so only the gained ancestors start the walk.
+        val kept = hierarchy.findAncestorChains(setOf(movedId))[movedId].orEmpty().mapTo(HashSet()) { it.id }
+        return blocksChainAcrossNewAncestry(movedId, newParentId, moved, newAncestors - kept, kept)
     }
 
     /**
      * The `invalid_request` for a reparent of [movedId] under [newParentId] when the move closes a wait cycle that runs
-     * through stored BLOCKS edges and the rule that an item completes after its descendants: from one of [newAncestors] a
+     * through stored BLOCKS edges and the rule that an item completes after its descendants: from one of [newAncestors] (the
+     * ancestors the moved item gains, [kept] being the ones it already had) a
      * chain of BLOCKS edges, and child-to-parent hops, reaches an item of [moved] (the moved item and its descendants), and
      * that item then completes before the ancestor it now has. The chain is the one `deps_write` refuses when it is created
      * with the hierarchy already in place; here it is the move that creates it. Null when none exists. The walk starts at the
@@ -375,11 +378,13 @@ class ItemCommandService(
         movedId: UUID,
         newParentId: UUID,
         moved: Set<UUID>,
-        newAncestors: Set<UUID>
+        newAncestors: Set<UUID>,
+        kept: Set<UUID>
     ): DomainError? {
         val depRepo = repositoryProvider.dependencyRepository()
         val itemRepo = repositoryProvider.workItemRepository()
-        val seen = HashSet(newAncestors)
+        // A path through an ancestor the item keeps shows a cycle that its hop to that ancestor already closed: never entered.
+        val seen = HashSet(newAncestors + kept)
         val cameFrom = HashMap<UUID, UUID>()
         val ancestorsOf = HashMap<UUID, Set<UUID>>()
         var frontier: Set<UUID> = newAncestors
