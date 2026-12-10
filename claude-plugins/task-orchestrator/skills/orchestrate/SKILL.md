@@ -12,7 +12,9 @@ On-demand depth for sizing work and dispatching agents. Shapes are in [`_generat
 
 ## Before sizing
 
-Fetch the remote first, then look in the remote's default branch (its log and tree, by the item's subject) for work that already does what was asked. When it is there, stop and report it with the commit; size and dispatch nothing. A dispatch brief names the fetched head so each seat starts from it.
+Fetch the remote first, then look in the remote's default branch (its log and tree, by the item's subject) for work that already does what was asked. When the fetch fails or there is no remote, say so and compare against the remote-tracking ref you have, naming its sha. When the work is there, stop and report it with the commit; size and dispatch nothing. When it is not, record `remote head <sha>: work not merged` in the dispatch brief or the first status line. A dispatch brief names the fetched head.
+
+In director mode a background agent runs the fetch and the check and returns the fetched head and the result; the director's own shell allows only a few read commands.
 
 ## Tier Classification
 
