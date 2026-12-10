@@ -92,10 +92,10 @@ raised that went stale — never a server-raised `attempt-cap` decision. A stall
 never a reason to raise: see Stalled seats below. Answered decisions are resumed at Step 2 (before the snapshot) and at post-run Step 6, by the rule in [_shared/decisions.md](../_shared/decisions.md): never while the decision is open.
 
 **Reporting.** An orchestrator reports to the director (or shows the user, when none runs this skill) on
-four events: `planned` (end of Step 5a; for a tier-2 orchestrator, its return), `decision` (a
+five events: `planned` (end of Step 5a; for a tier-2 orchestrator, its return), `decision` (a
 stage stopped `awaiting_decision`, or this skill raised one), `paused` (`run_paused`, or a stalled seat whose re-assign hit the attempt cap) and `closed`
-(any close). A report is the block a `report` action carries, or what `node "<helper>" report --plan <plan.json> --event <e> [--result F]
-[--run F] [--close F] [--paused F] [--needs TEXT]` prints. Contract, addressing and the launch (the `task-orchestrator:orchestrator` agent, `launchProfile` for tiers 2 and 2b): `skills/_shared/coordinator-tiers.md`. How an orchestrator reports, waits and asks is rule `protocol.orchestrator`. Only the user's own session, running this skill as the orchestrator, shows the user the report, the `checkpoint` report (for Checkpoint 1's explain table and the recheck before the run opens), Checkpoint 1 and Step 5's gate keys; `checkpoint` is not a `--event` value and never goes to a director.
+(any close) and `notice` (something the orchestrator settled itself, which waits on nobody). A report is the block a `report` action carries, or what `node "<helper>" report --plan <plan.json> --event <e> [--result F]
+[--run F] [--close F] [--paused F] [--needs TEXT]` prints (`--event` takes `planned`, `decision`, `paused`, `closed` or `notice`). Contract, addressing and the launch (the `task-orchestrator:orchestrator` agent, `launchProfile` for tiers 2 and 2b): `skills/_shared/coordinator-tiers.md`. How an orchestrator reports, waits and asks is rule `protocol.orchestrator`. Only the user's own session, running this skill as the orchestrator, shows the user the report, the `checkpoint` report (for Checkpoint 1's explain table and the recheck before the run opens), Checkpoint 1 and Step 5's gate keys; `checkpoint` is not a `--event` value and never goes to a director.
 
 ---
 

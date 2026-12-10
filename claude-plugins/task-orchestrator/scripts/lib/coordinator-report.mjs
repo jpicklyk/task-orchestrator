@@ -5,7 +5,7 @@
 // carries ids (cut to 8 hex), counts and reasons cut to 120 characters, never a note body, seat
 // prose, diff or token: a field this function does not know is ignored.
 
-export const REPORT_EVENTS = ['planned', 'decision', 'paused', 'closed']
+export const REPORT_EVENTS = ['planned', 'decision', 'paused', 'closed', 'notice']
 
 const REASON_MAX = 120
 const LIST_MAX = 10
@@ -36,7 +36,7 @@ function capped(entries) {
  * formatCoordinatorReport(fields) -> string.
  * fields: {event, label, runId, status, phase, method, headline, decisions:[{decisionId, itemId}],
  *   pauseReason, pauseDecisionId, counts:{done, stopped, deferred, held, excluded},
- *   stopped:[{item, reason}], closeReason, openDecisions:[id], friction (closed only), routes:[{file, owner}], needs}.
+ *   stopped:[{item, reason}], closeReason, openDecisions:[id], friction and settled (closed only), routes:[{file, owner}], needs}.
  * Throws 'invalid args: ...' on a non-object or an unknown event.
  */
 export function formatCoordinatorReport(fields) {
@@ -85,6 +85,8 @@ export function formatCoordinatorReport(fields) {
     lines.push(`close: ${clip(fields.closeReason, 20) || 'unknown'}, open decisions ${openText}`)
     const friction = clip(fields.friction)
     if (friction && !/^none$/i.test(friction)) lines.push(`friction: ${friction}`)
+    const settled = clip(fields.settled)
+    if (settled) lines.push(`settled: ${settled}`)
   }
 
   const routes = (Array.isArray(fields.routes) ? fields.routes : [])
