@@ -400,6 +400,18 @@ describe('S3 timeout and crash recovery', () => {
     assert.equal(s.api.run.status, 'closed')
   })
 
+  test('AC6b: on Windows a claude.cmd shim that cannot be started is a spawn_error that names the shim', { skip: process.platform !== 'win32' }, async () => {
+    const dir = tmp('ralph-shim-')
+    const shim = path.join(dir, 'claude.cmd')
+    fs.writeFileSync(shim, '@echo off')
+    const s = await scenario({ items: [A], args: ['--claude-bin', shim, '--error-budget', '3'], timeoutMs: 30000 })
+    assert.equal(s.res.timedOut, false, tail(s))
+    assert.equal(s.starts.length, 0)
+    assert.ok(s.res.out.includes('spawn_error'), tail(s))
+    assert.ok(s.res.out.includes('cannot be started without a shell'), tail(s))
+    assert.equal(s.api.seats[0].outcome, 'failed')
+  })
+
   test('D9: a non-zero exit is an error outcome whose seat ends failed, and it is never resumed', async () => {
     const s = await scenario({ items: [A, B], plan: ['crash', 'terminal'], args: ['--max', '2', '--error-budget', '3', '--max-continuations', '2'], timeoutMs: 30000 })
     assert.equal(s.res.timedOut, false, tail(s))
