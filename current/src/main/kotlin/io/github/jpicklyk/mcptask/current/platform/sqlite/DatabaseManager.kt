@@ -384,7 +384,7 @@ class DatabaseManager(
         val rawEnv = appConfig.databaseBusyTimeoutRaw
         val resolved = appConfig.databaseBusyTimeoutMs
         if (rawEnv != null) {
-            if (rawEnv.trim() != resolved.toString()) {
+            if (appConfig.databaseBusyTimeoutClamped) {
                 logger.warn("DATABASE_BUSY_TIMEOUT_MS=$rawEnv ms is below the 100 ms sanity floor; using 100 ms")
             } else {
                 logger.info("DATABASE_BUSY_TIMEOUT_MS set to $resolved ms")

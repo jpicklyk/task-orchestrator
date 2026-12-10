@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -72,5 +73,20 @@ class AppConfigFailFastTest {
         val message = e.message.orEmpty()
         assertTrue("MCP_TRANSPORT" in message && "'$value'" in message, message)
         assertTrue("stdio" in message && "http" in message, "the message lists the valid values: $message")
+    }
+
+    @Test
+    fun `the busy timeout is flagged clamped only when the number is below the floor`() {
+        for (fine in listOf("0500", "+5000", "05000", "0100", "100", "7200")) {
+            val c = configOf("DATABASE_BUSY_TIMEOUT_MS" to fine)
+            assertFalse(c.databaseBusyTimeoutClamped, "'$fine' is not below the floor")
+            assertEquals(fine.trim().toLong(), c.databaseBusyTimeoutMs, fine)
+        }
+        for (low in listOf("99", "-5", "0")) {
+            val c = configOf("DATABASE_BUSY_TIMEOUT_MS" to low)
+            assertTrue(c.databaseBusyTimeoutClamped, "'$low' is below the floor")
+            assertEquals(100L, c.databaseBusyTimeoutMs, low)
+        }
+        assertFalse(configOf().databaseBusyTimeoutClamped, "unset is never clamped")
     }
 }

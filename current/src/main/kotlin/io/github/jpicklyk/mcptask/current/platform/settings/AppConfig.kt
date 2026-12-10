@@ -83,6 +83,8 @@ data class AppConfig(
     /** Raw, unparsed value of DATABASE_BUSY_TIMEOUT_MS: retained so DatabaseManager can log which case applied
      *  (below-floor / set / unset) without re-reading env. */
     val databaseBusyTimeoutRaw: String?,
+    /** True when DATABASE_BUSY_TIMEOUT_MS was set below the 100 ms floor and [databaseBusyTimeoutMs] is the floor instead. */
+    val databaseBusyTimeoutClamped: Boolean = false,
     // ---- Flyway (FlywayDatabaseSchemaManager) ----
     val flywayRepair: Boolean,
     /** `DB_COMPACT_ON_UPGRADE` -- when true (default), [io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager.updateSchema]
@@ -157,8 +159,9 @@ data class AppConfig(
          * @param env the environment-variable resolver. Defaults to [System.getenv]; tests inject a
          *   fake (e.g. a map lookup) to avoid mutating the JVM environment.
          */
-        fun fromEnv(env: (String) -> String? = System::getenv): AppConfig =
-            AppConfig(
+        fun fromEnv(env: (String) -> String? = System::getenv): AppConfig {
+            val busyTimeout = resolveBusyTimeout(env("DATABASE_BUSY_TIMEOUT_MS"))
+            return AppConfig(
                 // MCP server / transport — preserves CurrentMcpServer defaults.
                 mcpServerName = env("MCP_SERVER_NAME") ?: "mcp-task-orchestrator-current",
                 mcpTransport = McpTransport.resolve(env("MCP_TRANSPORT")),
@@ -172,8 +175,9 @@ data class AppConfig(
                 databasePath = env("DATABASE_PATH") ?: "data/current-tasks.db",
                 agentConfigDir = env("AGENT_CONFIG_DIR"),
                 databaseMaxConnections = parseInt("DATABASE_MAX_CONNECTIONS", env("DATABASE_MAX_CONNECTIONS"), 10),
-                databaseBusyTimeoutMs = resolveBusyTimeoutMs(env("DATABASE_BUSY_TIMEOUT_MS")),
+                databaseBusyTimeoutMs = busyTimeout.ms,
                 databaseBusyTimeoutRaw = env("DATABASE_BUSY_TIMEOUT_MS"),
+                databaseBusyTimeoutClamped = busyTimeout.clamped,
                 // Flyway.
                 flywayRepair = EnvBoolean.parse("FLYWAY_REPAIR", env("FLYWAY_REPAIR"), false),
                 dbCompactOnUpgrade = EnvBoolean.parse("DB_COMPACT_ON_UPGRADE", env("DB_COMPACT_ON_UPGRADE"), true),
@@ -206,6 +210,7 @@ data class AppConfig(
                 readinessFile = env("READINESS_FILE") ?: DEFAULT_READINESS_FILE,
                 envResolver = env,
             )
+        }
 
         /**
          * Resolves the directory that contains the `.taskorchestrator/` config folder, applying the
@@ -245,16 +250,24 @@ data class AppConfig(
         private fun invalidNumber(
             name: String,
             raw: String
-        ) = IllegalArgumentException("Environment variable '$name' has invalid value '$raw': expected a whole number in range")
+        ) = IllegalArgumentException("Environment variable '$name' has invalid value '$raw': expected a whole number")
+
+        /** The resolved `DATABASE_BUSY_TIMEOUT_MS` and whether the set value was raised to the floor. */
+        internal class BusyTimeout(
+            val ms: Long,
+            val clamped: Boolean
+        )
 
         /**
-         * Resolves DATABASE_BUSY_TIMEOUT_MS: unset -> default 5000 ms, below the 100 ms floor -> 100 ms, not a whole
-         * number in range -> [IllegalArgumentException].
+         * Resolves DATABASE_BUSY_TIMEOUT_MS: unset -> default 5000 ms, below the 100 ms floor -> 100 ms (clamped), not a
+         * whole number -> [IllegalArgumentException].
          */
-        internal fun resolveBusyTimeoutMs(rawValue: String?): Long {
+        internal fun resolveBusyTimeout(rawValue: String?): BusyTimeout {
             val parsed = parseLong("DATABASE_BUSY_TIMEOUT_MS", rawValue, DEFAULT_BUSY_TIMEOUT_MS)
-            return if (parsed < MIN_BUSY_TIMEOUT_MS) MIN_BUSY_TIMEOUT_MS else parsed
+            return if (parsed < MIN_BUSY_TIMEOUT_MS) BusyTimeout(MIN_BUSY_TIMEOUT_MS, true) else BusyTimeout(parsed, false)
         }
+
+        internal fun resolveBusyTimeoutMs(rawValue: String?): Long = resolveBusyTimeout(rawValue).ms
 
         internal const val DEFAULT_BUSY_TIMEOUT_MS = 5000L
         internal const val MIN_BUSY_TIMEOUT_MS = 100L
