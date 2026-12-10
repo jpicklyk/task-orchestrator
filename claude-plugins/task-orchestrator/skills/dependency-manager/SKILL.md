@@ -114,7 +114,7 @@ Show them with their `id`, confirm, then delete in one of three modes:
 | Mode | Fields | Use |
 |---|---|---|
 | By edge id | `id` (the full dependency UUID, not a prefix) | one specific edge |
-| By pair | `from`, `to`, optional `type` | the edge between two known items; without `type` it matches either type |
+| By pair | `from`, `to`, optional `type` | the edge between two known items; without `type` it matches either type; `relates_to` matches either order, `blocks` only `from` blocking `to` |
 | All for an item | `item` | every edge touching the item, either end |
 
 ```to-call

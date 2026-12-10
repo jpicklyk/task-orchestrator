@@ -114,7 +114,8 @@ class V22NormalizeDependencyDirectionMigrationTest {
         }
 
     private fun migrate(url: String) {
-        val probe = UpgradeHarness.migrate(url)
+        // Stop at V22: V43 deletes the reverse RELATES_TO rows these cases keep as bystanders of V22.
+        val probe = UpgradeHarness.migrate(url, target = 22)
         assertTrue(probe.observed.isNotEmpty(), "the foreign-key probe must have fired")
         assertEquals(emptyList(), probe.violations(), "V22 must run with foreign_keys off")
         val applied =

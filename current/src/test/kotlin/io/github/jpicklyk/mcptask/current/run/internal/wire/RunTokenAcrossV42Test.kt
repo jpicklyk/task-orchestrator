@@ -81,7 +81,8 @@ class RunTokenAcrossV42Test {
                     "CREATE UNIQUE INDEX IF NOT EXISTS uq_run_seats_coordinator ON run_seats(run_id) " +
                         "WHERE seat = 'coordinator' AND status = 'active'"
                 )
-                st.executeUpdate("DELETE FROM flyway_schema_history WHERE version = '42'")
+                // V43 is unrecorded too: Flyway's validation refuses a history that skips V42 but records the later V43.
+                st.executeUpdate("DELETE FROM flyway_schema_history WHERE version IN ('42', '43')")
             }
             assertEquals(1L, scalar("SELECT count(*) FROM run_seats WHERE seat = 'coordinator'"), "control: the 4.x row is in place")
             assertEquals("coordinator", string("SELECT owner_seat FROM notes WHERE key = 'carry-note'"), "control: the 4.x owner seat")

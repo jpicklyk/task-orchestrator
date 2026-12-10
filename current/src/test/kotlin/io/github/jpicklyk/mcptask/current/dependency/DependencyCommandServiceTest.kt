@@ -473,6 +473,69 @@ class DependencyCommandServiceTest {
             assertEquals(0, service.deleteByRelationship(a, b, null, caller = null).ok())
         }
 
+    // RELATES_TO has no direction: a delete names the pair in either order. BLOCKS keeps its direction.
+
+    private suspend fun storeLegacy(
+        from: UUID,
+        to: UUID,
+        type: DependencyType
+    ) = context.repositoryProvider.dependencyRepository().create(dep(from, to, type))
+
+    @Test
+    fun `deleteByRelationship with RELATES_TO removes the stored row whichever order the pair is named`(): Unit =
+        runBlocking {
+            service.create(listOf(dep(a, b, DependencyType.RELATES_TO)), caller = null).ok()
+            assertEquals(1, service.deleteByRelationship(b, a, DependencyType.RELATES_TO, caller = null).ok(), "reversed order")
+            assertEquals(0, stored(a, b).size)
+
+            service.create(listOf(dep(a, b, DependencyType.RELATES_TO)), caller = null).ok()
+            assertEquals(1, service.deleteByRelationship(a, b, DependencyType.RELATES_TO, caller = null).ok(), "stored order")
+            assertEquals(0, stored(a, b).size)
+        }
+
+    @Test
+    fun `deleteByRelationship with no type also removes a RELATES_TO row stored the other way round`(): Unit =
+        runBlocking {
+            service.create(listOf(dep(b, a, DependencyType.RELATES_TO)), caller = null).ok()
+
+            assertEquals(1, service.deleteByRelationship(a, b, null, caller = null).ok())
+            assertEquals(0, stored(a, b).size)
+        }
+
+    @Test
+    fun `deleteByRelationship with BLOCKS-direction inputs stays direction-sensitive`(): Unit =
+        runBlocking {
+            service.create(listOf(dep(a, b, DependencyType.BLOCKS)), caller = null).ok() // a BLOCKS b
+
+            assertEquals(0, service.deleteByRelationship(b, a, DependencyType.BLOCKS, caller = null).ok(), "b to a names no stored row")
+            assertEquals(0, service.deleteByRelationship(b, a, null, caller = null).ok(), "no type does not reach a reversed BLOCKS row")
+            assertEquals(1, stored(a, b).size, "the BLOCKS row stays")
+            assertEquals(1, service.deleteByRelationship(a, b, DependencyType.BLOCKS, caller = null).ok())
+        }
+
+    @Test
+    fun `deleteByRelationship with RELATES_TO in the reversed order leaves the blocking row between the same items`(): Unit =
+        runBlocking {
+            service.create(listOf(dep(a, b, DependencyType.BLOCKS), dep(a, b, DependencyType.RELATES_TO)), caller = null).ok()
+
+            assertEquals(1, service.deleteByRelationship(b, a, DependencyType.RELATES_TO, caller = null).ok())
+            assertEquals(listOf(DependencyType.BLOCKS), stored(a, b).map { it.type })
+        }
+
+    @Test
+    fun `deleteByRelationship removes both rows of a stored legacy RELATES_TO pair from either order`(): Unit =
+        runBlocking {
+            storeLegacy(a, b, DependencyType.RELATES_TO)
+            storeLegacy(b, a, DependencyType.RELATES_TO)
+            assertEquals(2, service.deleteByRelationship(b, a, DependencyType.RELATES_TO, caller = null).ok())
+            assertEquals(0, stored(a, b).size)
+
+            storeLegacy(a, b, DependencyType.RELATES_TO)
+            storeLegacy(b, a, DependencyType.RELATES_TO)
+            assertEquals(2, service.deleteByRelationship(a, b, null, caller = null).ok(), "no type reaches both rows too")
+            assertEquals(0, stored(a, b).size)
+        }
+
     // ------------------------------------------------------------------
     // create: a BLOCKS edge between an item and its own ancestor or descendant (bug 11)
     // ------------------------------------------------------------------
