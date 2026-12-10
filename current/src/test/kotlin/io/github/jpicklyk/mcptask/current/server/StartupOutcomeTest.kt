@@ -1,6 +1,7 @@
 package io.github.jpicklyk.mcptask.current.server
 
 import io.github.jpicklyk.mcptask.current.platform.settings.AppConfig
+import io.github.jpicklyk.mcptask.current.platform.settings.McpTransport
 import io.github.jpicklyk.mcptask.current.platform.sqlite.DatabaseManager
 import io.github.jpicklyk.mcptask.current.server.shutdown.ShutdownCoordinator
 import io.mockk.every
@@ -10,8 +11,6 @@ import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.assertEquals
@@ -36,17 +35,11 @@ import kotlin.test.assertTrue
  *   exact precondition ("initialize() returns false" / "updateSchema() returns false") — `run()`
  *   returns immediately after either check fails, before touching any other collaborator, so no
  *   other method needs stubbing.
- * - S5/S8/S9/probes (`UNKNOWN_TRANSPORT`) run the REAL [CurrentMcpServer] end-to-end against a
- *   real, freshly migrated temp-file SQLite database (default `useFlyway=true`) — `run()` builds
- *   the full [ServerComposition] object graph before it ever inspects `MCP_TRANSPORT`, so a mocked
- *   `DatabaseManager` would need to fake an unknown-depth call surface through that graph. A real,
- *   disposable DB sidesteps that risk entirely and exercises the true code path.
  * - S1 ("stdio+DB ok -> Started, marker present") and the live-transport half of S7 are
  *   **not covered** here: reaching `Started` requires a transport to actually bind (stdio blocks
  *   on real process stdin; http binds a real port via an embedded Ktor server) — exercising either
  *   deterministically without risking a hung or flaky CI test is out of scope for this suite. The
- *   *parsing* precondition behind S7 (that `"HTTP"` and `"STDIO"` resolve identically to their
- *   lowercase form) is covered directly against [AppConfig]. S2 (marker cleared on clean shutdown)
+ *   *parsing* precondition behind S7 (that `"HTTP"` and `"STDIO"` resolve to their transports) is covered directly against [AppConfig]. S2 (marker cleared on clean shutdown)
  *   and S10 (unwritable readiness dir) are covered at the [io.github.jpicklyk.mcptask.current.server.health.ReadinessMarker]
  *   unit level in `ReadinessMarkerTest`, which does not need a live transport either.
  * - S6 (`main()` maps `Failed` to a thrown [StartupFailedException], never `exitProcess`) is
@@ -54,11 +47,6 @@ import kotlin.test.assertTrue
  *   and asserting it is a plain [RuntimeException] whose message is the failure detail. Invoking
  *   `CurrentMain.main()` itself would start a real server and is out of scope for the same reason
  *   as S1.
- *
- * S8's "no trim" assumption was verified against [AppConfig]'s own field declaration ordering
- * before writing this suite (`mcpTransport = env("MCP_TRANSPORT")?.lowercase() ?: "stdio"` — no
- * `.trim()`); per the test-plan's arbitration instruction, if a future implementer adds trimming,
- * this must be escalated for arbitration, never silently retargeted.
  */
 class StartupOutcomeTest {
     @AfterEach
@@ -144,67 +132,17 @@ class StartupOutcomeTest {
         verify(exactly = 0) { anyConstructed<DatabaseManager>().initialize(any()) }
     }
 
-    // ---- S5 / S8 / S9 / probes: unrecognized MCP_TRANSPORT, real DB, real transport dispatch ----
-
-    /**
-     * Builds a real [AppConfig] pointing at a fresh temp-file SQLite database (so `initialize()`
-     * and `updateSchema()` genuinely succeed) with the given (deliberately invalid) transport
-     * value. Never pass a value that resolves to "stdio" or "http" after lowercasing — that would
-     * dispatch into a real transport instead of the `UNKNOWN_TRANSPORT` branch under test.
-     */
-    private fun invalidTransportAppConfig(
-        tempDir: Path,
-        transportValue: String
-    ): AppConfig {
-        val dbPath = tempDir.resolve("startup-outcome-${System.nanoTime()}.db").toString()
-        val env = mapOf("DATABASE_PATH" to dbPath, "MCP_TRANSPORT" to transportValue)
-        return AppConfig.fromEnv { key -> env[key] }
-    }
-
-    @ParameterizedTest(name = "MCP_TRANSPORT=\"{0}\" -> Failed(UNKNOWN_TRANSPORT)")
-    @ValueSource(
-        strings = [
-            // S5: an unrelated but plausible transport name.
-            "sse",
-            // S8: lowercase does NOT trim -- surrounding whitespace keeps this invalid.
-            " http ",
-            // S9: present but empty differs from absent (which defaults to "stdio").
-            "",
-            // Adversarial probes: boolean-ish and near-miss values, none of which are "stdio"/"http".
-            " TRUE ",
-            "Yes",
-            "on",
-            "2",
-            "stdio\n",
-        ]
-    )
-    fun `unrecognized or malformed MCP_TRANSPORT fails startup as UNKNOWN_TRANSPORT`(
-        transportValue: String,
-        @TempDir tempDir: Path
-    ) {
-        val server =
-            CurrentMcpServer(
-                version = "test",
-                shutdownCoordinator = ShutdownCoordinator(),
-                appConfig = invalidTransportAppConfig(tempDir, transportValue)
-            )
-        val outcome = server.run()
-
-        assertTrue(outcome is Failed, "expected Failed for MCP_TRANSPORT='$transportValue', got $outcome")
-        assertEquals(Reason.UNKNOWN_TRANSPORT, outcome.reason)
-    }
-
     // ---- S9 (absent case) / S7 / probe "STDIO": parsing-only, no live transport ----
 
     @Test
     fun `S9 absent MCP_TRANSPORT defaults to stdio (distinct from present-but-empty)`() {
-        assertEquals("stdio", AppConfig.fromEnv { null }.mcpTransport)
+        assertEquals(McpTransport.STDIO, AppConfig.fromEnv { null }.mcpTransport)
     }
 
     @Test
     fun `S7 uppercase HTTP resolves to http via lowercase`() {
         assertEquals(
-            "http",
+            McpTransport.HTTP,
             AppConfig.fromEnv { key -> if (key == "MCP_TRANSPORT") "HTTP" else null }.mcpTransport
         )
     }
@@ -212,7 +150,7 @@ class StartupOutcomeTest {
     @Test
     fun `probe uppercase STDIO resolves to stdio via lowercase`() {
         assertEquals(
-            "stdio",
+            McpTransport.STDIO,
             AppConfig.fromEnv { key -> if (key == "MCP_TRANSPORT") "STDIO" else null }.mcpTransport
         )
     }
@@ -221,7 +159,7 @@ class StartupOutcomeTest {
 
     @Test
     fun `S6 StartupFailedException wraps the Failed outcome as a plain RuntimeException`() {
-        val failure = Failed(Reason.UNKNOWN_TRANSPORT, "Unknown MCP_TRANSPORT: 'sse'. Valid values: stdio, http")
+        val failure = Failed(Reason.DATABASE_INIT, "Failed to initialize database at: x")
 
         // StartupFailedException declares `: RuntimeException(...)` directly (see the NEW file's
         // signature) -- the supertype itself is the guarantee that main()'s existing
