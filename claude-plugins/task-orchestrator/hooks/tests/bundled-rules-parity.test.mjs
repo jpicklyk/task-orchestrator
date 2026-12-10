@@ -28,6 +28,7 @@ const KEYS = [
   'commit-message',
   'feature-closure',
   'seat-conduct',
+  'check-remote-first',
   'grammar.closure-record',
   'grammar.findings-register',
   'grammar.finding-dispositions',

@@ -10,7 +10,7 @@ decision_classes:
     freeform: true
 
 orchestrator:
-  rules: [orchestration-discipline, closure-notes, feature-closure]
+  rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure]
 
 # The traits the types below name, as the shipped server config declares them, so this file also
 # resolves on a server that has none.

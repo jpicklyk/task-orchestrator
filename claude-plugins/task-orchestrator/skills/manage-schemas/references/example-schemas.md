@@ -108,7 +108,7 @@ A seat's `skills` and `rules` lists and its `model` and `effort` state everythin
     seats:
       - { name: planner,     phase: queue, model: <planning model>, effort: <planning effort>,
           skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules],
-          rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+          rules: [check-remote-first, planning-sweeps, review-cited-claims, seat-conduct] }
       - { name: implementer, phase: work, enters: true, model: <implementation model>, effort: <implementation effort>,
           skills: [task-orchestrator-engineering:implementation-standards],
           rules: [closure-notes, commit-message, seat-conduct] }
@@ -139,7 +139,7 @@ traits:
     seats:
       - { name: planner,     phase: queue, model: <planning model>, effort: <planning effort>,
           skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules],
-          rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+          rules: [check-remote-first, planning-sweeps, review-cited-claims, seat-conduct] }
 
   needs-test-author:
     seats:
@@ -148,7 +148,7 @@ traits:
           skills: [task-orchestrator-engineering:test-authoring], rules: [commit-message, seat-conduct] }
 
 orchestrator:
-  rules: [orchestration-discipline, closure-notes, feature-closure]
+  rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure]
 ```
 
 A story that one agent builds, tests and checks binds `task-orchestrator-engineering:self-review` on its implementer, as `feature-task` does here; its parent's reviewer binds `task-orchestrator-engineering:feature-review` beside the review method, for the one review of the stories' merged result. A type with a reviewer of its own, such as `bug-fix`, leaves self-review out of its recommended list; a project may add it. On a story, the `story-review` and `planned` traits bring the reviewer and planner seats a `feature-task` does not declare.
