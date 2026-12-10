@@ -887,11 +887,30 @@ test('REPORT notice (8934e6dd N3): notice is a report event; a headline given to
   assert.equal(lines.find((l) => l.startsWith('decisions:')), 'decisions: none', 'a notice waits on nothing')
   assert.match(formatCoordinatorReport(reportFields(bound, { event: 'notice' })), /^TO report: .* notice: notice\n/)
   for (const event of ['planned', 'decision', 'paused', 'closed']) {
-    const plain = formatCoordinatorReport(reportFields(bound, { event, result: resultDoc() }))
-    assert.equal(plain, formatCoordinatorReport(reportFields(bound, { event, result: resultDoc(), headline: undefined })), event)
-    assert.ok(formatCoordinatorReport(reportFields(bound, { event, result: resultDoc(), headline: 'custom' })).startsWith(`TO report: run `), event)
+    // the options carry no headline key at all, so the block is the one reportFields builds without the new option
+    const opts = { event, result: resultDoc() }
+    assert.equal(Object.hasOwn(opts, 'headline'), false)
+    const plain = formatCoordinatorReport(reportFields(bound, opts))
+    assert.equal(plain, formatCoordinatorReport(reportFields(bound, { ...opts, headline: undefined })), event)
+    const custom = formatCoordinatorReport(reportFields(bound, { ...opts, headline: 'custom' })).split(String.fromCharCode(10))
+    assert.match(custom[0], /^TO report: run \S+ \([0-9a-f-]{1,8}\) \w+: custom$/, event)
+    assert.ok(custom[0].includes(` ${event}: custom`), event)
+    assert.deepEqual(custom.slice(1), plain.split(String.fromCharCode(10)).slice(1), `${event}: only the headline differs`)
   }
   assert.throws(() => reportFields(bound, { event: 'nope' }), /--event must be one of planned, decision, paused, closed, notice/)
+})
+
+test('REPORT decisions (8934e6dd O2): decisions a step raised itself are listed in a decision report and counted in its headline, once each; a notice still names none', () => {
+  const { bound } = boundDoc()
+  const raised = [{ decisionId: 'dddddddd-0000-4000-8000-000000000001', itemId: A }, { decisionId: 'dddddddd-0000-4000-8000-000000000001', itemId: A }]
+  const text = formatCoordinatorReport(reportFields(bound, { event: 'decision', decisions: raised, needs: 'answer it' }))
+  const lines = text.split(String.fromCharCode(10))
+  assert.ok(lines[0].endsWith(' decision: 1 open decision'), lines[0])
+  assert.equal(lines.find((l) => l.startsWith('decisions:')), 'decisions: dddddddd item aaaaaaaa')
+  const notice = formatCoordinatorReport(reportFields(bound, { event: 'notice', decisions: raised }))
+  assert.equal(notice.split(String.fromCharCode(10)).find((l) => l.startsWith('decisions:')), 'decisions: none')
+  const none = formatCoordinatorReport(reportFields(bound, { event: 'decision' }))
+  assert.equal(none.split(String.fromCharCode(10)).find((l) => l.startsWith('decisions:')), 'decisions: none')
 })
 
 test('REPORT settled (8934e6dd S5): a closed report puts settled: between friction: and needs:, and prints it only when given', () => {

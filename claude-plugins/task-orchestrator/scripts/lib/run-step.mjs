@@ -56,7 +56,8 @@
 // - Item c48dcbbb: a target stopped while step applies its amendment route (a planner-a<n> or implementer-a<n>
 //   assign error) sets postRun.routeApply[T].stopped on every entry; its routes are not applied: they wait for
 //   routed or stop with the owner mark amendment:<T> stopped (T is the 8-hex short).
-// - Item 8934e6dd: a `decision` report always means something waits for the director or the user. The orchestrator's
+// - Item 8934e6dd: a `decision` report names a decision to answer, a wait, or a run action or stop the director should
+//   know of; the orchestrator's own steps and notices no longer use it. The orchestrator's
 //   own steps (the live-owed, routes, amended, unraised and close waits) are, for a background orchestrator or a
 //   repl, a decide of kind orchestrator-step at the wait's name and then a `notice` report; in the user's session
 //   they stay a decision report and a wait. Under onFail stop a review fail is a deviation decision raised by
@@ -914,8 +915,8 @@ function stage5Entry(ctx) {
       ctx.pr.routes = []
     } else ctx.pr.routes = out.routes
   }
-  // A person is asked for: an amendment route step cannot apply, one whose target stopped while step applied it,
-  // and a follow-up item that does not exist or cannot be read.
+  // The orchestrator is asked for (a person, in the user's session): an amendment route step cannot apply, one whose
+  // target stopped while step applied it, and a follow-up item that does not exist or cannot be read.
   const routes = ctx.pr.routes || []
   if (routes.length > 0) {
     const missing = []
@@ -953,7 +954,10 @@ function stage5Entry(ctx) {
         routes: needed.map((r) => ({ file: r.file, owner: (missing.find((x) => x.route === r) || {}).mark || markOf(r) })),
       })
       if (w === PENDING) return false
-      if (w.word === 'stop') for (const h of hits) if (needed.some((r) => r.file === h.file)) ctx.stop(h.short, 'route-unowned stopped by ruling')
+      if (w.word === 'stop') {
+        const why = w.bad ? 'route-unowned: orchestrator answer invalid twice' : 'route-unowned stopped by ruling'
+        for (const h of hits) if (needed.some((r) => r.file === h.file)) ctx.stop(h.short, why)
+      }
     }
   }
   const upd = ctx.call('phase-review', updatePhaseOps(ctx, 'review'))
@@ -1212,7 +1216,8 @@ function writeFailProvenance(ctx, item) {
  * Under onFail stop a review Fail is a ruling the orchestrator cannot give itself: it is raised as a deviation decision
  * (the pattern Ship uses for a failed post-merge step, under the run token and not blocking), reported, waited on and
  * read. The wait takes the item's id, its short or `answered`; the step reads the decision after it. A decision still
- * open is waited on again under the next names; a withdrawn one, or an option the item does not offer, is raised anew
+ * open is waited on again under the next names (the report's name, report-fail-decision-<k>, is never the legacy
+ * ruling-word report's report-fail-<k>); a withdrawn one, or an option the item does not offer, is raised anew
  * under the next key. -> PENDING, {stop: reason}, or {cls, reason, fixBase}.
  */
 function ruleReviewFail(ctx, item, k, n, outcome, seats) {
@@ -1255,7 +1260,8 @@ function ruleReviewFail(ctx, item, k, n, outcome, seats) {
       if (!id) return { stop: `review fail decision not raised (${(error && error.code) || 'no id'})` }
       fd.id = id
     }
-    ctx.report(`${s}/report-fail-${k}${tag}`, 'decision', reportText(ctx, 'decision', {
+    ctx.report(`${s}/report-fail-decision-${k}${tag}`, 'decision', reportText(ctx, 'decision', {
+      decisions: [{ decisionId: fd.id, itemId: item.id }],
       needs: `answer decision ${String(fd.id).replace(/-/g, '').toLowerCase().slice(0, 8)} (mechanical-<seat>, ruling-needed or stop) on review fail of ${s} (A${n}), then send ${s}`,
     }))
     const w = ctx.ask(`${s}/fail-answered-${k}-${fd.r}`, [item.id.toLowerCase(), s, 'answered'])
@@ -1435,7 +1441,7 @@ function reviewItem(ctx, item, reviewWave) {
         })
         if (amended === PENDING) return false
         if (amended.word === 'stop') {
-          ctx.stop(s, 'ruling-needed fix cycle stopped by ruling')
+          ctx.stop(s, amended.bad ? 'ruling-needed fix cycle: orchestrator answer invalid twice' : 'ruling-needed fix cycle stopped by ruling')
           return true
         }
       }
@@ -1543,7 +1549,8 @@ function stage6(ctx) {
     return true
   }
   // a decision now waits on the director, so this one is a decision report
-  ctx.report('report-unraised-raised', 'decision', reportText(ctx, 'decision', { needs: `answer the decision raised for ${shorts.join(', ')}` }))
+  // the orchestrator raised it, so step does not know its id: the shorts are in the needs line
+  ctx.report('report-unraised-raised', 'decision', reportText(ctx, 'decision', { headline: `decision raised for ${shorts.join(', ')}`, needs: `answer the decision raised for ${shorts.join(', ')}` }))
   return true
 }
 
@@ -1617,9 +1624,16 @@ function settledLine(ctx) {
       else accepted += 1
     }
   }
-  const late = ctx.read(ctx.file('plan/late-carry-ins.r1')) || ctx.read(ctx.file('plan/late-carry-ins'))
-  const rejected = (late && Array.isArray(late.lines) ? late.lines : []).filter((l) => l && /^\S+: rejected because /.test(String(l.line))).length
-  const declared = Object.keys(declaredOwnership(ctx)).length
+  // every planning generation saved its own late carry-in answers: plan/ first, then plan/g<gen> of each resume
+  const gens = ctx.state.planning && Number.isInteger(ctx.state.planning.gen) ? ctx.state.planning.gen : 0
+  let rejected = 0
+  for (let g = 0; g <= gens; g += 1) {
+    const base = g === 0 ? 'plan' : `plan/g${g}`
+    const late = ctx.read(ctx.file(`${base}/late-carry-ins.r1`)) || ctx.read(ctx.file(`${base}/late-carry-ins`))
+    rejected += (late && Array.isArray(late.lines) ? late.lines : []).filter((l) => l && /^\S+: rejected because /.test(String(l.line))).length
+  }
+  // the ownership findings of the declared items, one per file
+  const declared = Object.values(declaredOwnership(ctx)).reduce((n, o) => n + ((o && o.files) || []).length, 0)
   return `findings fixed ${fixed}, follow-up ${followUp}, accepted ${accepted}; carry-ins rejected ${rejected}; ownership declared ${declared}`
 }
 

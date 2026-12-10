@@ -12,7 +12,7 @@ Do what `needs` says before answering, with the run token as every other orchest
 - `unraised`: an item stopped `awaiting_decision` with no decision. Raise it under the run token with `block: true`, its question and options built from the seat's `## Deviations requested`. Answer `ruled`. `step` then sends a `decision` report that names the decision, since a decision now waits on the director.
 - `close`: the close of the run was refused. Clear the cause the code names, then answer `retry`, or `abandon` to leave the close to a person (`step` sends a `decision` report for that).
 
-A choice you cannot settle is raised as a decision under rule `protocol.orchestrator` rule 3, and the step is answered with its stop word (`hold`, `stop`, `abandon`) followed by the decision id.
+A choice you cannot settle is raised as a decision under rule `protocol.orchestrator` rule 3, and the step is answered with its stop word (`hold`, `stop`, `abandon`) followed by the decision id. `step` reads only the first word: it ends the step as that word says (`stop` stops the items the step concerns with that step's stop reason, `hold` leaves them in work, `abandon` leaves the close to a person). It does not read the decision or report its raise, so the decision stays on the board for whoever answers decisions, and naming its id in your answer text is yours to do. `unraised` has no stop word: there the decision you raise is the step's own work, answered `ruled`.
 
 ## Output
 

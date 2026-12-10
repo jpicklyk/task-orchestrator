@@ -143,7 +143,7 @@ decision only from a manual refresh.
   <event>: <headline>`, then `run:`, `decisions:`, `items:`, `stopped:`, `close:` and `needs:` lines) of ids cut
   to 8 hex, counts and reasons cut to 120 characters. A report `step` builds can also carry `friction:` (a closed
   report with run friction), `settled:` (a closed report: what the orchestrator settled) and `routes:` (a decision report that asks for routes to be applied); the `report`
-  command has no input for either, so a report it prints never has them. What a report may carry is rule `protocol.orchestrator`.
+  command has no input for any of them, so a report it prints never has them. What a report may carry is rule `protocol.orchestrator`.
 - **To whom.** Rule `protocol.orchestrator`'s claude section.
 - **What the director sends back.** Nothing after a `notice`. After `decision` or `paused`: the decision answered, the run resumed or
   the run closed. An orchestrator whose `planned` report's `needs:` line is not `nothing`: `approved`

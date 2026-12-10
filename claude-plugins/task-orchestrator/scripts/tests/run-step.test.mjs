@@ -2257,7 +2257,13 @@ test('FU-S10: a feature reviewer whose parent schema names an agent override is 
 
 // Record 0025: the server keeps a feature in review, so Step 7b stops on a refused transition of the parent instead of
 // reviewing a parent that never entered review or reporting a feature closed that was not completed.
-const flatDecisions = (flat) => flat.filter((a) => a.kind === 'report' && a.event === 'notice').map((a) => a.text)
+// every report whose text holds the needle, whatever its event: a line that went back to a decision report is found too
+const reportsNaming = (flat, needle) => flat.filter((a) => a.kind === 'report' && a.text.includes(needle))
+const assertNotice = (flat, needle) => {
+  const found = reportsNaming(flat, needle)
+  assert.equal(found.length, 1, `one report names ${needle}`)
+  assert.equal(found[0].event, 'notice', `${needle} is a notice`)
+}
 const parentTransition = (a, trigger) => isTool(a, 'advance') && opsOf(a).some((o) => o.op === 'transition' && String(o.itemId) === PARENT && o.trigger === trigger)
 const featureFault = ({ role = 'review', refuse = {} } = {}) => {
   // 0024: the feature type declares its reviewer seat with its dispatch, as a real config does.
@@ -2272,24 +2278,24 @@ const featureFault = ({ role = 'review', refuse = {} } = {}) => {
   }
 }
 
-test('0025 7b: a refused start of a work-role parent into review is a decision report and no feature reviewer is dispatched', () => {
+test('0025 7b: a refused start of a work-role parent into review is a notice and no feature reviewer is dispatched', () => {
   const ex = runToDone({ mutatePlan: withParent, fault: featureFault({ role: 'work', refuse: { start: 'gate_blocked' } }) })
   const flat = mergeFlow(ex)
   assert.ok(ex.calls.some((a) => parentTransition(a, 'start')), 'the parent start is sent')
   assert.equal(flat.filter((a) => a.kind === 'dispatch' && a.agent.description === `reviewer:${P8}`).length, 0, 'no feature reviewer')
-  assert.ok(flatDecisions(flat).some((t) => t.includes(`start the feature ${P8} into review (gate_blocked)`)), flatDecisions(flat).join('\n'))
+  assertNotice(flat, `start the feature ${P8} into review (gate_blocked)`)
 })
 
-test('0025 7b: a refused complete of the feature is a decision report; an accepted one is not', () => {
+test('0025 7b: a refused complete of the feature is a notice; an accepted one is not', () => {
   const refused = runToDone({ mutatePlan: withParent, fault: featureFault({ refuse: { complete: 'gate_blocked' } }) })
   const refusedFlat = mergeFlow(refused)
   assert.ok(refused.calls.some((a) => parentTransition(a, 'complete')), 'the parent complete is sent')
-  assert.ok(flatDecisions(refusedFlat).some((t) => t.includes(`complete the feature ${P8} (gate_blocked)`)), flatDecisions(refusedFlat).join('\n'))
+  assertNotice(refusedFlat, `complete the feature ${P8} (gate_blocked)`)
 
   const accepted = runToDone({ mutatePlan: withParent, fault: featureFault() })
   const acceptedFlat = mergeFlow(accepted)
   assert.ok(accepted.calls.some((a) => parentTransition(a, 'complete')), 'the parent complete is sent')
-  assert.ok(!flatDecisions(acceptedFlat).some((t) => t.includes(`complete the feature ${P8}`)), flatDecisions(acceptedFlat).join('\n'))
+  assert.equal(reportsNaming(acceptedFlat, `complete the feature ${P8}`).length, 0, 'no report of any event names the complete')
 })
 
 test('0024 7b: a work-role parent whose review seat has no model or effort is never started; a failed schema read is reported as a read', () => {
@@ -2303,13 +2309,13 @@ test('0024 7b: a work-role parent whose review seat has no model or effort is ne
   const noDispatch = runToDone({ mutatePlan: withParent, fault: contextWork(parentFault({ feature: true })) })
   const flat = mergeFlow(noDispatch)
   assert.equal(noDispatch.calls.some((a) => parentTransition(a, 'start')), false, 'the parent is not started')
-  assert.ok(flatDecisions(flat).some((t) => t.includes(`declare model and effort on the review seat of ${P8}`)), flatDecisions(flat).join(String.fromCharCode(10)))
+  assertNotice(flat, `declare model and effort on the review seat of ${P8}`)
   const failing = (a) => (isTool(a, 'items_read') && (a.args || {}).select === 'schema' && String((a.args || {}).itemId) === PARENT ? errorAnswer('unavailable') : undefined)
   const unread = runToDone({ mutatePlan: withParent, fault: contextWork((a, ex) => failing(a) || parentFault({ feature: true })(a, ex)) })
   const unreadFlat = mergeFlow(unread)
   assert.equal(unread.calls.some((a) => parentTransition(a, 'start')), false)
-  assert.ok(flatDecisions(unreadFlat).some((t) => t.includes(`read the schema of the feature ${P8} (unavailable)`)), flatDecisions(unreadFlat).join(String.fromCharCode(10)))
-  assert.equal(flatDecisions(unreadFlat).some((t) => t.includes('declare model and effort')), false)
+  assertNotice(unreadFlat, `read the schema of the feature ${P8} (unavailable)`)
+  assert.equal(reportsNaming(unreadFlat, 'declare model and effort').length, 0, 'no report of any event names the dispatch gap')
 })
 
 test('FU-S11: under onFail stop an answer of mechanical-test-author seats test-author-a1 and neither implementer-a1 nor planner-a1', () => {
@@ -3196,6 +3202,7 @@ test('8934e6dd D5: the unraised step asks the orchestrator, then a decision repo
   const names = bg.reports.map((r) => r.event + ':' + norm(r.saveAs).split('/').pop())
   assert.ok(names.indexOf('notice:notice-report-unraised.json') !== -1 && names.indexOf('notice:notice-report-unraised.json') < names.indexOf('decision:report-unraised-raised.json'), names.join(','))
   assert.match(decisionReportsOf(bg).find((r) => /report-unraised-raised/.test(norm(r.saveAs))).text, /needs: answer the decision raised for aaaaaaaa$/)
+  assert.match(decisionReportsOf(bg).find((r) => /report-unraised-raised/.test(norm(r.saveAs))).text.split(String.fromCharCode(10))[0], / decision: decision raised for aaaaaaaa$/, 'the headline names the item, since step cannot know the id')
 })
 
 test('8934e6dd D6: in the user session the same waits keep their decision report and wait, with the text saying the orchestrator does the step', () => {
@@ -3220,7 +3227,14 @@ test('8934e6dd D7: an orchestrator-step answer that is invalid twice takes the s
   assert.equal(live.readState().postRun.liveOwed.hold, true, 'hold')
   assert.equal(noticesOf(live).length, 0, 'an invalid answer is not announced as done')
   const routes = runToDone({ executor: BG, reviewItems: ['aaaaaaaa'], sweepA: ROUTE_SWEEP, routeOwner: 'amendment:cccccccc', ...bad })
-  assert.match(JSON.stringify(routes.readState().postRun.items.aaaaaaaa), /route-unowned stopped by ruling/)
+  assert.match(JSON.stringify(routes.readState().postRun.items.aaaaaaaa), /route-unowned: orchestrator answer invalid twice/)
+  assert.doesNotMatch(JSON.stringify(routes.readState().postRun.items.aaaaaaaa), /by ruling/, 'no ruling was given')
+  const amended = runToDone({
+    executor: BG, reviewItems: ['aaaaaaaa'], headRepo: true, mutatePlan: NO_PLANNER, noPlannerSeat: true,
+    reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed' }, PASS_O2()], dispositionLines: GOOD_LINES(), ...bad,
+  })
+  assert.match(JSON.stringify(amended.readState().postRun.items.aaaaaaaa), /ruling-needed fix cycle: orchestrator answer invalid twice/)
+  assert.doesNotMatch(JSON.stringify(amended.readState().postRun.items.aaaaaaaa), /by ruling/, 'no ruling was given')
   let n = 0
   const close = runToDone({ executor: BG, fault: (a) => (hasOp(a, 'runs_write', 'close') && n++ < 1 ? partialFailure('forbidden') : undefined), ...bad })
   assert.notEqual(close.readState().phase, 'closed', 'abandon leaves the run open')
@@ -3268,17 +3282,20 @@ test('8934e6dd R1: under onFail stop a review fail raises a deviation decision u
   assert.equal(op.dedupeKey, `review-fail-${SERVER_RUN}-aaaaaaaa-0-0`)
   assert.equal(op.itemId, A)
   assert.equal(op.runId, SERVER_RUN)
-  assert.equal(typeof op.rootId, 'string')
+  assert.ok(ex.bound.args.rootId, 'the plan carries a root')
+  assert.equal(op.rootId, ex.bound.args.rootId)
   assert.equal(op.question, 'Review of aaaaaaaa failed (cycle A1), judged ruling-needed. Fix it mechanically, rule a fix cycle, or stop the item?')
   assert.deepEqual(op.options.map((o) => o.key), ['mechanical-implementer', 'ruling-needed', 'stop'])
   assert.ok(op.options.every((o) => o.label && o.consequence))
   assert.equal(op.recommended, 'ruling-needed')
   assert.ok(op.context.length <= 1000 && /B1/.test(op.context), op.context)
   assert.deepEqual(op.links, [{ kind: 'note', ref: `item:${A}#review-checklist` }])
-  const report = decisionReportsOf(ex).find((r) => /report-fail-0\.json$/.test(norm(r.saveAs)))
+  const report = decisionReportsOf(ex).find((r) => /report-fail-decision-0\.json$/.test(norm(r.saveAs)))
   assert.ok(report, 'the decision report names the raised decision')
   assert.match(report.text, /needs: answer decision dddddddd \(mechanical-<seat>, ruling-needed or stop\) on review fail of aaaaaaaa \(A1\), then send aaaaaaaa$/)
   assert.ok(report.text.split('\n').find((l) => l.startsWith('needs:')).length <= 'needs: '.length + 120)
+  assert.equal(report.text.split('\n').find((l) => l.startsWith('decisions:')), 'decisions: dddddddd item aaaaaaaa', 'the block names the raised decision')
+  assert.match(report.text.split('\n')[0], /decision: 1 open decision$/)
   const wait = waitsOf(ex, /\/aaaaaaaa\/fail-answered-0-0\.json$/)[0]
   assert.deepEqual(wait.accept, [A, 'aaaaaaaa', 'answered'])
   assert.ok(ex.all.indexOf(report) < ex.all.indexOf(wait))
@@ -3338,6 +3355,34 @@ test('8934e6dd R4: a folder that saved a ruling-0 answer keeps today\'s ask path
   assert.equal(dispatches(ex, 'planner-a1').length, 0)
 })
 
+test('8934e6dd R4 (legacy reason words): a saved ruling-0 word keeps the reason-words parse: words after the class word (and an optional seat) are the reason; a kept class keeps the judged reason', () => {
+  const failLine = (ex) => lastProvenanceBody(ex, 'aaaaaaaa').split(/\r?\n/).find((l) => l.startsWith('review-fail='))
+  const run = (text) => {
+    const ex = new Executor(failOpts({ delegationMetadata: true, reviewOutcomes: [{ ...FAIL_B1(), class: 'ruling-needed', reason: 'B1 changes an oracle' }, PASS_O2()] }))
+    mkdirSync(join(ex.runDir, 'step', 'aaaaaaaa'), { recursive: true })
+    writeFileSync(join(ex.runDir, 'step', 'aaaaaaaa', 'ruling-0.json'), JSON.stringify({ ok: true, text }))
+    assert.equal(ex.run().code, 0)
+    assert.equal(ex.raised.length, 0, 'no decision is raised')
+    return ex
+  }
+  assert.match(failLine(run('mechanical implementer the fix is pinned')), / class=mechanical ruled-by=orchestrator fix-seats=implementer-a1 .* reason=the%20fix%20is%20pinned$/)
+  assert.match(failLine(run('mechanical the fix is pinned')), / class=mechanical .* reason=the%20fix%20is%20pinned$/)
+  assert.match(failLine(run('mechanical')), / class=mechanical .* reason=ruled%20mechanical%20by%20decision$/)
+  assert.match(failLine(run('ruling-needed')), / class=ruling-needed ruled-by=planner .* reason=B1%20changes%20an%20oracle$/)
+})
+
+test('8934e6dd R5 (O1): a folder that saved the legacy report-fail-0 and no ruling answer still gets the decision report, under its own name', () => {
+  const ex = new Executor(failOpts())
+  mkdirSync(join(ex.runDir, 'step', 'aaaaaaaa'), { recursive: true })
+  writeFileSync(join(ex.runDir, 'step', 'aaaaaaaa', 'report-fail-0.json'), JSON.stringify({ ok: true }))
+  assert.equal(ex.run().code, 0)
+  assert.equal(ex.raised.length, 1, 'the decision path raises')
+  const report = decisionReportsOf(ex).find((r) => /\/aaaaaaaa\/report-fail-decision-0\.json$/.test(norm(r.saveAs)))
+  assert.ok(report, 'the report naming the decision is sent')
+  assert.match(report.text, /needs: answer decision dddddddd /)
+  assert.equal(decisionReportsOf(ex).filter((r) => /\/aaaaaaaa\/report-fail-0\.json$/.test(norm(r.saveAs))).length, 0, 'the legacy name is not re-sent')
+})
+
 // ---- Change 3: notices ----
 
 test('8934e6dd N: the follow-ups and feature-review lines are notices; Ship\'s and the token-lost reports stay decisions', () => {
@@ -3381,6 +3426,14 @@ test('8934e6dd O1: an item whose only findings are wrote-unowned is judged; decl
   assert.equal(decidesOf(none, 'unowned-writes').length, 0, 'a finding that is not an ownership finding asks nothing')
 })
 
+test('8934e6dd O1 (invalid judgement): an unowned-writes judgement invalid twice stops the item with verify: <its first finding>', () => {
+  const ex = new Executor(unownedOpts({ badDecide: { 'unowned-writes': { items: [{ short: 'bbbbbbbb', verdict: 'maybe', reason: 'x' }] }, times: 2 } }))
+  assert.equal(ex.run().code, 0)
+  assert.equal(decidesOf(ex, 'unowned-writes').length, 2, 'asked, then asked again with a reason')
+  assert.match(JSON.stringify(ex.readState().postRun.items.bbbbbbbb), /verify: implementer wrote unowned b\.js/)
+  assert.ok(!advanceIds(ex).includes(B), 'the stopped item is not advanced')
+})
+
 test('8934e6dd O1 (C5): where a seat owns the closure record, a declared ownership finding is a gap line in the closed report', () => {
   const ex = runToDone(unownedOpts({ unownedVerdict: 'declared' }))
   assert.match(closedText(ex), /needs: .*bbbbbbbb ownership declared, Deviations not written/)
@@ -3405,4 +3458,36 @@ test('8934e6dd S1: the closed report counts the saved dispositions, the rejected
   assert.equal(ex.run().code, 0)
   assert.match(closedText(ex), /\nsettled: findings fixed 1, follow-up 1, accepted 2; carry-ins rejected 2; ownership declared 1\nneeds: /)
   assert.ok(!closedText(ex).includes('settled: findings fixed 1, follow-up 1, accepted 2; carry-ins rejected 0'))
+})
+
+// item bbbbbbbb's tagged commit writes b.js and c.js, neither declared by a planning note: two ownership findings on one item
+const UNOWNED_TWO_B = (repo) => {
+  writeFileSync(join(repo, 'b.js'), 'x')
+  writeFileSync(join(repo, 'c.js'), 'x')
+  gitIn(repo, ['add', 'b.js', 'c.js'])
+  return gitIn(repo, ['commit', '-q', '-m', 'feat: b [bbbbbbbb]', '-m', 'Seat: implementer'])
+}
+
+test('8934e6dd S1 (B1): ownership declared counts the ownership findings of the declared items, not the items', () => {
+  const ex = runToDone(unownedOpts({ commitB: UNOWNED_TWO_B, unownedVerdict: 'declared' }))
+  assert.deepEqual(decidesOf(ex, 'unowned-writes')[0].inputs.items[0].findings, ['implementer wrote unowned b.js', 'implementer wrote unowned c.js'])
+  assert.match(closedText(ex), /; ownership declared 2\nneeds: /)
+})
+
+test('8934e6dd S1 (O4): the rejected carry-ins of every resumed generation count: plan/g<gen> answers join plan/ ones', () => {
+  const ex = new Executor({})
+  const state = JSON.parse(readFileSync(ex.statePath, 'utf8'))
+  writeFileSync(ex.statePath, JSON.stringify({ ...state, planning: { ...(state.planning || {}), finished: true, gen: 2 } }))
+  const rejected = (n, id = A) => ({ itemId: id, key: `carry-in-${n}`, line: `carry-in-${n}: rejected because it is later` })
+  const inScope = (n, id = A) => ({ itemId: id, key: `carry-in-${n}`, line: `carry-in-${n}: in scope (AC 1)` })
+  const put = (dir, name, lines) => {
+    mkdirSync(join(ex.runDir, 'step', ...dir), { recursive: true })
+    writeFileSync(join(ex.runDir, 'step', ...dir, name), JSON.stringify({ lines }))
+  }
+  put(['plan'], 'late-carry-ins.json', [rejected(1)])
+  put(['plan', 'g1'], 'late-carry-ins.json', [inScope(2), inScope(3)])
+  put(['plan', 'g1'], 'late-carry-ins.r1.json', [rejected(2), rejected(3)])
+  put(['plan', 'g2'], 'late-carry-ins.json', [rejected(4, B)])
+  assert.equal(ex.run().code, 0)
+  assert.match(closedText(ex), /; carry-ins rejected 4; ownership declared 0\nneeds: /)
 })
