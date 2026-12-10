@@ -25,7 +25,7 @@ note_limits:
 
 orchestrator:
   # The whole binding (decision 0024): nothing is added from plugin defaults.
-  rules: [orchestration-discipline, closure-notes, feature-closure, trait-selection, live-checks, contract-change-sweep, test-file-ownership]
+  rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure, trait-selection, live-checks, contract-change-sweep, test-file-ownership]
   skills: [contract-change-sweep]
 
 run_steps:
@@ -290,7 +290,7 @@ traits:
     description: "Adds a planner seat and its task-scope note to a feature-task, bug-fix or plugin-change: the technical plan, written after reading the code."
     applies_when: "a feature-task, bug-fix or plugin-change whose acceptance-criteria, diagnosis or specification cannot be written well without reading the code. needs-test-author brings it, and so does a trait that adds a planner-owned note to one of those types (needs-migration-review, needs-perf-review, has-carry-ins)."
     seats:
-      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [planning-sweeps, review-cited-claims, seat-conduct] }
+      - { name: planner,      phase: queue, model: opus, effort: high, skills: [task-orchestrator-engineering:planning-standards, task-orchestrator-engineering:designing-modules], rules: [check-remote-first, planning-sweeps, review-cited-claims, seat-conduct] }
     notes:
       - key: task-scope
         role: queue

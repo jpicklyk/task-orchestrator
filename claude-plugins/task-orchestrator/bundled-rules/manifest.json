@@ -102,5 +102,8 @@
   ],
   "grammar.test-plan": [
     "aaf1c7e4bb958879de5b01f8017d83f3cc931b439637a233ade82d3d876cdca7"
+  ],
+  "check-remote-first": [
+    "9e08b51a50d2b06f80d6e66579ab1df96d5629938fc8e8bbd3b079fda1520080"
   ]
 }
