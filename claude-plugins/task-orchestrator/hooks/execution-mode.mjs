@@ -50,6 +50,14 @@ export function isOrchestratorAgentType(agentType) {
   return /(^|:)orchestrator$/.test(agentType ?? '');
 }
 
+/**
+ * True when `agentType` names the director agent: bare `director` or plugin-qualified (`<plugin>:director`). Same
+ * last-segment, case-sensitive matching as `isOrchestratorAgentType`.
+ */
+export function isDirectorAgentType(agentType) {
+  return /(^|:)director$/.test(agentType ?? '');
+}
+
 /** Name of the per-session marker whose existence marks a director session (written by the director-mode work, P20). */
 export const DIRECTOR_MARKER_NAME = 'director';
 

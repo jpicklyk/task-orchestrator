@@ -46,8 +46,8 @@ closes it. This rule is the one owner of the things you must do however you were
    token only as the path of its file.
 6. **Report each milestone to whoever launched you, and schedule your own check-in before ending a
    turn while background work runs.** A milestone is a run started or finished, a PR opened, a CI
-   result, a merge, or anything that needs the user. Background events do not reliably wake you, so
-   do not wait on them.
+   result, a merge, or anything that needs the user, including a permission prompt the user must
+   approve. Background events do not reliably wake you, so do not wait on them.
 
 ## claude:
 

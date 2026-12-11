@@ -218,6 +218,20 @@
         "ReferenceError"
       ]
     },
+    "orchestrator-rules.mjs": {
+      "ops": [
+        "SessionStart"
+      ],
+      "codes": [
+        "exit:0",
+        "exit:1",
+        "Error",
+        "TypeError",
+        "RangeError",
+        "SyntaxError",
+        "ReferenceError"
+      ]
+    },
     "phase-guard-record.mjs": {
       "ops": [
         "PostToolUse"

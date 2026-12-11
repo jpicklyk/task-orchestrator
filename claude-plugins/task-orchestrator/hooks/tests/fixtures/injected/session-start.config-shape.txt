@@ -11,7 +11,6 @@ Config: <DIR>/.taskorchestrator/config.yaml
 - Pass `ancestorId: "11111111-1111-1111-1111-111111111111"` on `items_read` selects `list`, `search`, `context`, `next` and `blocked` to scope results to this project.
 - Anchor new root-level items under this project by setting `parentId: "11111111-1111-1111-1111-111111111111"`.
 - Pass `rootId: "11111111-1111-1111-1111-111111111111"` on `runs_read` `list`, `decisions_read` `list` and the `report` selects that take it, and `anchorId: "11111111-1111-1111-1111-111111111111"` on `items_read` `overview`.
-- ORCHESTRATOR RULES: no rule keys are bound to this session's orchestrator. The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.
 
 ## Config Shape
 
