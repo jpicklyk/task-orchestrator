@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { isPlain } from './plain.mjs';
 import { makeDeadline } from './deadline.mjs';
 import { loadSeatRules } from './seat-rules.mjs';
+import { loadServedRuleKeys } from './served-rules.mjs';
 import { normalizeForFingerprint, configFingerprint } from './config-fingerprint.mjs';
 import { sessionMarkerPath, readMarker, writeMarker } from './markers.mjs';
 import {
@@ -137,6 +138,39 @@ export async function resolveOrchestratorRuleText({
         plan.skipped.push(`orchestrator rule ${key} not served`);
       } else plan.items.push({ key, status: 'pointer' });
     });
+  } catch {
+    // Fail-open: whatever was resolved so far stands.
+  }
+  return plan;
+}
+
+/**
+ * resolveOrchestratorRuleTextOffline({rootId, sessionId, table, bundledDir}) -> Promise<plan>
+ * The SubagentStart miss path: today's two reads only (the binding and the served-key list, together), no body read.
+ * A bundled key gets its bundled copy; every other key is a pointer. Same plan shape as resolveOrchestratorRuleText.
+ * Never rejects.
+ */
+export async function resolveOrchestratorRuleTextOffline({ rootId, sessionId, table = loadSeatRules(), bundledDir = BUNDLED_DIR } = {}) {
+  const plan = { rootId, state: 'unreachable', items: [], skipped: [], skills: [] };
+  try {
+    const [read, servedKeys] = await Promise.all([
+      readRootOrchestratorBinding({ rootId, timeoutMs: BINDING_TIMEOUT_MS }),
+      loadServedRuleKeys(sessionId, rootId, { timeoutMs: BINDING_TIMEOUT_MS }),
+    ]);
+    plan.state = read.state;
+    const row = isPlain(table?.roles) && isPlain(table.roles.orchestrator) ? table.roles.orchestrator : null;
+    const own = row && typeof row.protocol === 'string' ? row.protocol : null;
+    const declared = read.binding && Array.isArray(read.binding.rules) ? read.binding.rules.filter((k) => typeof k === 'string') : [];
+    const served = new Set(servedKeys ?? declared);
+    if (own) served.add(own);
+    const keys = orchestratorKeysFor(table, { binding: read.binding, served, state: read.state });
+    plan.skills = keys.skills;
+    plan.skipped = [...keys.degradations];
+    const bundled = loadBundled(bundledDir, keys.rules);
+    for (const key of keys.rules) {
+      const b = bundled.get(key);
+      plan.items.push(b ? { key, status: 'text', source: 'bundled', hash: b.hash, body: b.body } : { key, status: 'pointer' });
+    }
   } catch {
     // Fail-open: whatever was resolved so far stands.
   }

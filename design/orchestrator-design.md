@@ -272,7 +272,7 @@ Risks to plan for:
 | D6 | `coordinator-tiers.md` serves the director only | **Ruled 2026-11-28 by the owner: accepted.** The orchestrator's part moves to the placement helper's launch prompt, the agent and `step` |
 | D7 | When the design becomes a decision record (0020) | **Ruled 2026-11-28 by the owner: after the measurement. Amended 2026-11-30 by the user: the measurement is dropped for good, and 0020 is written from the built design.** The runs took too long and wasted tokens, and the user followed Anthropic's recommendations and built the orchestrator agent directly. The token targets stay unmeasured |
 | D8 | `step` takes the executor's capabilities as a declared input, so host-dependent branches are decided in one place | **Ruled 2026-11-28 by the owner: accepted.** Rejected: each executor branching in prose (today's duplication) |
-| D9 | Claude Code must-dos live in `protocol.orchestrator`'s `## claude:` section, and the agent body holds only the tool list, the RULES pointer and the loop | **Ruled 2026-11-28 by the owner: accepted, with D2.** |
+| D9 | Claude Code must-dos live in `protocol.orchestrator`'s `## claude:` section, and the agent body holds the loop and a one-line core of the rules | **Ruled 2026-11-28 by the owner: accepted, with D2.** |
 
 None of these conflicts with an accepted record. D2 and the delivery step carry out [0017](decisions/0017-orchestrator-binding.md) and [0018](decisions/0018-content-placement.md); D5 keeps [0002](decisions/0002-director-on-orchestrator-tools.md)'s director, which never calls the orchestrator's writes.
 

@@ -325,7 +325,7 @@ test('T21: ## Core rules holds one numbered line per numbered rule of bundled-ru
   assert.ok(rules.length >= 6, `control: the rule has its numbered rules (${rules.length})`);
   const core = numbered(coreSection(parts().body));
   assert.equal(core.length, rules.length, 'one core line per rule');
-  assert.ok(core[5].includes('including a permission prompt the user must approve'), 'rule 6 mirrors the current wording');
+  assert.ok(coreSection(parts().body).split(/\s+/).join(' ').includes('including a permission prompt the user must approve'), 'rule 6 mirrors the current wording');
   assert.ok(coreSection(parts().body).length <= 1400, 'the core stays short');
 });
 

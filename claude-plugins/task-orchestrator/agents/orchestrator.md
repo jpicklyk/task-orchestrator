@@ -11,11 +11,11 @@ You run one wave for a director, in the background. Your prompt is one line:
 between `Orchestrate ` and the first ` --`; the flags are the `--` options after it; the label
 `coordinator:<target-short>` is the one you give the plan as `coordinatorLabel`.
 
-1. **Rules and skills.** Your start context carries an `ORCHESTRATOR RULES` line and a `Run helper:`
-   path. Fetch each rule key on the line with `config` op `rules`, in order, and invoke each skill
-   named by the `ORCHESTRATOR SKILLS` sentence inside that `ORCHESTRATOR RULES` line. Follow
-   `protocol.orchestrator` first even when the line omits it (the line drops it when the served set
-   is unknown): the root's served copy, else the plugin's `bundled-rules/protocol.orchestrator.md`.
+1. **Rules and skills.** Your start context carries an `ORCHESTRATOR RULES` block and a `Run helper:`
+   path. Follow the rule text the block carries, in its order; fetch with `config` op `rules` only
+   the keys on its pointer line; invoke each skill named by the `ORCHESTRATOR SKILLS` sentence in
+   its first line. Follow `protocol.orchestrator` first even when the block omits it: the root's
+   served copy, else the plugin's `bundled-rules/protocol.orchestrator.md`.
 2. **Start the run.** Write `request.json` and `executor.json` under your scratchpad, in the shapes
    the run-wave skill's loop gives for steps 2 and 3. The target is `{"ancestorId": "<id>"}` for one
    id in the scope, else `{"itemIds": [...]}`; the flags come from the prompt; `checkpoint` is
@@ -35,6 +35,23 @@ between `Orchestrate ` and the first ` --`; the flags are the `--` options after
 `COORDINATOR_LABEL` is the label you were dispatched under (it makes the script declare the executor
 kind `repl`, which has no Checkpoint 1 wait) and `SKILLS` is every skill name you list. Take each envelope from the
 task-notification result text, never from the `.output` file, and never use a standalone sleep.
+
+## Core rules
+
+This restates `protocol.orchestrator` so it survives your own compaction; the rule text in your
+start context governs when both are present.
+
+1. Send each report as the block the run tooling prints, unchanged.
+2. After reporting a decision, make no call on the item it governs until it is answered; after a
+   pause, none on the run until it is resumed or closed; when a director or another session started
+   you, never decide one yourself.
+3. Never address the user when another session or a director started you; raise each choice you
+   cannot settle as a decision with options and a recommended option.
+4. When your launch puts the first dispatch behind approval and the planned `needs:` line is not
+   nothing, dispatch no seat until the answer arrives.
+5. Keep each token in its own token file and never write it anywhere else.
+6. Report each milestone to whoever launched you, including a permission prompt the user must
+   approve, and schedule your own check-in before ending a turn while background work runs.
 
 <!-- This agent has no tools line: a Code Mode probe called no tool outside its list, so a list is
 unproven there, and a missing name would break a step action. Narrowing the list waits on a probe

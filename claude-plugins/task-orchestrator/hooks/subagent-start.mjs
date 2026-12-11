@@ -13,8 +13,10 @@
 //      injected for them at all, even if their dispatch happens to name an `implementer`/
 //      `reviewer` seat internally.
 //   5. The subagent's `agent_type` names the orchestrator agent (`orchestrator`, bare or plugin-qualified):
-//      with a project or personal root it gets the resolved ORCHESTRATOR RULES line and the Run helper
-//      path, and never the phase protocol; without a root, or on any failure, it gets nothing.
+//      with a project or personal root it gets the ORCHESTRATOR RULES block (the rule text) and the Run helper
+//      path, and never the phase protocol; without a root, or on any failure, it gets nothing. The block comes
+//      from the session cache SessionStart wrote (no request); on a miss, from the binding and key reads
+//      alone (bundled copies, the pointer line for the rest).
 //   6. The subagent's `agent_type` is not a phase-owner type (implementer/reviewer, bare or
 //      plugin-qualified) — the protocol only applies to an agent that owns a work/review phase;
 //      injecting it into Explore/Plan/general-purpose/etc. tells agents that own no phase to
@@ -29,8 +31,12 @@ import { emit } from './lib/emit.mjs';
 import { isHeadlessIteration, isPhaseOwnerAgentType, isOrchestratorAgentType } from './execution-mode.mjs';
 import { locateConfig } from './config-locator.mjs';
 import { ERROR_KINDS } from './lib/tool-names.mjs';
-import { loadSeatRules } from './lib/seat-rules.mjs';
-import { resolveOrchestratorLine } from './lib/orchestrator-binding.mjs';
+import {
+  readRulesCache,
+  locationFingerprint,
+  resolveOrchestratorRuleTextOffline,
+  renderOrchestratorBlock,
+} from './lib/orchestrator-rule-text.mjs';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
@@ -54,10 +60,13 @@ if (isOrchestratorAgentType(hookInput.agent_type)) {
   // The agent body cannot rely on ${CLAUDE_PLUGIN_ROOT}, so the hook hands it the run helper's path.
   try {
     if (location.rootId) {
-      const line = await resolveOrchestratorLine(loadSeatRules(), { rootId: location.rootId, sessionId: hookInput.session_id });
       const helper = fileURLToPath(new URL('../scripts/run-planner.mjs', import.meta.url)).replaceAll(String.fromCharCode(92), '/');
-      emit({ hookSpecificOutput: { hookEventName: 'SubagentStart', additionalContext: `${line}
-Run helper: ${helper}` } });
+      const helperLine = `Run helper: ${helper}`;
+      const plan =
+        readRulesCache(hookInput.session_id, location.rootId, locationFingerprint(location)) ??
+        (await resolveOrchestratorRuleTextOffline({ rootId: location.rootId, sessionId: hookInput.session_id }));
+      const { text } = renderOrchestratorBlock(plan, { reserve: helperLine.length + 1 });
+      emit({ hookSpecificOutput: { hookEventName: 'SubagentStart', additionalContext: `${text}\n${helperLine}` } });
     }
   } catch {
     // Fail-open: no context.
