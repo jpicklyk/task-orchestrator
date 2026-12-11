@@ -260,7 +260,7 @@ class ItemsReadSchemaTest {
         }
 
     @Test
-    fun `DT7 declared-types lists declaredTypes once, orchestratorBinding, seatDispatch, notePurpose, acceptanceGate, runSteps, refusalLog`(): Unit =
+    fun `DT7 declared-types lists declaredTypes once and every feature string in order`(): Unit =
         irApp(db.db, dir, yaml = yaml) { _ ->
             val features =
                 select(schema(""))
