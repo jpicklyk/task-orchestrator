@@ -41,7 +41,7 @@ Every module names its secret (the decision it keeps from the others), its surfa
 | M6 | Orchestrator agent definition (`agents/orchestrator.md`, new) | Z2, C6 | Only what is particular to the background role: the tool list, "fetch every rule in your RULES line" and the step loop. No must-do: those are M4's | The agent type `task-orchestrator:orchestrator` | M2's `step`, M4, M5 | F-identity, F-tokens |
 | M7 | run-wave skill | Z2, C3 | How to do each judgement the helper hands out (the methods), and the front door for a user's own session | A thin `SKILL.md` front door, plus one reference file per judgement kind that the executor opens by path when a `decide` action names it | M2 | F-tokens |
 | M8 | Director placement reference (`skills/_shared/coordinator-tiers.md`) | Z2, C3 | How a director picks a tier and talks to the orchestrator it launched | Read by the director only | M3 | F-tokens |
-| M9 | Hooks | Z2, C4 and C5 | When context is delivered and what is refused | SubagentStart delivers the RULES and SKILLS line to the orchestrator type; the guards are unchanged | M5 | F-identity |
+| M9 | Hooks | Z2, C4 and C5 | When context is delivered and what is refused | SubagentStart delivers the bound rules' text to the orchestrator type; the guards are unchanged | M5 | F-identity |
 | M10 | Dispatch policy (`dispatch-policy.json`) | Z3 | Model and effort per class of work that is not a seat ([0024](decisions/0024-seats-are-explicit.md)) | The `orchestrator` class | nothing | (exists) |
 | M11 | Workflows (`implement-wave`, `review-wave`) | Z2, C7 | Method A's parallel seat execution | `result-v1` | M2's plan | (exists) |
 
@@ -130,7 +130,7 @@ One owner per concern. "Copies to remove" are the places that stated it at `28dd
 | Host loop for a user's session | M7's front door | `SKILL.md` Steps table |
 | Tool list of the background orchestrator | M6 (frontmatter `tools`) | none |
 | Identity for hooks | M6's agent type | none |
-| Delivery of the RULES and SKILLS line | M9 SubagentStart for the agent type; SessionStart for a user's session; the plan's `args.orchestratorLine` | S45 (built) |
+| Delivery of the bound rules' text | M9 SubagentStart for the agent type; SessionStart for a user's session; the plan's `args.orchestratorLine` | S45 (built) |
 | Model and effort | M10; the dispatch always names both (guard) | agent frontmatter stays `model: inherit` with no `effort`, as the seat agents do |
 | Description label (`coordinator:<short>`, later `orchestrator:<short>`) | M2's label grammar (S40, S43) | `coordinator-tiers.md:105`, `coordinator-tiers.mjs:79, 128` |
 | Output verbosity inside the orchestrator | M6 body: the final message is the `done` report only | none (no output style reaches a subagent, map I1) |
