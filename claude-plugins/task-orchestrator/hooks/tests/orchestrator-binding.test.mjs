@@ -2,9 +2,9 @@
 // Oracles: the item's specification D1-D7 as amended by A1 (the D5 line text, the D4 degradation strings, the reader
 // that copies only the root rules and skills, a row without a protocol dropping every protocol key) and record 0017.
 // Every text assertion compares against a string written out below, never a module constant or a fragment of the
-// module's output; the line is one bullet of the scope section. SessionStart gives the line only for an orchestration
-// session with a project or personal root that is not suppressed and not a knowledge session, and makes no items_read
-// or config request otherwise.
+// module's output. The SessionStart cases target hooks/orchestrator-rules.mjs (item 4f146489), which gives the block only
+// for an orchestration session with a project or personal root that is not suppressed and not a knowledge session, and
+// makes no items_read or config request otherwise (a director session resolves it for its cache).
 // Amended for decision 0024: the plugin keeps no orchestrator defaults; the row holds the protocol key only, a root that
 // declares no list (or a binding that was not read) binds no project rule, and a list is a plain array.
 // Forbidden-construct declaration: none.
@@ -17,19 +17,31 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { loadSeatRules } from '../lib/seat-rules.mjs';
 import { orchestratorKeysFor, orchestratorLineText, readRootOrchestratorBinding } from '../lib/orchestrator-binding.mjs';
 import { directorMarkerPath } from '../execution-mode.mjs';
 
-const HOOK = fileURLToPath(new URL('../session-start.mjs', import.meta.url));
+const HOOK = fileURLToPath(new URL('../orchestrator-rules.mjs', import.meta.url));
 const ROOT = '11111111-1111-1111-1111-111111111111';
 const TABLE = loadSeatRules();
 // The keys the removed orchestrator defaults row named: no binding brings them now.
 const DEFAULTS = ['orchestration-discipline', 'closure-notes', 'feature-closure'];
 const FEATURE = 'orchestratorBinding';
 const set = (...k) => new Set(k);
+
+// SessionStart now injects rule text (item 4f146489): the fake serves rule keys only, no bodies, so the protocol key comes
+// from its bundled copy and every project key is left on the pointer line.
+const OWN = TABLE.roles.orchestrator.protocol;
+const OWN_HASH8 = createHash('sha256')
+  .update(readFileSync(new URL(`../../bundled-rules/${OWN}.md`, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), 'utf8')
+  .digest('hex')
+  .slice(0, 8);
+const TEXT_HEAD = `ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: ${OWN} (bundled ${OWN_HASH8}).`;
+const FETCH_HEAD = `Fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: `;
 
 // The D5 sentences, written out.
 const HEAD = `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: `;
@@ -334,12 +346,10 @@ function runHook(dir, { apiUrl = '', input = '{"session_id":"s-orch"}', env = {}
     child.stdin.end(input);
   });
 }
-const ctxOf = (out) => JSON.parse(out).hookSpecificOutput.additionalContext || '';
-// The orchestrator bullets of a context: the one line that carries either sentence.
-const bullets = (ctx) => ctx.split('\n').filter((l) => l.startsWith('- ORCHESTRATOR '));
+const ctxOf = (out) => JSON.parse(out).hookSpecificOutput?.additionalContext || '';
 const requestsMade = (s) => s.hits.filter((h) => h.startsWith('POST /api/v1/ops/items_read') || h.startsWith('POST /api/v1/ops/config'));
 
-test('session-start: a served binding is resolved into the Project Scope section as one bullet, with no new section', async () => {
+test('orchestrator-rules: a served binding names its pointer keys and skills on the first line, no trait member, no scope-section bullet', async () => {
   const s = await startServer({
     features: ['seats', FEATURE],
     orchestrator: { rules: ['merge-gate', 'gone', 'protocol.entry-seat'], skills: ['house-style'], traits: [{ name: 't', rules: ['trait-only'], skills: ['trait-skill'] }] },
@@ -347,38 +357,33 @@ test('session-start: a served binding is resolved into the Project Scope section
   });
   try {
     const ctx = ctxOf(await runHook(project(), { apiUrl: s.url }));
-    assert.deepEqual(bullets(ctx), [
-      `- ${HEAD}protocol.orchestrator, merge-gate. ${SKILLS_HEAD}house-style. Skipped: orchestrator rule gone not served; orchestrator rule protocol.entry-seat dropped: protocol rule of a seat.`,
-    ]);
+    assert.equal(
+      ctx.split('\n')[0],
+      `${TEXT_HEAD} ${FETCH_HEAD}merge-gate, gone. ${SKILLS_HEAD}house-style. Skipped: orchestrator rule protocol.entry-seat dropped: protocol rule of a seat.`,
+    );
     assert.ok(!ctx.includes('trait-only') && !ctx.includes('trait-skill'), 'a trait member never reaches SessionStart');
-    assert.equal(ctx.split(/\n\n(?=## )/).length, 2, 'guidance plus the one scope section');
-    assert.ok(ctx.indexOf('## Project Scope') < ctx.indexOf('ORCHESTRATOR RULES:'), 'the line sits inside the scope section');
-    assert.ok(ctx.split('\n').filter(Boolean).pop().startsWith('- ORCHESTRATOR RULES:'), 'the bullet closes the scope section');
+    assert.ok(!ctx.includes('## Project Scope'), 'its own block, not the scope section');
   } finally {
     await stop(s);
   }
 });
 
-test('session-start: a root that declares nothing binds no rule, with the protocol key only when served', async () => {
-  const s = await startServer({ features: [FEATURE], rules: [...DEFAULTS] });
-  try {
-    assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: s.url }))), [`- ${NO_RULES}`]);
-  } finally {
-    await stop(s);
-  }
-  const p = await startServer({ features: [FEATURE], rules: ['protocol.orchestrator', ...DEFAULTS] });
-  try {
-    assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: p.url }))), [`- ${HEAD}protocol.orchestrator.`]);
-  } finally {
-    await stop(p);
+test('orchestrator-rules: a root that declares nothing binds no project rule: the protocol text alone', async () => {
+  for (const rules of [[...DEFAULTS], ['protocol.orchestrator', ...DEFAULTS]]) {
+    const s = await startServer({ features: [FEATURE], rules });
+    try {
+      assert.equal(ctxOf(await runHook(project(), { apiUrl: s.url })).split('\n')[0], TEXT_HEAD);
+    } finally {
+      await stop(s);
+    }
   }
 });
 
-test('session-start: a server without the feature, an unreachable server and no REST API all say the binding was not read', async () => {
+test('orchestrator-rules: a server without the feature, an unreachable server and no REST API all say the binding was not read', async () => {
   const old = await startServer({ features: ['seats'], orchestrator: { rules: ['ignored'] }, rules: ['ignored', ...DEFAULTS] });
   try {
     const ctx = ctxOf(await runHook(project(), { apiUrl: old.url }));
-    assert.deepEqual(bullets(ctx), [`- ${NO_RULES}${NOT_READ}`]);
+    assert.equal(ctx.split('\n')[0], `${TEXT_HEAD}${NOT_READ}`);
     assert.ok(!ctx.includes('ignored'));
   } finally {
     await stop(old);
@@ -386,18 +391,18 @@ test('session-start: a server without the feature, an unreachable server and no 
   const dead = await startServer({ features: [], rules: [] });
   const deadUrl = dead.url;
   await stop(dead);
-  assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: deadUrl }))), [`- ${NO_RULES}${NOT_READ}`]);
-  assert.deepEqual(bullets(ctxOf(await runHook(project(), { apiUrl: '' }))), [`- ${NO_RULES}${NOT_READ}`]);
+  assert.equal(ctxOf(await runHook(project(), { apiUrl: deadUrl })).split('\n')[0], `${TEXT_HEAD}${NOT_READ}`);
+  assert.equal(ctxOf(await runHook(project(), { apiUrl: '' })).split('\n')[0], `${TEXT_HEAD}${NOT_READ}`);
 });
 
 // B6: every case that gets no line, against a fake the hook can reach, makes neither request.
-test('session-start: the no-line cases with the REST API at the fake make no items_read or config request; an unsuppressed run does', async () => {
+test('orchestrator-rules: the no-block cases with the REST API at the fake make no items_read or config request (a director session reads them for its cache); an unsuppressed run does', async () => {
   const s = await startServer({ features: ['seats', FEATURE], orchestrator: { rules: ['x'] }, rules: ['x', ...DEFAULTS] });
   try {
     const cases = [
       ['headless iteration', { env: { TASK_ORCHESTRATOR_MODE: 'headless-iteration' } }, () => project()],
       ['subagent', { input: JSON.stringify({ session_id: 's-sub', agent_id: 'a1' }) }, () => project()],
-      ['director', { input: JSON.stringify({ session_id: 's-dir' }), directorSession: 's-dir' }, () => project()],
+      ['director', { input: JSON.stringify({ session_id: 's-dir' }), directorSession: 's-dir', cacheOnly: true }, () => project()],
       ['no config', {}, () => tmp('to-orch-noroot-')],
       [
         'no project.rootId',
@@ -424,11 +429,12 @@ test('session-start: the no-line cases with the REST API at the fake make no ite
       ],
       ['lifecycle-free config', {}, () => project('work_item_schemas:\n  note:\n    lifecycle: none\n')],
     ];
-    for (const [name, opts, mk] of cases) {
+    for (const [name, { cacheOnly, ...opts }, mk] of cases) {
       const before = s.hits.length;
       const ctx = ctxOf(await runHook(mk(), { apiUrl: s.url, ...opts }));
       assert.ok(!ctx.includes('ORCHESTRATOR'), `${name}: no orchestrator text`);
-      assert.deepEqual(requestsMade({ hits: s.hits.slice(before) }), [], `${name}: no items_read or config request`);
+      if (cacheOnly) assert.ok(requestsMade({ hits: s.hits.slice(before) }).length > 0, `${name}: resolved for the cache`);
+      else assert.deepEqual(requestsMade({ hits: s.hits.slice(before) }), [], `${name}: no items_read or config request`);
     }
     // control: an unsuppressed project run on the same fake does make both requests, so the checks above can fail
     const before = s.hits.length;

@@ -337,7 +337,7 @@ test('T11: nine 16,384-byte bodies give no text, every key on the pointer line, 
 
 test('T12: the SubagentStart render, with its Run helper line reserved, stays at or under 9,000 characters', async () => {
   const keys = ['k1', 'k2'];
-  await withServer({ orchestrator: { rules: keys }, bodies: { [OWN]: filler(OWN, 4000), k1: filler('k1', 4000), k2: filler('k2', 500) } }, async () => {
+  await withServer({ orchestrator: { rules: keys }, bodies: { [OWN]: filler(OWN, 4000), k1: filler('k1', 4000), k2: filler('k2', 750) } }, async () => {
     const plan = await resolveOrchestratorRuleText({ rootId: ROOT });
     const helper = `\nRun helper: ${'x'.repeat(100)}`;
     const free = renderOrchestratorBlock(plan);
@@ -474,7 +474,7 @@ test('AC4: hooks-config registers orchestrator-rules.mjs in the empty-matcher Se
   const entry = group.hooks.find((h) => h.command.includes('orchestrator-rules.mjs'));
   assert.ok(entry, 'registered');
   assert.equal(entry.timeout, 5);
-  assert.ok(!/orchestrator-binding|resolveOrchestratorLine|ORCHESTRATOR/.test(readFileSync(SESSION_START, 'utf8')), 'session-start.mjs holds no orchestrator line code');
+  assert.ok(!/orchestrator-binding|resolveOrchestratorLine|ORCHESTRATOR (RULES|SKILLS)/.test(readFileSync(SESSION_START, 'utf8')), 'session-start.mjs holds no orchestrator line code');
 });
 
 test('T13: a compact source gives the same block as a startup source', async () => {

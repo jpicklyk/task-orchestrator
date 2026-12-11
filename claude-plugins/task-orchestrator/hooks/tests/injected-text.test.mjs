@@ -16,7 +16,9 @@
 import './hermetic-claude-config.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -198,5 +200,74 @@ test('S13: dispatch-model-guard deny reasons (workflow and schema) match their s
   for (const mode of ['workflow', 'schema']) {
     const r = run('dispatch-model-guard.mjs', { config: ext(mode), stdin: call });
     snapshot('dispatch-model-guard.' + mode, normalize(r.out.hookSpecificOutput.permissionDecisionReason, r.fx));
+  }
+});
+// The orchestrator rule block (item 4f146489): one capture with no REST API (bundled protocol text and the not-read
+// sentence) and one against a fake server serving the measured bodies (text for the first two, pointer for the rest).
+test('S13: orchestrator-rules without a REST API matches its snapshot', () => {
+  snapshot('orchestrator-rules.project', ctx(run('orchestrator-rules.mjs', { config: PROJECT, stdin: { session_id: 's1' } })));
+});
+
+const BOUND_KEYS = ['check-remote-first', 'orchestration-discipline', 'closure-notes', 'feature-closure', 'trait-selection', 'live-checks', 'contract-change-sweep', 'test-file-ownership'];
+const PROJECT_SIZES = { 'trait-selection': 2299, 'live-checks': 4659, 'contract-change-sweep': 1723, 'test-file-ownership': 2002 };
+const sizedBody = (key, len) => {
+  let body = `# ${key}\n`;
+  while (body.length < len) body += 'Filler line of project rule text for the size snapshot.\n';
+  return body.slice(0, len - 1) + '\n';
+};
+
+test('S13: orchestrator-rules against a served rule set matches its snapshot', async () => {
+  const bodies = {};
+  for (const f of ['protocol.orchestrator', ...BOUND_KEYS]) {
+    bodies[f] = f in PROJECT_SIZES ? sizedBody(f, PROJECT_SIZES[f]) : readFileSync(join(PLUGIN, 'bundled-rules', `${f}.md`), 'utf8').replace(/\r\n/g, '\n');
+  }
+  const srv = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      const send = (obj) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(obj));
+      };
+      if (req.url === '/api/v1/ops/items_read') return send({ ok: true, data: { types: [], features: ['orchestratorBinding'], orchestrator: { rules: BOUND_KEYS, skills: ['contract-change-sweep'] } } });
+      if (req.url === '/api/v1/ops/config') {
+        const results = (JSON.parse(raw).ops ?? []).map((o) => ({ ok: true, key: o.key, rulesVersion: createHash('sha256').update(bodies[o.key], 'utf8').digest('hex'), body: bodies[o.key] }));
+        return send({ ok: true, data: { results } });
+      }
+      res.writeHead(404);
+      res.end('{}');
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const fx = { dir: tmp('to-inj-'), toHome: tmp('to-inj-home-'), tmpDir: tmp('to-inj-tmp-') };
+    mkdirSync(join(fx.dir, '.taskorchestrator'), { recursive: true });
+    writeFileSync(join(fx.dir, '.taskorchestrator', 'config.yaml'), PROJECT, 'utf-8');
+    const out = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [join(HOOKS_DIR, 'orchestrator-rules.mjs')], {
+        env: {
+          ...process.env,
+          AGENT_CONFIG_DIR: fx.dir,
+          HOME: fx.dir,
+          USERPROFILE: fx.dir,
+          CLAUDE_CONFIG_DIR: '',
+          TASK_ORCHESTRATOR_HOME: fx.toHome,
+          TASK_ORCHESTRATOR_MODE: '',
+          TASK_ORCHESTRATOR_API_URL: `http://127.0.0.1:${srv.address().port}`,
+          TEMP: fx.tmpDir,
+          TMP: fx.tmpDir,
+          TMPDIR: fx.tmpDir,
+        },
+        cwd: fx.dir,
+      });
+      let buf = '';
+      child.stdout.on('data', (c) => (buf += c));
+      child.on('close', () => resolve(buf));
+      child.stdin.end(JSON.stringify({ session_id: 's1' }));
+    });
+    snapshot('orchestrator-rules.served', normalize(JSON.parse(out).hookSpecificOutput.additionalContext, fx));
+  } finally {
+    srv.closeAllConnections?.();
+    await new Promise((r) => srv.close(r));
   }
 });

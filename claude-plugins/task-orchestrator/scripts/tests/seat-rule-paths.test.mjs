@@ -422,7 +422,7 @@ function literalsEqualTo(text, key) {
   return hits
 }
 
-for (const rel of ['scripts/run-planner-lib.mjs', 'scripts/run-exec-lib.mjs', 'scripts/run-exec.mjs', 'scripts/lib/run-verify.mjs', 'scripts/lib/run-kernel.mjs', 'hooks/seat-skill-hint.mjs', 'hooks/lib/orchestrator-binding.mjs', 'hooks/session-start.mjs', 'workflows/implement-wave.js', 'workflows/review-wave.js']) {
+for (const rel of ['scripts/run-planner-lib.mjs', 'scripts/run-exec-lib.mjs', 'scripts/run-exec.mjs', 'scripts/lib/run-verify.mjs', 'scripts/lib/run-kernel.mjs', 'hooks/seat-skill-hint.mjs', 'hooks/lib/orchestrator-binding.mjs', 'hooks/lib/orchestrator-rule-text.mjs', 'hooks/orchestrator-rules.mjs', 'hooks/session-start.mjs', 'workflows/implement-wave.js', 'workflows/review-wave.js']) {
   test(`S14 (AC1): ${rel} holds no string literal equal to a key of the table outside the generated region`, () => {
     assert.ok(IN_PLAY.length >= 6, 'fixture: the table yields its keys')
     const text = withoutRegion(readFileSync(join(PLUGIN, rel), 'utf8'))
