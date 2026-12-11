@@ -6,6 +6,8 @@
 
 **Amended 2026-12-01 ([0024](0024-seats-are-explicit.md)):** "conduct defaults" are bundled conduct rules a binding names, since the plugin keeps no defaults by seat name; the style leaving the protocol rules goes to the bound rule `seat-conduct`. Why: every binding is declared. The decision itself is unchanged: a parsed format still lives only in a protocol rule or a mechanics skill, which no declared list can drop.
 
+**Amended 2026-12-11 ([0024](0024-seats-are-explicit.md)):** a purpose grammar reaches a seat as text, on the first read of its item, rather than as a key to fetch. The decision is unchanged.
+
 ## Decision
 
 A format that Task Orchestrator's own code parses, or that a judgement it schema-checks must read, is a **parsed format**. A parsed format lives only where no schema or declared list can drop it: in a protocol rule, or in a mechanics skill, which is plugin-owned and never a binding target. A mechanics skill holds the parsed formats it reads itself (the entry skills such as `shape` and `accept`, the knowledge mechanics such as capture and prune), and it is the only home where no seat or orchestrator exists to receive a protocol rule. Protocol rules are chosen three ways:

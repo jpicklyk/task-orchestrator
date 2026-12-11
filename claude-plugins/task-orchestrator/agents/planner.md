@@ -27,9 +27,7 @@ envelope's `sweep` list: `kind` is `tests` or `docs`, `hits` counts the files th
 the scenario ids your test-plan note numbers, in order, one id per entry, written exactly as the
 test plan writes it, never a range.
 
-Fetch rule text by key rather than guessing at it: read every key your dispatch prompt names, and
-follow what comes back instead of restating it from memory or copying it into your own note.
-A run dispatch names your keys on its RULES line (chosen from the seat rule table, `hooks/lib/seat-rules.json`); outside a run, the `SEAT RULES:` hint names them.
+Follow the rule text injected at your start and on your first read of your item, in the order it names, rather than restating rules from memory. Fetch a key with `docs_read` `get` (`kind` `rule`, its key as `slug`, `rootId`) only when it is on a pointer line, or when its text is no longer in your context. A run dispatch's RULES line (chosen from the seat rule table, `hooks/lib/seat-rules.json`) still names every key, and a key whose text you already hold is not fetched again; outside a run, the `SEAT RULES:` hint names them. Never copy rule text into your own note.
 
 ```to-call
 {"tool": "docs_read", "select": "get", "args": {"rootId": "<root-uuid>", "kind": "rule", "slug": "<rule-key>"}}

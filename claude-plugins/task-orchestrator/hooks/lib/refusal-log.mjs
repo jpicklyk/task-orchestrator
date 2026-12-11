@@ -8,7 +8,10 @@
 // id or a root id) exists; otherwise nothing is sent and nothing is shown. The hook's token needs the `runs`
 // capability for `log`; a token without it is answered `forbidden` on every call and the report is dropped silently.
 // Fire and forget: the result is ignored, `dropped` included, there is no retry and no spool, and the one call is
-// bounded by LOG_TIMEOUT_MS. Neither function here ever throws or rejects.
+// bounded by LOG_TIMEOUT_MS. No function here ever throws or rejects.
+//
+// `reportRuleDigest` sends the other event, `rule.digest`: one op per seat resolution, with the number of rule keys
+// delivered to the seat as text. It never probes: it needs the caller's served `features`.
 
 import { callOp, wellKnown, apiBaseUrl } from './api-client.mjs';
 import { sessionMarkerPath, readMarker, writeMarker } from './markers.mjs';
@@ -113,5 +116,33 @@ export async function reportRefusal({ sessionId, agentType, point, entries, root
     await callOp('runs_write', { ops }, { timeoutMs });
   } catch {
     // fail-open: a refusal report never changes the hook's answer
+  }
+}
+
+const MAX_DIGEST_COUNT = 10000;
+
+/**
+ * Reports one `rule.digest` row: the number of rule keys delivered as text to one seat, one `runs_write` `log` op
+ * `{event, seat, count, sessionId, itemId}`. Sent only when `features` (the served features the caller holds) lists
+ * refusalLog, the seat and session id match the server's patterns, an anchor (item or root id) exists and count is 1
+ * to 10000 (the server refuses 0). Fire and forget: no retry, no spool, the result is ignored. Never rejects.
+ */
+export async function reportRuleDigest(opts) {
+  try {
+    const { sessionId, itemId, rootId, seat, count, features, timeoutMs = LOG_TIMEOUT_MS } = opts ?? {};
+    if (!Array.isArray(features) || !features.includes(REFUSAL_LOG_FEATURE)) return;
+    if (!Number.isInteger(count) || count < 1 || count > MAX_DIGEST_COUNT) return;
+    if (typeof seat !== 'string' || !SEAT_RE.test(seat)) return;
+    if (typeof sessionId !== 'string' || !ID_LIKE.test(sessionId)) return;
+    const item = typeof itemId === 'string' && itemId !== '' ? itemId : null;
+    const root = typeof rootId === 'string' && rootId !== '' ? rootId : null;
+    if (item === null && root === null) return;
+    if (!apiBaseUrl()) return;
+    const op = { op: 'log', event: 'rule.digest', seat, count, sessionId };
+    if (item !== null) op.itemId = item;
+    else op.rootId = root;
+    await callOp('runs_write', { ops: [op] }, { timeoutMs });
+  } catch {
+    // fail-open: a digest never changes the hook's answer
   }
 }

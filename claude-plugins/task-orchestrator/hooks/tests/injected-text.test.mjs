@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildDispatch, buildNudge } from '../retro-lib.mjs';
 import { RETIRED_3X_TOOLS } from '../../scripts/lib/contract-checks.mjs';
+import { locationFingerprint, loadBundled } from '../lib/orchestrator-rule-text.mjs';
 
 const HOOKS_DIR = fileURLToPath(new URL('../', import.meta.url));
 const PLUGIN = fileURLToPath(new URL('../../', import.meta.url));
@@ -88,8 +89,9 @@ test('S11: the contract-names baseline has no pendingPort rows for the three por
 
 // ---- S13: snapshots (drift detector) --------------------------------------------------------------
 
-function run(script, { config, stdin, env = {}, withUserConfig } = {}) {
+function run(script, { config, stdin, env = {}, withUserConfig, setup } = {}) {
   const fx = { dir: tmp('to-inj-'), toHome: tmp('to-inj-home-'), tmpDir: tmp('to-inj-tmp-') };
+  if (setup) setup(fx);
   if (config) {
     mkdirSync(join(fx.dir, '.taskorchestrator'), { recursive: true });
     writeFileSync(join(fx.dir, '.taskorchestrator', 'config.yaml'), config, 'utf-8');
@@ -270,4 +272,20 @@ test('S13: orchestrator-rules against a served rule set matches its snapshot', a
     srv.closeAllConnections?.();
     await new Promise((r) => srv.close(r));
   }
+});
+
+// The SubagentStart seat block (item 49a941bd): an implementer whose seat the cross-session cache knows gets the text of
+// its entry protocol rule at start. The cache is written into the hook's own temp folder before the hook runs.
+test('S13: subagent-start with a warm seat cache matches its snapshot', () => {
+  const rootId = '11111111-1111-1111-1111-111111111111';
+  const bundled = loadBundled(join(PLUGIN, 'bundled-rules'), ['protocol.entry-seat', 'protocol.commit']);
+  const setup = (fx) => {
+    const dir = join(fx.tmpDir, 'task-orchestrator');
+    mkdirSync(dir, { recursive: true });
+    const served = Object.fromEntries([...bundled].map(([key, b]) => [key, { hash: b.hash }]));
+    const cache = { v: 1, rootId, configFingerprint: locationFingerprint({ text: PROJECT }), seats: { implementer: { protocol: 'protocol.entry-seat', commit: true, ambiguous: false } }, served };
+    writeFileSync(join(dir, `seat-rule-sets-${rootId}.json`), JSON.stringify(cache), 'utf8');
+  };
+  const r = run('subagent-start.mjs', { config: PROJECT, setup, stdin: { session_id: 's1', agent_id: 'a1', agent_type: 'task-orchestrator:implementer' } });
+  snapshot('subagent-start.seat', ctx(r));
 });

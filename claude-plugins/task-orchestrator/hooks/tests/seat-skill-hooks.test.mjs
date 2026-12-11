@@ -168,7 +168,13 @@ function run(hook, payload, fx, extra = {}) {
 }
 
 const parse = (res) => (res.stdout.trim() === '' ? {} : JSON.parse(res.stdout));
-const isEmptyOut = (res) => res.stdout.trim() === '' || res.stdout.trim() === '{}';
+// An allowed call is empty, or carries only the seat-rules digest (context, never a refusal).
+const isEmptyOut = (res) => {
+  const t = res.stdout.trim();
+  if (t === '' || t === '{}') return true;
+  const o = JSON.parse(t).hookSpecificOutput;
+  return !!o && Object.keys(o).sort().join() === 'additionalContext,hookEventName' && o.additionalContext.startsWith('SEAT RULES DIGEST:');
+};
 const isDeny = (res) => parse(res).hookSpecificOutput?.permissionDecision === 'deny' || parse(res).decision === 'block';
 const denyReason = (res) => parse(res).hookSpecificOutput?.permissionDecisionReason ?? '';
 const contextOf = (res) => parse(res).hookSpecificOutput?.additionalContext ?? '';
@@ -725,11 +731,12 @@ test('S18: the gate and the record make no REST request even with a URL set', as
     await run(GATE, upsertCall(s, 'agent-1', 'work'), fx, { apiUrl: server.origin });
     await run(RECORD, skillCall(s, 'agent-1', 'p:a'), fx, { apiUrl: server.origin });
     assert.equal(server.requests.length, 0, JSON.stringify(server.requests));
-    // Twin: the hint, with the same URL, does make requests, so the zero above can fail. D7: the schema read plus one served-rule-keys read.
+    // Twin: the hint, with the same URL, does make requests, so the zero above can fail. D7: the schema read, one served-rule-keys read and (item 49a941bd, D3) one batched rule body read.
     await boot(server, fx, s);
-    assert.equal(server.requests.length, 2, JSON.stringify(server.requests.map((r) => [r.url, r.body.select ?? r.body?.ops?.[0]?.op])));
+    assert.equal(server.requests.length, 3, JSON.stringify(server.requests.map((r) => [r.url, r.body.select ?? r.body?.ops?.[0]?.op])));
     assert.equal(server.requests.filter((r) => r.url === '/api/v1/ops/items_read' && r.body.select === 'schema').length, 1);
-    assert.equal(server.requests.filter((r) => r.url === '/api/v1/ops/config' && r.body?.ops?.[0]?.op === 'rules').length, 1);
+    assert.equal(server.requests.filter((r) => r.url === '/api/v1/ops/config' && r.body?.ops?.[0]?.op === 'rules' && r.body.ops[0].key === undefined).length, 1);
+    assert.equal(server.requests.filter((r) => r.url === '/api/v1/ops/config' && r.body?.ops?.[0]?.op === 'rules' && r.body.ops[0].key !== undefined).length, 1);
   });
 });
 

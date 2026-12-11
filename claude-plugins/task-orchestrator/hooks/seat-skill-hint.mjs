@@ -26,11 +26,17 @@
 // Output: additionalContext beginning `SEAT SKILLS:` when a skill is required, naming the binding source
 // (`Binding source: schema.`, the only one: every binding is the schema's) and telling an agent whose skill cannot
 // load to stop and report; then, whenever a protocol key resolves (lib/seat-rules.mjs, hooks/lib/seat-rules.json),
-// a `SEAT RULES:` line naming its rule keys in order: the seat's protocol key, the commit protocol for a writing
+// a `SEAT RULES:` block naming its rule keys in order: the seat's protocol key, the commit protocol for a writing
 // seat, the grammar of its parsed-format notes (by `purpose`), then the seat's own rules (note-derived, then its declared list; a seat that declares none adds none). Served
 // keys come from one `config` op `rules` read (lib/served-rules.mjs) for the located config's project.rootId,
-// in the same time budget; when that read does not answer, the keys are not filtered and the line says to skip
+// in the same time budget; when that read does not answer, the keys are not filtered and the text says to skip
 // another key that answers not_found. Rule keys are hint only: nothing is recorded or refused for a rule.
+// A subagent's block carries rule TEXT (lib/seat-rule-text.mjs renderFirstReadBlock) for the keys it does not already
+// hold from its start block, as much as fits under 9000 characters beside the skills text, and one batched body read
+// supplies it (a failed read falls back to the seat cache, then to key pointers). The main session's line stays a key
+// pointer line. Both paths merge the item's seats and the hashes read into the cross-session seat cache; a subagent
+// also sends one digest row (lib/refusal-log.mjs) counting the keys delivered as text, and updates its
+// per-agent `seat-rules` marker.
 // Else `{}`. Fail-open: any error emits `{}`.
 
 import { isPlain } from './lib/plain.mjs';
@@ -40,10 +46,21 @@ import { contextOutput } from './lib/emit.mjs';
 import { runHook } from './lib/hook-main.mjs';
 import { parseToolResult } from './lib/envelope.mjs';
 import { existsSync } from 'node:fs';
-import { sessionMarkerPath, createMarkerOnce } from './lib/markers.mjs';
+import { sessionMarkerPath, createMarkerOnce, readMarker, writeMarker } from './lib/markers.mjs';
 import { identitySeats, seatEntryFor, seatNameFor, seatSkillsFor, SEAT_SKILLS_FEATURE } from './lib/seat-skills.mjs';
 import { loadSeatRules, seatRoleOf, seatRulesFor, promptKeysFor, seatProtocolFor, grammarRulesFor, SEAT_RULES_PREFIX } from './lib/seat-rules.mjs';
 import { loadServedRuleKeys, RULES_TIMEOUT_MS } from './lib/served-rules.mjs';
+import { makeDeadline } from './lib/deadline.mjs';
+import {
+  BUNDLED_DIR,
+  ORCHESTRATOR_TEXT_CEILING,
+  loadBundled,
+  readServed,
+  pickRuleSource,
+  locationFingerprint,
+} from './lib/orchestrator-rule-text.mjs';
+import { readSeatCache, writeSeatCache, cacheEntriesFor, resolveCachedRuleItems, renderFirstReadBlock } from './lib/seat-rule-text.mjs';
+import { reportRuleDigest } from './lib/refusal-log.mjs';
 import { locateConfig } from './config-locator.mjs';
 import {
   SEAT_SKILLS_PREFIX,
@@ -60,6 +77,9 @@ import {
 
 const SCHEMA_TIMEOUT_MS = 1500;
 const DEADLINE_MS = 4000;
+const BODY_TIMEOUT_MS = 1500;
+const BODY_RESERVE_MS = 900;
+const DIGEST_MIN_MS = 100;
 const ITEM_ID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{8,32})$/i;
 const deadline = Date.now() + (DEADLINE_MS - process.uptime() * 1000);
 
@@ -108,14 +128,17 @@ async function ruleContextFor(sessionId) {
   if (ruleContext !== undefined) return ruleContext;
   let rootId = null;
   let served = null;
+  let fingerprint = null;
   try {
-    rootId = locateConfig().rootId || null;
+    const loc = locateConfig();
+    rootId = loc.rootId || null;
+    fingerprint = locationFingerprint(loc);
     const t = Math.min(RULES_TIMEOUT_MS, deadline - Date.now() - 250);
     if (rootId && t >= 100) served = await loadServedRuleKeys(sessionId, rootId, { timeoutMs: t });
   } catch {
     served = null;
   }
-  ruleContext = { rootId, served };
+  ruleContext = { rootId, served, fingerprint };
   return ruleContext;
 }
 
@@ -125,13 +148,14 @@ function noteSkillNames(n) {
 }
 
 /**
- * The SEAT RULES line for a seat on an item, or null when no protocol key resolves. The seat's entry (its declared
- * entry, or its default seat entry on a seat-less item; a fix-cycle seat reads its base seat's) gives its phase,
- * enters, writes and declared rules; a seat with no entry takes the item's phase, does not enter, writes in work and
- * declares nothing. The seat's notes in that phase (every one on a schema without seats) give the note-derived rules
- * and the grammar rules.
+ * The rules a seat on an item is bound to: {keys, protocolKey, rootId, served, seats}, or null when no protocol key
+ * resolves. The seat's entry (its declared entry, or its default seat entry on a seat-less item; a fix-cycle seat reads
+ * its base seat's) gives its phase, enters, writes and declared rules; a seat with no entry takes the item's phase,
+ * does not enter, writes in work and declares nothing. The seat's notes in that phase (every one on a schema without
+ * seats) give the note-derived rules and the grammar rules. `seats` is the cache rows of every seat of the served
+ * schema ([] on the old path, which serves no writes fact).
  */
-async function rulesText(input, facts, seat, phase, itemId) {
+async function ruleSet(input, facts, seat, phase) {
   const table = loadSeatRules();
   const entry = seatEntryFor(identitySeats(facts), seat, phase);
   const seatPhase = (entry && nonEmpty(entry.phase)) || phase;
@@ -155,7 +179,7 @@ async function rulesText(input, facts, seat, phase, itemId) {
     role = seatRoleOf(stage);
     if (!role || !table.roles[role]) return null;
   }
-  const { rootId, served } = await ruleContextFor(input.session_id);
+  const { rootId, served, fingerprint } = await ruleContextFor(input.session_id);
   const noteRules = [];
   if (served) {
     for (const n of owned) for (const k of noteSkillNames(n)) if (served.has(k) && !noteRules.includes(k)) noteRules.push(k);
@@ -164,13 +188,111 @@ async function rulesText(input, facts, seat, phase, itemId) {
   const { rules } = seatRulesFor(table, { role, seat, enters, writes, declared: entry ? entry.rules : undefined, noteRules, grammar, served, protocol });
   const keys = promptKeysFor(table, { ...stage, rules });
   if (keys.length === 0) return null;
-  const protocolKey = keys[0];
-  const where = rootId ? `(rootId ${rootId})` : '(rootId: your project root)';
+  return { keys, protocolKey: keys[0], rootId, served, fingerprint, seats: seatsServed ? cacheSeatRows(table, facts) : [] };
+}
+
+/** The cache rows [{name, protocol, commit, agent?}] of every seat the served schema lists (the orchestrator excluded). */
+function cacheSeatRows(table, facts) {
+  const rows = [];
+  for (const s of identitySeats(facts)) {
+    if (!nonEmpty(s.name) || s.name === 'orchestrator') continue;
+    const enters = s.enters === true;
+    const writes = typeof s.writes === 'boolean' ? s.writes : s.phase === 'work';
+    const protocol = seatProtocolFor(table, { enters, writes });
+    if (!protocol) continue;
+    rows.push({ name: s.name, protocol, commit: writes && !!table.capabilities?.commit, ...(nonEmpty(s.agent) ? { agent: s.agent } : {}) });
+  }
+  return rows;
+}
+
+/** The main session's SEAT RULES line: key pointers only, as it always was. */
+function pointerLine(rs, seat, itemId) {
+  const where = rs.rootId ? `(rootId ${rs.rootId})` : '(rootId: your project root)';
   let text =
     `${SEAT_RULES_PREFIX} you are the ${seat} seat on item ${itemId}. Fetch each of these rule keys with config op "rules" ` +
-    `${where} and follow it, in this order: ${keys.join(', ')}. A not_found answer for ${protocolKey} is fatal: stop and report it.`;
-  if (!served) text += ' A not_found answer for any other key: skip that key.';
+    `${where} and follow it, in this order: ${rs.keys.join(', ')}. A not_found answer for ${rs.protocolKey} is fatal: stop and report it.`;
+  if (!rs.served) text += ' A not_found answer for any other key: skip that key.';
   return text;
+}
+
+/**
+ * Reads the body of every key of the set in one batched `config` call, then settles each key's source:
+ * {items, served, bundled}. items: {key, status: 'text', source, hash, body} | {key, status: 'pointer'} | {key, status:
+ * 'skipped'} (not served and not the protocol key). A key whose read is unusable (or the read failing or late) falls
+ * back to the old cache's entry by the hash rule, else it is a pointer. No read at all when no root or no time.
+ */
+async function readRuleItems(rs) {
+  const bundled = loadBundled(BUNDLED_DIR, rs.keys);
+  let served = null;
+  const t = Math.min(BODY_TIMEOUT_MS, deadline - Date.now() - BODY_RESERVE_MS);
+  if (rs.rootId && t >= 100) {
+    try {
+      served = await readServed(makeDeadline(t, Date.now()), rs.rootId, rs.keys);
+    } catch {
+      served = null;
+    }
+  }
+  const cache = rs.fingerprint ? readSeatCache(rs.rootId, rs.fingerprint) : null;
+  const cached = resolveCachedRuleItems({ keys: rs.keys, cache });
+  const items = rs.keys.map((key, i) => {
+    const s = served ? served[i] : { kind: 'unusable' };
+    if (s.kind === 'ok') {
+      const pick = pickRuleSource(s, bundled.get(key) ?? null);
+      return pick ? { key, status: 'text', ...pick } : { key, status: 'pointer' };
+    }
+    if (s.kind === 'not_found' && key !== rs.protocolKey) return { key, status: 'skipped' };
+    return s.kind === 'not_found' ? { key, status: 'pointer' } : cached[i];
+  });
+  return { items, served, bundled };
+}
+
+/** Merges the item's seats and the hashes just read into the cross-session cache. Adds no context; never throws. */
+function writeCache(rs, read) {
+  try {
+    if (!rs.rootId || !rs.fingerprint || rs.seats.length === 0) return;
+    writeSeatCache({ rootId: rs.rootId, fingerprint: rs.fingerprint, seats: rs.seats, served: read.served ? cacheEntriesFor(rs.keys, read.served, read.bundled) : {} });
+  } catch {
+    // fail-open
+  }
+}
+
+/**
+ * The subagent's first-read SEAT RULES block: {text, count} or null. Rule text for the keys the seat does not already
+ * hold from its start block, as much as fits beside `reserve` characters; the per-agent `seat-rules` marker is
+ * updated; count is the number of keys delivered as text at start and now.
+ */
+async function firstReadBlock(input, rs, seat, itemId, reserve) {
+  const read = await readRuleItems(rs);
+  writeCache(rs, read);
+  const agentId = input.agent_id;
+  const path = sessionMarkerPath(input.session_id, 'seat-rules', agentId);
+  const prior = readMarker(path, {});
+  const start = Array.isArray(prior.start) ? prior.start.filter((h) => isPlain(h) && nonEmpty(h.key) && nonEmpty(h.hash)) : [];
+  const block = renderFirstReadBlock({
+    seat,
+    itemId,
+    rootId: rs.rootId,
+    items: read.items,
+    protocolKey: rs.protocolKey,
+    servedKnown: !!rs.served,
+    startHeld: start,
+    reserve,
+    ceiling: ORCHESTRATOR_TEXT_CEILING,
+  });
+  if (block.text === '') return null;
+  const byKey = new Map(read.items.map((it) => [it.key, it]));
+  writeMarker(path, {
+    ...prior,
+    itemId,
+    seat,
+    rootId: rs.rootId,
+    order: read.items.filter((it) => it.status !== 'skipped').map((it) => it.key),
+    read: block.injected.map((k) => ({ key: k, hash: byKey.get(k).hash, source: byKey.get(k).source })),
+    pointer: block.pointer,
+    gated: typeof prior.gated === 'number' ? prior.gated : 0,
+  });
+  const delivered = new Set([...start.map((h) => h.key), ...block.injected]);
+  return { text: block.text, count: delivered.size };
 }
 
 /**
@@ -230,8 +352,15 @@ async function subagent(input, triggers) {
     const parts = [];
     if (required.length > 0 && skillsChanged) parts.push(hintText({ ...resolved, itemId: t.itemId, required }));
     if (seatChanged) {
-      const rules = await rulesText(input, facts, seat, t.phase, t.itemId);
-      if (rules) parts.push(rules);
+      const rs = await ruleSet(input, facts, seat, t.phase);
+      const block = rs ? await firstReadBlock(input, rs, seat, t.itemId, parts.length > 0 ? parts.join('\n').length + 1 : 0) : null;
+      if (block) {
+        parts.push(block.text);
+        const left = deadline - Date.now();
+        if (left >= DIGEST_MIN_MS) {
+          await reportRuleDigest({ sessionId: input.session_id, itemId: t.itemId, seat, count: block.count, features: facts.features, timeoutMs: Math.min(750, left - 50) });
+        }
+      }
     }
     return parts.length ? parts.join('\n') : null;
   }
@@ -249,11 +378,15 @@ async function mainSession(input, triggers) {
     if (!seat) continue;
     const resolved = resolveFor(facts, seat, t.phase);
     if (!resolved) continue;
-    const rules = await rulesText(input, facts, seat, t.phase, t.itemId);
-    if (resolved.skills.length === 0 && !rules) continue;
+    const rs = await ruleSet(input, facts, seat, t.phase);
+    if (resolved.skills.length === 0 && !rs) continue;
     if (!createMarkerOnce(sessionMarkerPath(input.session_id, `seat-skill-hint-${hash16(`${t.itemId}::${t.phase}`)}`))) continue;
     if (resolved.skills.length > 0) lines.push(hintText({ ...resolved, itemId: t.itemId, required: resolved.skills }));
-    if (rules) lines.push(rules);
+    if (rs) {
+      lines.push(pointerLine(rs, seat, t.itemId));
+      // The main session gets no rule text and sends no digest: it only keeps the seat cache current.
+      writeCache(rs, await readRuleItems(rs));
+    }
   }
   return lines.length ? lines.join('\n') : null;
 }
