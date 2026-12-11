@@ -1082,6 +1082,20 @@ Profiles: director, orchestration; capability `read`.
 
 Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
 
+<a id="report-refusals"></a>
+### `report` select `refusals`
+
+Profiles: director, orchestration; capability `read`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| `rootId` | string | no |
+| `since` | string | no |
+| `until` | string | no |
+| `runId` | string | no |
+
+Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
+
 ## `runs_read` (select)
 
 Profiles: director, orchestration.
@@ -1262,3 +1276,23 @@ Profiles: orchestration; capability `runs`.
 | `links` | array of object | no |
 
 Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`
+
+<a id="runs_write-log"></a>
+### `runs_write` op `log`
+
+REST only; capability `runs`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| `event` | string: guard.refused \| rule.digest | yes |
+| `point` | string: dispatch \| seat_entry \| exit | no |
+| `check` | string | no |
+| `agentType` | string | no |
+| `seat` | string | no |
+| `itemId` | string | no |
+| `runId` | string | no |
+| `rootId` | string | no |
+| `sessionId` | string | no |
+| `count` | integer | no |
+
+Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unavailable`, `unknown_parameter`
