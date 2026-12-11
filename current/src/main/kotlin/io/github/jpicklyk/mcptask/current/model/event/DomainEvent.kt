@@ -817,7 +817,8 @@ sealed class DomainEvent {
 
     /**
      * A plugin guard refused a call at [point] on [check] for an agent of [agentType]. The row is stamped with [runStamp]
-     * (or [sessionStamp] when there is no run) and [seatStamp]. [overflow] marks the one row written when the cap was
+     * (the request's run, else the calling seat token's run) and [seatStamp]; with no run its cap is counted on [sessionStamp],
+     * else on the root. [overflow] marks the one row written when the cap was
      * reached: later refusals are dropped, so counts after it are a lower bound. Never the refused call's text.
      */
     data class GuardRefused(
@@ -845,7 +846,10 @@ sealed class DomainEvent {
             }
     }
 
-    /** The rolled-up count of rule deliveries to one seat: one row per (run or session, entity, seat), the first write wins. */
+    /**
+     * The rolled-up count of rule deliveries to one seat: one row per (run or session, entity, seat), the first write wins. The run
+     * is [runStamp] (the request's run, else the calling seat token's run); [sessionStamp] keys it when there is none.
+     */
     data class RuleDigest(
         override val entityId: UUID,
         override val rootId: UUID,

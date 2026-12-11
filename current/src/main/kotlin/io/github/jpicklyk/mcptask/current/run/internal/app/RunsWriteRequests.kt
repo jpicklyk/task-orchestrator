@@ -42,9 +42,10 @@ private const val HINTS_DOC =
 private const val ITEM_DOC = "Item id: UUID or 8-32 hex."
 private const val LINKS_DOC = "Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url."
 private const val SEAT_DOC =
-    "A seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes)."
+    "A seat name. On assign, a seat of the item's schema (implementer or planner when it has none, plus reviewer when " +
+        "it has review notes)."
 private const val SESSION_DOC = "The calling session's id, 1 to 128 letters, digits, : _ . -."
-private const val ROOT_DOC = "The root item the run belongs to. Item id: UUID or 8-32 hex."
+private const val ROOT_DOC = "The root item the run or event belongs to. Item id: UUID or 8-32 hex."
 
 /** How the calling seat ended: the outcomes a seat reports itself (`superseded` and `run_closed` are server-only). */
 @Serializable

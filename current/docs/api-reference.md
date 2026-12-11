@@ -1843,7 +1843,7 @@ once in the tool's own schema (`describe: true`).
 
 **Selects.** `usage` (the `call_log` usage aggregate, windows up to 400 days), `gates`, `notes` and `contention` (aggregates over
 the `events` table, windows up to 31 days), `waste` (call-pattern waste signals, windows up to 7 days), `rollup`
-(one subtree as one object, windows up to 31 days, or one whole run as one object) `board` (what needs attention
+(one subtree as one object, windows up to 31 days, or one whole run as one object), `board` (what needs attention
 now, no window) and `refusals` (guard refusals, rule digests and rejection codes as counts, one run or a window up to 31 days).
 
 | Select | Answer (`data`) |
@@ -2217,10 +2217,12 @@ most 32. Any token with `runs` whose scope reaches the run can stamp any key, `r
 `runs_read` `list` with `unmarked: retro`. Treat a mark as a hint, not as proof that the named work happened.
 
 **Refusal log.** `log` stores codes and ids only (`point`, `check`, `agentType`, `seat`, an item id and a count), never the
-text of a refused call; an unknown field is `unknown_parameter`. `guard.refused` rows are keyed by the run, else by
-`sessionId`, else by `rootId`: 200 rows are kept per key, the 201st call writes one row with `overflow: true`, and later calls
-answer `recorded: false, dropped: cap`. A `rule.digest` needs a `runId` or `sessionId` and is one row per (run or session,
-item or root, seat): the first write wins and a repeat answers `dropped: duplicate`. A drop is never an error, so a hook
+text of a refused call; an unknown field is `unknown_parameter`. `guard.refused` rows are keyed by the run (the
+`runId`, else the run of a top-level `seatToken` the call carries), else by `sessionId`, else by `rootId`: 200 rows are kept per
+key, the 201st call writes one row with `overflow: true`, and later calls answer `recorded: false, dropped: cap`. The row is
+stored under the key its count reads, so a call under a seat token counts and stores on the token's run. A `rule.digest` needs a
+`runId` or `sessionId` in the request and is one row per (run or session, item or root, seat), the run again being the seat
+token's when the request names none: the first write wins and a repeat answers `dropped: duplicate`. A drop is never an error, so a hook
 does not retry. Both are activity events, pruned with the other activity rows ([Data Retention](./fleet-deployment.md#data-retention)).
 Read them with `report` `refusals`.
 
@@ -2233,7 +2235,7 @@ Open, update, close, pause, resume, reissue and mark runs, log guard events; ass
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `rootId` | string | yes | The root item the run belongs to. Item id: UUID or 8-32 hex. |
+| `rootId` | string | yes | The root item the run or event belongs to. Item id: UUID or 8-32 hex. |
 | `items` | array of string | no | Member items, at most 500. Each is an item of the root that has a lifecycle and is in no other open run. |
 | `scopeId` | string | no | An item the run is scoped to. Item id: UUID or 8-32 hex. |
 | `label` | string | no | A short label, at most 64 characters. |
@@ -2309,7 +2311,7 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 | --- | --- | --- | --- |
 | `runId` | string | yes | Run id: UUID or 8-32 hex. |
 | `itemId` | string | yes | Item id: UUID or 8-32 hex. |
-| `seat` | string | yes | A seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). |
+| `seat` | string | yes | A seat name. On assign, a seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). |
 | `hints` | map of string | no | Short structured hints for the run's orchestrator, string to string. On update they replace the stored hints. |
 
 Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `run_at_capacity`, `run_closed`, `run_paused`, `unauthenticated`, `unavailable`, `unknown_parameter`
@@ -2324,7 +2326,7 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 
 Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`
 
-**`runs_write` op `log`** (REST only; capability `runs`): Record a guard.refused or rule.digest event. REST only. Names a root in scope through itemId, runId or rootId. guard.refused: point, check and agentType; at most 200 rows are kept per run, else per sessionId, else per root, then one overflow row and later calls drop. rule.digest: seat and count, with a runId or sessionId; one per (run or session, item or root, seat), the first wins. Returns recorded and, when dropped, dropped (cap or duplicate); a drop is not an error.
+**`runs_write` op `log`** (REST only; capability `runs`): Record a guard.refused or rule.digest event. REST only. Names a root in scope through itemId, runId or rootId. guard.refused: point, check and agentType; at most 200 rows are kept per run (the runId, else the seat token's run), else per session, else per root, then one overflow row and later calls drop. rule.digest: seat and count, with a runId or sessionId; one per (run or session, item or root, seat), the first wins. Returns recorded and, when dropped, dropped (cap or duplicate); a drop is not an error.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -2332,10 +2334,10 @@ Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `par
 | `point` | string: dispatch \| seat_entry \| exit | no | guard.refused only: dispatch, seat_entry or exit. |
 | `check` | string | no | guard.refused only: the guard check's code, lowercase letters, digits, - and _, starting with a letter, at most 64 characters. |
 | `agentType` | string | no | guard.refused only: the refused agent's type, 1 to 128 letters, digits, : _ . -. |
-| `seat` | string | no | A seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). |
+| `seat` | string | no | A seat name. On assign, a seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). |
 | `itemId` | string | no | Item id: UUID or 8-32 hex. |
 | `runId` | string | no | Run id: UUID or 8-32 hex. |
-| `rootId` | string | no | The root item the run belongs to. Item id: UUID or 8-32 hex. |
+| `rootId` | string | no | The root item the run or event belongs to. Item id: UUID or 8-32 hex. |
 | `sessionId` | string | no | The calling session's id, 1 to 128 letters, digits, : _ . -. |
 | `count` | integer | no | rule.digest only: the number of rules delivered, 1 to 10000. |
 

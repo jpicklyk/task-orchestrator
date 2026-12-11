@@ -29,10 +29,10 @@ internal val runsLogOp =
         name = "log",
         doc =
             "Record a guard.refused or rule.digest event. REST only. Names a root in scope through itemId, runId or rootId. " +
-                "guard.refused: point, check and agentType; at most $GUARD_CAP rows are kept per run, else per sessionId, " +
-                "else per root, then one overflow row and later calls drop. rule.digest: seat and count, with a runId or " +
-                "sessionId; one per (run or session, item or root, seat), the first wins. Returns recorded and, when " +
-                "dropped, dropped (cap or duplicate); a drop is not an error.",
+                "guard.refused: point, check and agentType; at most $GUARD_CAP rows are kept per run (the runId, else the " +
+                "seat token's run), else per session, else per root, then one overflow row and later calls drop. " +
+                "rule.digest: seat and count, with a runId or sessionId; one per (run or session, item or root, seat), the " +
+                "first wins. Returns recorded and, when dropped, dropped (cap or duplicate); a drop is not an error.",
         profiles = emptySet(),
         capability = ApiCapability.RUNS,
         services = RunToolServices::class,
@@ -42,7 +42,10 @@ internal val runsLogOp =
         execute = { _, ctx, req -> logRunEvent(ctx, req) }
     )
 
-/** Raw `guard.refused` rows kept per run, per session (no run) or per root (no run, no session); the next call writes one overflow row. */
+/**
+ * Raw `guard.refused` rows kept per run (the request's run, else the calling seat token's run), per session (no run) or per
+ * root (no run, no session); the next call writes one overflow row.
+ */
 internal const val GUARD_CAP = 200
 
 private val CHECK_CODE = Regex("^[a-z][a-z0-9_-]{0,63}$")
@@ -111,17 +114,21 @@ private suspend fun WriteScope<RunStoreProvider>.logRunEvent(
     }
 
     val entityId = item?.id ?: rootId
-    val runStamp = run?.id
+    // The key the counts read is exactly the key the row is stored under: the recorder would fill a missing stamp from
+    // the call (a seat token's run and seat, the call's session), so those fallbacks are resolved here and stamped.
+    val runStamp = run?.id ?: ctx.seat?.runId
+    val seatStamp = req.seat ?: ctx.seat?.seat
+    val sessionStamp = req.sessionId ?: ctx.sessionId
     val runs = stores.runStore()
     if (digest) {
-        val seen = runs.countKeyedEvents(DomainEvent.RULE_DIGEST, runStamp, req.sessionId, rootId, entityId, req.seat)
+        val seen = runs.countKeyedEvents(DomainEvent.RULE_DIGEST, runStamp, sessionStamp, rootId, entityId, req.seat)
         if (seen > 0) return Outcome.Ok(dropped(DROP_DUPLICATE))
         events.record(
-            DomainEvent.RuleDigest(entityId, rootId, checkNotNull(req.count), item?.id, runStamp, req.seat, req.sessionId)
+            DomainEvent.RuleDigest(entityId, rootId, checkNotNull(req.count), item?.id, runStamp, seatStamp, sessionStamp)
         )
         return Outcome.Ok(buildJsonObject { put("recorded", true) })
     }
-    val stored = runs.countKeyedEvents(DomainEvent.GUARD_REFUSED, runStamp, req.sessionId, rootId)
+    val stored = runs.countKeyedEvents(DomainEvent.GUARD_REFUSED, runStamp, sessionStamp, rootId)
     if (stored > GUARD_CAP) return Outcome.Ok(dropped(DROP_CAP))
     events.record(
         DomainEvent.GuardRefused(
@@ -133,8 +140,8 @@ private suspend fun WriteScope<RunStoreProvider>.logRunEvent(
             itemId = item?.id,
             overflow = stored == GUARD_CAP,
             runStamp = runStamp,
-            seatStamp = req.seat,
-            sessionStamp = req.sessionId
+            seatStamp = seatStamp,
+            sessionStamp = sessionStamp
         )
     )
     return Outcome.Ok(buildJsonObject { put("recorded", true) })
