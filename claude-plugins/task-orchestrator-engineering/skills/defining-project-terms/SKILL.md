@@ -1,6 +1,6 @@
 ---
 name: defining-project-terms
-description: "Rules for a project's glossary and domain names. Use when writing or editing a GLOSSARY.md, naming a new domain type, file or field in a project that has one, choosing between two words for one thing, or deciding whether a choice needs a decision record."
+description: "Rules for a project's glossary and domain names. Use whenever a name is chosen or changed in a project that has a glossary: a class, type, module, field, config key, file or command; when asked what to call something or which of two words wins; when a GLOSSARY.md is written or edited; and when deciding whether a naming choice needs a decision record. Load it before proposing or applying a name, not after."
 user-invocable: false
 ---
 
