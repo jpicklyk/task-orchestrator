@@ -124,7 +124,7 @@ One row per system concept. **Owning zone** is the target. **Seam** names the pl
 | M56 | Project instruction file content | Z5 | C1, S49 | Every session | None | fixed 2026-11-26: design records and process moved out of `CLAUDE.md` to [0001](decisions/0001-two-session-layers.md), [0002](decisions/0002-director-on-orchestrator-tools.md), [0018](decisions/0018-content-placement.md) and the `repo-architecture` and `implement` project skills |
 | M57 | Output style | Z6 | S48 | Host | None | clean |
 | M58 | Auto memory | Z6 | S50 | Host | None | leak in personal files; the user's call |
-| M59 | SubagentStart pointer | Z2 | S51 | Seat agents | None | leak: reaches implementer and reviewer agents only |
+| M59 | Seat rule text | Z2 | S51 | Seat agents | None | exists |
 | M60 | SessionStart orchestration core | Z2 | S52, S20, S45 | Main session | None | leak: presentation, closure policy and orchestrator prose; closed by S45, S46 |
 | M61 | Agent definitions | Z2 | none | Subagent | Tool list | leak: protocol in prose; dogfood note keys |
 | M62 | MCP instructions and `@Doc` | Z1 | S53 | Every client | Server, goldens | clean |

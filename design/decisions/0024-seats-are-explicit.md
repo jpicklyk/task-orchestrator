@@ -8,6 +8,8 @@
 
 **Amended 2026-12-02:** a type whose items run in a run declares its seats, and a seat-less type is worked inline; "silent" and "declares no list" are defined after layer inheritance; the agent-file guardrail is scoped to the plugin's agent files; seat identity matches declared names only; GLOSSARY.md joins the consequences. Why: a review of the records found seat-less types left with no dispatch under the first text, and three wordings that read as contradictions.
 
+**Amended 2026-12-11:** a SubagentStart hook now injects the text of a seat's protocol rule (and `protocol.commit` for a writing seat), and the first read of its item injects the text of its other bound rules, each within the host's 10,000-character cap and with a pointer for what does not fit; the skill gate adds a digest of the bound keys at its gate points and still refuses nothing. Why: the injection rejected below was for skill text, which overflows the cap; rule text is smaller, and a seat that was only told to fetch its rules did not always do so.
+
 ## Decision
 
 Everything a seat or the orchestrator is bound to is resolved from what the config declares, and nothing from a table the config does not show. A seat's `skills:` and `rules:` and the orchestrator binding's `rules:` and `skills:` are plain lists that state the whole binding; a seat or binding that declares no list, after the two config layers are resolved (below), is bound to nothing. The plugin keeps no defaults by seat name and no orchestrator defaults row, and the `{ add: [...] }` form is removed. Setup templates ([0009](0009-setup-applies-tested-templates.md)) write the plugin's recommended lists into a project's config once, where they are visible and pinned.
