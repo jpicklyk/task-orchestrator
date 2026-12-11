@@ -191,5 +191,5 @@ test('R7: the skill files carry the refusals text', () => {
   assert.match(evaluation, /Refusals:/)
   assert.match(text('skills/session-retrospective/references/routing.md'), /guard-refusals/)
   assert.match(text('skills/session-retrospective/SKILL.md'), /`refusals`/)
-  assert.match(text('skills/configure-server/SKILL.md'), /`runs`[^.]*refusal log/)
+  assert.match(text('skills/configure-server/SKILL.md'), /refusal log[\s\S]{0,120}`runs`/)
 })

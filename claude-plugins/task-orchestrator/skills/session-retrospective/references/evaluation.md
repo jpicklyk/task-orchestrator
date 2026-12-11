@@ -11,6 +11,7 @@ Item count and outcome distribution: success, partial, failed, skipped, and `imp
 - the first-review fail rate (items whose first verdict was Fail over items reviewed), the combined friction list and the combined observations;
 - `fixCycle`: loop tokens and their share of the run's tokens, the cycles (item, cause, seats, model, effort, tokens, verdict) and the seats with unknown tokens. State how far to trust them: unknown-token seats are gaps, and runs from before effort and cause were recorded have three-field rows;
 - `reviewFails`: the failed reviews by class (`mechanical`, `ruling-needed`) and by ruler (`byRuler`), the fix seats dispatched and the fix rounds, for the run and for each item that failed. Name an item that failed twice or more, and say when most Fails were `ruling-needed` (the plan, not the build, was short);
+- `refusals`: `byCheck` and `rejections`; say when `overflow` or `byCheckPartial` is set (the counts are lower bounds), and that the window covers every session on the root;
 - `noteVolume` against its `baselines`, and what moved. The report counts every upsert, so a run with many rewrites reads higher than a baseline measured on final bodies: say so beside the figures when `rewrites` is not small. The `maxLength` cap is advisory under the default `warn` mode (`reject` refuses the write);
 - `defects` grouped by `fingerprint`, each with its item ids.
 
@@ -39,14 +40,15 @@ If meta-findings warrant it, re-upsert the current retrospective's `improvement-
 
 ## Session metrics note
 
-The `session-metrics` queue note carries: item counts and outcomes, schema usage, the `noteVolume` figures (work-role `avgBytes`, `maxLength` overruns, the baselines and what moved), the `fixCycle` figures, the `reviewFails` figures (`Review fails: <fails> (mechanical <n>, ruling-needed <n>), ruled by <ruler> <n>, ..., fix seats <n>, fix rounds <n>`, `Review fails: none` when there were none), and the session coverage. Session coverage is the `sessionCoverage` table (`| class | agents | input | cacheWrite | cacheRead | output | tokens |`, one row per class, then `main`), the line `Recorded share: <recorded> of <total> tokens (<pct>%)`, the unlabelled agents by label with their tokens, and the red-proof `agent-meters=` lines beside the table; with no session folder or a failed sweep it reads `Session coverage: not measured (<reason>)`. Step 8b adds `Retrospective cost: ...`.
+The `session-metrics` queue note carries: item counts and outcomes, schema usage, the `noteVolume` figures (work-role `avgBytes`, `maxLength` overruns, the baselines and what moved), the `fixCycle` figures, the line `Refusals: <point>/<check> <count>, ...` (`Refusals: none`, or `Refusals: not measured (<reason>)`), the `reviewFails` figures (`Review fails: <fails> (mechanical <n>, ruling-needed <n>), ruled by <ruler> <n>, ..., fix seats <n>, fix rounds <n>`, `Review fails: none` when there were none), and the session coverage. Session coverage is the `sessionCoverage` table (`| class | agents | input | cacheWrite | cacheRead | output | tokens |`, one row per class, then `main`), the line `Recorded share: <recorded> of <total> tokens (<pct>%)`, the unlabelled agents by label with their tokens, and the red-proof `agent-meters=` lines beside the table; with no session folder or a failed sweep it reads `Session coverage: not measured (<reason>)`. Step 8b adds `Retrospective cost: ...`.
 
 ## Standing trends
 
-Two trends get one evidence note every run, whatever the run held; create each on first use with tag `delegation`.
+Three trends get one evidence note every run, whatever the run held; create each on first use with tag `delegation` (`guard-refusals`: `friction`).
 
 - `trend: fix-cycle-cost - ...`: the `fixCycle` figures (loop tokens, loop share, cycles by effort with pass rate, items at the ceiling, unknown-token seats; `no fix cycles` when there were none). Its evidence notes are what the "share rose across three retrospectives" check reads. It graduates to a proposal only through a raised finding, never by its session count alone.
 - `trend: retro-cost - ...`: `self.tokens` and `self.analysedShare`, or `unknown (<reason>)`. Raise a finding when the share is above 5% in this note and in the two previous `retro-cost` notes.
+- `trend: guard-refusals - ...`: the `refusals.byCheck` lines, one `<point>/<check> <count>` per line, or `no refusals`, or `not measured (<reason>)`. Raise a finding (kind `process`, dimension `friction`) when the same `<point>/<check>` appears in this note and in the two previous `guard-refusals` evidence notes.
 
 ## Trend tags
 

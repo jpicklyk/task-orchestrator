@@ -60,7 +60,7 @@ One `notes_write` for this run's evidence notes, one `items_write` for creates a
 
 - **Recurrence:** upsert `evidence-<YYYY-MM-DD>-<retro-short-id>` (role `work`: what happened, retro item id, cost or impact) and update the trend `summary` (`Sessions: N+1`, `Last seen: <date>`, condensed).
 - **New pattern:** create `trend: <kebab-key> - <one-line claim>` (`type: "retrospective-trend"`, `tags: ["retrospective-trend", "<dimension>"]`, `parentId` the trends container, `priority: "low"`, summary `<observation>. Sessions: 1. Last seen: <date>.`) with its first evidence note. A project trend adds the tag `project-<root8>` and sits under the project's `Retrospective Trends` container. `positive` is added for a positive pattern.
-- **Standing trends** `fix-cycle-cost` and `retro-cost` get one evidence note every run ([`evaluation.md`](evaluation.md), "Standing trends").
+- **Standing trends** `fix-cycle-cost`, `retro-cost` and `guard-refusals` get one evidence note every run ([`evaluation.md`](evaluation.md), "Standing trends").
 - **Retire** (addressed, obsolete, superseded): `advance` `cancel` with `summary: "archived: <reason>"`. **Graduation:** put `GRADUATED -> proposal <short-id>` in the summary.
 
 Only `create`, `update`, note upserts, `cancel` and `reopen` touch a trend, never `start` or `complete`. The summary is the single distilled truth, rewritten on every update. A `schema_violation` on the trend type means trend memory is unavailable: record it in `improvement-signals` and skip the trend writes and Step 7.

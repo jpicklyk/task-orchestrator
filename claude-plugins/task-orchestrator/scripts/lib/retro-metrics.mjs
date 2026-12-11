@@ -463,6 +463,39 @@ function noteVolumeOf(nv, baselines, registerKeys) {
   };
 }
 
+// refusals: the report 'refusals' select's data, or {measured: false, reason}. byCheck sums the served groups over seat by
+// (point, check), largest first; byCheckPartial is true when the select's total exceeds what its capped lists served.
+function refusalsOf(r) {
+  if (!isObj(r)) return { measured: false, reason: 'not measured' };
+  if (r.measured === false) return { measured: false, reason: typeof r.reason === 'string' ? r.reason : 'not measured' };
+  const group = (g) => (isObj(g) ? g : { total: 0, items: [] });
+  const refusals = group(r.refusals);
+  const rows = Array.isArray(refusals.items) ? refusals.items.filter(isObj) : [];
+  const sums = new Map();
+  let served = 0;
+  for (const row of rows) {
+    const count = Number.isFinite(row.count) ? row.count : 0;
+    served += count;
+    const k = `${row.point}|${row.check}`;
+    const cur = sums.get(k) || { point: row.point, check: row.check, count: 0 };
+    cur.count += count;
+    sums.set(k, cur);
+  }
+  const byCheck = [...sums.values()].sort(
+    (a, b) => b.count - a.count || String(a.point).localeCompare(String(b.point)) || String(a.check).localeCompare(String(b.check))
+  );
+  return {
+    window: r.window,
+    rootId: isObj(r.scope) ? r.scope.rootId : undefined,
+    refusals,
+    ruleDigests: group(r.ruleDigests),
+    rejections: group(r.rejections),
+    overflow: r.overflow === true,
+    byCheck,
+    byCheckPartial: Number.isFinite(refusals.total) && refusals.total > served
+  };
+}
+
 function selfOf(self, runTokens) {
   if (!isObj(self)) return { measured: false, reason: 'no self label' };
   if (self.measured === false) return { measured: false, reason: self.reason || 'unknown' };
@@ -496,10 +529,11 @@ function selfOf(self, runTokens) {
  *                or {measured: false, reason}; an overrun is a key's maxBytes above the smallest cap among the
  *                types declaring it, with capsByType {<type>: n} added when those caps differ,
  *   baselines?: object|null,               parseBaselines() output, echoed in noteVolume.baselines,
- *   self?: {label, row: agents row|null, wallMs?} | {measured: false, reason} | null
+ *   self?: {label, row: agents row|null, wallMs?} | {measured: false, reason} | null,
+ *   refusals?: the report 'refusals' select's data | {measured: false, reason}
  * }
  * -> {contract, delegations, perRun, perLayer, fixCycle, reviewFails, sessionCoverage, noteVolume, defects, notePurposes,
- * purposeFallbacks, self}. notePurposes: per item the note key of every purpose (the legacy key when unmarked);
+ * purposeFallbacks, self, refusals}. notePurposes: per item the note key of every purpose (the legacy key when unmarked);
  * purposeFallbacks: one line per item type read under a legacy key.
  * A section whose input is absent reads {measured: false, reason}; no section throws on a missing field.
  */
@@ -534,6 +568,7 @@ export function retroMetrics(input) {
     defects,
     notePurposes,
     purposeFallbacks: [...new Set(fallbackLines.filter((l) => l !== ''))],
-    self: selfOf(inp.self, fixCycle.runTokens)
+    self: selfOf(inp.self, fixCycle.runTokens),
+    refusals: refusalsOf(inp.refusals)
   };
 }
