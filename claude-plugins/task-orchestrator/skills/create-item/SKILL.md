@@ -1,12 +1,12 @@
 ---
 name: create-item
-description: "Creates an MCP work item from conversation context, anchored in the right container (an observation is a standalone root) with a declared type and its queue notes pre-filled; use when the conversation surfaces a bug, feature idea, tech debt or observation worth tracking, or the user says: track this, log this bug, create a task for, or add this to the backlog."
+description: "Creates an MCP work item from conversation context, anchored under the container the project or the user names (an observation is a standalone root) with a declared type and its queue notes pre-filled; use when the conversation surfaces a bug, feature idea, tech debt or observation worth tracking, or the user says: track this, log this bug, create a task for, or add this to the backlog."
 argument-hint: "[optional: brief description of what to create]"
 ---
 
 # create-item - Container-Anchored Work Item Creation
 
-Create work items from conversation context: anchor them in a category container, pick a declared `type`, and pre-fill the queue notes. Call shapes are in [`_generated/call-shapes.md`](../_generated/call-shapes.md). Ids in examples are 8-hex shorts; any id field also takes the full UUID. Read every answer through the envelope: `ok`, then `data.results[i]` (`ok` or `error`) and `data.summary {ok, failed}`. When a write element fails, the call-level `error` is only `partial_failure` (no detail, no fix): read `code`, `kind` (retry class), `detail` and `fix` from `data.results[i].error`. A read (`select`) call reports its failure in the call-level `error`.
+Create work items from conversation context: anchor them under a container, pick a declared `type`, and pre-fill the queue notes. Call shapes are in [`_generated/call-shapes.md`](../_generated/call-shapes.md). Ids in examples are 8-hex shorts; any id field also takes the full UUID. Read every answer through the envelope: `ok`, then `data.results[i]` (`ok` or `error`) and `data.summary {ok, failed}`. When a write element fails, the call-level `error` is only `partial_failure` (no detail, no fix): read `code`, `kind` (retry class), `detail` and `fix` from `data.results[i].error`. A read (`select`) call reports its failure in the call-level `error`.
 
 ## Director mode
 
@@ -14,7 +14,7 @@ Creating an item writes through `items_write` and `notes_write`, which a directo
 
 ## Lifecycle-free root
 
-A root is lifecycle-free when every type its own config declares is `lifecycle: none`: in `config` `effective`, every `schemas[]` entry with `configSource: "per-root"` has `lifecycleMode: "none"`. When `config` is not served on the connection, read the `work_item_schemas` of `.taskorchestrator/config.yaml` as a file instead. Such a root holds pages of knowledge with no phases, so Steps 1 to 7 do not apply: no kind table, no category containers, no priority and no queue-note drafting. Instead:
+A root is lifecycle-free when every type its own config declares is `lifecycle: none`: in `config` `effective`, every `schemas[]` entry with `configSource: "per-root"` has `lifecycleMode: "none"`. When `config` is not served on the connection, read the `work_item_schemas` of `.taskorchestrator/config.yaml` as a file instead. Such a root holds pages of knowledge with no phases, so Steps 1 to 7 do not apply: no kind anchoring, no priority and no queue-note drafting. Instead:
 
 1. Dedup with one search over items, notes and documents:
 
@@ -46,7 +46,7 @@ Take from the conversation (or `$ARGUMENTS`): title, kind (bug, feature, tech de
 
 Resolve the scope from the SessionStart context: a `## Project Scope` section carries a project rootId (scopes reads and anchors); a `## Personal Scope` section carries a personal root (anchors only, reads stay unscoped). With no session context, read `project.rootId` from `.taskorchestrator/config.yaml` (a file read).
 
-With a rootId, the category containers are the direct children of the root, which an anchored overview returns (`includeChildren` is not allowed with `anchorId`):
+With a rootId, the containers are the direct children of the root, which an anchored overview returns (`includeChildren` is not allowed with `anchorId`):
 
 ```to-call
 {"tool": "items_read", "select": "overview", "args": {"anchorId": "9f3a1c22"}}
@@ -56,24 +56,19 @@ With no rootId, scan unscoped (`args` `{}`) and classify the result:
 
 | Pattern | Classification |
 |---|---|
-| Depth-0 item with category-named children | Hierarchical: a project root exists |
-| Category-named items at depth 0, no project root | Flat: use them directly |
+| Depth-0 item with container children | Hierarchical: a project root exists |
+| Container items at depth 0, no project root | Flat: use them directly |
 | No items at all | Empty: hand off to `/task-orchestrator:init`, which creates the project root |
 
 Create-item never creates a project root. After `init` has run, restart this skill.
 
 ## Step 3 - Anchor the item
 
-| Item kind | Category | Signal words |
-|---|---|---|
-| Bug, error, crash | Bugs | bug, error, crash, broken, failure, exception |
-| Feature, enhancement | Features | feature, add, implement, support, capability |
-| Tech debt, refactor | Tech Debt | refactor, cleanup, debt, migrate, restructure |
-| Observation, friction | agent-observation, a standalone root (no parent) | slow, optimize, latency, friction, gap |
-| Follow-up, reminder | Action Items | todo, follow up, remind, track |
-| Unclear | best match; ask if unsure | |
+The container is the one the user or the caller names. Otherwise follow the project's conventions (its instructions, rules or config) for where new items go, and match the work to the existing container it serves best. Never infer a container from the item's kind alone: the kind is the item's `type` (Step 4), and a project decides whether containers follow kind or something else. When the conventions leave it unclear, or no container fits, ask with `AskUserQuestion`, offering the existing containers as options and "create a new container" as one more.
 
-Use the matching category as `parentId`, except an observation, which takes no `parentId`. If it is missing, create it first with `items_write` `create` and a declared type (Step 4; `container` when the config lists it), then use its id. With only a personal root known, use it as the parent.
+An observation takes no container: it is a standalone root with no `parentId`.
+
+Use the chosen container as `parentId`. When the chosen answer is a new container, or none exists yet, create it first with `items_write` `create` and a declared type (Step 4; `container` when the config lists it), then use its id. With only a personal root known, use it as the parent.
 
 Process-global types such as `agent-observation` resolve from the server config wherever they sit (4.0 rule: per-root type, server type, per-root `default`, server `default`), so an observation is created as a standalone depth-0 item of type `agent-observation` with no `parentId`, in line with [adopt-project-scope](../adopt-project-scope/SKILL.md). Existing items under an old Observations container stay where they are.
 
@@ -143,12 +138,12 @@ If the conversation is too thin for a real body, leave the note unwritten rather
 
 ```
 Created: <title> (<short-id>)
-  Path: <container path, e.g. Features, or "standalone root" for an observation>
+  Path: <container path, or "standalone root" for an observation>
   Tags: <tags or none>   Traits: <traits or none>
   Notes written: <keys or none>
 ```
 
-Add `  Created new container: <name> under <parent>` when a category was created.
+Add `  Created new container: <name> under <parent>` when a container was created.
 
 ## From a workflow findings proposal
 
@@ -157,9 +152,9 @@ An alternate entry for materializing findings from a `task-orchestrator:deep-cod
 1. **Table.** Show one table: id, severity, class, type, selected by the chosen policy, reason (only when the chosen policy is the launch policy), candidates.
 2. **Dedup.** Row `candidates` come from the unscoped Step 5 search the audit already ran; cite them. Re-search only rows with `likelyDuplicate: unknown` or rows the user added or retitled. Candidates are FYI only.
 3. **Edits.** The user may flip a row's selected-by-the-chosen-policy column (`materialize` when the chosen policy is the launch policy), reclassify a row (bug, tech-debt, agent-observation) or drop it. Apply nothing without an explicit edit.
-4. **Container.** Resolve ONE category container with Steps 2-3 and have the user confirm it. Non-observation rows go under a single audit container created beneath it.
+4. **Container.** Resolve ONE container with Steps 2-3 and have the user confirm it. Non-observation rows go under a single audit container created beneath it.
 5. **Priority and type.** Priority is already mapped; do not re-derive it. Use a row's own `type`; for rows without one, pick from `config effective` `types` (Step 4).
-6. **Materialize** only after explicit confirmation: one `create_tree` for the audit container plus its children under the category container (split a larger proposal across calls; later calls attach with `root.id`). `agent-observation` rows are not part of this tree: create them as separate `items_write` `create` elements tagged `agent-observation` plus exactly one kind tag, and no `parentId`.
+6. **Materialize** only after explicit confirmation: one `create_tree` for the audit container plus its children under that container (split a larger proposal across calls; later calls attach with `root.id`). `agent-observation` rows are not part of this tree: create them as separate `items_write` `create` elements tagged `agent-observation` plus exactly one kind tag, and no `parentId`.
 7. **Notes.** None written from the proposal; queue notes are filled later in normal planning.
 8. **Report** with Step 7's format, one line per created item.
 
