@@ -60,7 +60,8 @@ checkout.
 2. **CHANGELOG bullet**, committed with the change: front door "CHANGELOG bullet".
 3. **Fill the `session-tracking` note** per its guidance (rule `closure-notes`).
 4. **Live-owed check** - front door "Live-owed check".
-5. **Advance out of work:** `trigger: "start"` when the schema has a review phase; with none, the
+5. **Advance out of work:** with `has-pull-request`, open the draft per rule `pull-request` first
+   (its `pr-draft` note gates this advance); then `trigger: "start"` when the schema has a review phase; with none, the
    item stays in work (front door "Merge gate", Final `complete`). Step 5 reads `newRole`.
 
 ---

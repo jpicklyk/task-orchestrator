@@ -3,7 +3,7 @@
 This project arms the merge once the item's own gates are met.
 
 1. **Arm after review.** Once review has passed (or the orchestrator's own check, where no reviewer
-   ran) and CI is recorded in `merge-readiness`, arm auto-merge and enable auto-fix on the pull
+   ran) and, on an item with `has-pull-request`, CI is recorded in `merge-readiness`, arm auto-merge and enable auto-fix on the pull
    request.
 2. **Nothing early.** Arm nothing on a draft or before review.
 3. **Disarm on a new review.** When a new review starts, disarm auto-merge first.

@@ -187,8 +187,9 @@ Then:
 3. Fill all work-phase notes the orchestrator owns, following their guidance text
    (`items_read` `schema`, `fields: ["guidance"]`), with what downstream agents need to know.
 4. **Live-owed check** - front door "Live-owed check".
-5. **Advance out of work** once the agent has returned and the notes are filled:
-   `trigger: "start"` when the schema has a review phase; with none, the item stays in work (front
+5. **Advance out of work** once the agent has returned and the notes are filled (with
+   `has-pull-request`, open the draft per rule `pull-request` first; its `pr-draft` note gates this
+   advance): `trigger: "start"` when the schema has a review phase; with none, the item stays in work (front
    door "Merge gate", Final `complete`). Step 5 reads `newRole`.
 
 ---
