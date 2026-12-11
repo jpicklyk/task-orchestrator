@@ -882,6 +882,8 @@ test('A1 (2): a planned Method A resume from a user session without Workflow end
   const end = r.out.actions.find((a) => a.kind === 'done' || a.kind === 'decide')
   assert.ok(end, 'the batch ends the turn with a stop')
   assert.match(text(end), /Workflow/, 'the stop names the missing Workflow tool')
+  assert.ok(q.all.some((a) => a.kind === 'report' && a.event === 'notice' && /Workflow/.test(a.text)), 'the stop is a notice: no answer is awaited')
+  assert.ok(!q.all.some((a) => a.kind === 'report' && a.event === 'decision'), 'no decision report')
   assert.ok(!q.all.some((a) => a.kind === 'workflow'), 'no workflow action')
   assert.ok(!q.all.some((a) => hasOp(a, 'runs_write', 'close')), 'the run is not closed')
   assert.ok(!q.all.some((a) => isUpdate(a, 'launched')), 'nothing is recorded launched when nothing can launch')
@@ -890,6 +892,20 @@ test('A1 (2): a planned Method A resume from a user session without Workflow end
   const rok = ok.drive({ until: (b) => b.some((a) => a.kind === 'workflow') })
   assert.equal(rok.code, 0, rok.stderr + rok.stdout)
   assert.ok(rok.out.actions.some((a) => a.kind === 'workflow'), 'with Workflow the planned run reaches the launch')
+})
+
+test('9c801da1 A1 (2b): a resume whose run token is gone and whose reissue fails stops with a decision report that names the reissue by hand', () => {
+  const prev = plannedRun({ flags: { method: 'A' }, executor: T2 })
+  rmSync(join(prev.folder, 'tokens', 'coordinator.token'))
+  const failing = (a) => (hasOp(a, 'runs_write', 'reissue') ? { ok: false, error: { code: 'forbidden' } } : undefined)
+  const q = resumePlanned(prev, 'A', { executor: { workflow: true, reissue: true }, answer: failing })
+  const r = q.drive({ max: 20 })
+  assert.equal(r.code, 0, r.stderr + r.stdout)
+  assert.ok(q.all.some((a) => hasOp(a, 'runs_write', 'reissue')), 'the reissue was tried')
+  const rep = q.all.find((a) => a.kind === 'report' && a.event === 'decision')
+  assert.ok(rep, JSON.stringify(q.all.filter((a) => a.kind === 'report').map((a) => [a.event, a.text])))
+  assert.match(rep.text, /needs: reissue run token [0-9a-f]{8} by hand: the reissue failed forbidden, then re-enter/)
+  assert.ok(!q.all.some((a) => a.kind === 'report' && a.event === 'notice'), 'not a notice')
 })
 
 test('A1 (3): a launched Method A run whose Workflow-status is gone, resumed by an executor without Workflow, emits no workflow, wip git or assign action and is not closed', () => {

@@ -87,10 +87,13 @@ function done(ctx, report) {
   return 'stop'
 }
 
-/** A decision report, then done: the planning half stops with what a person must do. */
-function stopWith(ctx, needs) {
-  const text = ctx.doc && ctx.doc.args ? reportBlock(ctx.doc, { event: 'decision', needs }) : `run-wave stopped: ${needs}`
-  if (ctx.doc && ctx.doc.args) ctx.report(`plan/report-stop-${ctx.pr.done.length}`, 'decision', text)
+/**
+ * A report, then done: the planning half stops. The report is a notice, since no decision is raised and no answer is awaited;
+ * `event` 'decision' is for a stop that asks the director for a run action (a reissue).
+ */
+function stopWith(ctx, needs, event = 'notice') {
+  const text = ctx.doc && ctx.doc.args ? reportBlock(ctx.doc, { event, needs }) : `run-wave stopped: ${needs}`
+  if (ctx.doc && ctx.doc.args) ctx.report(`plan/report-stop-${ctx.pr.done.length}`, event, text)
   return done(ctx, text)
 }
 
@@ -1165,13 +1168,13 @@ function stageResume(ctx) {
     }
     // a missing run token is reissued (director profile) before the run goes on; an executor without reissue reports it
     if (!ctx.io.exists(ctx.runToken)) {
-      if (!ctx.executor.reissue) return stopWith(ctx, `reissue run token ${String(ctx.doc.args.serverRunId).slice(0, 8)}, then re-enter`)
+      if (!ctx.executor.reissue) return stopWith(ctx, `reissue run token ${String(ctx.doc.args.serverRunId).slice(0, 8)}, then re-enter`, 'decision')
       const ans = ctx.call('plan/reissue', {
         tool: 'runs_write', ops: [{ op: 'reissue', runId: ctx.doc.args.serverRunId }], profile: 'director',
         tokenOut: [{ path: ctx.runToken, field: 'data.results.0.orchestratorToken' }],
       })
       if (ans === PENDING) return false
-      if (firstError(ans)) return stopWith(ctx, `the run token reissue failed ${firstError(ans).code || 'failed'}`)
+      if (firstError(ans)) return stopWith(ctx, `reissue run token ${String(ctx.doc.args.serverRunId).slice(0, 8)} by hand: the reissue failed ${firstError(ans).code || 'failed'}, then re-enter`, 'decision')
     }
     P.resumeChecked = true
   }

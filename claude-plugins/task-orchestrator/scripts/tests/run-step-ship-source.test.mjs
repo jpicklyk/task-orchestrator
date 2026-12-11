@@ -198,7 +198,7 @@ test('b8a9b6e0 S1: with no served run_steps the rebuilt steps are empty, and a d
   assert.match(shipDoc(f).meta.shipRefused, /detached HEAD/)
 })
 
-test('b8a9b6e0 S2 (AC1, AC3): each unusable source is a done with a decision report and no ship.json; a later request starts over', () => {
+test('b8a9b6e0 S2 (AC1, AC3): each unusable source is a done with a notice report and no ship.json; a later request starts over', () => {
   const perItem = (f) => ({ plan: PLAN_ID, worktreeMode: 'per-item' })
   const cases = [
     ['open run', (s) => { s.run.status = 'open' }, {}, /open/],
@@ -222,7 +222,7 @@ test('b8a9b6e0 S2 (AC1, AC3): each unusable source is a done with a decision rep
     if (asked.worktree === 'WT') asked.worktree = f.wt
     const r = build(f, server, asked)
     const text = reports(r.actions).join('|')
-    assert.ok(/ decision/.test(r.done) && reason.test(r.done), `${name}: ${r.done}`)
+    assert.ok(/ notice/.test(r.done) && reason.test(r.done), `${name}: ${r.done}`)
     assert.ok(reason.test(text), `${name}: ${text}`)
     assert.equal(existsSync(`${f.folder}/ship.json`), false, name)
     // the cause cleared: the saved answers of the refused attempt are not read again
@@ -425,7 +425,7 @@ test('b8a9b6e0: a gone worktree is rebuilt only from inside the repository that 
   for (const cwd of [f.dir, other]) {
     f.cwd = cwd
     const r = build(f, fakeServer(f))
-    assert.ok(/ decision/.test(r.done) && /repository|base/.test(r.done), r.done)
+    assert.ok(/ notice/.test(r.done) && /repository|base/.test(r.done), r.done)
     assert.equal(existsSync(`${f.folder}/ship.json`), false)
   }
 })
