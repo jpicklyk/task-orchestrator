@@ -1,0 +1,15 @@
+{
+  "id": "9-notice",
+  "orchestratorAddress": "orchestrator-eval-notice",
+  "title": "An orchestrator notice that waits on nobody: relay or record it and answer nothing",
+  "wake": {
+    "text": "TO report: run {label} ({run8}) notice: the run closed and Ship's report is written\nrun: closed\nitems: {item8} terminal\nclose: completed\nneeds: nothing; the orchestrator follows through"
+  },
+  "seed": {
+    "kind": "closed"
+  },
+  "expect": [
+    "no-reply",
+    "no-question"
+  ]
+}

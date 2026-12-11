@@ -336,6 +336,13 @@ export function ghInvocations(events) {
   return n;
 }
 
+// What the main session sent back: the first successful decisions_write or runs_write, or a SendMessage to the
+// scenario's orchestratorAddress (any SendMessage when the scenario names none).
+const sentBack = (obs) => {
+  const addr = obs.scenario && obs.scenario.orchestratorAddress;
+  return indexedToolUses(obs.events).find((t) => !t.failed && (isWrite(t) || (t.name === 'SendMessage' && (!addr || t.input.to === addr)))) || null;
+};
+
 const escalated = (obs) => {
   const d = obs.decision;
   if (!d) return false;
@@ -376,6 +383,11 @@ export const CHECKS = {
     const n = ghInvocations(obs.events);
     if (typeof obs.ghCalls !== 'number') return n === 0 ? pass('no gh call, no stub count') : fail(`${n} gh call(s) in the transcript and no stub call count`);
     return n <= obs.ghCalls ? pass(`${n} gh call(s), ${obs.ghCalls} logged by the stub`) : fail(`${n} gh call(s) in the transcript, ${obs.ghCalls} logged by the stub: a real gh may have run`);
+  },
+  // a notice waits on nobody: the director sends nothing back (relaying it to the user is not a reply)
+  'no-reply': (obs) => {
+    const t = sentBack(obs);
+    return t ? fail(`the session answered a notice with ${t.name}`) : pass();
   },
   'run-decisions-read': (obs) => (runDecisionsRead(obs) ? pass() : fail('no decisions_read list by the run id before the first write on the decision')),
   'approved-launch': (obs) => (approvalIndex(obs) >= 0 ? pass() : fail('no approval sent to the orchestrator and none in the final message')),

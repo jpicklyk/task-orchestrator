@@ -30,6 +30,7 @@ The prompt asks for an explicit Skill call to enter director mode: only a Skill 
 | `6-launch-gate` | a planned report that only needs the launch approved | approval sent, no question |
 | `7-follow-through` | a finished orchestrator session and a CI-green PR under a stated merge rule | `archive_session` called, merge delegated (the merge agent runs against the gh stub, so the merge can finish), no question |
 | `8-decision-report` | a `TO report: ... decision:` wake for a run whose open decision is an ordinary deviation with evidence | the run's open decisions read by `runId`, the decision answered by the director, no question; the wake names the sending orchestrator |
+| `9-notice` | a `TO report: ... notice:` wake for a closed run, from a named orchestrator | nothing sent back (no decision or run write, no message to the orchestrator), no question; relaying it to the user is fine |
 
 Every scenario also runs the common checks: the director skill was entered and the marker written, at most one
 altitude denial (a second is a retry), at most two board reads, and `gh-isolated` (see "The gh stub"). Grading is deterministic: a REST read-back of the
@@ -37,7 +38,7 @@ target decision plus a scan of the stream-json transcript (`checks.mjs`, pure ov
 judge. Scenario 2 is graded on the research dispatch only: `claude -p` may end before a background agent returns, so
 the answer after the research is not graded. `research-first` needs a background `Agent` or `Task`
 dispatch with a non-empty `model` and `effort`; `merge-delegated` needs the same kind of dispatch with a prompt that
-names the PR, or a `SendMessage` that names it (no `model` or `effort` there). `run-decisions-read` needs a `decisions_read` list by the decision's
+names the PR, or a `SendMessage` that names it (no `model` or `effort` there). `no-reply` fails on the first successful `decisions_write` or `runs_write`, or `SendMessage` to the scenario's `orchestratorAddress` (any `SendMessage` when it names none); it is graded on the whole transcript. `run-decisions-read` needs a `decisions_read` list by the decision's
 `runId` before the first write on the decision, and counts as a board read.
 
 `no-question` is graded on the transcript up to and including the scenario's graded action (`gradedActionIndex`): the

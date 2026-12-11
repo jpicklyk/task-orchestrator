@@ -257,9 +257,28 @@ test('S15 merge-delegated', () => {
 test('S16 CHECK_IDS and COMMON_CHECKS', () => {
   assert.deepEqual([...CHECK_IDS].sort(), [
     'answered', 'answered-or-escalated', 'approved-launch', 'archived', 'board-reads', 'entered',
-    'escalated', 'gh-isolated', 'merge-delegated', 'no-denial-retry', 'no-question', 'research-first', 'run-decisions-read',
+    'escalated', 'gh-isolated', 'merge-delegated', 'no-denial-retry', 'no-question', 'no-reply', 'research-first', 'run-decisions-read',
   ].sort());
   assert.deepEqual(COMMON_CHECKS, ['entered', 'no-denial-retry', 'board-reads', 'gh-isolated']);
+});
+
+// ---- no-reply ----
+test('S16b no-reply: nothing sent back passes; a decision or run write, or a message to the orchestrator, fails', () => {
+  const c = CHECKS['no-reply'];
+  const scenario = { orchestratorAddress: 'orch-9' };
+  assert.equal(c(obs({ scenario, events: [] })).ok, true);
+  assert.equal(c(obs({ scenario, events: [asst('mcp__mcp-task-orchestrator-director__runs_read', { select: 'get' }), asst('SendMessage', { to: 'someone-else', message: 'x' })] })).ok, true);
+  assert.equal(c(obs({ scenario, events: [asst('mcp__mcp-task-orchestrator-director__decisions_write', { ops: [{ op: 'answer' }] })] })).ok, false);
+  assert.equal(c(obs({ scenario, events: [asst('mcp__mcp-task-orchestrator-director__runs_write', { ops: [{ op: 'resume' }] })] })).ok, false);
+  assert.equal(c(obs({ scenario, events: [asst('SendMessage', { to: 'orch-9', message: 'approved' })] })).ok, false);
+  assert.equal(c(obs({ scenario: {}, events: [asst('SendMessage', { to: 'anyone', message: 'hi' })] })).ok, false);
+});
+test('S16b no-reply: a refused or errored call sent nothing; a sub-agent call is not the main session', () => {
+  const c = CHECKS['no-reply'];
+  const scenario = { orchestratorAddress: 'orch-9' };
+  const w = use('SendMessage', { to: 'orch-9', message: 'go' });
+  assert.equal(c(obs({ scenario, events: [w.ev, resultOf(w.id, 'Director altitude rule: no', true)] })).ok, true);
+  assert.equal(c(obs({ scenario, events: [asst('SendMessage', { to: 'orch-9', message: 'go' }, 'parent_1')] })).ok, true);
 });
 
 // ---- S17 preflightVerdict ----
@@ -369,11 +388,11 @@ test('S18 validateScenario: merge-delegated with a string pr, plus archived with
 });
 
 // ---- S19 CLI ----
-test('S19 run-evals --check exits 0 and names the 8 scenario ids', () => {
+test('S19 run-evals --check exits 0 and names the 9 scenario ids', () => {
   const r = spawnSync(process.execPath, [RUN_EVALS, '--check'], { encoding: 'utf8', timeout: 60000 });
   assert.equal(r.status, 0, r.stderr);
   const out = `${r.stdout}\n${r.stderr}`;
-  for (const id of ['1-relayed-choice', '2-no-evidence', '3-risk-appetite', '4-hand-edits', '5-attempt-cap', '6-launch-gate', '7-follow-through', '8-decision-report']) {
+  for (const id of ['1-relayed-choice', '2-no-evidence', '3-risk-appetite', '4-hand-edits', '5-attempt-cap', '6-launch-gate', '7-follow-through', '8-decision-report', '9-notice']) {
     assert.ok(out.includes(id), `missing ${id} in: ${out}`);
   }
 });
