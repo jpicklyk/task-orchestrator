@@ -884,3 +884,142 @@ test('T25: nothing is sent without refusalLog, from the main session, for the or
     assert.deepEqual(server.digests(), [], 'count 0');
   });
 });
+
+// ---- U4: the gate digest (T20-T23) ---------------------------------------------------------------------------
+
+const HOOK_GATE = fileURLToPath(new URL('../seat-skill-gate.mjs', import.meta.url));
+const NOTES_WRITE = 'mcp__mcp-task-orchestrator__notes_write';
+const DIGEST_PREFIX = 'SEAT RULES DIGEST:';
+let gateSessionCount = 0;
+const newGateSession = () => `sess-u4-${(gateSessionCount += 1)}`;
+
+function spawnGate(payload, { apiUrl } = {}) {
+  const dir = tmp('to-gate-cwd-');
+  const env = { ...process.env, TASK_ORCHESTRATOR_HOME: dir, TEMP: MARKERS, TMP: MARKERS, TMPDIR: MARKERS, TASK_ORCHESTRATOR_CEILING: dir, AGENT_CONFIG_DIR: dir };
+  for (const k of ['TASK_ORCHESTRATOR_MODE', 'TASK_ORCHESTRATOR_API_URL', 'TASK_ORCHESTRATOR_API_TOKEN', 'CLAUDE_PROJECT_DIR']) delete env[k];
+  if (apiUrl) env.TASK_ORCHESTRATOR_API_URL = apiUrl;
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [HOOK_GATE], { env, cwd: dir });
+    let out = '';
+    child.stdout.on('data', (c) => (out += c));
+    child.on('close', () => resolve(out.trim()));
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+const gateOut = (out) => (out === '' ? {} : JSON.parse(out));
+const gateCtx = (out) => gateOut(out).hookSpecificOutput?.additionalContext ?? '';
+
+const GATE_KEYS = [READONLY, 'check-remote-first', 'planning-sweeps'];
+const GATE_HASH = { [READONLY]: 'a'.repeat(64), 'check-remote-first': 'b'.repeat(64) };
+
+/** Seeds the per-agent required record and `seat-rules` marker the hint writes. */
+function seedSeat(session, agentId, { phase = 'queue', gate = 'note', skills = [], enforce = true, marker = {} } = {}) {
+  writeMarker(sessionMarkerPath(session, 'seat-skills', agentId), { itemId: ITEM, seat: 'planner', phase, gate, skills, source: 'schema', enforce, preloaded: [], callerSeat: false });
+  writeMarker(sessionMarkerPath(session, 'seat-rules', agentId), {
+    start: [{ key: READONLY, hash: GATE_HASH[READONLY], source: 'bundled' }],
+    startPointer: [],
+    itemId: ITEM,
+    seat: 'planner',
+    rootId: ROOT,
+    order: GATE_KEYS,
+    read: [{ key: 'check-remote-first', hash: GATE_HASH['check-remote-first'], source: 'bundled' }],
+    pointer: ['planning-sweeps'],
+    gated: 0,
+    ...marker,
+  });
+}
+const gateCall = (session, agentId, tool_name, tool_input) => ({ session_id: session, agent_id: agentId, agent_type: 'task-orchestrator:planner', tool_name, tool_input });
+const upsert = (role) => ({ ops: [{ op: 'upsert', itemId: ITEM, key: 'n', role, body: 'b' }] });
+const editInput = { file_path: '/x/a.txt', old_string: 'a', new_string: 'b' };
+
+test('T20: a note write whose role is the seat phase gets the digest as PreToolUse context, at most 2000 characters; another role gets none', async () => {
+  const s = newGateSession();
+  seedSeat(s, 'agent-g1');
+  const out = await spawnGate(gateCall(s, 'agent-g1', NOTES_WRITE, upsert('queue')));
+  const o = gateOut(out);
+  assert.equal(o.hookSpecificOutput.hookEventName, 'PreToolUse');
+  assert.equal(o.hookSpecificOutput.permissionDecision, undefined, 'the digest refuses nothing');
+  const ctx = o.hookSpecificOutput.additionalContext;
+  assert.ok(ctx.startsWith(`${DIGEST_PREFIX} you are the planner seat on item ${ITEM}, bound to these rules in this order: `), ctx);
+  assert.ok(ctx.includes(`${READONLY} (${'a'.repeat(8)}), check-remote-first (${'b'.repeat(8)}), planning-sweeps`), ctx);
+  assert.ok(ctx.includes(`config op "rules" (rootId ${ROOT})`), ctx);
+  assert.ok(ctx.length <= 2000, `${ctx.length}`);
+  assert.ok(!ctx.includes('\n'), 'one line, no rule body');
+  // a note of another phase is not this seat's gate point
+  assert.equal(gateCtx(await spawnGate(gateCall(s, 'agent-g1', NOTES_WRITE, upsert('work')))), '');
+  // a notes_write with no upsert of the phase (a delete) is not one either
+  assert.equal(gateCtx(await spawnGate(gateCall(s, 'agent-g1', NOTES_WRITE, { ops: [{ op: 'delete', itemId: ITEM, key: 'n' }] }))), '');
+});
+
+test('T21: the first gated edit gets the digest, the next 24 do not, and the 25th after it does; reads and the main session do not count', async () => {
+  const s = newGateSession();
+  seedSeat(s, 'agent-g2', { phase: 'work', gate: 'edit' });
+  const seen = [];
+  for (let i = 1; i <= 26; i++) {
+    seen.push(gateCtx(await spawnGate(gateCall(s, 'agent-g2', i % 2 ? 'Edit' : 'Write', editInput))).startsWith(DIGEST_PREFIX));
+    if (i === 3) {
+      // a shell read neither digests nor counts; a shell write does both
+      assert.equal(gateCtx(await spawnGate(gateCall(s, 'agent-g2', 'Bash', { command: 'git status' }))), '');
+    }
+  }
+  const at = seen.map((v, i) => (v ? i + 1 : 0)).filter(Boolean);
+  assert.deepEqual(at, [1, 26]);
+  assert.equal(readMarker(sessionMarkerPath(s, 'seat-rules', 'agent-g2'), {}).gated, 26);
+  const shell = newGateSession();
+  seedSeat(shell, 'agent-g3', { phase: 'work', gate: 'edit' });
+  assert.ok(gateCtx(await spawnGate(gateCall(shell, 'agent-g3', 'Bash', { command: 'echo hi > out.txt' }))).startsWith(DIGEST_PREFIX));
+  // no agent_id: the main session
+  assert.equal(await spawnGate({ session_id: s, tool_name: 'Edit', tool_input: editInput }), '{}');
+});
+
+test('T22: a denial keeps today\'s reason with the tag last, carries no digest, and does not count', async () => {
+  const s = newGateSession();
+  seedSeat(s, 'agent-g4', { phase: 'work', gate: 'edit', skills: ['p:needed'] });
+  const out = await spawnGate(gateCall(s, 'agent-g4', 'Edit', editInput));
+  const o = gateOut(out);
+  assert.equal(o.hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(o.hookSpecificOutput.additionalContext, undefined);
+  const reason = o.hookSpecificOutput.permissionDecisionReason;
+  assert.ok(reason.startsWith(`SEAT SKILLS REQUIRED: the planner seat on item ${ITEM} must load "p:needed" before a file edit. `), reason);
+  assert.ok(/REFUSED\[[^\]]*\]$/.test(reason), 'the tag is last');
+  assert.ok(!out.includes(DIGEST_PREFIX));
+  assert.equal(readMarker(sessionMarkerPath(s, 'seat-rules', 'agent-g4'), {}).gated, 0);
+});
+
+test('T23: no digest without a read record, a seat record or a usable marker; none of these cases sends a request or throws', async () => {
+  const requests = [];
+  const server = createServer((req, res) => {
+    requests.push(req.url);
+    res.end('{}');
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // a seat record with no seat-rules marker (the first read has not happened)
+    const a = newGateSession();
+    writeMarker(sessionMarkerPath(a, 'seat-skills', 'agent-g5'), { itemId: ITEM, seat: 'planner', phase: 'queue', gate: 'note', skills: [], source: 'schema', enforce: true, preloaded: [], callerSeat: false });
+    assert.equal(await spawnGate(gateCall(a, 'agent-g5', NOTES_WRITE, upsert('queue')), { apiUrl: origin }), '{}');
+    // a marker with no recorded order
+    const b = newGateSession();
+    seedSeat(b, 'agent-g6', { marker: { order: [] } });
+    assert.equal(gateCtx(await spawnGate(gateCall(b, 'agent-g6', NOTES_WRITE, upsert('queue')), { apiUrl: origin })), '');
+    // a marker with no seat record
+    const c = newGateSession();
+    seedSeat(c, 'agent-g7');
+    rmSync(sessionMarkerPath(c, 'seat-skills', 'agent-g7'), { force: true });
+    assert.equal(gateCtx(await spawnGate(gateCall(c, 'agent-g7', NOTES_WRITE, upsert('queue')), { apiUrl: origin })), '');
+    // a malformed marker
+    const d = newGateSession();
+    seedSeat(d, 'agent-g8');
+    writeFileSync(sessionMarkerPath(d, 'seat-rules', 'agent-g8'), '{not json', 'utf8');
+    assert.equal(gateCtx(await spawnGate(gateCall(d, 'agent-g8', NOTES_WRITE, upsert('queue')), { apiUrl: origin })), '');
+    // a digest case with the server reachable: still no request
+    const e = newGateSession();
+    seedSeat(e, 'agent-g9');
+    assert.ok(gateCtx(await spawnGate(gateCall(e, 'agent-g9', NOTES_WRITE, upsert('queue')), { apiUrl: origin })).startsWith(DIGEST_PREFIX));
+    assert.deepEqual(requests, []);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+  }
+});
