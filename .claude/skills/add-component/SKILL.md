@@ -1,6 +1,6 @@
 ---
 name: add-component
-description: Checklists for adding a new MCP tool, select or op, a new Flyway database migration, or a new Gradle dependency to the Task Orchestrator server, including the tool-documentation single-source policy (@Doc on request-class fields vs the tool and op prose vs the generated api-reference.md blocks). Use when adding or changing an MCP tool or its parameters, creating a migration, or adding a dependency to the version catalog.
+description: "Checklist for any change to the Task Orchestrator server's public surface or storage: a new or changed MCP tool, select, op, parameter, field or filter; a Flyway migration for any stored column, table or value; a Gradle dependency add or version bump (SDK, driver, Ktor, CVE). Use when a request adds, renames, persists or upgrades one of these, even if it does not say tool, migration or dependency."
 ---
 
 # Adding New Components
