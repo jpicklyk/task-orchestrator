@@ -38,6 +38,8 @@ class LayerBackedGlobalLookup(
 
     override fun traitSeats(name: String): List<SeatDefinition> = document.traitSeats[name] ?: emptyList()
 
+    override fun traitSeatRules(name: String): Map<String, List<String>> = document.traitSeatRules[name] ?: emptyMap()
+
     override fun traitDispatchBySeat(name: String): Map<Role, Map<String, SeatDispatchOverride>> =
         document.traitDispatchBySeat[name] ?: emptyMap()
 

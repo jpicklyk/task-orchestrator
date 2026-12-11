@@ -139,7 +139,14 @@
         "description": { "type": "string" },
         "applies_when": { "type": "string" },
         "builds": { "type": "boolean" },
-        "orchestrator": { "$ref": "#/$defs/orchestratorBinding" }
+        "orchestrator": { "$ref": "#/$defs/orchestratorBinding" },
+        "seat_rules": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$" }
+          }
+        }
       }
     },
     "noteEntry": {

@@ -84,6 +84,7 @@ internal object YamlSchemaParser {
         val traitSeatsMap = TraitParser.parseTraitSeatsMap(root, warnings)
         val traitDescriptors = TraitParser.parseTraitDescriptors(root, warnings)
         val traitBuilds = TraitParser.parseTraitBuilds(root, warnings)
+        val traitSeatRules = TraitParser.parseTraitSeatRules(root, warnings)
         val orchestrator =
             if (root.containsKey("orchestrator")) {
                 OrchestratorParser.parseOrchestratorBinding(
@@ -154,6 +155,7 @@ internal object YamlSchemaParser {
             traitSeats = traitSeatsMap,
             traitDescriptors = traitDescriptors,
             traitBuilds = traitBuilds,
+            traitSeatRules = traitSeatRules,
             orchestrator = orchestrator,
             traitOrchestrator = traitOrchestrator,
             presentSections = presentSections,

@@ -54,7 +54,8 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
  *   (`complete`, `block`, `hold`, `resume`, `cancel`, `reopen`); null when not declared ([DEFAULT_TRANSITIONS] apply).
  *   `start` is governed by [enters], never listed here. An entering seat may not list `complete` or `cancel` (F5).
  * @property rules The rule keys this seat works under, served so a dispatching plugin can fetch them for the seat; null
- *   when not declared (the seat is bound to no rule: there are no defaults by seat name, decision 0024), `[]` when the
+ *   when not declared (the seat is bound to no rule: there are no defaults by seat name, decision 0024, unless a carrying
+ *   trait's `seat_rules` names it), `[]` when the
  *   seat declares none. Never enforced by the server and not checked for existence: rules are a separate store, so a
  *   key that is not served is the plugin's finding.
  * @property skills The skill names this seat works under, served so a dispatching plugin can load them for the seat;

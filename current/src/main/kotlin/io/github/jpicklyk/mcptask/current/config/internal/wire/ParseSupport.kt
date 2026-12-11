@@ -58,7 +58,8 @@ internal object ConfigKeyCatalog {
         setOf("schema_resolution", "retrospective", "actor_attribution", "orchestration")
 
     val SCHEMA_LEVEL: Set<String> = setOf("lifecycle", "default_traits", "notes", "seats", "builds")
-    val TRAIT_LEVEL: Set<String> = setOf("notes", "resources", "dispatch", "seats", "description", "applies_when", "builds", "orchestrator")
+    val TRAIT_LEVEL: Set<String> =
+        setOf("notes", "resources", "dispatch", "seats", "description", "applies_when", "builds", "orchestrator", "seat_rules")
     val NOTE_ENTRY: Set<String> =
         setOf(
             "key",

@@ -113,4 +113,50 @@ internal object TraitParser {
         }
         return result
     }
+
+    /**
+     * Parses each trait's optional `seat_rules:` into a trait-name to (seat name to rule keys) map: the rules the trait adds
+     * to a seat it does not declare itself. A trait without the key is absent from the result. A non-mapping value is a
+     * soft finding at the key and is ignored. A reserved seat name (`orchestrator`, `director`, `unowned`) is a soft
+     * finding at its own pointer and is ignored. Each seat's list parses as a seat's `rules:` list does
+     * ([SeatParser.parseRuleKeyList]); a seat whose value is not a list is a finding and absent.
+     */
+    @Suppress("UNCHECKED_CAST") // SnakeYAML mapping nodes are untyped String-keyed maps; erasure leaves the cast unchecked
+    internal fun parseTraitSeatRules(
+        root: Map<String, Any>,
+        warnings: ParseFindings
+    ): Map<String, Map<String, List<String>>> {
+        val traitsRaw = root["traits"] as? Map<String, Any> ?: return emptyMap()
+        val result = mutableMapOf<String, Map<String, List<String>>>()
+        for ((traitName, rawValue) in traitsRaw) {
+            val rawMap = rawValue as? Map<String, Any?> ?: continue
+            if (!rawMap.containsKey("seat_rules")) continue
+            val path = ptr("traits", traitName, "seat_rules")
+            val subject = "Trait '$traitName' seat_rules"
+            val seatsRaw = rawMap["seat_rules"] as? Map<String, Any?>
+            if (seatsRaw == null) {
+                warnings.soft(path, "$subject must be a mapping of seat name to rule keys; ignoring")
+                continue
+            }
+            val bySeat = LinkedHashMap<String, List<String>>()
+            for (seatName in seatsRaw.keys) {
+                val seatPath = "$path/$seatName"
+                when (seatName) {
+                    SeatParser.RESERVED_ORCHESTRATOR_NAME ->
+                        warnings.soft(
+                            seatPath,
+                            "$subject names '$seatName', which a trait binds through its own 'orchestrator:' block; ignoring"
+                        )
+                    SeatParser.DIRECTOR_RESERVED_SEAT_NAME, SeatParser.UNOWNED_RESERVED_SEAT_NAME ->
+                        warnings.soft(seatPath, "$subject names the reserved seat name '$seatName', which holds no rules; ignoring")
+                    else ->
+                        SeatParser
+                            .parseRuleKeyList(seatsRaw, "$subject (seat '$seatName')", path, warnings, seatName)
+                            ?.let { bySeat[seatName] = it }
+                }
+            }
+            result[traitName] = bySeat
+        }
+        return result
+    }
 }
