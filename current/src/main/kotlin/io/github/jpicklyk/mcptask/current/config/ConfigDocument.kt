@@ -62,6 +62,8 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  * @property traitDescriptors per-trait `description` and `applies_when` text; a trait with neither is
  *   absent from the map. Descriptive only: the server never evaluates it.
  * @property traitBuilds per-trait `builds` value; a trait that does not set it is absent from the map.
+ * @property traitSeatRules per-trait `seat_rules:` mapping, a seat name to the rule keys the trait adds to that seat; a trait
+ *   that declares none is absent from the map.
  * @property orchestrator the top-level `orchestrator:` binding, or `null` when the document declares none.
  * @property traitOrchestrator per-trait `orchestrator:` binding; a trait that does not declare one is absent from the map.
  * @property independence the resolved top-level `independence:` block (A2), or `null` when the
@@ -90,6 +92,7 @@ data class ConfigDocument(
     val decisionClasses: Map<String, DecisionClassConfig>? = null,
     val traitDescriptors: Map<String, TraitDescriptor> = emptyMap(),
     val traitBuilds: Map<String, Boolean> = emptyMap(),
+    val traitSeatRules: Map<String, Map<String, List<String>>> = emptyMap(),
     val orchestrator: OrchestratorBinding? = null,
     val traitOrchestrator: Map<String, OrchestratorBinding> = emptyMap(),
     val runSteps: List<RunStep>? = null,
