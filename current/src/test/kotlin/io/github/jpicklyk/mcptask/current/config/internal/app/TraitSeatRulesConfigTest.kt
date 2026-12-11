@@ -199,7 +199,16 @@ class TraitSeatRulesConfigTest {
         val schema = merged(layered(docOf(*testTrait)), "needs-test")
         assertEquals(1, schema.rulesOf("implementer")!!.count { it == "own-2" })
         // twin: a trait naming only new keys adds each of them
-        val twin = docOf("traits:", "  t2:", "    notes:", "      - key: tn", "        role: queue", "    seat_rules:", "      implementer: [fresh]")
+        val twin =
+            docOf(
+                "traits:",
+                "  t2:",
+                "    notes:",
+                "      - key: tn",
+                "        role: queue",
+                "    seat_rules:",
+                "      implementer: [fresh]"
+            )
         assertEquals(listOf("own-1", "own-2", "fresh"), merged(layered(twin), "t2").rulesOf("implementer"))
     }
 

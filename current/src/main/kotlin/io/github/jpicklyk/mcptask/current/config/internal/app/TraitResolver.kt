@@ -31,6 +31,9 @@ import org.slf4j.LoggerFactory
  * - **Seats**: base seats first, then trait seats in trait order; the first declaration of a name
  *   wins (later ones are dropped with a WARN), and a second `enters: true` seat in a phase that
  *   already has one is demoted to non-entering (WARN).
+ *   A trait's `seat_rules:` then adds rule keys to a seat of the merged list, whichever layer declared the seat: the
+ *   seat's own `rules` (null as empty) followed by the keys, distinct with the first position kept, in trait order.
+ *   A seat name not on the item is skipped with a WARN.
  * - **Resources**: the union of keys; on a duplicate key EXCLUSIVE beats ADVISORY, and `ttlSeconds`
  *   keeps the first-seen value.
  * - **Builds**: false when the base schema or ANY trait sets `builds: false` (false wins; `true` changes nothing).
@@ -83,6 +86,7 @@ class TraitResolver(
 
         val traitNoteEntries = mutableListOf<NoteSchemaEntry>()
         val traitSeatEntries = mutableListOf<SeatDefinition>()
+        val seatRuleEntries = mutableListOf<Map<String, List<String>>>()
         var builds = base.builds
         for (traitName in traits) {
             val notes = layers.traitNotes(traitName)
@@ -92,17 +96,18 @@ class TraitResolver(
             }
             traitNoteEntries.addAll(notes)
             traitSeatEntries.addAll(layers.traitSeats(traitName))
+            layers.traitSeatRules(traitName).takeIf { it.isNotEmpty() }?.let { seatRuleEntries.add(it) }
             if (layers.traitBuilds(traitName) == false) builds = false
         }
 
         // Builds is folded before this return, so a trait carrying only `builds: false` still applies.
-        if (traitNoteEntries.isEmpty() && traitSeatEntries.isEmpty()) {
+        if (traitNoteEntries.isEmpty() && traitSeatEntries.isEmpty() && seatRuleEntries.isEmpty()) {
             return if (builds == base.builds) base else base.copy(builds = builds)
         }
 
         return base.copy(
             notes = mergeNotes(base.notes, traitNoteEntries),
-            seats = mergeSeats(base.seats, traitSeatEntries, subject),
+            seats = mergeSeatRules(mergeSeats(base.seats, traitSeatEntries, subject), seatRuleEntries, subject),
             builds = builds,
         )
     }
@@ -241,6 +246,27 @@ class TraitResolver(
             }
         }
         return byKey.values.toList()
+    }
+
+    /** Appends each trait's `seat_rules` keys to the seat of that name in [seats]; a name that is no seat is skipped (WARN). */
+    private fun mergeSeatRules(
+        seats: List<SeatDefinition>,
+        seatRuleEntries: List<Map<String, List<String>>>,
+        subject: Any?,
+    ): List<SeatDefinition> {
+        if (seatRuleEntries.isEmpty()) return seats
+        val rulesBySeat = seats.associateTo(LinkedHashMap()) { it.name to it.rules }
+        for (entry in seatRuleEntries) {
+            for ((seatName, keys) in entry) {
+                if (keys.isEmpty()) continue
+                if (seatName !in rulesBySeat) {
+                    logger.warn("Trait seat_rules names seat '{}', which is not on item '{}'; skipping", seatName, subject)
+                    continue
+                }
+                rulesBySeat[seatName] = (rulesBySeat[seatName].orEmpty() + keys).distinct()
+            }
+        }
+        return seats.map { if (rulesBySeat[it.name] == it.rules) it else it.copy(rules = rulesBySeat[it.name]) }
     }
 
     private fun mergeSeats(
