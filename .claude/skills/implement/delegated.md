@@ -187,8 +187,9 @@ Then:
 3. Fill all work-phase notes the orchestrator owns, following their guidance text
    (`items_read` `schema`, `fields: ["guidance"]`), with what downstream agents need to know.
 4. **Live-owed check** - front door "Live-owed check".
-5. **Advance out of work** once the agent has returned and the notes are filled:
-   `trigger: "start"` when the schema has a review phase; with none, the item stays in work (front
+5. **Advance out of work** once the agent has returned and the notes are filled (with
+   `has-pull-request`, open the draft per rule `pull-request` first; its `pr-draft` note gates this
+   advance): `trigger: "start"` when the schema has a review phase; with none, the item stays in work (front
    door "Merge gate", Final `complete`). Step 5 reads `newRole`.
 
 ---
@@ -261,7 +262,9 @@ from. Automatically retrying hides these signals.
    `src/main/**`, is flagged even if it slipped past the Step 4 disjointness check.
 1. Confirm the branch is committed (the subagent committed; anything the orchestrator adds uses
    front door "Merge gate" Commit form), then run its CHANGELOG check and Docs line.
-2. Write the body as front door "Merge gate" (PR body) says, then push and open the PR:
+2. An item carrying `has-pull-request` marks its draft ready per rule `pull-request`. Any other item
+   writes the body with `task-orchestrator-engineering:writing-pull-requests`, then pushes and
+   opens the PR:
    ```bash
    git push -u origin <branch-name>
    gh pr create --base main --title "<type>(<scope>): <description>" --body-file <body-file>

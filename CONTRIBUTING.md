@@ -434,27 +434,9 @@ When adding features, update:
    git push origin feature/your-feature-name
    ```
 
-2. **Create pull request** via GitHub:
-   - Use descriptive title
-   - Reference related issues
-   - Explain what changed and why
-   - Include test results
-   - Add screenshots for UI changes
-
-3. **PR Description Template**:
-   ```markdown
-   ## Summary
-   Brief description of changes
-
-   ## Changes
-   - List of specific changes
-
-   ## Testing
-   - How you tested the changes
-
-   ## Related Issues
-   Closes #issue-number
-   ```
+2. **Create pull request** via GitHub with a descriptive title, filling in
+   [the pull request template](.github/PULL_REQUEST_TEMPLATE.md); GitHub loads it when you open
+   the pull request.
 
 ### Review Process
 

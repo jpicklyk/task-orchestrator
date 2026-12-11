@@ -155,8 +155,7 @@ the main checkout, the item's worktree or the feature worktree.) When the branch
 source, follow it with one scoped run of the test classes the branch adds or changes plus the
 architecture guards:
 `-TestFiles "<changed test files> current/src/test/kotlin/io/github/jpicklyk/mcptask/current/architecture/*"`.
-The full suite is not run locally: the PR's CI runs it, sharded, on every push. Open the PR as a
-draft as soon as this passes, so CI runs while the review does. Without the helper: redirect
+The full suite is not run locally: the PR's CI runs it, sharded, on every push. Without the helper: redirect
 gradle to a log, capture `EXIT=$?`, then read the log. Never pipe gradle into `tail`: the pipe
 reports the pager's exit code. On a lint failure run `:current:ktlintFormat`, then re-run.
 The helper refuses the suite, `ktlintCheck` and `--rerun-tasks` from any seat (EXIT=98);
@@ -233,20 +232,8 @@ body's Docs line; (b) require a `changelog.d/<item-short>.md` in that output unl
 `Changelog: none (<why>)`, and require `CHANGELOG.md` to be absent from it. Recompute both lines
 after any merge round (a base merge or update-branch), before merge.
 
-**PR body.** Write it with `task-orchestrator-engineering:writing-pull-requests`: the `Work item`
-line carries the item's 8-hex tag, and a feature PR names the parent, then each child. It replaces
-the headings of `.github/PULL_REQUEST_TEMPLATE.md`, which serves hand-written contributions. This
-project adds these after Merge danger:
-
-```markdown
-## Review
-<verdict; a feature PR adds N of N dispositions>
-
-## Docs
-<every changed doc path>
-
-Changelog: <the changelog fragment's bullet text, or none (<why>)>
-```
+**PR body.** An item carrying `has-pull-request`: rule `pull-request`, the body is its `pull-request`
+note. Any other item writes it with `task-orchestrator-engineering:writing-pull-requests`.
 
 **Merge method** (`<method>` below). `--squash` is the default: a PR with its own item (Direct,
 Delegated, a per-item wave item), a fix, docs or chore branch, and any branch whose commits carry
@@ -261,14 +248,8 @@ dispositions), and a rebase orphans them. Rebase-merge is disabled. The repo tit
 PR title, so the PR title is the conventional-commit subject that lands on `main`.
 
 **The gate**, once the PR is open:
-- Wait on `gh pr checks <n> --watch --fail-fast` and merge only when every check is
-  green. Never merge with a check pending. If auto-merge is armed, GitHub enforces "all green"
-  only for REQUIRED checks, so this gate still applies to the rest.
-- **Review-first arming.** Arm auto-merge (`gh pr merge <n> <method> --auto`), or merge, only
-  after the item's review verdict is recorded with 0 blocking, and only once every observation
-  the orchestrator chose to act on is committed on the branch. A PR opened before review (for
-  early CI) is opened without auto-merge. If auto-merge is already armed when a review starts,
-  disarm it first (`gh pr merge <n> --disable-auto`).
+- Arming and ready: rule `merge-policy`. Merge only when every check is green: wait on
+  `gh pr checks <n> --watch --fail-fast`, never merge with a check pending.
 - **Guard landing.** When a merged PR adds or tightens a guard or contract test
   (architecture/Konsist, a consistency test, a token or size budget), bring every open PR against
   the same base up to date and let its CI re-run green before arming. An open shared-mode feature
@@ -321,7 +302,7 @@ step below. Always call `items_read` `context` (`itemId`) first to determine exa
 | queue (notes filled) | Step 3 — advance and proceed |
 | queue (notes missing) | Step 3 — fill missing notes |
 | work (in progress) | Step 4 — check implementation state |
-| work (notes filled, no PR yet) | Step 4c - advance out of work |
+| work (notes filled, no PR yet) | Step 4c - advance out of work; with `has-pull-request`, open the draft per rule `pull-request` first |
 | work (review-less, PR open) | front door "Merge gate": wait for `MERGED`, then Final `complete`; Step 4c is not repeated |
 | review (no verdict yet) | Step 5 - run review |
 | review (verdict passed, PR open) | front door "Merge gate": wait for `MERGED`, then Final `complete`; the review is not run again |

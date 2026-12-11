@@ -60,7 +60,8 @@ checkout.
 2. **CHANGELOG bullet**, committed with the change: front door "CHANGELOG bullet".
 3. **Fill the `session-tracking` note** per its guidance (rule `closure-notes`).
 4. **Live-owed check** - front door "Live-owed check".
-5. **Advance out of work:** `trigger: "start"` when the schema has a review phase; with none, the
+5. **Advance out of work:** with `has-pull-request`, open the draft per rule `pull-request` first
+   (its `pr-draft` note gates this advance); then `trigger: "start"` when the schema has a review phase; with none, the
    item stays in work (front door "Merge gate", Final `complete`). Step 5 reads `newRole`.
 
 ---
@@ -88,7 +89,9 @@ Write the review note; do not advance until Step 6.
 
 1. Commit as front door "Merge gate" (Commit form) says, then run its CHANGELOG check and Docs
    line.
-2. Write the body as front door "Merge gate" (PR body) says, then push and open the PR:
+2. An item carrying `has-pull-request` marks its draft ready per rule `pull-request`. Any other item
+   writes the body with `task-orchestrator-engineering:writing-pull-requests`, then pushes and
+   opens the PR:
    ```bash
    git push -u origin <branch-name>
    gh pr create --base main --title "<type>(<scope>): <description>" --body-file <body-file>

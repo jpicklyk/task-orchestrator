@@ -1,21 +1,22 @@
+**Work item:** <id and title; leave out if you have none>
+
 ## Summary
 
-Brief description of what this PR does and why.
+<What changed and why, in a few sentences.>
 
-## Changes
+## Evidence
 
-- 
+- **Before:** <what failed, was missing or looked wrong>
+- **After:** <what shows it works now: the test that passes, or the command output>
 
-## Testing
+## Merge danger
 
-- [ ] All existing tests pass (`./gradlew test`)
-- [ ] New tests added for new functionality
-- [ ] Manual verification completed
+**Door:** <one-way or two-way; why, when one-way>
+
+**Blast radius:** <what the change can reach, and what could break there>
 
 ## Checklist
 
-- [ ] Follows [contribution guidelines](../CONTRIBUTING.md)
 - [ ] Commit messages follow conventional commit format
-- [ ] Database migrations (if any) handle SQLite table recreation correctly
-- [ ] API reference updated (if tool behavior changed)
 - [ ] Changelog fragment added under `changelog.d/` (see its README), or the change is not user-visible
+- [ ] Follows [contribution guidelines](../CONTRIBUTING.md)
