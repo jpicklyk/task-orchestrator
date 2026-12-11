@@ -44,6 +44,10 @@ closes it. This rule is the one owner of the things you must do however you were
    and every call takes the token from its file. A token never appears in a prompt, a note, a log
    line, a commit, the plan, a helper input or a report, and is never echoed. A seat receives its
    token only as the path of its file.
+6. **Report each milestone to whoever launched you, and schedule your own check-in before ending a
+   turn while background work runs.** A milestone is a run started or finished, a PR opened, a CI
+   result, a merge, or anything that needs the user. Background events do not reliably wake you, so
+   do not wait on them.
 
 ## claude:
 
@@ -70,3 +74,7 @@ closes it. This rule is the one owner of the things you must do however you were
   `tokens/<short>.<seat>.token` for a seat.
 - In a Code Mode script a token stays inside the script: it is read from its file there and is
   never logged or returned.
+- Report a milestone with `SendMessage` to the address your launch names, or by a reply in a project
+  thread. Schedule the check-in with `ScheduleWakeup`, or with the thread's own wake-up tool in a
+  project thread. The PR monitor, where it is on, reports CI failures and conflicts but not merges, so your
+  scheduled check-in is what catches a merge: read the PR's state there.
