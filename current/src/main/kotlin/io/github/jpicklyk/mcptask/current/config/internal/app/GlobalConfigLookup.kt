@@ -49,6 +49,9 @@ interface GlobalConfigLookup {
     /** The `builds` value declared by trait [name], or null when it does not set one (or is unknown). */
     fun traitBuilds(name: String): Boolean? = null
 
+    /** Rule keys the trait [name] adds per seat name (`seat_rules:`), empty when it declares none (or is unknown). */
+    fun traitSeatRules(name: String): Map<String, List<String>> = emptyMap()
+
     /** The server document's top-level `orchestrator:` binding, or null when it declares none. */
     fun orchestratorBinding(): OrchestratorBinding? = null
 

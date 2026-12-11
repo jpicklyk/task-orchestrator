@@ -7,15 +7,26 @@ import io.github.jpicklyk.mcptask.current.config.ConfigSource
 import io.github.jpicklyk.mcptask.current.config.ConfigValidationResult
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
 import io.github.jpicklyk.mcptask.current.config.GlobalConfigSource
+import io.github.jpicklyk.mcptask.current.config.LayerBackedGlobalLookup
 import io.github.jpicklyk.mcptask.current.config.ParseMode
 import io.github.jpicklyk.mcptask.current.config.internal.wire.ConfigKeyCatalog
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
+import io.github.jpicklyk.mcptask.current.lifecycle.internal.app.buildSeatsJson
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
 import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
+import io.github.jpicklyk.mcptask.current.model.item.Role
+import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
+import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -125,5 +136,145 @@ class TraitSeatRulesConfigTest {
         val same = lintFindings(withKeys, withKeys)
         assertTrue(same.any { "shadows an identical server trait" in it.reason }, "$same")
         assertTrue(same.none { "differs in" in it.reason }, "$same")
+    }
+
+    // ------------------------------------------------------------------ resolve side (T5-T10)
+
+    private val featureTask =
+        WorkItemSchema(
+            type = "feature-task",
+            notes = emptyList(),
+            seats =
+                listOf(
+                    SeatDefinition("planner", Role.QUEUE, rules = listOf("p-rule")),
+                    SeatDefinition("implementer", Role.WORK, enters = true, rules = listOf("own-1", "own-2"))
+                )
+        )
+
+    private fun layered(
+        server: ConfigDocument,
+        perRoot: ConfigDocument? = null
+    ): LayeredConfig =
+        LayeredConfig(
+            UUID.randomUUID(),
+            perRoot?.let { ConfigLayer(it, "root-fp", ConfigSource.PER_ROOT) },
+            LayerBackedGlobalLookup(ConfigLayer(server, "global-fp", ConfigSource.GLOBAL))
+        )
+
+    private fun docOf(vararg lines: String): ConfigDocument = parse(yaml(*lines), ParseMode.STRICT)
+
+    private val testTrait =
+        arrayOf(
+            "traits:",
+            "  needs-test:",
+            "    notes:",
+            "      - key: tn",
+            "        role: queue",
+            "    seat_rules:",
+            "      implementer: [own-2, trait-1, trait-2]"
+        )
+
+    private fun merged(
+        config: LayeredConfig,
+        vararg traits: String
+    ): WorkItemSchema = TraitResolver(config).mergeSchema(featureTask, traits.toList())
+
+    private fun WorkItemSchema.rulesOf(seat: String): List<String>? = seats.single { it.name == seat }.rules
+
+    @Test
+    fun `T5 the served implementer rules are its own list then the trait keys, in order`() {
+        val schema = merged(layered(docOf(*testTrait)), "needs-test")
+        assertEquals(listOf("own-1", "own-2", "trait-1", "trait-2"), schema.rulesOf("implementer"))
+        val served = assertNotNull(buildSeatsJson(schema.seats))
+        val implementer = served.map { it.jsonObject }.single { it.getValue("name").jsonPrimitive.content == "implementer" }
+        assertEquals(
+            listOf("own-1", "own-2", "trait-1", "trait-2"),
+            implementer.getValue("rules").jsonArray.map { it.jsonPrimitive.content }
+        )
+        assertEquals(listOf("p-rule"), schema.rulesOf("planner"), "a seat the trait does not name is unchanged")
+    }
+
+    @Test
+    fun `T6 a key already in the seat's list keeps its first position and is not duplicated`() {
+        val schema = merged(layered(docOf(*testTrait)), "needs-test")
+        assertEquals(1, schema.rulesOf("implementer")!!.count { it == "own-2" })
+        // twin: a trait naming only new keys adds each of them
+        val twin = docOf("traits:", "  t2:", "    notes:", "      - key: tn", "        role: queue", "    seat_rules:", "      implementer: [fresh]")
+        assertEquals(listOf("own-1", "own-2", "fresh"), merged(layered(twin), "t2").rulesOf("implementer"))
+    }
+
+    @Test
+    fun `T6b a seat that declares no list takes exactly the trait keys`() {
+        val base = featureTask.copy(seats = listOf(SeatDefinition("implementer", Role.WORK, enters = true)))
+        val config = layered(docOf(*testTrait))
+        assertNull(base.seats.single().rules)
+        val schema = TraitResolver(config).mergeSchema(base, listOf("needs-test"))
+        assertEquals(listOf("own-2", "trait-1", "trait-2"), schema.rulesOf("implementer"))
+    }
+
+    @Test
+    fun `T7 a seat added by a later trait receives the keys of an earlier trait`() {
+        val doc =
+            docOf(
+                "traits:",
+                "  early:",
+                "    notes:",
+                "      - key: en",
+                "        role: queue",
+                "    seat_rules:",
+                "      reviewer: [early-key]",
+                "  late:",
+                "    notes:",
+                "      - key: ln",
+                "        role: queue",
+                "    seats:",
+                "      - name: reviewer",
+                "        phase: review",
+                "        rules: [rev-own]"
+            )
+        val schema = merged(layered(doc), "early", "late")
+        assertEquals(listOf("rev-own", "early-key"), schema.rulesOf("reviewer"))
+    }
+
+    @Test
+    fun `T8 a seat not on the item is skipped, no other seat changes and nothing throws`() {
+        val doc =
+            docOf(
+                "traits:",
+                "  t:",
+                "    notes:",
+                "      - key: tn",
+                "        role: queue",
+                "    seat_rules:",
+                "      ghost: [x]",
+                "      implementer: [kept]"
+            )
+        val schema = merged(layered(doc), "t")
+        assertEquals(featureTask.seats.map { it.name }, schema.seats.map { it.name })
+        assertEquals(listOf("p-rule"), schema.rulesOf("planner"))
+        assertEquals(listOf("own-1", "own-2", "kept"), schema.rulesOf("implementer"))
+        // a trait carrying only seat_rules (no notes, no seats) still applies
+        val only = docOf("traits:", "  o:", "    description: d", "    seat_rules:", "      implementer: [solo]")
+        assertEquals(listOf("own-1", "own-2", "solo"), merged(layered(only), "o").rulesOf("implementer"))
+    }
+
+    @Test
+    fun `T9 an item without the trait is unchanged`() {
+        val config = layered(docOf(*testTrait))
+        assertEquals(featureTask, merged(config))
+        assertEquals(listOf("own-1", "own-2"), merged(config, "unknown-trait").rulesOf("implementer"))
+    }
+
+    @Test
+    fun `T10 a per-root trait without seat_rules shadows the server trait that has them`() {
+        val perRoot = docOf("traits:", "  needs-test:", "    notes:", "      - key: tn", "        role: queue")
+        val config = layered(docOf(*testTrait), perRoot)
+        assertEquals(emptyMap(), config.traitSeatRules("needs-test"))
+        assertEquals(listOf("own-1", "own-2"), merged(config, "needs-test").rulesOf("implementer"))
+        // twin: with no per-root declaration the server's keys apply
+        assertEquals(
+            mapOf("implementer" to listOf("own-2", "trait-1", "trait-2")),
+            layered(docOf(*testTrait)).traitSeatRules("needs-test")
+        )
     }
 }

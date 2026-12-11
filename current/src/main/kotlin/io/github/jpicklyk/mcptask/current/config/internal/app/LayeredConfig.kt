@@ -124,6 +124,9 @@ class LayeredConfig(
     fun traitOrchestratorBinding(name: String): OrchestratorBinding? =
         if (perRootDeclaresTrait(name)) perRootDocument?.traitOrchestrator?.get(name) else global.traitOrchestratorBinding(name)
 
+    /** Trait `seat_rules` for [name] (STUB: resolve side lands with the implementation commit). */
+    fun traitSeatRules(name: String): Map<String, List<String>> = emptyMap()
+
     /**
      * The effective root `orchestrator:` binding, resolved per FIELD, each list whole (decision 0024): the per-root
      * `rules` when declared, else the server's; the same for `skills`. Never null; a null field means no layer sets it.
