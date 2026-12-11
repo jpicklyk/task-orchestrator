@@ -1,6 +1,6 @@
 ---
 name: writing-pull-requests
-description: "Gives a pull request body one shape: the work item it delivers, a summary with the smallest view that makes the change clear, before and after evidence, and what merging it risks. Use when opening a pull request, or when writing or rewriting its description."
+description: "Gives a pull request body one shape: the work item it delivers, a summary with the smallest view that makes the change clear, before and after evidence, and what merging it risks. Use whenever a pull request is about to be opened, edited or marked ready: before any gh pr create (also with --fill or --body, which still need a written body), gh pr edit or gh pr ready, on a request to push and open a PR, open a draft, or ship it, and whenever a description is written or rewritten. Load it even when the request only says to push and create the pull request, because the body is written at that moment."
 user-invocable: false
 ---
 
