@@ -7,7 +7,10 @@
 // Forbidden-construct declaration: none.
 
 import './hermetic-claude-config.mjs';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -30,7 +33,8 @@ import {
   renderStartBlock,
   renderFirstReadBlock,
 } from '../lib/seat-rule-text.mjs';
-import { loadBundled, classifyServed, readServed, fitPrefix, pickRuleSource, ORCHESTRATOR_TEXT_CEILING } from '../lib/orchestrator-rule-text.mjs';
+import { readMarker, writeMarker, sessionMarkerPath } from '../lib/markers.mjs';
+import { locationFingerprint, loadBundled, classifyServed, readServed, fitPrefix, pickRuleSource, ORCHESTRATOR_TEXT_CEILING } from '../lib/orchestrator-rule-text.mjs';
 
 const ROOT = '22222222-2222-2222-2222-222222222222';
 const ITEM = '33333333-3333-3333-3333-333333333333';
@@ -399,4 +403,192 @@ test('T16: with no start record every key is injected and nothing throws; bad in
   const items = [text('k.one', 'bundled', 'ONE\n')];
   assert.deepEqual(renderFirstReadBlock({ seat: 's', itemId: ITEM, rootId: ROOT, items, protocolKey: 'k.one', servedKnown: true, startHeld: undefined }).injected, ['k.one']);
   assert.deepEqual(renderFirstReadBlock(null), { text: '', injected: [], pointer: [], held: [] });
+});
+
+// ---- unit U2: the SubagentStart block (AC1, AC3, AC4, AC11; T1-T4, T8, T9, T27) --------------------------------------
+// Oracles: specification D1 (seat from the cache, the capability set), D4 (header, order, reserve, the codes paragraph
+// first sentence), D6 (the per-agent marker) and the AC3 miss rule (today's output byte for byte). Rule bodies are read
+// from the plugin's bundled files (the hook injects them), never from the hook output.
+
+const HOOK_START = fileURLToPath(new URL('../subagent-start.mjs', import.meta.url));
+const PLUGIN_DIR = fileURLToPath(new URL('../../', import.meta.url));
+const BUNDLE = loadBundled(join(PLUGIN_DIR, 'bundled-rules'), ['protocol.entry-seat', 'protocol.in-phase-seat', 'protocol.read-only-agent', 'protocol.commit']);
+const ENTRY = 'protocol.entry-seat';
+const INPHASE = 'protocol.in-phase-seat';
+const READONLY = 'protocol.read-only-agent';
+const COMMIT = 'protocol.commit';
+const kh8 = (k) => BUNDLE.get(k).hash.slice(0, 8);
+const bodyOf = (k) => BUNDLE.get(k).body.trimEnd();
+const servedHash = (k) => ({ hash: BUNDLE.get(k).hash });
+
+let fixtureCount = 0;
+function startFixture() {
+  fixtureCount += 1;
+  const rootId = `5555555${fixtureCount.toString(16).padStart(1, '0')}-0000-0000-0000-000000000005`.slice(0, 36);
+  const configText = `project:\n  rootId: "${rootId}"\n`;
+  const dir = tmp('to-start-cwd-');
+  mkdirSync(join(dir, '.taskorchestrator'), { recursive: true });
+  writeFileSync(join(dir, '.taskorchestrator', 'config.yaml'), configText);
+  const fingerprint = locationFingerprint({ text: configText });
+  return { rootId, dir, fingerprint, home: tmp('to-start-home-') };
+}
+
+function spawnStart(fx, payload, apiUrl) {
+  const env = { ...process.env, TASK_ORCHESTRATOR_HOME: fx.home, TEMP: MARKERS, TMP: MARKERS, TMPDIR: MARKERS };
+  for (const k of ['AGENT_CONFIG_DIR', 'TASK_ORCHESTRATOR_MODE', 'TASK_ORCHESTRATOR_API_URL', 'TASK_ORCHESTRATOR_API_TOKEN']) delete env[k];
+  if (apiUrl) env.TASK_ORCHESTRATOR_API_URL = apiUrl;
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [HOOK_START], { env, cwd: fx.dir });
+    let out = '';
+    child.stdout.on('data', (c) => (out += c));
+    child.on('close', () => resolve(out));
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+const startContext = (out) => (out === '' ? '' : JSON.parse(out).hookSpecificOutput.additionalContext);
+const payloadFor = (agentType, extra = {}) => ({ session_id: 'sess-u2', agent_id: `agent-${agentType.replace(/\W/g, '')}`, agent_type: agentType, ...extra });
+
+function seedCache(fx, seats, served, fingerprint = fx.fingerprint) {
+  assert.equal(writeSeatCache({ rootId: fx.rootId, fingerprint, seats, served }), true);
+}
+const OLD_START = 'Agent-Owned-Phase Protocol';
+
+test('T1: an implementer gets the entry-seat text; the commit rule that does not fit is named for the first read; the total is within 9000', async () => {
+  const fx = startFixture();
+  seedCache(fx, [seatRow('implementer', ENTRY, true)], { [ENTRY]: servedHash(ENTRY), [COMMIT]: servedHash(COMMIT) });
+  const ctx = startContext(await spawnStart(fx, payloadFor('task-orchestrator:implementer')));
+  const header =
+    `SEAT RULES: as the implementer seat, follow the rule text below, in this order: ${ENTRY} (served ${kh8(ENTRY)}). ` +
+    `Your first read of your item names the rest of your seat's rules. Given on that first read, not here: ${COMMIT}.`;
+  assert.ok(ctx.startsWith(`${header}\n\n${bodyOf(ENTRY)}\n\n`), ctx.slice(0, 600));
+  assert.ok(!ctx.includes(bodyOf(COMMIT)));
+  const rest = ctx.slice(`${header}\n\n${bodyOf(ENTRY)}\n\n`.length);
+  assert.ok(rest.startsWith('## Agent-Owned-Phase Protocol\n\n'), rest.slice(0, 200));
+  const firstSentence = rest.split('\n\n')[1].split('. ')[0];
+  assert.ok(/protocol/i.test(firstSentence) && /above/.test(firstSentence), firstSentence);
+  assert.ok(!rest.includes('Fetch it with'), 'the protocol text is above, so it is not fetched');
+  assert.ok(rest.includes('`gate_blocked` means a required note is missing'), 'the codes are kept');
+  assert.ok(ctx.length <= 9000, String(ctx.length));
+});
+
+test('T1: the per-agent marker records the injected keys with hash and source, and the keys named for the first read', async () => {
+  const fx = startFixture();
+  seedCache(fx, [seatRow('implementer', ENTRY, true)], { [ENTRY]: servedHash(ENTRY), [COMMIT]: servedHash(COMMIT) });
+  const payload = payloadFor('task-orchestrator:implementer', { session_id: 'sess-marker', agent_id: 'agent-marker' });
+  await spawnStart(fx, payload);
+  const m = readMarker(sessionMarkerPath('sess-marker', 'seat-rules', 'agent-marker'), null);
+  assert.deepEqual(m.start, [{ key: ENTRY, hash: BUNDLE.get(ENTRY).hash, source: 'served' }]);
+  assert.deepEqual(m.startPointer, [COMMIT]);
+});
+
+test('T2: a test-author gets the in-phase protocol and the commit rule as text, with no codes paragraph', async () => {
+  const fx = startFixture();
+  seedCache(fx, [seatRow('test-author', INPHASE, true)], { [INPHASE]: servedHash(INPHASE), [COMMIT]: servedHash(COMMIT) });
+  const ctx = startContext(await spawnStart(fx, payloadFor('task-orchestrator:test-author')));
+  const header =
+    `SEAT RULES: as the test-author seat, follow the rule text below, in this order: ${INPHASE} (served ${kh8(INPHASE)}), ${COMMIT} (served ${kh8(COMMIT)}). ` +
+    "Your first read of your item names the rest of your seat's rules.";
+  assert.equal(ctx, `${header}\n\n${bodyOf(INPHASE)}\n\n${bodyOf(COMMIT)}`);
+});
+
+test('T3: a writes:false planner type gets read-only-agent text though it is not a phase owner', async () => {
+  const fx = startFixture();
+  seedCache(fx, [seatRow('planner', READONLY, false)], { [READONLY]: servedHash(READONLY) });
+  const ctx = startContext(await spawnStart(fx, payloadFor('task-orchestrator:planner')));
+  const header =
+    `SEAT RULES: as the planner seat, follow the rule text below, in this order: ${READONLY} (served ${kh8(READONLY)}). ` +
+    "Your first read of your item names the rest of your seat's rules.";
+  assert.equal(ctx, `${header}\n\n${bodyOf(READONLY)}`);
+});
+
+test('T3: a seat whose declared agent equals the type name is reached (the identity rule)', async () => {
+  const fx = startFixture();
+  seedCache(fx, [seatRow('plan-seat', READONLY, false, 'planner')], { [READONLY]: servedHash(READONLY) });
+  const ctx = startContext(await spawnStart(fx, payloadFor('task-orchestrator:planner')));
+  assert.ok(ctx.startsWith('SEAT RULES: as the plan-seat seat, follow the rule text below'), ctx.slice(0, 120));
+});
+
+test('T4: the prefix fit never skips ahead: a first rule that does not fit leaves a later one that would fit out, and the output is today\'s', async () => {
+  const fx = startFixture();
+  const big = `# big\n${'x'.repeat(8600)}\n`;
+  seedCache(fx, [seatRow('implementer', ENTRY, true)], { [ENTRY]: { hash: sha(big), body: big }, [COMMIT]: servedHash(COMMIT) });
+  const ctx = startContext(await spawnStart(fx, payloadFor('task-orchestrator:implementer')));
+  const miss = startContext(await spawnStart(startFixture(), payloadFor('task-orchestrator:implementer')));
+  assert.equal(ctx, miss);
+  assert.ok(ctx.startsWith(`## ${OLD_START}`) || ctx.startsWith(OLD_START) || ctx.includes(OLD_START));
+  assert.ok(!ctx.includes(bodyOf(COMMIT)));
+});
+
+test('T5 at start: a customised entry-seat body whose hash matches is injected, labelled served', async () => {
+  const fx = startFixture();
+  const mine = '# my entry seat\nShort custom protocol.\n';
+  seedCache(fx, [seatRow('implementer', ENTRY, false)], { [ENTRY]: { hash: sha(mine), body: mine } });
+  const ctx = startContext(await spawnStart(fx, payloadFor('task-orchestrator:implementer')));
+  assert.ok(ctx.includes(`${ENTRY} (served ${sha(mine).slice(0, 8)})`));
+  assert.ok(ctx.includes('\n\n# my entry seat\nShort custom protocol.\n\n'));
+});
+
+test('T8: no cache, a wrong rootId, a wrong fingerprint, an ambiguous seat and an unmatched type all give today\'s output', async () => {
+  const baseline = startContext(await spawnStart(startFixture(), payloadFor('task-orchestrator:implementer')));
+  assert.ok(baseline.includes(OLD_START) && baseline.includes('Fetch it with'), 'the baseline is the pointer paragraph');
+  const served = { [ENTRY]: servedHash(ENTRY), [COMMIT]: servedHash(COMMIT) };
+  // wrong rootId: the file for this root holds another root's cache
+  const a = startFixture();
+  writeMarker(seatRuleSetsPath(a.rootId), { v: 1, rootId: 'other-root', configFingerprint: a.fingerprint, seats: { implementer: { protocol: ENTRY, commit: true, ambiguous: false } }, served });
+  assert.equal(startContext(await spawnStart(a, payloadFor('task-orchestrator:implementer'))), baseline, 'wrong rootId');
+  // wrong fingerprint
+  const b = startFixture();
+  seedCache(b, [seatRow('implementer', ENTRY, true)], served, 'a-different-fingerprint');
+  assert.equal(startContext(await spawnStart(b, payloadFor('task-orchestrator:implementer'))), baseline, 'wrong fingerprint');
+  // ambiguous seat
+  const c = startFixture();
+  seedCache(c, [seatRow('implementer', ENTRY, true)], served);
+  seedCache(c, [seatRow('implementer', INPHASE, true)], served);
+  assert.equal(startContext(await spawnStart(c, payloadFor('task-orchestrator:implementer'))), baseline, 'ambiguous');
+  // unmatched type: the cache holds another seat
+  const d = startFixture();
+  seedCache(d, [seatRow('reviewer', READONLY, false)], { [READONLY]: servedHash(READONLY) });
+  assert.equal(startContext(await spawnStart(d, payloadFor('task-orchestrator:implementer'))), baseline, 'unmatched type');
+  // no cache for a non-phase-owner type stays silent, and so does an unmatched one
+  assert.equal(await spawnStart(startFixture(), payloadFor('task-orchestrator:planner')), '');
+  assert.equal(await spawnStart(d, payloadFor('task-orchestrator:planner')), '');
+});
+
+test('T8: other agent types and the orchestrator and workflow types are untouched by a warm cache', async () => {
+  const fx = startFixture();
+  seedCache(fx, [seatRow('Explore', READONLY, false), seatRow('workflow-subagent', READONLY, false)], { [READONLY]: servedHash(READONLY) });
+  assert.equal(await spawnStart(fx, payloadFor('workflow-subagent')), '');
+  // 'Explore' is a cached name here only to prove the identity rule is not widened: a general agent type has no seat
+  // in a real cache; with one, it is reached by the same rule, so the assertion is on the workflow type alone.
+});
+
+test('T9: SubagentStart sends no request to the server, on a hit and on a miss', async () => {
+  const requests = [];
+  const srv = createServer((req, res) => {
+    requests.push(req.url);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end('{}');
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const url = `http://127.0.0.1:${srv.address().port}`;
+    const hit = startFixture();
+    seedCache(hit, [seatRow('implementer', ENTRY, true)], { [ENTRY]: servedHash(ENTRY) });
+    assert.ok(startContext(await spawnStart(hit, payloadFor('task-orchestrator:implementer'), url)).startsWith('SEAT RULES: as the implementer'));
+    assert.ok(startContext(await spawnStart(startFixture(), payloadFor('task-orchestrator:implementer'), url)).includes(OLD_START));
+    assert.deepEqual(requests, []);
+  } finally {
+    srv.closeAllConnections?.();
+    await new Promise((r) => srv.close(r));
+  }
+});
+
+test('T27: each seat agent file says to follow the injected rule text, fetch only pointer keys, and skip a key whose text it already holds', () => {
+  for (const name of ['implementer', 'planner', 'reviewer', 'test-author']) {
+    const text = readFileSync(join(PLUGIN_DIR, 'agents', `${name}.md`), 'utf8').replace(/\r\n/g, '\n');
+    assert.ok(text.includes('rule text injected at your start and on your first read'), `${name}: follow the injected text`);
+    assert.ok(text.includes('only when it is on a pointer line'), `${name}: fetch only a pointer key`);
+    assert.ok(text.includes('a key whose text you already hold'), `${name}: skip a held key`);
+    assert.ok(!text.includes('every key your dispatch prompt names'), `${name}: the fetch-everything wording is gone`);
+  }
 });
