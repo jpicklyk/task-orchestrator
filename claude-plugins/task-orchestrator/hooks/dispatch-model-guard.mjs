@@ -11,6 +11,7 @@
 // session (lib/session-profile.mjs; read last, so a compliant dispatch pays nothing).
 // A director session is still guarded (its dispatches must pass `model` and `effort` too).
 // Active in `workflow` (default, also absent/invalid) and `schema` modes; the reason text differs.
+// Each deny ends with the refusal code (lib/refusal-log.mjs) and is reported to the server's refusal log.
 // Fail-open: any throw yields `{}` and exit 0.
 
 import { readHookInput } from './lib/stdin.mjs';
@@ -19,6 +20,7 @@ import { isHeadlessIteration } from './execution-mode.mjs';
 import { locateConfig } from './config-locator.mjs';
 import { parseOrchestrationConfig } from './orchestration-lib.mjs';
 import { isKnowledgeSession } from './lib/session-profile.mjs';
+import { REFUSAL_POINTS, REFUSAL_CHECKS, refusalTag, reportRefusal } from './lib/refusal-log.mjs';
 
 const OFF_POINTER = 'This guard is the user\'s setting: if it does not fit the project, tell the user they can set `steering: off` under `extensions.claude-code` in .taskorchestrator/config.yaml. Do not change that config yourself.';
 
@@ -36,7 +38,7 @@ function present(toolInput, field) {
   return typeof v === 'string' && v.trim().length > 0;
 }
 
-function main() {
+async function main() {
   const input = readHookInput();
   if (!input) return {};
   if (input.tool_name !== 'Agent') return {};
@@ -48,13 +50,23 @@ function main() {
   const missing = ['model', 'effort'].filter((f) => !present(input.tool_input, f));
   if (missing.length === 0) return {};
   if (isKnowledgeSession({ configText: loc.text })) return {};
-  return {
+  const checks = missing.map((f) => (f === 'model' ? REFUSAL_CHECKS.MODEL_MISSING : REFUSAL_CHECKS.EFFORT_MISSING));
+  const out = {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
-      permissionDecisionReason: `${rule(missing)} ${mode === 'schema' ? SCHEMA_TAIL : WORKFLOW_TAIL}`,
+      permissionDecisionReason: `${rule(missing)} ${mode === 'schema' ? SCHEMA_TAIL : WORKFLOW_TAIL} ${refusalTag(REFUSAL_POINTS.DISPATCH, checks)}`,
     },
   };
+  await reportRefusal({
+    sessionId: input.session_id,
+    agentType: input.tool_input?.subagent_type,
+    point: REFUSAL_POINTS.DISPATCH,
+    entries: checks.map((check) => ({ check })),
+    rootId: loc.rootId,
+    probe: true,
+  });
+  return out;
 }
 
 await runHook(main);

@@ -97,6 +97,7 @@ import { locateConfig } from './config-locator.mjs';
 import { phaseGuardMarkerPath, readPhaseGuardMarker, updatePhaseGuardMarker, contextSeatOf, unresolvedReadsPath, readUnresolvedReads } from './phase-guard-record.mjs';
 import { isHeadlessIteration } from './execution-mode.mjs';
 import { seatNameFor } from './lib/seat-skills.mjs';
+import { REFUSAL_POINTS, REFUSAL_CHECKS, LOG_TIMEOUT_MS, refusalTag, reportRefusal } from './lib/refusal-log.mjs';
 
 const MAX_BLOCKS_PER_AGENT = 2;
 const GATE_TIMEOUT_MS = 2000;
@@ -105,6 +106,7 @@ const GATE_TIMEOUT_MS = 2000;
 // What is left after it covers process start, the marker write and the answer.
 const HOOK_BUDGET_MS = 4000;
 const LOCK_SLACK_MS = 250;
+const MIN_REPORT_MS = 100; // under this much of the budget left, a refusal is not reported
 const BLOCKING_ROLES = new Set(['work', 'review']);
 
 function emitEmpty() {
@@ -217,6 +219,18 @@ function describeBlockers(blockers, served = null) {
     return `Item ${uuid8} "${gate.title}" is in ${gate.role} with ${segments.join(' and ')}.${hint}`;
   });
   return parts.join(' ');
+}
+
+/** The refusal checks of one answer (each once, notes-missing first) and one log entry per (item, check). */
+function refusalOf(blockers) {
+  const entries = [];
+  for (const b of blockers) {
+    const base = { itemId: b.gate.itemId, seat: b.seat ?? undefined };
+    if (b.missing.length > 0) entries.push({ check: REFUSAL_CHECKS.NOTES_MISSING, ...base });
+    if (b.violationBlockers.length > 0) entries.push({ check: REFUSAL_CHECKS.INDEPENDENCE_VIOLATION, ...base });
+  }
+  const checks = [REFUSAL_CHECKS.NOTES_MISSING, REFUSAL_CHECKS.INDEPENDENCE_VIOLATION].filter((c) => entries.some((e) => e.check === c));
+  return { checks, entries };
 }
 
 function stopReason(blockers, served) {
@@ -373,7 +387,7 @@ async function main() {
       // them when that key survived the bucket filter above, and only when there IS a missing
       // note (a violations-only block has no note-fill hint to attach).
       const hintValid = missing.length > 0 && missing[0] === normalizedMissing[0];
-      blockers.push({ gate, missing, hintValid, violationBlockers });
+      blockers.push({ gate, missing, hintValid, violationBlockers, seat });
     }
 
     if (blockers.length === 0) {
@@ -409,11 +423,25 @@ async function main() {
       const keys = rootId && deadline.remaining() > 0 ? await loadServedRuleKeys(hookInput.session_id, rootId, { timeoutMs: Math.min(RULES_TIMEOUT_MS, deadline.remaining()) }) : null;
       if (keys) served = { rootId, keys };
     }
+    const refusal = refusalOf(blockers);
+    const tags = ` ${refusalTag(REFUSAL_POINTS.EXIT, refusal.checks)}`;
+    const answer = handback ? handbackReason(blockers, served) + tags : stopReason(blockers, served) + tags;
+    const logMs = Math.min(LOG_TIMEOUT_MS, deadline.remaining());
+    if (logMs >= MIN_REPORT_MS) {
+      await reportRefusal({
+        sessionId: hookInput.session_id,
+        agentType,
+        point: REFUSAL_POINTS.EXIT,
+        entries: refusal.entries,
+        features: [...schemaByItem.values()].map((s) => s && s.features).find((f) => Array.isArray(f)),
+        timeoutMs: logMs,
+      });
+    }
     if (handback) {
-      emitDeny(handbackReason(blockers, served));
+      emitDeny(answer);
       process.exit(0);
     }
-    emitBlock(stopReason(blockers, served));
+    emitBlock(answer);
   } catch {
     emitEmpty();
   }

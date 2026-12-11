@@ -37,6 +37,8 @@ import { resolve, sep, dirname, join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readHookInput } from './lib/stdin.mjs';
 import { emit, denyOutput } from './lib/emit.mjs';
+import { REFUSAL_POINTS, REFUSAL_CHECKS, refusalTag, reportRefusal } from './lib/refusal-log.mjs';
+import { locateConfig } from './config-locator.mjs';
 import { writeMarker, createMarkerOnce } from './lib/markers.mjs';
 import { directorMarkerPath, codeModeMarkerPath, isDirectorSession, isCodeModeSession, isHeadlessIteration, isSubagentInvocation } from './execution-mode.mjs';
 
@@ -408,6 +410,8 @@ function sessionWorkTrees(input, env) {
   return workTreeRoots([cwd, env?.CLAUDE_PROJECT_DIR]);
 }
 
+const FOREGROUND_TAG = refusalTag(REFUSAL_POINTS.DISPATCH, [REFUSAL_CHECKS.FOREGROUND_DISPATCH]);
+
 function denyReason(tool, detail) {
   return `${REASON_PREFIX} a director session does not call \`${tool}\` (${detail}). ${REMEDY}`;
 }
@@ -450,7 +454,7 @@ export function guardDecision(input, { env = process.env, director, codeMode } =
     const inCodeMode =
       typeof codeMode === 'boolean' ? codeMode : typeof codeMode === 'function' ? codeMode(input) === true : isCodeModeSession(input);
     if (inCodeMode) return null;
-    return denyReason('Agent', 'a foreground dispatch; pass `run_in_background: true`');
+    return `${denyReason('Agent', 'a foreground dispatch; pass `run_in_background: true`')} ${FOREGROUND_TAG}`;
   }
   if (tool === 'Workflow') {
     const ti = toolInputOf(input);
@@ -529,6 +533,24 @@ function applyCodeModeMarker(input) {
   createMarkerOnce(codeModeMarkerPath(sid));
 }
 
+/** Reports a foreground-dispatch deny (the one refusal this guard owns) to the refusal log. Never throws. */
+async function reportForegroundDispatch(input, out) {
+  try {
+    const reason = out?.hookSpecificOutput?.permissionDecisionReason;
+    if (typeof reason !== 'string' || !reason.endsWith(FOREGROUND_TAG)) return;
+    await reportRefusal({
+      sessionId: input.session_id,
+      agentType: input.tool_input?.subagent_type,
+      point: REFUSAL_POINTS.DISPATCH,
+      entries: [{ check: REFUSAL_CHECKS.FOREGROUND_DISPATCH }],
+      rootId: locateConfig().rootId,
+      probe: true,
+    });
+  } catch {
+    // fail-open
+  }
+}
+
 /** Hook output for one parsed input. */
 export function run(input, env = process.env) {
   if (!isPlainObject(input)) return {};
@@ -539,12 +561,13 @@ export function run(input, env = process.env) {
   return reason === null ? {} : denyOutput(reason);
 }
 
-function main() {
+async function main() {
   let input = null;
   let out;
   try {
     input = readHookInput();
     out = run(input);
+    await reportForegroundDispatch(input, out);
   } catch {
     const underMarker =
       isPlainObject(input) && !isSubagentInvocation(input) && !isHeadlessIteration(process.env) && isDirectorSession(input);
@@ -554,6 +577,6 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
+  await main();
   process.exit(0);
 }
