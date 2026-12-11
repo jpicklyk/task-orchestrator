@@ -211,8 +211,9 @@ class RunStepsConfigTest {
     // R4 ----------------------------------------------------------------------------------------
 
     @Test
-    fun `R4 runSteps is advertised once and last`() {
-        assertEquals("runSteps", ServerFeatures.ADVERTISED.last())
-        assertEquals(1, ServerFeatures.ADVERTISED.count { it == "runSteps" })
+    fun `R4 runSteps is advertised once, directly before refusalLog`() {
+        assertEquals("runSteps", ServerFeatures.ADVERTISED.single { it == "runSteps" })
+        assertEquals("refusalLog", ServerFeatures.ADVERTISED.last(), "refusalLog is the newest and last")
+        assertEquals(ServerFeatures.ADVERTISED.indexOf("runSteps") + 1, ServerFeatures.ADVERTISED.indexOf("refusalLog"))
     }
 }

@@ -109,7 +109,7 @@ class ProfileVisibilityAllowlistTest {
             mapOf(
                 "items_read" to setOf("get", "list", "overview", "blocked"),
                 "deps_read" to setOf("list", "graph"),
-                "report" to setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
+                "report" to setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board", "refusals"),
                 "runs_read" to setOf("get", "list", "frontier"),
                 "runs_write" to setOf("close", "pause", "resume", "reissue"),
                 "decisions_read" to setOf("list"),

@@ -300,7 +300,7 @@ class McpDirectorProfileTest {
             assertEquals(directorSelects, listing.tool("items_read").enumOf("select"), "items_read director selects")
             assertEquals(setOf("list", "graph"), listing.tool("deps_read").enumOf("select"), "deps_read director selects")
             assertEquals(
-                setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
+                setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board", "refusals"),
                 listing.tool("report").enumOf("select"),
                 "report director selects"
             )

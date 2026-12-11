@@ -82,7 +82,7 @@ class WasteToolClassificationTest {
     @Test
     fun `S16 report lists usage and waste, and waste is visible in the orchestration and director profiles`() {
         assertEquals(
-            listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
+            listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board", "refusals"),
             ParityCoverage
                 .members(registry)
                 .filter {

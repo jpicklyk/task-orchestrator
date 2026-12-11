@@ -97,7 +97,7 @@ class RunsToolsSurfaceTest {
     }
 
     @Test
-    fun `the members are exactly get list seats frontier, and the nine write ops`() {
+    fun `the members are exactly get list seats frontier, and the ten write ops`() {
         // R22 adds the `seats` select and the `assign` / `end_seat` ops; R25 adds the `frontier` select (task-scope Build 3);
         // 5.0 removed the decision members R24 added (they live on decisions_read and decisions_write).
         assertEquals(setOf("get", "list", "seats", "frontier"), read.selects.map { it.name }.toSet())
@@ -111,12 +111,13 @@ class RunsToolsSurfaceTest {
                 "resume",
                 "reissue",
                 "mark",
+                "log",
                 "assign",
                 "end_seat"
             ),
             write.ops.map { it.name }.toSet()
         )
-        assertEquals(9, write.ops.size)
+        assertEquals(10, write.ops.size)
     }
 
     @Test
@@ -133,6 +134,7 @@ class RunsToolsSurfaceTest {
         assertEquals(setOf(ToolProfile.DIRECTOR), writeMember("resume").profiles)
         assertEquals(setOf(ToolProfile.DIRECTOR), writeMember("reissue").profiles)
         assertEquals(emptySet(), writeMember("mark").profiles, "mark is REST only (R5 empty-set contract)")
+        assertEquals(emptySet(), writeMember("log").profiles, "log is REST only (item 321f4235)")
         // R22: the seat members are orchestration only (the director never assigns or ends a seat)
         assertEquals(setOf(ToolProfile.ORCHESTRATION), readMember("seats").profiles)
         assertEquals(setOf(ToolProfile.ORCHESTRATION), writeMember("assign").profiles)
@@ -181,6 +183,7 @@ class RunsToolsSurfaceTest {
         )
         for (profile in ToolProfile.entries) {
             assertFalse("mark" in visible("runs_write", profile), "mark must be absent on ${profile.wire}")
+            assertFalse("log" in visible("runs_write", profile), "log must be absent on ${profile.wire}")
         }
         assertTrue(registry.visible(ToolProfile.KNOWLEDGE).none { it.name.startsWith("runs_") })
         assertTrue(registry.visible(ToolProfile.ORCHESTRATION).map { it.name }.containsAll(listOf("runs_read", "runs_write")))

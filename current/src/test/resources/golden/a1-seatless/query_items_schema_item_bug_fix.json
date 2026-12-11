@@ -134,7 +134,8 @@
             "seatDispatch",
             "notePurpose",
             "acceptanceGate",
-            "runSteps"
+            "runSteps",
+            "refusalLog"
         ]
     },
     "metadata": {

@@ -764,10 +764,52 @@ internal object ReportParityScenarios {
             )
         )
 
-    val happy: List<ParityScenario> = usageHappy + wasteHappy + rollupHappy + boardHappy
+    // ------------------------------------------------------------------ refusals (item 321f4235): the registration pair
+
+    private val refusalsHappy: List<ParityScenario> =
+        listOf(
+            scenario(
+                "refusals happy",
+                ParityKind.HAPPY,
+                reader,
+                """{"select":"refusals","rootId":"$r1"}""",
+                200,
+                expectContains = listOf("\"refusals\":{\"total\":0", "\"ruleDigests\":{\"total\":0", "\"overflow\":false"),
+                expectAbsent = listOf("\"title\""),
+                member = "refusals"
+            )
+        )
+
+    private val refusalsScopeForbidden: List<ParityScenario> =
+        listOf(
+            scenario(
+                "refusals scope tag",
+                ParityKind.SCOPE_FORBIDDEN,
+                tagScoped,
+                """{"select":"refusals"}""",
+                403,
+                "forbidden",
+                expectContains = listOf("\"scope\":\"tag\""),
+                expectAbsent = listOf("\"ruleDigests\""),
+                member = "refusals"
+            ),
+            scenario(
+                "refusals scope root",
+                ParityKind.SCOPE_FORBIDDEN,
+                rootScoped,
+                """{"select":"refusals","rootId":"$r2"}""",
+                403,
+                "forbidden",
+                expectContains = listOf("\"scope\":\"root\"", "\"required\":\"$r1\""),
+                expectAbsent = listOf("\"ruleDigests\""),
+                member = "refusals"
+            )
+        )
+
+    val happy: List<ParityScenario> = usageHappy + wasteHappy + rollupHappy + boardHappy + refusalsHappy
 
     val scopeForbidden: List<ParityScenario> =
-        usageScopeForbidden + wasteScopeForbidden + rollupScopeForbidden + boardScopeForbidden
+        usageScopeForbidden + wasteScopeForbidden + rollupScopeForbidden + boardScopeForbidden + refusalsScopeForbidden
 
     val other: List<ParityScenario> = usageOther + wasteOther
 
@@ -1521,7 +1563,7 @@ class ReportParityTest {
 
     @Test
     fun `R11 S15 control - every report select holds a happy and a restricted scope-forbidden scenario and runs on the director`() {
-        val selects = listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board")
+        val selects = listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board", "refusals")
         for (select in selects) {
             val mine = ReportParityScenarios.scenarios.filter { it.member == select }
             assertTrue(mine.any { it.kind == ParityKind.HAPPY }, "$select has a happy scenario")
@@ -1557,15 +1599,15 @@ class ReportParityTest {
     }
 
     @Test
-    fun `R11 S15 describe lists the seven selects with their exact inputs, runId only on rollup, no filter input`() {
+    fun `R11 S15 describe lists the eight selects with their exact inputs, runId only on rollup and refusals, no filter input`() {
         val spec = assertNotNull(registry["report"])
         val described = ToolDescriber.describe(spec, ToolProfile.DIRECTOR, null)
         val operations = described.getValue("operations").jsonArray.map { it.jsonObject }
         assertEquals(
-            setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
+            setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board", "refusals"),
             operations.map { it.getValue("name").jsonPrimitive.content }.toSet()
         )
-        assertEquals(7, operations.size)
+        assertEquals(8, operations.size)
         for (operation in operations) {
             val name = operation.getValue("name").jsonPrimitive.content
             val properties =
@@ -1579,6 +1621,7 @@ class ReportParityTest {
                     "waste" -> setOf("rootId", "since", "until")
                     "rollup" -> setOf("anchorId", "since", "until", "runId")
                     "board" -> setOf("rootId")
+                    "refusals" -> setOf("rootId", "since", "until", "runId")
                     "notes" -> setOf("rootId", "anchorId", "since", "until", "groupBy", "limit", "cursor")
                     else -> setOf("rootId", "since", "until", "groupBy", "limit", "cursor")
                 }
@@ -1602,12 +1645,12 @@ class ReportParityTest {
         assertTrue(mine.any { it.kind == ParityKind.SCOPE_FORBIDDEN && it.token.isScopeRestricted })
         assertTrue(mine.all { it.tool == "report" })
         assertEquals(
-            setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
+            setOf("usage", "gates", "notes", "contention", "waste", "rollup", "board", "refusals"),
             mine
                 .map {
                     it.member
                 }.toSet(),
-            "the catalog covers exactly the usage, gates, notes, contention, waste, rollup and board selects"
+            "the catalog covers exactly the usage, gates, notes, contention, waste, rollup, board and refusals selects"
         )
         assertTrue(ProductionParity.scenarios.containsAll(mine), "every report scenario is registered in the production catalog")
         assertEquals(emptyList(), ParityCoverage.missing(registry, ProductionParity.scenarios, ProductionParity.exemptions))
@@ -1638,7 +1681,7 @@ class ReportParityTest {
         assertNull(McpOperationAdapter.toolFor(spec, ToolProfile.KNOWLEDGE))
         assertNotNull(McpOperationAdapter.toolFor(spec, ToolProfile.DIRECTOR))
         assertEquals(
-            listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
+            listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board", "refusals"),
             ParityCoverage.members(registry).filter { it.first == "report" }.map { it.second }
         )
     }
@@ -1682,7 +1725,7 @@ class ReportParityTest {
         val described = ToolDescriber.describe(spec, ToolProfile.DIRECTOR, null)
         val operations = described.getValue("operations").jsonArray.map { it.jsonObject }
         assertEquals(
-            listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board"),
+            listOf("usage", "gates", "notes", "contention", "waste", "rollup", "board", "refusals"),
             operations.map { it.getValue("name").jsonPrimitive.content }
         )
 

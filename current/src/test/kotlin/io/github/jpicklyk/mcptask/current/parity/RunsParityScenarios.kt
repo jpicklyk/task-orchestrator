@@ -341,6 +341,9 @@ internal object RunsParityScenarios {
         extra: String = ""
     ) = """{"op":"mark","runId":"$runId","key":"$key"$extra}"""
 
+    fun log(extra: String = "") =
+        """{"op":"log","event":"guard.refused","point":"dispatch","check":"no-seat","agentType":"a:implementer"$extra}"""
+
     fun assign(
         runId: Any,
         itemId: Any,
@@ -633,6 +636,24 @@ internal object RunsParityScenarios {
                 scopeRoot(),
                 kind = ParityKind.SCOPE_FORBIDDEN,
                 seed = seedMarks
+            ),
+            wrote(
+                "log happy records one guard refusal",
+                "log",
+                ParityKind.HAPPY,
+                other,
+                ops(log(""","runId":"$ra","seat":"implementer"""")),
+                contains = listOf("\"recorded\":true"),
+                seed = seedOpenA
+            ),
+            failed(
+                "log scope root",
+                "log",
+                rootScoped,
+                ops(log(""","runId":"$rb"""")),
+                scopeRoot(),
+                kind = ParityKind.SCOPE_FORBIDDEN,
+                seed = seedOpenAB
             )
         )
 
@@ -1971,6 +1992,7 @@ internal object RunsParityScenarios {
             WRITE_TOOL to "resume",
             WRITE_TOOL to "reissue",
             WRITE_TOOL to "mark",
+            WRITE_TOOL to "log",
             READ_TOOL to "seats",
             READ_TOOL to "frontier",
             WRITE_TOOL to "assign",
@@ -2097,6 +2119,8 @@ class RunsParityTest {
         assertEquals(ToolProfile.DIRECTOR, ParityCoverage.mcpLegProfile(registry, "runs_write", "reissue"))
         assertNull(ParityCoverage.mcpLegProfile(registry, "runs_write", "mark"))
         assertTrue(("runs_write" to "mark") in ParityCoverage.restOnly(registry))
+        assertNull(ParityCoverage.mcpLegProfile(registry, "runs_write", "log"))
+        assertTrue(("runs_write" to "log") in ParityCoverage.restOnly(registry))
     }
 
     // ------------------------------------------------------------------ S1 open
