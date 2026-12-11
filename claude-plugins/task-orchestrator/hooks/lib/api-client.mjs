@@ -14,7 +14,8 @@
 //                                place to change the server; see lib/mcp-registrations.mjs.
 //   TASK_ORCHESTRATOR_API_TOKEN  bearer token. Capability requirements are per-op (config-sync needs
 //                                read + write-config + write-docs, plan-capture write-docs, the phase
-//                                guard read) — this module has no opinion on which. Optional: an
+//                                guard read, the refusal log (lib/refusal-log.mjs, `runs_write` op `log`)
+//                                runs) - this module has no opinion on which. Optional: an
 //                                unauthenticated server (API_AUTH_MODE=none +
 //                                API_ALLOW_UNAUTHENTICATED=true) needs no token at all — when
 //                                absent, requests are sent with no Authorization header.

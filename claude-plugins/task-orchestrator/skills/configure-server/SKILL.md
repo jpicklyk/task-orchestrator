@@ -296,6 +296,10 @@ a READ-capability call — under bearer auth, the token rendered for `TASK_ORCHE
 as fail-open, not an error) — call this out whenever rendering a bearer-mode token for a workspace that
 also uses the guard.
 
+The hooks also report each guard refusal to the server's refusal log (`runs_write` op `log`), which needs
+`runs` on the same token. A token without it is answered `forbidden` on every call and the hook drops that
+silently, so refusals are simply not recorded; add `runs` when the workspace should count refusals.
+
 ### Director credential
 
 In bearer mode the director entry gets its own token-file entry, so its calls carry their own identity and audit trail. Two token properties matter for decisions on a run: `kind: human`, with a real proof and no seat token, is what answers a `human-only` decision class (a non-human credential cannot), and `profile: director` confines a token to the director path (`POST /api/v1/ops/director/{tool}`, `/mcp/director`). Both are set in the token file. A token-file token has proof `issued`, so bearer with `kind: human` is enough; jwks is not required.

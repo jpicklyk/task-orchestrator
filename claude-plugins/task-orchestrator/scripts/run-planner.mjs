@@ -660,7 +660,23 @@ async function runRetroMetrics(args) {
     }
   }
 
-  const doc = retroMetrics({ items, sessionMeters: meters, noteVolume, baselines, self });
+  // Refusals: one report read over the noteVolume window (hook rows carry no run stamp, so no runId read), only when the server lists refusalLog.
+  let refusals = { measured: false, reason: 'not measured' };
+  if (!a.selfOnly) {
+    if (!a.root) refusals = { measured: false, reason: 'no --root' };
+    else {
+      const wk = await wellKnown({ timeoutMs: RETRO_TIMEOUT_MS });
+      if (!wk || !Array.isArray(wk.features) || !wk.features.includes('refusalLog')) refusals = { measured: false, reason: 'server without refusalLog' };
+      else if (!noteVolume.window) refusals = { measured: false, reason: 'no window' };
+      else {
+        const res = await callOp('report', { select: 'refusals', rootId: a.root, since: noteVolume.window.since }, { timeoutMs: RETRO_TIMEOUT_MS });
+        if (res && res.ok) refusals = res.data || { measured: false, reason: 'empty' };
+        else refusals = { measured: false, reason: (res && res.error && res.error.code) || 'no_api' };
+      }
+    }
+  }
+
+  const doc = retroMetrics({ items, sessionMeters: meters, noteVolume, baselines, self, refusals });
   const out = a.selfOnly ? { contract: doc.contract, self: doc.self } : { ...doc, gaps };
   emit(JSON.stringify(out));
   process.exit(0);

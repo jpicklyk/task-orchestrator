@@ -718,7 +718,7 @@ test('S7: note volume over REST /api/v1/ops/report (two role pages), review shar
     }
     assert.ok(reports.some((c) => c.body.groupBy === 'role' && c.body.cursor === 'p2'), 'page.next followed')
     assert.ok(reports.some((c) => c.body.groupBy === 'noteKey'))
-    assert.ok(fake.calls.every((c) => c.url.startsWith('/api/v1/ops/')), 'REST only, no director path')
+    assert.ok(fake.calls.every((c) => c.url.startsWith('/api/v1/ops/') || c.url.startsWith('/.well-known/')), 'REST only, no director path')
   } finally {
     await stopFake(fake)
   }

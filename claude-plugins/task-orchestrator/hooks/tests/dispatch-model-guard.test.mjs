@@ -67,6 +67,7 @@ function exec(fx, stdin, extraEnv = {}) {
       HOME: fx.dir,
       USERPROFILE: fx.dir,
       CLAUDE_CONFIG_DIR: '',
+      TASK_ORCHESTRATOR_API_URL: '',
       TASK_ORCHESTRATOR_HOME: fx.toHome,
       TASK_ORCHESTRATOR_MODE: '',
       TEMP: fx.tmpDir,

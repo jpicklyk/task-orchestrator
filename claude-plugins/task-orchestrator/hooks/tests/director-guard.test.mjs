@@ -65,7 +65,7 @@ function listFiles(dir) {
 
 function exec(fx, stdin, extraEnv = {}) {
   const r = spawnSync(process.execPath, [HOOK], {
-    env: { ...process.env, TASK_ORCHESTRATOR_MODE: '', CLAUDE_CODE_ENTRYPOINT: '', TEMP: fx.tmpDir, TMP: fx.tmpDir, TMPDIR: fx.tmpDir, ...extraEnv },
+    env: { ...process.env, TASK_ORCHESTRATOR_MODE: '', CLAUDE_CODE_ENTRYPOINT: '', TEMP: fx.tmpDir, TMP: fx.tmpDir, TMPDIR: fx.tmpDir, HOME: fx.tmpDir, USERPROFILE: fx.tmpDir, CLAUDE_CONFIG_DIR: fx.tmpDir, TASK_ORCHESTRATOR_HOME: join(fx.tmpDir, 'to-home-empty'), TASK_ORCHESTRATOR_API_URL: '', ...extraEnv },
     encoding: 'utf-8',
     cwd: fx.dir,
     input: typeof stdin === 'string' ? stdin : JSON.stringify(stdin),

@@ -13,11 +13,13 @@
 //   probe unwritable       -> {} (the marker root could not record the fix)
 // There is no release: an uninstalled skill fires no hook, so the agent ends the loop by reporting.
 // A main session (no agent_id) and a subagent no seat names have no record, so they are never refused.
-// No REST call. Fail-open: any error emits `{}`.
+// One REST call on a denial (the refusal log, lib/refusal-log.mjs); none otherwise. Fail-open: any error emits `{}`.
 
 import { readHookInput } from './lib/stdin.mjs';
 import { denyOutput } from './lib/emit.mjs';
 import { runHook } from './lib/hook-main.mjs';
+import { REFUSAL_POINTS, REFUSAL_CHECKS, refusalTag, reportRefusal } from './lib/refusal-log.mjs';
+import { locateConfig } from './config-locator.mjs';
 import { opsOf } from './lib/ops.mjs';
 import { isShellWrite } from './lib/shell-writes.mjs';
 import {
@@ -45,7 +47,7 @@ function gateOfCall(input, record) {
   return hit ? 'note' : null;
 }
 
-function main() {
+async function main() {
   const input = readHookInput();
   if (!input) return {};
   const agentId = input.agent_id;
@@ -57,10 +59,20 @@ function main() {
   if (missing.length === 0) return {};
   if (!armDenial(input.session_id, agentId)) return {};
   const point = record.gate !== 'edit' ? `a ${record.phase} note write` : SHELL_TOOLS[input.tool_name] ? 'a shell write' : 'a file edit';
-  return denyOutput(
+  const out = denyOutput(
     `${SEAT_SKILLS_REQUIRED_PREFIX} the ${record.seat} seat on item ${record.itemId} must load ${quoteList(missing)} before ${point}. ` +
-      `Invoke each with the Skill tool, then retry this call. ${bindingSourceText(record.source)} ${UNKNOWN_SKILL_TEXT}`,
+      `Invoke each with the Skill tool, then retry this call. ${bindingSourceText(record.source)} ${UNKNOWN_SKILL_TEXT} ` +
+      refusalTag(REFUSAL_POINTS.SEAT_ENTRY, [REFUSAL_CHECKS.SKILLS_MISSING]),
   );
+  await reportRefusal({
+    sessionId: input.session_id,
+    agentType: input.agent_type,
+    point: REFUSAL_POINTS.SEAT_ENTRY,
+    entries: [{ check: REFUSAL_CHECKS.SKILLS_MISSING, itemId: record.itemId, seat: record.seat }],
+    rootId: record.itemId ? undefined : locateConfig().rootId,
+    probe: true,
+  });
+  return out;
 }
 
 await runHook(main);

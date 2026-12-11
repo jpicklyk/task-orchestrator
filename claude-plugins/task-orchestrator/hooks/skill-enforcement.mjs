@@ -57,6 +57,7 @@ import {
 } from './lib/seat-skill-state.mjs';
 import { SEAT_SKILLS_FEATURE } from './lib/seat-skills.mjs';
 import { configFingerprint } from './lib/config-fingerprint.mjs';
+import { REFUSAL_POINTS, REFUSAL_CHECKS, refusalTag, reportRefusal } from './lib/refusal-log.mjs';
 
 const FACTS_TIMEOUT_MS = 1500;
 const DEADLINE_MS = 4000;
@@ -172,6 +173,7 @@ async function main() {
           view = {
             ...mapsFromNotes([res.data.notes]),
             enforceable: Array.isArray(features) && features.includes(SEAT_SKILLS_FEATURE),
+            features,
           };
         }
       } catch {
@@ -221,11 +223,11 @@ async function main() {
   for (const note of ops) {
     const { key, body, bodyFromFile, itemId } = note;
     if (!key) continue;
-    const { skillMap, maxLengthMap, enforceable } = await mapsFor(itemId);
+    const { skillMap, maxLengthMap, enforceable, features } = await mapsFor(itemId);
     if (!Object.prototype.hasOwnProperty.call(skillMap, key)) continue;
     if (agentId && enforceable) {
       const names = (Array.isArray(skillMap[key]) ? skillMap[key] : [skillMap[key]]).filter((s) => typeof s === 'string' && s);
-      if (names.length > 0) pointerOps.push({ itemId, key, names });
+      if (names.length > 0) pointerOps.push({ itemId, key, names, features });
     }
 
     // bodyFromFile notes are resolved and size-checked server-side (the server validates
@@ -270,10 +272,11 @@ async function main() {
   // `checked` holds the (item, key) pairs the check covered; only those lose their skill advice.
   const checked = new Set();
   const denials = [];
+  const deniedItems = new Map(); // itemId -> the features its schema view served
   if (agentId !== null && servedKeys !== null && pointerOps.length > 0) {
     const preloaded = preloadedSkills(hookInput.agent_type);
     let armed = null;
-    for (const { itemId, key, names } of pointerOps) {
+    for (const { itemId, key, names, features } of pointerOps) {
       const pair = `${itemId}::${key}`;
       if (checked.has(pair)) continue;
       checked.add(pair);
@@ -284,8 +287,10 @@ async function main() {
       if (!armed) {
         checked.clear();
         denials.length = 0;
+        deniedItems.clear();
         break;
       }
+      deniedItems.set(itemId, features);
       denials.push(
         `${NOTE_SKILL_REQUIRED_PREFIX} the note "${key}" on item ${itemId} needs ${quoteList(missing)} loaded first. ` +
           `Invoke each with the Skill tool, then retry this write. ${bindingSourceText('schema')} ${UNKNOWN_SKILL_TEXT}`,
@@ -294,7 +299,17 @@ async function main() {
   }
 
   if (denials.length > 0) {
-    emitDeny(denials.join('\n\n'));
+    const point = REFUSAL_POINTS.SEAT_ENTRY;
+    const check = REFUSAL_CHECKS.NOTE_SKILLS_MISSING;
+    const features = [...deniedItems.values()].find((f) => Array.isArray(f));
+    await reportRefusal({
+      sessionId: hookInput.session_id,
+      agentType: hookInput.agent_type,
+      point,
+      entries: [...deniedItems.keys()].map((itemId) => ({ check, itemId })),
+      features,
+    });
+    emitDeny(`${denials.join('\n\n')} ${refusalTag(point, [check])}`);
     process.exit(0);
   }
 

@@ -21,6 +21,7 @@ node "<helper>" retro-metrics --root <rootId> [--run <runId>]... [--item <itemId
 | `reviewFails` | the failed reviews read from `review-fail=` lines: `fails`, `byClass`, `byRuler`, `fixSeats`, `fixRounds`, `fixSeatsPerFail`, then `perRun[]`, `perItem[]` and `rows[]` (see [Failed reviews](#failed-reviews)) |
 | `sessionCoverage` | one row per agent class, `main`, `recorded`, `total`, `pct`, `unlabelledAgents` |
 | `noteVolume` | `window`, `reviewShare`, `reviewChecklistAvgBytes`, `largest`, `workAvgBytes`, `overruns`, `rewrites`, `baselines` |
+| `refusals` | guard refusals over the window (see [Refusals](#refusals)): `window`, `rootId`, `refusals`, `ruleDigests`, `rejections`, `overflow`, `byCheck`, `byCheckPartial`, or `{measured: false, reason}` |
 | `defects[]` | `item`, `component`, `tool`, `op`, `code`, `message`, `fingerprint` |
 | `notePurposes[]` | per item: `item`, `keys` (the note key of each purpose) |
 | `purposeFallbacks[]` | one line per item type read under a legacy key |
@@ -95,6 +96,10 @@ The counts say how often a review failed and who had to rule; the loop's token c
 ## Note volume
 
 Read over REST at `POST /api/v1/ops/report`, select `notes`, grouped by `role` and by `noteKey`, following `page.next`. The window starts at `--since`, else at the `createdAt` of the newest `session-retrospective` item whose title holds the project name or root id, else 7 days ago, moved back to the earliest analysed run's `openedAt` when `--run` is given and that is earlier, and is never longer than 31 days. `maxLength` per note key comes from the resolved schema of each member type. `reviewShare` is the review role's share of all bytes; `reviewChecklistAvgBytes` is the average write of the findings-register note (rows pooled, bytes over writes, when types name it differently); `overruns` lists the note keys whose largest write exceeds the smallest `maxLength` among the member types that declare the key (the report groups by one dimension, so a write carries no type), with `capsByType` added when those caps differ (advisory under the default `warn` mode; `reject` refuses the write). The report counts every `note.upserted` write, so a rewrite counts again and `avgBytes` is per write; say so beside the figures when `rewrites` is not small. `baselines` echoes the project's dated figures from `extensions.claude-code.retrospective.baselines` in its `.taskorchestrator/config.yaml` (null when absent); compare against them and say what moved.
+
+## Refusals
+
+With `--root` and a server that lists `refusalLog`, one `report` `refusals` read over the same window as `noteVolume`. Hook refusals carry no run stamp, so the window counts every session on the root, not only the analysed run: say so beside the figures. `refusals`, `ruleDigests` and `rejections` are the served groups (`{total, items}`, at most 50 groups each). `byCheck` sums `refusals.items` over seat by `(point, check)`, largest first. `byCheckPartial` is true when `refusals.total` exceeds the rows served, and `overflow` true when a session or root reached its refusal cap: in both, counts are lower bounds. Reasons for an unmeasured section: `no --root`, `server without refusalLog`, or the error code of the read; none of them is a `gaps` entry.
 
 ## Defects
 

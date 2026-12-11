@@ -226,7 +226,7 @@ test('S14: through the real hook process, Grep under the director marker is deni
   }
   const exec = (input) => {
     const r = spawnSync(process.execPath, [HOOK], {
-      env: { ...process.env, TASK_ORCHESTRATOR_MODE: '', TEMP: tmpDir, TMP: tmpDir, TMPDIR: tmpDir },
+      env: { ...process.env, TASK_ORCHESTRATOR_MODE: '', TEMP: tmpDir, TMP: tmpDir, TMPDIR: tmpDir, HOME: tmpDir, USERPROFILE: tmpDir, CLAUDE_CONFIG_DIR: tmpDir, TASK_ORCHESTRATOR_HOME: join(tmpDir, 'to-home-empty'), TASK_ORCHESTRATOR_API_URL: '' },
       cwd, input: JSON.stringify(input), encoding: 'utf8',
     })
     assert.equal(r.status, 0, r.stderr)

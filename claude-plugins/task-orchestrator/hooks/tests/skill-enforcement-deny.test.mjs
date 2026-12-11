@@ -131,7 +131,7 @@ async function withStub(opts, body) {
 
 function run(hook, payload, fx, apiUrl, env = {}) {
   return new Promise((resolve, reject) => {
-    const env2 = { ...process.env, TEMP: fx.tmp, TMP: fx.tmp, TMPDIR: fx.tmp, TASK_ORCHESTRATOR_HOME: join(fx.dir, 'to-home-empty'), TASK_ORCHESTRATOR_CEILING: fx.dir, AGENT_CONFIG_DIR: fx.dir };
+    const env2 = { ...process.env, HOME: fx.dir, USERPROFILE: fx.dir, CLAUDE_CONFIG_DIR: fx.dir, TEMP: fx.tmp, TMP: fx.tmp, TMPDIR: fx.tmp, TASK_ORCHESTRATOR_HOME: join(fx.dir, 'to-home-empty'), TASK_ORCHESTRATOR_CEILING: fx.dir, AGENT_CONFIG_DIR: fx.dir };
     delete env2.TASK_ORCHESTRATOR_API_URL;
     delete env2.TASK_ORCHESTRATOR_API_TOKEN;
     delete env2.TASK_ORCHESTRATOR_MODE;

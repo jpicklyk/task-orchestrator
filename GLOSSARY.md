@@ -109,6 +109,13 @@ Distinct from: a child's own review, which only a child whose schema has a revie
 Don't call it: consolidated review.
 In code: rule `feature-closure`; the `feature-implementation` type's `reviewer` seat in this project's config.
 
+### Refusal point
+
+One of the three places where a plugin guard refuses a call: dispatch (an Agent dispatch the guard denies), seat entry (a seat's call before the skills it requires are loaded) and exit (a stop or hand-back before the notes it owes are written). Each refusal ends its reason with the code `REFUSED[point/check]` and is reported to the server's refusal log.
+
+Distinct from: a gate block, which the server answers to an `advance` and never reaches a hook; and a director altitude deny, which keeps the director's tools to its role and carries no code.
+In code: `REFUSAL_POINTS` in the plugin's `hooks/lib/refusal-log.mjs`; the `log` op's `point` (`dispatch`, `seat_entry`, `exit`).
+
 ## Skills and defaults
 
 ### Mechanics skill
