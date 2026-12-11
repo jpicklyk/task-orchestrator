@@ -261,7 +261,13 @@ from. Automatically retrying hides these signals.
    `src/main/**`, is flagged even if it slipped past the Step 4 disjointness check.
 1. Confirm the branch is committed (the subagent committed; anything the orchestrator adds uses
    front door "Merge gate" Commit form), then run its CHANGELOG check and Docs line.
-2. Mark the draft ready per rule `pull-request`.
+2. An item carrying `has-pull-request` marks its draft ready per rule `pull-request`. Any other item
+   writes the body with `task-orchestrator-engineering:writing-pull-requests`, then pushes and
+   opens the PR:
+   ```bash
+   git push -u origin <branch-name>
+   gh pr create --base main --title "<type>(<scope>): <description>" --body-file <body-file>
+   ```
 3. Run front door "Merge gate" (the gate), then its cleanup.
 4. Once the gate reports `MERGED`, advance the item to terminal (Final `complete`). The closure
    notes are not rewritten to record the merge (front door "Final `complete`").

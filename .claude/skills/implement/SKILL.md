@@ -232,7 +232,8 @@ body's Docs line; (b) require a `changelog.d/<item-short>.md` in that output unl
 `Changelog: none (<why>)`, and require `CHANGELOG.md` to be absent from it. Recompute both lines
 after any merge round (a base merge or update-branch), before merge.
 
-**PR body.** Rule `pull-request`; the body is the item's `pull-request` note.
+**PR body.** An item carrying `has-pull-request`: rule `pull-request`, the body is its `pull-request`
+note. Any other item writes it with `task-orchestrator-engineering:writing-pull-requests`.
 
 **Merge method** (`<method>` below). `--squash` is the default: a PR with its own item (Direct,
 Delegated, a per-item wave item), a fix, docs or chore branch, and any branch whose commits carry
@@ -301,7 +302,7 @@ step below. Always call `items_read` `context` (`itemId`) first to determine exa
 | queue (notes filled) | Step 3 — advance and proceed |
 | queue (notes missing) | Step 3 — fill missing notes |
 | work (in progress) | Step 4 — check implementation state |
-| work (notes filled, no PR yet) | Step 4c - advance out of work |
+| work (notes filled, no PR yet) | Step 4c - advance out of work; with `has-pull-request`, open the draft per rule `pull-request` first |
 | work (review-less, PR open) | front door "Merge gate": wait for `MERGED`, then Final `complete`; Step 4c is not repeated |
 | review (no verdict yet) | Step 5 - run review |
 | review (verdict passed, PR open) | front door "Merge gate": wait for `MERGED`, then Final `complete`; the review is not run again |
