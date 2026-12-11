@@ -33,20 +33,20 @@ import {
 /** The most characters one hook's additionalContext may hold: a host fact (the host cap is 10,000), not process. */
 export const ORCHESTRATOR_TEXT_CEILING = 9000;
 /** Mirrors RuleService.MAX_RULE_BODY_BYTES: no served body is larger. */
-const MAX_RULE_BODY_BYTES = 16384;
+export const MAX_RULE_BODY_BYTES = 16384;
 const BINDING_TIMEOUT_MS = 1000;
 const DEFAULT_BUDGET_MS = 2500;
 /** Name of the session marker that holds the resolved plan. */
 export const ORCHESTRATOR_RULES_MARKER = 'orchestrator-rules';
 
-const BUNDLED_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'bundled-rules');
+export const BUNDLED_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'bundled-rules');
 
-const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
+export const sha256 = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 // ---- bundled copies ---------------------------------------------------------------------------------------------
 
 /** Map key -> {body, hash, shipped: [hashes]} for the manifest keys in `keys` that have a readable body. Never throws. */
-function loadBundled(dir, keys) {
+export function loadBundled(dir, keys) {
   const out = new Map();
   let manifest;
   try {
@@ -70,7 +70,7 @@ function loadBundled(dir, keys) {
 // ---- served copies ------------------------------------------------------------------------------------------------
 
 // -> {kind: 'ok', body, hash} | {kind: 'not_found'} | {kind: 'unusable'}
-function classifyServed(r) {
+export function classifyServed(r) {
   if (!isPlain(r)) return { kind: 'unusable' };
   if (r.ok === true) {
     if (typeof r.body !== 'string' || typeof r.rulesVersion !== 'string') return { kind: 'unusable' };
@@ -84,11 +84,23 @@ function classifyServed(r) {
 }
 
 // One batched `config` read: one `rules` op per key; the answers come back aligned with the ops.
-async function readServed(deadline, rootId, keys) {
+export async function readServed(deadline, rootId, keys) {
   if (keys.length === 0) return keys.map(() => ({ kind: 'unusable' }));
   const res = await deadline.call('config', { ops: keys.map((key) => ({ op: 'rules', rootId, key })) });
   const results = res && Array.isArray(res.results) ? res.results : [];
   return keys.map((_, i) => classifyServed(results[i]));
+}
+
+/**
+ * pickRuleSource(served, bundled) -> {source, hash, body} | null: the copy a key's text comes from, by the rules in the
+ * header. `served` is a classifyServed answer, `bundled` a loadBundled entry or null; null when neither gives text.
+ */
+export function pickRuleSource(served, bundled) {
+  if (served.kind === 'ok') {
+    const older = bundled !== null && served.hash !== bundled.hash && bundled.shipped.includes(served.hash);
+    return older ? { source: 'bundled', hash: bundled.hash, body: bundled.body } : { source: 'served', hash: served.hash, body: served.body };
+  }
+  return bundled !== null ? { source: 'bundled', hash: bundled.hash, body: bundled.body } : null;
 }
 
 // ---- the plan -------------------------------------------------------------------------------------------------------
@@ -124,14 +136,7 @@ export async function resolveOrchestratorRuleText({
     const served = await readServed(deadline, rootId, keys.rules);
     keys.rules.forEach((key, i) => {
       const s = served[i];
-      const b = bundled.get(key) ?? null;
-      let pick = null;
-      if (s.kind === 'ok') {
-        const older = b !== null && s.hash !== b.hash && b.shipped.includes(s.hash);
-        pick = older ? { source: 'bundled', hash: b.hash, body: b.body } : { source: 'served', hash: s.hash, body: s.body };
-      } else if (b !== null) {
-        pick = { source: 'bundled', hash: b.hash, body: b.body };
-      }
+      const pick = pickRuleSource(s, bundled.get(key) ?? null);
       if (pick) plan.items.push({ key, status: 'text', ...pick });
       else if (s.kind === 'not_found') {
         plan.items.push({ key, status: 'skipped' });
@@ -204,6 +209,20 @@ function compose(plan, injected, pointer) {
 }
 
 /**
+ * fitPrefix(items, render, {reserve, ceiling}) -> the longest prefix of `items` whose render(prefix) plus `reserve`
+ * characters stays at or under the ceiling. It stops at the first item that would cross: a later one never goes in.
+ */
+export function fitPrefix(items, render, { reserve = 0, ceiling = ORCHESTRATOR_TEXT_CEILING } = {}) {
+  let injected = [];
+  for (const it of items) {
+    const next = [...injected, it];
+    if (render(next).length + reserve > ceiling) break;
+    injected = next;
+  }
+  return injected;
+}
+
+/**
  * renderOrchestratorBlock(plan, {reserve, ceiling}) -> {text, injected: [keys], pointer: [keys]}
  * Prefix fit in set order: a body goes in whole while the rendered block plus `reserve` (characters the caller adds
  * after it, the SubagentStart `Run helper:` line) stays at or under the ceiling; the first body that would cross it, and
@@ -215,12 +234,7 @@ export function renderOrchestratorBlock(plan, { reserve = 0, ceiling = ORCHESTRA
     const items = Array.isArray(plan?.items) ? plan.items : [];
     const texts = items.filter((it) => it.status === 'text');
     const pointerFor = (injected) => items.filter((it) => it.status !== 'skipped' && !injected.includes(it)).map((it) => it.key);
-    let injected = [];
-    for (const it of texts) {
-      const next = [...injected, it];
-      if (compose(plan, next, pointerFor(next)).length + reserve > ceiling) break;
-      injected = next;
-    }
+    const injected = fitPrefix(texts, (next) => compose(plan, next, pointerFor(next)), { reserve, ceiling });
     const pointer = pointerFor(injected);
     return { text: compose(plan, injected, pointer), injected: injected.map((it) => it.key), pointer };
   } catch {

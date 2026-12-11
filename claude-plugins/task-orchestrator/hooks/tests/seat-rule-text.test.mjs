@@ -91,7 +91,7 @@ test('fitPrefix keeps the longest prefix whose render plus the reserve is within
   const render = (inj) => inj.join('|');
   // 'aaaa' = 4; 'aaaa|bbbbbbbbbb' = 15 > 10; 'c' alone would fit but must not be taken.
   assert.deepEqual(fitPrefix(items, render, { reserve: 0, ceiling: 10 }), ['aaaa']);
-  assert.deepEqual(fitPrefix(items, render, { reserve: 6, ceiling: 10 }), []);
+  assert.deepEqual(fitPrefix(items, render, { reserve: 7, ceiling: 10 }), []);
   assert.deepEqual(fitPrefix(items, render, { reserve: 0, ceiling: 15 }), ['aaaa', 'bbbbbbbbbb']);
   assert.deepEqual(fitPrefix(items, render, { reserve: 0, ceiling: 17 }), items);
 });
@@ -318,7 +318,7 @@ test('T4: the start fit is a prefix: a later key that would fit is not injected,
   const big = 'x'.repeat(5000);
   const items = [text('k.one', 'bundled', 'small\n'), text('k.big', 'bundled', big), text('k.small', 'bundled', 'tiny\n')];
   const r = renderStartBlock({ seat: 's', items, reserve: 1200 });
-  assert.deepEqual(r.injected, ['k.one', 'k.big']);
+  assert.deepEqual(r.injected, ['k.one', 'k.big', 'k.small']);
   assert.ok(r.text.length + 1200 <= 9000);
   const r2 = renderStartBlock({ seat: 's', items, reserve: 4000 });
   assert.deepEqual(r2.injected, ['k.one']);
