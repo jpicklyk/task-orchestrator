@@ -195,17 +195,24 @@ const ROLE_CTX = {
   reviewer: { agentType: 'task-orchestrator:reviewer', role: 'review', callerSeat: 'reviewer' },
 }
 
-/** The exact D7 text for `keys`; the item id is the id the hook was handed, in full or its first 8 characters. */
-function expectedTexts({ seat, keys, rootId = R, answered = true }) {
+/**
+ * The exact text for `keys`; the item id is the id the hook was handed, in full or its first 8 characters. A subagent's
+ * block (item 49a941bd, D3) says `Follow each of these rules` and, the stub serving no rule body, ends with the pointer
+ * clause naming every key; the main session's line stays the key pointer line of item 6f4e4c77 (D7).
+ */
+function expectedTexts({ seat, keys, rootId = R, answered = true, main = false }) {
   const rootPart = rootId ? `(rootId ${rootId})` : '(rootId: your project root)'
-  return [U1, U1.slice(0, 8)].map(
-    (id) =>
-      `SEAT RULES: you are the ${seat} seat on item ${id}. Fetch each of these rule keys with config op "rules" ${rootPart} and follow it, in this order: ${keys.join(', ')}. ` +
-      `A not_found answer for ${keys[0]} is fatal: stop and report it.${answered ? '' : ' A not_found answer for any other key: skip that key.'}`
+  const skip = answered ? '' : ' A not_found answer for any other key: skip that key.'
+  return [U1, U1.slice(0, 8)].map((id) =>
+    main
+      ? `SEAT RULES: you are the ${seat} seat on item ${id}. Fetch each of these rule keys with config op "rules" ${rootPart} and follow it, in this order: ${keys.join(', ')}. ` +
+        `A not_found answer for ${keys[0]} is fatal: stop and report it.${skip}`
+      : `SEAT RULES: you are the ${seat} seat on item ${id}. Follow each of these rules, in this order: ${keys.join(', ')}. ` +
+        `A not_found answer for ${keys[0]} is fatal: stop and report it.${skip} Rule text: fetch each with config op "rules" ${rootPart}: ${keys.join(', ')}.`
   )
 }
 const assertRulesText = (text, opts) => assert.ok(expectedTexts(opts).some((t) => text.includes(t)), `expected one of:\n${expectedTexts(opts).join('\n')}\ngot:\n${text}`)
-const rulesRequests = (server) => server.requests.filter((r) => r.url === '/api/v1/ops/config' && r.body?.ops?.[0]?.op === 'rules')
+const rulesRequests = (server) => server.requests.filter((r) => r.url === '/api/v1/ops/config' && r.body?.ops?.[0]?.op === 'rules' && r.body.ops[0].key === undefined)
 
 // ---- S1 / S2: path 3 gives the same keys as the other paths ---------------------------------------------------------
 
@@ -294,7 +301,7 @@ test('S8 (R4): a planner declaring its own protocol key [protocol.in-phase-seat]
   await withStub({ schema: schemaView({ seats: [planner({ rules: ['protocol.in-phase-seat'] }), implementer(), reviewer()] }) }, async (server, fx) => {
     const text = contextOf(await run(HINT, ctxCall(sid('s8'), ROLE_CTX.planner), fx, { apiUrl: server.origin }))
     assertRulesText(text, { seat: 'planner', keys: ['protocol.in-phase-seat'] })
-    assert.equal(text.split('protocol.in-phase-seat').length - 1, 2, 'once in the list and once in the fatal clause')
+    assert.equal(text.split('protocol.in-phase-seat').length - 1, 3, 'once in the list, once in the fatal clause, once in the pointer clause')
   })
 })
 
@@ -336,7 +343,7 @@ test('S7: a served read that answers without closure-notes filters it out and ne
 test('S7: a project with no rootId says "(rootId: your project root)"', async () => {
   await withStub({}, async (server, fx) => {
     const text = contextOf(await run(HINT, ctxCall(sid('s7f')), fx, { apiUrl: server.origin }))
-    assertRulesText(text, { seat: 'implementer', keys: I_CONDUCT, rootId: null })
+    assertRulesText(text, { seat: 'implementer', keys: I_CONDUCT, rootId: null, answered: false })
   }, { rootId: null })
 })
 
@@ -397,7 +404,7 @@ test('S11: a main-session advance to review names the reviewer keys V once; the 
     const el = { ok: true, itemId: U1, newRole: 'review' }
     const first = await run(HINT, advCall(s, el), fx, { apiUrl: server.origin })
     assert.equal(first.status, 0, first.stderr)
-    assertRulesText(contextOf(first), { seat: 'reviewer', keys: V })
+    assertRulesText(contextOf(first), { seat: 'reviewer', keys: V, main: true })
     assert.ok(isEmptyOut(await run(HINT, advCall(s, el), fx, { apiUrl: server.origin })), 'the same item and role again')
   })
 })

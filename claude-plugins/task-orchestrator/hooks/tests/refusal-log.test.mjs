@@ -593,12 +593,56 @@ test('S15: an absent or invalid subagent_type reports agentType unknown; an inva
 
 // ---- S16 / AC3 --------------------------------------------------------------------------------------------
 
-test('S16: no hook sends rule.digest', () => {
+// Item 49a941bd (U3): only the refusal-log library sends rule.digest, through reportRuleDigest; no hook names the event.
+test('S16: only hooks/lib/refusal-log.mjs contains rule.digest', () => {
+  const holders = [];
   for (const f of readdirSync(HOOKS_DIR).filter((n) => n.endsWith('.mjs'))) {
-    assert.ok(!readFileSync(join(HOOKS_DIR, f), 'utf8').includes('rule.digest'), f);
+    if (readFileSync(join(HOOKS_DIR, f), 'utf8').includes('rule.digest')) holders.push(f);
   }
   for (const f of readdirSync(join(HOOKS_DIR, 'lib')).filter((n) => n.endsWith('.mjs'))) {
-    assert.ok(!readFileSync(join(HOOKS_DIR, 'lib', f), 'utf8').includes('rule.digest'), `lib/${f}`);
+    if (readFileSync(join(HOOKS_DIR, 'lib', f), 'utf8').includes('rule.digest')) holders.push(`lib/${f}`);
+  }
+  assert.deepEqual(holders, ['lib/refusal-log.mjs']);
+});
+
+test('reportRuleDigest sends one log op in the D8 shape, and nothing when a guard fails', async () => {
+  const lib = await import('../lib/refusal-log.mjs');
+  const bodies = [];
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      bodies.push(JSON.parse(raw));
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, data: { results: [{ ok: true }], summary: { ok: 1, failed: 0 } }, meta: { reqId: 'req00001' } }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const savedUrl = process.env.TASK_ORCHESTRATOR_API_URL;
+  process.env.TASK_ORCHESTRATOR_API_URL = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const base = { sessionId: 'sess-1', itemId: U1, seat: 'planner', count: 3, features: ['refusalLog'] };
+    await lib.reportRuleDigest(base);
+    assert.deepEqual(bodies, [{ ops: [{ op: 'log', event: 'rule.digest', seat: 'planner', count: 3, sessionId: 'sess-1', itemId: U1 }] }]);
+    const sent = bodies.length;
+    await lib.reportRuleDigest({ ...base, features: ['seats'] });
+    await lib.reportRuleDigest({ ...base, features: undefined });
+    await lib.reportRuleDigest({ ...base, count: 0 });
+    await lib.reportRuleDigest({ ...base, count: 10001 });
+    await lib.reportRuleDigest({ ...base, count: 1.5 });
+    await lib.reportRuleDigest({ ...base, seat: 'bad seat' });
+    await lib.reportRuleDigest({ ...base, sessionId: '' });
+    await lib.reportRuleDigest({ ...base, itemId: undefined });
+    assert.equal(bodies.length, sent, 'no guard-failing call sent a request');
+    await lib.reportRuleDigest({ ...base, itemId: undefined, rootId: R });
+    assert.deepEqual(bodies.at(-1).ops[0].rootId, R);
+    assert.equal(bodies.at(-1).ops[0].itemId, undefined);
+    assert.equal(await lib.reportRuleDigest(null), undefined, 'bad input never throws');
+  } finally {
+    if (savedUrl === undefined) delete process.env.TASK_ORCHESTRATOR_API_URL;
+    else process.env.TASK_ORCHESTRATOR_API_URL = savedUrl;
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
   }
 });
 

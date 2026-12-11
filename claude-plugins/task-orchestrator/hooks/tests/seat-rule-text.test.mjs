@@ -592,3 +592,295 @@ test('T27: each seat agent file says to follow the injected rule text, fetch onl
     assert.ok(!text.includes('every key your dispatch prompt names'), `${name}: the fetch-everything wording is gone`);
   }
 });
+
+// ---- unit U3: the first read and the rule.digest sender (AC5, AC6, AC7, AC9; T10-T19, T24, T25) ----------------------
+// Oracles: specification D3 (first-read template, order, start-context handling, the body read and its fallback, the
+// 9000 fit), D2 (the cache the hint writes on both paths), D8 (the rule.digest op: shape, count = keys delivered as text,
+// never from the main session or the orchestrator) and AC7 (the main session's line, byte for byte). The stub speaks the
+// wire shapes of seat-rules-hint.test.mjs; its rule bodies are written out here.
+
+const HOOK_HINT = fileURLToPath(new URL('../seat-skill-hint.mjs', import.meta.url));
+const ITEM_U3 = '4a468f6c-9434-4cbf-97e8-b6c546c1b112';
+const ITEM_B = '4a468f6c-9434-4cbf-97e8-b6c546c1b113';
+const K1 = 'k.one';
+const K2 = 'k.two';
+const BODY1 = '# k.one\nFirst custom rule.\n';
+const BODY2 = '# k.two\nSecond custom rule.\n';
+const okEnv = (data) => ({ status: 200, body: { ok: true, data, meta: { reqId: 'req00001' } } });
+const FEATURES = ['seats', 'seatSkills', 'seatWrites', 'refusalLog'];
+const plannerSeat = (rules = [K1, K2], extra = {}) => ({ name: 'planner', phase: 'queue', writes: false, rules, ...extra });
+const implSeat = (extra = {}) => ({ name: 'implementer', phase: 'work', enters: true, writes: true, rules: [], ...extra });
+const schemaOf = (seats, features = FEATURES) => okEnv({ type: 'feature-task', configFingerprint: 'fp', configSource: 'per-root', notes: [], seats, features });
+
+async function hintStub({ schemas, bodies = { [K1]: BODY1, [K2]: BODY2 }, bodyStatus = 200, served } = {}) {
+  const requests = [];
+  const sockets = new Set();
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => (raw += d));
+    req.on('end', () => {
+      let body = {};
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        // leave empty
+      }
+      requests.push({ url: req.url, body });
+      const bodyOfKey = (k) => bodies[k] ?? (BUNDLE.has(k) ? BUNDLE.get(k).body : null);
+      let reply = { status: 404, body: { ok: false, error: { code: 'not_found', kind: 'permanent', message: 'x' }, meta: { reqId: 'r2' } } };
+      if (req.url === '/api/v1/ops/items_read' && body.select === 'schema') reply = schemas[body.itemId] ?? schemas.default;
+      if (req.url === '/api/v1/ops/config') {
+        const ops = body.ops ?? [];
+        if (ops[0]?.key === undefined) {
+          const keys = served ?? [ENTRY, INPHASE, READONLY, COMMIT, K1, K2];
+          reply = okEnv({ results: [{ ok: true, rootId: ops[0]?.rootId, rules: keys.map((key) => ({ key })) }], summary: { ok: 1, failed: 0 } });
+        } else if (bodyStatus !== 200) {
+          reply = { status: bodyStatus, body: { ok: false, error: { code: 'internal', kind: 'transient', message: 'x' }, meta: { reqId: 'r3' } } };
+        } else {
+          reply = okEnv({
+            results: ops.map((o) => {
+              const b = bodyOfKey(o.key);
+              return b === null ? { ok: false, error: { code: 'not_found' } } : { ok: true, rootId: o.rootId, key: o.key, body: b, rulesVersion: sha(b) };
+            }),
+            summary: { ok: ops.length, failed: 0 },
+          });
+        }
+      }
+      if (req.url === '/api/v1/ops/runs_write') reply = okEnv({ results: [{ ok: true }], summary: { ok: 1, failed: 0 } });
+      res.writeHead(reply.status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(reply.body));
+    });
+  });
+  server.on('connection', (s) => {
+    sockets.add(s);
+    s.on('close', () => sockets.delete(s));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  server.requests = requests;
+  server.origin = `http://127.0.0.1:${server.address().port}`;
+  server.stop = () => {
+    for (const s of sockets) s.destroy();
+    return new Promise((r) => server.close(r));
+  };
+  server.digests = () => requests.filter((r) => r.url === '/api/v1/ops/runs_write').flatMap((r) => r.body.ops ?? []).filter((o) => o.event === 'rule.digest');
+  return server;
+}
+
+function spawnHint(fx, payload, apiUrl) {
+  const env = { ...process.env, TASK_ORCHESTRATOR_HOME: fx.home, TEMP: MARKERS, TMP: MARKERS, TMPDIR: MARKERS, TASK_ORCHESTRATOR_CEILING: fx.dir, AGENT_CONFIG_DIR: fx.dir };
+  for (const k of ['TASK_ORCHESTRATOR_MODE', 'TASK_ORCHESTRATOR_API_URL', 'TASK_ORCHESTRATOR_API_TOKEN', 'CLAUDE_PROJECT_DIR']) delete env[k];
+  if (apiUrl) env.TASK_ORCHESTRATOR_API_URL = apiUrl;
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const child = spawn(process.execPath, [HOOK_HINT], { env, cwd: fx.dir });
+    let out = '';
+    child.stdout.on('data', (c) => (out += c));
+    child.on('close', (status) => resolve({ status, out, ms: Date.now() - started }));
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+const hintContext = (res) => (res.out.trim() === '' ? '' : (JSON.parse(res.out).hookSpecificOutput?.additionalContext ?? ''));
+
+let sessionCount = 0;
+const newSession = () => `sess-u3-${(sessionCount += 1)}`;
+const readCall = (session, { agentId = 'agent-p', itemId = ITEM_U3, role = 'queue', callerSeat = 'planner', agentType = 'task-orchestrator:planner' } = {}) => ({
+  session_id: session,
+  agent_id: agentId,
+  agent_type: agentType,
+  tool_name: 'mcp__mcp-task-orchestrator__items_read',
+  tool_input: { select: 'context', itemId },
+  tool_response: { content: [{ type: 'text', text: 'ok' }], structuredContent: { ok: true, data: { item: { id: 'c0ffee00', title: 'W', role }, callerSeat }, meta: { reqId: 'req00001' } } },
+});
+const advanceCall = (session, itemId, newRole) => ({
+  session_id: session,
+  tool_name: 'mcp__mcp-task-orchestrator__advance',
+  tool_input: { ops: [{ op: 'transition', itemId, trigger: 'start' }] },
+  tool_response: { content: [{ type: 'text', text: 'ok' }], structuredContent: { ok: true, data: { results: [{ ok: true, itemId, newRole }], summary: { ok: 1, failed: 0 } }, meta: { reqId: 'req00002' } } },
+});
+const startMarker = (session, agentId = 'agent-p') => sessionMarkerPath(session, 'seat-rules', agentId);
+const head = (key, source, body) => `${key} (${source} ${sha(body).slice(0, 8)})`;
+const listedOrder = (ctx) => ctx.match(/in this order: (.*?)\. A not_found answer for /)[1].split(', ');
+
+async function withHint(opts, body) {
+  const server = await hintStub(opts);
+  const fx = startFixture();
+  try {
+    return await body(server, fx);
+  } finally {
+    await server.stop();
+  }
+}
+const SCHEMAS = () => ({ default: schemaOf([plannerSeat(), implSeat()]) });
+const readOnlyBody = bodyOf(READONLY) + '\n';
+
+test('T10, T14: the first read lists the keys in the order seatRulesFor gives, names the fatal protocol key, and carries each body', async () => {
+  await withHint({ schemas: SCHEMAS() }, async (server, fx) => {
+    const ctx = hintContext(await spawnHint(fx, readCall(newSession()), server.origin));
+    assert.deepEqual(listedOrder(ctx), [READONLY, K1, K2]);
+    assert.ok(ctx.includes(`A not_found answer for ${READONLY} is fatal: stop and report it.`));
+    assert.ok(!ctx.includes('skip that key'), 'the served list answered');
+    assert.ok(ctx.includes(`Rule text: below, ${head(READONLY, 'served', BUNDLE.get(READONLY).body)}, ${head(K1, 'served', BODY1)}, ${head(K2, 'served', BODY2)}.`), ctx.slice(0, 700));
+    assert.ok(ctx.endsWith(`${bodyOf(READONLY)}\n\n${BODY1.trimEnd()}\n\n${BODY2.trimEnd()}`));
+  });
+});
+
+test('T11, T12: a start key with the same hash is named and its body absent; a differing one and an unresolved one get the does-not-apply sentence', async () => {
+  await withHint({ schemas: SCHEMAS() }, async (server, fx) => {
+    const s = newSession();
+    writeMarker(startMarker(s), {
+      start: [
+        { key: READONLY, hash: BUNDLE.get(READONLY).hash, source: 'served' },
+        { key: K1, hash: sha('an older k.one\n'), source: 'served' },
+        { key: 'k.gone', hash: 'abcdef012345', source: 'bundled' },
+      ],
+      startPointer: [],
+    });
+    const ctx = hintContext(await spawnHint(fx, readCall(s), server.origin));
+    assert.ok(ctx.includes(`in your start context, ${head(READONLY, 'served', BUNDLE.get(READONLY).body)}; below, ${head(K1, 'served', BODY1)}, ${head(K2, 'served', BODY2)}.`), ctx.slice(0, 700));
+    assert.ok(!ctx.includes(bodyOf(READONLY)), 'the held body is not repeated');
+    assert.ok(ctx.includes(`Your start context also held ${K1}, which does not apply to this item: ignore it.`));
+    assert.ok(ctx.includes('Your start context also held k.gone, which does not apply to this item: ignore it.'));
+    assert.deepEqual(readMarker(startMarker(s), null).read.map((r) => r.key), [K1, K2]);
+  });
+});
+
+test('T13: SEAT SKILLS plus SEAT RULES stay within 9000, and the pointer clause holds exactly the keys not injected', async () => {
+  const big1 = `# k.one\n${'a'.repeat(4000)}\n`;
+  const big2 = `# k.two\n${'b'.repeat(4000)}\n`;
+  const schemas = { default: schemaOf([plannerSeat([K1, K2], { skills: ['p:one', 'p:two'] }), implSeat()]) };
+  await withHint({ schemas, bodies: { [K1]: big1, [K2]: big2 } }, async (server, fx) => {
+    const ctx = hintContext(await spawnHint(fx, readCall(newSession()), server.origin));
+    assert.ok(ctx.startsWith('SEAT SKILLS:'));
+    assert.ok(ctx.length <= 9000, String(ctx.length));
+    const text = ctx.slice(ctx.indexOf('SEAT RULES:'));
+    // read-only-agent and k.one fit; k.two would cross the ceiling and so would anything after it.
+    assert.ok(text.includes(`below, ${head(READONLY, 'served', BUNDLE.get(READONLY).body)}, ${head(K1, 'served', big1)}; `) || text.includes(`below, ${head(READONLY, 'served', BUNDLE.get(READONLY).body)}.`), text.slice(0, 600));
+    const clause = text.match(/fetch each with config op "rules" \(rootId [^)]*\): ([^\n]*?)\.(?: Your|\n|$)/);
+    const injectedKeys = [READONLY, K1, K2].filter((k) => text.includes(`${k} (served `));
+    const pointer = clause ? clause[1].split(', ') : [];
+    assert.deepEqual([...injectedKeys, ...pointer].sort(), [READONLY, K1, K2].sort(), text.slice(0, 700));
+    assert.ok(pointer.length >= 1, 'something did not fit');
+    assert.ok(!injectedKeys.some((k) => pointer.includes(k)));
+  });
+});
+
+test('T15: when the body read fails the keys come from the old cache by the hash rule, else as pointers, within the deadline', async () => {
+  const fx = startFixture();
+  const server = await hintStub({ schemas: SCHEMAS(), bodyStatus: 500 });
+  try {
+    // cold: no cache at all, every key a pointer
+    const cold = await spawnHint(fx, readCall(newSession()), server.origin);
+    assert.equal(cold.status, 0);
+    assert.ok(cold.ms < 5000, String(cold.ms));
+    const ctx = hintContext(cold);
+    assert.ok(ctx.includes(`Rule text: fetch each with config op "rules" (rootId ${fx.rootId}): ${READONLY}, ${K1}, ${K2}.`), ctx);
+    assert.ok(!ctx.includes(BODY1.trimEnd()));
+    // warm: the cache holds the customised k.one with its body and read-only-agent's hash
+    seedCache(fx, [seatRow('planner', READONLY, false)], { [READONLY]: servedHash(READONLY), [K1]: { hash: sha(BODY1), body: BODY1 } });
+    const warm = hintContext(await spawnHint(fx, readCall(newSession(), { agentId: 'agent-w' }), server.origin));
+    assert.ok(warm.includes(`below, ${head(READONLY, 'served', BUNDLE.get(READONLY).body)}, ${head(K1, 'served', BODY1)}; `), warm.slice(0, 600));
+    assert.ok(warm.includes(`fetch each with config op "rules" (rootId ${fx.rootId}): ${K2}.`));
+  } finally {
+    await server.stop();
+  }
+});
+
+test('T16: with no start record every key is injected, the marker is written and nothing throws', async () => {
+  await withHint({ schemas: SCHEMAS() }, async (server, fx) => {
+    const s = newSession();
+    const res = await spawnHint(fx, readCall(s, { agentId: 'agent-nostart' }), server.origin);
+    assert.equal(res.status, 0);
+    const ctx = hintContext(res);
+    assert.ok(!ctx.includes('in your start context'));
+    assert.ok(ctx.includes(bodyOf(READONLY)) && ctx.includes(BODY1.trimEnd()) && ctx.includes(BODY2.trimEnd()));
+    const m = readMarker(startMarker(s, 'agent-nostart'), null);
+    assert.deepEqual(m.order, [READONLY, K1, K2]);
+    assert.deepEqual(m.pointer, []);
+    assert.equal(m.itemId, ITEM_U3);
+    assert.equal(m.seat, 'planner');
+  });
+});
+
+test('T17: after a resolution on the subagent path and on the main-session path the cache holds every seat, the hashes, and bodies for customised keys only', async () => {
+  await withHint({ schemas: SCHEMAS() }, async (server, fx) => {
+    await spawnHint(fx, readCall(newSession()), server.origin);
+    let c = readMarker(seatRuleSetsPath(fx.rootId), null);
+    assert.equal(c.v, 1);
+    assert.equal(c.rootId, fx.rootId);
+    assert.equal(c.configFingerprint, fx.fingerprint);
+    assert.deepEqual(c.seats, { planner: { protocol: READONLY, commit: false, ambiguous: false }, implementer: { protocol: ENTRY, commit: true, ambiguous: false } });
+    assert.deepEqual(c.served[READONLY], { hash: BUNDLE.get(READONLY).hash }, 'a bundled key stores its hash only');
+    assert.deepEqual(c.served[K1], { hash: sha(BODY1), body: BODY1 }, 'a customised key stores its body');
+    // the main-session path writes the same cache
+    const fx2 = startFixture();
+    await spawnHint(fx2, advanceCall(newSession(), ITEM_U3, 'queue'), server.origin);
+    c = readMarker(seatRuleSetsPath(fx2.rootId), null);
+    assert.equal(c.configFingerprint, fx2.fingerprint);
+    assert.equal(c.seats.planner.protocol, READONLY);
+    assert.equal(c.served[K2].body, BODY2);
+  });
+});
+
+test('T18: a seat of the same name with another protocol on another item becomes ambiguous', async () => {
+  const schemas = { default: schemaOf([plannerSeat(), implSeat()]), [ITEM_B]: schemaOf([plannerSeat([K1, K2], { writes: true }), implSeat()]) };
+  await withHint({ schemas }, async (server, fx) => {
+    await spawnHint(fx, readCall(newSession()), server.origin);
+    await spawnHint(fx, readCall(newSession(), { agentId: 'agent-b', itemId: ITEM_B }), server.origin);
+    const c = readMarker(seatRuleSetsPath(fx.rootId), null);
+    assert.equal(c.seats.planner.ambiguous, true);
+    assert.equal(c.seats.implementer.ambiguous, false);
+  });
+});
+
+test('T19: a main-session advance gives the key pointer line byte for byte, no rule body and no rule.digest op', async () => {
+  await withHint({ schemas: SCHEMAS() }, async (server, fx) => {
+    const ctx = hintContext(await spawnHint(fx, advanceCall(newSession(), ITEM_U3, 'queue'), server.origin));
+    assert.equal(
+      ctx,
+      `SEAT RULES: you are the planner seat on item ${ITEM_U3}. Fetch each of these rule keys with config op "rules" (rootId ${fx.rootId}) and follow it, in this order: ${READONLY}, ${K1}, ${K2}. ` +
+        `A not_found answer for ${READONLY} is fatal: stop and report it.`,
+    );
+    assert.deepEqual(server.digests(), []);
+    assert.ok(!server.requests.some((r) => r.url === '/api/v1/ops/runs_write'));
+  });
+});
+
+test('T24: one rule.digest op, count = keys delivered as text at start and now, sent once per agent and item', async () => {
+  await withHint({ schemas: SCHEMAS() }, async (server, fx) => {
+    const s = newSession();
+    await spawnHint(fx, readCall(s), server.origin);
+    assert.deepEqual(server.digests(), [{ op: 'log', event: 'rule.digest', seat: 'planner', count: 3, sessionId: s, itemId: ITEM_U3 }]);
+    // the same agent reading the same item again sends nothing more
+    await spawnHint(fx, readCall(s), server.origin);
+    assert.equal(server.digests().length, 1);
+    // a start record: the held protocol counts once, the rest are delivered now
+    const t = newSession();
+    writeMarker(startMarker(t, 'agent-h'), { start: [{ key: READONLY, hash: BUNDLE.get(READONLY).hash, source: 'served' }], startPointer: [] });
+    await spawnHint(fx, readCall(t, { agentId: 'agent-h' }), server.origin);
+    assert.equal(server.digests().at(-1).count, 3);
+    assert.equal(server.digests().at(-1).sessionId, t);
+  });
+});
+
+test('T25: nothing is sent without refusalLog, from the main session, for the orchestrator, or with count 0', async () => {
+  const noFeature = { default: schemaOf([plannerSeat(), implSeat()], ['seats', 'seatSkills', 'seatWrites']) };
+  await withHint({ schemas: noFeature }, async (server, fx) => {
+    assert.ok(hintContext(await spawnHint(fx, readCall(newSession()), server.origin)).includes('SEAT RULES:'));
+    assert.deepEqual(server.digests(), [], 'no refusalLog');
+  });
+  await withHint({ schemas: SCHEMAS() }, async (server, fx) => {
+    await spawnHint(fx, advanceCall(newSession(), ITEM_U3, 'queue'), server.origin);
+    assert.deepEqual(server.digests(), [], 'main session');
+  });
+  const orch = { default: schemaOf([plannerSeat(), implSeat(), { name: 'orchestrator', phase: 'queue', writes: false, rules: [] }]) };
+  await withHint({ schemas: orch }, async (server, fx) => {
+    const res = await spawnHint(fx, readCall(newSession(), { callerSeat: 'orchestrator', agentId: 'agent-o', agentType: 'task-orchestrator:orchestrator' }), server.origin);
+    assert.ok(!hintContext(res).includes('SEAT RULES:'));
+    assert.deepEqual(server.digests(), [], 'orchestrator');
+  });
+  // count 0: every key a pointer and nothing held at start
+  await withHint({ schemas: SCHEMAS(), bodyStatus: 500 }, async (server, fx) => {
+    assert.ok(hintContext(await spawnHint(fx, readCall(newSession()), server.origin)).includes('SEAT RULES:'));
+    assert.deepEqual(server.digests(), [], 'count 0');
+  });
+});

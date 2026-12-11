@@ -175,17 +175,22 @@ const ROLE_CTX = {
   reviewer: { agentType: 'task-orchestrator:reviewer', role: 'review', callerSeat: 'reviewer' },
 }
 
-/** The exact D7 text for `keys`; the item id is the id the hook was handed, in full or its first 8 characters. */
+/**
+ * The exact text for `keys`; the item id is the id the hook was handed, in full or its first 8 characters. A subagent's
+ * block (item 49a941bd, D3) says `Follow each of these rules` and, the stub serving no rule body, ends with the pointer
+ * clause naming every key.
+ */
 function expectedTexts({ seat, keys, rootId = R, answered = true }) {
   const rootPart = rootId ? `(rootId ${rootId})` : '(rootId: your project root)'
   return [U1, U1.slice(0, 8)].map(
     (id) =>
-      `SEAT RULES: you are the ${seat} seat on item ${id}. Fetch each of these rule keys with config op "rules" ${rootPart} and follow it, in this order: ${keys.join(', ')}. ` +
-      `A not_found answer for ${keys[0]} is fatal: stop and report it.${answered ? '' : ' A not_found answer for any other key: skip that key.'}`
+      `SEAT RULES: you are the ${seat} seat on item ${id}. Follow each of these rules, in this order: ${keys.join(', ')}. ` +
+      `A not_found answer for ${keys[0]} is fatal: stop and report it.${answered ? '' : ' A not_found answer for any other key: skip that key.'} ` +
+      `Rule text: fetch each with config op "rules" ${rootPart}: ${keys.join(', ')}.`
   )
 }
 const assertRulesText = (text, opts) => assert.ok(expectedTexts(opts).some((t) => text.includes(t)), `expected one of:\n${expectedTexts(opts).join('\n')}\ngot:\n${text}`)
-const rulesRequests = (server) => server.requests.filter((r) => r.url === '/api/v1/ops/config' && r.body?.ops?.[0]?.op === 'rules')
+const rulesRequests = (server) => server.requests.filter((r) => r.url === '/api/v1/ops/config' && r.body?.ops?.[0]?.op === 'rules' && r.body.ops[0].key === undefined)
 
 
 const SERVED_FEATURES = ['seats', 'dispatchBySeat', 'seatDispatch', 'seatSkills', 'seatWrites', 'orchestratorNotes']
