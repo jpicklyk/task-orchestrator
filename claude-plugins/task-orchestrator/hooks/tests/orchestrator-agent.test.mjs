@@ -1,14 +1,17 @@
 // Item 2f3c0002: the orchestrator agent type (scenarios S5-S8 and S10 of its test-plan; S1-S4 and S9 live in
 // scripts/tests/coordinator-tiers.test.mjs). BLIND author: written from the frozen task-scope and test-plan notes
 // and the supplied declarations; no implementation source (hooks, scripts, agent body) was opened.
-// Oracles: task-scope AC1, AC4, AC6, D-b and D-i; O2 = the ORCHESTRATOR RULES bullet that session-start gives
-// for the same fixture (spawned below, and also written out literally).
+// Oracles: task-scope AC1, AC4, AC6, D-b and D-i; O2 = the no-API block (item 4f146489 T20): the bundled
+// protocol text under the ORCHESTRATOR RULES line, then the Run helper line. T18-T22 of that item live here:
+// T18 warm cache, T19 miss path, T20 the retargeted S5, T21 the agent-file core, T22 the retargeted S8.
 // Forbidden-construct declaration: none.
 
 import './hermetic-claude-config.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,17 +20,22 @@ import { fileURLToPath } from 'node:url';
 import { isOrchestratorAgentType } from '../execution-mode.mjs';
 
 const SUBAGENT_HOOK = fileURLToPath(new URL('../subagent-start.mjs', import.meta.url));
-const SESSION_HOOK = fileURLToPath(new URL('../session-start.mjs', import.meta.url));
+const RULES_HOOK = fileURLToPath(new URL('../orchestrator-rules.mjs', import.meta.url));
 const PLUGIN = fileURLToPath(new URL('../../', import.meta.url));
 const AGENT_MD = join(PLUGIN, 'agents', 'orchestrator.md');
+const PROTOCOL_MD = join(PLUGIN, 'bundled-rules', 'protocol.orchestrator.md');
+const OWN = 'protocol.orchestrator';
 const ROOT = '11111111-1111-1111-1111-111111111111';
 const CONFIG = `project:\n  rootId: ${ROOT}\n  name: "Bound"\n`;
 
-// O2 written out: the bullet at SessionStart for a configured project with no REST API (no served set, no binding).
-// Decision 0024: the plugin keeps no orchestrator defaults, so a binding that was not read names no rule.
-const O2 =
-  "ORCHESTRATOR RULES: no rule keys are bound to this session's orchestrator." +
+const sha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
+const lf = (t) => t.split('\r\n').join('\n');
+const PROTOCOL_BODY = lf(readFileSync(PROTOCOL_MD, 'utf8'));
+const HEAD = "ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: ";
+const NOT_READ =
   " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.";
+// O2 written out: with no REST API the block is the bundled protocol text under its line 1, and the binding was not read.
+const O2 = `${HEAD}${OWN} (bundled ${sha(PROTOCOL_BODY).slice(0, 8)}).${NOT_READ}`;
 
 const tracked = [];
 after(() => {
@@ -64,32 +72,6 @@ function contextOf(res) {
   return out.hookSpecificOutput.additionalContext;
 }
 
-function sessionStartBullets(dir) {
-  const home = tmp('ss-home');
-  const temp = tmp('ss-tmp');
-  const res = spawnSync(process.execPath, [SESSION_HOOK], {
-    input: '{"session_id":"s-orch"}',
-    encoding: 'utf-8',
-    cwd: dir,
-    env: {
-      ...process.env,
-      AGENT_CONFIG_DIR: dir,
-      HOME: home,
-      USERPROFILE: home,
-      CLAUDE_CONFIG_DIR: '',
-      TASK_ORCHESTRATOR_HOME: home,
-      TEMP: temp,
-      TMP: temp,
-      TMPDIR: temp,
-      TASK_ORCHESTRATOR_API_URL: '',
-      TASK_ORCHESTRATOR_SETUP_HINT: '',
-    },
-  });
-  assert.equal(res.status, 0, res.stderr);
-  const ctx = JSON.parse(res.stdout).hookSpecificOutput.additionalContext || '';
-  return ctx.split('\n').filter((l) => l.startsWith('- ORCHESTRATOR RULES:'));
-}
-
 // ---- D-i: the agent-type predicate ----------------------------------------------------------------------------
 
 test('D-i: isOrchestratorAgentType is true for the bare and any plugin-qualified orchestrator type', () => {
@@ -105,26 +87,28 @@ test('D-i probe: case, suffix, prefix, whitespace, empty, absent and non-string 
   }
 });
 
-// ---- S5: the orchestrator type gets the rules line and the run helper path -------------------------------------
+// ---- S5 (T20): the orchestrator type gets the rules block and the run helper path --------------------------------
 
-test('S5: the orchestrator type gets exactly two lines: the O2 rules line, then the Run helper line with an existing script path', () => {
+const helperLineOf = (ctx) => ctx.split('\n').at(-1);
+function assertHelperLine(line, label) {
+  assert.ok(line.startsWith('Run helper: '), `${label}: last line prefix`);
+  const helper = line.slice('Run helper: '.length);
+  assert.equal(helper.includes(String.fromCharCode(92)), false, 'forward slashes only');
+  assert.ok(helper.endsWith('/scripts/run-planner.mjs'), helper);
+  assert.ok(existsSync(helper), `the helper exists: ${helper}`);
+  assert.equal(resolve(helper), resolve(PLUGIN, 'scripts', 'run-planner.mjs'), "it is this plugin's own helper");
+}
+
+test('S5 (T20): with no REST API the orchestrator type gets the O2 block, the bundled protocol text, then the Run helper line', () => {
   for (const agentType of ['task-orchestrator:orchestrator', 'orchestrator']) {
     const ctx = contextOf(run(agentType));
     const lines = ctx.split('\n');
-    assert.equal(lines.length, 2, `${agentType}: two lines, got ${JSON.stringify(ctx)}`);
     assert.equal(lines[0], O2, `${agentType}: line 1`);
-    assert.ok(lines[1].startsWith('Run helper: '), `${agentType}: line 2 prefix`);
-    const helper = lines[1].slice('Run helper: '.length);
-    assert.equal(helper.includes(String.fromCharCode(92)), false, 'forward slashes only');
-    assert.ok(helper.endsWith('/scripts/run-planner.mjs'), helper);
-    assert.ok(existsSync(helper), `the helper exists: ${helper}`);
-    assert.equal(resolve(helper), resolve(PLUGIN, 'scripts', 'run-planner.mjs'), 'it is this plugin\'s own helper');
+    assert.equal(ctx, `${O2}\n\n${PROTOCOL_BODY.trimEnd()}\n${helperLineOf(ctx)}`, `${agentType}: block, then the helper line`);
+    assertHelperLine(helperLineOf(ctx), agentType);
     assert.equal(ctx.includes('Agent-Owned-Phase Protocol'), false, `${agentType}: no phase-owner protocol`);
+    assert.ok(ctx.length <= 9000, `${agentType}: length ${ctx.length}`);
   }
-});
-
-test('S5 oracle: the O2 line is the bullet session-start gives for the same fixture', () => {
-  assert.deepEqual(sessionStartBullets(PROJECT), [`- ${O2}`]);
 });
 
 test('S5 probe replay: two spawns give byte-identical output', () => {
@@ -137,11 +121,125 @@ test('S5 probe UTF-8: the output is plain ASCII with no replacement character', 
   assert.match(out, /^[\x00-\x7f]*$/);
 });
 
-test('S5 probe CRLF: a config.yaml with CRLF line endings gives the same two lines', () => {
+test('S5 probe CRLF: a config.yaml with CRLF line endings gives the same block', () => {
   const crlf = project(CONFIG.split('\n').join('\r\n'));
   const ctx = contextOf(run('task-orchestrator:orchestrator', { cwd: crlf }));
   assert.equal(ctx.includes('\r'), false);
   assert.equal(ctx.split('\n')[0], O2);
+});
+
+// ---- T18, T19: the SubagentStart hook reads the session cache, or takes the miss path ---------------------------------
+
+const BODY_A = '# a\nA text\n';
+function startServer() {
+  const hits = [];
+  const srv = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      hits.push(`${req.url} ${raw}`);
+      const send = (o) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(o));
+      };
+      if (req.url === '/api/v1/ops/items_read') {
+        return send({ ok: true, data: { types: [], features: ['seats', 'orchestratorBinding'], orchestrator: { rules: ['a'] } } });
+      }
+      if (req.url === '/api/v1/ops/config') {
+        const ops = JSON.parse(raw).ops ?? [];
+        const results = ops.map((o) => {
+          if (o.key === OWN) return { ok: true, key: OWN, rulesVersion: sha(PROTOCOL_BODY), body: PROTOCOL_BODY };
+          if (o.key === 'a') return { ok: true, key: 'a', rulesVersion: sha(BODY_A), body: BODY_A };
+          if (o.key) return { ok: false, error: { code: 'not_found', kind: 'permanent', message: o.key } };
+          return { ok: true, rules: [{ key: OWN }, { key: 'a' }] };
+        });
+        return send({ ok: true, data: { results } });
+      }
+      res.writeHead(404);
+      res.end('{}');
+    });
+  });
+  return new Promise((done) => srv.listen(0, '127.0.0.1', () => done({ srv, hits, url: `http://127.0.0.1:${srv.address().port}` })));
+}
+const stopServer = (s) =>
+  new Promise((done) => {
+    s.srv.closeAllConnections?.();
+    s.srv.close(() => done());
+  });
+
+// Runs a hook script asynchronously (the fake server lives in this process) with one shared temp dir for the markers.
+function runAsync(script, cwd, { apiUrl, temp, input }) {
+  const home = tmp('home');
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [script], {
+      env: {
+        ...process.env,
+        AGENT_CONFIG_DIR: cwd,
+        HOME: home,
+        USERPROFILE: home,
+        CLAUDE_CONFIG_DIR: '',
+        TASK_ORCHESTRATOR_HOME: home,
+        TEMP: temp,
+        TMP: temp,
+        TMPDIR: temp,
+        TASK_ORCHESTRATOR_API_URL: apiUrl,
+        TASK_ORCHESTRATOR_SETUP_HINT: '',
+        TASK_ORCHESTRATOR_MODE: '',
+      },
+      cwd,
+    });
+    let out = '';
+    child.stdout.on('data', (c) => (out += c));
+    child.on('close', () => done(out.trim() === '' ? '' : (JSON.parse(out).hookSpecificOutput?.additionalContext ?? '')));
+    child.stdin.end(input);
+  });
+}
+const START_INPUT = JSON.stringify({ session_id: 's-orch', source: 'startup' });
+const SUB_INPUT = JSON.stringify({ session_id: 's-orch', agent_id: 'a1', agent_type: 'task-orchestrator:orchestrator' });
+
+test('T18: a warm session cache gives the block plus the Run helper line with zero requests to the server', async () => {
+  const s = await startServer();
+  try {
+    const dir = project();
+    const temp = tmp('tmp');
+    const first = await runAsync(RULES_HOOK, dir, { apiUrl: s.url, temp, input: START_INPUT });
+    assert.ok(first.startsWith(HEAD), 'control: SessionStart wrote the block and the cache');
+    s.hits.length = 0;
+    const ctx = await runAsync(SUBAGENT_HOOK, dir, { apiUrl: s.url, temp, input: SUB_INPUT });
+    assert.deepEqual(s.hits, [], 'no request at all');
+    assert.equal(ctx.split('\n')[0], `${HEAD}${OWN} (served ${sha(PROTOCOL_BODY).slice(0, 8)}), a (served ${sha(BODY_A).slice(0, 8)}).`);
+    assert.ok(ctx.includes(`\n\n${PROTOCOL_BODY.trimEnd()}\n\n${BODY_A.trimEnd()}\n`), 'both bodies, in order');
+    assertHelperLine(helperLineOf(ctx), 'T18');
+    assert.ok(ctx.length <= 9000);
+  } finally {
+    await stopServer(s);
+  }
+});
+
+test('T19: an edited config.yaml takes the miss path: the binding read and the key list only, bundled copies, no body read', async () => {
+  const s = await startServer();
+  try {
+    const dir = project();
+    const temp = tmp('tmp');
+    await runAsync(RULES_HOOK, dir, { apiUrl: s.url, temp, input: START_INPUT });
+    writeFileSync(join(dir, '.taskorchestrator', 'config.yaml'), `${CONFIG}# edited mid-session\n`, 'utf8');
+    s.hits.length = 0;
+    const ctx = await runAsync(SUBAGENT_HOOK, dir, { apiUrl: s.url, temp, input: SUB_INPUT });
+    const keyed = s.hits.filter((h) => /"key"/.test(h));
+    assert.deepEqual(keyed, [], 'no config request names a key');
+    assert.equal(s.hits.length, 2, `two reads: ${JSON.stringify(s.hits)}`);
+    assert.ok(s.hits.some((h) => h.startsWith('/api/v1/ops/items_read ') && h.includes('"schema"')), 'the binding read');
+    assert.ok(s.hits.some((h) => h.startsWith('/api/v1/ops/config ')), 'the served-key list');
+    assert.equal(
+      ctx.split('\n')[0],
+      `${HEAD}${OWN} (bundled ${sha(PROTOCOL_BODY).slice(0, 8)}). Fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: a.`,
+    );
+    assert.ok(ctx.includes(PROTOCOL_BODY.trimEnd()));
+    assert.equal(ctx.includes('A text'), false, 'the project key has no body');
+    assertHelperLine(helperLineOf(ctx), 'T19');
+  } finally {
+    await stopServer(s);
+  }
 });
 
 // ---- S6: every other input stays silent ------------------------------------------------------------------------
@@ -212,10 +310,32 @@ test('S8: the body points at the rules, the skills, the helper, the step loop, b
   }
 });
 
-test('S8: the body holds no must-do that protocol.orchestrator owns', () => {
+// The `## Core rules` section: from its heading to the next heading or the end of the body.
+function coreSection(body) {
+  const at = body.indexOf('\n## Core rules');
+  assert.ok(at >= 0, 'the body has a ## Core rules section');
+  const rest = body.slice(at + 1);
+  const next = rest.slice(3).search(/\n## /);
+  return next < 0 ? rest : rest.slice(0, next + 3);
+}
+const numbered = (text) => text.split('\n').filter((l) => /^\d+\. /.test(l));
+
+test('T21: ## Core rules holds one numbered line per numbered rule of bundled-rules/protocol.orchestrator.md', () => {
+  const rules = numbered(PROTOCOL_BODY.slice(0, PROTOCOL_BODY.indexOf('\n## claude:')));
+  assert.ok(rules.length >= 6, `control: the rule has its numbered rules (${rules.length})`);
+  const core = numbered(coreSection(parts().body));
+  assert.equal(core.length, rules.length, 'one core line per rule');
+  assert.ok(core[5].includes('including a permission prompt the user must approve'), 'rule 6 mirrors the current wording');
+  assert.ok(coreSection(parts().body).length <= 1400, 'the core stays short');
+});
+
+test('S8 (T22): the body holds no must-do that protocol.orchestrator owns, outside the ## Core rules section', () => {
   const { body } = parts();
+  const core = coreSection(body);
+  const outside = body.replace(core, '');
+  assert.ok(outside.length < body.length, 'control: the core was cut out');
   for (const needle of ['AskUserQuestion', 'answer a decision', 'approved']) {
-    assert.equal(body.includes(needle), false, needle);
+    assert.equal(outside.includes(needle), false, needle);
   }
 });
 
