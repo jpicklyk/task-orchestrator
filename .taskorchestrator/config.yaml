@@ -25,7 +25,7 @@ note_limits:
 
 orchestrator:
   # The whole binding (decision 0024): nothing is added from plugin defaults.
-  rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure, trait-selection, live-checks, contract-change-sweep, test-file-ownership]
+  rules: [check-remote-first, orchestration-discipline, feature-closure, trait-selection, live-checks, contract-change-sweep]
   skills: [contract-change-sweep]
 
 run_steps:
@@ -305,7 +305,8 @@ traits:
     description: "Adds the test-author seat with test-plan, test-manifest and test-independence-audit notes, so tests are written blind to the implementation."
     applies_when: "on a feature-task, only on a force-ON signal (new public API, migration, security predicate, prior vacuous-test finding in the area); no other type carries it. It brings planned, whose planner seat owns test-plan, and story-review, whose reviewer seat owns test-independence-audit: apply all three together."
     seats:
-      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], model: sonnet, effort: medium, skills: [task-orchestrator-engineering:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns] }
+      - { name: test-author, phase: work, after: [implementer], reads_exclude: [implementation-notes, session-tracking], model: sonnet, effort: medium, skills: [task-orchestrator-engineering:test-authoring, test-author], rules: [commit-message, seat-conduct, test-author, forbidden-test-patterns, test-file-ownership] }
+    seat_rules: { implementer: [test-file-ownership] }
     orchestrator: { rules: [arbitration, declarations-extractor] }
     notes:
       - key: test-plan

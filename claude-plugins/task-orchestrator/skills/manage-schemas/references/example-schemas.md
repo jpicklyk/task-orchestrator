@@ -101,7 +101,7 @@ A separate test author is opt-in, for a bug whose risk justifies tests written a
 
 ## Seats: the recommended lists
 
-A seat's `skills` and `rules` lists and its `model` and `effort` state everything the seat is bound to and runs at; a seat that declares no list is bound to nothing, and the run planner refuses a run seat without a model or an effort. These are the recommended lists. The `task-orchestrator-engineering:` skills they name ship in the optional `task-orchestrator-engineering` plugin: install it, or name your own skills instead. Copy the lists into a seat-aware schema such as `bug-fix` (the [setup templates](templates/) write the same lists). Fill each `<class model>` and `<class effort>` with the values of that class in `task-orchestrator:model-effort`; nothing fills them in for you:
+A seat's `skills` and `rules` lists and its `model` and `effort` state everything the seat is bound to and runs at, besides the rule keys a carrying trait's `seat_rules` adds; a seat that declares no list and is named by no such trait is bound to nothing, and the run planner refuses a run seat without a model or an effort. These are the recommended lists. The `task-orchestrator-engineering:` skills they name ship in the optional `task-orchestrator-engineering` plugin: install it, or name your own skills instead. Copy the lists into a seat-aware schema such as `bug-fix` (the [setup templates](templates/) write the same lists). Fill each `<class model>` and `<class effort>` with the values of that class in `task-orchestrator:model-effort`; nothing fills them in for you:
 
 ```yaml
   bug-fix:
@@ -354,7 +354,7 @@ work_item_schemas:
           rules: [closure-notes, commit-message, seat-conduct] }
 ```
 
-The list is the seat's whole binding: a recommended skill stays only by being listed, as the implementer entry keeps `task-orchestrator-engineering:implementation-standards` beside `ledger-standards`, and a seat with no `skills` list invokes none. The plugin reads the list only when the server lists the `seatSkills` feature. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
+The list is the seat's own binding: a recommended skill stays only by being listed, as the implementer entry keeps `task-orchestrator-engineering:implementation-standards` beside `ledger-standards`, and a seat with no `skills` list invokes none. The plugin reads the list only when the server lists the `seatSkills` feature. Declaring `seats:` also makes the server enforce seats for run members (see "Seats" in `config-format.md`).
 
 **On a note.** A note's `skill:` binds the skill to whoever fills that note, here a review note added by a trait:
 

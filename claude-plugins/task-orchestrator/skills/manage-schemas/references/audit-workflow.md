@@ -50,7 +50,7 @@ Compare every skill name declared in the file with the skills available to the a
 
 4. Every other skill name is a finding when it is not among the skills available to you.
 5. Every binding shown names its source: `schema` (declared in the file) or `none`. The plugin binds nothing by seat name, so a seat with no `skills` or `rules` list is bound to nothing; report it as a finding when the type's items run in a run. A seat with no `model` or `effort` (after its traits' dispatch) is a finding too: the run planner refuses it.
-   - Seat skills and seat rules: a declared list is `schema`; no list is `none`. Rules are shown with their source and are not compared with skills; lint reports a declared key the root does not serve.
+   - Seat skills and seat rules: a declared list is `schema`, a rule key added by a trait's `seat_rules` is `trait <name>`; no list is `none`. Rules are shown with their source and are not compared with skills; lint reports a declared key the root does not serve.
 6. Served bundled rules: compare each served key from step 3 that the plugin ships with the plugin's hashes. Read the manifest yourself, `../../bundled-rules/manifest.json` relative to this skill folder (a key to its shipped hashes, oldest first, the last one current), and the seat rule table `../../hooks/lib/seat-rules.json` (a key that is some role's `protocol`, or the table's `capabilities.commit`, is a protocol rule). Report "manifest unreadable: bundled rules not compared" in one line when either cannot be read. For each served key the manifest lists, by its `rulesVersion`:
    - the last hash: current, nothing to report.
    - an earlier hash, for a key with no body file: a retired key; report it as retired, not stale, with no fix to apply.

@@ -31,7 +31,7 @@ The orchestrator is never a seat in the target. What today is called the orchest
 | `reads_exclude` | Declared, served, never enforced; the extractor stage is inserted before a work seat that declares it and owns a note whose `independent_of` names another seat (`PLUG/scripts/run-planner-lib.mjs`, #870) | Unchanged field; the extractor is inserted only when a writing seat precedes the blind seat |
 | `writes` | Declared, optional; default true in the work phase, false elsewhere; parsed and served, never enforced (`SeatDefinition.effectiveWrites`) | Unchanged |
 | Protocol rule | Chosen from served `enters` and `writes` (`seat-rules.mjs:122-127`); the role derived from name, phase and position (`seatRoleOf`) remains only for a server without `seatWrites` | Unchanged |
-| Declared `rules`, `skills` | Declared, served; plain lists that state the whole binding, so a seat that declares no list is bound to nothing; no defaults by seat name and no add form ([0024](decisions/0024-seats-are-explicit.md), #868, #870) | Unchanged |
+| Declared `rules`, `skills` | Declared, served; plain lists that state the whole binding, plus the carrying traits' `seat_rules`, so a seat that declares no list and is named by none is bound to nothing; no defaults by seat name and no add form ([0024](decisions/0024-seats-are-explicit.md), #868, #870) | Unchanged |
 | Owned notes | The server serves each note entry's computed owner in `items_read` `schema` (`orchestratorNotes`); the plugin reads it (`run-planner-lib.mjs:908-909`) | Unchanged |
 | Output contract | From served facts, never the seat's name (#870): the first queue seat gets the planner contract, an entering work seat the implementer contract, a seat owning a note whose `independent_of` names another seat the independent-author contract | Unchanged; the contract of a test-first author is not ruled (below) |
 | Dispatch | Declared on the seat: `agent`, `model` and `effort`, served behind `seatDispatch`; a trait's `dispatch` overrides them field by field; the run planner refuses a seat that resolves no model or effort ([0024](decisions/0024-seats-are-explicit.md), #868, #870) | Unchanged |
@@ -57,7 +57,7 @@ Triggers follow the same idea. The dispatch lists the seat's effective `transiti
 
 ## Seats are explicit
 
-Built (#866-#870, #872, #875) as [0024](decisions/0024-seats-are-explicit.md) records it: a seat's lists and dispatch are its whole binding, protocol rules still arrive, the plugin names a seat from served facts, and there is no `kind` field. A setup template writes the recommended lists into a project's config once ([0009](decisions/0009-setup-applies-tested-templates.md)). Where the project's lists sit among the config layers is in [config-layering.md](config-layering.md).
+Built (#866-#870, #872, #875) as [0024](decisions/0024-seats-are-explicit.md) records it: a seat's lists, its carrying traits' `seat_rules` and its dispatch are its whole binding, protocol rules still arrive, the plugin names a seat from served facts, and there is no `kind` field. A setup template writes the recommended lists into a project's config once ([0009](decisions/0009-setup-applies-tested-templates.md)). Where the project's lists sit among the config layers is in [config-layering.md](config-layering.md).
 
 ## Stage order, verify and test-first
 

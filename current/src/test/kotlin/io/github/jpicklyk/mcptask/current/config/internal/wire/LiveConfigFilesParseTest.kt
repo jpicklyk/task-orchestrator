@@ -101,6 +101,40 @@ class LiveConfigFilesParseTest {
     }
 
     @Test
+    fun `R6 live dogfood config binds closure-notes and test-file-ownership to seats, not the orchestrator`() {
+        val dogfood = dogfoodDocument()
+        val rootRules = dogfood.orchestrator?.rules ?: throw AssertionError("dogfood root orchestrator declares no rules")
+        assertFalse("closure-notes" in rootRules, "root orchestrator rules: $rootRules")
+        assertFalse("test-file-ownership" in rootRules, "root orchestrator rules: $rootRules")
+
+        val layered =
+            LayeredConfig(
+                UUID.randomUUID(),
+                ConfigLayer(dogfood, "dogfood-fp", ConfigSource.PER_ROOT),
+                LayerBackedGlobalLookup(floorLayer())
+            )
+        val traits = TraitResolver(layered)
+        val base = layered.resolveBaseSchema("feature-task") ?: throw AssertionError("no schema for `feature-task`")
+
+        fun rulesOf(
+            schema: WorkItemSchema,
+            seat: String
+        ): List<String> = schema.seats.singleOrNull { it.name == seat }?.rules ?: emptyList()
+
+        val withTrait = traits.mergeSchema(base.schema, listOf("needs-test-author"))
+        assertTrue("test-file-ownership" in rulesOf(withTrait, "implementer"), "implementer: ${rulesOf(withTrait, "implementer")}")
+        assertTrue("test-file-ownership" in rulesOf(withTrait, "test-author"), "test-author: ${rulesOf(withTrait, "test-author")}")
+
+        val without = traits.mergeSchema(base.schema, emptyList())
+        assertFalse("test-file-ownership" in rulesOf(without, "implementer"), "implementer: ${rulesOf(without, "implementer")}")
+
+        for (type in listOf("feature-task", "bug-fix", "plugin-change")) {
+            val schema = (layered.resolveBaseSchema(type) ?: throw AssertionError("no schema for `$type`")).schema
+            assertTrue("closure-notes" in rulesOf(schema, "implementer"), "$type implementer: ${rulesOf(schema, "implementer")}")
+        }
+    }
+
+    @Test
     fun `S4 probe - a CRLF copy of the live dogfood config is also clean under STRICT`() {
         val live = readUtf8(repoRoot().resolve(".taskorchestrator/config.yaml")).replace("\r\n", "\n").replace("\n", "\r\n")
 

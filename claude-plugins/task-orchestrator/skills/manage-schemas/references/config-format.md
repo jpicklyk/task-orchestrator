@@ -222,7 +222,7 @@ Schema resolution is by exact `type` over the root's own config, then the server
 ## Trait Merge Semantics
 
 **A per-root trait entry replaces the server's entry as a whole.** When the root's `traits:` map
-contains the trait's name, its notes, seats, resources and dispatch all come from that entry, and
+contains the trait's name, its notes, seats, `seat_rules`, resources and dispatch all come from that entry, and
 a dimension the entry does not declare is empty (see "Global vs Per-Project Config"). Restate
 everything you want to keep.
 
@@ -414,7 +414,7 @@ traits:
 | `after` | no | list of strings | Seat names this seat's work logically follows - an ordering **hint**, not enforced by the server. A name outside the declaring scope, or naming a seat in a different phase, is served exactly as declared. |
 | `reads_exclude` | no | list of strings | Note keys this seat should **not** read - a hint powering test-author-style blindness. Parsed and served only; blindness is a process discipline, not a server-side check. Separate from a note entry's own `independent_of`. |
 | `skills` | no | list of strings | Skill names the seat should invoke (its method skills), served as written. The list is the seat's whole binding: absent or `[]` binds no skill, and the plugin keeps no defaults by seat name; setup templates and [example-schemas.md](example-schemas.md) write recommended lists. The plugin reads the list only when the server lists the `seatSkills` feature. Duplicates collapse. A non-list value, or a non-string or blank element, is a parser finding: an error on push (`STRICT`) and a warning only under `MIGRATION`, where such a value leaves the field absent and a bad element is dropped. Existence is not checked and nothing in the server enforces the list; the plugin's skill gate holds the seat's first file edit, shell write or phase note write until the listed skills its agent file does not preload are invoked |
-| `rules` | no | list of strings | Rule keys this seat is given, on a run dispatch and in the seat hint of a hand dispatch alike. The list is the seat's whole binding: absent or `[]` binds no project rule. The seat's protocol rule, plus the commit protocol (`protocol.commit`) for a seat that writes, is always given first, chosen by the plugin from the seat's `enters` and `writes`. Next come the grammar rules (`grammar.<purpose>`) of the notes the seat owns whose `purpose` has a parsed format, given whatever the list says. A project may replace a protocol rule's text by serving its own copy under the same key; that copy then stops receiving plugin updates, and the manage-schemas audit reports it as project-authored. To add conduct for a seat, put a rule on the seat's `rules` list. Duplicates collapse; a key that does not match the rule key grammar, or a non-string element, is dropped, and is an error on push (`STRICT`) and a warning only under `MIGRATION`. Existence is not checked, and served only when declared. Never enforced by the server: a declared key the root does not serve is a degradation the run planner reports |
+| `rules` | no | list of strings | Rule keys this seat is given, on a run dispatch and in the seat hint of a hand dispatch alike. The list is the seat's own binding: absent or `[]` binds no project rule beyond the keys a carrying trait's `seat_rules` adds (see "Merge rules"). The seat's protocol rule, plus the commit protocol (`protocol.commit`) for a seat that writes, is always given first, chosen by the plugin from the seat's `enters` and `writes`. Next come the grammar rules (`grammar.<purpose>`) of the notes the seat owns whose `purpose` has a parsed format, given whatever the list says. A project may replace a protocol rule's text by serving its own copy under the same key; that copy then stops receiving plugin updates, and the manage-schemas audit reports it as project-authored. To add conduct for a seat, put a rule on the seat's `rules` list. Duplicates collapse; a key that does not match the rule key grammar, or a non-string element, is dropped, and is an error on push (`STRICT`) and a warning only under `MIGRATION`. Existence is not checked, and served only when declared. Never enforced by the server: a declared key the root does not serve is a degradation the run planner reports |
 | `agent` / `model` / `effort` | no | strings | The seat's own dispatch profile, read like a trait's phase dispatch profile and served on the seat when the server lists the `seatDispatch` feature. See "Seat dispatch" below |
 
 ### Seat dispatch
@@ -492,6 +492,12 @@ order (item `traits` first, then `default_traits`):
    when a `default_traits` list names a model-selecting trait after an earlier trait whose override for
    that seat is not itself model-selecting (the earliest overrider decides); the warning
    is a migration aid and never rejects a push.
+6. **A trait's `seat_rules` adds rule keys to a seat the item has.** The key maps a seat name to rule keys (for example
+   `seat_rules: { implementer: [test-file-ownership] }`, which reaches a base seat a trait may not redefine). After all
+   trait seats have merged, each trait's keys, in trait order, are appended to that seat's own `rules`, duplicates
+   collapsing. A name that is no seat of the item is skipped with a server-side warning. A reserved seat name
+   (`orchestrator`, `director`, `unowned`) or a non-mapping value is a parser finding; the orchestrator is bound by the
+   trait's `orchestrator:` block.
 
 ### Structural errors (F1-F5) - reject the push and fail the boot import
 

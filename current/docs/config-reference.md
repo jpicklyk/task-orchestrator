@@ -185,8 +185,9 @@ still works. Any `false` in the schema or the item's traits wins. The value is p
 
 ### Seat rules
 
-A seat's `rules` is its whole rule binding: no list means no rules ([0024](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0024-seats-are-explicit.md)),
-and `[]` declares none. The server only serves the list; it does not check that the rules exist.
+A seat's `rules` is its own rule binding: no list means no rules ([0024](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0024-seats-are-explicit.md)),
+and `[]` declares none. A trait's `seat_rules` (a seat name to rule keys) appends keys to that seat on an item that carries the
+trait, after its own list, and a name that is no seat of the item is skipped. A reserved seat name is a finding. The server only serves the list; it does not check that the rules exist.
 
 The plugin gives each seat two classes of rule key, from one table
 (`claude-plugins/task-orchestrator/hooks/lib/seat-rules.json`): the seat's protocol rule (`protocol.entry-seat`,
