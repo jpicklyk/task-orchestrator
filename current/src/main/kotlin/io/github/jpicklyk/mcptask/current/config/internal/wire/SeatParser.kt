@@ -22,12 +22,12 @@ internal object SeatParser {
     private val ENTERING_SEAT_FORBIDDEN_TRANSITIONS: Set<String> = setOf(Trigger.User.COMPLETE.wire, Trigger.User.CANCEL.wire)
 
     /** Reserved seat name: the `missingBySeat`/served-schema "unowned" bucket (DEC-11, A1a F3). Exact match only. */
-    private const val UNOWNED_RESERVED_SEAT_NAME = "unowned"
+    internal const val UNOWNED_RESERVED_SEAT_NAME = "unowned"
 
     /** Reserved seat name: the director never fills a seat or writes notes (F3). Exact match only. */
-    private const val DIRECTOR_RESERVED_SEAT_NAME = "director"
+    internal const val DIRECTOR_RESERVED_SEAT_NAME = "director"
 
-    private const val RESERVED_ORCHESTRATOR_NAME = "orchestrator"
+    internal const val RESERVED_ORCHESTRATOR_NAME = "orchestrator"
 
     /**
      * Parses a `seats:` list (schema-level or trait-level) into [SeatDefinition]s. Malformed
@@ -268,14 +268,18 @@ internal object SeatParser {
         warnings: ParseFindings
     ): List<String>? = parseSkillNameList(entryMap, "$context seats (name='$seatName')", entryPath, warnings)
 
-    /** The shared `rules:` list parse of a seat and an orchestrator binding; [subject] opens each finding's text. */
+    /**
+     * The shared `rules:` list parse of a seat and an orchestrator binding; [subject] opens each finding's text. A trait's
+     * `seat_rules` reads one seat's list as [field], the seat's name.
+     */
     internal fun parseRuleKeyList(
         map: Map<*, *>,
         subject: String,
         path: String,
-        warnings: ParseFindings
+        warnings: ParseFindings,
+        field: String = "rules"
     ): List<String>? =
-        parseBindingList(map, "rules", subject, path, warnings) { element, elementPath ->
+        parseBindingList(map, field, subject, path, warnings) { element, elementPath ->
             val key = element as? String
             if (key == null || !RuleService.KEY_PATTERN.matches(key)) {
                 warnings.soft(

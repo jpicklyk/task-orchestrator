@@ -52,7 +52,8 @@ class TraitSeatRulesConfigTest {
             mapOf("t" to mapOf("implementer" to listOf("b-rule", "a-rule"), "reviewer" to listOf("c-rule"))),
             doc.traitSeatRules
         )
-        assertEquals(listOf("implementer", "reviewer"), doc.traitSeatRules.getValue("t").keys.toList())
+        val seats = doc.traitSeatRules.getValue("t")
+        assertEquals(listOf("implementer", "reviewer"), seats.keys.toList())
         assertEquals(emptyList(), validate(text).errors)
         assertEquals(emptyList(), parse(text, ParseMode.STRICT).errors)
         // twin: a trait without the key is absent from the map
