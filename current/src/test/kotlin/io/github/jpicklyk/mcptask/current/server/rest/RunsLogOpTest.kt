@@ -100,6 +100,16 @@ class RunsLogOpTest {
         return checkNotNull(Regex("\"runId\":\"([0-9a-f-]{36})\"").find(response.bodyAsText())).groupValues[1]
     }
 
+    /** Opens a run on [root]; returns its id and the orchestrator token, which a call presents as its top-level `seatToken`. */
+    private suspend fun HttpClient.openRunWithToken(root: UUID = r1): Pair<String, String> {
+        val body = write(ops.ops(ops.open(root))).bodyAsText()
+        val runId = checkNotNull(Regex("\"runId\":\"([0-9a-f-]{36})\"").find(body)).groupValues[1]
+        val token = checkNotNull(Regex("\"orchestratorToken\":\"([^\"]+)\"").find(body)).groupValues[1]
+        return runId to token
+    }
+
+    private fun top(token: String) = ""","seatToken":"$token""""
+
     private fun guard(
         extra: String,
         point: String = "dispatch",
@@ -331,5 +341,55 @@ class RunsLogOpTest {
             val response = client.log(guard(""","runId":"$runId""""), token = null)
             assertEquals(401, response.status.value)
             assertEquals(0, events().size)
+        }
+
+    // ------------------------------------------------------------------ T6 a call under a seat token
+
+    @Test
+    fun `T6 under a seat token a guard call with no runId is keyed and stored on the token's run, capped at 200+1`(): Unit =
+        withApp {
+            val (runId, token) = client.openRunWithToken()
+            val call = ""","sessionId":"sess-a","rootId":"$r1""""
+
+            suspend fun send() = client.write(ops.ops(guard(call), top = top(token))).bodyAsText()
+            repeat(200) { assertTrue("\"recorded\":true" in send()) }
+            assertTrue("\"recorded\":true" in send(), "the 201st is the overflow row")
+            val dropped = send()
+            assertTrue("\"recorded\":false" in dropped && "\"dropped\":\"cap\"" in dropped, dropped)
+
+            val rows = events(DomainEvent.GUARD_REFUSED)
+            assertEquals(201, rows.size)
+            assertTrue(rows.all { it["run_id"] == hex(runId) }, "stored under the token's run")
+            assertEquals(1, rows.count { "overflow" in dataOf(it) })
+        }
+
+    @Test
+    fun `T6b under a seat token a rule digest with only a sessionId is keyed on the token's run, so a repeat is dropped`(): Unit =
+        withApp {
+            val (runId, token) = client.openRunWithToken()
+            val call = ""","sessionId":"sess-a","itemId":"$c1""""
+
+            suspend fun send(count: Int) = client.write(ops.ops(digest(call, count = count), top = top(token))).bodyAsText()
+
+            assertTrue("\"recorded\":true" in send(3))
+            val again = send(9)
+            assertTrue("\"recorded\":false" in again && "\"dropped\":\"duplicate\"" in again, again)
+
+            val row = events(DomainEvent.RULE_DIGEST).single()
+            assertEquals(hex(runId), row["run_id"])
+            assertEquals("3", dataOf(row).getValue("count").toString(), "the first write wins")
+        }
+
+    @Test
+    fun `T6c under another run's seat token the column is the field's run, and the cap counts that run`(): Unit =
+        withApp {
+            val (_, tokenA) = client.openRunWithToken(r1)
+            val runB = client.openRunWithToken(r2).first
+
+            val response = client.write(ops.ops(guard(""","runId":"$runB""""), top = top(tokenA)))
+
+            assertEquals(200, response.status.value, response.bodyAsText())
+            assertTrue("\"recorded\":true" in response.bodyAsText(), response.bodyAsText())
+            assertEquals(hex(runB), events(DomainEvent.GUARD_REFUSED).single()["run_id"])
         }
 }
