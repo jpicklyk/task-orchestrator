@@ -1101,6 +1101,7 @@ test('S15 (AC5): unauthenticated on a run-token call - reissue true re-issues on
   const text = JSON.stringify(no.all.filter((a) => a.kind === 'report' || a.kind === 'done'))
   assert.match(text, /decision/)
   assert.match(text, /reissue run token \S+, then re-enter/)
+  assert.ok(no.all.some((a) => a.kind === 'report' && a.event === 'decision' && /reissue run token/.test(a.text)), 'a run action stays a decision report')
 })
 
 test('S16 (AC4): Method A with started:false in the notification closes the run with reason failed', () => {
@@ -3488,7 +3489,7 @@ test('8934e6dd R5 (O1): a folder that saved the legacy report-fail-0 and no ruli
 
 // ---- Change 3: notices ----
 
-test('8934e6dd N: the follow-ups and feature-review lines are notices; Ship\'s and the token-lost reports stay decisions', () => {
+test('8934e6dd N: the follow-ups and feature-review lines are notices; the token-lost report stays a decision', () => {
   const ex = runToDone({ mutatePlan: withParent, fault: featureFault({ role: 'work', refuse: { start: 'gate_blocked' } }) })
   const flat = mergeFlow(ex)
   const start = flat.find((a) => a.kind === 'report' && a.text.includes(`start the feature ${P8} into review (gate_blocked)`))
@@ -3498,6 +3499,23 @@ test('8934e6dd N: the follow-ups and feature-review lines are notices; Ship\'s a
   assert.ok(!flat.some((a) => a.kind === 'report' && a.event === 'decision' && a.text.includes(`feature ${P8}`)), 'no feature line is a decision')
   const gaps = runToDone({ mutatePlan: withParent, fault: (a) => (isTool(a, 'advance') ? { ok: true, data: { results: transitionsOf(a).map((t) => ({ ok: true, itemId: t.itemId, previousRole: 'work', newRole: 'terminal', trigger: t.trigger, unblocked: [], cascades: [{ itemId: '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa', applied: false, blocked: 'seat' }] })) } } : undefined) })
   assert.ok(gaps.reports.some((r) => r.event === 'notice' && /seat-blocked 11111111/.test(r.text)), 'the follow-ups report is a notice too')
+})
+
+test('9c801da1 N2: Ship\'s reports that wait on nobody are notices; the report of a post-merge decision to answer stays a decision', () => {
+  const ex = shipRun(FOLD, { items: { bbbbbbbb: { role: 'work', start: 'review', missing: [] } } })
+  const flat = shipFlow(ex, { event: 'ship' })
+  const shipReports = flat.filter((a) => a.kind === 'report')
+  assert.ok(shipReports.some((a) => /arm the merge/.test(a.text) && a.event === 'notice'), JSON.stringify(shipReports.map((a) => [a.event, a.text])))
+  assert.ok(shipReports.some((a) => /not ready to ship/.test(a.text) && a.event === 'notice'))
+  assert.ok(!shipReports.some((a) => a.event === 'decision'), 'no Ship decision report here')
+  assert.match(shipReports.find((a) => /arm the merge/.test(a.text)).text, /^TO report: run \S+ \([0-9a-f]+\) notice: /)
+  const notRun = (a) => (a.decideKind === 'project-step' && !a.saveAs.endsWith('-a1.json') ? { step: 'live', outcome: 'not-run', reason: 'no host' } : undefined)
+  const record = { items: { aaaaaaaa: { ...READY, record: true, missing: ['ship'] } } }
+  const held = shipRun(LIVE, { ...record, decision: () => ({ status: 'open' }) }, { onDecide: notRun, parent: true })
+  const first = shipFlow(held, MERGED).filter((a) => a.kind === 'report')
+  const wait = first.find((a) => /answer decision/.test(a.text))
+  assert.ok(wait, JSON.stringify(first.map((a) => a.text)))
+  assert.equal(wait.event, 'decision', 'a decision to answer is a decision report')
 })
 
 // ---- Change 4: ownership-only verify findings ----

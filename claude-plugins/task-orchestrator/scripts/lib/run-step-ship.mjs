@@ -126,7 +126,7 @@ function stopInvalid(ctx, step, items) {
   for (const item of items) if (ctx.item(item.short).status !== 'stopped') ctx.stop(item.short, `project-step ${step.step} judgement invalid twice`)
 }
 
-/** The parents a `start` could not close, as the parts of a decision report's needs line. */
+/** The parents a `start` could not close, as the parts of a notice's needs line. */
 export function followUpNeeds(followUps) {
   const parts = []
   if (followUps.seatBlocked.length > 0) parts.push(`seat-blocked ${followUps.seatBlocked.map(id8).join(',')}: another open run advances it`)
@@ -147,8 +147,9 @@ function readiness(schema, context) {
   return error ? { ready: false, reason: `read ${error.code || 'failed'}` } : shipReady(dataOf(context), dataOf(schema))
 }
 
-// Ship runs only on a closed run; without its status a decision report reads as open.
-const tell = (ctx, name, needs) => ctx.report(name, 'decision', reportText(ctx, 'decision', { needs, run: { status: 'closed' } }))
+// Ship runs only on a closed run; without its status a report reads as open. A notice by default: what Ship tells
+// the orchestrator it does itself waits on nobody. A decision report (`event` 'decision') only names a decision to answer.
+const tell = (ctx, name, needs, event = 'notice') => ctx.report(name, event, reportText(ctx, event, { needs, run: { status: 'closed' } }))
 
 // ---------------------------------------------------------------------------------------
 // Before the merge: the accept steps
@@ -359,7 +360,7 @@ function postMergeStep(ctx, step, event, tag, held, finished) {
   const shorts = held.map((h) => h.item.short).join(',') || 'none'
   for (let k = 1; ; k += 1) {
     const key = `${sha12}/${step.step}/${k}`
-    const waiting = (id) => tell(ctx, `${tag}/report-held`, `post-merge ${step.step}: answer decision ${id8(id)} (retry or skip), send merged again; held ${shorts}`)
+    const waiting = (id) => tell(ctx, `${tag}/report-held`, `post-merge ${step.step}: answer decision ${id8(id)} (retry or skip), send merged again; held ${shorts}`, 'decision')
     if (!ship.decisions[key]) {
       const raised = ctx.call(`${tag}/raise-${step.step}-${k}`, {
         tool: 'decisions_write',
@@ -396,7 +397,7 @@ function postMergeStep(ctx, step, event, tag, held, finished) {
     if (read === PENDING) return PENDING
     const decision = callError(read) ? null : (dataOf(read).items || [])[0]
     if (!decision) {
-      tell(ctx, `${tag}/report-held`, `decision ${id8(id)} could not be read (${(callError(read) || {}).code || 'not found'}); held ${shorts}`)
+      tell(ctx, `${tag}/report-held`, `decision ${id8(id)} could not be read (${(callError(read) || {}).code || 'not found'}); held ${shorts}`, 'decision')
       return HELD
     }
     if (decision.status === 'open' || decision.status === 'acknowledged') {

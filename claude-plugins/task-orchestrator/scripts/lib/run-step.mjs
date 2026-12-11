@@ -56,8 +56,9 @@
 // - Item c48dcbbb: a target stopped while step applies its amendment route (a planner-a<n> or implementer-a<n>
 //   assign error) sets postRun.routeApply[T].stopped on every entry; its routes are not applied: they wait for
 //   routed or stop with the owner mark amendment:<T> stopped (T is the 8-hex short).
-// - Item 8934e6dd: a `decision` report names a decision to answer, a wait, or a run action or stop the director should
-//   know of; the orchestrator's own steps and notices no longer use it. The orchestrator's
+// - Item 8934e6dd, 9c801da1: a `decision` report names a decision to answer, a wait, or a run action the director should
+//   take (a reissue, a close by hand); the orchestrator's own steps and every report that waits on nobody (Ship's, a
+//   planning stop, a Ship folder not rebuilt) are `notice` reports. The orchestrator's
 //   own steps (the live-owed, routes, amended, unraised and close waits) are, for a background orchestrator or a
 //   repl, a decide of kind orchestrator-step at the wait's name and then a `notice` report; in the user's session
 //   they stay a decision report and a wait. Under onFail stop a review fail is a deviation decision raised by
@@ -750,7 +751,7 @@ function sendAdvance(ctx, name, ops) {
 }
 
 /**
- * The held items wait for a person with the run open: a decision report, then `resolved` (each held item's
+ * The held items wait for the orchestrator with the run open: a decision report, then `resolved` (each held item's
  * session-tracking is read again, and an item with no open entry left is advanced, so it reaches the review)
  * or `hold` (they stay in work, unreviewed). Round r's names carry `-r` after the first. -> true when settled.
  */
@@ -1009,8 +1010,8 @@ function stage5Entry(ctx) {
       ctx.pr.routes = []
     } else ctx.pr.routes = out.routes
   }
-  // The orchestrator is asked for (a person, in the user's session): an amendment route step cannot apply, one whose
-  // target stopped while step applied it, and a follow-up item that does not exist or cannot be read.
+  // The orchestrator's own step (in the user's session the same wait is a decision report, its text naming the orchestrator): an
+  // amendment route step cannot apply, one whose target stopped while step applied it, and a follow-up item that does not exist or cannot be read.
   const routes = ctx.pr.routes || []
   if (routes.length > 0) {
     const missing = []
@@ -2017,10 +2018,10 @@ function shipSourceStep(io, executor, { dir, state, results }) {
   const unbuilt = (r) => (source.prior ? { ...r, state: source.prior } : r)
   if (built.refused) {
     const text = formatCoordinatorReport({
-      event: 'decision', label: 'ship', runId: source.request.run, headline: 'ship folder not rebuilt', needs: built.refused,
+      event: 'notice', label: 'ship', runId: source.request.run, headline: 'ship folder not rebuilt', needs: built.refused,
     })
     return unbuilt(batch(numbered([
-      { kind: 'report', event: 'decision', text, to: ctx.to, saveAs: ctx.file('ship-source/report') },
+      { kind: 'report', event: 'notice', text, to: ctx.to, saveAs: ctx.file('ship-source/report') },
       { kind: 'done', report: text },
     ])))
   }

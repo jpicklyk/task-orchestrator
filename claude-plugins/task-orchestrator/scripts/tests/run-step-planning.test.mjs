@@ -882,6 +882,8 @@ test('A1 (2): a planned Method A resume from a user session without Workflow end
   const end = r.out.actions.find((a) => a.kind === 'done' || a.kind === 'decide')
   assert.ok(end, 'the batch ends the turn with a stop')
   assert.match(text(end), /Workflow/, 'the stop names the missing Workflow tool')
+  assert.ok(q.all.some((a) => a.kind === 'report' && a.event === 'notice' && /Workflow/.test(a.text)), 'the stop is a notice: no answer is awaited')
+  assert.ok(!q.all.some((a) => a.kind === 'report' && a.event === 'decision'), 'no decision report')
   assert.ok(!q.all.some((a) => a.kind === 'workflow'), 'no workflow action')
   assert.ok(!q.all.some((a) => hasOp(a, 'runs_write', 'close')), 'the run is not closed')
   assert.ok(!q.all.some((a) => isUpdate(a, 'launched')), 'nothing is recorded launched when nothing can launch')
