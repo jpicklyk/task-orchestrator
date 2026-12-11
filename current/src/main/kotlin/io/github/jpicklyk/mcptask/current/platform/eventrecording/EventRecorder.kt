@@ -35,7 +35,7 @@ import kotlin.coroutines.coroutineContext
  * one unit carries the same time), and the principal: the entity's own actor claim when the event carries one
  * (a note, a transition), else the ambient [currentEventActor], else none. `proof_status` is the entity's
  * verification status when it has one. The actor's `parent`, when present, goes into the JSON `data` as
- * `actorParent`. `req_id`, `host` and `session_id` come from the ambient [CallTelemetry] (null outside a transport call); `run_id` and `seat` come from the call's recorded run (null until one is stamped), and every event's root is noted on the call.
+ * `actorParent`. `req_id` and `host` come from the ambient [CallTelemetry] (null outside a transport call); `run_id`, `seat` and `session_id` come from the event's own stamp when it has one (a hook-reported event), else from the call (a recorded run and seat, null until one is stamped), and every event's root is noted on the call.
  *
  * Appends join the ambient unit of work, so they commit or roll back with the change. Once the unit commits,
  * [listener] is told about the rows (the SSE projection's wake-up); an append made outside any unit (tests over
@@ -96,9 +96,9 @@ class EventRecorder(
             proofStatus = event.entityVerification?.proofWire(),
             reqId = call?.reqId,
             host = call?.host,
-            sessionId = call?.sessionId,
-            runId = call?.runId,
-            seat = call?.seat,
+            sessionId = event.sessionStamp ?: call?.sessionId,
+            runId = event.runStamp ?: call?.runId,
+            seat = event.seatStamp ?: call?.seat,
             data = JsonObject(data).toString()
         )
     }

@@ -37,7 +37,9 @@ package io.github.jpicklyk.mcptask.current.config
  * advertises how an item's acceptance decisions follow it (decision 0012): its own `cancel` withdraws the pending ones, a
  * cancel-origin cascade still checks the gated note, an explicit `complete` with open children is refused on a gated
  * type, and a raise matching an answer from before the item last left terminal is refused. `"runSteps"` advertises the
- * top-level `run_steps:` config list and the `runSteps` member of `config` `effective`.
+ * top-level `run_steps:` config list and the `runSteps` member of `config` `effective`. `"refusalLog"` advertises the
+ * REST-only `runs_write` `log` op (`guard.refused` and `rule.digest` events) and the `report` `refusals` select, so a plugin
+ * on an older server skips reporting.
  */
 object ServerFeatures {
     val ADVERTISED: List<String> =
@@ -63,6 +65,7 @@ object ServerFeatures {
             "seatDispatch",
             "notePurpose",
             "acceptanceGate",
-            "runSteps"
+            "runSteps",
+            "refusalLog"
         )
 }

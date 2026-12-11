@@ -41,6 +41,9 @@ private const val HINTS_DOC =
     "Short structured hints for the run's orchestrator, string to string. On update they replace the stored hints."
 private const val ITEM_DOC = "Item id: UUID or 8-32 hex."
 private const val LINKS_DOC = "Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url."
+private const val SEAT_DOC =
+    "A seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes)."
+private const val SESSION_DOC = "The calling session's id, 1 to 128 letters, digits, : _ . -."
 private const val ROOT_DOC = "The root item the run belongs to. Item id: UUID or 8-32 hex."
 
 /** How the calling seat ended: the outcomes a seat reports itself (`superseded` and `run_closed` are server-only). */
@@ -115,10 +118,7 @@ data class RunsReissueRequest(
 data class RunsAssignRequest(
     @Doc(RUN_ID_DOC) val runId: IdRef,
     @Doc(ITEM_DOC) val itemId: IdRef,
-    @Doc(
-        "A seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). Returns a seat token; re-assigning supersedes."
-    )
-    val seat: String,
+    @Doc(SEAT_DOC) val seat: String,
     @Doc(HINTS_DOC) val hints: Map<String, String>? = null
 )
 
@@ -135,4 +135,51 @@ data class RunsEndSeatRequest(
 data class RunsMarkRequest(
     @Doc(RUN_ID_DOC) val runId: IdRef,
     @Doc("The mark key: lowercase letters, digits, - and _, starting with a letter, at most 64 characters.") val key: String
+)
+
+/** The two event types `runs_write log` records. */
+@Serializable
+enum class RunsLogEvent(
+    val wire: String
+) {
+    @SerialName("guard.refused")
+    GUARD_REFUSED("guard.refused"),
+
+    @SerialName("rule.digest")
+    RULE_DIGEST("rule.digest")
+}
+
+/** Where a guard refused: a dispatch, a seat's entry or a seat's exit. */
+@Serializable
+enum class RunsLogPoint(
+    val wire: String
+) {
+    @SerialName("dispatch")
+    DISPATCH("dispatch"),
+
+    @SerialName("seat_entry")
+    SEAT_ENTRY("seat_entry"),
+
+    @SerialName("exit")
+    EXIT("exit")
+}
+
+/**
+ * `runs_write log` (REST only): appends one `guard.refused` or `rule.digest` event. Codes, ids and a count only; an unknown
+ * field is refused, so no text of a refused call can be stored.
+ */
+@Serializable
+data class RunsLogRequest(
+    @Doc("The event to record: guard.refused, or rule.digest (the rolled-up count of rule deliveries to one seat).")
+    val event: RunsLogEvent,
+    @Doc("guard.refused only: dispatch, seat_entry or exit.") val point: RunsLogPoint? = null,
+    @Doc("guard.refused only: the guard check's code, lowercase letters, digits, - and _, starting with a letter, at most 64 characters.")
+    val check: String? = null,
+    @Doc("guard.refused only: the refused agent's type, 1 to 128 letters, digits, : _ . -.") val agentType: String? = null,
+    @Doc(SEAT_DOC) val seat: String? = null,
+    @Doc(ITEM_DOC) val itemId: IdRef? = null,
+    @Doc(RUN_ID_DOC) val runId: IdRef? = null,
+    @Doc(ROOT_DOC) val rootId: IdRef? = null,
+    @Doc(SESSION_DOC) val sessionId: String? = null,
+    @Doc("rule.digest only: the number of rules delivered, 1 to 10000.") val count: Int? = null
 )

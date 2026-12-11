@@ -5,6 +5,7 @@ import io.github.jpicklyk.mcptask.current.report.internal.wire.reportBoardSelect
 import io.github.jpicklyk.mcptask.current.report.internal.wire.reportContentionSelect
 import io.github.jpicklyk.mcptask.current.report.internal.wire.reportGatesSelect
 import io.github.jpicklyk.mcptask.current.report.internal.wire.reportNotesSelect
+import io.github.jpicklyk.mcptask.current.report.internal.wire.reportRefusalsSelect
 import io.github.jpicklyk.mcptask.current.report.internal.wire.reportRollupSelect
 import io.github.jpicklyk.mcptask.current.report.internal.wire.reportUsageSelect
 import io.github.jpicklyk.mcptask.current.report.internal.wire.reportWasteSelect
@@ -24,7 +25,7 @@ object ReportTools {
             name = REPORT,
             description =
                 "Aggregate metrics to see how work is going and where it stalls. select: usage (call metrics), gates " +
-                    "(rejections), notes (writes), contention (claims, leases), waste, rollup (subtree or run), board.",
+                    "(rejections), notes (writes), contention (claims, leases), waste, rollup (subtree or run), board, refusals.",
             selects =
                 listOf(
                     reportUsageSelect,
@@ -33,7 +34,8 @@ object ReportTools {
                     reportContentionSelect,
                     reportWasteSelect,
                     reportRollupSelect,
-                    reportBoardSelect
+                    reportBoardSelect,
+                    reportRefusalsSelect
                 )
         )
 }

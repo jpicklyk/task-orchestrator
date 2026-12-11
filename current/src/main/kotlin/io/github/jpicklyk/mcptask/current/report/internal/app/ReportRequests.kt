@@ -68,6 +68,7 @@ internal object ReportFieldDocs {
     const val SINCE = "Window start, inclusive, ISO 8601. Default/cap: describe."
     const val UNTIL = "Window end, exclusive, ISO 8601."
     const val ANCHOR_ID = "Subtree incl. itself (UUID or 8-32 hex prefix)."
+    const val RUN_ID = "One run (UUID or 8-32 hex prefix)."
 }
 
 /** `report usage`: call_log aggregates over a half-open window, grouped by one column. */
@@ -160,7 +161,24 @@ data class ReportRollupRequest(
     val since: String? = null,
     @Doc(ReportFieldDocs.UNTIL)
     val until: String? = null,
-    @Doc("Roll up this run (UUID or 8-32 hex prefix)")
+    @Doc(ReportFieldDocs.RUN_ID)
+    val runId: IdRef? = null
+)
+
+/**
+ * `report refusals`: guard refusals, rule digests and transition rejections as counts, over one run ([runId]: its whole
+ * stamped history, so `since`, `until` and `rootId` are refused with it) or over a half-open window of at most 31 days
+ * (default the 7 days before now), optionally on one [rootId]. One object, no grouping and no page.
+ */
+@Serializable
+data class ReportRefusalsRequest(
+    @Doc(ReportFieldDocs.ROOT_ID)
+    val rootId: IdRef? = null,
+    @Doc(ReportFieldDocs.SINCE)
+    val since: String? = null,
+    @Doc(ReportFieldDocs.UNTIL)
+    val until: String? = null,
+    @Doc(ReportFieldDocs.RUN_ID)
     val runId: IdRef? = null
 )
 
