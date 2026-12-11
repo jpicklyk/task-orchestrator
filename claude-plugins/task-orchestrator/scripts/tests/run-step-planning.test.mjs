@@ -894,6 +894,20 @@ test('A1 (2): a planned Method A resume from a user session without Workflow end
   assert.ok(rok.out.actions.some((a) => a.kind === 'workflow'), 'with Workflow the planned run reaches the launch')
 })
 
+test('9c801da1 A1 (2b): a resume whose run token is gone and whose reissue fails stops with a decision report that names the reissue by hand', () => {
+  const prev = plannedRun({ flags: { method: 'A' }, executor: T2 })
+  rmSync(join(prev.folder, 'tokens', 'coordinator.token'))
+  const failing = (a) => (hasOp(a, 'runs_write', 'reissue') ? { ok: false, error: { code: 'forbidden' } } : undefined)
+  const q = resumePlanned(prev, 'A', { executor: { workflow: true, reissue: true }, answer: failing })
+  const r = q.drive({ max: 20 })
+  assert.equal(r.code, 0, r.stderr + r.stdout)
+  assert.ok(q.all.some((a) => hasOp(a, 'runs_write', 'reissue')), 'the reissue was tried')
+  const rep = q.all.find((a) => a.kind === 'report' && a.event === 'decision')
+  assert.ok(rep, JSON.stringify(q.all.filter((a) => a.kind === 'report').map((a) => [a.event, a.text])))
+  assert.match(rep.text, /needs: reissue run token [0-9a-f]{8} by hand: the reissue failed forbidden, then re-enter/)
+  assert.ok(!q.all.some((a) => a.kind === 'report' && a.event === 'notice'), 'not a notice')
+})
+
 test('A1 (3): a launched Method A run whose Workflow-status is gone, resumed by an executor without Workflow, emits no workflow, wip git or assign action and is not closed', () => {
   const prev = launchedA()
   const own = { planId: prev.planId, phase: 'launched', method: 'A' }
