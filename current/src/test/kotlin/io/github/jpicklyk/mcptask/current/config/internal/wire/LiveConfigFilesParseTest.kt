@@ -119,18 +119,18 @@ class LiveConfigFilesParseTest {
         fun rulesOf(
             schema: WorkItemSchema,
             seat: String
-        ): List<String>? = schema.seats.singleOrNull { it.name == seat }?.rules
+        ): List<String> = schema.seats.singleOrNull { it.name == seat }?.rules ?: emptyList()
 
         val withTrait = traits.mergeSchema(base.schema, listOf("needs-test-author"))
-        assertTrue("test-file-ownership" in (rulesOf(withTrait, "implementer") ?: emptyList()), "implementer: ${rulesOf(withTrait, "implementer")}")
-        assertTrue("test-file-ownership" in (rulesOf(withTrait, "test-author") ?: emptyList()), "test-author: ${rulesOf(withTrait, "test-author")}")
+        assertTrue("test-file-ownership" in rulesOf(withTrait, "implementer"), "implementer: ${rulesOf(withTrait, "implementer")}")
+        assertTrue("test-file-ownership" in rulesOf(withTrait, "test-author"), "test-author: ${rulesOf(withTrait, "test-author")}")
 
         val without = traits.mergeSchema(base.schema, emptyList())
-        assertFalse("test-file-ownership" in (rulesOf(without, "implementer") ?: emptyList()), "implementer: ${rulesOf(without, "implementer")}")
+        assertFalse("test-file-ownership" in rulesOf(without, "implementer"), "implementer: ${rulesOf(without, "implementer")}")
 
         for (type in listOf("feature-task", "bug-fix", "plugin-change")) {
             val schema = (layered.resolveBaseSchema(type) ?: throw AssertionError("no schema for `$type`")).schema
-            assertTrue("closure-notes" in (rulesOf(schema, "implementer") ?: emptyList()), "$type implementer: ${rulesOf(schema, "implementer")}")
+            assertTrue("closure-notes" in rulesOf(schema, "implementer"), "$type implementer: ${rulesOf(schema, "implementer")}")
         }
     }
 

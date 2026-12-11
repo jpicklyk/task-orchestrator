@@ -10,6 +10,8 @@
 
 **Amended 2026-12-11:** the hooks inject the text of the bound rules, not a line that tells the orchestrator to fetch them. A SessionStart hook does it for every source, compact included, and SubagentStart does it for the orchestrator agent type. Each rule's text comes from the served copy, else the bundled copy; a rule that does not fit the per-hook ceiling, or has neither copy, stays on a pointer line. The orchestrator agent file also carries a short core of `protocol.orchestrator` ([0020](0020-one-owner-per-orchestration-concern.md)). Why: a fetch is a turn the session can skip, and fetched text is gone after compaction.
 
+**Amended 2026-12-11 (c2fe1d46):** `closure-notes` leaves the generic orchestrator list: it is bound on the seats that write those notes, and `test-file-ownership` is bound by the trait that needs it, on the implementer and the test author (decision 0024). Why: the orchestrator writes no work-phase closure note of its own beyond the closure record, and a rule it does not follow is context it carries for nothing.
+
 ## Decision
 
 The rules and skills a project binds to the orchestrator are declared in an `orchestrator:` block (`rules`, `skills`) at config root and on a trait, outside `seats`. The root list is the orchestrator's whole binding, with no plugin defaults beneath it; a trait's list adds to it for an item that carries the trait, a composition of two declared lists; a schema reaches a trait's binding through `default_traits`; `protocol.orchestrator` is always given first and no list removes it. The block is not a seat and never makes a type seat-aware. Whether it also binds a knowledge session's agent is held until there is data.
@@ -33,7 +35,7 @@ A schema level was dropped after the simplicity review: a type that needs extra 
 
 - The server parses and serves the block (JSON Schema, key catalog, `config` `effective`, `items_read` `schema`) behind its own advertised feature string, when it lands (0016 advertises its facets one string each, P9); it never enforces it.
 - The plugin's rule table gains an `orchestrator` row with `protocol.orchestrator` only. The plugin injects the bound rules' text, in binding order and under a per-hook ceiling, at every SessionStart and at SubagentStart to the orchestrator agent type, with the rest named on a pointer line; the run plan keeps its resolved line.
-- The dogfood config moves this repository's orchestrator rules from skill prose to the root block, or to the trait that needs them (for example `arbitration` on `needs-test-author`). The root list names every rule the orchestrator follows, the generic ones included (`orchestration-discipline`, `closure-notes`, `feature-closure`).
+- The dogfood config moves this repository's orchestrator rules from skill prose to the root block, or to the trait that needs them (for example `arbitration` on `needs-test-author`). The root list names every rule the orchestrator follows, the generic ones included (`orchestration-discipline`, `feature-closure`).
 - The design is in [seat-model.md](../seat-model.md); where the block sits among the config layers is in [config-layering.md](../config-layering.md).
 
 ## Reopen when
