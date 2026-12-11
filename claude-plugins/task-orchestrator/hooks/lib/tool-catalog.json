@@ -3117,6 +3117,42 @@
             "unavailable",
             "unknown_parameter"
           ]
+        },
+        "refusals": {
+          "anchor": "report-refusals",
+          "profiles": [
+            "director",
+            "orchestration"
+          ],
+          "capability": "read",
+          "destructive": false,
+          "fields": {
+            "rootId": {
+              "type": "string",
+              "required": false
+            },
+            "since": {
+              "type": "string",
+              "required": false
+            },
+            "until": {
+              "type": "string",
+              "required": false
+            },
+            "runId": {
+              "type": "string",
+              "required": false
+            }
+          },
+          "errors": [
+            "ambiguous_id",
+            "forbidden",
+            "internal",
+            "invalid_request",
+            "not_found",
+            "unavailable",
+            "unknown_parameter"
+          ]
         }
       }
     },
@@ -3586,6 +3622,65 @@
             "invalid_request",
             "partial_failure",
             "unauthenticated",
+            "unavailable",
+            "unknown_parameter"
+          ]
+        },
+        "log": {
+          "anchor": "runs_write-log",
+          "profiles": [],
+          "capability": "runs",
+          "destructive": false,
+          "fields": {
+            "event": {
+              "type": "string: guard.refused | rule.digest",
+              "required": true
+            },
+            "point": {
+              "type": "string: dispatch | seat_entry | exit",
+              "required": false
+            },
+            "check": {
+              "type": "string",
+              "required": false
+            },
+            "agentType": {
+              "type": "string",
+              "required": false
+            },
+            "seat": {
+              "type": "string",
+              "required": false
+            },
+            "itemId": {
+              "type": "string",
+              "required": false
+            },
+            "runId": {
+              "type": "string",
+              "required": false
+            },
+            "rootId": {
+              "type": "string",
+              "required": false
+            },
+            "sessionId": {
+              "type": "string",
+              "required": false
+            },
+            "count": {
+              "type": "integer",
+              "required": false
+            }
+          },
+          "errors": [
+            "ambiguous_id",
+            "forbidden",
+            "idempotency_mismatch",
+            "internal",
+            "invalid_request",
+            "not_found",
+            "partial_failure",
             "unavailable",
             "unknown_parameter"
           ]

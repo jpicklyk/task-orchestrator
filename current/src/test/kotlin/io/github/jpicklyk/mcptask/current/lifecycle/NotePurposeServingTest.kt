@@ -179,7 +179,7 @@ class NotePurposeServingTest {
         }
 
     @Test
-    fun `S10 the feature list ends with runSteps and holds notePurpose once`(): Unit =
+    fun `S10 the feature list ends with refusalLog and holds notePurpose once`(): Unit =
         runBlocking {
             val f = fixture()
             val features =
@@ -189,7 +189,7 @@ class NotePurposeServingTest {
                     .jsonArray
                     .map { it.jsonPrimitive.content }
 
-            assertEquals("runSteps", features.last(), "$features")
+            assertEquals("refusalLog", features.last(), "$features")
             assertEquals(1, features.count { it == "notePurpose" }, "$features")
             assertEquals(ServerFeatures.ADVERTISED, features, "the schema read and the advertised list are one list")
         }

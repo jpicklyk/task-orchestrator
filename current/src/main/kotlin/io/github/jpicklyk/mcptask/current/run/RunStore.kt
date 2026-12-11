@@ -85,4 +85,20 @@ interface RunStore :
         prefix: String,
         limit: Int = 2
     ): List<UUID>
+
+    /**
+     * How many `events` rows of [type] carry the same key as a hook-reported event: those of [runId] when it is set; else
+     * those of [sessionId] that have no run; else those of [rootId] that have neither a run nor a session. [entityId] and
+     * [seat], when set, narrow the count to that entity and seat. Uses `idx_events_run_seq` for the run key. The caller passes the
+     * run and session its rows are stamped with (for `log`, a seat token's run when the request names none), so the count reads the
+     * key the row is stored under.
+     */
+    suspend fun countKeyedEvents(
+        type: String,
+        runId: UUID?,
+        sessionId: String?,
+        rootId: UUID,
+        entityId: UUID? = null,
+        seat: String? = null
+    ): Int
 }

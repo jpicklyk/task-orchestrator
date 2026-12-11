@@ -10,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.IdPrefixRan
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.SQL_IN_CHUNK_SIZE
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.readTx
 import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.writeTx
+import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.EventsTable
 import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.RunItemsTable
 import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.RunsTable
 import io.github.jpicklyk.mcptask.current.platform.support.runCatchingNonCancellation
@@ -30,6 +31,7 @@ import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.plus
@@ -193,6 +195,32 @@ class SqliteRunStore(
             out
         }
     }
+
+    override suspend fun countKeyedEvents(
+        type: String,
+        runId: UUID?,
+        sessionId: String?,
+        rootId: UUID,
+        entityId: UUID?,
+        seat: String?
+    ): Int =
+        databaseManager.readTx {
+            val key: Op<Boolean> =
+                when {
+                    runId != null -> EventsTable.runId eq runId
+                    sessionId != null -> (EventsTable.sessionId eq sessionId) and EventsTable.runId.isNull()
+                    else -> (EventsTable.rootItemId eq rootId) and EventsTable.runId.isNull() and EventsTable.sessionId.isNull()
+                }
+            var where: Op<Boolean> = (EventsTable.type eq type) and key
+            if (entityId != null) where = where and (EventsTable.entityId eq entityId)
+            if (seat != null) where = where and (EventsTable.seat eq seat)
+            val n = EventsTable.seq.count()
+            EventsTable
+                .select(n)
+                .where { where }
+                .single()[n]
+                .toInt()
+        }
 
     override suspend fun countNotClosedByRoot(rootId: UUID): Int =
         databaseManager.readTx {

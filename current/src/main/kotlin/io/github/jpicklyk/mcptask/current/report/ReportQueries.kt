@@ -349,6 +349,53 @@ data class WasteCounts(
 )
 
 /**
+ * One `refusals` aggregation: the `guard.refused`, `rule.digest` and `transition.rejected` events of run [runId] (stamped
+ * with it, whatever their time), or, with no run, those with `since <= occurred_at < until` whose `root_id` is in
+ * [scopeRootIds] (null admits every root) and equals [rootId] when set.
+ */
+data class RefusalsQuery(
+    val runId: UUID?,
+    val since: Instant?,
+    val until: Instant?,
+    val scopeRootIds: Set<UUID>?,
+    val rootId: UUID?
+)
+
+/** One `guard.refused` group: [count] rows with this point, check and seat (a null member is absent from the rows). */
+data class RefusalRow(
+    val point: String?,
+    val check: String?,
+    val seat: String?,
+    val count: Long
+)
+
+/** One `rule.digest` group: the sum of the rolled-up counts of [seat]. */
+data class DigestRow(
+    val seat: String?,
+    val count: Long
+)
+
+/** One `transition.rejected` group: the rejections with this error [code]. */
+data class RejectionRow(
+    val code: String?,
+    val count: Long
+)
+
+/** The first rows of a grouped list (largest first) and [total], the number of groups before the cap. */
+data class CappedRows<T>(
+    val rows: List<T>,
+    val total: Int
+)
+
+/** The raw counts of one `refusals` aggregation; [overflow] is true when a `guard.refused` overflow row is among them. */
+data class RefusalCounts(
+    val refusals: CappedRows<RefusalRow>,
+    val digests: CappedRows<DigestRow>,
+    val rejections: CappedRows<RejectionRow>,
+    val overflow: Boolean
+)
+
+/**
  * Read-only aggregate queries over the telemetry tables (the `report` tool). Typed requests and rows; all SQL lives in
  * the infrastructure implementation. Each method is a read that joins the caller's unit and issues a constant number of
  * statements, whatever the row count.
@@ -410,4 +457,12 @@ interface ReportQueries {
      * `run.ended` or it carries no rollup (a run closed before R28). One indexed lookup; applies no access scope.
      */
     suspend fun runEndedRollup(runId: UUID): String?
+
+    /** The `refusals` counts [query] asks for: counts only, each list capped at [REFUSALS_LIST_CAP] groups. Applies no access scope beyond the query's. */
+    suspend fun refusals(query: RefusalsQuery): RefusalCounts
+
+    companion object {
+        /** The most groups a `refusals` list returns. */
+        const val REFUSALS_LIST_CAP = 50
+    }
 }

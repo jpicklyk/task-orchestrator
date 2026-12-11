@@ -41,6 +41,14 @@ sealed class DomainEvent {
     open val entityActor: ActorClaim? get() = null
     open val entityVerification: VerificationResult? get() = null
 
+    /**
+     * The run, seat and session this row is stamped with when the event itself names them: a hook-reported event carries
+     * no seat token, so call telemetry has none to stamp. The recorder prefers these over the call's own values.
+     */
+    open val runStamp: UUID? get() = null
+    open val seatStamp: String? get() = null
+    open val sessionStamp: String? get() = null
+
     // ---- items ----
 
     data class ItemCreated(
@@ -805,6 +813,62 @@ sealed class DomainEvent {
         override fun payload(): Map<String, Any?> = decisionPayload(decisionClass, severity, runId, itemId, dedupeKey)
     }
 
+    // ---- guard refusals and rule digests (hook-reported; counts and codes only, never the refused call) ----
+
+    /**
+     * A plugin guard refused a call at [point] on [check] for an agent of [agentType]. The row is stamped with [runStamp]
+     * (the request's run, else the calling seat token's run) and [seatStamp]; with no run its cap is counted on [sessionStamp],
+     * else on the root. [overflow] marks the one row written when the cap was
+     * reached: later refusals are dropped, so counts after it are a lower bound. Never the refused call's text.
+     */
+    data class GuardRefused(
+        override val entityId: UUID,
+        override val rootId: UUID,
+        val point: String,
+        val check: String,
+        val agentType: String,
+        val itemId: UUID?,
+        val overflow: Boolean,
+        override val runStamp: UUID?,
+        override val seatStamp: String?,
+        override val sessionStamp: String?
+    ) : DomainEvent() {
+        override val type: String get() = GUARD_REFUSED
+        override val entityKind: String get() = KIND_ITEM
+
+        override fun payload(): Map<String, Any?> =
+            buildMap {
+                put("point", point)
+                put("check", check)
+                put("agentType", agentType)
+                if (itemId != null) put("itemId", itemId)
+                if (overflow) put("overflow", true)
+            }
+    }
+
+    /**
+     * The rolled-up count of rule deliveries to one seat: one row per (run or session, entity, seat), the first write wins. The run
+     * is [runStamp] (the request's run, else the calling seat token's run); [sessionStamp] keys it when there is none.
+     */
+    data class RuleDigest(
+        override val entityId: UUID,
+        override val rootId: UUID,
+        val count: Int,
+        val itemId: UUID?,
+        override val runStamp: UUID?,
+        override val seatStamp: String?,
+        override val sessionStamp: String?
+    ) : DomainEvent() {
+        override val type: String get() = RULE_DIGEST
+        override val entityKind: String get() = KIND_ITEM
+
+        override fun payload(): Map<String, Any?> =
+            buildMap {
+                put("count", count)
+                if (itemId != null) put("itemId", itemId)
+            }
+    }
+
     companion object {
         const val KIND_ITEM = "item"
         const val KIND_NOTE = "note"
@@ -856,6 +920,8 @@ sealed class DomainEvent {
         const val DECISION_ESCALATED = "decision.escalated"
         const val DECISION_ANSWERED = "decision.answered"
         const val DECISION_WITHDRAWN = "decision.withdrawn"
+        const val GUARD_REFUSED = "guard.refused"
+        const val RULE_DIGEST = "rule.digest"
 
         /** The run event types, in lifecycle order (all of them stream on the SSE projection). */
         val RUN_TYPES: List<String> =

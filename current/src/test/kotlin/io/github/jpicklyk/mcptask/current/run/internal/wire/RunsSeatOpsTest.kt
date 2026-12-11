@@ -765,7 +765,8 @@ class RunsSeatOpsTest {
     fun `the registered descriptions of the new fields are the planned text of the base commit, word for word`() {
         val write = rendered("runs_write", ToolProfile.ORCHESTRATION).opFields()
         assertEquals(
-            "A seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). Returns a seat token; re-assigning supersedes. [ops: assign]",
+            "A seat name. On assign, a seat of the item's schema (implementer or planner when it has none, " +
+                "plus reviewer when it has review notes). [ops: assign]",
             write.described("seat")
         )
         assertEquals("How the calling seat ended. [ops: end_seat]", write.described("outcome"))

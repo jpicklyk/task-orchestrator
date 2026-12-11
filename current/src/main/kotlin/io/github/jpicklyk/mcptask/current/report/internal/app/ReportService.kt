@@ -29,6 +29,8 @@ import io.github.jpicklyk.mcptask.current.report.GatesQuery
 import io.github.jpicklyk.mcptask.current.report.NoteWriteDimension
 import io.github.jpicklyk.mcptask.current.report.NoteWriteRow
 import io.github.jpicklyk.mcptask.current.report.NoteWritesQuery
+import io.github.jpicklyk.mcptask.current.report.RefusalCounts
+import io.github.jpicklyk.mcptask.current.report.RefusalsQuery
 import io.github.jpicklyk.mcptask.current.report.ReportStoreProvider
 import io.github.jpicklyk.mcptask.current.report.RunRollupQuery
 import io.github.jpicklyk.mcptask.current.report.SubtreeEventSpan
@@ -90,6 +92,14 @@ data class NotesReport(
 data class ContentionReport(
     val page: ListPage<ContentionRow>,
     val window: ReportWindow
+)
+
+/** One `refusals` answer: the counts of a run (no [window]) or of a window, whose [rootId] is set when the call named one. */
+data class RefusalsReport(
+    val runId: UUID?,
+    val rootId: UUID?,
+    val window: ReportWindow?,
+    val counts: RefusalCounts
 )
 
 /**
@@ -201,6 +211,51 @@ class ReportService(
                 }
             val now = clock.now().truncatedTo(ChronoUnit.MILLIS)
             Outcome.Ok(BoardAssembler.assemble(BoardReader(runFacts).read(this, ctx.scope, rootId, now)))
+        }
+    }
+
+    /**
+     * `report refusals`: counts of `guard.refused`, `rule.digest` and `transition.rejected` events, scoped to a run or a
+     * window. A tag-scoped caller is `forbidden` before any read (the events carry no tags, as with `rollup`). With a
+     * `runId` the run resolves with the `runs_read get` rule ([RunRefs.loadRun], scope first) and `since`, `until` and
+     * `rootId` are `invalid_request`; without one the window rules of [gates] apply and a root-scoped caller sees only its roots.
+     */
+    suspend fun refusals(
+        ctx: CallContext,
+        req: ReportRefusalsRequest
+    ): Outcome<RefusalsReport> {
+        if (ctx.scope.tagsInclude.isNotEmpty()) return Outcome.Err(ScopeGuard.forbidden(ForbiddenScope.TAG, ctx.scope.tagsInclude))
+        val runRef = req.runId
+        if (runRef != null) {
+            if (req.since != null) return Outcome.Err(invalid("/since", "a run covers its whole history; omit since", req.since))
+            if (req.until != null) return Outcome.Err(invalid("/until", "a run covers its whole history; omit until", req.until))
+            if (req.rootId != null) return Outcome.Err(invalid(ROOT_FIELD, "a run has its own root; omit rootId", req.rootId.raw))
+            return unitOfWork.read<Outcome<RefusalsReport>> {
+                val run =
+                    when (val r = RunRefs.loadRun(stores, ctx.scope, runRef)) {
+                        is Outcome.Err -> return@read r
+                        is Outcome.Ok -> r.value
+                    }
+                val counts = stores.reportQueries().refusals(RefusalsQuery(run.id, null, null, null, null))
+                Outcome.Ok(RefusalsReport(run.id, run.rootId, null, counts))
+            }
+        }
+        val window =
+            when (val w = window(req.since, req.until, MAX_RAW_WINDOW)) {
+                is Outcome.Err -> return w
+                is Outcome.Ok -> w.value
+            }
+        return unitOfWork.read<Outcome<RefusalsReport>> {
+            val rootId =
+                when (val r = req.rootId?.let { root(ctx, it) }) {
+                    null -> null
+                    is Outcome.Err -> return@read r
+                    is Outcome.Ok -> r.value
+                }
+            val queries = stores.reportQueries()
+            val counts = queries.refusals(RefusalsQuery(null, window.first, window.second, ctx.scope.rootIds, rootId))
+            val retainedSince = queries.eventsRetainedSince(setOf(DomainEvent.GUARD_REFUSED, DomainEvent.RULE_DIGEST))
+            Outcome.Ok(RefusalsReport(null, rootId, reportWindow(window, retainedSince), counts))
         }
     }
 

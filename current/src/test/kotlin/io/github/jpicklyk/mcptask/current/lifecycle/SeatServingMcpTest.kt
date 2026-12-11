@@ -468,7 +468,8 @@ traits:
             "seatDispatch",
             "notePurpose",
             "acceptanceGate",
-            "runSteps"
+            "runSteps",
+            "refusalLog"
         )
 
     @Test

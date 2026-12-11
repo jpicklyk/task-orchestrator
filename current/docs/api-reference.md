@@ -537,7 +537,7 @@ per-root rule text served by the [`config`](#config) tool's `rules` op. `seatSki
 the served `seats` and the `callerSeat` member of `context` and `transition`. `seatWrites` advertises the `writes` member
 every served seat carries (always present: the declared value, else true in the work phase; never enforced).
 `orchestratorNotes` advertises that `orchestrator` is a reserved note owner in every seat-aware schema and that every served note entry
-carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)). `acceptanceGate` advertises how a gated item's decisions and children are held ([config-reference.md](config-reference.md#note-entry-satisfied_by)). `runSteps` advertises the `runSteps` member of `config` `effective` ([config-reference.md](config-reference.md#run-steps-run_steps)).
+carries `owningSeat`. `terminalFromReview` advertises that an item whose schema has a review phase reaches `terminal` only from `review` (see [`advance`](#advance), Review phase). `orchestratorBinding` advertises the `orchestrator` member of `items_read` `schema` (every form) and of `config` `effective`. `seatDispatch` advertises a seat's own `agent`, `model` and `effort`, the `defaultSeats` of a seat-less or schema-free item, and that every `rules` and `skills` list is a plain array. `notePurpose` advertises the `purpose` of a served note entry (`items_read` `schema`, `config` `effective`), present only when declared ([config-reference.md](config-reference.md#note-entry-purpose)). `acceptanceGate` advertises how a gated item's decisions and children are held ([config-reference.md](config-reference.md#note-entry-satisfied_by)). `runSteps` advertises the `runSteps` member of `config` `effective` ([config-reference.md](config-reference.md#run-steps-run_steps)). `refusalLog` advertises the REST-only `runs_write` `log` op and the `report` `refusals` select; a plugin on a server without it skips reporting.
 
 **`search`.** Ranked full-text hits through the shared search service. `kinds` picks the content: `item`
 (title, summary, description), `note` (bodies) and/or `document` (title and body of plan, rule and page
@@ -1843,8 +1843,8 @@ once in the tool's own schema (`describe: true`).
 
 **Selects.** `usage` (the `call_log` usage aggregate, windows up to 400 days), `gates`, `notes` and `contention` (aggregates over
 the `events` table, windows up to 31 days), `waste` (call-pattern waste signals, windows up to 7 days), `rollup`
-(one subtree as one object, windows up to 31 days, or one whole run as one object) and `board` (what needs attention
-now, no window).
+(one subtree as one object, windows up to 31 days, or one whole run as one object), `board` (what needs attention
+now, no window) and `refusals` (guard refusals, rule digests and rejection codes as counts, one run or a window up to 31 days).
 
 | Select | Answer (`data`) |
 |---|---|
@@ -1855,6 +1855,7 @@ now, no window).
 | `waste` | `{window: {...as usage}, signals: {redundantReads, overFetch, readsWithoutLaterWrite, emptyNext, relatedFollowThrough: {edges, links, tags, text}, lifecycleFreeRejections}}`, each signal `{value?, numerator, denominator, basis?}` |
 | `rollup` | `{scope: {anchorId?, runId?, rootId}, window: {since, until, clamped?}, run?: {status, terminalReason?, openedAt, closedAt?}, itemCounts: {total, byRole}, blocked: {total, byReason?, resumable?, dwellMs?}, decisions?: {open, byClass, bySeverity}, seats?: {active, stalled: [{seat, itemId, silentMs}], count}, transitions: {total, cascades, rejected}, notes: {written}, cost: {calls, errors, retries, responseBytes, responseTokensEst, basis}, attempts?: {total, max}}` (the `?` sections are run-only) |
 | `board` | `{scope: {rootId?}, runs: {total, items: [{runId, status, pauseReason?, label?, counts?, ready?, inFlight?, waiting?, silentSeats?, orchestratorSilent, decisionsOpen}]}, decisions: {pending, unrouted, waitingOnDirector, waitingOnUser, overdue}, blocked: {total, byReason}, attention: [{kind, count, ids}]}` (the attention kinds are listed in the request reference below) |
+| `refusals` | `{scope: {runId?, rootId?}, window?: {...as usage}, refusals: {total, items: [{point, check, seat?, count}]}, ruleDigests: {total, items: [{seat, count}]}, rejections: {total, items: [{code, count}]}, overflow}` (`window` only without a run; each list holds at most 50 groups, largest first) |
 
 - **Window.** Half-open `[since, until)`, ISO 8601 instants with `Z` or an offset, echoed in UTC at millisecond
   precision. `until` defaults to now and `since` to `until` minus 7 days; `since` must be before `until` and the window
@@ -1875,6 +1876,7 @@ now, no window).
 - **`notes`.** Counts `note.upserted` events in the window: `writes` is the number of events, `notes` the number of distinct notes written, `rewrites` is `writes - notes`, `bytes` the sum of the body lengths written, `maxBytes` the largest single write and `avgBytes` the integer `bytes / writes`. `groupBy` defaults to `role` (the note's role); `noteKey`, `seat` (the writing seat), `type`, `principalKind` and `day` (the UTC date) are also accepted. `type` is the item's **current** type (a deleted item falls in the `{}` group), and a write with no seat (every write outside a run seat) falls in the `{}` group under `seat`. `anchorId` keeps only writes on items of that subtree, itself included (any depth, resolved as for `rollup`); with `rootId` both must hold. Groups are ordered by `bytes` descending, then key ascending (an empty key first).
 - **`contention`.** Counts claim and lease events per resource; `groupBy` accepts only `resource`. A lease's resource is its key and a claim's resource is the claimed item id; `kind` (`claim` or `lease`) separates rows whose resource strings are equal. `acquired` counts `claim.acquired` (heartbeat re-claims included) or `lease.acquired`; `rejected` counts `claim.rejected`, or `lease.rejected` once per distinct contended key; `expired` counts `claim.expired` or `lease.expired`; `released` counts `claim.released` (any reason) or `lease.released` that was not forced; `forceReleased` counts forced lease releases and is always 0 for claims. The rates are computed by the server: `contentionRate` = `rejected / (acquired + rejected)`, `expiryRate` = `expired / acquired`, `forceReleaseRate` = `forceReleased / acquired`, each rounded half up to 4 decimals, omitted when the denominator is 0 and never clamped (a window edge can push a rate above 1). Groups are ordered by `rejected` descending, then resource ascending, then kind ascending.
 - **Per root.** There is no `root` grouping: pass `rootId` to report one project root.
+- **`refusals`.** Counts the `guard.refused` events (grouped by point, check and seat), the `rule.digest` events (the sum of their counts per seat) and the `transition.rejected` events (per code) of one run (`runId`: the whole stamped history, so `since`, `until` and `rootId` are `invalid_request` with it) or of a window (default the 7 days before now, at most 31) on `rootId` or every root in scope. `overflow` is true when a run, session or root reached its refusal cap, so the counts are lower bounds. It holds counts only: no event body, no principal. A tag-scoped credential is `forbidden`; a root-scoped one sees only its roots.
 - **Visibility.** For `usage`, `waste` and `rollup` (whose cost reads call rows), a tag-scoped credential is `forbidden` (scope `tag`) before anything is read: call rows carry no tags. `board` refuses a tag-scoped credential the same way, since it counts runs and decisions, which carry none; a root-scoped one sees only its roots.
   `gates`, `notes` and `contention` read events, which name their item: a tag-scoped credential sees only the events whose item currently carries an allowed tag (a deleted item's events are invisible) and is not refused; a root-scoped one sees the events of its roots (a lease row is rooted at its holder item's root). For `usage`, a root-scoped credential sees only calls recorded against one of its roots (calls with no root are never visible to
   it). Grouping by `principal` needs the `admin` capability (else `forbidden`, scope `capability`); the MCP profiles run
@@ -1987,7 +1989,7 @@ retention changes in an answer; [Data Retention](./fleet-deployment.md#data-rete
 **Request reference.** Generated from the registry (see [Overview](#overview)); every select or op below lists its complete input, its profile and capability, and the error codes it can return.
 
 <!-- generated:tool report -->
-Aggregate metrics to see how work is going and where it stalls. select: usage (call metrics), gates (rejections), notes (writes), contention (claims, leases), waste, rollup (subtree or run), board.
+Aggregate metrics to see how work is going and where it stalls. select: usage (call metrics), gates (rejections), notes (writes), contention (claims, leases), waste, rollup (subtree or run), board, refusals.
 
 **`report` select `usage`** (orchestration and director profiles; capability `read`): Call-log usage per group over [since, until), default the 7 days before now. groupBy tool (default), operation, host, surface, principalKind, errorCode, day (UTC date) or principal (admin only). Metrics: calls, errors, responseBytes, responseTokensEst (sums), avgLatencyMs (rounded half up), maxLatencyMs, retries (attempts - 1) and replays. Ordered by calls desc, then key asc. A missing group value is omitted from key ({}), never null, and sorts first. data.window gives since, until, retainedSince (the oldest raw row held), basis and truncatedByRetention when the window starts before the oldest data held. Basis raw reads the raw call log (window of at most 31 days inside the raw horizon); otherwise basis daily reads per-day summaries (at most 400 days; since floors and a folded until ceils to UTC midnight; groupBy principal is raw-only). A tag-scoped credential is forbidden; a root-scoped one sees only rows of its roots.
 
@@ -2059,7 +2061,7 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`,
 | `anchorId` | string | no | Subtree incl. itself (UUID or 8-32 hex prefix). |
 | `since` | string | no | Window start, inclusive, ISO 8601. Default/cap: describe. |
 | `until` | string | no | Window end, exclusive, ISO 8601. |
-| `runId` | string | no | Roll up this run (UUID or 8-32 hex prefix) |
+| `runId` | string | no | One run (UUID or 8-32 hex prefix). |
 
 Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
 
@@ -2068,6 +2070,17 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`,
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `rootId` | string | no | Only this depth-0 root (UUID or 8-32 hex prefix). Default: all. |
+
+Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
+
+**`report` select `refusals`** (orchestration and director profiles; capability `read`): Guard refusals and rule digests as counts. runId: the whole run; else [since, until), default the 7 days before now, at most 31, on rootId or every root in scope. refusals: guard.refused {point, check, seat?, count}; ruleDigests: rule.digest {seat, count}; rejections: transition.rejected {code, count}; each {total, items} with at most 50 groups, largest first. overflow: a refusal cap was hit, so counts are lower bounds. A tag-scoped credential is forbidden.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rootId` | string | no | Only this depth-0 root (UUID or 8-32 hex prefix). Default: all. |
+| `since` | string | no | Window start, inclusive, ISO 8601. Default/cap: describe. |
+| `until` | string | no | Window end, exclusive, ISO 8601. |
+| `runId` | string | no | One run (UUID or 8-32 hex prefix). |
 
 Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`, `unavailable`, `unknown_parameter`
 <!-- /generated:tool report -->
@@ -2176,8 +2189,9 @@ Errors: `ambiguous_id`, `forbidden`, `internal`, `invalid_request`, `not_found`,
 items, lower the budget, replace the hints; `expectedVersion` guards a concurrent change), `close` (reason `completed`,
 `cancelled`, `failed` or `abandoned`; the answer adds `snapshot: {reason, countsByRole, inFlight, released, openDecisions}`),
 `pause`, `resume`, `reissue` (a new run token for an open or paused run), `assign` (a seat of a member item; returns the seat token once), `end_seat` (the calling seat ends its own
-assignment) and `mark` (REST only: sets a named instant, first
-write wins, at most 32 marks; the answer adds `marked`, false for a replay). Every op needs the `runs` capability and a run
+assignment), `mark` (REST only: sets a named instant, first
+write wins, at most 32 marks; the answer adds `marked`, false for a replay) and `log` (REST only: the plugin hooks append one
+`guard.refused` or `rule.digest` event; the answer is `recorded`, and `dropped` when a cap or a repeat drops it). Every op needs the `runs` capability and a run
 whose root is in scope. Decisions are raised, answered and withdrawn with `decisions_write`.
 
 **Tokens.** `open` returns an `orchestratorToken` once; a keyed replay omits it (`tokenRedacted: true`). The run's orchestrator is the
@@ -2192,7 +2206,7 @@ old token was ever seen. Each reissue records a `run.orchestrator_reissued` even
 **Permissions.** `open` any caller with `runs`. `close`, any reason: the run token, the director profile or a human
 token. `pause`, `resume` and `reissue`: the director profile or a human token, never under a seat token (the opener may
 not pause). `update` and `assign`: the
-run token only. `end_seat`: the seat's own token. `mark`: any caller with `runs`. A refusal is `forbidden` with `detail:
+run token only. `end_seat`: the seat's own token. `mark` and `log`: any caller with `runs`. A refusal is `forbidden` with `detail:
 {scope: "principal_kind", required}` where `required` lists the allowed kinds. Errors come in a fixed order: the scope check
 on the run's root first, so a permission refusal never reveals whether an out-of-scope run exists; then the permission
 refusal; then the state of the run (`run_closed`, `run_paused`, `invalid_run_state`). `assign` follows the same order, so a
@@ -2202,16 +2216,26 @@ caller outside the scope never learns whether the run is closed.
 most 32. Any token with `runs` whose scope reaches the run can stamp any key, `retro` included, which hides that run from
 `runs_read` `list` with `unmarked: retro`. Treat a mark as a hint, not as proof that the named work happened.
 
+**Refusal log.** `log` stores codes and ids only (`point`, `check`, `agentType`, `seat`, an item id and a count), never the
+text of a refused call; an unknown field is `unknown_parameter`. `guard.refused` rows are keyed by the run (the
+`runId`, else the run of a top-level `seatToken` the call carries), else by `sessionId`, else by `rootId`: 200 rows are kept per
+key, the 201st call writes one row with `overflow: true`, and later calls answer `recorded: false, dropped: cap`. The row is
+stored under the key its count reads, so a call under a seat token counts and stores on the token's run. A `rule.digest` needs a
+`runId` or `sessionId` in the request and is one row per (run or session, item or root, seat), the run again being the seat
+token's when the request names none: the first write wins and a repeat answers `dropped: duplicate`. A drop is never an error, so a hook
+does not retry. Both are activity events, pruned with the other activity rows ([Data Retention](./fleet-deployment.md#data-retention)).
+Read them with `report` `refusals`.
+
 **Request reference.** Generated from the registry (see [Overview](#overview)).
 
 <!-- generated:tool runs_write -->
-Open, update, close, pause, resume, reissue and mark runs; assign and end seats. Each op needs the runs capability and a root in scope. close: run token, director or a human; update, assign: run token; end_seat: the seat's own token; pause, resume and reissue: director or human only; mark: REST only. Result: the run (close adds snapshot, mark adds marked).
+Open, update, close, pause, resume, reissue and mark runs, log guard events; assign and end seats. Each op needs the runs capability and a root in scope. close: run token, director or a human; update, assign: run token; end_seat: the seat's own token; pause, resume and reissue: director or human only; mark, log: REST only. Result: the run (close adds snapshot, mark adds marked).
 
 **`runs_write` op `open`** (orchestration profile only; capability `runs`): Open a run on a root over up to 500 of its items. The caller is recorded as the opener. An item already in an open run is duplicate. Returns the run and orchestratorToken, the run token, held by the run's orchestrator (shown once; a keyed replay omits it and returns tokenRedacted: true): pass it as the top-level seatToken to update, assign and close.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `rootId` | string | yes | The root item the run belongs to. Item id: UUID or 8-32 hex. |
+| `rootId` | string | yes | The root item the run or event belongs to. Item id: UUID or 8-32 hex. |
 | `items` | array of string | no | Member items, at most 500. Each is an item of the root that has a lifecycle and is in no other open run. |
 | `scopeId` | string | no | An item the run is scoped to. Item id: UUID or 8-32 hex. |
 | `label` | string | no | A short label, at most 64 characters. |
@@ -2287,7 +2311,7 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 | --- | --- | --- | --- |
 | `runId` | string | yes | Run id: UUID or 8-32 hex. |
 | `itemId` | string | yes | Item id: UUID or 8-32 hex. |
-| `seat` | string | yes | A seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). Returns a seat token; re-assigning supersedes. |
+| `seat` | string | yes | A seat name. On assign, a seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). |
 | `hints` | map of string | no | Short structured hints for the run's orchestrator, string to string. On update they replace the stored hints. |
 
 Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `run_at_capacity`, `run_closed`, `run_paused`, `unauthenticated`, `unavailable`, `unknown_parameter`
@@ -2301,6 +2325,23 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 | `links` | array of object | no | Up to 10 {kind, ref} pointers; kind is item, note, doc, commit or url. |
 
 Errors: `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `partial_failure`, `unauthenticated`, `unavailable`, `unknown_parameter`
+
+**`runs_write` op `log`** (REST only; capability `runs`): Record a guard.refused or rule.digest event. REST only. Names a root in scope through itemId, runId or rootId. guard.refused: point, check and agentType; at most 200 rows are kept per run (the runId, else the seat token's run), else per session, else per root, then one overflow row and later calls drop. rule.digest: seat and count, with a runId or sessionId; one per (run or session, item or root, seat), the first wins. Returns recorded and, when dropped, dropped (cap or duplicate); a drop is not an error.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `event` | string: guard.refused \| rule.digest | yes | The event to record: guard.refused, or rule.digest (the rolled-up count of rule deliveries to one seat). |
+| `point` | string: dispatch \| seat_entry \| exit | no | guard.refused only: dispatch, seat_entry or exit. |
+| `check` | string | no | guard.refused only: the guard check's code, lowercase letters, digits, - and _, starting with a letter, at most 64 characters. |
+| `agentType` | string | no | guard.refused only: the refused agent's type, 1 to 128 letters, digits, : _ . -. |
+| `seat` | string | no | A seat name. On assign, a seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). |
+| `itemId` | string | no | Item id: UUID or 8-32 hex. |
+| `runId` | string | no | Run id: UUID or 8-32 hex. |
+| `rootId` | string | no | The root item the run or event belongs to. Item id: UUID or 8-32 hex. |
+| `sessionId` | string | no | The calling session's id, 1 to 128 letters, digits, : _ . -. |
+| `count` | integer | no | rule.digest only: the number of rules delivered, 1 to 10000. |
+
+Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `not_found`, `partial_failure`, `unavailable`, `unknown_parameter`
 <!-- /generated:tool runs_write -->
 
 ---

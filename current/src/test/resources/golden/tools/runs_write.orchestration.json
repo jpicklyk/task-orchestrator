@@ -21,7 +21,7 @@
             },
             "rootId": {
               "type": "string",
-              "description": "The root item the run belongs to. Item id: UUID or 8-32 hex. [ops: open]"
+              "description": "The root item the run or event belongs to. Item id: UUID or 8-32 hex. [ops: open]"
             },
             "items": {
               "type": "array",
@@ -105,7 +105,7 @@
             },
             "seat": {
               "type": "string",
-              "description": "A seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). Returns a seat token; re-assigning supersedes. [ops: assign]"
+              "description": "A seat name. On assign, a seat of the item's schema (implementer or planner when it has none, plus reviewer when it has review notes). [ops: assign]"
             },
             "outcome": {
               "type": "string",

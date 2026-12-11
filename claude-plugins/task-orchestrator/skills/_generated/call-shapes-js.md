@@ -844,6 +844,20 @@ Optional: `rootId`.
 
 Types and nested fields: [call-shapes.md](call-shapes.md#report-board).
 
+<a id="report-refusals"></a>
+### `report` select `refusals`
+
+Profiles: director, orchestration.
+
+```js
+await tools['mcp__mcp-task-orchestrator__report']({select: 'refusals'});
+await tools['mcp__mcp-task-orchestrator-director__report']({select: 'refusals'});
+```
+
+Optional: `rootId`, `since`, `until`, `runId`.
+
+Types and nested fields: [call-shapes.md](call-shapes.md#report-refusals).
+
 <a id="runs_read-get"></a>
 ### `runs_read` select `get`
 
@@ -1008,3 +1022,8 @@ await tools['mcp__mcp-task-orchestrator__runs_write']({ops: [{op: 'end_seat', ou
 Optional: `summary`, `links`, `idempotencyKey`.
 
 Types and nested fields: [call-shapes.md](call-shapes.md#runs_write-end_seat).
+
+<a id="runs_write-log"></a>
+### `runs_write` op `log`
+
+REST only: no MCP call.

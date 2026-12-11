@@ -17,6 +17,7 @@ import io.github.jpicklyk.mcptask.current.run.internal.wire.runsEndSeatOp
 import io.github.jpicklyk.mcptask.current.run.internal.wire.runsFrontierSelect
 import io.github.jpicklyk.mcptask.current.run.internal.wire.runsGetSelect
 import io.github.jpicklyk.mcptask.current.run.internal.wire.runsListSelect
+import io.github.jpicklyk.mcptask.current.run.internal.wire.runsLogOp
 import io.github.jpicklyk.mcptask.current.run.internal.wire.runsMarkOp
 import io.github.jpicklyk.mcptask.current.run.internal.wire.runsOpenOp
 import io.github.jpicklyk.mcptask.current.run.internal.wire.runsPauseOp
@@ -70,7 +71,7 @@ object RunTools {
 
     /**
      * The runs_write tool: open, update, close, pause, resume, reissue and mark runs, and assign and end seats. Every op
-     * needs the runs capability. mark is REST-only (it is on no MCP profile); pause, resume and reissue are director ops;
+     * needs the runs capability. mark and log are REST-only (they are on no MCP profile); pause, resume and reissue are director ops;
      * open, update, assign and end_seat are orchestration ops; close is on both profiles. The shared description is the
      * full (REST) form; each MCP profile gets its own, naming only the ops it serves.
      */
@@ -78,9 +79,9 @@ object RunTools {
         OpsToolSpec(
             name = RUNS_WRITE,
             description =
-                "Open, update, close, pause, resume, reissue and mark runs; assign and end seats. Each op needs the runs " +
-                    "capability and a root in scope. close: run token, director or a human; update, assign: run token; " +
-                    "end_seat: the seat's own token; pause, resume and reissue: director or human only; mark: REST only. " +
+                "Open, update, close, pause, resume, reissue and mark runs, log guard events; assign and end seats. Each op needs " +
+                    "the runs capability and a root in scope. close: run token, director or a human; update, assign: run token; " +
+                    "end_seat: the seat's own token; pause, resume and reissue: director or human only; mark, log: REST only. " +
                     "Result: the run (close adds snapshot, mark adds marked).",
             profileDescriptions =
                 mapOf(
@@ -103,7 +104,8 @@ object RunTools {
                     runsReissueOp,
                     runsMarkOp,
                     runsAssignOp,
-                    runsEndSeatOp
+                    runsEndSeatOp,
+                    runsLogOp
                 ),
             codec = RunsWriteCodec,
             element = { it }

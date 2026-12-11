@@ -11,10 +11,12 @@ import io.github.jpicklyk.mcptask.current.platform.sqlite.repository.selectSql
 import io.github.jpicklyk.mcptask.current.platform.sqlite.schema.UtcTimestamp
 import io.github.jpicklyk.mcptask.current.report.AnchorRollupCounts
 import io.github.jpicklyk.mcptask.current.report.AnchorRollupQuery
+import io.github.jpicklyk.mcptask.current.report.CappedRows
 import io.github.jpicklyk.mcptask.current.report.ContentionKind
 import io.github.jpicklyk.mcptask.current.report.ContentionPage
 import io.github.jpicklyk.mcptask.current.report.ContentionQuery
 import io.github.jpicklyk.mcptask.current.report.ContentionRow
+import io.github.jpicklyk.mcptask.current.report.DigestRow
 import io.github.jpicklyk.mcptask.current.report.GateDimension
 import io.github.jpicklyk.mcptask.current.report.GateRow
 import io.github.jpicklyk.mcptask.current.report.GatesPage
@@ -23,6 +25,10 @@ import io.github.jpicklyk.mcptask.current.report.NoteWriteDimension
 import io.github.jpicklyk.mcptask.current.report.NoteWriteRow
 import io.github.jpicklyk.mcptask.current.report.NoteWritesPage
 import io.github.jpicklyk.mcptask.current.report.NoteWritesQuery
+import io.github.jpicklyk.mcptask.current.report.RefusalCounts
+import io.github.jpicklyk.mcptask.current.report.RefusalRow
+import io.github.jpicklyk.mcptask.current.report.RefusalsQuery
+import io.github.jpicklyk.mcptask.current.report.RejectionRow
 import io.github.jpicklyk.mcptask.current.report.ReportQueries
 import io.github.jpicklyk.mcptask.current.report.RunRollupCounts
 import io.github.jpicklyk.mcptask.current.report.RunRollupQuery
@@ -39,6 +45,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.exposed.v1.core.IColumnType
 import org.jetbrains.exposed.v1.core.IntegerColumnType
 import org.jetbrains.exposed.v1.core.TextColumnType
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -740,6 +747,89 @@ class SqliteReportQueries(
         /** `data.toRole` of an `item.transitioned` into the blocked role. */
         const val BLOCKED_ROLE = "blocked"
     }
+
+    /**
+     * Four statements, each over `events` only: the guard refusals grouped by (point, check, seat), the digest sums per
+     * seat, the rejections per code, and whether an overflow row exists. A run is read through `idx_events_run_seq`, a
+     * window through `idx_events_type_occurred` (the root and scope as one bound id set); no `work_items` join.
+     */
+    override suspend fun refusals(query: RefusalsQuery): RefusalCounts =
+        databaseManager.readTx {
+            val refused = refusalFilter(DomainEvent.GUARD_REFUSED, query)
+            val digested = refusalFilter(DomainEvent.RULE_DIGEST, query)
+            val rejected = refusalFilter(DomainEvent.TRANSITION_REJECTED, query)
+            val refusals =
+                capped(
+                    "SELECT json_extract(e.data, '$.point') AS point, json_extract(e.data, '$.check') AS chk, e.seat AS seat, " +
+                        "COUNT(*) AS n FROM events e WHERE ${refused.first} GROUP BY point, chk, seat",
+                    "n DESC, point ASC, chk ASC, seat ASC",
+                    refused.second
+                ) { RefusalRow(it.getString("point"), it.getString("chk"), it.getString("seat"), it.getLong("n")) }
+            val digests =
+                capped(
+                    "SELECT e.seat AS seat, COALESCE(SUM(json_extract(e.data, '$.count')), 0) AS n " +
+                        "FROM events e WHERE ${digested.first} GROUP BY seat",
+                    "n DESC, seat ASC",
+                    digested.second
+                ) { DigestRow(it.getString("seat"), it.getLong("n")) }
+            val rejections =
+                capped(
+                    "SELECT json_extract(e.data, '$.code') AS code, COUNT(*) AS n FROM events e WHERE ${rejected.first} GROUP BY code",
+                    "n DESC, code ASC",
+                    rejected.second
+                ) { RejectionRow(it.getString("code"), it.getLong("n")) }
+            val overflow =
+                selectSql(
+                    "SELECT COUNT(*) AS n FROM events e WHERE ${refused.first} AND json_extract(e.data, '$.overflow') = 1",
+                    refused.second
+                ) { rs -> rs.next() && rs.getLong("n") > 0 }
+            RefusalCounts(refusals, digests, rejections, overflow)
+        }
+
+    /** The WHERE clause over `events e` for [type]: the run's stamp, or the window and the root filters. */
+    private fun refusalFilter(
+        type: String,
+        query: RefusalsQuery
+    ): Pair<String, List<Pair<IColumnType<*>, Any?>>> {
+        val runId = query.runId
+        if (runId != null) return "e.type = '$type' AND e.run_id = unhex(?)" to listOf(TextColumnType() to hex(runId))
+        return eventFilter(
+            types = listOf(type),
+            since = checkNotNull(query.since),
+            until = checkNotNull(query.until),
+            scopeRootIds = query.scopeRootIds,
+            scopeTags = emptySet(),
+            rootId = query.rootId,
+            extra = null
+        )
+    }
+
+    /**
+     * The groups of [inner] (columns [order] names, plus `n`) as the first [ReportQueries.REFUSALS_LIST_CAP] rows by [order]
+     * with the total group count; the LEFT JOIN keeps the total when there is no group (the row then has a NULL `n`).
+     */
+    private fun <T : Any> JdbcTransaction.capped(
+        inner: String,
+        order: String,
+        args: List<Pair<IColumnType<*>, Any?>>,
+        row: (java.sql.ResultSet) -> T
+    ): CappedRows<T> =
+        selectSql(
+            "WITH g AS MATERIALIZED ($inner) SELECT t.total AS total, p.* FROM (SELECT COUNT(*) AS total FROM g) t " +
+                "LEFT JOIN (SELECT * FROM g ORDER BY $order LIMIT ${ReportQueries.REFUSALS_LIST_CAP}) p ON 1 = 1 " +
+                "ORDER BY ${order.split(", ").joinToString(", ") { "p.$it" }}",
+            args
+        ) { rs ->
+            var total = 0
+            val rows = ArrayList<T>()
+            while (rs.next()) {
+                total = rs.getInt("total")
+                rs.getLong("n")
+                if (rs.wasNull()) continue
+                rows += row(rs)
+            }
+            CappedRows(rows, total)
+        }
 
     /** [id] as the 32 lower-case hex digits `unhex(?)` takes. */
     private fun hex(id: UUID): String = id.toString().replace("-", "")
