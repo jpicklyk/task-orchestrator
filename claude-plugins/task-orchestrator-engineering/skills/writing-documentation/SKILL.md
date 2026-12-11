@@ -1,6 +1,6 @@
 ---
 name: writing-documentation
-description: "What a document holds and what it leaves to the code. Use when writing, rewriting or cutting a README, an architecture or contributor guide, user documentation or an agent instruction file (CLAUDE.md, AGENTS.md), and when a change makes a document's subject obsolete."
+description: "What a document holds and what it leaves to the code. Use whenever a README, an architecture or contributor guide, user documentation, a docs page or an agent instruction file (CLAUDE.md, AGENTS.md) is written, rewritten, trimmed, updated or fixed, including when a code change leaves a document out of date (update the docs, fix the README), and before opening a pull request whose change a document describes."
 user-invocable: false
 ---
 
