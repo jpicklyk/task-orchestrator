@@ -261,7 +261,8 @@ test('S3 (R6, D7): with skills the SEAT SKILLS text comes first and the SEAT RUL
     // Nothing is refused for a rule: the Edit is denied for the missing skill only, and allowed once the skill is recorded.
     assert.equal(isDeny(await run(GATE, editCall(s), fx, { apiUrl: server.origin })), true)
     await run(RECORD, { session_id: s, agent_id: 'agent-1', tool_name: 'Skill', tool_input: { skill: 'p:a' }, tool_response: { success: true } }, fx)
-    assert.ok(isEmptyOut(await run(GATE, editCall(s), fx, { apiUrl: server.origin })))
+    // (the first allowed edit carries the digest, which refuses nothing)
+    assert.equal(isDeny(await run(GATE, editCall(s), fx, { apiUrl: server.origin })), false)
   })
 })
 

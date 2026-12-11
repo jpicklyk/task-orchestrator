@@ -168,7 +168,13 @@ function run(hook, payload, fx, extra = {}) {
 }
 
 const parse = (res) => (res.stdout.trim() === '' ? {} : JSON.parse(res.stdout));
-const isEmptyOut = (res) => res.stdout.trim() === '' || res.stdout.trim() === '{}';
+// An allowed call is empty, or carries only the seat-rules digest (context, never a refusal).
+const isEmptyOut = (res) => {
+  const t = res.stdout.trim();
+  if (t === '' || t === '{}') return true;
+  const o = JSON.parse(t).hookSpecificOutput;
+  return !!o && Object.keys(o).sort().join() === 'additionalContext,hookEventName' && o.additionalContext.startsWith('SEAT RULES DIGEST:');
+};
 const isDeny = (res) => parse(res).hookSpecificOutput?.permissionDecision === 'deny' || parse(res).decision === 'block';
 const denyReason = (res) => parse(res).hookSpecificOutput?.permissionDecisionReason ?? '';
 const contextOf = (res) => parse(res).hookSpecificOutput?.additionalContext ?? '';
