@@ -42,4 +42,4 @@ Limit: a single-turn role-play is a floor; see the README.
 
 The first sentence's misses: words between the label and the tag, a fix whose effort was not raised, and one
 `SendMessage` resume. Both Sonnet misses under the exact-label sentence were `-a2` on a first fix; the core now says
-that `-a1` is the first fix. That last wording has not been measured.
+that `-a1` is the first fix. With that wording, Sonnet's `p2` passed 14/14 in two more runs.
