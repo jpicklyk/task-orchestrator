@@ -55,5 +55,10 @@ fix at the same effort, a missing check-in or report), and the committed `scenar
 A single-turn role-play is a floor, not a measure of a live session. The agent answers one event from the text it was
 handed, with no tools, no real context pressure and no hook or guard to correct it; a live run has all three, and a
 long real session may drift in ways a log of 24 short turns does not show. A pass here shows the text carries the rule,
-and a fail shows where it does not. Each run spends model tokens: run the cells you need, one model at a time. The eval
-reports behaviour; changing it is a separate item.
+and a fail shows where it does not.
+
+A role-play subagent also inherits the maintainer's auto-memory and project instructions, which can name label forms,
+so absolute scores may be flattered: compare texts under the same conditions.
+
+Each run spends model tokens: run the cells you need, one model at a time. The eval reports behaviour; changing it is a
+separate item.

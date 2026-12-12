@@ -29,3 +29,17 @@ text out:
 The label rule moved into the always-injected orchestration core as a result, which survives a compaction.
 
 Limit: a single-turn role-play is a floor; see the README.
+
+## Core sentence
+
+`compact-noskill` with a core file, probes `p1` to `p3` (`p4` passed everywhere above), checks passed over checks graded:
+
+| core text | runs per probe | Sonnet | Opus |
+| --- | --- | --- | --- |
+| old core, no label sentence | 1 | 15/20 | 16/20 |
+| first label sentence | 2 | 31/40 | 37/40 |
+| exact-label sentence | 2 | 38/40 | 40/40 |
+
+The first sentence's misses: words between the label and the tag, a fix whose effort was not raised, and one
+`SendMessage` resume. Both Sonnet misses under the exact-label sentence were `-a2` on a first fix; the core now says
+that `-a1` is the first fix. That last wording has not been measured.
