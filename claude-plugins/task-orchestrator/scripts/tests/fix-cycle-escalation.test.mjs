@@ -608,7 +608,7 @@ test('S20: no queue note with the test-author skill gives no key; two give both 
 
 // ---- Fact 9 (--findings) --------------------------------------------------------------------------
 
-const FINDINGS_PREFIX = (ids) => `FIX CYCLE A1: work only blocking findings ${ids} in the item's review register. Commit your owned paths`
+const FINDINGS_PREFIX = (ids) => `FIX CYCLE A1: work only findings ${ids} in the item's review register. Commit your owned paths`
 
 test('S21: findings replace the ruling clause, with or without an amending planner note', () => {
   for (const patch of [{ planner: { notes: ['amendments'] } }, {}]) {

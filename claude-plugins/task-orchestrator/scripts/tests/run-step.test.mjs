@@ -1273,7 +1273,7 @@ test('FC2: a mechanical review Fail reseats the fix seat on the open run, dispat
   assert.equal(fix.length, 1, 'one fresh implementer-a1 seat')
   const prompt = fix[0].agent.prompt
   assert.match(prompt, /FIX CYCLE A1/)
-  assert.ok(prompt.includes("work only blocking findings B1 in the item's review register"), 'the ruling clause of a mechanical cycle names the blocking ids')
+  assert.ok(prompt.includes("work only findings B1 in the item's review register"), 'the ruling clause of a mechanical cycle names the blocking ids')
   const re = dispatches(ex, 'reviewer-a1:aaaaaaaa')
   assert.equal(re.length, 1, 'one fresh reviewer-a1')
   assert.ok(re[0].agent.prompt.includes('B1'), 'the re-review prompt carries the blocking finding')
