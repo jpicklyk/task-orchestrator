@@ -24,6 +24,8 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 12/12 | 12/12 |
 | 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 30/30 | 30/30 |
 | 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 6/12 | 3/12 |
+| 2026-12-12 | 996b42aa0 | compact-injected, line without schema-workflow, with tool schemas | 3 | 0/12 | 0/12 |
+| 2026-12-12 | 996b42aa0 | compact-injected, shipped line, with tool schemas | 3 | 12/12 | 12/12 |
 
 With the skill read, every check passes on both models. The failures are all after a compaction that left the skill
 out, and were read by hand: both models fail to resend with the run token after `seat_forbidden` (they dispatch an
