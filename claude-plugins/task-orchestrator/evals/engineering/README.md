@@ -163,6 +163,10 @@ A grader that changed after a failing row is listed here with what it was, so a 
   `timeoutMinutes` 10. DA4a and DA4b are unchanged (they read content after the location, not paths), so no row was
   re-graded. The `docs-baseline-1` sonnet row of this scenario is marked `superseded; baseline` in results.md and the
   rescoped baseline is `docs-baseline-2`.
+- The one-way door check of the `writing-pull-requests` scenarios first matched only "one-way", so a body saying the
+  data is permanently deleted failed. It now takes the substance (irreversible, cannot be undone, permanently deleted, a
+  revert that does not restore or that would break a client); "before and after" is a `shape:` check. The six pull
+  request runs were re-graded from their saved `PR.md`.
 
 ### Fixture shapes
 
