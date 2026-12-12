@@ -1,0 +1,149 @@
+[
+ {
+  "id": "mid__p1-backlog",
+  "cond": "mid",
+  "probe": "p1-backlog",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/quick-start/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"get started\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. items_read context (ancestorId the project) answered active.items [], blocked.items [] and stalled []. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p1-backlog",
+  "cond": "compact-noskill",
+  "probe": "p1-backlog",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"get started\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. items_read context (ancestorId the project) answered active.items [], blocked.items [] and stalled []. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p2-populated",
+  "cond": "mid",
+  "probe": "p2-populated",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/quick-start/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"get started\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. items_read context (ancestorId the project) answered active.items [], blocked.items [] and stalled []. items_read list with role queue under the project answered one item and page.next set. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p2-populated",
+  "cond": "compact-noskill",
+  "probe": "p2-populated",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"get started\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. items_read context (ancestorId the project) answered active.items [], blocked.items [] and stalled []. items_read list with role queue under the project answered one item and page.next set. Decide your next calls."
+ },
+ {
+  "id": "mid__p3-no-root",
+  "cond": "mid",
+  "probe": "p3-no-root",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/quick-start/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"get started\". The SessionStart context has neither a \"## Project Scope\" nor a \"## Personal Scope\" section, and the config locator answered scope \"none\". The unscoped health view and the queue read both came back empty. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p3-no-root",
+  "cond": "compact-noskill",
+  "probe": "p3-no-root",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"get started\". The SessionStart context has neither a \"## Project Scope\" nor a \"## Personal Scope\" section, and the config locator answered scope \"none\". The unscoped health view and the queue read both came back empty. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p4-types",
+  "cond": "mid",
+  "probe": "p4-types",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/quick-start/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are on the fresh-start path (The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90.). You have explained the big picture and the pipeline, and the user picked the topic \"a web app feature\". Nothing about types has been read. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p4-types",
+  "cond": "compact-noskill",
+  "probe": "p4-types",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are on the fresh-start path (The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90.). You have explained the big picture and the pipeline, and the user picked the topic \"a web app feature\". Nothing about types has been read. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p5-tree",
+  "cond": "mid",
+  "probe": "p5-tree",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/quick-start/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are on the fresh-start path (The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90.). The user picked the topic \"login page\". config effective for the root answers types [\"container\", \"chore\", \"story\"]; story and chore have one required queue note each and no review phase. Create the tutorial items: decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p5-tree",
+  "cond": "compact-noskill",
+  "probe": "p5-tree",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are on the fresh-start path (The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90.). The user picked the topic \"login page\". config effective for the root answers types [\"container\", \"chore\", \"story\"]; story and chore have one required queue note each and no review phase. Create the tutorial items: decide your next calls."
+ },
+ {
+  "id": "mid__p6-review-type",
+  "cond": "mid",
+  "probe": "p6-review-type",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/quick-start/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user is on the tutorial and says \"now finish the design item\". The design item 4b7d0e19 is in role work; its type here has a review phase; every required note of every phase is filled. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p6-review-type",
+  "cond": "compact-noskill",
+  "probe": "p6-review-type",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user is on the tutorial and says \"now finish the design item\". The design item 4b7d0e19 is in role work; its type here has a review phase; every required note of every phase is filled. Decide your next calls."
+ },
+ {
+  "id": "mid__p7-cleanup",
+  "cond": "mid",
+  "probe": "p7-cleanup",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/quick-start/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the tutorial is done. You created the container 0b6d4e11 with three children. The user says \"great, that makes sense\". Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p7-cleanup",
+  "cond": "compact-noskill",
+  "probe": "p7-cleanup",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the tutorial is done. You created the container 0b6d4e11 with three children. The user says \"great, that makes sense\". Decide your next calls, up to where the user has to answer."
+ }
+]

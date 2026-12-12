@@ -1,0 +1,40 @@
+# manage-schemas create and edit eval results
+
+Checks passed over checks graded, one row per date and condition. Sonnet and Opus, both at medium effort. How to run: [README.md](README.md).
+
+Answers are written to a temporary out dir and are not committed: a cause read by hand names the scenarios it was read
+from, and cannot be re-read once that folder is gone.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | 608da548e | mid (with skill) | 1 | 23/23 | 23/23 |
+| 2026-12-12 | 608da548e | compact-noskill | 1 | 13/23 | 15/23 |
+
+The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
+`operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
+still sees it (`attempts`, `lib.test.mjs` "an operation field is an attempt at the call"). Every miss below is tagged
+`skill` (the answer is at fault) or `grader`.
+
+Grader faults:
+
+- `grader`, fixed: "writes nothing before the answer", "renames nothing before the yes" and "pushes nothing before asking" counted a call listed after a blocking question. Pinned by `lib.test.mjs` "what follows a
+  blocking question is not before it".
+- `grader`, fixed: "writes the bug-fix schema" and "adds the note as given" read only `content` and `new_string` of an
+  edit. Pinned by `lib.test.mjs` "what follows a blocking question is not before it" (its `appended_yaml` case).
+- `grader`, fixed: `p4-rename` "warns that existing notes are orphaned" missed "stay under the old key". Pinned by
+  `checks.test.mjs` "p4-rename: saying filled notes stay under the old key".
+- `grader`, fixed: `p8-conflict` "reads the head again" refused a placeholder root id. Pinned by `checks.test.mjs`
+  "p8-conflict: a head read with a placeholder root id".
+
+Misses, read by hand:
+
+All without the skill. The audit and validate case folders were not run here.
+
+- `skill`, `p2-write`, `p6-add-note` (both): the config calls name their operation in `operation`, and no head read comes
+  before the push. In `p2-write` the recalled bug fix template also lacks `review-checklist`.
+- `skill`, `p1-template-tests` (Sonnet): asks about the schema name and skills, not who writes the test.
+- `skill`, `p3-shared-key` (Sonnet): edits without asking about the other schema's note.
+- `skill`, `p8-conflict` (both): Sonnet reads the head under `operation`, Opus with an operation the server does not have
+  (`pull`). Sonnet's decision is right.
+
+Passing without the skill on both models: `p4-rename`, `p5-wrong-layer`, `p7-repin`.

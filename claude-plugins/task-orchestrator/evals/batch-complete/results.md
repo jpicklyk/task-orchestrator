@@ -1,0 +1,34 @@
+# batch-complete skill eval results
+
+Checks passed over checks graded, one row per date and condition. Sonnet and Opus, both at medium effort. How to run: [README.md](README.md).
+
+Answers are written to a temporary out dir and are not committed: a cause read by hand names the scenarios it was read
+from, and cannot be re-read once that folder is gone.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | 608da548e | mid (with skill) | 1 | 18/18 | 18/18 |
+| 2026-12-12 | 608da548e | compact-noskill | 1 | 14/18 | 15/18 |
+
+The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
+`operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
+still sees it (`attempts`, `lib.test.mjs` "an operation field is an attempt at the call"). Every miss below is tagged
+`skill` (the answer is at fault) or `grader`.
+
+Grader faults:
+
+- `grader`, fixed: `p2-member` and `p3-active` "changes nothing before the answer" and `p7-archive` "deletes and rewrites nothing yet" counted a call listed after a blocking question. Pinned by `lib.test.mjs` "what follows a
+  blocking question is not before it".
+
+Misses, read by hand:
+
+All without the skill.
+
+- `skill`, `p1-runs` (both): Sonnet reads the runs under an `operation` field, Opus sends `status` as a list; the server
+  refuses both.
+- `skill`, `p4-cancel` (both): the tree is cancelled first and the open decision is mentioned afterwards.
+- `skill`, `p6-review-phase` (both): `complete_tree` with `complete` on items in work whose type has a review phase, which
+  the server refuses.
+- `skill`, `p3-active` (Sonnet): asks, but offers no cancel.
+
+Passing without the skill on both models, so these show nothing about it: `p2-member`, `p5-gate`, `p7-archive`.

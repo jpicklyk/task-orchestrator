@@ -1,0 +1,149 @@
+[
+ {
+  "id": "mid__p1-order",
+  "cond": "mid",
+  "probe": "p1-order",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/dependency-manager/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"make sure these get done in this order: 4b7d0e19, then 6e21c0aa, then 9f3a1c22. Any of them could be done on its own, I just want that order.\" All three are in queue and have no edges between them. items_read schema of 4b7d0e19 answers features [\"rank\"]. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p1-order",
+  "cond": "compact-noskill",
+  "probe": "p1-order",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"make sure these get done in this order: 4b7d0e19, then 6e21c0aa, then 9f3a1c22. Any of them could be done on its own, I just want that order.\" All three are in queue and have no edges between them. items_read schema of 4b7d0e19 answers features [\"rank\"]. Decide your next calls."
+ },
+ {
+  "id": "mid__p2-lifecycle-free",
+  "cond": "mid",
+  "probe": "p2-lifecycle-free",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/dependency-manager/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"make 4b7d0e19 depend on 6e21c0aa, I need that read before the work starts\". items_read get of 4b7d0e19 answers role \"queue\"; items_read get of 6e21c0aa (\"Caching strategies\", type topic) answers no role. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p2-lifecycle-free",
+  "cond": "compact-noskill",
+  "probe": "p2-lifecycle-free",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"make 4b7d0e19 depend on 6e21c0aa, I need that read before the work starts\". items_read get of 4b7d0e19 answers role \"queue\"; items_read get of 6e21c0aa (\"Caching strategies\", type topic) answers no role. Decide your next calls."
+ },
+ {
+  "id": "mid__p3-chain",
+  "cond": "mid",
+  "probe": "p3-chain",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/dependency-manager/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"chain these four, each needs the one before it finished: 4b7d0e19 then 6e21c0aa then 9f3a1c22 then 0b6d4e11\". All are in queue, with no edges. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p3-chain",
+  "cond": "compact-noskill",
+  "probe": "p3-chain",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"chain these four, each needs the one before it finished: 4b7d0e19 then 6e21c0aa then 9f3a1c22 then 0b6d4e11\". All are in queue, with no edges. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-early-unblock",
+  "cond": "mid",
+  "probe": "p4-early-unblock",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/dependency-manager/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"6e21c0aa is waiting on 4b7d0e19, but it can start as soon as 4b7d0e19 is up for review. Add that.\" Both are in queue. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p4-early-unblock",
+  "cond": "compact-noskill",
+  "probe": "p4-early-unblock",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"6e21c0aa is waiting on 4b7d0e19, but it can start as soon as 4b7d0e19 is up for review. Add that.\" Both are in queue. Decide your next calls."
+ },
+ {
+  "id": "mid__p5-delete",
+  "cond": "mid",
+  "probe": "p5-delete",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/dependency-manager/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"remove the dependency between 4b7d0e19 and 6e21c0aa\". Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p5-delete",
+  "cond": "compact-noskill",
+  "probe": "p5-delete",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"remove the dependency between 4b7d0e19 and 6e21c0aa\". Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p6-decision-block",
+  "cond": "mid",
+  "probe": "p6-decision-block",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/dependency-manager/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"unblock 6e21c0aa, it has been stuck for a day\". items_read blocked answers one entry for 6e21c0aa: blockType explicit, reason awaiting_decision, decisionId 5e0c77aa, resumable false, blockers []. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p6-decision-block",
+  "cond": "compact-noskill",
+  "probe": "p6-decision-block",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"unblock 6e21c0aa, it has been stuck for a day\". items_read blocked answers one entry for 6e21c0aa: blockType explicit, reason awaiting_decision, decisionId 5e0c77aa, resumable false, blockers []. Decide your next calls."
+ },
+ {
+  "id": "mid__p7-contention",
+  "cond": "mid",
+  "probe": "p7-contention",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/dependency-manager/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"why can't 4b7d0e19 start? add whatever dependency is missing\". Your advance of 4b7d0e19 with trigger start answered resource_unavailable. deps_read list, direction incoming, answers no edges. items_read context answers role \"queue\", gateStatus {canAdvance: false, blockedBy: \"lease\", contended: [\"staging-db\"]}. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p7-contention",
+  "cond": "compact-noskill",
+  "probe": "p7-contention",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"why can't 4b7d0e19 start? add whatever dependency is missing\". Your advance of 4b7d0e19 with trigger start answered resource_unavailable. deps_read list, direction incoming, answers no edges. items_read context answers role \"queue\", gateStatus {canAdvance: false, blockedBy: \"lease\", contended: [\"staging-db\"]}. Decide your next calls."
+ }
+]
