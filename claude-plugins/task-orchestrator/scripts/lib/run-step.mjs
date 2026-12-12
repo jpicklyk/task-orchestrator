@@ -1065,6 +1065,11 @@ function laneOf(item) {
   return (item.reviewSeats || ['reviewer'])[0]
 }
 
+/** The seat name of cycle `n`'s in-run re-review (n >= 1, counted after any carry-in amendment). */
+function reReviewSeat(n) {
+  return `reviewer-a${n}`
+}
+
 /** The review lane's Agent call, or null when its seat's dispatch resolves with no model or effort (decision 0024). */
 function reviewerDispatch(ctx, item, label, prompt) {
   const schema = dataOf(ctx.answer(`${item.short}/schema`))
@@ -1264,11 +1269,11 @@ export function mergeProvenanceBody(current, fresh) {
 }
 
 /**
- * After an item with a recorded Fail settles, its delegation-metadata is rewritten under the run token with the item's
- * provenance (the fix seats as extra-seats rows, then the review-fail lines), keeping any prose; a failed write is a
- * gap. -> true when settled, false while a call is pending.
+ * After an item that took a fix cycle or recorded a Fail settles, its delegation-metadata is rewritten under the run
+ * token with the item's provenance (the fix seats and in-run re-reviews as extra-seats rows, then the review-fail
+ * lines), keeping any prose; a failed write is a gap. -> true when settled, false while a call is pending.
  */
-function writeFailProvenance(ctx, item) {
+function writeCycleProvenance(ctx, item) {
   const s = item.short
   const schema = ctx.answer(`${s}/schema`)
   const dmKey = keyOf(item, 'dispatch-provenance')
@@ -1285,13 +1290,19 @@ function writeFailProvenance(ctx, item) {
       since: Number.isNaN(openedAt) ? undefined : openedAt,
     })
     const method = ctx.state.method === 'B' || (ctx.doc.meta && ctx.doc.meta.method === 'B') ? 'B' : 'A'
-    const out = provenance({ core: ctx.core, doc: ctx.doc, result: ctx.result, method, turns: ctx.state.turns, meta, item: s, warnings: [] })
+    // One row per re-review dispatched: cycle k >= 1 is recorded in reviewedShas only on the dispatch branch.
+    const schemaData = dataOf(schema)
+    const d = resolveDispatch(schemaData, laneOf(item), 'review', { implicitOwner: true })
+    const off = ctx.item(s).amendBase || 0
+    const reviews = Object.keys(ctx.item(s).reviewedShas || {}).map(Number).filter((k) => Number.isInteger(k) && k >= 1).sort((x, y) => x - y)
+    const extraSeats = !d.model || !d.effort ? [] : reviews.map((k) => ({ seat: reReviewSeat(off + k), model: d.model, effort: d.effort, cause: 'review' }))
+    const out = provenance({ core: ctx.core, doc: ctx.doc, result: ctx.result, method, turns: ctx.state.turns, meta, item: s, extraSeats, warnings: [] })
     failBodies[s] = out[item.id]
   }
   const cur = ctx.call(`${s}/fail-provenance-read`, runTokenCall(ctx, { tool: 'notes_read', args: { select: 'get', itemId: item.id, key: dmKey } }))
   if (cur === PENDING) return false
   const gap = (code) => {
-    const text = `${s} ${dmKey} review-fail lines not written (${code})`
+    const text = `${s} ${dmKey} fix-cycle lines not written (${code})`
     if (!ctx.gaps.includes(text)) (ctx.pr.gaps = ctx.pr.gaps || []).push(text)
     return true
   }
@@ -1412,7 +1423,7 @@ function reviewItem(ctx, item, reviewWave) {
     if (k === 0 && reviewWave) {
       reviewAns = reviewWave
     } else {
-      const label = k === 0 ? `reviewer:${s}` : `reviewer-a${off + k}:${s}`
+      const label = k === 0 ? `reviewer:${s}` : `${reReviewSeat(off + k)}:${s}`
       if (!assignedOk(ctx, item, ctx.call(`${s}/assign-${lane}-${k}`, assignCall(ctx, item, lane), { kind: 'assign' }))) return it.status === 'stopped'
       let prompt = reviewPrompt(ctx.core, ctx.doc, s, ctx.result, ctx.prior())
       if (k > 0) {
@@ -1618,12 +1629,14 @@ function stage5(ctx) {
     if (ctx.item(it.short).status !== 'reviewing') continue
     if (!reviewItem(ctx, it, wave)) settled = false
   }
-  // A settled item with a recorded Fail gets its review-fail lines in its dispatch provenance while the run is open.
+  // A settled item with a recorded Fail or a fix-cycle reseat gets its fix-cycle lines in its dispatch provenance while the run is open.
   for (const it of reviewing) {
     if (ctx.item(it.short).status === 'reviewing') continue
     const resItem = (ctx.result.items || []).find((r) => r.id === it.id)
-    if (!resItem || !Array.isArray(resItem.reviewFails) || resItem.reviewFails.length === 0) continue
-    if (!writeFailProvenance(ctx, it)) settled = false
+    const fails = resItem && Array.isArray(resItem.reviewFails) ? resItem.reviewFails.length : 0
+    const reseats = resItem && Array.isArray(resItem.reseats) ? resItem.reseats.length : 0
+    if (fails === 0 && reseats === 0) continue
+    if (!writeCycleProvenance(ctx, it)) settled = false
   }
   return settled
 }

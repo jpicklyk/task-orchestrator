@@ -1094,3 +1094,30 @@ test('T9: several findings-register keys pool bytes over writes; with no item th
   const absent = [item(ID_A, { notePurposes: { 'findings-register': 'none-written' } })]
   assert.equal(retroMetrics({ items: absent, noteVolume }).noteVolume.reviewChecklistAvgBytes, null)
 })
+
+test('RM-1: a pending review line takes the passed verdict on the highest loop cycle only', () => {
+  const rows = ['implementer-a1:sonnet:200:medium:review:1/1/1/1', 'implementer-a2:sonnet:50:medium:review:1/1/1/1']
+  const pending = 'Review: pending - verdict in review-checklist\n'
+  const cyc = (tracking, reviewVerdict) => {
+    const it = cycleItem(700, rows, tracking)
+    if (reviewVerdict !== undefined) it.reviewVerdict = reviewVerdict
+    return retroMetrics({ items: [it] }).fixCycle.cycles.map((c) => c.verdict)
+  }
+  assert.deepEqual(cyc(pending, 'pass'), [null, 'pass'])
+  assert.deepEqual(cyc(pending), [null, null])
+  assert.deepEqual(cyc(pending, 'maybe'), [null, null])
+  assert.deepEqual(cyc('Review: approved after A2\n', 'fail'), [null, 'approved'])
+})
+
+test('RM-2: the retro-metrics command reads the register a pending line names and passes its last verdict', async () => {
+  const bodies = {
+    'session-tracking': 'Review: pending - verdict in review-checklist',
+    'delegation-metadata': withExtras(structured({ run: 'r-1' }), ['implementer-a1:sonnet:200:medium:review:1/1/1/1']),
+    'review-checklist': 'O1: a thing\nVerdict: Pass',
+  }
+  const { doc, calls } = await purposeRun({
+    notes_read: (body) => (bodies[body.key] !== undefined ? ok({ id: 'n1', key: body.key, body: bodies[body.key] }) : err(404, 'not_found')),
+  })
+  assert.equal(doc.fixCycle.cycles[0].verdict, 'pass')
+  assert.ok(calls.filter((c) => c.tool === 'notes_read').some((c) => c.body.key === 'review-checklist'))
+})

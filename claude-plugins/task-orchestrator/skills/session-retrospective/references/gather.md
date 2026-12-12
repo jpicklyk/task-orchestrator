@@ -15,6 +15,6 @@ node "<helper>" retro-metrics --root <rootId> --run <runId> [--run <runId>]... [
 **Notes.** Per item (20 at most) `get` only its closure-record note (`notePurposes` key; unmarked: `session-tracking`). Defect inputs:
 
 - **Observations:** `list` `type: agent-observation`, `createdAfter` the earliest run `openedAt` (no `--run`: earliest in-scope `createdAt`, else now minus 24h), `fields: ["summary"]`, `limit: 200`, following `page.next` while a page is full; keep only rows whose title or summary names an in-scope id (8 hex compared; run labels of 8 or more characters count); skip `retro-reported`; `get` `observation-detail` (20 at most).
-- **Review record:** only items with a fix cycle (`after A<n>`) or Deviations or Friction not `none` (at most 10): `get` the finding-dispositions note (unmarked: `orchestrator-confirmation`); for its `follow-up` and `accepted:` lines read the findings-register note once (unmarked: `review-checklist`, else the first review note).
+- **Review record:** only items with a fix cycle (`after A<n>`, or listed in `fixCycle.cycles`) or Deviations or Friction not `none` (at most 10): `get` the finding-dispositions note (unmarked: `orchestrator-confirmation`); for its `follow-up` and `accepted:` lines read the findings-register note once (unmarked: `review-checklist`, else the first review note).
 
 A `measured: false` document or section is a gap: say so. No items in scope, or no closure-record note: exit with `No implementation run data found. Nothing to retrospect.`

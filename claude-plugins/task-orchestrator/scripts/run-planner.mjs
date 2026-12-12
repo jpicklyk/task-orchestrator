@@ -41,6 +41,7 @@ import { resolveOrchestratorEntryKey } from '../hooks/lib/mcp-registrations.mjs'
 import { projectFacts } from '../hooks/lib/config-reader.mjs';
 import { resolveNotePurposes, purposeKey } from '../hooks/lib/note-purpose.mjs';
 import { projectClasses } from './lib/dispatch-overlay.mjs';
+import { reviewPendingKey, parseFindingsRegister } from '../hooks/lib/parsed-formats.mjs';
 import { retroMetrics, parseBaselines, CONTRACT as RETRO_METRICS_CONTRACT } from './lib/retro-metrics.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -537,7 +538,7 @@ function retroWallMs(sessionDir, label) {
 }
 
 // gatherRetroItems(a, gaps) -> [{id, type, rootId, delegationMetadata, sessionTracking, notePurposes, purposeFallbacks,
-// schemaNotes}]: --item ids plus every seat and frontier member of each --run, read over REST (shared by retro-metrics and
+// reviewVerdict, schemaNotes}]: --item ids plus every seat and frontier member of each --run, read over REST (shared by retro-metrics and
 // bug-report --root). delegationMetadata and sessionTracking hold the member's dispatch-provenance and closure-record
 // notes, found by purpose in its schema (the legacy keys when none is marked or the schema is unread).
 async function gatherRetroItems(a, gaps) {
@@ -569,6 +570,10 @@ async function gatherRetroItems(a, gaps) {
         note(purposeKey(resolved.keys, 'dispatch-provenance')),
         note(purposeKey(resolved.keys, 'closure-record'))
       ]);
+      // A pending review line names the register whose last verdict the cycles take.
+      const pendingKey = reviewPendingKey(sessionTracking);
+      const register = pendingKey ? await note(pendingKey) : null;
+      const reviewVerdict = register ? parseFindingsRegister(register).verdicts.at(-1) || null : null;
       // items_read get answers the item itself in data (type and rootId at the top level).
       return {
         id,
@@ -576,6 +581,7 @@ async function gatherRetroItems(a, gaps) {
         rootId: item && typeof item.rootId === 'string' ? item.rootId : null,
         delegationMetadata,
         sessionTracking,
+        reviewVerdict,
         notePurposes: resolved.keys,
         purposeFallbacks: resolved.fallbacks,
         schemaNotes

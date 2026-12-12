@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   hasSeatLine, sessionTrackingClean, parseDefects, parseFindingsRegister, parseTestPlan, REVIEW_VERDICTS, DISPOSITION_RE, DISPOSED_COUNT_RE, LATE_LINE_RE,
-  subjectTag, RULING_LINE_RE,
+  subjectTag, RULING_LINE_RE, reviewPendingKey,
 } from '../lib/parsed-formats.mjs';
 import { parseDefects as metricsParseDefects } from '../../scripts/lib/retro-metrics.mjs';
 
@@ -136,4 +136,12 @@ test('T11 subjectTag reads the first tag; RULING_LINE_RE reads an A<n> ruling li
   for (const ok of ['A1: x', 'A12: y']) assert.ok(RULING_LINE_RE.test(ok), ok);
   for (const bad of ['a1: x', ' A1: x', 'B1: x']) assert.ok(!RULING_LINE_RE.test(bad), bad);
   assert.equal(RULING_LINE_RE.global, false);
+});
+
+test('PF-1 reviewPendingKey reads only the exact pending line', () => {
+  assert.equal(reviewPendingKey('Outcome: success\nReview: pending - verdict in review-findings'), 'review-findings');
+  assert.equal(reviewPendingKey('Review: pending - verdict in review-findings  \r\nNext: x'), 'review-findings');
+  for (const bad of ['- Review: pending - verdict in review-findings', ' Review: pending - verdict in k', 'Review: approved after A1', 'Review: pending - verdict in', null, undefined, 7]) {
+    assert.equal(reviewPendingKey(bad), null, String(bad));
+  }
 });

@@ -50,6 +50,22 @@ export function sessionTrackingClean(body) {
   return isNone(line('Friction')) && isNone(line('Deviations'));
 }
 
+// Key: grammar.closure-record (the pending review line)
+
+/**
+ * reviewPendingKey(body) -> the note key of the first line that is exactly `Review: pending - verdict in <key>`
+ * (trailing spaces, tabs and a carriage return trimmed; no bullet, no indent), or null when there is none or body
+ * is not a string.
+ */
+export function reviewPendingKey(body) {
+  if (typeof body !== 'string') return null
+  for (const line of body.replace(/\r\n/g, '\n').split('\n')) {
+    const m = /^Review: pending - verdict in (\S+)[ \t\r]*$/.exec(line)
+    if (m) return m[1]
+  }
+  return null
+}
+
 // Key: grammar.closure-record (the Friction `defect:` form)
 const lf = (text) => String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 

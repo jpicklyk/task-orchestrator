@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { parseProvenance, parseExtraSeats, parseLayerMeters, parseReviewFails, STRUCTURED_RE, FIX_CYCLE_SEAT_RE, REVIEW_FAIL_RE, REVIEW_FAIL_CLASSES } from '../provenance-lib.mjs';
 import { TOOLS } from '../../hooks/lib/tool-names.mjs';
 import { readClaudeCodeSection, childBlock } from '../../hooks/lib/config-reader.mjs';
-import { parseDefects } from '../../hooks/lib/parsed-formats.mjs';
+import { parseDefects, REVIEW_VERDICTS } from '../../hooks/lib/parsed-formats.mjs';
 import { LEGACY_PURPOSE_KEYS, purposeKey, fallbackLine } from '../../hooks/lib/note-purpose.mjs';
 
 export const CONTRACT = 'run-wave/retro-metrics-v1';
@@ -302,6 +302,15 @@ function fixCycleOf(analysed, perRun) {
       loop.get(key).rows.push(r);
     }
   }
+  // A pending review line names a register whose last verdict the gatherer passes as reviewVerdict: it goes to the
+  // item's highest loop cycle unless an `after A<n>` line already gave that cycle one.
+  for (const a of analysed) {
+    const v = a.item && a.item.reviewVerdict;
+    if (typeof v !== 'string' || !REVIEW_VERDICTS.includes(v)) continue;
+    const last = Math.max(0, ...[...loop.values()].filter((c) => c.item === a.item.id).map((c) => c.cycle));
+    const key = `${a.item.id}\u0000${last}`;
+    if (last > 0 && !verdicts.has(key)) verdicts.set(key, v);
+  }
   const cycles = [...loop.values()].map((c) => {
     const s = sumKnown(c.rows.map((r) => r.tokens));
     return {
@@ -520,8 +529,10 @@ function selfOf(self, runTokens) {
  * retroMetrics(input) -> the 'run-wave/retro-metrics-v1' document.
  * input = {
  *   items: [{id, type?, runId?, delegationMetadata?: string|null, sessionTracking?: string|null,
- *            notePurposes?: {<purpose>: <note key>}, purposeFallbacks?: [{purpose, key}]}], delegationMetadata and
- *            sessionTracking being the dispatch-provenance and closure-record notes,
+ *            notePurposes?: {<purpose>: <note key>}, purposeFallbacks?: [{purpose, key}], reviewVerdict?: string|null}],
+ *            delegationMetadata and sessionTracking being the dispatch-provenance and closure-record notes, reviewVerdict
+ *            the last verdict of the register a `Review: pending - verdict in <key>` line names (a REVIEW_VERDICTS value;
+ *            any other value is ignored),
  *   layerLines?: string[]                  extra 'layer-meters=' lines (the run report's); lines inside a
  *                                          delegationMetadata body are found too,
  *   sessionMeters?: session-meters-v1 doc  (run-planner session-meters output) or null,

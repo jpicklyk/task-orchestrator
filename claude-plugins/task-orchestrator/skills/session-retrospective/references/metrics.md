@@ -69,7 +69,7 @@ A line `layer-meters=<layer>:<i>/<cw>/<cr>/<o>,... run=<runId>[ session-window=r
 
 A failed review or test sends the fix to a fresh seat at a raised effort (base effort plus a step of 1 plus the seat's earlier review or test cycles, capped at the ceiling), so the failure loop is measured. The loop is every `-a<n>` extra-seats row with cause `review` or `test`: the amending planner, the implementer, the test author and the re-review of each cycle `A<n>`. Carry-in and breach rows are reported apart and are not in the loop. For a fix-cycle run (`<runId>-a<n>`) the figures cover the base run's whole loop, every cycle so far.
 
-`fixCycle` carries: per cycle the item, cycle number, cause, seats, model, effort, tokens and verdict (read from the `Review: <verdict> after A<n>` line of the item's closure-record note); `loopTokens`; `runTokens` (the run's `tokens=` plus every `extra-seats` row); `loopShare` (loop over run, a fraction); `unknownTokenSeats` (rows reading `unknown`).
+`fixCycle` carries: per cycle the item, cycle number, cause, seats, model, effort, tokens and verdict (the word of the `Review: <verdict> after A<n>` line of the item's closure-record note, else, for a `Review: pending - verdict in <key>` line, the last verdict of the note it names, read by the `retro-metrics` command and applied to the item's last cycle; a value is kept as written, never normalised); `loopTokens`; `runTokens` (the run's `tokens=` plus every `extra-seats` row); `loopShare` (loop over run, a fraction); `unknownTokenSeats` (rows reading `unknown`).
 
 Raise a finding when any of these holds. They are starting thresholds to revisit after a few runs; the lever is `escalation.ceiling` in the plugin's dispatch policy (one level lower cuts the most expensive step):
 
