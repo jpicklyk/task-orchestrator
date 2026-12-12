@@ -116,7 +116,7 @@ export function orchestratorLineText(opts) {
       ? `${ORCHESTRATOR_RULES_PREFIX} as this session's orchestrator, fetch each of these rule keys with config op "rules"${where} and follow it, in this order: ${rules.join(', ')}.`
       : `${ORCHESTRATOR_RULES_PREFIX} no rule keys are bound to this session's orchestrator.`;
   if (skills.length > 0) {
-    text += ` ${ORCHESTRATOR_SKILLS_PREFIX} invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: ${skills.join(', ')}.`;
+    text += ` ${ORCHESTRATOR_SKILLS_PREFIX} invoke each of these skills with the Skill tool before you act on any event, plan or dispatch work, in this order: ${skills.join(', ')}.`;
   }
   if (degradations.length > 0) text += ` Skipped: ${degradations.join('; ')}.`;
   if (o.servedKnown !== true && rules.length > 0) text += ' A not_found answer for a key: skip that key.';

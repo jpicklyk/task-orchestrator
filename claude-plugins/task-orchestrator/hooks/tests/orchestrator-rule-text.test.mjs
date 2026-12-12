@@ -35,7 +35,7 @@ const HEAD = "ORCHESTRATOR RULES: as this session's orchestrator, follow the rul
 const FETCH = `Fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: `;
 const NOT_READ =
   " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.";
-const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: ';
+const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you act on any event, plan or dispatch work, in this order: ';
 
 const tracked = [];
 after(() => {
