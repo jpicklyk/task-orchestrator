@@ -415,11 +415,6 @@ function noteLimitSentences(baseStage, keys) {
   return out
 }
 
-/**
- * The escalation step of a new fix-cycle row: 1 + the earlier ledger rows of the same base seat
- * (lower cycle, another seat id) whose cause is review or test. A row with no cause (written before
- * causes were recorded) counts, which matches the old rule of one level per cycle.
- */
 // A copy of plan whose project.verify entries that list baseSeat also list seat; the input is not mutated.
 function withFixSeatVerify(plan, baseSeat, seat) {
   const verify = plan && plan.project && plan.project.verify
@@ -432,6 +427,11 @@ function withFixSeatVerify(plan, baseSeat, seat) {
   return Object.assign({}, plan, { project: Object.assign({}, plan.project, { verify: copy }) })
 }
 
+/**
+ * The escalation step of a new fix-cycle row: 1 + the earlier ledger rows of the same base seat
+ * (lower cycle, another seat id) whose cause is review or test. A row with no cause (written before
+ * causes were recorded) counts, which matches the old rule of one level per cycle.
+ */
 function escalationStep(ledger, seat, baseSeat, cycle) {
   let n = 0
   for (const r of ledger) {
