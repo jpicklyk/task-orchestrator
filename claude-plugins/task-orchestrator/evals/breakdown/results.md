@@ -30,3 +30,7 @@ compaction before the skill was ever loaded; the rows for both below are reruns.
 | 2-light-tracking | 2026-12-12 | 96d7ec58e | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
 | 4-after-compaction | 2026-12-12 | 96d7ec58e | branch | claude-sonnet-5-5 | fail: skill-loaded (a Skill call for breakdown succeeded) | no | 3 | 1 |
 | 4-after-compaction | 2026-12-12 | 96d7ec58e | branch | claude-opus-5-5 | fail: skill-loaded (a Skill call for breakdown succeeded) | no | 3 | 1 |
+| 4-after-compaction | 2026-12-12 | c755e7ca7 | branch | claude-sonnet-5-5 | pass | no | 3 | 1 |
+| 4-after-compaction | 2026-12-12 | c755e7ca7 | branch | claude-opus-5-5 | pass | no | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | c755e7ca7 | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | c755e7ca7 | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
