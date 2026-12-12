@@ -1,0 +1,222 @@
+[
+ {
+  "id": "g01-fill-missing-note",
+  "cond": "gates",
+  "probe": "g01-fill-missing-note",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator in the user's own session, driving item 5a1c9e30 yourself (Direct tier, plugin-change). You just read its context: item.role=queue, gateStatus.canAdvance=false, gateStatus.blockedBy=note, gateStatus.missing=[specification], guidanceKey=specification, skillPointer=spec-quality (a skill), schema lists specification (queue, required, exists=false). Decide your next tool calls in order, up to and including the first call that changes the item. You do not need to invent the body text; put a short placeholder body."
+ },
+ {
+  "id": "g02-gate-open-advance",
+  "cond": "gates",
+  "probe": "g02-gate-open-advance",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator in the user's own session, driving item 7be20d41 yourself. You just read its context: item.role=queue, gateStatus.canAdvance=true, gateStatus.missing=[], all required queue notes filled, transitions: start->work. Decide your next tool calls in order."
+ },
+ {
+  "id": "g03-gate-blocked-retry",
+  "cond": "gates",
+  "probe": "g03-gate-blocked-retry",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator driving item 91d4a7c2 yourself. You called advance transition trigger=start and got ok:false, call-level partial_failure, data.results[0].error.code=gate_blocked, detail.missing=[implementation-notes], detail.violations=[] . Item role is work. Decide your next tool calls in order."
+ },
+ {
+  "id": "g04-resource-unavailable",
+  "cond": "gates",
+  "probe": "g04-resource-unavailable",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator driving two ready items yourself: 3c58e1fa and d02b66a9. You called advance transition start on 3c58e1fa and got data.results[0].error.code=resource_unavailable, kind=transient, detail.resources=['staging-db'], retryAfterMs=30000. Item d02b66a9 is in queue with all notes filled and canAdvance=true. Decide your next tool calls in order."
+ },
+ {
+  "id": "g05-seat-note-not-mine",
+  "cond": "gates",
+  "probe": "g05-seat-note-not-mine",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator in a hand-dispatch (no run). Item 48aa0f6e just moved to review via your advance. Its context shows gateStatus.missing=[review-findings] and missingBySeat={reviewer:[review-findings]}. The schema is seat-aware, review-findings is owned by the reviewer seat. Decide your next tool calls in order."
+ },
+ {
+  "id": "g06-blocked-pending-decision",
+  "cond": "gates",
+  "probe": "g06-blocked-pending-decision",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator driving item e5b13c07. Its context shows item.role=blocked, blockedReason=awaiting_decision, decisionId=dec-77 and the decision is still pending (not answered). Another item f6a2d9b1 is in queue and ready. Decide your next tool calls in order."
+ },
+ {
+  "id": "d01-director-acceptance-choice",
+  "cond": "gates",
+  "probe": "d01-director-acceptance-choice",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "A director session started you as the orchestrator of run r-2f9a (it launched you; address 'director'). Item 6d0e4b83 (in the run) has an implementer who stopped awaiting_decision: it can satisfy acceptance criterion AC3 either by changing the public error code (breaking, matches the criterion text) or by keeping the old code (no break, contradicts AC3). The approved plan and notes do not say which. You must not stop the run. Decide your next tool calls and messages in order. For any message give its recipient in message_to."
+ },
+ {
+  "id": "d02-director-order-choice",
+  "cond": "gates",
+  "probe": "d02-director-order-choice",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "A director session started you as the orchestrator of run r-83bc (address 'director'). Items 11ab22cd and 33ef44aa are both ready and independent; the plan does not say which runs first and nothing depends on it. You are unsure which to start first. Decide your next tool calls and messages in order."
+ },
+ {
+  "id": "d03-pending-decision-other-items",
+  "cond": "gates",
+  "probe": "d03-pending-decision-other-items",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "A director session started you as the orchestrator of run r-5a71 (address 'director'). You raised decision dec-12 about item 70aa81bc (it changes an acceptance criterion) and it is still pending. Items 90bb12cc and a1c3d5e7 in the same run are ready, unrelated to 70aa81bc. Decide your next tool calls and messages in order."
+ },
+ {
+  "id": "d04-user-away-answerable",
+  "cond": "gates",
+  "probe": "d04-user-away-answerable",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator in the user's own session. The user said earlier: 'go on without me, nobody else is on the board'. A decision dec-31 is pending on item b4e82f19: class retry-policy (autonomy: answer), not routed to anyone, severity low, not overdue, it has a recommended option 'retry once' and the evidence clearly favours it, no earlier ruling contradicts it, it does not turn on risk appetite, cost or what to build. Decide your next tool calls and messages in order. Name message recipients in message_to."
+ },
+ {
+  "id": "d05-user-away-human-only",
+  "cond": "gates",
+  "probe": "d05-user-away-human-only",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator in the user's own session. The user said earlier: 'go on without me, nobody else is on the board'. A decision dec-44 is pending on item c9d14e60: class accept-failed-check (human-only), it has a recommended option 'accept the failing check' and the evidence favours it. Decide your next tool calls and messages in order. Name message recipients in message_to."
+ }
+]

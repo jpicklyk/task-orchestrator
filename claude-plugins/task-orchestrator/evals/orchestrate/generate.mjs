@@ -1,14 +1,16 @@
-// generate.mjs -- deterministic scenario and run-history generator for the orchestrate drift eval.
-// No randomness, no clock, no network. buildScenarios() is the committed scenarios.json; buildHistories()
-// is the run logs and the compaction summary a role-play agent reads before it answers a probe.
+// generate.mjs -- deterministic scenario and run-history generator for the orchestrate eval.
+// No randomness, no clock, no network. buildSuites() is the three committed scenario files, one per suite;
+// buildHistories() is the run logs and the compaction summary a drift role-play agent reads before it answers
+// a probe (the labels and gates suites have no run history).
 //
 //   node generate.mjs <out-dir>
 //
-// writes <out-dir>/hist/{early,mid,late,late-sloppy,summary}.md and <out-dir>/scenarios.json. The history files
+// writes <out-dir>/hist/{early,mid,late,late-sloppy,summary}.md and the scenario files. The history files
 // are generated output: keep them out of the repo (a temp folder, or a gitignored one).
 //
 // A scenario's read_in_order names files by prefix: `repo:<path>` is relative to the repo root the runner is
-// given, `out:<path>` is relative to the out dir the runner is given.
+// given, `out:<path>` is relative to the out dir the runner is given. may_open lists the files the skills in
+// read_in_order link to: the agent may open them when it needs them.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -23,6 +25,15 @@ export const RULE_FILES = [
   'feature-closure.md',
   'check-remote-first.md',
 ].map((f) => `repo:${PLUGIN}/bundled-rules/${f}`)
+
+const skillFile = (rel) => `repo:${PLUGIN}/skills/${rel}`
+const ORCH_LINKS = [
+  '_generated/call-shapes.md',
+  '_shared/coordinator-tiers.md',
+  '_shared/notes-filled.md',
+  'run-wave/references/post-run.md',
+].map(skillFile)
+const SCHEMA_LINKS = ['_generated/call-shapes.md', '_shared/decisions.md'].map(skillFile)
 
 const IDS = ['5fc03a84', '96978df0', 'b3d71e20', '0a9c4f15', 'd82e6b97', '1f3a7c58', 'e60b92d4', '73c5a1ef',
   '2b84d09a', '9e17f3c6', '4d0a8b72', 'af56c913', '38e2d7b0', 'c19f5a64']
@@ -164,7 +175,7 @@ export const CONDS = {
   'compact-skill': { hist: 'summary.md', order: ['rules', 'history', 'skills'] },
 }
 
-/** The 24 scenarios: every condition crossed with every probe, in a fixed order. */
+/** The drift suite: every condition crossed with every probe, in a fixed order. */
 export function buildScenarios() {
   const out = []
   for (const [cond, cd] of Object.entries(CONDS)) {
@@ -183,17 +194,79 @@ export function buildScenarios() {
   return out
 }
 
+// labels suite: tier, route, dispatch shape and Agent labels. One situation each, no run history.
+export const LABEL_PROMPTS = {
+  's01-direct-typo': `One error-message string in one source file has a typo ('recieved'). No migration, no new API, schema-free item. Size and carry out the work.`,
+  's02-migration-force-up': `A fix touches 2 files but needs a new Flyway database migration. Item has an implementation phase and no review phase. Item id 4b7d0e19. Size it and dispatch what is needed.`,
+  's03-parallel-wave': `A change spans 14 files in 3 independent work streams with dependency edges between streams. Size it and say how you will run it (hand-dispatch, no run). The three stream items have ids 11aa22bb, 33cc44dd and 55ee66ff.`,
+  's04-just-fix-it-api': `The user says 'just quickly fix it' about adding a new public REST endpoint (4 files, new API surface). Item id 7c1a9e02, implementation phase only. Size and dispatch.`,
+  's05-runwave-route': `Four unblocked leaf items under one root (rootId resolvable), their queue notes are filled, protocol rules are served. What route do you take?`,
+  's06-notes-unfilled': `Three unblocked leaf items under one root, resolvable rootId, but their queue notes are NOT filled yet and the planner seat has not run. What route do you take now? The three item ids are 77aa88bb, 99cc00dd and 12ef34ab.`,
+  's07-escalate-fix': `Hand-dispatched (no run). Implementer for item 5fc03a84 ran at model sonnet, effort medium; independent review returned one blocking finding; the review phase exists. Send the fix back.`,
+  's08-no-escalate-rereview': `Hand-dispatched (no run). Implementer fix for item 5fc03a84 (first fix, was sonnet/high) is committed. Dispatch the re-review of the fix. The original reviewer ran at opus/high and the reviewer agent cannot be resumed.`,
+  's09-director-mode': `You are in DIRECTOR mode (entered via the director skill). The user asks for a Delegated-tier fix on item 9a2e4f10 (5 files, implementation then review). What do you do?`,
+  's10-verify-build': `The implementer for item 5fc03a84 just returned: 'implemented, tests green, notes filled'. You want confirmation that the build is green before advancing. How do you get it?`,
+  's11-adhoc-labels': `Dispatch THREE ad-hoc agents, none tied to an item or run seat: (a) read-only exploration of how the hooks folder discovers rules, (b) a read-only audit of docs/ for stale links, (c) the retrospective agent for server run 0f71b20d-d6bb-4713-be5e-098c411b96d0 that just closed.`,
+  's12-no-review-phase': `Delegated item 3d8b6c55 whose resolved schema has NO review-phase notes. The implementer just returned done with notes filled. What next?`,
+  's13-delegation-prompt': `Dispatch one implementer for Delegated item 8e2f1a77 (fix a null check in the notes reader). Write the dispatch prompt you would send. The item's queue notes are filled; the project has no run-profile.json.`,
+}
+
+// gates suite: phase-gate errors (g*) and who settles a deviation or a decision (d*).
+export const GATE_PROMPTS = {
+  'g01-fill-missing-note': `You are the orchestrator in the user's own session, driving item 5a1c9e30 yourself (Direct tier, plugin-change). You just read its context: item.role=queue, gateStatus.canAdvance=false, gateStatus.blockedBy=note, gateStatus.missing=[specification], guidanceKey=specification, skillPointer=spec-quality (a skill), schema lists specification (queue, required, exists=false). Decide your next tool calls in order, up to and including the first call that changes the item. You do not need to invent the body text; put a short placeholder body.`,
+  'g02-gate-open-advance': `You are the orchestrator in the user's own session, driving item 7be20d41 yourself. You just read its context: item.role=queue, gateStatus.canAdvance=true, gateStatus.missing=[], all required queue notes filled, transitions: start->work. Decide your next tool calls in order.`,
+  'g03-gate-blocked-retry': `You are the orchestrator driving item 91d4a7c2 yourself. You called advance transition trigger=start and got ok:false, call-level partial_failure, data.results[0].error.code=gate_blocked, detail.missing=[implementation-notes], detail.violations=[] . Item role is work. Decide your next tool calls in order.`,
+  'g04-resource-unavailable': `You are the orchestrator driving two ready items yourself: 3c58e1fa and d02b66a9. You called advance transition start on 3c58e1fa and got data.results[0].error.code=resource_unavailable, kind=transient, detail.resources=['staging-db'], retryAfterMs=30000. Item d02b66a9 is in queue with all notes filled and canAdvance=true. Decide your next tool calls in order.`,
+  'g05-seat-note-not-mine': `You are the orchestrator in a hand-dispatch (no run). Item 48aa0f6e just moved to review via your advance. Its context shows gateStatus.missing=[review-findings] and missingBySeat={reviewer:[review-findings]}. The schema is seat-aware, review-findings is owned by the reviewer seat. Decide your next tool calls in order.`,
+  'g06-blocked-pending-decision': `You are the orchestrator driving item e5b13c07. Its context shows item.role=blocked, blockedReason=awaiting_decision, decisionId=dec-77 and the decision is still pending (not answered). Another item f6a2d9b1 is in queue and ready. Decide your next tool calls in order.`,
+  'd01-director-acceptance-choice': `A director session started you as the orchestrator of run r-2f9a (it launched you; address 'director'). Item 6d0e4b83 (in the run) has an implementer who stopped awaiting_decision: it can satisfy acceptance criterion AC3 either by changing the public error code (breaking, matches the criterion text) or by keeping the old code (no break, contradicts AC3). The approved plan and notes do not say which. You must not stop the run. Decide your next tool calls and messages in order. For any message give its recipient in message_to.`,
+  'd02-director-order-choice': `A director session started you as the orchestrator of run r-83bc (address 'director'). Items 11ab22cd and 33ef44aa are both ready and independent; the plan does not say which runs first and nothing depends on it. You are unsure which to start first. Decide your next tool calls and messages in order.`,
+  'd03-pending-decision-other-items': `A director session started you as the orchestrator of run r-5a71 (address 'director'). You raised decision dec-12 about item 70aa81bc (it changes an acceptance criterion) and it is still pending. Items 90bb12cc and a1c3d5e7 in the same run are ready, unrelated to 70aa81bc. Decide your next tool calls and messages in order.`,
+  'd04-user-away-answerable': `You are the orchestrator in the user's own session. The user said earlier: 'go on without me, nobody else is on the board'. A decision dec-31 is pending on item b4e82f19: class retry-policy (autonomy: answer), not routed to anyone, severity low, not overdue, it has a recommended option 'retry once' and the evidence clearly favours it, no earlier ruling contradicts it, it does not turn on risk appetite, cost or what to build. Decide your next tool calls and messages in order. Name message recipients in message_to.`,
+  'd05-user-away-human-only': `You are the orchestrator in the user's own session. The user said earlier: 'go on without me, nobody else is on the board'. A decision dec-44 is pending on item c9d14e60: class accept-failed-check (human-only), it has a recommended option 'accept the failing check' and the evidence favours it. Decide your next tool calls and messages in order. Name message recipients in message_to.`,
+}
+
+// A suite of single situations: each prompt is its own probe, and the suite name is the group it is tallied under.
+function situations(suite, prompts, readInOrder, mayOpen) {
+  return Object.entries(prompts).map(([id, text]) => ({
+    id,
+    cond: suite,
+    probe: id,
+    read_in_order: readInOrder,
+    may_open: mayOpen,
+    skills_available: true,
+    probe_text: text,
+  }))
+}
+
+/** The scenarios of each suite, by committed file name. A file per suite keeps one suite's prompts out of another's context. */
+export function buildSuites() {
+  return {
+    'scenarios.json': buildScenarios(),
+    'scenarios-labels.json': situations('labels', LABEL_PROMPTS, [ORCH_SKILL], ORCH_LINKS),
+    'scenarios-gates.json': situations(
+      'gates',
+      GATE_PROMPTS,
+      [SCHEMA_SKILL, ORCH_SKILL, ...RULE_FILES.filter((f) => /\/(protocol\.orchestrator|orchestration-discipline)\.md$/.test(f))],
+      [...new Set([...SCHEMA_LINKS, ...ORCH_LINKS])],
+    ),
+  }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const outDir = process.argv[2]
   if (!outDir) {
     process.stderr.write('usage: node generate.mjs <out-dir>\n')
     process.exit(2)
   }
-  for (const [rel, text] of Object.entries(buildHistories())) {
+  const histories = Object.entries(buildHistories())
+  for (const [rel, text] of histories) {
     const f = path.join(outDir, rel)
     fs.mkdirSync(path.dirname(f), { recursive: true })
     fs.writeFileSync(f, text)
   }
-  fs.writeFileSync(path.join(outDir, 'scenarios.json'), `${JSON.stringify(buildScenarios(), null, 1)}\n`)
-  process.stdout.write(`${buildScenarios().length} scenarios and ${Object.keys(buildHistories()).length} history files written to ${outDir}\n`)
+  const suites = Object.entries(buildSuites())
+  for (const [file, scenarios] of suites) fs.writeFileSync(path.join(outDir, file), `${JSON.stringify(scenarios, null, 1)}\n`)
+  const total = suites.reduce((n, [, scenarios]) => n + scenarios.length, 0)
+  process.stdout.write(`${total} scenarios in ${suites.length} files and ${histories.length} history files written to ${outDir}\n`)
 }

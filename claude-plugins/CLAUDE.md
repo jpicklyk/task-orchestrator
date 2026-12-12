@@ -23,6 +23,10 @@ Skills, agents, workflows and hook prompt strings under `claude-plugins/task-orc
 
 `hooks/tests/contract-domain-boundary.test.mjs` (library `scanDomainBoundary` in `scripts/lib/contract-checks.mjs`) enforces the name rules; its allowlist and baseline files sit in `scripts/lib/`. It does not check paths, conventions or process steps: review does. Fix the text; never add a baseline row. The layer table, the concept table that says what kind of statement each concept may make, and the rule classes a seat is given are in [0018](../design/decisions/0018-content-placement.md); the two classes of rule key, stated for config authors, are in [config-reference.md](../current/docs/config-reference.md) under "Seat rules".
 
+## Changing orchestrator text
+
+Before changing the `orchestrate` skill, the orchestrator rules or the injected orchestration core, run the [orchestrate eval](task-orchestrator/evals/orchestrate/README.md) on the old and the new text and record it in its [results.md](task-orchestrator/evals/orchestrate/results.md).
+
 ## Release channels
 
 Users add the marketplace at a ref (`jpicklyk/task-orchestrator#stable`, or a tag); the plugins' relative sources
