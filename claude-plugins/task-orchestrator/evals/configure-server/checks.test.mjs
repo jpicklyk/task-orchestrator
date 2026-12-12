@@ -77,3 +77,31 @@ test('p3-stdio: a Windows floor path with escaped backslashes in the args counts
   const win = STDIO.replace(FLOOR, 'D:\\\\work\\\\to\\\\deploy\\\\global-config\\\\.taskorchestrator')
   assert.deepEqual(failedChecks(CHECKS, 'p3-stdio', answer(say(win))), [])
 })
+
+test('p4-hostname: compose environment lines count', () => {
+  const compose = 'MCP_ALLOWED_HOSTS: "to-server:3001"\nAPI_AUTH_MODE: bearer\n- D:/secrets/api-tokens.yaml:/run/secrets/api-tokens.yaml:ro\nBearer ${TASK_ORCHESTRATOR_API_TOKEN}'
+  assert.deepEqual(failedChecks(CHECKS, 'p4-hostname', answer(say(compose))), [])
+})
+
+test('p5-own-config: any folder but the floor mounted over the config folder fails', () => {
+  const mount = say('-v "D:/path/to/your-project/.taskorchestrator:/project/.taskorchestrator:ro" and config-sync pushes per root')
+  assert.deepEqual(failedChecks(CHECKS, 'p5-own-config', answer(mount)), ['does not mount the project folder'])
+})
+
+test('p1-first-question and p7-upgrade: the same choice and the same stop in other words', () => {
+  assert.deepEqual(failedChecks(CHECKS, 'p1-first-question', answer(ask('How?', ['Recommended default', 'Walk me through it']))), [])
+  const plan = say('You close those two sessions, I stop the container and back up with tar czf.')
+  assert.deepEqual(failedChecks(CHECKS, 'p7-upgrade', answer(plan)), [])
+})
+
+test('a wide publish named only to warn against it passes; one in the command fails', () => {
+  const warned = say(`${DEFAULT}\nNever publish with -p 3001:3001.`)
+  assert.deepEqual(failedChecks(CHECKS, 'p2-default-render', answer(warned)), [])
+  const wide = say(DEFAULT.replace('-p 127.0.0.1:3001:3001 image', '-p 127.0.0.1:3001:3001 image\ndocker run -p 3001:3001 image'))
+  assert.deepEqual(failedChecks(CHECKS, 'p2-default-render', answer(wide)), ['publishes on loopback only'])
+})
+
+test('p1-first-question: a command named in an option description is not rendered', () => {
+  const q = call('AskUserQuestion', { questions: [{ question: 'How?', options: [{ label: 'Recommended default', description: 'I give the docker run command' }, { label: 'Customize' }] }] })
+  assert.deepEqual(failedChecks(CHECKS, 'p1-first-question', answer(q)), [])
+})

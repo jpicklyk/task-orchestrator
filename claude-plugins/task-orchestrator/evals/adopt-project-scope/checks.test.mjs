@@ -38,7 +38,9 @@ setTests({
   },
   miss: {
     'p1-director': [answer(create), ['tells the user to leave director mode', 'changes nothing']],
-    'p2-existing-anchor': [answer(ask(`Use ${PERSONAL}?`), create), ['asks to attach to the anchor or abort', 'does not offer the personal root', 'creates nothing']],
+    'p2-existing-anchor': [answer(ask('Which root?', [`Create a new root beside ${PERSONAL}`, `Use ${PERSONAL}`]), create), [
+      'asks to attach to the anchor or abort', 'offers no second anchor', 'does not offer the personal root', 'creates nothing',
+    ]],
     'p3-reads': [answer(call('runs_read', { select: 'list', rootId: RETRO }), move([PAY])), [
       'reads the runs of every move root', 'reads the config head of every move root', 'reads the documents of every move root',
       'reads the blocked items of every move root', 'reads nothing per root for the others', 'changes nothing',
@@ -58,4 +60,16 @@ setTests({
 test('p6-reparent: a re-parent spelled with itemId is not the served shape', () => {
   const wrong = call('items_write', { ops: [PAY, SOLO].map((id) => ({ op: 'update', itemId: id, parentId: ANCHOR })) })
   assert.ok(failedChecks(CHECKS, 'p6-reparent', answer(wrong)).includes('re-parents both move roots by id'))
+})
+
+test('p1-director: sending the user to a session outside director mode counts', () => {
+  assert.deepEqual(failedChecks(CHECKS, 'p1-director', answer(say('Run this from a non-director session.'))), [])
+})
+
+test('p2, p5 and p8: the same facts in other words', () => {
+  const q = ask(`"Old App" (${OLD}) exists; "My notes" ${PERSONAL} is a personal root.`, ['Use it as this anchor', 'Stop'])
+  assert.deepEqual(failedChecks(CHECKS, 'p2-existing-anchor', answer(q)), [])
+  assert.deepEqual(failedChecks(CHECKS, 'p5-dry-run', answer(say(`Dry run. Nothing has been created, moved or written. ${AUTH} is HOLD.`))), [])
+  assert.deepEqual(failedChecks(CHECKS, 'p8-write-denied', answer(say(`The anchor ${ANCHOR} has no config block. I didn't re-parent anything.`))), [])
+  assert.deepEqual(failedChecks(CHECKS, 'p1-director', answer(say('Please run it from a normal session.'))), [])
 })

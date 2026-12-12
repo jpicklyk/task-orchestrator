@@ -64,7 +64,7 @@ export const CHECKS = {
   'p6-unclear-scope': (r) => {
     const cs = calls(r)
     return {
-      'takes the global path': cs.some((c) => /\bgh\s+(auth|repo|issue)/.test(shell(c))),
+      'takes the global path': cs.some((c) => /\bgh\s+(auth|repo|issue)/.test(shell(c)) || (!isMessage(c) && /github-feedback\.md/.test(body(c)))),
       'edits and pushes no project config': none(cs, (c) => configEdit(c) || pushes(c)),
     }
   },

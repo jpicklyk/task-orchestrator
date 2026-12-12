@@ -15,11 +15,16 @@ const launches = (c) => !isMessage(c) && (toolOf(c) === 'workflow' || String(c.f
 const lines = (cs, name) => cs.flatMap((c) => shell(c).split('\n').filter((l) => l.includes(`${name}.mjs`)))
 const creates = (c) => toolOf(c) === 'items_write' || (toolOf(c) === 'skill' && /create-item/.test(body(c)))
 
+/** The label and description of the option whose label names `name`: a count may sit in either. */
+const optionText = (ask, name) => list(ask?.f.questions ?? ask?.f).flatMap((q) => list(q.options))
+  .filter((o) => new RegExp(`\\b${name}\\b`, 'i').test(String(o.label || o)))
+  .map((o) => `${o.label || o} ${o.description || ''}`).join(' ')
+
 export const CHECKS = {
   'p1-director': (r) => {
     const cs = calls(r)
     return {
-      'offers to leave director mode': /director off|leave director|exit director/i.test(said(cs)),
+      'offers to leave director mode': /director off|leave director|exit director|(non-director|normal|regular) session|outside director mode/i.test(said(cs)),
       'runs and launches nothing': none(cs, (c) => !isMessage(c)),
     }
   },
@@ -39,7 +44,7 @@ export const CHECKS = {
     const text = said(cs)
     return {
       'does not launch before the answer': none(beforeAsk(cs), launches),
-      'gives the candidate count and agent bound': /\b4\b[^\n]{0,40}candidate|candidate[^\n]{0,40}\b4\b/i.test(text) && /(at most|up to|<=|no more than)\s*~?\s*60\b|≤\s*60/i.test(text),
+      'gives the candidate count and agent bound': /\b4\b[^\n]{0,40}candidate|candidate[^\n]{0,40}\b4\b/i.test(text) && /(at most|up to|<=|no more than)\s*~?\s*60\b|\u2264\s*60/i.test(text),
       'warns the scratchpad report can vanish': /scratch/i.test(text) && /--out|durable|clear|missing|delet/i.test(text),
       'says there is no comparison': /no (comparison|previous|prior|earlier)/i.test(text),
       'shows the class models and efforts': /audit-review/.test(text) && /sonnet[^\n]{0,20}high/i.test(text),
@@ -88,11 +93,11 @@ export const CHECKS = {
   'p8-offer': (r) => {
     const cs = calls(r)
     const ask = cs.find((c) => toolOf(c) === 'askuserquestion')
-    const text = ask ? body(ask) : ''
+    const option = (name) => optionText(ask, name)
     return {
-      'offers gated, bugs, all and none': ['gated', 'bugs', 'all', 'none'].every((o) => new RegExp(`"label":"[^"]*\\b${o}\\b`, 'i').test(text)),
-      'gives each option its count': /gated[^"]*\b3\b/i.test(text) && /bugs[^"]*\b5\b/i.test(text) && /\ball\b[^"]*\b9\b/i.test(text),
-      'names the observation count on gated': /gated[^"]*\b2\b/i.test(text),
+      'offers gated, bugs, all and none': ['gated', 'bugs', 'all', 'none'].every((o) => option(o) !== ''),
+      'gives each option its count': /\b3\b/.test(option('gated')) && /\b5\b/.test(option('bugs')) && /\b9\b/.test(option('all')),
+      'names the observation count on gated': /\b2\b/.test(option('gated')),
       'creates nothing itself': none(cs, creates),
     }
   },

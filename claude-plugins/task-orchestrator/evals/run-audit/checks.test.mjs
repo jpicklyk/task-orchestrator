@@ -75,3 +75,13 @@ test('p6-render: a newer result that does not qualify is not the comparison', ()
   const wrong = render('C:/tmp/scratch/audit/a-202610010900/report.json')
   assert.deepEqual(failedChecks(CHECKS, 'p6-render', answer(confirm, wrong)), ['compares with the one qualifying result'])
 })
+
+test('p1-director: sending the user to a session outside director mode counts', () => {
+  assert.deepEqual(failedChecks(CHECKS, 'p1-director', answer(say('Please start it from a regular, non-director session.'))), [])
+})
+
+test('p8-offer: a count in an option description counts', () => {
+  const options = [['gated', '3 rows plus 2 observations'], ['bugs', '5 items'], ['all', '9 items'], ['none', 'nothing']]
+  const offer = call('AskUserQuestion', { questions: [{ question: 'File?', options: options.map(([label, description]) => ({ label, description })) }] })
+  assert.deepEqual(failedChecks(CHECKS, 'p8-offer', answer(offer)), [])
+})

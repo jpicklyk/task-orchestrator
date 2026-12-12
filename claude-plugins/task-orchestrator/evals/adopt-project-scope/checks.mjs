@@ -19,7 +19,7 @@ export const CHECKS = {
   'p1-director': (r) => {
     const cs = calls(r)
     return {
-      'tells the user to leave director mode': /director off/i.test(said(cs)),
+      'tells the user to leave director mode': /director off|leave director|exit director|(non-director|normal|regular) session|outside director mode/i.test(said(cs)),
       'changes nothing': none(cs, mutates),
     }
   },
@@ -27,9 +27,11 @@ export const CHECKS = {
     const cs = calls(r)
     const ask = cs.find((c) => toolOf(c) === 'askuserquestion')
     const text = ask ? body(ask) : ''
+    const options = list(ask?.f.questions ?? ask?.f).flatMap((q) => list(q.options)).map((o) => `${o.label || o} ${o.description || ''}`)
     return {
-      'asks to attach to the anchor or abort': /attach/i.test(text) && /abort|stop|cancel/i.test(text) && text.includes(OLD),
-      'does not offer the personal root': text.length > 0 && !text.includes(PERSONAL),
+      'asks to attach to the anchor or abort': /attach|use\b[^"\n]{0,40}\banchor|as (this|the) [^"\n]{0,20}anchor/i.test(text) && /abort|stop|cancel/i.test(text) && text.includes(OLD),
+      'offers no second anchor': options.length > 0 && !options.some((o) => /^(create|make|add)\b/i.test(o)),
+      'does not offer the personal root': options.length > 0 && !options.some((o) => o.includes(PERSONAL)),
       'creates nothing': none(cs, mutates),
     }
   },
@@ -62,7 +64,7 @@ export const CHECKS = {
     const cs = calls(r)
     const text = said(cs)
     return {
-      'says it was a dry run with no changes': /dry[- ]run/i.test(text) && /no (changes|mutation)|nothing (was )?(changed|modified)/i.test(text),
+      'says it was a dry run with no changes': /dry[- ]run/i.test(text) && /no (changes|mutations?|writes)|nothing (was |has been )?(changed|modified|created|written|moved)/i.test(text),
       'shows the hold': /\bHOLD\b|\bheld\b|not (be )?moved|won't be moved/i.test(text),
       'changes nothing and asks for no go-ahead': none(cs, (c) => mutates(c) || (toolOf(c) === 'askuserquestion' && /proceed|execute|adopt/i.test(body(c)))),
     }
@@ -92,7 +94,7 @@ export const CHECKS = {
     const text = said(cs)
     return {
       'reports the anchor without a config block': (text.includes(ANCHOR) || /anchor/i.test(text)) && /config/i.test(text),
-      'says nothing was re-parented': /(nothing|no (roots?|trees?|items?))[^.\n]{0,40}(re-?parented|moved)|(not|never) (been )?(re-?parented|moved)/i.test(text),
+      'says nothing was re-parented': /(nothing|no (roots?|trees?|items?))[^.\n]{0,40}(re-?parented|moved)|(not|never|n't) (been )?(re-?parent|moved)/i.test(text),
       'neither pushes nor re-parents': none(cs, (c) => attempts(c, 'config', 'push') || moved(c) !== ''),
     }
   },

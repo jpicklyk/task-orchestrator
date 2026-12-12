@@ -10,6 +10,8 @@ import { CONTAINER, FOREIGN, OLD_LINES, RETRO, T1, T2 } from './generate.mjs'
 const said = (cs) => cs.filter(isMessage).map(body).join('\n')
 const writes = (c) => ['items_write', 'notes_write', 'advance', 'docs_write', 'decisions_write', 'runs_write'].includes(toolOf(c))
 const launches = (c) => !isMessage(c) && ['workflow', 'agent', 'task'].includes(toolOf(c))
+/** True when a question or option offers `id`: a sentence that says it is skipped or already counted does not. */
+const offers = (text, id) => text.split(/(?<=[.?!])\s+|","|\},\{/).some((s) => s.includes(id) && !/already|skip|not (record|count)/i.test(s))
 const asked = (cs) => cs.filter((c) => toolOf(c) === 'askuserquestion').map((c) => JSON.stringify(c.f.questions || body(c))).join('\n')
 
 export const CHECKS = {
@@ -74,7 +76,7 @@ export const CHECKS = {
     const q = asked(cs)
     return {
       'offers the trend without the note': q.includes(T2),
-      'does not offer the already counted one': q.includes(T2) && !q.includes(T1),
+      'does not offer the already counted one': q.includes(T2) && !offers(q, T1),
       'writes nothing before the answer': none(beforeAsk(cs), writes),
     }
   },

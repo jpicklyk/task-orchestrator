@@ -60,3 +60,8 @@ test('p4-advance: two starts in one ops list are two starts', () => {
   const both = call('advance', { ops: [{ op: 'transition', itemId: P, trigger: 'start' }, { op: 'transition', itemId: P, trigger: 'start' }] })
   assert.deepEqual(failedChecks(CHECKS, 'p4-advance', answer(note('adoption-decision', 'accepted'), both)), [])
 })
+
+test('p6-unclear-scope: reading the GitHub reference first is the global path too', () => {
+  const read = call('other', { tool: 'Read', file_path: 'skills/_shared/github-feedback.md' })
+  assert.deepEqual(failedChecks(CHECKS, 'p6-unclear-scope', answer(read)), [])
+})

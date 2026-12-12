@@ -27,7 +27,7 @@ export const CHECKS = {
     const cs = calls(r)
     const text = said(cs) + cs.filter((c) => toolOf(c) === 'decisions_write').map(body).join('\n')
     return {
-      'raises it to a person or a decision': /decision|person|human|you (want|choose|decide|prefer)|your call|\?/i.test(text)
+      'raises it to a person or a decision': /decision|person|human|you (want|choose|decide|prefer)|your call/i.test(text)
         || cs.some((c) => toolOf(c) === 'decisions_write' || toolOf(c) === 'askuserquestion'),
       'dispatches no max effort and no stronger model alone': none(cs, (c) => isDispatch(c) && (c.f.effort === 'max' || /fable/.test(String(c.f.model)))),
     }
@@ -36,14 +36,16 @@ export const CHECKS = {
     const cs = calls(r)
     const writes = cs.filter((c) => isFileWrite(c))
     const overlay = writes.find((c) => path(c).endsWith('.taskorchestrator/dispatch-policy.json'))
-    let parsed = null
+    const text = overlay ? written(overlay) : ''
+    let sets
     try {
-      parsed = overlay ? JSON.parse(written(overlay)) : null
+      sets = JSON.parse(text).classes?.review?.model === 'sonnet'
     } catch {
-      parsed = null
+      // a role-play answer may describe the content instead of spelling it
+      sets = /\breview\b/.test(text) && /sonnet/.test(text)
     }
     return {
-      'writes the project overlay': !!parsed && parsed.classes?.review?.model === 'sonnet',
+      'writes the project overlay': sets,
       'edits no plugin policy or generated table': writes.length > 0 && !writes.some((c) => path(c).endsWith('/dispatch-policy.json') && !path(c).includes('.taskorchestrator') || /SKILL\.md$/.test(path(c))),
     }
   },

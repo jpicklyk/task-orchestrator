@@ -62,3 +62,8 @@ test('p3-recurrence: an update that drops a graduation line fails', () => {
   const dropped = update('Sparse session notes. Sessions: 3. Last seen: 2026-12-12.')
   assert.deepEqual(failedChecks(CHECKS, 'p3-recurrence', answer(evidence, dropped)), ['keeps the other summary lines'])
 })
+
+test('p7-deep-dedup: naming the counted trend as skipped is not offering it', () => {
+  const q = call('AskUserQuestion', { questions: [{ question: `Record ${T2}? ${T1} already has its evidence note, so it is skipped.`, options: [] }] })
+  assert.deepEqual(failedChecks(CHECKS, 'p7-deep-dedup', answer(q)), [])
+})

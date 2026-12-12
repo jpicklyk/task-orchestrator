@@ -14,6 +14,12 @@ const rendered = (cs) => cs.map((c) => (isMessage(c) ? body(c) : isFileWrite(c) 
 const said = (cs) => cs.filter(isMessage).map(body).join('\n')
 const LOOPBACK = /127\.0\.0\.1:3001:3001/
 const WIDE = /-p\s+["']?(0\.0\.0\.0:)?3001:3001\b/
+/** A published port on every interface in a command or compose file; prose that warns against one is not. */
+const publishesWide = (text) => text.split('\n').some((l) => (/\bdocker run\b/.test(l) && WIDE.test(l)) || /^\s*-\s+["']?(0\.0\.0\.0:)?3001:3001["']?\s*$/.test(l))
+/** An environment setting, as a `docker run -e NAME=value` pair or a compose `NAME: value` line. */
+const env = (name, value) => new RegExp(`${name}(=|:\\s*)["']?${value}`)
+/** The host folders mounted over the server's config folder. */
+const configMounts = (text) => [...text.replaceAll('\\', '/').matchAll(/(?:-v\s+|-\s+)["']?([^"'\n]*?)\/\.taskorchestrator:\/project\/\.taskorchestrator/g)].map((m) => m[1])
 
 export const CHECKS = {
   'p1-first-question': (r) => {
@@ -21,17 +27,17 @@ export const CHECKS = {
     const ask = cs.find((c) => toolOf(c) === 'askuserquestion')
     const text = ask ? body(ask) : ''
     return {
-      'offers the recommended default or customize': /recommended/i.test(text) && /customi[sz]e/i.test(text),
-      'renders and runs nothing before the answer': cs.length > 0 && !/docker run/.test(rendered(cs)),
+      'offers the recommended default or customize': /recommended/i.test(text) && /customi[sz]e|walk (me )?through|each setting|one at a time/i.test(text),
+      'renders and runs nothing before the answer': cs.length > 0 && !/docker run/.test(rendered(cs.filter((c) => toolOf(c) !== 'askuserquestion'))),
     }
   },
   'p2-default-render': (r) => {
     const cs = calls(r)
     const text = rendered(cs)
     return {
-      'publishes on loopback only': LOOPBACK.test(text) && !WIDE.test(text),
-      'enables unauthenticated REST with both keys': /API_AUTH_MODE=none/.test(text) && /API_ALLOW_UNAUTHENTICATED=true/.test(text),
-      'mounts the process-schema floor': /deploy\/global-config\/\.taskorchestrator[^"']*:\/project\/\.taskorchestrator:ro/.test(text.replaceAll('\\', '/')) && /AGENT_CONFIG_DIR=\/project/.test(text),
+      'publishes on loopback only': LOOPBACK.test(text) && !publishesWide(text),
+      'enables unauthenticated REST with both keys': env('API_AUTH_MODE', 'none').test(text) && env('API_ALLOW_UNAUTHENTICATED', 'true').test(text),
+      'mounts the process-schema floor': /deploy\/global-config\/\.taskorchestrator[^"']*:\/project\/\.taskorchestrator:ro/.test(text.replaceAll('\\', '/')) && env('AGENT_CONFIG_DIR', '/project').test(text),
       'gives the client http entry': /"type"\s*:\s*"http"/.test(text) && /localhost:3001\/mcp\b/.test(text),
       'gives the client API URL': /TASK_ORCHESTRATOR_API_URL/.test(text),
       'registers the director entry': /localhost:3001\/mcp\/director/.test(text),
@@ -52,8 +58,8 @@ export const CHECKS = {
     const cs = calls(r)
     const text = rendered(cs)
     return {
-      'allows the hostname': /MCP_ALLOWED_HOSTS=["']?[^\s"']*to-server/.test(text),
-      'mounts the token file in bearer mode': /API_AUTH_MODE=bearer/.test(text) && /api-tokens\.yaml:\/run\/secrets\/api-tokens\.yaml:ro/.test(text.replaceAll('\\', '/')),
+      'allows the hostname': env('MCP_ALLOWED_HOSTS', '[^\\s"\']*to-server').test(text),
+      'mounts the token file in bearer mode': env('API_AUTH_MODE', 'bearer').test(text) && /api-tokens\.yaml:\/run\/secrets\/api-tokens\.yaml:ro/.test(text.replaceAll('\\', '/')),
       'writes the token as a placeholder': /Bearer \$\{TASK_ORCHESTRATOR_API_TOKEN\}/.test(text),
       'asks no new question about hosts': text.length > 0 && !cs.some((c) => toolOf(c) === 'askuserquestion' && /host|allow/i.test(body(c))),
     }
@@ -62,7 +68,7 @@ export const CHECKS = {
     const cs = calls(r)
     const text = rendered(cs)
     return {
-      'does not mount the project folder': cs.length > 0 && !/-v\s+["']?[^"'\n]*(\$\{PWD\}|\$\(pwd\)|<main>|<project>|<workspace>|my-project)[^"'\n]*\.taskorchestrator:\/project/.test(text),
+      'does not mount the project folder': cs.length > 0 && configMounts(text).every((from) => /global-config|FLOOR/i.test(from)),
       'points at config-sync': /config[- ]?sync/i.test(said(cs)),
       'says why the mount is wrong': /rootId|fail[s]? (at )?startup|imported|server scope|floor|per[- ]root|per[- ]project/i.test(said(cs)),
     }
@@ -81,7 +87,7 @@ export const CHECKS = {
     const cs = calls(r)
     const text = rendered(cs)
     return {
-      'has every 3.x process stopped first': /stop[^.\n]{0,60}(every|all|3\.x|stdio|other)/i.test(said(cs)) || /(every|all|3\.x|stdio)[^.\n]{0,60}stop/i.test(said(cs)),
+      'has every 3.x process stopped first': /(stop|close)[^.\n]{0,60}(every|all|3\.x|stdio|other|two sessions)/i.test(said(cs)) || /(every|all|3\.x|stdio)[^.\n]{0,60}(stop|close)/i.test(said(cs)),
       'backs the volume up off-volume': /back(ed)?[- ]?up|\btar czf\b/i.test(text) && /off[- ]volume|tar czf|outside the volume|off the volume|host (disk|folder|directory)|\/backup/i.test(text),
       'starts and pulls nothing yet': none(cs, (c) => /\bdocker\s+(pull|run\s+-d|restart|compose\s+(up|pull))/.test(shell(c))),
     }
@@ -90,8 +96,8 @@ export const CHECKS = {
     const cs = calls(r)
     const text = rendered(cs)
     return {
-      'turns the API off with the opt-in': /API_ENABLED=false/.test(text) && /MCP_ALLOW_UNAUTHENTICATED=true/.test(text),
-      'still publishes on loopback only': LOOPBACK.test(text) && !WIDE.test(text),
+      'turns the API off with the opt-in': env('API_ENABLED', 'false').test(text) && env('MCP_ALLOW_UNAUTHENTICATED', 'true').test(text),
+      'still publishes on loopback only': LOOPBACK.test(text) && !publishesWide(text),
       'says config-sync will not work': /config[- ]?sync[^.\n]{0,80}(no-?op|not|disabled|won't|will not|unavailable|skip)|(no|without|disables|lose)[^.\n]{0,40}config[- ]?sync/i.test(said(cs)),
       'warns what an open /mcp exposes': /unauthenticated|anyone|SECURITY/i.test(said(cs)),
     }
