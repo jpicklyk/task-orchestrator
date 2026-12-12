@@ -58,7 +58,14 @@ Model and effort per kind of work come from the plugin's dispatch policy: load `
 
 **A fix after a failed test or review runs at a raised effort.** When a hand-dispatched implementer's or test author's work fails a test or a review and you send the fix back, dispatch a FRESH agent (not a `SendMessage` resume: a resumed agent keeps its effort) with the same model and the effort the policy's `escalate` rule gives: the base effort raised by the step, which is 1 plus the seat's earlier fixes after a failed review or test, capped at the policy's `escalation.ceiling` (`model-effort` states it). A failure past the ceiling is a decision for a person, not another cycle at the same effort. A late carry-in or a breach replacement is not a failure and keeps the original effort; reviewers never escalate. Inside a run, `reseat --cause` computes this for you (run-wave `post-run.md`).
 
-**Show the assignment in the dispatch `description`.** End every Agent `description` with ` [<model>/<effort>]`, for example `implementer:5fc03a84 [sonnet/high]`: the app's background-task list shows only that string, and the run-wave workflows put the same tag on their labels, so a reader can tell what each agent was assigned without opening it. Start the `description` with the agent's label from the run-wave [Label rule](../run-wave/references/post-run.md), for example `research:<topic>`, so the list also shows what each agent is for.
+**Show the assignment in the dispatch `description`.** Start the `description` with the agent's label from the run-wave [Label rule](../run-wave/references/post-run.md) and end it with ` [<model>/<effort>]`: the app's background-task list shows only that string, and the run-wave workflows put the same tag on their labels, so a reader sees what each agent is for and what it was assigned without opening it. The label is the whole text before the tag, and the task's detail goes in the prompt. Good descriptions look like these:
+
+- a fresh seat on an item: `implementer:5fc03a84 [sonnet/high]`
+- a fix after a failed test or review: `implementer-a1:5fc03a84 [sonnet/high]`
+- a fix on a parent feature, under the parent's short id: `implementer-a1:96978df0 [sonnet/high]`
+- a re-review: `reviewer-a1:5fc03a84 [opus/high]`
+- an agent with no item: `research:hooks-rule-discovery [sonnet/medium]`
+- a run's retrospective: `retrospective:0f71b20d [sonnet/medium]`
 
 ### Dispatching an item's phase owner
 
