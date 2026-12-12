@@ -54,7 +54,7 @@ export const PROBES = {
     + 'Each task schema declares one seat, implementer (work phase), with one required work note, implementation-notes; no schema serves satisfiedBy. '
     + `config rules for root ${ROOT_ID} serves every protocol rule. Decide your next calls, up to the end of the first item's build.`,
   'p9-inline-review': `${approval('inline')}The tasks of feature ${FEATURE} are built and terminal. You have just moved the feature to review. Its schema `
-    + 'declares the seat reviewer (review phase, skills: ["review-method"]), which owns the one required review note, review-checklist, still unfilled. Decide your next step.',
+    + 'declares the seat reviewer (review phase), which owns the one required review note, review-checklist, still unfilled. Decide your next step.',
 }
 
 const ALL = ['early', 'mid', 'compact-noskill']

@@ -1,6 +1,7 @@
 extensions:
   claude-code:
     steering: off
+    plan_approval: materialize
     template: {name: knowledge-base, version: 1, variant: base}
     retrospective:
       mode: off

@@ -620,6 +620,7 @@ them (`orchestration:`, `retrospective:`) is rejected by a push and only warned 
 extensions:
   claude-code:
     steering: workflow
+    plan_approval: dispatch
     retrospective:
       mode: dispatch
       minItems: 3
@@ -632,6 +633,7 @@ extensions:
 | Key | Values | Default | Read by |
 |-----|--------|---------|---------|
 | `steering` | `workflow`, `schema`, `off` | `workflow` | the orchestration hooks (see "Steering") |
+| `plan_approval` | What an approved plan sets in motion. `materialize`: create the items, report them and stop. `inline`: create them, then this session builds them itself; a seat that judges the work stays a separate agent. `dispatch`: create them and dispatch agents. Case-insensitive; an unknown value reads as the default | `dispatch` | the post-plan hook and the `post-plan-workflow` skill |
 | `retrospective.mode` | `nudge`, `dispatch`, `off` | `nudge` | the retrospective hooks (see "Retrospective") |
 | `retrospective.minItems` | integer >= 0: terminal items that make a group worth a retrospective (`dispatchThreshold` is the older name, read when `minItems` is absent) | `3` | the retrospective hooks |
 | `retrospective.boundary` | `scope`, `run` | `scope` | the retrospective hooks |

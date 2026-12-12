@@ -70,9 +70,15 @@ export function sectionScalar(section, key) {
 export const ORCHESTRATION_MODES = Object.freeze(['workflow', 'schema', 'off']);
 export const DEFAULT_ORCHESTRATION_MODE = 'workflow';
 
-/** `{ mode, source }` of `extensions.claude-code.steering`; `source` is 'steering' or 'default'. */
+export const PLAN_APPROVAL_VALUES = Object.freeze(['materialize', 'inline', 'dispatch']);
+export const DEFAULT_PLAN_APPROVAL = 'dispatch';
+
+/**
+ * `{ mode, source, planApproval }` of `extensions.claude-code`: `mode` is `steering` (`source` is 'steering' or
+ * 'default' for it) and `planApproval` is `plan_approval`, what plan approval sets in motion.
+ */
 export function parseOrchestrationConfig(configText) {
-  const result = { mode: DEFAULT_ORCHESTRATION_MODE, source: 'default' };
+  const result = { mode: DEFAULT_ORCHESTRATION_MODE, source: 'default', planApproval: DEFAULT_PLAN_APPROVAL };
   try {
     const cc = claudeCodeLines(configText);
     if (!cc) return result;
@@ -82,6 +88,8 @@ export function parseOrchestrationConfig(configText) {
       result.mode = val;
       result.source = 'steering';
     }
+    const approval = String(scalar(cc, 'plan_approval') ?? '').trim().toLowerCase();
+    if (PLAN_APPROVAL_VALUES.includes(approval)) result.planApproval = approval;
   } catch {
     // fail open to the default
   }

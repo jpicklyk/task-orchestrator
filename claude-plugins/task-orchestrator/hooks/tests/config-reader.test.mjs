@@ -44,6 +44,26 @@ test('isValidRootId accepts plain tokens only', () => {
 
 test('the claude-code section lookup and facts fall back on absent or bad input', () => {
   assert.equal(readClaudeCodeSection('', 'retrospective'), null);
-  assert.deepEqual(parseOrchestrationConfig(null), { mode: 'workflow', source: 'default' });
+  assert.deepEqual(parseOrchestrationConfig(null), { mode: 'workflow', source: 'default', planApproval: 'dispatch' });
   assert.deepEqual(parseRetrospectiveConfig(null), { mode: 'nudge', minItems: 3, boundary: 'scope' });
+});
+
+const approvalOf = (body) => parseOrchestrationConfig(`extensions:\n  claude-code:\n${body}`).planApproval;
+
+test('plan_approval reads each of its three values, quoted or in another case, beside any steering', () => {
+  for (const value of ['materialize', 'inline', 'dispatch']) {
+    assert.equal(approvalOf(`    plan_approval: ${value}\n`), value);
+    assert.equal(approvalOf(`    steering: schema\n    plan_approval: "${value.toUpperCase()}"  # note\n`), value);
+  }
+});
+
+test('plan_approval reads as dispatch when absent, unknown, commented out, misplaced or without an extensions block', () => {
+  assert.equal(approvalOf('    steering: workflow\n'), 'dispatch');
+  assert.equal(approvalOf('    plan_approval: build\n'), 'dispatch');
+  assert.equal(approvalOf('    plan_approval:\n'), 'dispatch');
+  assert.equal(approvalOf('    # plan_approval: inline\n    steering: workflow\n'), 'dispatch');
+  assert.equal(approvalOf('    retrospective:\n      plan_approval: inline\n'), 'dispatch');
+  for (const text of ['project:\n  rootId: x\n', 'plan_approval: inline\n', '', null]) {
+    assert.equal(parseOrchestrationConfig(text).planApproval, 'dispatch', String(text));
+  }
 });

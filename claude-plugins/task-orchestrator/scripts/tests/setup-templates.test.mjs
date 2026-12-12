@@ -100,3 +100,18 @@ test('the maturity rule names hidden tags and an archive tag in the words sessio
   assert.ok(hidden[1].split(', ').includes(archive[1]))
   assert.match(body, /^Maturity tags: .+\.$/m)
 })
+
+test('each template sets what plan approval sets in motion', async () => {
+  const { parseOrchestrationConfig } = await import(pathToFileURL(join(PLUGIN, 'hooks', 'lib', 'config-reader.mjs')).href)
+  const expected = { [BASE]: 'dispatch', [ENGINEERING]: 'dispatch', 'light-tracking.yaml': 'inline', [KNOWLEDGE]: 'materialize' }
+  assert.deepEqual(Object.keys(expected).sort(), Object.keys(RECORDS).sort())
+  for (const [file, value] of Object.entries(expected)) {
+    assert.equal(lines(file).filter((line) => /^ {4}plan_approval:/.test(line)).length, 1, file)
+    assert.equal(parseOrchestrationConfig(text(file)).planApproval, value, file)
+  }
+})
+
+test("init adds only a template's absent extensions keys, so a user's own value stays", () => {
+  const init = readFileSync(join(PLUGIN, 'skills', 'init', 'SKILL.md'), 'utf8')
+  assert.match(init, /add under its `claude-code:` only the template's keys that are absent, in block form, and keep the user's values/)
+})

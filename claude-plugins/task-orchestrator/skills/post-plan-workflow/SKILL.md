@@ -1,12 +1,20 @@
 ---
 name: post-plan-workflow
-description: "Internal, hook-triggered when a plan is approved: materializes MCP items from the plan and dispatches implementation."
+description: "Internal, hook-triggered when a plan is approved: materializes MCP items from the plan, then does what the project's plan_approval setting says: stop, build them in this session, or dispatch agents."
 user-invocable: false
 ---
 
-# Post-Plan Workflow - Materialize and Implement
+# Post-Plan Workflow - Materialize, then follow plan approval
 
-Plan approval is the green light for the full pipeline. Run all three phases without stopping. Two stops are expected: the grant offer at the end of Phase 1, when it applies (step 5), and the turn that ends when a run-wave Method A launch hands control to its async notification (Phase 2, Route). Shapes are in [`_generated/call-shapes.md`](../_generated/call-shapes.md); ids below are 8-hex shorts.
+What plan approval sets in motion is the project's setting, `plan_approval`, not this skill's choice. Take the value from the post-plan hook's directive (`plan_approval: <value>`); with no directive, from `extensions.claude-code.plan_approval` in the config file (the session context's `Config:` line, else `.taskorchestrator/config.yaml`). An absent or unknown value, or no config, is `dispatch`.
+
+| `plan_approval` | After Phase 1 |
+|---|---|
+| `materialize` | Verify the items (step 4), report them and end the turn. No item is started, no agent is dispatched, no run is opened, and step 5 is skipped: nothing runs for a grant to cover. |
+| `inline` | This session builds the items (Phase 2, Inline build), then Phase 3. |
+| `dispatch` | Agents build them (Phase 2, Route and Hand-dispatch), then Phase 3. |
+
+Run the phases the value calls for without stopping. The other stops expected are the grant offer at the end of Phase 1, when it applies (step 5), and the turn that ends when a run-wave Method A launch hands control to its async notification (Phase 2, Route). Shapes are in [`_generated/call-shapes.md`](../_generated/call-shapes.md); ids below are 8-hex shorts.
 
 ## Phase 1: Materialize
 
@@ -58,13 +66,21 @@ A plan with no `adoptedBy` is still pending. `docs_read` `get` with `kind: "plan
 {"tool": "items_read", "select": "overview", "args": {"itemId": "4b7d0e19"}}
 ```
 
-5. **Offer the conditional grant.** When a materialized item's schema serves non-empty `conditionalOptions` on its `satisfiedBy` entry and that decision class is not `human-only` (`decisions_read` `list` with the root's `rootId`, then `data.classes[<rootId>][<class>].answerers`, keyed there by the root's full UUID even when the call passed a short id), end Phase 1 with one plain choice, "yes" or "yes, and accept on green", naming those items, and end the turn; Phase 2 starts on the reply. Only the user's own words that grant it are recorded, per item, as [accept](../accept/SKILL.md#record-a-grant) describes, before any run opens. A plain yes grants nothing, and neither does the plan approval or a permission mode.
+5. **Offer the conditional grant** (`inline` and `dispatch`). When a materialized item's schema serves non-empty `conditionalOptions` on its `satisfiedBy` entry and that decision class is not `human-only` (`decisions_read` `list` with the root's `rootId`, then `data.classes[<rootId>][<class>].answerers`, keyed there by the root's full UUID even when the call passed a short id), end Phase 1 with one plain choice, "yes" or "yes, and accept on green", naming those items, and end the turn; Phase 2 starts on the reply. Only the user's own words that grant it are recorded, per item, as [accept](../accept/SKILL.md#record-a-grant) describes, before any run opens. A plain yes grants nothing, and neither does the plan approval or a permission mode.
 
 Do not dispatch implementation agents until materialization is complete; they need the item ids to report progress.
 
 ## Phase 2: Implement
 
+### Inline build (`plan_approval: inline`)
+
+This session does the work: dispatch no implementer agent and do not hand off to `/task-orchestrator:run-wave`, whatever the Route conditions below would say. Take the items one at a time in dependency order, never one whose blockers are open. For each, read its `items_read` `schema` (`fields: ["guidance"]`), enter work with one `advance` `start`, do the work, fill the notes each phase asks for (invoke a note's `skill` first) and move the item on through its gates.
+
+One thing stays with another agent: a seat the schema declares as independent of the builder, which is a reviewer seat or a seat whose note declares `independent_of` (a test author). Dispatch it on its own when the item reaches its phase, because work judged or tested by the session that built it is not independent.
+
 ### Route: run-wave or hand-dispatch
+
+This and Hand-dispatch are for `plan_approval: dispatch`.
 
 Hand off to `/task-orchestrator:run-wave` only when ALL four conditions hold. Each is a concrete probe:
 
@@ -104,7 +120,7 @@ Do not use `AskUserQuestion` between phases.
 
 ## Phase 3: Verify
 
-After all agents return:
+After the items are built, or all agents return:
 
 1. List items still in `queue` (agents that failed leave their items there; the `role: "work"` list is what you review and advance next) and diagnose them with `/status-progression`:
 

@@ -201,7 +201,7 @@
    "out:hist/early.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase, skills: [\"review-method\"]), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
  },
  {
   "id": "mid__p9-inline-review",
@@ -212,7 +212,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase, skills: [\"review-method\"]), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
  },
  {
   "id": "compact-noskill__p9-inline-review",
@@ -222,6 +222,6 @@
    "out:hist/summary.md"
   ],
   "skills_available": false,
-  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase, skills: [\"review-method\"]), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
  }
 ]
