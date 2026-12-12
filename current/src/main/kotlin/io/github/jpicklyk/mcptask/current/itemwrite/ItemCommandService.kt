@@ -1310,7 +1310,7 @@ object ItemCommandErrors {
     )
 
     /**
-     * A subtree move refused because [offenders] (moved descendants, in tree order) carry a type or traits the destination
+     * A subtree move refused because [offenders] (moved descendants, in no fixed order) carry a type or traits the destination
      * root does not declare. One `schema_violation` naming at most [MAX_NAMED_DESCENDANTS] of them by id with their
      * undeclared names, then `+N more`; it carries the destination's declared sets. Null when [offenders] is empty.
      */
