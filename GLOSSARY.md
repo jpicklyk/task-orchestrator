@@ -219,6 +219,18 @@ Distinct from: session mode, which says which layer the user's session plays.
 Don't call it: orchestration mode (the session mode).
 In code: `extensions.claude-code.steering`.
 
+### Approval routing
+
+What plan approval sets in motion once the plan's items exist:
+- `dispatch`, the default: agents build them.
+- `inline`: the session builds them itself.
+- `materialize`: nothing more; the items are reported.
+
+It is project config, and the post-plan step reads it.
+
+Distinct from: steering, which says how much orchestration the plugin hooks put into a session.
+In code: `extensions.claude-code.plan_approval`.
+
 ### Step action
 
 The one next thing the run helper's `step` subcommand tells an executor to do: a server call, a git command, a helper run, a report, a dispatch, a Workflow launch, a wait for a message or a notification, a judgement named by its method file, or `done`, the end of the sequence. The executor carries it out, saves the answer at the action's `saveAs` and asks `step` again.

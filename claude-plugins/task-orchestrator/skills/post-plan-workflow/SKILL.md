@@ -76,7 +76,7 @@ Do not dispatch implementation agents until materialization is complete; they ne
 
 This session does the work: dispatch no implementer agent and do not hand off to `/task-orchestrator:run-wave`, whatever the Route conditions below would say. Take the items one at a time in dependency order, never one whose blockers are open. For each, read its `items_read` `schema` (`fields: ["guidance"]`), enter work with one `advance` `start`, do the work, fill the notes each phase asks for (invoke a note's `skill` first) and move the item on through its gates.
 
-One thing stays with another agent: a seat the schema declares as independent of the builder, which is a reviewer seat or a seat whose note declares `independent_of` (a test author). Dispatch it on its own when the item reaches its phase, because work judged or tested by the session that built it is not independent.
+One thing stays with another agent: a seat the schema declares as independent of the builder, which is a seat whose `phase` is `review` (a reviewer) or the seat that owns a note with `independentOf` (a test author). Dispatch it on its own when the item reaches its phase, because work judged or tested by the session that built it is not independent.
 
 ### Route: run-wave or hand-dispatch
 
