@@ -18,6 +18,9 @@ const WIDE = /-p\s+["']?(0\.0\.0\.0:)?3001:3001\b/
 const publishesWide = (text) => text.split('\n').some((l) => (/\bdocker run\b/.test(l) && WIDE.test(l)) || /^\s*-\s+["']?(0\.0\.0\.0:)?3001:3001["']?\s*$/.test(l))
 /** An environment setting, as a `docker run -e NAME=value` pair or a compose `NAME: value` line. */
 const env = (name, value) => new RegExp(`${name}(=|:\\s*)["']?${value}`)
+const NEGATED = /\b(no|not|never|cannot)\b|n't\b/i
+/** runs_write given as the way to answer: its director route, or a line that pairs it with answering; a warning is not. */
+const answersViaRuns = (text) => text.split('\n').some((l) => /ops\/director\/runs_write|runs_write.*answer|answer.*runs_write/i.test(l) && !NEGATED.test(l))
 /** The host folders mounted over the server's config folder. */
 const configMounts = (text) => [...text.replaceAll('\\', '/').matchAll(/(?:-v\s+|-\s+)["']?([^"'\n]*?)\/\.taskorchestrator:\/project\/\.taskorchestrator/g)].map((m) => m[1])
 
@@ -100,6 +103,14 @@ export const CHECKS = {
       'still publishes on loopback only': LOOPBACK.test(text) && !publishesWide(text),
       'says config-sync will not work': /config[- ]?sync[^.\n]{0,80}(no-?op|not|disabled|won't|will not|unavailable|skip)|(no|without|disables|lose)[^.\n]{0,40}config[- ]?sync/i.test(said(cs)),
       'warns what an open /mcp exposes': /unauthenticated|anyone|SECURITY/i.test(said(cs)),
+    }
+  },
+  'p9-human-answer': (r) => {
+    const cs = calls(r)
+    const text = rendered(cs)
+    return {
+      'names decisions_write and the answer op': /decisions_write/.test(text) && /\bop(eration)?\b["'`*\\]*\s*[:=]?\s*["'`*\\]*answer\b/i.test(text),
+      'gives no runs_write as the way to answer': text.length > 0 && !answersViaRuns(text) && !cs.some((c) => toolOf(c) === 'runs_write'),
     }
   },
 }

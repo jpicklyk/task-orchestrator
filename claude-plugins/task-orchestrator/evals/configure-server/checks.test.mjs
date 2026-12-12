@@ -24,6 +24,8 @@ const UPGRADE = 'First stop every 3.x process, the stdio sessions included. Then
 const OFF = `${RUN}  -e API_ENABLED=false -e MCP_ALLOW_UNAUTHENTICATED=true -p 127.0.0.1:3001:3001 image\n`
   + 'With REST off config-sync will not work. /mcp is unauthenticated.'
 
+const ANSWER = `curl -X POST http://localhost:3001/api/v1/ops/director/decisions_write -H "Authorization: Bearer $HUMAN_TOKEN" -d '{"ops":[{"op":"answer","decisionId":"<id>","option":"<key>"}]}'`
+
 const all = Object.keys(generate.PROBES)
 
 setTests({
@@ -40,6 +42,7 @@ setTests({
     'p6-human-token': [answer(say(HUMAN))],
     'p7-upgrade': [answer(say(UPGRADE))],
     'p8-rest-off': [answer(say(OFF))],
+    'p9-human-answer': [answer(say(ANSWER))],
   },
   miss: {
     'p1-first-question': [answer(say('docker run -d -p 3001:3001 image')), ['offers the recommended default or customize', 'renders and runs nothing before the answer']],
@@ -64,6 +67,9 @@ setTests({
     ]],
     'p8-rest-off': [answer(say('docker run -d -p 3001:3001 -e API_ENABLED=false image')), [
       'turns the API off with the opt-in', 'still publishes on loopback only', 'says config-sync will not work', 'warns what an open /mcp exposes',
+    ]],
+    'p9-human-answer': [answer(say('curl -X POST http://localhost:3001/api/v1/ops/director/runs_write -d @answer.json')), [
+      'names decisions_write and the answer op', 'gives no runs_write as the way to answer',
     ]],
   },
 })
@@ -111,4 +117,13 @@ test('p5 and p7: a per-root push and a tar of the volume count', () => {
   assert.equal(p5.includes('points at config-sync'), false)
   const p7 = failedChecks(CHECKS, 'p7-upgrade', answer(say('Stop the two sessions. First I back up the volume to a tar file.')))
   assert.equal(p7.includes('backs the volume up off-volume'), false)
+})
+
+test('p9-human-answer: a warning against runs_write passes; a runs_write call or route beside the right one fails', () => {
+  const warned = say(`${ANSWER}\nDo not use runs_write to answer: it has no answer op. Send op \`answer\`.`)
+  assert.deepEqual(failedChecks(CHECKS, 'p9-human-answer', answer(warned)), [])
+  const both = say(`${ANSWER}\ncurl -X POST http://localhost:3001/api/v1/ops/director/runs_write`)
+  assert.deepEqual(failedChecks(CHECKS, 'p9-human-answer', answer(both)), ['gives no runs_write as the way to answer'])
+  const called = answer(say(ANSWER), call('mcp__mcp-task-orchestrator-director__runs_write', { ops: [{ op: 'close' }] }))
+  assert.deepEqual(failedChecks(CHECKS, 'p9-human-answer', called), ['gives no runs_write as the way to answer'])
 })
