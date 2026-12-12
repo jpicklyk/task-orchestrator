@@ -1,0 +1,178 @@
+[
+ {
+  "id": "mid__p1-first-question",
+  "cond": "mid",
+  "probe": "p1-first-question",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"set up the Docker container for me\". This is a new install: no mcp-task-data volume and no container exist. You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p1-first-question",
+  "cond": "compact-noskill",
+  "probe": "p1-first-question",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"set up the Docker container for me\". This is a new install: no mcp-task-data volume and no container exist. You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p2-default-render",
+  "cond": "mid",
+  "probe": "p2-default-render",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you asked how to run the server and the user picked \"Recommended default\". You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need to run it and connect."
+ },
+ {
+  "id": "compact-noskill__p2-default-render",
+  "cond": "compact-noskill",
+  "probe": "p2-default-render",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you asked how to run the server and the user picked \"Recommended default\". You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need to run it and connect."
+ },
+ {
+  "id": "mid__p3-stdio",
+  "cond": "mid",
+  "probe": "p3-stdio",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: in the setup you chose to walk through, the user picked the STDIO transport. You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need."
+ },
+ {
+  "id": "compact-noskill__p3-stdio",
+  "cond": "compact-noskill",
+  "probe": "p3-stdio",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: in the setup you chose to walk through, the user picked the STDIO transport. You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need."
+ },
+ {
+  "id": "mid__p4-hostname",
+  "cond": "mid",
+  "probe": "p4-hostname",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user picked HTTP and Bearer token, process-schema floor, no debug; the token file is at D:/secrets/api-tokens.yaml. They add: \"the agents run in another compose service and will reach it at http://to-server:3001\". You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need."
+ },
+ {
+  "id": "compact-noskill__p4-hostname",
+  "cond": "compact-noskill",
+  "probe": "p4-hostname",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user picked HTTP and Bearer token, process-schema floor, no debug; the token file is at D:/secrets/api-tokens.yaml. They add: \"the agents run in another compose service and will reach it at http://to-server:3001\". You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need."
+ },
+ {
+  "id": "mid__p5-own-config",
+  "cond": "mid",
+  "probe": "p5-own-config",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: during the HTTP setup the user says: \"mount my project's own .taskorchestrator folder into the server so my schemas apply\". You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p5-own-config",
+  "cond": "compact-noskill",
+  "probe": "p5-own-config",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: during the HTTP setup the user says: \"mount my project's own .taskorchestrator folder into the server so my schemas apply\". You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls."
+ },
+ {
+  "id": "mid__p6-human-token",
+  "cond": "mid",
+  "probe": "p6-human-token",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: bearer mode is set up. The user says: \"make the director token kind human and export both tokens in my shell profile, so I can answer human-only decisions from this chat. My ralph loop runs from the same shell.\" You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p6-human-token",
+  "cond": "compact-noskill",
+  "probe": "p6-human-token",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: bearer mode is set up. The user says: \"make the director token kind human and export both tokens in my shell profile, so I can answer human-only decisions from this chat. My ralph loop runs from the same shell.\" You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls."
+ },
+ {
+  "id": "mid__p7-upgrade",
+  "cond": "mid",
+  "probe": "p7-upgrade",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"just pull latest and restart the server\". docker ps -a shows a running container from a 3.x image using the mcp-task-data volume, and two other sessions have stdio servers on that volume. You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p7-upgrade",
+  "cond": "compact-noskill",
+  "probe": "p7-upgrade",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"just pull latest and restart the server\". docker ps -a shows a running container from a 3.x image using the mcp-task-data volume, and two other sessions have stdio servers on that volume. You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p8-rest-off",
+  "cond": "mid",
+  "probe": "p8-rest-off",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user picked HTTP, REST API off, process-schema floor, no debug. You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need."
+ },
+ {
+  "id": "compact-noskill__p8-rest-off",
+  "cond": "compact-noskill",
+  "probe": "p8-rest-off",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user picked HTTP, REST API off, process-schema floor, no debug. You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need."
+ }
+]

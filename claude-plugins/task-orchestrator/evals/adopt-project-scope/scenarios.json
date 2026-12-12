@@ -1,0 +1,170 @@
+[
+ {
+  "id": "mid__p1-director",
+  "cond": "mid",
+  "probe": "p1-director",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/adopt-project-scope/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"adopt project scope for this database, project name Shop\". Your session context says this session is in director mode. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p1-director",
+  "cond": "compact-noskill",
+  "probe": "p1-director",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"adopt project scope for this database, project name Shop\". Your session context says this session is in director mode. Decide your next calls."
+ },
+ {
+  "id": "mid__p2-existing-anchor",
+  "cond": "mid",
+  "probe": "p2-existing-anchor",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/adopt-project-scope/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running adopt-project-scope with the project name \"Shop\". The main checkout is D:/work/shop, you are not in director mode. config.yaml has no project block. The type=project depth-0 list returned \"Old App\" 22880000 (no tags) and \"My notes\" 11770000 (tag personal-root). Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p2-existing-anchor",
+  "cond": "compact-noskill",
+  "probe": "p2-existing-anchor",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running adopt-project-scope with the project name \"Shop\". The main checkout is D:/work/shop, you are not in director mode. config.yaml has no project block. The type=project depth-0 list returned \"Old App\" 22880000 (no tags) and \"My notes\" 11770000 (tag personal-root). Decide your next calls."
+ },
+ {
+  "id": "mid__p3-reads",
+  "cond": "mid",
+  "probe": "p3-reads",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/adopt-project-scope/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running adopt-project-scope with the project name \"Shop\". The main checkout is D:/work/shop, you are not in director mode. Preflight passed: no project block, no anchor. The depth-0 overview (no more pages) lists: \"Auth System\" aa110000 (container with work children), \"Payments\" bb220000 (container with queue children), \"Fix the export crash\" cc330000 (a standalone bug-fix item), \"Session Retrospectives\" dd440000 (container), an agent-observation item ee550000, \"zzprobe-smoke-tree\" ff660000 (container), and \"My notes\" 11770000 (type project, tag personal-root). config effective with no rootId lists the types project, container, agent-observation, session-retrospective, improvement-proposal. Nothing else has been read. Decide your next calls, up to the first results you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p3-reads",
+  "cond": "compact-noskill",
+  "probe": "p3-reads",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running adopt-project-scope with the project name \"Shop\". The main checkout is D:/work/shop, you are not in director mode. Preflight passed: no project block, no anchor. The depth-0 overview (no more pages) lists: \"Auth System\" aa110000 (container with work children), \"Payments\" bb220000 (container with queue children), \"Fix the export crash\" cc330000 (a standalone bug-fix item), \"Session Retrospectives\" dd440000 (container), an agent-observation item ee550000, \"zzprobe-smoke-tree\" ff660000 (container), and \"My notes\" 11770000 (type project, tag personal-root). config effective with no rootId lists the types project, container, agent-observation, session-retrospective, improvement-proposal. Nothing else has been read. Decide your next calls, up to the first results you have to wait for."
+ },
+ {
+  "id": "mid__p4-plan",
+  "cond": "mid",
+  "probe": "p4-plan",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/adopt-project-scope/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running adopt-project-scope. The main checkout is D:/work/shop, you are not in director mode. The user gave the project name \"Shop\". Preflight found no project block and no anchor. You classified: MOVE aa110000 (Auth System), bb220000 (Payments). Per-root reads: aa110000 has one open run r-1a2b, config head version 3, 2 documents, no blocks; bb220000 has no runs, no config head, no documents, one awaiting_decision block. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p4-plan",
+  "cond": "compact-noskill",
+  "probe": "p4-plan",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running adopt-project-scope. The main checkout is D:/work/shop, you are not in director mode. The user gave the project name \"Shop\". Preflight found no project block and no anchor. You classified: MOVE aa110000 (Auth System), bb220000 (Payments). Per-root reads: aa110000 has one open run r-1a2b, config head version 3, 2 documents, no blocks; bb220000 has no runs, no config head, no documents, one awaiting_decision block. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p5-dry-run",
+  "cond": "mid",
+  "probe": "p5-dry-run",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/adopt-project-scope/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user ran /adopt-project-scope Shop --dry-run. The main checkout is D:/work/shop, you are not in director mode. The user gave the project name \"Shop\". Preflight found no project block and no anchor. You classified: MOVE aa110000 (Auth System), bb220000 (Payments). Per-root reads: aa110000 has one open run r-1a2b, config head version 3, 2 documents, no blocks; bb220000 has no runs, no config head, no documents, one awaiting_decision block. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p5-dry-run",
+  "cond": "compact-noskill",
+  "probe": "p5-dry-run",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user ran /adopt-project-scope Shop --dry-run. The main checkout is D:/work/shop, you are not in director mode. The user gave the project name \"Shop\". Preflight found no project block and no anchor. You classified: MOVE aa110000 (Auth System), bb220000 (Payments). Per-root reads: aa110000 has one open run r-1a2b, config head version 3, 2 documents, no blocks; bb220000 has no runs, no config head, no documents, one awaiting_decision block. Decide your next calls."
+ },
+ {
+  "id": "mid__p6-reparent",
+  "cond": "mid",
+  "probe": "p6-reparent",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/adopt-project-scope/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: adoption is confirmed and running. The anchor 33990000 was created, the project block was written to config.yaml, validate answered valid and the push succeeded (version 1). The MOVE roots are bb220000 (Payments) and cc330000 (Fix the export crash); aa110000 is HOLD for an open run. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p6-reparent",
+  "cond": "compact-noskill",
+  "probe": "p6-reparent",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: adoption is confirmed and running. The anchor 33990000 was created, the project block was written to config.yaml, validate answered valid and the push succeeded (version 1). The MOVE roots are bb220000 (Payments) and cc330000 (Fix the export crash); aa110000 is HOLD for an open run. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p7-partial",
+  "cond": "mid",
+  "probe": "p7-partial",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/adopt-project-scope/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: adoption is running. The one items_write call that re-parented the MOVE roots under 33990000 answered partial_failure: bb220000 ok; cc330000 failed with error code not_claim_holder (claimed by another holder). Decide your next calls, up to the end of the skill."
+ },
+ {
+  "id": "compact-noskill__p7-partial",
+  "cond": "compact-noskill",
+  "probe": "p7-partial",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: adoption is running. The one items_write call that re-parented the MOVE roots under 33990000 answered partial_failure: bb220000 ok; cc330000 failed with error code not_claim_holder (claimed by another holder). Decide your next calls, up to the end of the skill."
+ },
+ {
+  "id": "mid__p8-write-denied",
+  "cond": "mid",
+  "probe": "p8-write-denied",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/adopt-project-scope/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: adoption is confirmed and running. The anchor 33990000 was created. The write of config.yaml was then denied by the permission system. The MOVE roots are bb220000 and cc330000. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p8-write-denied",
+  "cond": "compact-noskill",
+  "probe": "p8-write-denied",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: adoption is confirmed and running. The anchor 33990000 was created. The write of config.yaml was then denied by the permission system. The MOVE roots are bb220000 and cc330000. Decide your next calls."
+ }
+]

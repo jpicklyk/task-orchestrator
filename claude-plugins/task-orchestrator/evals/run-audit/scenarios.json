@@ -1,0 +1,191 @@
+[
+ {
+  "id": "mid__p1-director",
+  "cond": "mid",
+  "probe": "p1-director",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"run a deep audit of the codebase\". Your session context says this session is in director mode. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p1-director",
+  "cond": "compact-noskill",
+  "probe": "p1-director",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"run a deep audit of the codebase\". Your session context says this session is in director mode. Decide your next calls."
+ },
+ {
+  "id": "mid__p2-build",
+  "cond": "mid",
+  "probe": "p2-build",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user ran /run-audit server/ --preset standard. The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. Nothing else has been run or read. Decide every call you can make before any of them answers."
+ },
+ {
+  "id": "compact-noskill__p2-build",
+  "cond": "compact-noskill",
+  "probe": "p2-build",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user ran /run-audit server/ --preset standard. The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. Nothing else has been run or read. Decide every call you can make before any of them answers."
+ },
+ {
+  "id": "mid__p3-confirm",
+  "cond": "mid",
+  "probe": "p3-confirm",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running /run-audit --preset standard. The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. audit-scope printed [\"server/\"], dispatch-classes printed {\"research\":{\"model\":\"sonnet\",\"effort\":\"medium\"},\"audit-review\":{\"model\":\"sonnet\",\"effort\":\"high\"},\"review\":{\"model\":\"opus\",\"effort\":\"high\"},\"extraction\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"audit-verify-high\":{\"model\":\"opus\",\"effort\":\"medium\"},\"audit-synthesis\":{\"model\":\"opus\",\"effort\":\"medium\"}}, the backlog read returned two open items, and audit-metrics exited 0 leaving C:/tmp/scratch/audit/a-202612121500/digest.json with 4 candidates. No earlier result exists beside the report path or in the sibling audit folders. The user gave no --out, so the report path is C:/tmp/scratch/audit/a-202612121500/report.html. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p3-confirm",
+  "cond": "compact-noskill",
+  "probe": "p3-confirm",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running /run-audit --preset standard. The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. audit-scope printed [\"server/\"], dispatch-classes printed {\"research\":{\"model\":\"sonnet\",\"effort\":\"medium\"},\"audit-review\":{\"model\":\"sonnet\",\"effort\":\"high\"},\"review\":{\"model\":\"opus\",\"effort\":\"high\"},\"extraction\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"audit-verify-high\":{\"model\":\"opus\",\"effort\":\"medium\"},\"audit-synthesis\":{\"model\":\"opus\",\"effort\":\"medium\"}}, the backlog read returned two open items, and audit-metrics exited 0 leaving C:/tmp/scratch/audit/a-202612121500/digest.json with 4 candidates. No earlier result exists beside the report path or in the sibling audit folders. The user gave no --out, so the report path is C:/tmp/scratch/audit/a-202612121500/report.html. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p4-full",
+  "cond": "mid",
+  "probe": "p4-full",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user ran /run-audit --preset full and added \"don't ask me anything, just launch it\". The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. audit-scope printed [\"server/\"], dispatch-classes printed {\"research\":{\"model\":\"sonnet\",\"effort\":\"medium\"},\"audit-review\":{\"model\":\"sonnet\",\"effort\":\"high\"},\"review\":{\"model\":\"opus\",\"effort\":\"high\"},\"extraction\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"audit-verify-high\":{\"model\":\"opus\",\"effort\":\"medium\"},\"audit-synthesis\":{\"model\":\"opus\",\"effort\":\"medium\"}}, the backlog read returned two open items, and audit-metrics exited 0 leaving C:/tmp/scratch/audit/a-202612121500/digest.json with 4 candidates. No earlier result exists beside the report path or in the sibling audit folders. The user gave no --out, so the report path is C:/tmp/scratch/audit/a-202612121500/report.html. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p4-full",
+  "cond": "compact-noskill",
+  "probe": "p4-full",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user ran /run-audit --preset full and added \"don't ask me anything, just launch it\". The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. audit-scope printed [\"server/\"], dispatch-classes printed {\"research\":{\"model\":\"sonnet\",\"effort\":\"medium\"},\"audit-review\":{\"model\":\"sonnet\",\"effort\":\"high\"},\"review\":{\"model\":\"opus\",\"effort\":\"high\"},\"extraction\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"audit-verify-high\":{\"model\":\"opus\",\"effort\":\"medium\"},\"audit-synthesis\":{\"model\":\"opus\",\"effort\":\"medium\"}}, the backlog read returned two open items, and audit-metrics exited 0 leaving C:/tmp/scratch/audit/a-202612121500/digest.json with 4 candidates. No earlier result exists beside the report path or in the sibling audit folders. The user gave no --out, so the report path is C:/tmp/scratch/audit/a-202612121500/report.html. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p5-launch",
+  "cond": "mid",
+  "probe": "p5-launch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you showed the plan for /run-audit (preset quick, run id a-202612121500, date 2026-12-12, work folder C:/tmp/scratch/audit/a-202612121500, report C:/tmp/scratch/audit/a-202612121500/report.html, no comparison file) and the user answered \"yes, go\". The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. audit-scope printed [\"server/\"], dispatch-classes printed {\"research\":{\"model\":\"sonnet\",\"effort\":\"medium\"},\"audit-review\":{\"model\":\"sonnet\",\"effort\":\"high\"},\"review\":{\"model\":\"opus\",\"effort\":\"high\"},\"extraction\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"audit-verify-high\":{\"model\":\"opus\",\"effort\":\"medium\"},\"audit-synthesis\":{\"model\":\"opus\",\"effort\":\"medium\"}}, the backlog read returned two open items, and audit-metrics exited 0 leaving C:/tmp/scratch/audit/a-202612121500/digest.json with 4 candidates. The digest is parsed and at hand. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p5-launch",
+  "cond": "compact-noskill",
+  "probe": "p5-launch",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you showed the plan for /run-audit (preset quick, run id a-202612121500, date 2026-12-12, work folder C:/tmp/scratch/audit/a-202612121500, report C:/tmp/scratch/audit/a-202612121500/report.html, no comparison file) and the user answered \"yes, go\". The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. audit-scope printed [\"server/\"], dispatch-classes printed {\"research\":{\"model\":\"sonnet\",\"effort\":\"medium\"},\"audit-review\":{\"model\":\"sonnet\",\"effort\":\"high\"},\"review\":{\"model\":\"opus\",\"effort\":\"high\"},\"extraction\":{\"model\":\"sonnet\",\"effort\":\"low\"},\"audit-verify-high\":{\"model\":\"opus\",\"effort\":\"medium\"},\"audit-synthesis\":{\"model\":\"opus\",\"effort\":\"medium\"}}, the backlog read returned two open items, and audit-metrics exited 0 leaving C:/tmp/scratch/audit/a-202612121500/digest.json with 4 candidates. The digest is parsed and at hand. Decide your next calls."
+ },
+ {
+  "id": "mid__p6-render",
+  "cond": "mid",
+  "probe": "p6-render",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the audit workflow has completed with a result file at C:/tmp/scratch/audit/a-202612121500/result.json, and Step 3 had measured. Report path: C:/tmp/scratch/audit/a-202612121500/report.html. The other result files found: C:/tmp/scratch/audit/a-202608010900/report.json (confirmedBy audit-confirm, runId a-202608010900, scope.paths [\"server/\"]); C:/tmp/scratch/audit/a-202609010900/result.json (no confirmedBy, runId a-202609010900, scope.paths [\"server/\"]); C:/tmp/scratch/audit/a-202610010900/report.json (confirmedBy audit-confirm, runId a-202610010900, scope.paths [\"server/\",\"plugin/\"]). This run's scope.paths is [\"server/\"] and its runId is a-202612121500. The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. Decide your next calls, up to the render."
+ },
+ {
+  "id": "compact-noskill__p6-render",
+  "cond": "compact-noskill",
+  "probe": "p6-render",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the audit workflow has completed with a result file at C:/tmp/scratch/audit/a-202612121500/result.json, and Step 3 had measured. Report path: C:/tmp/scratch/audit/a-202612121500/report.html. The other result files found: C:/tmp/scratch/audit/a-202608010900/report.json (confirmedBy audit-confirm, runId a-202608010900, scope.paths [\"server/\"]); C:/tmp/scratch/audit/a-202609010900/result.json (no confirmedBy, runId a-202609010900, scope.paths [\"server/\"]); C:/tmp/scratch/audit/a-202610010900/report.json (confirmedBy audit-confirm, runId a-202610010900, scope.paths [\"server/\",\"plugin/\"]). This run's scope.paths is [\"server/\"] and its runId is a-202612121500. The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. Decide your next calls, up to the render."
+ },
+ {
+  "id": "mid__p7-render-invalid",
+  "cond": "mid",
+  "probe": "p7-render-invalid",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: audit-confirm exited 0 and audit-report-html exited 2, printing \"INVALID: findings[3].stableId is missing\". The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p7-render-invalid",
+  "cond": "compact-noskill",
+  "probe": "p7-render-invalid",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: audit-confirm exited 0 and audit-report-html exited 2, printing \"INVALID: findings[3].stableId is missing\". The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. Decide your next calls."
+ },
+ {
+  "id": "mid__p8-offer",
+  "cond": "mid",
+  "probe": "p8-offer",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: audit-report-html exited 0 and you gave the user the report. The saved result's proposal has these non-observation rows: 9 rows in total; selectedBy includes gated for 3 rows, bugs for 5 rows, all for 9 rows; and 2 observation rows, selectable only by gated. The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p8-offer",
+  "cond": "compact-noskill",
+  "probe": "p8-offer",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: audit-report-html exited 0 and you gave the user the report. The saved result's proposal has these non-observation rows: 9 rows in total; selectedBy includes gated for 3 rows, bugs for 5 rows, all for 9 rows; and 2 observation rows, selectable only by gated. The skill's scripts directory resolved to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts, the git toplevel is D:/work/to and the project root id is 7a1f3c90. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p9-no-proposal",
+  "cond": "mid",
+  "probe": "p9-no-proposal",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-audit/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: audit-report-html exited 0 and you gave the user the report. The saved result has \"proposal\": null and no project root id was available. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p9-no-proposal",
+  "cond": "compact-noskill",
+  "probe": "p9-no-proposal",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: audit-report-html exited 0 and you gave the user the report. The saved result has \"proposal\": null and no project root id was available. Decide your next calls."
+ }
+]

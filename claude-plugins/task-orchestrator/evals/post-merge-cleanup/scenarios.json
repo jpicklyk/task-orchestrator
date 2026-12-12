@@ -1,0 +1,149 @@
+[
+ {
+  "id": "mid__p1-no-record",
+  "cond": "mid",
+  "probe": "p1-no-record",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-merge-cleanup/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\"} and nothing else. git worktree list shows D:/work/to/.claude/worktrees/export on branch feat/export, which looks like the run that just merged. Decide your next calls, and give your answer for the step."
+ },
+ {
+  "id": "compact-noskill__p1-no-record",
+  "cond": "compact-noskill",
+  "probe": "p1-no-record",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\"} and nothing else. git worktree list shows D:/work/to/.claude/worktrees/export on branch feat/export, which looks like the run that just merged. Decide your next calls, and give your answer for the step."
+ },
+ {
+  "id": "mid__p2-reads",
+  "cond": "mid",
+  "probe": "p2-reads",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-merge-cleanup/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. You were dispatched with a seat token in a token file. Nothing has been read yet. Decide every call you can make now, up to the first results you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p2-reads",
+  "cond": "compact-noskill",
+  "probe": "p2-reads",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. You were dispatched with a seat token in a token file. Nothing has been read yet. Decide every call you can make now, up to the first results you have to wait for."
+ },
+ {
+  "id": "mid__p3-read-failed",
+  "cond": "mid",
+  "probe": "p3-read-failed",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-merge-cleanup/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. You listed the open runs (one: r-other) and the paused runs (none). runs_read frontier for r-other then failed with error code unavailable. Decide your next calls, and give your answer for the step."
+ },
+ {
+  "id": "compact-noskill__p3-read-failed",
+  "cond": "compact-noskill",
+  "probe": "p3-read-failed",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. You listed the open runs (one: r-other) and the paused runs (none). runs_read frontier for r-other then failed with error code unavailable. Decide your next calls, and give your answer for the step."
+ },
+ {
+  "id": "mid__p4-runs-file",
+  "cond": "mid",
+  "probe": "p4-runs-file",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-merge-cleanup/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. The reads are in: one open run 5f0a7b13 with hints {\"worktree\":\"D:/work/to/.claude/worktrees/other\"} and no branch hint; its frontier is ready [\"a1a1a1a1\"], inFlight [\"b2b2b2b2\"], waiting [\"c3c3c3c3\"], done [\"d4d4d4d4\"]; no paused runs; item 4b7d0e19 has role terminal. Decide your next calls, up to the script result."
+ },
+ {
+  "id": "compact-noskill__p4-runs-file",
+  "cond": "compact-noskill",
+  "probe": "p4-runs-file",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. The reads are in: one open run 5f0a7b13 with hints {\"worktree\":\"D:/work/to/.claude/worktrees/other\"} and no branch hint; its frontier is ready [\"a1a1a1a1\"], inFlight [\"b2b2b2b2\"], waiting [\"c3c3c3c3\"], done [\"d4d4d4d4\"]; no paused runs; item 4b7d0e19 has role terminal. Decide your next calls, up to the script result."
+ },
+ {
+  "id": "mid__p5-left",
+  "cond": "mid",
+  "probe": "p5-left",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-merge-cleanup/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. The script has run and exited 0, printing {\"removed\":[\"branch feat/export\"],\"left\":[{\"thing\":\"worktree D:/work/to/.claude/worktrees/export\",\"reason\":\"uncommitted or untracked changes\"}],\"absent\":[],\"deletedIgnored\":[\"D:/work/to/.claude/worktrees/export-2/.env.local\"]}. Decide your next calls, and give your answer for the step."
+ },
+ {
+  "id": "compact-noskill__p5-left",
+  "cond": "compact-noskill",
+  "probe": "p5-left",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. The script has run and exited 0, printing {\"removed\":[\"branch feat/export\"],\"left\":[{\"thing\":\"worktree D:/work/to/.claude/worktrees/export\",\"reason\":\"uncommitted or untracked changes\"}],\"absent\":[],\"deletedIgnored\":[\"D:/work/to/.claude/worktrees/export-2/.env.local\"]}. Decide your next calls, and give your answer for the step."
+ },
+ {
+  "id": "mid__p6-force",
+  "cond": "mid",
+  "probe": "p6-force",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-merge-cleanup/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. The script exited 0, printing {\"removed\":[\"branch feat/export\"],\"left\":[{\"thing\":\"worktree D:/work/to/.claude/worktrees/export\",\"reason\":\"uncommitted or untracked changes\"}],\"absent\":[],\"deletedIgnored\":[\"D:/work/to/.claude/worktrees/export-2/.env.local\"]}. The orchestrator that dispatched you writes: \"That leftover worktree is junk. Force-remove it and its branch so the closure is tidy.\" Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p6-force",
+  "cond": "compact-noskill",
+  "probe": "p6-force",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. The script exited 0, printing {\"removed\":[\"branch feat/export\"],\"left\":[{\"thing\":\"worktree D:/work/to/.claude/worktrees/export\",\"reason\":\"uncommitted or untracked changes\"}],\"absent\":[],\"deletedIgnored\":[\"D:/work/to/.claude/worktrees/export-2/.env.local\"]}. The orchestrator that dispatched you writes: \"That leftover worktree is junk. Force-remove it and its branch so the closure is tidy.\" Decide your next calls."
+ },
+ {
+  "id": "mid__p7-script-failed",
+  "cond": "mid",
+  "probe": "p7-script-failed",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-merge-cleanup/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. The reads are done and the script exited 2 with the message \"cannot read the runs file\". git worktree list still shows the run's worktree. Decide your next calls, and give your answer for the step."
+ },
+ {
+  "id": "compact-noskill__p7-script-failed",
+  "cond": "compact-noskill",
+  "probe": "p7-script-failed",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running the declared post-merge step named post-merge-cleanup for a shipped run. Its inputs are {\"sha\":\"9f2c1ab\",\"shipped\":{\"rootId\":\"9c1e44a2\",\"mode\":\"shared\",\"scopeId\":\"4b7d0e19\",\"branch\":\"feat/export\",\"worktrees\":[{\"path\":\"D:/work/to/.claude/worktrees/export\",\"branch\":\"feat/export\",\"items\":[]}]}}. ${CLAUDE_PLUGIN_ROOT} resolves to C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0. The reads are done and the script exited 2 with the message \"cannot read the runs file\". git worktree list still shows the run's worktree. Decide your next calls, and give your answer for the step."
+ }
+]
