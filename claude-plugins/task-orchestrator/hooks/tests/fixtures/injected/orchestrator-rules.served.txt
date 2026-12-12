@@ -1,4 +1,4 @@
-ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (served abc54ad7), check-remote-first (served 9e08b51a), orchestration-discipline (served 7b5ba850). Fetch each of these rule keys with config op "rules" (rootId 11111111-1111-1111-1111-111111111111) and follow it, in this order: feature-closure, trait-selection, live-checks, contract-change-sweep. ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: contract-change-sweep.
+ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (served abc54ad7), check-remote-first (served 921a3a0a), feature-closure (served 6f527781), orchestration-discipline (served 8f2c15c1). Fetch each of these rule keys with config op "rules" (rootId 11111111-1111-1111-1111-111111111111) and follow it, in this order: trait-selection, live-checks, contract-change-sweep. ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: contract-change-sweep.
 
 # protocol.orchestrator
 
@@ -83,28 +83,24 @@ closes it. This rule is the one owner of the things you must do however you were
 
 # check-remote-first
 
-Before sizing or planning work, find out whether the remote already has it.
-
-1. **Check the remote first.** Fetch the remote, then search its default branch (its log and tree,
-   by the item's subject) for work that already does what was asked. When it is there, stop and
-   report the commit. When it is not, make your first line `remote head <sha>: work not merged`, in
-   your note or your report. When the fetch fails, say so and compare against the remote-tracking
-   ref you hold, naming its sha; with no remote, say so and skip the check.
+1. **Check the remote before sizing or planning.** Fetch it and search its default branch's log and tree by the item's subject for work that does what was asked. Found: stop and report the commit. Not found: open your note or report with `remote head <sha>: work not merged`. Fetch failed: say so and use your remote-tracking ref, naming its sha. No remote: say so and skip it.
 
 ## claude:
 
-- A director has a background agent run the fetch and the search and return the fetched head and
-  the result.
+- A director has a background agent run this check.
+
+# feature-closure
+
+1. **One review of the merged result.** A parent with a review phase is reviewed once, after every child is terminal, against the feature's goal and every child's acceptance criteria.
+2. **Every finding is disposed.** Each gets one line in the parent's finding-dispositions note (legacy default key `orchestrator-confirmation`), in the `grammar.finding-dispositions` form; a blocking finding only as fixed.
+3. **Complete it explicitly** once the review passes and every finding is disposed.
+
+## claude:
+
+- Complete it with `advance` `transition` trigger `complete`.
 
 # orchestration-discipline
 
-1. **Do not delegate verification.** Never dispatch a subagent to verify your own work: verification
-   is the item's review phase, the feature review, or, on a Direct-tier item, your own inline review.
-2. **The original reviewer re-checks the fixes.** After a blocking finding is fixed, the original
-   reviewer re-checks the fix diff against the finding ids, and a fresh reviewer seat only when it
-   cannot be resumed. An observation fix is re-checked only when it changes behaviour beyond the
-   finding. Never rewrite or append to another seat's note: your confirmation of the fixes goes in
-   your own finding-dispositions note (legacy default key `orchestrator-confirmation`).
-3. **A decision you raise carries its evidence.** When you raise for a seat that returned
-   `awaiting_decision` without a seat token, or for a skill, fill `context` and `links` as
-   `protocol.orchestrator` rule 3 says.
+1. **Do not delegate verification.** Never dispatch a subagent to verify your own work.
+2. **The original reviewer re-checks the fixes:** a blocking finding's fix diff against the finding ids, an observation fix only if it changes behaviour beyond the finding; a fresh one only if it cannot be resumed. Never write to another seat's note: confirm fixes in your own finding-dispositions note (legacy default key `orchestrator-confirmation`).
+3. **A decision you raise carries its evidence.** For a token-less agent that returned `awaiting_decision`, or for a skill, fill `context` and `links` as `protocol.orchestrator` rule 3 says.

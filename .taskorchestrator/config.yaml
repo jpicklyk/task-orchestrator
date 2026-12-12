@@ -25,7 +25,7 @@ note_limits:
 
 orchestrator:
   # The whole binding (decision 0024): nothing is added from plugin defaults.
-  rules: [check-remote-first, orchestration-discipline, feature-closure, trait-selection, live-checks, contract-change-sweep]
+  rules: [check-remote-first, feature-closure, orchestration-discipline, trait-selection, live-checks, contract-change-sweep]
   skills: [contract-change-sweep]
 
 run_steps:

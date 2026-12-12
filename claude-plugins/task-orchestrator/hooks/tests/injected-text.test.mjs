@@ -205,12 +205,12 @@ test('S13: dispatch-model-guard deny reasons (workflow and schema) match their s
   }
 });
 // The orchestrator rule block (item 4f146489): one capture with no REST API (bundled protocol text and the not-read
-// sentence) and one against a fake server serving the measured bodies (text for the first three, pointer for the rest).
+// sentence) and one against a fake server serving the measured bodies (text for the protocol key and the first three bundled keys, pointer for the rest).
 test('S13: orchestrator-rules without a REST API matches its snapshot', () => {
   snapshot('orchestrator-rules.project', ctx(run('orchestrator-rules.mjs', { config: PROJECT, stdin: { session_id: 's1' } })));
 });
 
-const BOUND_KEYS = ['check-remote-first', 'orchestration-discipline', 'feature-closure', 'trait-selection', 'live-checks', 'contract-change-sweep'];
+const BOUND_KEYS = ['check-remote-first', 'feature-closure', 'orchestration-discipline', 'trait-selection', 'live-checks', 'contract-change-sweep'];
 const PROJECT_SIZES = { 'trait-selection': 839, 'live-checks': 3364, 'contract-change-sweep': 1019 };
 const sizedBody = (key, len) => {
   let body = `# ${key}\n`;

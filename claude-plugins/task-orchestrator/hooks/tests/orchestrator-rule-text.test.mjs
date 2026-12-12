@@ -302,7 +302,7 @@ test('T23: a server without orchestratorBinding gives the protocol text from the
 
 // ---- AC3: the ceiling ------------------------------------------------------------------------------------------------
 
-const BOUND = ['check-remote-first', 'orchestration-discipline', 'feature-closure', 'trait-selection', 'live-checks', 'contract-change-sweep'];
+const BOUND = ['check-remote-first', 'feature-closure', 'orchestration-discipline', 'trait-selection', 'live-checks', 'contract-change-sweep'];
 const SIZES = { 'trait-selection': 839, 'live-checks': 3364, 'contract-change-sweep': 1019 };
 function servedSet() {
   const bodies = { [OWN]: bundledBody(OWN) };
@@ -310,14 +310,18 @@ function servedSet() {
   return bodies;
 }
 
-test('T10: the measured bodies give text exactly [protocol key, check-remote-first, orchestration-discipline] and the other four keys on the pointer line, in order', async () => {
+test('T10: the measured bodies give text exactly [protocol key, check-remote-first, feature-closure, orchestration-discipline] and the other three keys on the pointer line, in order, also with a 277-character reserve', async () => {
   await withServer({ orchestrator: { rules: BOUND, skills: ['contract-change-sweep'] }, bodies: servedSet() }, async () => {
     const r = await block();
     const p = parse(r.text);
-    assert.deepEqual(p.injected.map((i) => i.key), [OWN, 'check-remote-first', 'orchestration-discipline']);
-    assert.deepEqual(p.pointer, BOUND.slice(2));
+    assert.deepEqual(p.injected.map((i) => i.key), [OWN, 'check-remote-first', 'feature-closure', 'orchestration-discipline']);
+    assert.deepEqual(p.pointer, BOUND.slice(3));
     assert.ok(r.text.length <= 9000, `length ${r.text.length}`);
     assert.ok(p.first.includes(`${SKILLS_HEAD}contract-change-sweep.`));
+    // The subagent hook reserves its helper line (127 here) and the plan keeps a 150 margin: the same four still fit.
+    const w = await block({}, { reserve: 277 });
+    assert.deepEqual(parse(w.text).injected.map((i) => i.key), [OWN, 'check-remote-first', 'feature-closure', 'orchestration-discipline']);
+    assert.ok(w.text.length + 277 <= 9000, `length ${w.text.length} + 277`);
   });
 });
 

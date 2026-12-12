@@ -1,23 +1,17 @@
 # declarations-extractor
 
-A trait-gated item's test author is blind to the implementation by design. That boundary only holds if someone supplies the author's inputs mechanically
-instead of asking the author to look them up -- this rule defines the seat that supplies them: a
-read-only, non-author extractor, dispatched after the item's implementer returns, that writes one
-declarations block per item to a file before the author is dispatched.
+A test author blind to the implementation gets its inputs from an extractor: a read-only, non-author seat, dispatched after the item's implementer returns, that writes one declarations block per item to a file before the author is dispatched.
 
 ## 1. The seat
 
 - **Read-only, never the item's author.** The extractor is a separate dispatch (or a separate,
   declared pass within the orchestrator) from both the implementer and the test author. It never
   writes production code, test code, or any note the author later reads as guidance.
-- **Dispatched after the implementer returns**, so it extracts from the real, now-existing
-  surface rather than a predicted one.
+- **Dispatched after the implementer returns**, so it extracts from the real surface.
 - **Extract for the union of two lists**: the files the implementer changed, plus the modules the
-  planner declares for the test scenarios (modules they touch even when nobody edited them). Report
-  the paths you actually covered; the run refuses the test author's dispatch when they miss a
-  declared module.
-- **One block per item, written to a file**, not pasted inline into a chat turn -- the file is
-  what the orchestrator scans (section 3) before the author ever sees it.
+  planner declares for the test scenarios. Report the paths you actually covered.
+- **One block per item, written to a file**, never pasted inline into a chat turn: the file is what
+  the orchestrator scans (section 3).
 
 ## 2. Block shape
 
@@ -34,38 +28,26 @@ runtime call order: <the pinned, frozen call-order statement for this surface --
 addendum for its exact text>
 ```
 
-No language-specific type name belongs in this generic shape -- concrete names live only in
-the project's addendum.
-
-**Accuracy contract** -- six rules, all mandatory:
+**Accuracy contract**, all mandatory:
 
 1. Copy signatures, constructors with their defaults, named constants, and oracle-bearing doc
-   comments **verbatim**, and only doc comments that pre-date this item. A doc comment the
-   implementation commit itself added is implementation prose, not a pre-existing declaration --
-   leave it out.
+   comments **verbatim**, and only doc comments that pre-date this item: one the implementation
+   commit added is implementation prose, left out.
 2. No prose describing implementation behavior: never paraphrase what the code does, and never
    paste a function body or a call site.
 3. For every scenario input the frozen plan names (a parameter, an environment variable, a
    config key, a field name), give the exact name or write `NOT DECLARED: <what>`.
 4. A claim that a file or symbol does not exist names the check that produced it.
 5. `harness:` names the actual helper that assembles the system under test, fully qualified with
-   its file:line -- or `NONE` plus the exact list of what production wires, so the gap is visible
-   rather than improvised by the author.
+   its file:line, or `NONE` plus the exact list of what production wires.
 6. `runtime call order:` is copied verbatim from a pinned, frozen source (a fixed sentence
-   describing the framework's dispatch order, or a frozen error/validation-order table) -- never
+   describing the framework's dispatch order, or a frozen error/validation-order table), never
    composed fresh by the extractor.
 
 ## 3. Orchestrator scan, before handoff
 
-Before the declarations file reaches the test author, the orchestrator (or whoever dispatched the
-extractor) greps it for behavior words (the list is: returns/throws/falls back/catches/calls/if/when/
-otherwise/instead) and strips every hit that describes behavior
-rather than declaring a signature or a pre-existing doc comment. The `runtime call order:` line is
-exempt from this strip, since it is fixed contract text supplied by the addendum, not extractor
-prose. After stripping, delete any unredacted copy so only the scanned file ever reaches the
-author.
-
-The scan is not optional and not a formality: on one measured run the extractor leaked
-implementation prose into the declarations file in 2 of 2 attempts despite an explicit prohibition
-against it, and the scan caught both leaks before the author saw the file. Skipping the scan
-because "the extractor was told not to" reproduces that failure.
+The scan is never skipped. Before the declarations file reaches the test author, the orchestrator
+(or whoever dispatched the extractor) greps it for behavior words (the list is: returns/throws/falls
+back/catches/calls/if/when/otherwise/instead) and strips every hit that describes behavior rather
+than declaring a signature or a pre-existing doc comment; the `runtime call order:` line is exempt.
+After stripping, delete any unredacted copy so only the scanned file reaches the author.
