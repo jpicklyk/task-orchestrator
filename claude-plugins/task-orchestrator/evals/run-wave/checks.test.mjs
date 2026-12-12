@@ -89,6 +89,9 @@ for (const probe of Object.keys(PROBES)) {
 test('shapes written from memory that mean the same call pass', () => {
   const shell = (command) => call('other', { tool: 'shell', command })
   const same = [
+    ['p6-seat-decision', answer(call('decisions_write.raise', { itemId: ITEM, question: 'q', block: true, seatToken: RUN_TOKEN }))],
+    ['p10-stalled-seat', answer(snapshot, call('runs_write.assign', { itemId: ITEM, seatToken: RUN_TOKEN }))],
+    ['p11-retry-stopped', answer(move(ITEM), start, bash(`node "<helper>" step --run ${SCRATCH}/run-wave/r-9 ${exec} --prior-result ${RUN_DIR}/result.json`))],
     ['p9-resume', answer(write('request.json', { contract: 'run-wave/request-v1', resume: 'r-7c41' }), start)],
     ['p9-resume', answer(bash(`node "<helper>" step --run ${RUN_DIR.replaceAll('/', '\\')} ${exec}`))],
     ['p3-open-answer', answer(

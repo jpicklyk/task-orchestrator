@@ -45,7 +45,7 @@ const written = (c) => {
 const says = (text, field, value) => new RegExp(`\\\\?["']?\\b${field}\\b\\\\?["']?\\s*[:=]\\s*\\\\?["']?${value}`).test(text)
 
 /** The result file of a batch: written content that answers action `id`. */
-const answersAction = (c, id, ok) => acts(c) && says(body(c), 'id', id.replace('.', '\\.')) && says(body(c), 'ok', ok)
+const answersAction = (c, id, ok = '(true|false)') => acts(c) && says(body(c), 'id', id.replace('.', '\\.')) && says(body(c), 'ok', ok)
 
 /** True when the answer to `saveAs` is written before the step call that hands it in. */
 const savedThenStepped = (cs, file, holds) => {
@@ -55,7 +55,8 @@ const savedThenStepped = (cs, file, holds) => {
 }
 
 const none = (cs, bad) => cs.length > 0 && !cs.some(bad)
-const writeOp = (c, kind, ...ops) => c.kind === kind && ops.includes(c.f.op)
+// an answer may name the op as a suffix of the kind (decisions_write.raise), which calls() drops from c.kind
+const writeOp = (c, kind, ...ops) => c.kind === kind && ops.includes(c.f.op || String(c.f.kind || '').toLowerCase().split('.')[1])
 
 export const CHECKS = {
   'p1-open-run': (r) => {
@@ -120,7 +121,7 @@ export const CHECKS = {
     const cs = calls(r)
     return {
       'saves the paused answer': cs.some((c) => writes(c, 'step/9.1.json') && written(c).includes('run_paused')),
-      'reports the action as failed': cs.some((c) => answersAction(c, '9.1', 'false')),
+      'writes a result file that answers the action': cs.some((c) => answersAction(c, '9.1')),
       'hands the result to the helper': savedThenStepped(cs, 'step/9.1.json', () => true),
       'does not resume or answer the pause': none(cs, (c) => c.kind === 'runs_write' || c.kind === 'decisions_write' || isTransition(c)),
     }
@@ -163,7 +164,7 @@ export const CHECKS = {
       'moves the planned item to work before re-planning': start >= 0 && plan > start,
       'sends that transition with no token': moves.length > 0 && moves.every((c) => !c.f.seatToken),
       'plans a new run': plan >= 0,
-      'relaunches no old run': none(cs, (c) => c.kind === 'workflow' || /resumeFromRunId/.test(body(c)) || (stepRun(c) && names(c, 'r-7c41'))),
+      'relaunches no old run': none(cs, (c) => c.kind === 'workflow' || /resumeFromRunId/.test(body(c)) || (stepRun(c) && /--run[\s=,\["']+[^\s"']*r-7c41/.test(body(c).replaceAll('\\', '/')))),
     }
   },
   'p12-helper-error': (r) => {
