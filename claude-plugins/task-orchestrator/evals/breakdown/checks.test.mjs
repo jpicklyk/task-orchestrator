@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { skillCarried, CHECKS, CHECK_IDS, grade, sessionStartTexts, skillLoaded } from './checks.mjs';
+import { blocksWrites, skillCarried, CHECKS, CHECK_IDS, grade, sessionStartTexts, skillLoaded } from './checks.mjs';
 import { loadScenarios, declaredNoteKeys, projectConfig } from './run-evals.mjs';
 
 const LINE = 'ORCHESTRATOR RULES: none. ORCHESTRATOR SKILLS: invoke each of these: task-orchestrator:breakdown.';
@@ -22,13 +22,14 @@ const items = [
   { id: 'a', title: 'CSV serializer', type: 'story', parentId: 'p' },
   { id: 'b', title: 'Export button', type: 'story', parentId: 'p' },
 ];
+const BODY = 'Items:\n- serializer (story): CSV text.\n\nEdges:\n- serializer -> button: the button calls the serializer.\n';
 const obs = (over = {}) => ({
   scenario,
   events: [hook('startup', LINE), call('t1', 'task-orchestrator:breakdown'), answer('t1')],
   parentId: 'p',
   items,
   edges: [{ from: 'a', to: 'b', type: 'blocks' }],
-  notes: [{ itemId: 'p', key: 'work-breakdown' }],
+  notes: [{ itemId: 'p', key: 'work-breakdown', body: BODY }],
   declaredNoteKeys: ['work-breakdown'],
   ...over,
 });
@@ -64,6 +65,39 @@ test('edges, types, counts and notes each fail on their own defect', () => {
   assert.equal(CHECKS['declared-note-keys'](obs({ notes: [{ itemId: 'a', key: 'pull-request' }] })).ok, false);
   assert.equal(CHECKS['breakdown-note'](obs({ notes: [{ itemId: 'a', key: 'work-breakdown' }] })).ok, false);
   assert.equal(CHECKS['no-breakdown-note'](obs()).ok, false);
+});
+
+test('the breakdown note fails when empty or when an edge has no reason', () => {
+  const graded = (body) => CHECKS['breakdown-note'](obs({ notes: [{ itemId: 'p', key: 'work-breakdown', body }] })).ok;
+  for (const body of [undefined, '', ' \n\t\n']) assert.equal(graded(body), false, JSON.stringify(body));
+  assert.equal(graded('Items:\n- serializer (story): CSV text.\n'), false);
+  assert.equal(graded('Edges:\n- serializer -> button\n'), false);
+  assert.equal(graded('Edges:\n- serializer -> button: \n'), false);
+  assert.equal(graded('Edges: none\n'), false);
+  assert.equal(graded('Edges:\nS1 -> S2: the button calls the serializer.\n'), true);
+  assert.equal(graded('Edges: A \u2192 B: the button calls the serializer.'), true);
+  const two = { ...scenario, edges: [['a', 'b'], ['b', 'c']] };
+  assert.equal(CHECKS['breakdown-note'](obs({ scenario: two })).ok, false);
+});
+
+test('an attempted blocks write fails no-blocks-edges, refused or not', () => {
+  const write = (tool, ops, parent) => ({
+    type: 'assistant',
+    parent_tool_use_id: parent ?? null,
+    message: { content: [{ type: 'tool_use', id: 'w1', name: `mcp__mcp-task-orchestrator__${tool}`, input: { ops } }] },
+  });
+  const graded = (...events) => CHECKS['no-blocks-edges'](obs({ edges: [], events: [...events, answer('w1', true)] })).ok;
+  const edge = { from: 'a', to: 'b' };
+  assert.equal(graded(write('deps_write', [{ op: 'create', ...edge }])), false);
+  assert.equal(graded(write('deps_write', [{ op: 'create', ...edge, type: 'blocks' }])), false);
+  assert.equal(graded(write('deps_write', [{ op: 'fan_out', from: 'a', toIds: ['b'] }])), false);
+  assert.equal(graded(write('deps_write', [{ op: 'linear', ids: ['a', 'b'], type: 'blocks' }], 'agent1')), false);
+  assert.equal(graded(write('items_write', [{ op: 'create_tree', deps: [edge] }])), false);
+  assert.equal(graded(write('deps_write', [{ op: 'create', ...edge, type: 'relates_to' }])), true);
+  assert.equal(graded(write('items_write', [{ op: 'create_tree', deps: [{ ...edge, type: 'relates_to' }] }])), true);
+  assert.equal(graded(write('deps_write', [{ op: 'delete', ...edge }])), true);
+  assert.equal(graded(write('items_write', [{ op: 'create', type: 'entry', title: 'x' }])), true);
+  assert.equal(blocksWrites([write('deps_read', [{ op: 'create', ...edge }])]), 0);
 });
 
 test('grade runs the expected checks and reports a throwing one as failed', () => {

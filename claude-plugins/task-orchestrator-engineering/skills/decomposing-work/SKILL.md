@@ -4,7 +4,7 @@ description: "How big one pull request of a code change should be, one per story
 user-invocable: false
 ---
 
-# Pull request size
+# Decomposing work
 
 This skill is about code: how big each story of a change is, and in what order the stories reach the main line. Where the project sets its own rules for pull requests or item limits, they take precedence over everything below.
 

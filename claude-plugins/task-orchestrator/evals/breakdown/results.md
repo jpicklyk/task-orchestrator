@@ -4,7 +4,14 @@ One row per scenario and model: date, the checkout sha, the plugin under test (`
 transcript, the result, whether the breakdown skill was invoked, and the child items and `blocks` edges the run left.
 How to run: [README.md](README.md).
 
-The branch was rebased after these runs: sha 6e655ba99 is now c148192cd and 96d7ec58e is now 6beb140bc.
+The branch was rebased after these runs: sha 6e655ba99 is now c148192cd and 96d7ec58e is now 6beb140bc. A later rebase
+moved c148192cd to 3df55fb7e, 6beb140bc to c0217e53a, c755e7ca7 to 0ddcd4f6b and 30cb99a5b to a079fcf46.
+
+After the review two graders were tightened: `no-blocks-edges` also fails on a `blocks` write the session only attempted
+(the server refuses a `blocks` edge with a lifecycle-free end, so the server state alone could not fail it), and
+`breakdown-note` fails on an empty note or one without a reasoned edge line. The last rows of scenarios 1, 3, 4 and 5 are
+reruns under both, with the breakdown description reworded. Scenario 2 grades neither and was not rerun, so its rows
+predate that wording.
 
 Rows at sha 6e655ba99 used a scenario defect: the plan's
 dark-mode entry was called unrelated to the CSV export parent, so every model filed it outside that parent and

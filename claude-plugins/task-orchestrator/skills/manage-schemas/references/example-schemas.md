@@ -24,7 +24,7 @@ work_item_schemas:
         seat: orchestrator
         description: "The breakdown of the planned scope into child items, one pull request each, with each child's opt-in traits."
         skill: "task-orchestrator-engineering:decomposing-work"
-        guidance: "Record the breakdown, not how it was made. Each child item is one story with its own pull request, so changes that must share a pull request are one item. `Items:` one line per child - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`. `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`. `Waves:` the dependency layers the edges produce. Acceptance criteria never go here: each child's are in its own acceptance-criteria note."
+        guidance: "Record the breakdown, not how it was made. Each child item is one story with its own pull request, so changes that must share a pull request are one item. `Items:` one line per child - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`. `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`. `Waves:` the waves the edges produce. Acceptance criteria never go here: each child's are in its own acceptance-criteria note."
       - key: implementation-notes
         role: work
         required: true

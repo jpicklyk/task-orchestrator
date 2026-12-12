@@ -156,7 +156,11 @@ async function readBack(base, rootId) {
     const deps = await read(base, 'deps_read', { select: 'list', item: it.id });
     for (const e of deps.items) edges.set(e.id, { from: short(e.from), to: short(e.to), type: e.type });
     const list = await read(base, 'notes_read', { select: 'list', itemId: it.id });
-    for (const n of list.items) notes.push({ itemId: short(it.id), key: n.key });
+    for (const n of list.items) {
+      const note = { itemId: short(it.id), key: n.key };
+      if (n.key === 'work-breakdown') note.body = (await read(base, 'notes_read', { select: 'get', itemId: it.id, key: n.key })).body;
+      notes.push(note);
+    }
   }
   return { items: items.map((i) => ({ ...i, id: short(i.id), parentId: short(i.parentId) })), edges: [...edges.values()], notes };
 }

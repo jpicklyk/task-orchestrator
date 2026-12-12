@@ -1,6 +1,6 @@
 ---
 name: breakdown
-description: "Internal, loaded by the planning skills and by orchestration sessions: how to break a planned scope down into child items and dependency edges in Task Orchestrator, in any schema. Use whenever work is about to get child items (planning, materializing an approved plan, adding stories or tasks under a parent): what one child is, which `blocks` edges to add, what may run at the same time, and where to record it."
+description: "Internal, loaded by the planning skills and by orchestration sessions: how to break a planned scope down into child items and dependency edges in Task Orchestrator, in any schema. Use whenever work is about to get child items (planning, materializing an approved plan, adding child items under a parent): what one child is, which `blocks` edges to add, what may run at the same time, and where to record it."
 user-invocable: false
 ---
 

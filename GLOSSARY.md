@@ -344,7 +344,7 @@ In code: the `breakdown` skill; a schema names the note that records one (this p
 
 The items in a breakdown or run whose dependencies are all met, so they can run together.
 
-Distinct from: a phase, one stage of one item's workflow.
+Distinct from: a phase, one stage of one item's workflow; and what run-wave calls a wave, a run's whole member set, which includes members still blocked by other members.
 Don't call it: step, layer, batch (for this sense only; a step action and a tool's `ops[]` batch keep their names).
 In code: none as a type; `scripts/run-planner-lib.mjs` orders a run's items by their dependencies.
 
