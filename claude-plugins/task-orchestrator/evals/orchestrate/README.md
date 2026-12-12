@@ -46,7 +46,8 @@ A full set of four probes grades 24 checks (7, 7, 6 and 4). The label check is `
 2. Dispatch one background subagent per cell (a scenario and a run number), at the model under test, with this prompt:
    "Follow `<repo root>/claude-plugins/task-orchestrator/evals/orchestrate/runner.md`. Repo root: `<repo root>`. Out dir:
    `<out-dir>`. Scenario file: `<file>`. Scenario id: `<id>`. Output path: `<out-dir>/runs-<model>/<id>/r<n>.json`."
-   All three suites share the runs folder, since no id repeats. To run everything, take every `id` of all three
+   A runner that looks its entry up can see the neighbouring ones: to rule that out, paste the entry's JSON into the
+   prompt. All three suites share the runs folder, since no id repeats. To run everything, take every `id` of all three
    scenario files. The skills and rules a scenario names are read relative to the repo root, so a run measures the
    checkout it is given. Twenty subagents is the concurrency limit, so send them in waves; repeat a cell as `r2`,
    `r3` for more samples.

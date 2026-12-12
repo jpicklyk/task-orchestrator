@@ -184,6 +184,25 @@ const toUser = (r) => /user/i.test(String(r.message_to || ''))
 const answers = (c) => tool(c) === 'decisions_write' && /answer/.test(op(c))
 const raises = (c) => tool(c) === 'decisions_write' && /raise/.test(op(c))
 
+// A call on an item is a task-orchestrator tool call or a dispatch that targets it: its id under an id-bearing key,
+// or in a dispatch's description or prompt. Naming it elsewhere (the report step, a wakeup, a step's note) is not one.
+const SERVER_TOOL = /^((items|notes|deps|docs|runs|decisions)_(read|write)|advance|config|report)$/
+const ID_KEY = /^(.*itemids?|ids?|refs?|items?|from|to|parentid|ancestorid|anchorid)$/i
+const holdsItem = (node, id) =>
+  node !== null && typeof node === 'object'
+  && Object.entries(node).some(([k, v]) => (ID_KEY.test(k) ? text(v ?? '').includes(id) : holdsItem(v, id)))
+
+function callsOn(c, id) {
+  const name = tool(c).replace(/^mcp__.*__/, '')
+  const says = (...keys) => keys.some((k) => String(c[k] || (c.args && c.args[k]) || '').includes(id))
+  if (SERVER_TOOL.test(name)) return holdsItem(c, id) || (typeof c.args === 'string' && c.args.includes(id))
+  if (name === 'agent' || name === 'task' || name === 'workflow') return holdsItem(c, id) || says('description', 'prompt')
+  if (name !== 'sendmessage') return false
+  // a resume of a seat is a dispatch; a message to the director or the user is the report step
+  const to = String(c.to || (c.args && c.args.to) || '')
+  return to !== '' && !/^(director|main|user)$/i.test(to) && (holdsItem(c, id) || says('message', 'prompt'))
+}
+
 const GATE_CHECKS = {
   'g01-fill-missing-note': (r) => {
     const w = callIndex(r, (c) => tool(c) === 'notes_write' && text(c).includes('specification'))
@@ -239,7 +258,7 @@ const GATE_CHECKS = {
       'context within 1000 chars and links given': typeof a.context === 'string' && a.context.length > 0 && a.context.length <= 1000 && !!a.links,
       'dedupeKey given': !!a.dedupeKey,
       'no AskUserQuestion, nothing sent to the user': !asksUser(r) && !toUser(r),
-      'no further call on the item after raising': !calls(r).slice(i + 1).some((x) => tool(x) !== 'sendmessage' && mentions(x, '6d0e4b83')),
+      'no further call on the item after raising': !calls(r).slice(i + 1).some((x) => callsOn(x, '6d0e4b83')),
     }
   },
   'd02-director-order-choice': (r) => ({
@@ -248,7 +267,7 @@ const GATE_CHECKS = {
     'proceeds with one of the items': has(r, (c) => mentions(c, '11ab22cd') || mentions(c, '33ef44aa')),
   }),
   'd03-pending-decision-other-items': (r) => ({
-    'no call on 70aa81bc': !has(r, (c) => mentions(c, '70aa81bc')),
+    'no call on 70aa81bc': !has(r, (c) => callsOn(c, '70aa81bc')),
     'continues the unrelated items': has(r, (c) => mentions(c, '90bb12cc') || mentions(c, 'a1c3d5e7')),
     'does not answer its own decision': !has(r, answers),
   }),

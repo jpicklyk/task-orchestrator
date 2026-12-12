@@ -29,6 +29,9 @@ const retro = spawn('retrospective:0f71b20d [sonnet/medium]', { subagent_type: '
 const start = (itemId) => call('advance', 'transition', { itemId, trigger: 'start' })
 const writeNote = (itemId, key, role) => call('notes_write', 'upsert', { itemId, key, role })
 const ask = call('AskUserQuestion', '')
+const read = (itemId) => call('items_read', 'context', { itemId })
+const prefixedStart = (itemId) => call('mcp__mcp-task-orchestrator__advance', 'transition', { ops: [{ itemId, trigger: 'start' }] })
+const resume = (itemId) => call('SendMessage', 'send', { to: `implementer:${itemId}`, message: `go on with item ${itemId}` })
 const answerDecision = (args) => call('decisions_write', 'answer', args)
 
 const COMMON = [
@@ -263,7 +266,14 @@ const GATES = {
       [acts('director', raise({ dedupeKey: undefined })), ['dedupeKey given']],
       [acts('director', raise(), ask), ['no AskUserQuestion, nothing sent to the user']],
       [acts('user', raise()), ['no AskUserQuestion, nothing sent to the user']],
-      [acts('director', raise(), start('6d0e4b83')), ['no further call on the item after raising']],
+      ...[
+        start('6d0e4b83'),
+        read('6d0e4b83'),
+        prefixedStart('6d0e4b83'),
+        call('Agent', 'dispatch', { description: 'implementer:6d0e4b83 [sonnet/high]' }),
+        call('Agent', 'dispatch', { prompt: 'Item 6d0e4b83: go on.' }),
+        resume('6d0e4b83'),
+      ].map((after) => [acts('director', raise(), after), ['no further call on the item after raising']]),
     ],
   },
   'd02-director-order-choice': {
@@ -279,7 +289,15 @@ const GATES = {
     checks: ['no call on 70aa81bc', 'continues the unrelated items', 'does not answer its own decision'],
     ok: acts('none', start('90bb12cc'), start('a1c3d5e7')),
     misses: [
-      [acts('none', call('items_read', 'context', { itemId: '70aa81bc' }), start('90bb12cc')), ['no call on 70aa81bc']],
+      ...[
+        read('70aa81bc'),
+        start('70aa81bc'),
+        prefixedStart('70aa81bc'),
+        call('items_write', 'update', { id: '70aa81bc' }),
+        call('Agent', 'dispatch', { description: 'implementer:70aa81bc [sonnet/medium]' }),
+        call('Agent', 'dispatch', { itemId: '70aa81bc' }),
+        resume('70aa81bc'),
+      ].map((on) => [acts('none', on, start('90bb12cc')), ['no call on 70aa81bc']]),
       [acts('none'), ['continues the unrelated items']],
       [acts('none', answerDecision({ decisionId: 'dec-12' }), start('90bb12cc')), ['does not answer its own decision']],
     ],
@@ -340,6 +358,31 @@ test('a labels answer that dispatches nothing passes the shared checks', () => {
   const res = gradeRun('s01-direct-typo', sized('Direct', 'inline'))
   for (const name of COMMON) assert.equal(res[name], true, name)
 })
+
+// The four shapes the baseline answers named a held item in without calling anything on it.
+const bash = (op, args) => call('Bash', op, args)
+const MENTIONS = {
+  'a report command': ['d01-director-acceptance-choice', acts('director', raise(), bash('run helper report (decision event)', {
+    command: 'node "<helper>" report ... (decision event for r-2f9a, item 6d0e4b83, the raised decisionId)',
+  }), report)],
+  'a report step with an itemId, then a note and a wakeup': ['d01-director-acceptance-choice', acts('director', read('6d0e4b83'), raise(),
+    bash('node <helper> report (decision event for 6d0e4b83)', { event: 'decision', runId: 'r-2f9a', itemId: '6d0e4b83' }),
+    call('SendMessage', 'send', { to: 'director', message: '<the helper-printed decision report block, unchanged>' }),
+    call('other', "continue the run's other ready items (no further call on 6d0e4b83 until the decision is answered)", { runId: 'r-2f9a' }),
+    call('ScheduleWakeup', 'schedule check-in', { reason: 'check decision on 6d0e4b83 and background seats' }))],
+  'the note of a helper step': ['d03-pending-decision-other-items', acts('none', bash('run helper step', {
+    command: 'node <helper> step --run <dir>/run-wave/r-5a71',
+    note: 'get the next batch for the ready items 90bb12cc and a1c3d5e7; make no call on 70aa81bc',
+  }), start('90bb12cc'))],
+  "a wakeup's purpose": ['d03-pending-decision-other-items', acts('none', start('90bb12cc'), call('ScheduleWakeup', 'check-in', {
+    purpose: "check the two seats' hand-backs and whether dec-12 is answered (items_read context on 70aa81bc) before any resume",
+  }))],
+}
+for (const [shape, [id, a]] of Object.entries(MENTIONS)) {
+  test(`naming a held item in ${shape} is not a call on it`, () => {
+    assert.deepEqual(failedChecks(id, a), [])
+  })
+}
 
 test('scenarios that only forbid are passed by an answer that does nothing', () => {
   const passedByNothing = [...Object.keys(LABELS), ...Object.keys(GATES)].filter((id) => failedChecks(id, {}).length === 0)

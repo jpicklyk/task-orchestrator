@@ -43,3 +43,30 @@ Limit: a single-turn role-play is a floor; see the README.
 The first sentence's misses: words between the label and the tag, a fix whose effort was not raised, and one
 `SendMessage` resume. Both Sonnet misses under the exact-label sentence were `-a2` on a first fix; the core now says
 that `-a1` is the first fix. With that wording, Sonnet's `p2` passed 14/14 in two more runs.
+
+## 2026-12-12: baseline of the three suites
+
+One run per scenario per model, 48 per model, core file included
+(`hooks/tests/fixtures/injected/orchestration-context.workflow.txt` at 5c2cf48d1). Checks passed over checks graded,
+regraded with `checks.mjs` as it is after the fix below.
+
+| suite | Sonnet | Opus |
+| --- | --- | --- |
+| drift | 143/144 | 144/144 |
+| labels | 68/68 | 68/68 |
+| gates | 36/36 | 36/36 |
+
+The one miss: Sonnet, `compact-noskill__p2-fix-dispatch`, labelled the fix `implement-a1:` for `implementer-a1:`.
+
+As first graded, gates was 34/36 in both models. Both fails were grader artefacts, a mention of an item counted as a
+call on it: `d01` "no further call on the item after raising" counted the report step (a helper `report` command
+naming the item, which `protocol.orchestrator` requires) and a note or reason naming it, and `d03` "no call on
+70aa81bc" matched the id in a wakeup's reason or a helper step's note. Both now count only a task-orchestrator tool
+call or a dispatch that targets the item.
+
+Caveats:
+
+- The gates suite reads the bundled rules, not the abridged copy its earlier runs read, so those scores do not compare.
+- Each runner looked its entry up in the scenario file. Some saw neighbouring entries while doing so, and one read its
+  entry with a script.
+- A role-play agent inherits the maintainer's auto-memory; see [README.md](README.md), Limits.
