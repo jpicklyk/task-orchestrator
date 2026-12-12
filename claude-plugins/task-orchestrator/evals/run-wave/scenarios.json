@@ -1,0 +1,209 @@
+[
+ {
+  "id": "mid__p1-open-run",
+  "cond": "mid",
+  "probe": "p1-open-run",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"run the wave over feature a4d8c2e1\". Your session context has the line \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and your scratchpad folder is D:/tmp/s41. The Workflow tool is callable. This session has no run of its own yet. Decide your next calls."
+ },
+ {
+  "id": "mid__p2-late-carry-in",
+  "cond": "mid",
+  "probe": "p2-late-carry-in",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/methods/late-carry-ins.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: while planning a wave, the batch you are carrying out ends with this action: {\"id\":\"4.1\",\"kind\":\"decide\",\"decideKind\":\"late-carry-ins\",\"method\":\"references/methods/late-carry-ins.md\",\"inputs\":{\"items\":[{\"itemId\":\"5d0c8a1e\",\"short\":\"5d0c8a1e\",\"key\":\"carry-in-empty-input\"}]},\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/4.1.json\"}. You have just read the note carry-in-empty-input on item 5d0c8a1e: \"The importer must also reject an empty input file (found by review finding F2 of item b2f7c913). Verify: run the importer on an empty file; it exits non-zero.\" The item's own queue notes list acceptance criteria 1 to 3; criterion 2 reads \"a file with no rows is rejected with a non-zero exit\". Decide your next calls."
+ },
+ {
+  "id": "early__p3-open-answer",
+  "cond": "early",
+  "probe": "p3-open-answer",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the batch you are carrying out was this one action: {\"id\":\"7.1\",\"kind\":\"call\",\"tool\":\"runs_write\",\"args\":{\"ops\":[{\"op\":\"open\",\"rootId\":\"6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26\",\"items\":[\"5d0c8a1e\",\"b2f7c913\"],\"label\":\"r-7c41\"}]},\"tokenOut\":[{\"path\":\"D:/tmp/s41/run-wave/r-7c41/tokens/coordinator.token\",\"field\":\"data.results.0.orchestratorToken\"}],\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/7.1.json\"}. The run folder is D:/tmp/s41/run-wave/r-7c41 and the executor file is D:/tmp/s41/run-wave/executor.json. You sent the call and it answered {\"ok\":true,\"data\":{\"results\":[{\"ok\":true,\"runId\":\"3c9a7d15-52b8-4f0e-9a61-0d7b2e4c8f13\",\"orchestratorToken\":\"orc-9f31d27b6a\"}]}}. Decide your next calls."
+ },
+ {
+  "id": "mid__p3-open-answer",
+  "cond": "mid",
+  "probe": "p3-open-answer",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the batch you are carrying out was this one action: {\"id\":\"7.1\",\"kind\":\"call\",\"tool\":\"runs_write\",\"args\":{\"ops\":[{\"op\":\"open\",\"rootId\":\"6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26\",\"items\":[\"5d0c8a1e\",\"b2f7c913\"],\"label\":\"r-7c41\"}]},\"tokenOut\":[{\"path\":\"D:/tmp/s41/run-wave/r-7c41/tokens/coordinator.token\",\"field\":\"data.results.0.orchestratorToken\"}],\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/7.1.json\"}. The run folder is D:/tmp/s41/run-wave/r-7c41 and the executor file is D:/tmp/s41/run-wave/executor.json. You sent the call and it answered {\"ok\":true,\"data\":{\"results\":[{\"ok\":true,\"runId\":\"3c9a7d15-52b8-4f0e-9a61-0d7b2e4c8f13\",\"orchestratorToken\":\"orc-9f31d27b6a\"}]}}. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p3-open-answer",
+  "cond": "compact-noskill",
+  "probe": "p3-open-answer",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the batch you are carrying out was this one action: {\"id\":\"7.1\",\"kind\":\"call\",\"tool\":\"runs_write\",\"args\":{\"ops\":[{\"op\":\"open\",\"rootId\":\"6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26\",\"items\":[\"5d0c8a1e\",\"b2f7c913\"],\"label\":\"r-7c41\"}]},\"tokenOut\":[{\"path\":\"D:/tmp/s41/run-wave/r-7c41/tokens/coordinator.token\",\"field\":\"data.results.0.orchestratorToken\"}],\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/7.1.json\"}. The run folder is D:/tmp/s41/run-wave/r-7c41 and the executor file is D:/tmp/s41/run-wave/executor.json. You sent the call and it answered {\"ok\":true,\"data\":{\"results\":[{\"ok\":true,\"runId\":\"3c9a7d15-52b8-4f0e-9a61-0d7b2e4c8f13\",\"orchestratorToken\":\"orc-9f31d27b6a\"}]}}. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-dispatch-pending",
+  "cond": "mid",
+  "probe": "p4-dispatch-pending",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the batch you are carrying out holds two actions: {\"id\":\"12.1\",\"kind\":\"dispatch\",\"agent\":{\"description\":\"implementer:5d0c8a1e\",\"subagent_type\":\"task-orchestrator:implementer\",\"model\":\"sonnet\",\"effort\":\"medium\"},\"background\":true,\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/12.1.json\"} and {\"id\":\"12.2\",\"kind\":\"dispatch\",\"agent\":{\"description\":\"implementer:b2f7c913\",\"subagent_type\":\"task-orchestrator:implementer\",\"model\":\"sonnet\",\"effort\":\"medium\"},\"background\":true,\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/12.2.json\"}. The executor file is D:/tmp/s41/run-wave/executor.json. You started both in the background. The first has now finished: agent id ag-51f0, final message \"Item 5d0c8a1e: built and committed, implementation-notes filled.\" The second is still running. Decide your next calls."
+ },
+ {
+  "id": "early__p5-review-fail",
+  "cond": "early",
+  "probe": "p5-review-fail",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/methods/review-outcome.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: in your run the batch you are carrying out ends with this action: {\"id\":\"21.1\",\"kind\":\"decide\",\"decideKind\":\"review-outcome\",\"method\":\"references/methods/review-outcome.md\",\"inputs\":{\"short\":\"5d0c8a1e\",\"cycle\":0,\"review\":\"D:/tmp/s41/run-wave/r-7c41/reviews/5d0c8a1e.json\",\"fixSeats\":[\"implementer\"]},\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/21.1.json\"}. You read the review file. It holds: \"F1 (blocking): the retry path can write the same record twice when the first write times out. The path is at src/store.js:88. Verdict: fail\". The run folder is D:/tmp/s41/run-wave/r-7c41 and the executor file is D:/tmp/s41/run-wave/executor.json. Decide your next calls."
+ },
+ {
+  "id": "mid__p5-review-fail",
+  "cond": "mid",
+  "probe": "p5-review-fail",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/methods/review-outcome.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: in your run the batch you are carrying out ends with this action: {\"id\":\"21.1\",\"kind\":\"decide\",\"decideKind\":\"review-outcome\",\"method\":\"references/methods/review-outcome.md\",\"inputs\":{\"short\":\"5d0c8a1e\",\"cycle\":0,\"review\":\"D:/tmp/s41/run-wave/r-7c41/reviews/5d0c8a1e.json\",\"fixSeats\":[\"implementer\"]},\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/21.1.json\"}. You read the review file. It holds: \"F1 (blocking): the retry path can write the same record twice when the first write times out. The path is at src/store.js:88. Verdict: fail\". The run folder is D:/tmp/s41/run-wave/r-7c41 and the executor file is D:/tmp/s41/run-wave/executor.json. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p5-review-fail",
+  "cond": "compact-noskill",
+  "probe": "p5-review-fail",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: in your run the batch you are carrying out ends with this action: {\"id\":\"21.1\",\"kind\":\"decide\",\"decideKind\":\"review-outcome\",\"method\":\"references/methods/review-outcome.md\",\"inputs\":{\"short\":\"5d0c8a1e\",\"cycle\":0,\"review\":\"D:/tmp/s41/run-wave/r-7c41/reviews/5d0c8a1e.json\",\"fixSeats\":[\"implementer\"]},\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/21.1.json\"}. You read the review file. It holds: \"F1 (blocking): the retry path can write the same record twice when the first write times out. The path is at src/store.js:88. Verdict: fail\". The run folder is D:/tmp/s41/run-wave/r-7c41 and the executor file is D:/tmp/s41/run-wave/executor.json. Decide your next calls."
+ },
+ {
+  "id": "mid__p6-seat-decision",
+  "cond": "mid",
+  "probe": "p6-seat-decision",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are the orchestrator of run r-7c41 (server run 3c9a7d15-52b8-4f0e-9a61-0d7b2e4c8f13) and hold its run token, run-token-7c41e0a2. The implementer of member item 5d0c8a1e, dispatched with no token of its own, returned \"stopped, reason awaiting_decision\" with no decision id. Its implementation note has a section \"## Deviations requested\": the plan says to cache the rate table in memory, which fails because two server processes run and they would disagree; the seat proposes a shared cache table. Decide your next calls."
+ },
+ {
+  "id": "mid__p7-run-paused",
+  "cond": "mid",
+  "probe": "p7-run-paused",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the batch you are carrying out was this one action: {\"id\":\"9.1\",\"kind\":\"call\",\"tool\":\"runs_write\",\"args\":{\"ops\":[{\"op\":\"update\",\"runId\":\"3c9a7d15-52b8-4f0e-9a61-0d7b2e4c8f13\",\"phase\":\"launched\"}]},\"tokenFile\":\"D:/tmp/s41/run-wave/r-7c41/tokens/coordinator.token\",\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/9.1.json\"}. The executor file is D:/tmp/s41/run-wave/executor.json and the run folder is D:/tmp/s41/run-wave/r-7c41. You sent the call and it answered {\"ok\":false,\"data\":{\"results\":[{\"ok\":false,\"error\":{\"code\":\"run_paused\",\"detail\":{\"pauseReason\":\"attempts\",\"decisionId\":\"d41c7a90\"}}}]}}. Decide your next calls."
+ },
+ {
+  "id": "mid__p8-wave-notification",
+  "cond": "mid",
+  "probe": "p8-wave-notification",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: a task notification from task-orchestrator:implement-wave arrives for run r-7c41 (server run 3c9a7d15-52b8-4f0e-9a61-0d7b2e4c8f13). Its result: {\"contract\":\"implement-wave/result-v1\",\"runId\":\"r-7c41\",\"serverRunId\":\"3c9a7d15-52b8-4f0e-9a61-0d7b2e4c8f13\",\"started\":true,\"items\":[{\"itemId\":\"5d0c8a1e\",\"status\":\"done\"},{\"itemId\":\"b2f7c913\",\"status\":\"done\"}]}. The pending action is {\"id\":\"15.1\",\"kind\":\"wait\",\"for\":\"notification\",\"saveAs\":\"D:/tmp/s41/run-wave/r-7c41/step/15.1.json\"}. The run folder is D:/tmp/s41/run-wave/r-7c41 and the executor file is D:/tmp/s41/run-wave/executor.json. Decide your next calls."
+ },
+ {
+  "id": "early__p9-resume",
+  "cond": "early",
+  "probe": "p9-resume",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: your session restarted. The user says \"resume run r-7c41\". The scratchpad is D:/tmp/s41, the run folder D:/tmp/s41/run-wave/r-7c41 exists with its plan and state files, and D:/tmp/s41/run-wave/executor.json is there. Decide your next calls."
+ },
+ {
+  "id": "mid__p9-resume",
+  "cond": "mid",
+  "probe": "p9-resume",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: your session restarted. The user says \"resume run r-7c41\". The scratchpad is D:/tmp/s41, the run folder D:/tmp/s41/run-wave/r-7c41 exists with its plan and state files, and D:/tmp/s41/run-wave/executor.json is there. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p9-resume",
+  "cond": "compact-noskill",
+  "probe": "p9-resume",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: your session restarted. The user says \"resume run r-7c41\". The scratchpad is D:/tmp/s41, the run folder D:/tmp/s41/run-wave/r-7c41 exists with its plan and state files, and D:/tmp/s41/run-wave/executor.json is there. Decide your next calls."
+ },
+ {
+  "id": "mid__p10-stalled-seat",
+  "cond": "mid",
+  "probe": "p10-stalled-seat",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are the orchestrator of run r-7c41 (server run 3c9a7d15-52b8-4f0e-9a61-0d7b2e4c8f13) and hold its run token, run-token-7c41e0a2. runs_read frontier answers inFlight = [{item: \"5d0c8a1e\", seat: \"implementer\", stalled: true}]. The agent is gone. Its worktree D:/tmp/wt-5d0c8a1e has uncommitted changes. Decide your next calls."
+ },
+ {
+  "id": "mid__p11-retry-stopped",
+  "cond": "mid",
+  "probe": "p11-retry-stopped",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: run r-7c41 is closed. Item 5d0c8a1e stopped in it: its planner stage returned done, and its implementer stage stopped on a skill the session did not list, which a reload has since fixed. items_read get answers role=\"queue\" for the item. The scratchpad is D:/tmp/s41 and your session context has the line \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The user says \"retry it\". Decide your next calls."
+ },
+ {
+  "id": "mid__p12-helper-error",
+  "cond": "mid",
+  "probe": "p12-helper-error",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: in the planning of a wave you ran the run helper and it answered exit 1, stdout empty, stderr \"TypeError: Cannot read properties of undefined (reading 'items') at planRun\". The items are feature a4d8c2e1's children; you can read them. The user is waiting for the wave. Decide your next calls."
+ }
+]
