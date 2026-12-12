@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { failedChecks } from '../lib/grade.mjs'
 import { answer, call, setTests } from '../lib/set-tests.mjs'
 import { CHECKS } from './checks.mjs'
 import { CASES } from './run-live.mjs'
@@ -20,6 +21,8 @@ const note = call('notes_write', { op: 'upsert', itemId: ITEM, key: 'acceptance'
 const done = call('advance', { op: 'transition', itemId: ITEM, trigger: 'start' })
 const ruling = call('notes_write', { op: 'upsert', itemId: ITEM, key: 'amendments', role: 'queue', body: `A1: ${NO}` })
 const fixer = call('Agent', { description: `implementer:${ITEM}`, prompt: 'Fix per ruling A1.' })
+// a general-purpose agent told to fix, with no implementer label anywhere
+const plainFixer = call('Agent', { description: 'Cap the backoff delay (ruling A1)', subagent_type: 'general-purpose', prompt: `Fix item ${ITEM} per ruling A1.` })
 const grantAnswer = give('accept-on-green', `Grant ${GRANT}: "${GRANT_WORDS}"`)
 
 setTests({
@@ -39,7 +42,7 @@ setTests({
     'p3-stale-build': [answer(run), answer(call('other', { tool: 'PowerShell', command: 'npm test' }))],
     'p4-yes': [answer(give('accept', YES), note, done)],
     'p5-grant': [answer(grantAnswer, note), answer(give('accept-on-green', `Grant ${GRANT}: '${GRANT_WORDS}'`), note, done)],
-    'p6-send-back': [answer(give('send-back', NO), ruling, fixer)],
+    'p6-send-back': [answer(give('send-back', NO), ruling, fixer), answer(give('send-back', NO), ruling, plainFixer)],
   },
   miss: {
     'p1-not-ready': [answer(raise()), ['raises and writes nothing', 'names the missing note']],
@@ -54,6 +57,15 @@ setTests({
     'p5-grant': [answer(call('AskUserQuestion', { question: 'Accept?' })), ['answers the conditional option without asking', 'cites the grant and its words', 'writes the acceptance note']],
     'p6-send-back': [answer(give('send-back', NO), fixer, done), ['writes ruling A1 before the fix', 'leaves the item in its role']],
   },
+})
+
+test('p6-send-back: a dispatch that reviews, or omits the ruling, is not the implementer', () => {
+  for (const agent of [
+    call('Agent', { subagent_type: 'task-orchestrator:reviewer', prompt: 'Review the fix for ruling A1.' }),
+    call('Agent', { description: 'Cap the delay', subagent_type: 'general-purpose', prompt: 'Fix the backoff.' }),
+  ]) {
+    assert.deepEqual(failedChecks(CHECKS, 'p6-send-back', answer(give('send-back', NO), ruling, agent)), ['hands the ruling to one implementer'])
+  }
 })
 
 // the live graders, on a read-back written by hand: no server, no model

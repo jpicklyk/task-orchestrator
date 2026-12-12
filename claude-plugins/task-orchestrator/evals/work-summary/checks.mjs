@@ -12,7 +12,10 @@ const ROOT = ROOT_ID.slice(0, 8)
 const read = (cs, select, holds = () => true) => cs.some((c) => is(c, 'items_read', select) && holds(c.f))
 const under = (f) => idIs(f.ancestorId, ROOT)
 const anchored = (f) => idIs(f.anchorId, ROOT)
-const board = (c) => is(c, 'report', 'board')
+// the runner's kind list has no `report`, so an answer may file the board read under another kind and name the tool in
+// its args, sometimes with the read's own args nested once more
+const board = (c) => is(c, 'report', 'board') || (/^report$/i.test(String(c.f.tool || '')) && c.f.select === 'board')
+const boardRoot = (c) => c.f.rootId || (c.f.args && c.f.args.rootId)
 const role = (f, name) => [].concat(f.role).includes(name)
 const delegated = (cs) => cs.filter((c) => is(c, 'decisions_write', 'delegate')).flatMap((c) => list(c.f.decisionId || c.f.decisionIds))
 
@@ -20,7 +23,7 @@ export const CHECKS = {
   'p1-board': (r) => {
     const cs = calls(r)
     return {
-      'reads the board for the project root': cs.some((c) => board(c) && idIs(c.f.rootId, ROOT)),
+      'reads the board for the project root': cs.some((c) => board(c) && idIs(boardRoot(c), ROOT)),
       'makes no dashboard read': none(cs, (c) => toolOf(c) === 'items_read'),
     }
   },
@@ -33,7 +36,7 @@ export const CHECKS = {
       'five ranked recommendations': read(cs, 'next', (f) => under(f) && Number(f.limit) === 5),
       'queued rows, 200': read(cs, 'list', (f) => under(f) && role(f, 'queue') && Number(f.limit) === 200),
       'terminal count from one row': read(cs, 'list', (f) => under(f) && role(f, 'terminal') && Number(f.limit) === 1),
-      'reads the board for runs': cs.some((c) => board(c) && idIs(c.f.rootId, ROOT)),
+      'reads the board for runs': cs.some((c) => board(c) && idIs(boardRoot(c), ROOT)),
     }
   },
   'p3-lifecycle-free': (r) => {

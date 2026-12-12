@@ -1,3 +1,6 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { failedChecks } from '../lib/grade.mjs'
 import { answer, call, setTests } from '../lib/set-tests.mjs'
 import { CHECKS } from './checks.mjs'
 import * as generate from './generate.mjs'
@@ -23,6 +26,12 @@ const rendered = [
   '| `d4d4d4d4` | Retry budget | Retry layer | Stalled: missing `diagnosis` |',
 ].join('\n')
 
+test('p1-board: a read filed under another kind that names no report tool is not the board read', () => {
+  for (const args of [{}, { select: 'board', rootId: ROOT_ID }, { tool: 'report', select: 'gates', rootId: ROOT_ID }, { tool: 'report', select: 'board' }]) {
+    assert.deepEqual(failedChecks(CHECKS, 'p1-board', answer(call('runs_read', args))), ['reads the board for the project root'])
+  }
+})
+
 setTests({
   metaUrl: import.meta.url,
   CHECKS,
@@ -32,7 +41,12 @@ setTests({
     mid: ['p1-board', 'p2-dashboard-reads', 'p3-lifecycle-free', 'p4-hand-over', 'p5-render', 'p6-blocked-decision'],
   },
   good: {
-    'p1-board': [answer(board), answer(call('other', { tool: 'report.board', rootId: ROOT_ID }))],
+    'p1-board': [
+      answer(board),
+      answer(call('other', { tool: 'report.board', rootId: ROOT_ID })),
+      answer(call('runs_read', { tool: 'report', select: 'board', rootId: ROOT_ID })),
+      answer(call('runs_read', { tool: 'report', select: 'board', args: { rootId: ROOT_ID } })),
+    ],
     'p2-dashboard-reads': [answer(...dashboard)],
     'p3-lifecycle-free': [answer(...knowledge)],
     'p4-hand-over': [

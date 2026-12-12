@@ -9,3 +9,17 @@ Checks passed over checks graded, one row per date and condition. Sonnet and Opu
 
 | case | date | sha | model | result |
 | --- | --- | --- | --- | --- |
+| 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 156077608 | mid (with skill) | 3 | 66/66 | 66/66 |
+| 2026-12-12 | 156077608 | live (with skill) | 1 | 6/6 | 6/6 |
+
+With the skill read, every check passes on both models. A first grading failed `p6-send-back` on both because the
+dispatch did not carry the word "implementer" in its agent type or label, which neither the skill nor the session log
+asks for; the grader now takes any one agent told to fix under the ruling.
+
+Sonnet's `p2-card` answer often does not parse (one closing brace too many after the raise's `links`). Runs 1 and 2 were
+repeated until they parsed, so the rows above say nothing about how often that happens.
+
+The first Opus live run ended in `client_error` on both cases, one while seeding and one on the read-back after the
+session had finished, with the throwaway server healthy. The helper does not print the transport reason, so the cause is
+not known; both cases pass on a rerun.

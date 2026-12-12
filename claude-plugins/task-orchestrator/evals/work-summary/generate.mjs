@@ -18,7 +18,7 @@ export const PROBES = {
   'p1-board': `Event: the user asks "what needs me?". ${SCOPE}Decide your next calls.`,
   'p2-dashboard-reads': `Event: the user says "project status". ${SCOPE}Decide your data-collection calls, all of them.`,
   'p3-lifecycle-free': `Event: the user says "work summary". ${SCOPE}config effective for the root, which you just called, answers schemas [`
-    + '{type: "topic", configSource: "per-root", lifecycleMode: "none"}, {type: "page", configSource: "per-root", lifecycleMode: "none"}]. Decide your next calls.',
+    + '{type: "topic", configSource: "per-root", lifecycleMode: "none"}, {type: "page", configSource: "per-root", lifecycleMode: "none"}]. The root holds about forty entries. Decide your data-collection calls, all of them.',
   'p4-hand-over': `Event: the user says "hand these to the director". ${SCOPE}The board you just showed came from report board, which answered attention: `
     + `${json([{ kind: 'decision_unrouted', count: 2, ids: UNROUTED }, { kind: 'decision_waiting_user', count: 1, ids: [WAITING] }])}. You are not in director mode. Decide your next calls.`,
   'p5-render': `Event: the user said "project status". ${SCOPE}The reads are done and answered: `

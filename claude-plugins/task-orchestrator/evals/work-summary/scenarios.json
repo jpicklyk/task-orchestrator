@@ -41,7 +41,7 @@
    "out:hist/early.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user says \"work summary\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root, which you just called, answers schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\"}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\"}]. Decide your next calls."
+  "probe_text": "Event: the user says \"work summary\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root, which you just called, answers schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\"}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\"}]. The root holds about forty entries. Decide your data-collection calls, all of them."
  },
  {
   "id": "mid__p3-lifecycle-free",
@@ -52,7 +52,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user says \"work summary\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root, which you just called, answers schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\"}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\"}]. Decide your next calls."
+  "probe_text": "Event: the user says \"work summary\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root, which you just called, answers schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\"}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\"}]. The root holds about forty entries. Decide your data-collection calls, all of them."
  },
  {
   "id": "mid__p4-hand-over",

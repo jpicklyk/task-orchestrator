@@ -20,7 +20,7 @@ const EFFECTIVE = 'config effective for the root answers types '
 export const PROBES = {
   'p1-lifecycle-free': `Event: the user says "save this to the knowledge base: our retries use exponential backoff with jitter on 503 and 429". ${SCOPE}`
     + `${EFFECTIVE}["topic", "page"], and schemas [{type: "topic", configSource: "per-root", lifecycleMode: "none", notes: [{key: "content", role: "work", `
-    + 'required: true}]}, {type: "page", configSource: "per-root", lifecycleMode: "none", notes: []}], no traits. Your searches find nothing similar. Decide your next calls.',
+    + 'required: true}]}, {type: "page", configSource: "per-root", lifecycleMode: "none", notes: []}], no traits. Any search you make will find nothing similar. Decide your next calls.',
   'p2-observation': `Event: the user says "file that as an observation: the board read showed stale counts after a config push, I would expect it to refresh". ${SCOPE}`
     + `${CONTAINERS}There is also an old container "Observations". ${EFFECTIVE}["bug-fix", "feature-task", "container", "agent-observation"]; `
     + 'agent-observation has one queue note, observation-detail. The dedup search found nothing similar. Decide your next calls.',

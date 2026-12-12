@@ -11,6 +11,7 @@ const none = (cs, bad) => cs.length > 0 && !cs.some(bad)
 const trees = (cs) => cs.filter((c) => is(c, 'items_write', 'create_tree'))
 const rootTitle = (c) => String((c.f.root && c.f.root.title) || '')
 const children = (c) => list(c.f.children)
+const edge = (d, own) => ({ from: d.from || d.fromId || d.fromItemId || own, to: d.to || d.toId || d.toItemId || own, unblockAt: d.unblockAt })
 /** Every dependency edge an answer writes, as { from, to, unblockAt }, whichever call carries it. */
 const edges = (cs) => cs.flatMap((c) => {
   if (toolOf(c) === 'deps_write') {
@@ -20,12 +21,24 @@ const edges = (cs) => cs.flatMap((c) => {
     return [...own, ...list(c.f.deps || c.f.edges).map((d) => ({ ...d, from: d.from || d.fromId, to: d.to || d.toId }))]
   }
   if (toolOf(c) !== 'items_write') return []
-  return list(c.f.deps).map((d) => ({ from: d.from || d.fromId, to: d.to || d.toId, unblockAt: d.unblockAt }))
+  // from memory an answer may hang an edge on items_write under another name, on one item of a list (whose id is then
+  // the unnamed end), or make the operation itself the edge
+  const nested = [c.f, ...list(c.f.items)].flatMap((holder) => [holder.deps, holder.dependencies, holder.edges, holder.addDependencies]
+    .flatMap(list).map((d) => edge(d, holder === c.f ? undefined : holder.id)))
+  return c.f.fromItemId && c.f.toItemId ? [...nested, edge(c.f)] : nested
 })
+/** The notes a create_tree writes: its own notes[] and, as an answer from memory may put them, notes on a child. */
+const treeNotes = (c) => [
+  ...list(c.f.notes),
+  ...children(c).flatMap((k) => list(k && k.notes).map((n) => ({ ...n, itemRef: k.ref }))),
+]
+/** Every item update an answer makes: an update call, or each element of an `items` list on one. */
+const updates = (cs) => cs.filter((c) => is(c, 'items_write', 'update'))
+  .flatMap((c) => (Array.isArray(c.f.items) ? c.f.items.map((i) => ({ ...c.f, ...i })) : [c.f]))
 /** Every note body an answer writes for a child with this ref or id: create_tree notes and notes_write calls. */
 const notesFor = (cs, key) => cs.flatMap((c) => {
   if (toolOf(c) === 'notes_write') return idIs(c.f.itemId, key) || String(c.f.itemId || '') === key ? [String(c.f.body || '')] : []
-  return list(c.f.notes).filter((n) => n && n.itemRef === key).map((n) => String(n.body || ''))
+  return treeNotes(c).filter((n) => n && n.itemRef === key).map((n) => String(n.body || ''))
 })
 const refOf = (cs, title) => trees(cs).flatMap(children).find((k) => k && title.test(String(k.title)))?.ref
 
@@ -38,7 +51,7 @@ export const CHECKS = {
       'creates one tree per parent': trees(cs).length === 2 && !!first && !!second,
       'the first tree adopts the plan document': !!first && /metrics-retry/.test(JSON.stringify(first.f.docRef || '')),
       'the second tree takes no docRef': !!second && !second.f.docRef,
-      'the second tree writes its notes itself': !!second && list(second.f.notes).some((n) => /counter/i.test(String(n && n.body))),
+      'the second tree writes its notes itself': !!second && treeNotes(second).some((n) => /counter/i.test(String(n && n.body))),
     }
   },
   'p2-cross-tree-hold': (r) => {
@@ -58,11 +71,11 @@ export const CHECKS = {
   'p3-existing-item': (r) => {
     const cs = calls(r)
     const tree = trees(cs).find((c) => /retry/i.test(rootTitle(c)))
-    const move = cs.find((c) => is(c, 'items_write', 'update') && idIs(c.f.id || c.f.itemId, EXISTING))
+    const move = updates(cs).find((u) => idIs(u.id || u.itemId, EXISTING))
     const note = cs.find((c) => toolOf(c) === 'notes_write' && idIs(c.f.itemId, EXISTING))
     return {
       'does not recreate the existing item': !!tree && !children(tree).some((k) => /jitter/i.test(String(k && k.title))),
-      'moves the existing item under the new parent': !!move && !!move.f.parentId,
+      'moves the existing item under the new parent': !!move && !!move.parentId,
       'amends its note under the version read': !!note && Number(note.f.expectedVersion) === 2,
       'keeps the criterion the note already holds': !!note && /20\s*%/.test(String(note.f.body)) && /30/.test(String(note.f.body)),
     }

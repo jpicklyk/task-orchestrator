@@ -8,7 +8,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user says \"save this to the knowledge base: our retries use exponential backoff with jitter on 503 and 429\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root answers types [\"topic\", \"page\"], and schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\", notes: [{key: \"content\", role: \"work\", required: true}]}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\", notes: []}], no traits. Your searches find nothing similar. Decide your next calls."
+  "probe_text": "Event: the user says \"save this to the knowledge base: our retries use exponential backoff with jitter on 503 and 429\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root answers types [\"topic\", \"page\"], and schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\", notes: [{key: \"content\", role: \"work\", required: true}]}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\", notes: []}], no traits. Any search you make will find nothing similar. Decide your next calls."
  },
  {
   "id": "early__p2-observation",

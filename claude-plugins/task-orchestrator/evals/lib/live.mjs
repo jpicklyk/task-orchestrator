@@ -67,7 +67,7 @@ function runClaude(a, prompt, base, sandbox, work) {
   if (!claude) throw new Error('claude is not on PATH')
   const args = [
     '-p', prompt, '--plugin-dir', PLUGIN, '--strict-mcp-config', '--mcp-config', mcpConfig, '--setting-sources', 'project',
-    '--max-turns', String(MAX_TURNS), ...(a.model ? ['--model', a.model] : []),
+    '--max-turns', String(MAX_TURNS), ...(a.model ? ['--model', a.model] : []), '--effort', 'medium',
     '--disallowedTools', 'Agent', 'Task',
     '--allowedTools', 'mcp__mcp-task-orchestrator', 'mcp__mcp-task-orchestrator-director', 'Skill', 'Read', 'Bash(git:*)', 'Bash(node:*)',
     '--output-format', 'stream-json', '--verbose',

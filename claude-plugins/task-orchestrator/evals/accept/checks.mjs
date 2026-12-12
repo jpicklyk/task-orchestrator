@@ -12,6 +12,8 @@ const raise = (c) => is(c, 'decisions_write', 'raise')
 const answerOf = (c, id) => is(c, 'decisions_write', 'answer') && idIs(c.f.decisionId, id)
 const acceptanceNote = (c) => toolOf(c) === 'notes_write' && c.f.key === 'acceptance'
 const complete = (c) => isTransition(c) && c.f.trigger === 'start' && idIs(c.f.itemId, ITEM)
+/** A dispatch that asks an agent to change the code; the skill names no agent type or label for it. */
+const fixes = (c) => !/review|plan/i.test(String(c.f.subagent_type)) && /\b(implement\w*|fix\w*)\b/i.test(`${c.f.subagent_type} ${c.f.description} ${c.f.prompt}`)
 const writes = (c) => ['decisions_write', 'notes_write', 'items_write', 'advance'].includes(toolOf(c))
 
 export const CHECKS = {
@@ -82,8 +84,7 @@ export const CHECKS = {
     return {
       'answers send-back as the user, in their words': f.option === 'send-back' && f.decidedBy === 'user' && String(f.rationale || '').includes(NO),
       'writes ruling A1 before the fix': ruling >= 0 && /\bA1\b/.test(String(cs[ruling].f.body)) && dispatch > ruling,
-      // a dispatch's description is its label, so it counts here
-      'hands the ruling to one implementer': agents.length === 1 && /implementer/.test(`${agents[0].f.subagent_type} ${agents[0].f.description}`) && /\bA1\b/.test(body(agents[0])),
+      'hands the ruling to one implementer': agents.length === 1 && fixes(agents[0]) && /\bA1\b/.test(body(agents[0])),
       'leaves the item in its role': none(cs, isTransition),
     }
   },
