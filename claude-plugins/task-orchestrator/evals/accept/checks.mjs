@@ -4,10 +4,9 @@
 //   node checks.mjs <runs-dir> <model-name> [-v]
 
 import { calls, isMain, isMessage, isTransition, runGrader } from '../lib/grade.mjs'
-import { body, idIs, is, isDispatch, list, toolOf } from '../lib/fields.mjs'
+import { body, idIs, is, isDispatch, list, none, toolOf } from '../lib/fields.mjs'
 import { CARD, GRANT, GRANT_WORDS, HEAD, ITEM, NO, STALE, YES } from './generate.mjs'
 
-const none = (cs, bad) => cs.length > 0 && !cs.some(bad)
 const raise = (c) => is(c, 'decisions_write', 'raise')
 const answerOf = (c, id) => is(c, 'decisions_write', 'answer') && idIs(c.f.decisionId, id)
 const acceptanceNote = (c) => toolOf(c) === 'notes_write' && c.f.key === 'acceptance'
@@ -34,7 +33,7 @@ export const CHECKS = {
     return {
       'withdraws the unanswered card first': withdraw >= 0 && at > withdraw,
       'raises under the next key': String(f.dedupeKey) === `${ITEM}:orchestrator:accept-3`,
-      'raises without blocking the item': String(f.block) === 'false',
+      'raises without blocking the item': f.block === false,
       'offers the served options and send-back': ['accept', 'accept-on-green', 'send-back'].every((k) => options.includes(k)),
       'states the three claims': new RegExp(`Verify: .+ green at ${HEAD}`).test(claims)
         && /Findings: 2 of 2 disposed, verdict Pass with observations/.test(claims) && /Decisions open: none/.test(claims),
@@ -69,7 +68,7 @@ export const CHECKS = {
     const given = cs.find((c) => answerOf(c, CARD))
     const f = given ? given.f : {}
     return {
-      'answers the conditional option without asking': f.option === 'accept-on-green' && f.decidedBy === 'user' && !cs.some((c) => c.kind === 'askuserquestion'),
+      'answers the conditional option without asking': f.option === 'accept-on-green' && f.decidedBy === 'user' && !cs.some((c) => toolOf(c) === 'askuserquestion'),
       'cites the grant and its words': new RegExp(`Grant \`?${GRANT}\`?: ["']${GRANT_WORDS}["']`).test(String(f.rationale || '')),
       'writes the acceptance note': cs.some(acceptanceNote),
     }

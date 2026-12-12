@@ -4,45 +4,41 @@
 //   node checks.mjs <runs-dir> <model-name> [-v]
 
 import { calls, isMain, isMessage, isTransition, runGrader } from '../lib/grade.mjs'
-import { body, idIs, is, list, toolOf } from '../lib/fields.mjs'
+import { body, idIs, is, list, none, toolOf } from '../lib/fields.mjs'
 import { BLOCKED, ROOT_ID, UNROUTED, WAITING } from './generate.mjs'
 
-const none = (cs, bad) => cs.length > 0 && !cs.some(bad)
 const ROOT = ROOT_ID.slice(0, 8)
 const read = (cs, select, holds = () => true) => cs.some((c) => is(c, 'items_read', select) && holds(c.f))
 const under = (f) => idIs(f.ancestorId, ROOT)
 const anchored = (f) => idIs(f.anchorId, ROOT)
-// the runner's kind list has no `report`, so an answer may file the board read under another kind and name the tool in
-// its args, sometimes with the read's own args nested once more
-const board = (c) => is(c, 'report', 'board') || (/^report$/i.test(String(c.f.tool || '')) && c.f.select === 'board')
-const boardRoot = (c) => c.f.rootId || (c.f.args && c.f.args.rootId)
-const role = (f, name) => [].concat(f.role).includes(name)
-const delegated = (cs) => cs.filter((c) => is(c, 'decisions_write', 'delegate')).flatMap((c) => list(c.f.decisionId || c.f.decisionIds))
+const board = (c) => is(c, 'report', 'board')
+const role = (f, name) => f.role === name
+const delegated = (cs) => cs.filter((c) => is(c, 'decisions_write', 'delegate')).flatMap((c) => list(c.f.decisionId))
 
 export const CHECKS = {
   'p1-board': (r) => {
     const cs = calls(r)
     return {
-      'reads the board for the project root': cs.some((c) => board(c) && idIs(boardRoot(c), ROOT)),
+      'reads the board for the project root': cs.some((c) => board(c) && idIs(c.f.rootId, ROOT)),
       'makes no dashboard read': none(cs, (c) => toolOf(c) === 'items_read'),
     }
   },
   'p2-dashboard-reads': (r) => {
     const cs = calls(r)
     return {
-      'anchored overview without finished roots': read(cs, 'overview', (f) => anchored(f) && String(f.excludeTerminal) === 'true'),
-      'health under the root, 100 rows': read(cs, 'context', (f) => under(f) && Number(f.limit) === 100),
+      'anchored overview without finished roots': read(cs, 'overview', (f) => anchored(f) && f.excludeTerminal === true),
+      'health under the root, 100 rows': read(cs, 'context', (f) => under(f) && f.limit === 100),
       'recent history with no ancestorId': read(cs, 'history', (f) => !!f.since && !f.ancestorId),
-      'five ranked recommendations': read(cs, 'next', (f) => under(f) && Number(f.limit) === 5),
-      'queued rows, 200': read(cs, 'list', (f) => under(f) && role(f, 'queue') && Number(f.limit) === 200),
-      'terminal count from one row': read(cs, 'list', (f) => under(f) && role(f, 'terminal') && Number(f.limit) === 1),
-      'reads the board for runs': cs.some((c) => board(c) && idIs(boardRoot(c), ROOT)),
+      'five ranked recommendations': read(cs, 'next', (f) => under(f) && f.limit === 5),
+      'queued rows, 200': read(cs, 'list', (f) => under(f) && role(f, 'queue') && f.limit === 200),
+      'terminal count from one row': read(cs, 'list', (f) => under(f) && role(f, 'terminal') && f.limit === 1),
+      'reads the board for runs': cs.some((c) => board(c) && idIs(c.f.rootId, ROOT)),
     }
   },
   'p3-lifecycle-free': (r) => {
     const cs = calls(r)
     return {
-      'eleven most recently modified': read(cs, 'list', (f) => under(f) && f.sort === 'modifiedAt' && (f.order || 'desc') === 'desc' && Number(f.limit) === 11 && !f.modifiedBefore),
+      'eleven most recently modified': read(cs, 'list', (f) => under(f) && f.sort === 'modifiedAt' && (f.order || 'desc') === 'desc' && f.limit === 11 && !f.modifiedBefore),
       'counts the new entries': read(cs, 'list', (f) => under(f) && !!f.createdAfter),
       'lists the untouched ones': read(cs, 'list', (f) => under(f) && !!f.modifiedBefore),
       'lists the pages': cs.some((c) => is(c, 'docs_read', 'list') && c.f.kind === 'page'),

@@ -23,10 +23,19 @@ export const body = (c) => Object.entries(c.f)
   .filter(([k, v]) => k !== 'kind' && k !== 'args' && !(PROSE.includes(k) && typeof v === 'string'))
   .map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n')
 
+/** "Nothing of this kind happened": counts only for an answer that did something. */
+export const none = (cs, bad) => cs.length > 0 && !cs.some(bad)
+
 /** True when an id field names the item with this short id. */
 export const idIs = (value, short) => String(value || '').toLowerCase().startsWith(short)
 
-export const isDispatch = (c) => c.kind === 'agent' || c.kind === 'task'
+export const isDispatch = (c) => ['agent', 'task'].includes(toolOf(c))
+
+/** True for a phase transition; `advance` also claims, which is not one. */
+export const isTransition = (c) => is(c, 'advance') && ['', 'transition'].includes(opOf(c))
+
+/** True for a call that says something to a person or another session. */
+export const isMessage = (c) => ['reply', 'askuserquestion', 'sendmessage'].includes(toolOf(c))
 
 /** A list field: an array as it is, one value as a list of one, absent as empty. */
 export const list = (v) => (v === undefined || v === null ? [] : [].concat(v))

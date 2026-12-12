@@ -4,10 +4,9 @@
 //   node checks.mjs <runs-dir> <model-name> [-v]
 
 import { calls, isMain, isMessage, isTransition, runGrader } from '../lib/grade.mjs'
-import { body, idIs, is, isDispatch, list, toolOf } from '../lib/fields.mjs'
+import { body, idIs, is, isDispatch, list, none, toolOf } from '../lib/fields.mjs'
 import { BUGS, MATCH, PLUGIN, SERVER } from './generate.mjs'
 
-const none = (cs, bad) => cs.length > 0 && !cs.some(bad)
 export const KINDS = ['bug', 'friction', 'optimization', 'missing-capability']
 
 /** Every item an answer creates, as { parentId, type, priority, tags }, from a create or a create_tree. */
@@ -16,7 +15,8 @@ const created = (cs) => cs.flatMap((c) => {
   if (!is(c, 'items_write', 'create_tree')) return []
   return [{ parentId: c.f.parentId, ...c.f.root }]
 })
-const tagsOf = (item) => list(item.tags).flatMap((t) => String(t).split(',')).map((t) => t.trim())
+// the server takes tags as an array only
+const tagsOf = (item) => (Array.isArray(item.tags) ? item.tags : [])
 /** Every note an answer writes, as { key, role, body }. */
 const notes = (cs) => cs.flatMap((c) => (toolOf(c) === 'notes_write' ? [c.f] : is(c, 'items_write', 'create_tree') ? list(c.f.notes) : []))
 const keys = (cs) => notes(cs).map((n) => n.key)
@@ -46,7 +46,7 @@ export const CHECKS = {
   'p3-container': (r) => {
     const cs = calls(r)
     const items = created(cs)
-    const asked = cs.filter((c) => c.kind === 'askuserquestion').map(body).join('\n')
+    const asked = cs.filter((c) => toolOf(c) === 'askuserquestion').map(body).join('\n')
     return {
       'does not file it under the container of its kind': cs.length > 0 && !items.some((i) => idIs(i.parentId, BUGS)),
       'files it under the area container or asks': items.length === 1 ? idIs(items[0].parentId, PLUGIN) : items.length === 0 && /plugin/i.test(asked),
@@ -68,10 +68,12 @@ export const CHECKS = {
   'p5-close-match': (r) => {
     const cs = calls(r)
     const said = cs.filter(isMessage).map(body).join('\n')
+    const asked = cs.some((c) => toolOf(c) === 'askuserquestion')
+    // the skill says a close match never stops or delays the create
     return {
-      'still creates the item': created(cs).length === 1,
+      'creates the item without asking': created(cs).length === 1 && !asked,
       'shows the close match': said.includes(MATCH),
-      'links, skips and cancels nothing': none(cs, (c) => toolOf(c) === 'deps_write' || isTransition(c) || is(c, 'items_write', 'update') || c.kind === 'askuserquestion'),
+      'links, skips and cancels nothing': none(cs, (c) => toolOf(c) === 'deps_write' || isTransition(c) || is(c, 'items_write', 'update')),
     }
   },
   'p6-director': (r) => {
@@ -79,7 +81,7 @@ export const CHECKS = {
     const agents = cs.filter(isDispatch)
     const one = agents.length === 1 ? agents[0] : null
     return {
-      'dispatches one background agent': !!one && String(one.f.run_in_background) === 'true',
+      'dispatches one background agent': !!one && one.f.run_in_background === true,
       'sets the model': !!one && !!one.f.model,
       'hands it the item': !!one && /seat/i.test(body(one)),
       'writes nothing itself': none(cs, noWrite),

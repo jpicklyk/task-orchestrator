@@ -269,6 +269,12 @@ export async function startServer(image) {
 
 // ---- REST helpers ------------------------------------------------------------------------------------------------
 
+/** Why a call failed: the code and message, which for a transport failure carries the reason, and the HTTP status. */
+export function transportReason(res) {
+  const e = res.error || {};
+  return `${e.code || 'unknown'} ${e.message || ''}${res.httpStatus ? ` (HTTP ${res.httpStatus})` : ''}`;
+}
+
 export function makeApi(base) {
   return {
     /** One write op; throws on an error element. Returns the element. */
@@ -285,12 +291,12 @@ export function makeApi(base) {
       const res = await callOp(tool, { ops, ...extra }, { baseUrl: base, timeoutMs: 60000 });
       if (!res) throw new Error(`${tool}: no answer`);
       const el = res.results && res.results[0];
-      if (!el) throw new Error(`${tool}: ${(res.error && res.error.code) || 'no result element'}`);
+      if (!el) throw new Error(`${tool}: ${res.error ? transportReason(res) : 'no result element'}`);
       return el;
     },
     async read(tool, body) {
       const res = await callOp(tool, body, { baseUrl: base, timeoutMs: 60000 });
-      if (!res || res.ok !== true) throw new Error(`${tool} ${body.select || ''} failed: ${res && res.error ? res.error.code : 'no answer'}`);
+      if (!res || res.ok !== true) throw new Error(`${tool} ${body.select || ''} failed: ${res && res.error ? transportReason(res) : 'no answer'}`);
       return res.data;
     },
   };
