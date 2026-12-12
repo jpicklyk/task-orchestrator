@@ -3,7 +3,7 @@
 // explain a call in prose; prose is not part of the call. Calls come from grade.mjs's `calls`.
 
 // string values of these describe a call rather than make it; a list or object under one of them is data
-const PROSE = ['description', 'purpose', 'note', 'notes', 'reason', 'explanation']
+const PROSE = ['action', 'description', 'purpose', 'note', 'notes', 'reason', 'explanation']
 
 const bare = (v) => String(v || '').toLowerCase().replace(/^mcp__.*__/, '')
 

@@ -3,11 +3,16 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { answerText, calls, failedChecks, gradeRun, isMessage, isTransition, readRuns, summarize } from './grade.mjs'
 import { buildScenarios, buildHistories } from './scenarios.mjs'
 import { attempts, beforeAsk, body, is, isFileWrite, toolOf, written } from './fields.mjs'
 import { transportReason } from '../director/run-evals.mjs'
+import { buildPrompt, toolSchemas } from './run-headless.mjs'
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
+const EVALS = path.join(REPO, 'claude-plugins/task-orchestrator/evals')
 
 const CHECKS = { p: (a) => ({ 'made a call': calls(a).length > 0, 'no transition': !calls(a).some(isTransition) }) }
 
@@ -59,6 +64,14 @@ test('a condition without the skill reads only its session log', () => {
   assert.equal((hist['hist/early.md'].match(/^## Turn /gm) || []).length, 2)
   assert.equal((hist['hist/mid.md'].match(/^## Turn /gm) || []).length, 12)
   assert.match(hist['hist/summary.md'], /some-skill/)
+})
+
+test('a condition with a core file carries it on its scenario, and no other condition does', () => {
+  const scen = buildScenarios({ probes: { p: 'e' }, plan: { p: ['compact-noskill', 'compact-injected'] }, skillFiles: ['repo:s'] })
+  assert.deepEqual(scen.map((s) => ['core' in s, s.core, s.skills_available, s.read_in_order]), [
+    [false, undefined, false, ['out:hist/summary.md']],
+    [true, 'inject/compact.md', true, ['out:hist/summary.md']],
+  ])
 })
 
 test('a batch list under another name is one call per element', () => {
@@ -143,3 +156,61 @@ test('an operation field is an attempt at the call, never the call', () => {
   assert.ok(!is(c, 'config', 'push'))
 })
 
+
+const served = (t) => t.name.replace(/^mcp__.*__/, '')
+const directorOf = (t) => t.name.startsWith('mcp__mcp-task-orchestrator-director__')
+
+test('the prompt carries every golden tool definition of both profiles, under its server name', () => {
+  const prompt = buildPrompt(REPO, 'D:/out', 'mid__p')
+  const golden = path.join(REPO, 'current/src/test/resources/golden/tools')
+  const files = fs.readdirSync(golden).filter((f) => /\.(orchestration|director)\.json$/.test(f))
+  assert.ok(files.length > 0)
+  assert.equal(toolSchemas(REPO).length, files.length)
+  for (const f of files) {
+    const [name, profile] = f.split('.')
+    const server = profile === 'director' ? 'mcp-task-orchestrator-director' : 'mcp-task-orchestrator'
+    const tool = JSON.parse(fs.readFileSync(path.join(golden, f), 'utf8'))
+    assert.ok(prompt.includes(JSON.stringify({ ...tool, name: `mcp__${server}__${name}` })), f)
+  }
+  assert.match(prompt, /Scenario id: mid__p\./)
+})
+
+test('the prompt defines the tools and director ops each role-play set calls', () => {
+  const tools = toolSchemas(REPO)
+  const sets = fs.readdirSync(EVALS).filter((d) => fs.existsSync(path.join(EVALS, d, 'generate.mjs'))
+    && fs.readFileSync(path.join(EVALS, d, 'generate.mjs'), 'utf8').includes('../lib/scenarios.mjs'))
+  assert.ok(sets.length > 0)
+  let calls = 0
+  for (const set of sets) {
+    const scenarios = JSON.parse(fs.readFileSync(path.join(EVALS, set, 'scenarios.json'), 'utf8'))
+    const files = new Set(scenarios.flatMap((s) => s.read_in_order).filter((f) => f.startsWith('repo:')))
+    for (const f of files) {
+      const text = fs.readFileSync(path.join(REPO, f.slice(5)), 'utf8')
+      for (const [, block] of text.matchAll(/```to-call\r?\n([\s\S]*?)```/g)) {
+        for (const line of block.split('\n')) {
+          const tool = /"tool": "([a-z_]+)"/.exec(line)?.[1]
+          if (!tool) continue
+          const director = line.includes('"profile": "director"')
+          const found = tools.filter((t) => served(t) === tool && directorOf(t) === director)
+          assert.equal(found.length, 1, `${set}: ${f} calls ${tool}${director ? ' on the director profile' : ''}`)
+          const op = /"op": "([a-z_]+)"/.exec(line)?.[1]
+          if (director && op) assert.ok(JSON.stringify(found[0].inputSchema).includes(`"${op}"`), `${set}: ${tool} ${op}`)
+          calls++
+        }
+      }
+    }
+  }
+  assert.ok(calls > 0)
+})
+
+test('a describe call runs nothing, alone or as the flag of a batch', () => {
+  const describe = { kind: 'items_write', args: { describe: true, ops: [{ op: 'repin' }] } }
+  assert.deepEqual(calls({ actions: [describe, { kind: 'items_read', args: { select: 'get', describe: true } }] }), [])
+  assert.equal(calls({ actions: [describe, { kind: 'Reply', args: { text: 'x' } }] }).length, 1)
+  assert.equal(calls({ actions: [{ kind: 'items_write', args: { describe: false, ops: [{ op: 'repin' }] } }] }).length, 1)
+})
+
+test('a wait told in an action field is prose, not the command it mentions', () => {
+  const [c] = calls({ actions: [{ kind: 'other', args: { action: 'end the turn, then run step --result r.json' } }] })
+  assert.equal(body(c), '')
+})

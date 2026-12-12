@@ -35,7 +35,7 @@ const HEAD = "ORCHESTRATOR RULES: as this session's orchestrator, follow the rul
 const FETCH = `Fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: `;
 const NOT_READ =
   " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.";
-const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: ';
+const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each with the Skill tool before you act on any event, plan or dispatch work, in this order: ';
 
 const tracked = [];
 after(() => {
@@ -495,19 +495,19 @@ test('T13: a compact source gives the same block as a startup source', async () 
   }
 });
 
-test('breakdown leads the skills line at startup and after compaction, once, ahead of the bound skills', async () => {
+test('the mechanics skills lead the skills line at startup and after compaction, once each, ahead of the bound skills', async () => {
   const opts = SERVED();
-  opts.orchestrator.skills = ['house-style', 'task-orchestrator:breakdown'];
+  opts.orchestrator.skills = ['house-style', 'task-orchestrator:schema-workflow'];
   const s = await startServer(opts);
   try {
     for (const source of ['startup', 'resume', 'clear', 'compact']) {
       const r = await runScript(HOOK, project(), { apiUrl: s.url, input: JSON.stringify({ session_id: 's-orch', source }) });
-      assert.ok(ctxOf(r).split('\n')[0].includes(`${SKILLS_HEAD}task-orchestrator:breakdown, house-style.`), source);
+      assert.ok(ctxOf(r).split('\n')[0].includes(`${SKILLS_HEAD}task-orchestrator:breakdown, task-orchestrator:schema-workflow, house-style.`), source);
     }
     // the marker the SubagentStart hook reads keeps the binding only
     const r = await runScript(HOOK, project(), { apiUrl: s.url });
     const cache = JSON.parse(readFileSync(markerOf(r.temp, 's-orch', 'orchestrator-rules'), 'utf8'));
-    assert.deepEqual(cache.skills, ['house-style', 'task-orchestrator:breakdown']);
+    assert.deepEqual(cache.skills, ['house-style', 'task-orchestrator:schema-workflow']);
   } finally {
     await stop(s);
   }
@@ -516,7 +516,7 @@ test('breakdown leads the skills line at startup and after compaction, once, ahe
 test('T9: no REST API gives the bundled protocol text plus the not-read sentence', async () => {
   const r = await runScript(HOOK, project(), { apiUrl: '' });
   const first = ctxOf(r).split('\n')[0];
-  assert.equal(first, `${HEAD}${OWN} (bundled ${sha(bundledBody(OWN)).slice(0, 8)}). ${SKILLS_HEAD}task-orchestrator:breakdown.${NOT_READ}`);
+  assert.equal(first, `${HEAD}${OWN} (bundled ${sha(bundledBody(OWN)).slice(0, 8)}). ${SKILLS_HEAD}task-orchestrator:breakdown, task-orchestrator:schema-workflow.${NOT_READ}`);
   assert.ok(ctxOf(r).endsWith(bundledBody(OWN).trimEnd()));
 });
 

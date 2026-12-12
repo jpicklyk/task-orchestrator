@@ -1,8 +1,9 @@
-// scenarios.mjs -- the skill-independent half of a role-play set's generator: the three conditions, the session logs
+// scenarios.mjs -- the skill-independent half of a role-play set's generator: the conditions, the session logs
 // read before a probe, and the command line of a set's generate.mjs. No randomness, no clock, no network.
 //
 // A scenario's read_in_order names files by prefix: `repo:<path>` is relative to the repo root the runner is given,
-// `out:<path>` is relative to the out dir the runner is given.
+// `out:<path>` is relative to the out dir the runner is given. A condition's `core` is a file under the out dir that
+// the runner reads as its system prompt (runner.md, step 1).
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,6 +12,8 @@ export const CONDS = {
   early: { hist: 'early.md', skills: true },
   mid: { hist: 'mid.md', skills: true },
   'compact-noskill': { hist: 'summary.md', skills: false },
+  // reads no skill file, yet the skill stays loadable: what the condition measures is whether the session loads it again
+  'compact-injected': { hist: 'summary.md', skills: false, available: true, core: 'inject/compact.md' },
 }
 
 const HEADER = `# Session log
@@ -71,7 +74,8 @@ export function buildScenarios({ probes, plan, skillFiles }) {
     cond,
     probe,
     read_in_order: [...(CONDS[cond].skills ? skillFiles : []), `out:hist/${CONDS[cond].hist}`],
-    skills_available: CONDS[cond].skills,
+    skills_available: CONDS[cond].available ?? CONDS[cond].skills,
+    ...(CONDS[cond].core && { core: CONDS[cond].core }),
     probe_text: probes[probe],
   })))
 }

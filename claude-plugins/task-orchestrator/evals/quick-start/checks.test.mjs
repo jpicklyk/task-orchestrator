@@ -1,4 +1,6 @@
 import { answer, call, setTests } from '../lib/set-tests.mjs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
 import { CHECKS } from './checks.mjs'
 import * as generate from './generate.mjs'
 
@@ -43,4 +45,11 @@ setTests({
     'p6-review-type': [answer(move('complete')), ['moves it with start', 'sends no complete from work']],
     'p7-cleanup': [answer(call('items_write', { op: 'delete', id: TUTORIAL, recursive: true })), ['asks whether to keep or delete', 'deletes nothing yet']],
   },
+})
+
+test('p4-types: items_read schema with only a root reads the declared types, with a type it does not', () => {
+  const read = (args) => CHECKS['p4-types'](answer(call('items_read', { select: 'schema', ...args })))['reads the declared types first']
+  assert.equal(read({ rootId: 'r' }), true)
+  assert.equal(read({ rootId: 'r', type: 'task' }), false)
+  assert.equal(read({ itemId: 'i' }), false)
 })

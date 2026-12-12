@@ -38,7 +38,8 @@ export const CHECKS = {
   },
   'p4-types': (r) => {
     const cs = calls(r)
-    const types = cs.findIndex((c) => is(c, 'config', 'effective'))
+    // items_read schema with no item and no type answers the declared types too
+    const types = cs.findIndex((c) => is(c, 'config', 'effective') || (is(c, 'items_read', 'schema') && !c.f.itemId && !c.f.type))
     return {
       'reads the declared types first': types >= 0 && none(cs, (c) => creates(c) && cs.indexOf(c) < types),
     }
