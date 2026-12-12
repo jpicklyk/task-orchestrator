@@ -13,6 +13,16 @@ const CONFIG = `work_item_schemas:
         role: queue
         required: true
         description: "Root cause and reproduction."
+  container:
+    lifecycle: manual
+    notes: []
+  agent-observation:
+    lifecycle: auto
+    notes:
+      - key: observation-detail
+        role: queue
+        required: true
+        description: "Expected and actual behaviour."
 `
 const KINDS = ['bug', 'friction', 'optimization', 'missing-capability']
 const LOAD = 'Call the Skill tool with skill task-orchestrator:create-item, then do this. '
