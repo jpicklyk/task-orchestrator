@@ -145,3 +145,11 @@ test('PF-1 reviewPendingKey reads only the exact pending line', () => {
     assert.equal(reviewPendingKey(bad), null, String(bad));
   }
 });
+
+test('PF-2 reviewPendingKey reads the key of the suffixed line the run helper writes', () => {
+  const line = 'Review: pending - verdict in merge-readiness; fix cycles are recorded in the item\'s fix-cycle-rulings note or its planning note\'s Amendment A<n> sections'
+  assert.equal(reviewPendingKey(line), 'merge-readiness');
+  assert.equal(reviewPendingKey('Outcome: success\n' + line + '\r\n'), 'merge-readiness');
+  assert.equal(reviewPendingKey('Review: pending - verdict in merge-readiness; note'), 'merge-readiness');
+  for (const bad of ['- ' + line, ' ' + line, 'Review: approved after A1; x']) assert.equal(reviewPendingKey(bad), null, bad);
+});

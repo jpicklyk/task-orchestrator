@@ -1121,3 +1121,16 @@ test('RM-2: the retro-metrics command reads the register a pending line names an
   assert.equal(doc.fixCycle.cycles[0].verdict, 'pass')
   assert.ok(calls.filter((c) => c.tool === 'notes_read').some((c) => c.body.key === 'review-checklist'))
 })
+
+test('RM-3: the suffixed pending line the run helper writes also makes the command read the named register', async () => {
+  const bodies = {
+    'session-tracking': "Review: pending - verdict in review-checklist; fix cycles are recorded in the item's amendments note or its planning note's Amendment A<n> sections",
+    'delegation-metadata': withExtras(structured({ run: 'r-1' }), ['implementer-a1:sonnet:200:medium:review:1/1/1/1']),
+    'review-checklist': 'O1: a thing\nVerdict: Pass',
+  }
+  const { doc, calls } = await purposeRun({
+    notes_read: (body) => (bodies[body.key] !== undefined ? ok({ id: 'n1', key: body.key, body: bodies[body.key] }) : err(404, 'not_found')),
+  })
+  assert.equal(doc.fixCycle.cycles[0].verdict, 'pass')
+  assert.ok(calls.filter((c) => c.tool === 'notes_read').some((c) => c.body.key === 'review-checklist'))
+})
