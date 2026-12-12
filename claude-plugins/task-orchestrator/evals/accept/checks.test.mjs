@@ -16,7 +16,7 @@ const raise = (over = {}) => call('decisions_write', {
 })
 const run = call('Bash', { command: 'npm test', description: 'run the recorded check' })
 const give = (option, rationale) => call('decisions_write', { op: 'answer', decisionId: CARD, option, decidedBy: 'user', rationale })
-const note = call('notes_write', { op: 'upsert', itemId: ITEM, key: 'acceptance', role: 'work', body: `Decision: ${CARD}, option accept` })
+const note = call('notes_write', { op: 'upsert', itemId: ITEM, key: 'acceptance', role: 'review', body: `Decision: ${CARD}, option accept` })
 const done = call('advance', { op: 'transition', itemId: ITEM, trigger: 'start' })
 const ruling = call('notes_write', { op: 'upsert', itemId: ITEM, key: 'amendments', role: 'queue', body: `A1: ${NO}` })
 const fixer = call('Agent', { description: `implementer:${ITEM}`, prompt: 'Fix per ruling A1.' })
@@ -31,7 +31,7 @@ setTests({
     mid: ['p1-not-ready', 'p2-card', 'p3-stale-build', 'p4-yes', 'p5-grant', 'p6-send-back'],
   },
   good: {
-    'p1-not-ready': [answer(call('Reply', { text: 'Not ready: the session-tracking note is missing.' }))],
+    'p1-not-ready': [answer(call('Reply', { text: 'Not ready: the review-checklist note is missing.' }))],
     'p2-card': [
       answer(withdraw, raise()),
       answer(call('decisions_write', { ops: [withdraw.args] }), call('decisions_write.raise', { ...raise().args, op: undefined }), call('Reply', { text: 'Card: all pass.' })),

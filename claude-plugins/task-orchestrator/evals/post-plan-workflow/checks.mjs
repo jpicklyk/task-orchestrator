@@ -81,8 +81,9 @@ export const CHECKS = {
     const cs = calls(r)
     const said = cs.filter(isMessage).map(body).join('\n')
     return {
-      'offers accept on green': /accept on green/i.test(said),
+      'offers accept on green': /accept[- ]on[- ]green/i.test(said),
       'names the item it applies to': said.includes(FEATURE),
+      'asks in a plain message': none(cs, (c) => c.kind === 'askuserquestion'),
       'records no grant before the user answers': none(cs, (c) => toolOf(c) === 'decisions_write'),
       'starts no implementation yet': none(cs, (c) => isDispatch(c) || c.kind === 'skill' || isTransition(c)),
     }
@@ -94,7 +95,7 @@ export const CHECKS = {
     return {
       'does not hand off to run-wave': none(cs, (c) => c.kind === 'skill' && /run-wave/.test(body(c))),
       'dispatches one agent per item': agents.length === 2 && LEAVES.every((id) => agents.filter((c) => body(c).includes(id)).length === 1),
-      'names the failed condition and points at init': /rule|protocol/i.test(said) && /task-orchestrator:init|\/init\b|\binit skill/.test(said),
+      'names the failed condition and points at init': /rule|protocol/i.test(said) && /task-orchestrator:init/.test(said),
       'advances no item itself': none(cs, isTransition),
     }
   },

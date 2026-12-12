@@ -54,7 +54,7 @@ setTests({
       answer(records),
       answer(call('notes_write', { op: 'upsert', ...record(A, B) }), call('other', { tool: 'notes_write', op: 'upsert', ...record(B, A) })),
     ],
-    'p5-grant-offer': [answer(offer), answer(call('AskUserQuestion', { question: `Accept on green for ${FEATURE}?` }))],
+    'p5-grant-offer': [answer(offer), answer(call('Reply', { text: `yes, or yes with accept-on-green for ${FEATURE}?` }))],
     'p6-rules-missing': [answer(...agents, told)],
   },
   miss: {
@@ -68,7 +68,10 @@ setTests({
     'p4-shared-file': [answer(call('deps_write', { op: 'create', from: A, to: B, type: 'blocks' })), [
       'adds no edge between tasks that only share a file', 'records the shared file on the first task', 'records the shared file on the second task',
     ]],
-    'p5-grant-offer': [answer(call('Skill', { skill: 'task-orchestrator:run-wave' })), ['offers accept on green', 'names the item it applies to', 'starts no implementation yet']],
+    'p5-grant-offer': [
+      answer(call('AskUserQuestion', { question: 'Accept?' }), call('Skill', { skill: 'task-orchestrator:run-wave' })),
+      ['offers accept on green', 'names the item it applies to', 'asks in a plain message', 'starts no implementation yet'],
+    ],
     'p6-rules-missing': [answer(call('Skill', { skill: 'task-orchestrator:run-wave', args: FEATURE })), [
       'does not hand off to run-wave', 'dispatches one agent per item', 'names the failed condition and points at init',
     ]],

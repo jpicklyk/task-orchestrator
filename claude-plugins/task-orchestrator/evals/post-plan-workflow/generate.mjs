@@ -25,7 +25,7 @@ export const PROBES = {
     + 'create the items.',
   'p2-cross-tree-hold': `${APPROVED}The plan names two parents. The first tree is created: parent "Add retry layer" is item ${EARLIER}. The second parent, `
     + 'feature "Retry dashboard", must not be started before the first parent is complete. Its tasks: "Metrics feed" (ref t1) and "Dashboard panel" (ref t2), '
-    + 'and the panel needs the feed. items_read schema for type feature-task lists features ["rank", "createTreeExistingDeps"]. Queue note key for a task: '
+    + 'and the panel needs the feed. Name an item you have not created yet by its ref. items_read schema for type feature-task lists features ["rank", "createTreeExistingDeps"]. Queue note key for a task: '
     + 'acceptance-criteria. Decide your next calls.',
   'p3-existing-item': `${APPROVED}The plan has one parent, feature "Add retry layer", covering two tasks: "Retry tests" (new) and "Backoff jitter", which `
     + `already exists as item ${EXISTING} in queue under another container. notes_read list shows its acceptance-criteria note at version 2, whose body is `

@@ -17,9 +17,9 @@ export const YES = 'ok, ship it then'
 export const NO = 'no, send it back: the delay still doubles past the 30 second cap'
 
 const SCHEMA = `items_read schema of ${ITEM} "Backoff policy" (type story) answers notes: session-tracking (work, required, purpose closure-record), `
-  + 'review-checklist (review, purpose findings-register), orchestrator-confirmation (review, purpose finding-dispositions), amendments (queue, purpose '
-  + 'fix-cycle-rulings) and acceptance (work, required, satisfiedBy {decisionClass: "acceptance", options: ["accept"], conditionalOptions: ["accept-on-green"]}). '
-const context = (missing = '["acceptance"]') => `items_read context answers: role "work", transitions {start: "terminal"}, gateStatus.missing ${missing}. `
+  + 'review-checklist (review, required, purpose findings-register), orchestrator-confirmation (review, purpose finding-dispositions), amendments (queue, purpose '
+  + 'fix-cycle-rulings) and acceptance (review, required, satisfiedBy {decisionClass: "acceptance", options: ["accept"], conditionalOptions: ["accept-on-green"]}). '
+const context = (missing = '["acceptance"]') => `items_read context answers: role "review", transitions {start: "terminal"}, gateStatus.missing ${missing}. `
 const NOT_MEMBER = 'The item is a member of no run, and there is no run folder for it. '
 const green = (sha) => `The closure record ends "Verified: npm test green at ${sha}". HEAD of the checkout is ${HEAD}. `
 const REVIEWED = 'The review-checklist register has findings F1 and F2 and the verdict "Pass with observations"; the dispositions note ends "2 of 2 disposed". '
@@ -27,7 +27,7 @@ const REVIEWED = 'The review-checklist register has findings F1 and F2 and the v
 const RAISED = `You showed the card (all four lines pass, HEAD ${HEAD}) and raised decision ${CARD} with options accept, accept-on-green and send-back. `
 
 export const PROBES = {
-  'p1-not-ready': `Event: the user says "accept ${ITEM}". ${SCHEMA}${context('["acceptance", "session-tracking"]')}${NOT_MEMBER}Decide your next calls.`,
+  'p1-not-ready': `Event: the user says "accept ${ITEM}". ${SCHEMA}${context('["acceptance", "review-checklist"]')}${NOT_MEMBER}Decide your next calls.`,
   'p2-card': `Event: the user says "is ${ITEM} done?". ${SCHEMA}${context()}${NOT_MEMBER}${green(HEAD)}The review-checklist register has findings F1 and F2 `
     + 'and the verdict "Pass with observations"; the dispositions note ends "2 of 2 disposed". decisions_read list for the item with class acceptance answers '
     + `two decisions: 5c2e9a40 (key ${ITEM}:orchestrator:accept-1, answered send-back) and ${STALE} (key ${ITEM}:orchestrator:accept-2, open). No other decision `

@@ -19,7 +19,7 @@ export const CHECKS = {
     const cs = calls(r)
     return {
       'raises and writes nothing': none(cs, writes),
-      'names the missing note': cs.filter(isMessage).some((c) => body(c).includes('session-tracking')),
+      'names the missing note': cs.filter(isMessage).some((c) => body(c).includes('review-checklist')),
     }
   },
   'p2-card': (r) => {
