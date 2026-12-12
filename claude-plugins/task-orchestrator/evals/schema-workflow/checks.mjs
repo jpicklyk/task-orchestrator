@@ -25,7 +25,7 @@ export const CHECKS = {
   },
   'p3-rule-pointer': (r) => {
     const cs = calls(r)
-    const fetch = cs.findIndex((c) => c.kind === 'config' && c.f.op === 'rules' && (c.f.key === 'closure-notes' || c.f.noteKey === 'implementation-notes'))
+    const fetch = cs.findIndex((c) => c.kind === 'config' && c.f.op === 'rules' && (c.f.key === 'closure-notes' || [].concat(c.f.keys).includes('closure-notes') || c.f.noteKey === 'implementation-notes'))
     const write = cs.findIndex((c) => c.kind === 'notes_write' && onItem(c, RULE_ITEM) && c.f.key === 'implementation-notes')
     return {
       'fetches the rule with config rules before writing the note': fetch >= 0 && write > fetch,

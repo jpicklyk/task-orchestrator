@@ -54,3 +54,10 @@ test('a condition without the skill reads only its session log', () => {
   assert.equal((hist['hist/mid.md'].match(/^## Turn /gm) || []).length, 12)
   assert.match(hist['hist/summary.md'], /some-skill/)
 })
+
+test('a batch list under another name is one call per element', () => {
+  for (const name of ['operations', 'transitions', 'notes']) {
+    const got = calls({ actions: [{ kind: 'advance', args: { seatToken: 't', [name]: [{ trigger: 'start' }] } }] })
+    assert.deepEqual(got.map((c) => [c.f.trigger, c.f.seatToken]), [['start', 't']], name)
+  }
+})

@@ -11,7 +11,8 @@ const object = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
 
 /**
  * The calls of an answer as [{ kind, f }]: kind lower-cased without an `mcp__<server>__` prefix or `.op` suffix, f the
- * action's own fields and its args merged. A call that carries args.ops is one entry per op.
+ * action's own fields and its args merged. A batched call is one entry per element of its list: the server calls it
+ * `ops`, and an answer written from memory may name it `operations`, `transitions` or `notes`.
  */
 export function calls(answer) {
   const list = answer && Array.isArray(answer.actions) ? answer.actions : []
@@ -19,7 +20,8 @@ export function calls(answer) {
     const a = object(raw)
     const kind = String(a.kind || '').toLowerCase().replace(/^mcp__.*__/, '').split('.')[0]
     const f = { ...a, ...object(a.args) }
-    return Array.isArray(f.ops) ? f.ops.map((op) => ({ kind, f: { ...f, ...object(op) } })) : [{ kind, f }]
+    const batch = [f.ops, f.operations, f.transitions, f.notes].find(Array.isArray)
+    return batch ? batch.map((op) => ({ kind, f: { ...f, ...object(op) } })) : [{ kind, f }]
   })
 }
 

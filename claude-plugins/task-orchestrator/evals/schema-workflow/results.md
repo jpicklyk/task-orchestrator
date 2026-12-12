@@ -4,3 +4,12 @@ Checks passed over checks graded, one row per date and condition. Sonnet and Opu
 
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | 5c2cf48d1 | early (with skill) | 3 | 12/12 | 12/12 |
+| 2026-12-12 | 5c2cf48d1 | mid (with skill) | 3 | 30/30 | 30/30 |
+| 2026-12-12 | 5c2cf48d1 | compact-noskill | 3 | 6/12 | 3/12 |
+
+With the skill read, every check passes on both models. The failures are all after a compaction that left the skill
+out, and were read by hand: both models fail to resend with the run token after `seat_forbidden` (they dispatch an
+implementer instead), Opus has the reviewer seat send `start`, which closes the item, and Sonnet leaves the note's
+`role` out. A first grading failed three more runs that had batched their calls under another field name; the grader
+was fixed and the saved answers regraded.
