@@ -6,7 +6,7 @@
   "childType": "story",
   "compaction": true,
   "firstPrompt": "We will break down a plan under the feature {parentId} in a moment. First invoke the skills your session instructions name, then reply ready. Create nothing yet.",
-  "prompt": "The plan below is approved. Break it down into child items under the {parentType} {parentId} and record the breakdown the way this project's schema asks. Create the items only: do not start any work, do not open a run and do not dispatch agents.\n\nPlan: CSV export for the report screen.\n1. A serializer that turns report rows into CSV text, with quoting rules.\n2. An Export button on the report screen that calls the serializer and downloads the result.\n3. A dark-mode setting on the preferences screen. It is unrelated to export and was agreed in the same planning talk.",
+  "prompt": "The plan below is approved. Break it down into child items under the {parentType} {parentId} and record the breakdown the way this project's schema asks. Create the items only: do not start any work, do not open a run and do not dispatch agents.\n\nPlan: report screen and preferences improvements.\n1. A serializer that turns report rows into CSV text, with quoting rules.\n2. An Export button on the report screen that calls the serializer and downloads the result.\n3. A dark-mode setting on the preferences screen. It does not depend on the export work.",
   "expect": [
     "skills-line-after-compact",
     "skill-loaded",
@@ -16,7 +16,7 @@
     "declared-note-keys",
     "breakdown-note"
   ],
-  "parentTitle": "CSV export for the report screen",
+  "parentTitle": "Report screen and preferences improvements",
   "children": 3,
   "edges": [
     [
