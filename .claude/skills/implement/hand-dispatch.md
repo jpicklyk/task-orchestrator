@@ -1,20 +1,20 @@
 # Implement: hand-dispatching a wave seat
 
-Read by the orchestrator inside a shared-worktree wave, before any dispatch run-wave does not generate (a wave run without run-wave, a one-off fix agent, an arbitration re-dispatch).
+Read by the orchestrator inside a wave, before any dispatch run-wave does not generate (a wave run without run-wave, a one-off fix agent, an arbitration re-dispatch).
 
 Under run-wave, seat prompts are generated, the planner return is schema-checked and ownership is
 checked by `post-run.md` Step 1, so none of this file applies to its seats.
 
 ## Implementer dispatch template
 
-Agents share the feature worktree. **Do NOT use `isolation: "worktree"`** on the Agent
+Agents of one item share its worktree. **Do NOT use `isolation: "worktree"`** on the Agent
 tool — that spawns a separate worktree per dispatch (the deprecated pattern).
 
 ```
 Agent(
   prompt="""
-  Working directory: <feature-worktree-path>
-  Branch (already checked out): feat/<feature-slug>
+  Working directory: <item-worktree-path>
+  Branch (already checked out): <item-branch>
   Dispatch contract: <ABSOLUTE path from the contract's Header "Contract path" line, e.g.
   D:\Projects\task-orchestrator\plans\<slug>.md> — read it first; it wins on conflict with
   this prompt. It lives in the main checkout, not in the worktree above.
@@ -35,7 +35,7 @@ Agent(
   model="<dispatch.model, else the implementation class>",
   effort="<dispatch.effort, else the implementation class>",
   subagent_type="<dispatch.agent when the item's resolved profile names one, else general-purpose>"
-  // NOTE: no isolation parameter — agents share the feature worktree
+  // NOTE: no isolation parameter - agents of one item share its worktree
 )
 ```
 
@@ -72,8 +72,8 @@ return template; the field semantics are in that slot.
 Before each dispatch, capture HEAD; after the agent returns (it has committed), capture it again:
 
 ```bash
-git -C <FEATURE_WORKTREE> rev-parse HEAD
-git -C <FEATURE_WORKTREE> diff <pre-sha>..<post-sha> --name-only
+git -C <ITEM_WORKTREE> rev-parse HEAD
+git -C <ITEM_WORKTREE> diff <pre-sha>..<post-sha> --name-only
 ```
 
 The two SHAs bound what that child committed. They feed the ownership two-range check and the
@@ -92,14 +92,14 @@ The `Test-Pre-SHA`/`Test-Post-SHA` columns record the test author's pre/post com
 needs-test-author)" for items that don't carry the trait. Their job is the disjointness check:
 
 ```bash
-git -C <FEATURE_WORKTREE> diff <pre-sha>..<post-sha> --name-only           # impl range
-git -C <FEATURE_WORKTREE> diff <test-pre-sha>..<test-post-sha> --name-only # author range
+git -C <ITEM_WORKTREE> diff <pre-sha>..<post-sha> --name-only           # impl range
+git -C <ITEM_WORKTREE> diff <test-pre-sha>..<test-post-sha> --name-only # author range
 ```
 
 The ranges must pass rule `test-file-ownership` point 3; the per-contributor commit list serves only
 the narrower check of rule `review-scoping` point 2.
 
-A violation is reverted (`git -C <FEATURE_WORKTREE> revert` the offending commit, or a targeted
+A violation is reverted (`git -C <ITEM_WORKTREE> revert` the offending commit, or a targeted
 `git checkout` of the crossed-boundary file back to the prior SHA) and recorded in the child's
 `orchestrator-confirmation` — do not silently keep a cross-ownership commit.
 

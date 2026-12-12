@@ -155,8 +155,8 @@ Each `argument-hint` flag maps to a request field one-for-one:
 |---|---|---|
 | `ancestorId \| itemIds` | `target` | Scopes the snapshot; never a plan flag |
 | `--method A\|B` | `flags.method` | Forces the method instead of the server-capability default |
-| `--mode shared\|per-item` | `flags.mode` | `shared` defers a writer with no planner stage as `no planning stage for lock keys` unless it is the only writer: re-plan those with `per-item`, or one per run |
-| `--worktree <path> --branch <name>` | `flags.worktree`, `flags.branch` | `shared` mode only; both or neither, else the plan is refused. Reuses an already-created feature worktree/branch instead of deriving a fresh one |
+| `--mode shared\|per-item` | `flags.mode` | `auto` picks `shared` when every candidate has one parent; pass `per-item` to give each item its own worktree, branch and PR. `shared` defers a writer with no planner stage as `no planning stage for lock keys` unless it is the only writer: re-plan those with `per-item`, or one per run |
+| `--worktree <path> --branch <name>` | `flags.worktree`, `flags.branch` | `shared` mode only; both or neither, else the plan is refused. Reuses an already-created worktree/branch instead of deriving a fresh one |
 | `--resume <runId>` | `resume` | Resumes that run instead of planning |
 | `--altitude-safe` | `flags.altitudeSafe` | implement-wave returns the altitude-safe result (`rollup` counts, statuses, SHAs, file lists, note keys, reasons cut to 120 characters, the planner `sweep` entries with kind, hits, disposed, unowned file names and the grep cut to 120 characters, both scenario lists, no seat prose). Post-run Step 0 saves and verifies it like a full result |
 
@@ -183,7 +183,7 @@ Each row is a step id `step` reports and the owner of what it does; the text in 
 | 7 Post-run | `step`; `references/post-run.md` |
 | 8 Review | `step`: Method B generic review unless `meta.review` (the project's `run-profile.json` `review`) has `mode` `handoff`, in which case the run stays open, a reviewer seat is assigned per item that has a review lane, and control passes to the review step it names; `onFail` `stop` makes a review Fail a human checkpoint |
 | 8a Declared post-merge steps | Ship, on the closed run: `step --run <run> --result <file>` holding `[{"event": "ship"}]` runs the `accept` steps before the merge is armed; once the PR has merged, `[{"event": "merged", "sha": "<merged sha>"}]` runs the declared `post-merge` steps, writes each declared ship record and completes the shipped items; see `references/post-run.md` Ship and Step 7a |
-| 8b Feature closure | A parent with 2+ children and a review phase: once every child is terminal, `step` runs one feature reviewer after Step 7a (not while a post-merge step waits on a decision), or on `[{"event": "closure"}]` in shared mode; see `references/post-run.md` Step 7b |
+| 8b Feature closure | A parent with 2+ children and a review phase: once every child is terminal, `step` runs one feature reviewer after Step 7a (not while a post-merge step waits on a decision); see `references/post-run.md` Step 7b |
 | 9 Loop | Re-run from Step 2 without waiting for 8a. Items surfaced in the last orchestrator `advance` answer's `unblocked[]` join the next frontier automatically |
 
 ---

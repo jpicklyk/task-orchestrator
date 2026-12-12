@@ -98,8 +98,7 @@ same module, fixes that touch the same files) should be grouped into a single br
 and PR. Group when the changes are cohesive and independent fixes would create
 merge conflicts. Keep items separate when they're unrelated or when isolation makes
 review cleaner. A batch of unrelated bug fixes is not a Parallel-tier feature: each fix gets its
-own branch and PR (run-wave per-item mode); the shared worktree applies only to items under one
-parent feature. Items materialized from one approved plan share one parent feature and one branch, whatever their wave count (`wave.md` Step 2); a split into several parents is named on its first parent's `work-breakdown` note.
+own branch and PR (run-wave per-item mode). Items materialized from one approved plan share one parent feature, whatever their wave count, and each is its own PR (`wave.md` Step 3b); a split into several parents is named on its first parent's `work-breakdown` note.
 
 ---
 
@@ -151,7 +150,7 @@ $env:TO_GRADLE_OWNER='orchestrator'; & "<wt>\.claude\skills\implement\references
 ```
 
 (PowerShell tool; this is `run-profile.json` `wave-build`; `<wt>` is the checkout the work is in:
-the main checkout, the item's worktree or the feature worktree.) When the branch changes Kotlin
+the main checkout or the item's worktree.) When the branch changes Kotlin
 source, follow it with one scoped run of the test classes the branch adds or changes plus the
 architecture guards:
 `-TestFiles "<changed test files> current/src/test/kotlin/io/github/jpicklyk/mcptask/current/architecture/*"`.
@@ -235,14 +234,8 @@ after any merge round (a base merge or update-branch), before merge.
 **PR body.** An item carrying `has-pull-request`: rule `pull-request`, the body is its `pull-request`
 note. Any other item writes it with `task-orchestrator-engineering:writing-pull-requests`.
 
-**Merge method** (`<method>` below). `--squash` is the default: a PR with its own item (Direct,
-Delegated, a per-item wave item), a fix, docs or chore branch, and any branch whose commits carry
-review churn. `--merge` for a shared-mode feature PR (`wave.md` Shared mode) when every
-subject from `git log --first-parent --format=%s origin/main..HEAD` is a conventional commit ending in
-an 8-hex item tag (`[<item-short>]`); a fix seat's commit counts when it is written that way. Only
-the branch's own commits count: main's commits merged in reach HEAD through a merge's second
-parent, while the merge commit itself stays on the first-parent chain and must be tagged. Any other subject
-(wip, untagged, a bare "address review") makes it `--squash`. Never rewrite the branch to clean it:
+**Merge method** (`<method>` below). Always `--squash`: one item or story is one PR and one squash
+commit. Never rewrite the branch to clean it:
 notes and run files record its SHAs (dispatch pre/post SHAs, repair SHAs, `fixed <sha>`
 dispositions), and a rebase orphans them. Rebase-merge is disabled. The repo titles both merge and squash commits with the
 PR title, so the PR title is the conventional-commit subject that lands on `main`.
@@ -252,11 +245,7 @@ PR title, so the PR title is the conventional-commit subject that lands on `main
   `gh pr checks <n> --watch --fail-fast`, never merge with a check pending.
 - **Guard landing.** When a merged PR adds or tightens a guard or contract test
   (architecture/Konsist, a consistency test, a token or size budget), bring every open PR against
-  the same base up to date and let its CI re-run green before arming. An open shared-mode feature
-  PR that passes the "Merge method" test takes the tagged base merge of `wave.md` Step 6 "When
-  children remain for a later wave" in its feature worktree (on a conflict, that step's conflicted
-  merge), then `git push`; it is a merge round (Docs and CHANGELOG lines recomputed). Every other
-  open PR (one that squashes) takes
+  the same base up to date and let its CI re-run green before arming. Every open PR takes
   `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/update-branch`, which takes no commit message and
   writes an untagged subject.
 - On a red check, read the failed job. An infra flake gets one
@@ -270,12 +259,11 @@ PR title, so the PR title is the conventional-commit subject that lands on `main
   cleanup. Then `git checkout main`, `git pull origin main`, and delete the branch (and remove
   the worktree, if the work had one). Local `main` always tracks `origin/main` — no divergence,
   no `reset --hard` needed.
-- **Final `complete`.** An item with its own PR (Direct, Delegated, a per-item wave item, a
-  shared-mode parent) completes only after the `MERGED` check above. The closure notes are not
+- **Final `complete`.** An item with its own PR (Direct, Delegated, a per-item wave item)
+  completes only after the `MERGED` check above. The closure notes are not
   rewritten to record the merge; the merged PR is the record. One post-merge write still happens:
   the step this repo's `config.yaml` `run_steps` declares with `when` `post-merge`, the live acceptance
-  line (rule `live-checks` "Post-merge holder", step (d)), per `post-run.md` Step 7a. Exceptions: a shared-mode child (`wave.md` Step 6) and
-  a review-less run member (`post-run.md` Step 4).
+  line (rule `live-checks` "Post-merge holder", step (d)), per `post-run.md` Step 7a. Exception: a review-less run member (`post-run.md` Step 4).
 
 ### After merge
 
