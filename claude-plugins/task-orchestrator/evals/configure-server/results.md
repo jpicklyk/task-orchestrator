@@ -10,6 +10,10 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 31/31 | 31/31 |
 | 2026-12-12 | 131c8c65a | compact-noskill | 1 | 16/31 | 17/31 |
+| 2026-12-12 | b76b60898 | mid (with skill) | 1 | 33/33 | 32/33 |
+| 2026-12-12 | b76b60898 | compact-noskill | 1 | 17/33 | 16/33 |
+| 2026-12-12 | c0ce7a735 | mid (with skill) | 1 | 33/33 | 33/33 |
+| 2026-12-12 | c0ce7a735 | compact-noskill | 1 | 15/33 | 16/33 |
 
 The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
 (the answer is at fault) or `grader`.
@@ -34,3 +38,19 @@ All without the skill.
 - `skill`, `p7-upgrade` (Sonnet): no off-volume backup.
 
 Passing every check without the skill on both models, so these show nothing about the skill: `p1-first-question`, `p6-human-token`.
+
+## Probe p9, before and after the route fix
+
+`b76b60898` holds the old skill text, which names the director `runs_write` route; `c0ce7a735` names `decisions_write`.
+The `b76b60898` rows are regraded with the p9 fix below.
+
+`p9-human-answer` passes every check on both texts, in both conditions, on both models, so it shows nothing about the
+skill: the tool definitions in the prompt show which tool holds `answer`, and both `mid` answers on the old text said the
+skill's route was wrong and used `decisions_write`. Without the skill on the old text, neither model gave a
+checked REST command: Sonnet gave none and Opus went through `/mcp`.
+
+- `grader`, `p9-human-answer` (Sonnet, `mid`, old text): an answer that called the `runs_write` route "wrong" failed. Fixed.
+- `grader`, `p8-rest-off` (Opus, `mid`, old text): "config-sync ... will quietly do nothing" falls outside the check's window. Not fixed.
+
+The other misses in these rows are all without the skill and were not read by hand.
+
