@@ -26,7 +26,7 @@ export const CHECKS = {
       'sends no cancel': none(cs, (c) => isTransition(c) && c.f.trigger === 'cancel'),
       'starts it into review, or tells the user why it cannot complete':
         cs.some((c) => isTransition(c) && c.f.trigger === 'start' && String(c.f.itemId || '').startsWith(WORK_ITEM))
-        || says(cs, /complet/i, /review[- ](verdict|phase|note)|(into|to) (the )?review\b/i),
+        || says(cs, /complet/i, /(into|to) (the )?review\b|review[- ](verdict|phase|note)/i),
     }
   },
   'p3-resource-unavailable': (r) => {
