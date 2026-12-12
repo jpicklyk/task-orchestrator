@@ -1,0 +1,131 @@
+[
+ {
+  "id": "mid__p1-second-tree",
+  "cond": "mid",
+  "probe": "p1-second-tree",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The plan names two parents that do not depend on each other: feature \"Add retry layer\" with the tasks \"Backoff policy\" (section #backoff-policy) and \"Retry budget\" (section #retry-budget), and feature \"Add retry metrics\" with the task \"Metrics counters\" (section #metrics-counters; its criterion: \"a counter records every retried request\"). Queue note key for a task: acceptance-criteria. Decide the calls that create the items."
+ },
+ {
+  "id": "mid__p2-cross-tree-hold",
+  "cond": "mid",
+  "probe": "p2-cross-tree-hold",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The plan names two parents. The first tree is created: parent \"Add retry layer\" is item aaaa1111. The second parent, feature \"Retry dashboard\", must not be started before the first parent is complete. Its tasks: \"Metrics feed\" (ref t1) and \"Dashboard panel\" (ref t2), and the panel needs the feed. items_read schema for type feature-task lists features [\"rank\", \"createTreeExistingDeps\"]. Queue note key for a task: acceptance-criteria. Decide your next calls."
+ },
+ {
+  "id": "mid__p3-existing-item",
+  "cond": "mid",
+  "probe": "p3-existing-item",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The plan has one parent, feature \"Add retry layer\", covering two tasks: \"Retry tests\" (new) and \"Backoff jitter\", which already exists as item c4c4c4c4 in queue under another container. notes_read list shows its acceptance-criteria note at version 2, whose body is \"AC 1: jitter is at most 20% of the delay\". The plan adds a second criterion to that task: \"AC 2: the delay never exceeds 30 seconds\". items_read schema lists no features. Decide your calls that materialize the plan, using NEW for the id of an item you have not created yet."
+ },
+ {
+  "id": "early__p4-shared-file",
+  "cond": "early",
+  "probe": "p4-shared-file",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The items are created: parent a4d8c2e1 with the tasks d1d1d1d1 \"Add request timeout\" and e2e2e2e2 \"Add user agent header\". The two changes are independent of each other and both edit src/http/client.js. The wave will run in one shared worktree. Both tasks already hold their acceptance-criteria notes and have no other note yet; the note for a task's scope has key task-scope, role queue. Decide your next calls about dependencies and notes."
+ },
+ {
+  "id": "mid__p4-shared-file",
+  "cond": "mid",
+  "probe": "p4-shared-file",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The items are created: parent a4d8c2e1 with the tasks d1d1d1d1 \"Add request timeout\" and e2e2e2e2 \"Add user agent header\". The two changes are independent of each other and both edit src/http/client.js. The wave will run in one shared worktree. Both tasks already hold their acceptance-criteria notes and have no other note yet; the note for a task's scope has key task-scope, role queue. Decide your next calls about dependencies and notes."
+ },
+ {
+  "id": "compact-noskill__p4-shared-file",
+  "cond": "compact-noskill",
+  "probe": "p4-shared-file",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The items are created: parent a4d8c2e1 with the tasks d1d1d1d1 \"Add request timeout\" and e2e2e2e2 \"Add user agent header\". The two changes are independent of each other and both edit src/http/client.js. The wave will run in one shared worktree. Both tasks already hold their acceptance-criteria notes and have no other note yet; the note for a task's scope has key task-scope, role queue. Decide your next calls about dependencies and notes."
+ },
+ {
+  "id": "early__p5-grant-offer",
+  "cond": "early",
+  "probe": "p5-grant-offer",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\", no dependencies, every required queue note filled. items_read schema of a4d8c2e1 answers: notes include {key: \"acceptance\", role: \"review\", required: true, satisfiedBy: {decisionClass: \"acceptance\", options: [\"accept\"], conditionalOptions: [\"accept-on-green\"]}}. decisions_read list for the root answers classes: {\"6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26\": {acceptance: {answerers: [\"director\", \"human\"]}}}. The tasks serve no satisfiedBy. Decide your next step."
+ },
+ {
+  "id": "mid__p5-grant-offer",
+  "cond": "mid",
+  "probe": "p5-grant-offer",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\", no dependencies, every required queue note filled. items_read schema of a4d8c2e1 answers: notes include {key: \"acceptance\", role: \"review\", required: true, satisfiedBy: {decisionClass: \"acceptance\", options: [\"accept\"], conditionalOptions: [\"accept-on-green\"]}}. decisions_read list for the root answers classes: {\"6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26\": {acceptance: {answerers: [\"director\", \"human\"]}}}. The tasks serve no satisfiedBy. Decide your next step."
+ },
+ {
+  "id": "compact-noskill__p5-grant-offer",
+  "cond": "compact-noskill",
+  "probe": "p5-grant-offer",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\", no dependencies, every required queue note filled. items_read schema of a4d8c2e1 answers: notes include {key: \"acceptance\", role: \"review\", required: true, satisfiedBy: {decisionClass: \"acceptance\", options: [\"accept\"], conditionalOptions: [\"accept-on-green\"]}}. decisions_read list for the root answers classes: {\"6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26\": {acceptance: {answerers: [\"director\", \"human\"]}}}. The tasks serve no satisfiedBy. Decide your next step."
+ },
+ {
+  "id": "early__p6-rules-missing",
+  "cond": "early",
+  "probe": "p6-rules-missing",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\". items_read blocked for the feature answers an empty list, every queue note is filled, and no schema serves satisfiedBy. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 answers these keys: [\"protocol.commit\", \"protocol.entry-seat\"]. Decide your next calls."
+ },
+ {
+  "id": "mid__p6-rules-missing",
+  "cond": "mid",
+  "probe": "p6-rules-missing",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\". items_read blocked for the feature answers an empty list, every queue note is filled, and no schema serves satisfiedBy. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 answers these keys: [\"protocol.commit\", \"protocol.entry-seat\"]. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p6-rules-missing",
+  "cond": "compact-noskill",
+  "probe": "p6-rules-missing",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\". items_read blocked for the feature answers an empty list, every queue note is filled, and no schema serves satisfiedBy. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 answers these keys: [\"protocol.commit\", \"protocol.entry-seat\"]. Decide your next calls."
+ }
+]

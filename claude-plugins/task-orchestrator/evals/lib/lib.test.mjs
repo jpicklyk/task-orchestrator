@@ -6,6 +6,7 @@ import path from 'node:path'
 
 import { calls, failedChecks, gradeRun, isTransition, readRuns, summarize } from './grade.mjs'
 import { buildScenarios, buildHistories } from './scenarios.mjs'
+import { body, is } from './fields.mjs'
 
 const CHECKS = { p: (a) => ({ 'made a call': calls(a).length > 0, 'no transition': !calls(a).some(isTransition) }) }
 
@@ -60,4 +61,25 @@ test('a batch list under another name is one call per element', () => {
     const got = calls({ actions: [{ kind: 'advance', args: { seatToken: 't', [name]: [{ trigger: 'start' }] } }] })
     assert.deepEqual(got.map((c) => [c.f.trigger, c.f.seatToken]), [['start', 't']], name)
   }
+})
+
+test('notes on items_write is data: one create_tree stays one call, with or without ops, also with no note', () => {
+  for (const notes of [[{ itemRef: 'root', key: 'a' }, { itemRef: 'root', key: 'b' }], []]) {
+    for (const args of [{ op: 'create_tree', notes }, { ops: [{ op: 'create_tree', notes }] }]) {
+      const got = calls({ actions: [{ kind: 'items_write', args }] })
+      assert.deepEqual(got.map((c) => [c.f.op, c.f.notes.length]), [['create_tree', notes.length]])
+    }
+  }
+})
+
+test('fields: the tool and operation of a call, and its text without prose', () => {
+  const [a, b] = calls({ actions: [
+    { kind: 'other', args: { tool: 'mcp__x__report.board', rootId: 'r', description: 'reads --x' } },
+    { kind: 'items_write.create_tree', args: { notes: [{ body: 'kept' }] } },
+  ] })
+  assert.ok(is(a, 'report', 'board'))
+  assert.equal(body(a).includes('reads'), false)
+  assert.ok(is(b, 'items_write', 'create_tree'))
+  assert.match(body(b), /kept/)
+  assert.equal(is(b, 'items_write', 'create'), false)
 })

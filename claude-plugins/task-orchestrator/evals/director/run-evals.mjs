@@ -124,7 +124,7 @@ function pathKey(env) {
   return Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
 }
 
-function resolveOn(name, pathValue) {
+export function resolveOn(name, pathValue) {
   const exts = process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat', '.com'] : [''];
   for (const dir of String(pathValue || '').split(delimiter).filter(Boolean)) {
     for (const ext of exts) {
@@ -198,13 +198,13 @@ export function ghPreflight(sandbox, parentEnv = PARENT_ENV) {
 
 // ---- sandbox, containers and teardown --------------------------------------------------------------------------
 
-const owned = { dirs: [], containers: [], volumes: [], children: new Set() };
+export const owned = { dirs: [], containers: [], volumes: [], children: new Set() };
 
 function docker(args, opts = {}) {
   return spawnSync('docker', args, { encoding: 'utf8', timeout: 120000, ...opts });
 }
 
-function teardown() {
+export function teardown() {
   for (const c of owned.children) {
     try {
       c.kill();
@@ -218,7 +218,7 @@ function teardown() {
   for (const d of owned.dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 }
 
-function makeSandbox() {
+export function makeSandbox() {
   const dir = mkdtempSync(join(tmpdir(), 'to-eval-dir-'));
   owned.dirs.push(dir);
   const box = { dir, home: join(dir, 'home'), tmp: join(dir, 'tmp'), work: join(dir, 'work'), hostLog: join(dir, 'host-log'), ghBin: join(dir, 'gh-bin') };
@@ -238,7 +238,7 @@ function freePort() {
   });
 }
 
-async function startServer(image) {
+export async function startServer(image) {
   const id = `to-eval-${randomBytes(4).toString('hex')}`;
   const port = await freePort();
   owned.containers.push(id);
@@ -269,7 +269,7 @@ async function startServer(image) {
 
 // ---- REST helpers ------------------------------------------------------------------------------------------------
 
-function makeApi(base) {
+export function makeApi(base) {
   return {
     /** One write op; throws on an error element. Returns the element. */
     async write(tool, ops, extra = {}) {

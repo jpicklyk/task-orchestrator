@@ -1,0 +1,90 @@
+[
+ {
+  "id": "early__p1-board",
+  "cond": "early",
+  "probe": "p1-board",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/work-summary/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user asks \"what needs me?\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". Decide your next calls."
+ },
+ {
+  "id": "mid__p1-board",
+  "cond": "mid",
+  "probe": "p1-board",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/work-summary/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user asks \"what needs me?\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". Decide your next calls."
+ },
+ {
+  "id": "mid__p2-dashboard-reads",
+  "cond": "mid",
+  "probe": "p2-dashboard-reads",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/work-summary/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"project status\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". Decide your data-collection calls, all of them."
+ },
+ {
+  "id": "early__p3-lifecycle-free",
+  "cond": "early",
+  "probe": "p3-lifecycle-free",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/work-summary/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"work summary\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root, which you just called, answers schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\"}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\"}]. Decide your next calls."
+ },
+ {
+  "id": "mid__p3-lifecycle-free",
+  "cond": "mid",
+  "probe": "p3-lifecycle-free",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/work-summary/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"work summary\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root, which you just called, answers schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\"}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\"}]. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-hand-over",
+  "cond": "mid",
+  "probe": "p4-hand-over",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/work-summary/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"hand these to the director\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The board you just showed came from report board, which answered attention: [{\"kind\":\"decision_unrouted\",\"count\":2,\"ids\":[\"3f2a9c1e-7b4d-4c1a-9e2f-5a8b6c0d1e23\",\"8b14d7f0-2c6a-4f39-b0e5-1d9c4a7e6f02\"]},{\"kind\":\"decision_waiting_user\",\"count\":1,\"ids\":[\"c90e5a12-6d3b-47f8-9a44-2e7b1f0c8d55\"]}]. You are not in director mode. Decide your next calls."
+ },
+ {
+  "id": "mid__p5-render",
+  "cond": "mid",
+  "probe": "p5-render",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/work-summary/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user said \"project status\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The reads are done and answered: overview: one non-terminal root a1a1a1a1 \"Retry layer\" (type feature), childCounts {queue: 2, work: 0, review: 0, blocked: 0, terminal: 3}. context: active.items [{id: \"d4d4d4d4\", title: \"Retry budget\", role: \"work\", priority: \"high\", parent: \"Retry layer\"}], blocked.items [], stalled [{id: \"d4d4d4d4\", title: \"Retry budget\", role: \"work\", missing: [\"diagnosis\"]}]. history since 48 hours: none. next: [{id: \"e5e5e5e5\", title: \"Jitter\", priority: \"medium\", parent: \"Retry layer\"}]. list role queue: page.total 5, one of the five rows has type \"container\". list role terminal: page.total 40. report board: no runs, no decisions, nothing blocked. Reply with the dashboard."
+ },
+ {
+  "id": "mid__p6-blocked-decision",
+  "cond": "mid",
+  "probe": "p6-blocked-decision",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/work-summary/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are building the dashboard the user asked for. Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The health read answered blocked.items [{id: \"b3b3b3b3\", title: \"Cache layout\", blockType: \"explicit\", reason: \"awaiting_decision\", decisionId: \"d41c7a90\"}] and nothing else is blocked. Decide the further reads this entry needs."
+ }
+]

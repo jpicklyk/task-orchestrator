@@ -1,0 +1,86 @@
+// set-tests.mjs -- the tests every role-play eval set runs: each probe has a compliant answer that passes and a seeded
+// miss that fails the named checks, the committed scenarios.json is the generator output, and the two command lines
+// work. A set's checks.test.mjs calls `setTests`; this file registers no test on its own.
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { failedChecks } from './grade.mjs'
+import { scenariosJson } from './scenarios.mjs'
+
+export const call = (kind, args = {}) => ({ kind, args })
+export const answer = (...actions) => ({ actions, notes: '' })
+
+/**
+ * good: { probe: [answer] }, every one passing all checks (the plain shape, then shapes written from memory).
+ * miss: { probe: [answer, [the check names it must fail]] }. conds: { condition: [probe] }.
+ */
+export function setTests({ metaUrl, CHECKS, generate, good, miss, conds }) {
+  const here = path.dirname(fileURLToPath(metaUrl))
+  const repo = path.resolve(here, '../../../..')
+  const { PROBES, SKILL_FILE, buildScenarios, buildHistories } = generate
+
+  test('six probes, each with checks, compliant answers and a seeded miss', () => {
+    assert.equal(Object.keys(PROBES).length, 6)
+    for (const set of [CHECKS, good, miss]) assert.deepEqual(Object.keys(set).sort(), Object.keys(PROBES).sort())
+  })
+
+  for (const probe of Object.keys(PROBES)) {
+    test(`${probe}: a compliant answer passes every check, the seeded miss fails the named ones`, () => {
+      for (const [i, a] of good[probe].entries()) assert.deepEqual(failedChecks(CHECKS, probe, a), [], `good ${i}`)
+      assert.deepEqual(failedChecks(CHECKS, probe, miss[probe][0]), miss[probe][1])
+    })
+    test(`${probe}: an empty answer passes no check`, () => {
+      const names = Object.keys(CHECKS[probe](good[probe][0]))
+      assert.deepEqual(failedChecks(CHECKS, probe, {}), names)
+    })
+  }
+
+  test('the committed scenarios.json is the generator output, with the planned conditions', () => {
+    const scen = buildScenarios()
+    assert.equal(fs.readFileSync(path.join(here, 'scenarios.json'), 'utf8').replaceAll('\r\n', '\n'), scenariosJson(scen))
+    assert.equal(new Set(scen.map((s) => s.id)).size, scen.length)
+    const got = {}
+    for (const s of scen) (got[s.cond] ||= []).push(s.probe)
+    assert.deepEqual(got, conds)
+  })
+
+  test('the skill file exists, and every scenario reads a session log', () => {
+    assert.ok(fs.existsSync(path.join(repo, SKILL_FILE.slice(5))))
+    const logs = Object.keys(buildHistories()).map((f) => `out:${f}`)
+    for (const s of buildScenarios()) {
+      assert.equal(s.read_in_order.includes(SKILL_FILE), s.cond !== 'compact-noskill', s.id)
+      assert.ok(s.read_in_order.some((f) => logs.includes(f)), s.id)
+    }
+  })
+
+  test('the CLIs write the logs and grade a runs folder: exit 0 when all pass, 1 on a seeded miss', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'to-role-eval-'))
+    const node = (script, ...args) => spawnSync(process.execPath, [path.join(here, script), ...args], { encoding: 'utf8' })
+    try {
+      assert.equal(node('generate.mjs', out).status, 0)
+      assert.equal(fs.readFileSync(path.join(out, 'hist/mid.md'), 'utf8'), buildHistories()['hist/mid.md'])
+      const runs = path.join(out, 'runs')
+      const put = (id, a) => {
+        fs.mkdirSync(path.join(runs, id), { recursive: true })
+        fs.writeFileSync(path.join(runs, id, 'r1.json'), JSON.stringify(a))
+      }
+      const [first, second] = Object.keys(PROBES)
+      put(`mid__${first}`, good[first][0])
+      assert.equal(node('checks.mjs', runs, 'test-model').status, 0)
+      put(`mid__${second}`, miss[second][0])
+      const g = node('checks.mjs', runs, 'test-model', '-v')
+      assert.equal(g.status, 1, g.stdout)
+      assert.ok(g.stdout.includes(`mid__${second}/r1.json: ${miss[second][1][0]}`), g.stdout)
+      assert.equal(node('checks.mjs').status, 2)
+      assert.equal(node('checks.mjs', path.join(out, 'absent'), 'test-model').status, 1)
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true })
+    }
+  })
+}
