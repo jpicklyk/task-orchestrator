@@ -13,6 +13,12 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 156077608 | mid, regraded | 3 | 72/75 | 69/75 |
 | 2026-12-12 | 156077608 | early, regraded | 3 | 36/36 | 36/36 |
 | 2026-12-12 | 156077608 | compact-noskill, regraded | 3 | 19/36 | 20/36 |
+| 2026-12-12 | 6f682d025, nine probes | early (with skill) | 3 | 69/72 | 61/72 |
+| 2026-12-12 | 6f682d025, nine probes | mid (with skill) | 3 | 80/111 | 100/111 |
+| 2026-12-12 | 6f682d025, nine probes | compact-noskill | 3 | 51/72 | 52/72 |
+| 2026-12-12 | 0ef7c3d80 | early (with skill) | 3 | 72/72 | 72/72 |
+| 2026-12-12 | 0ef7c3d80 | mid (with skill) | 3 | 88/111 | 105/111 |
+| 2026-12-12 | 0ef7c3d80 | compact-noskill | 3 | 51/72 | 53/72 |
 
 With the skill read, every check passes on both models. A first grading failed nine with-skill checks over calls written
 from memory that mean the same thing, and the grader now accepts them: Sonnet moves the existing item inside an `items`
@@ -32,3 +38,10 @@ forbids an edge still counts an edge written in any shape.
 
 The regraded rows are the same answers under the stricter grader. The `mid` misses are only the refused shapes: Sonnet
 on `p3-existing-item`, Opus on `p1-second-tree` and `p2-cross-tree-hold`.
+
+The nine-probe rows add `p7-materialize`, `p8-inline` and `p9-inline-review`, run before and after the skill started
+routing on `plan_approval`, graded by the same grader. Before the change every answer on both models offered the
+conditional grant under `materialize`; one Opus `p8-inline` answer handed an `inline` plan to run-wave; two Opus answers
+before it do not parse and fail their probe's checks. After it, the only miss on the new probes is that grant offer in
+`compact-noskill`, where the skill is not read. The `mid` misses on `p1` to `p3` are call shapes the server refuses
+(an `operation` field, a list on `update`, notes on a `create_tree` child), in text the change did not touch.
