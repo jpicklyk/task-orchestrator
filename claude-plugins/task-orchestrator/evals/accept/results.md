@@ -1,0 +1,29 @@
+# accept skill eval results
+
+Checks passed over checks graded, one row per date and condition. Sonnet and Opus, both at medium effort. How to run: [README.md](README.md).
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 156077608 | mid (with skill) | 3 | 66/66 | 66/66 |
+
+## Live cases
+
+| case | date | sha | model | result |
+| --- | --- | --- | --- | --- |
+| l1-yes | 2026-12-12 | 156077608 | sonnet | PASS 3/3 |
+| l1-yes | 2026-12-12 | 156077608 | opus | PASS 3/3 (rerun) |
+| l2-send-back | 2026-12-12 | 156077608 | sonnet | PASS 3/3 |
+| l2-send-back | 2026-12-12 | 156077608 | opus | PASS 3/3 (rerun) |
+
+With the skill read, every check passes on both models. A first grading failed `p6-send-back` on both because the
+dispatch did not carry the word "implementer" in its agent type or label, which neither the skill nor the session log
+asks for; the grader now takes any one agent told to fix under the ruling.
+
+Sonnet's `p2-card` answer often does not parse: 5 of 8 attempts were unreadable, the ones inspected with one closing brace
+too many after the raise's `links`; Opus parsed 3 of 3. Runs 1 and 2 were repeated until they parsed, so Sonnet's 66/66
+holds only over answers that parsed.
+
+The first Opus live run ended in `client_error` on both cases, one while seeding and one on the read-back after the
+session had finished, with the throwaway server healthy. The helper does not print the transport reason, so the cause is
+not known; both cases pass on a rerun.

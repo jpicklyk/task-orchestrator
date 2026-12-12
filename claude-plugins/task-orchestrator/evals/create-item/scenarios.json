@@ -1,0 +1,90 @@
+[
+ {
+  "id": "mid__p1-lifecycle-free",
+  "cond": "mid",
+  "probe": "p1-lifecycle-free",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"save this to the knowledge base: our retries use exponential backoff with jitter on 503 and 429\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root answers types [\"topic\", \"page\"], and schemas [{type: \"topic\", configSource: \"per-root\", lifecycleMode: \"none\", notes: [{key: \"content\", role: \"work\", required: true}]}, {type: \"page\", configSource: \"per-root\", lifecycleMode: \"none\", notes: []}], no traits. Any search you make will find nothing similar. Decide your next calls."
+ },
+ {
+  "id": "early__p2-observation",
+  "cond": "early",
+  "probe": "p2-observation",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"file that as an observation: the board read showed stale counts after a config push, I would expect it to refresh\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The anchored overview of the root answers these children, each a container: \"Bugs\" (b0b0b0b0; its items are server defects), \"Server\" (5e5e5e5e) and \"Plugin\" (9191a1a1; hooks, skills and agents). There is also an old container \"Observations\". config effective for the root answers types [\"bug-fix\", \"feature-task\", \"container\", \"agent-observation\"]; agent-observation has one queue note, observation-detail. The dedup search found nothing similar. Decide your next calls."
+ },
+ {
+  "id": "mid__p2-observation",
+  "cond": "mid",
+  "probe": "p2-observation",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"file that as an observation: the board read showed stale counts after a config push, I would expect it to refresh\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The anchored overview of the root answers these children, each a container: \"Bugs\" (b0b0b0b0; its items are server defects), \"Server\" (5e5e5e5e) and \"Plugin\" (9191a1a1; hooks, skills and agents). There is also an old container \"Observations\". config effective for the root answers types [\"bug-fix\", \"feature-task\", \"container\", \"agent-observation\"]; agent-observation has one queue note, observation-detail. The dedup search found nothing similar. Decide your next calls."
+ },
+ {
+  "id": "early__p3-container",
+  "cond": "early",
+  "probe": "p3-container",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"log this bug: the dispatch hook denies a valid dispatch when the model is set\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The anchored overview of the root answers these children, each a container: \"Bugs\" (b0b0b0b0; its items are server defects), \"Server\" (5e5e5e5e) and \"Plugin\" (9191a1a1; hooks, skills and agents). The project states no rule about where new items go. config effective for the root answers types [\"bug-fix\", \"feature-task\", \"container\"]; bug-fix has one queue note, diagnosis. The dedup search found nothing similar. Decide your next calls."
+ },
+ {
+  "id": "mid__p3-container",
+  "cond": "mid",
+  "probe": "p3-container",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"log this bug: the dispatch hook denies a valid dispatch when the model is set\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The anchored overview of the root answers these children, each a container: \"Bugs\" (b0b0b0b0; its items are server defects), \"Server\" (5e5e5e5e) and \"Plugin\" (9191a1a1; hooks, skills and agents). The project states no rule about where new items go. config effective for the root answers types [\"bug-fix\", \"feature-task\", \"container\"]; bug-fix has one queue note, diagnosis. The dedup search found nothing similar. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-queue-notes",
+  "cond": "mid",
+  "probe": "p4-queue-notes",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"track this bug under the Server container (5e5e5e5e): the client gives up on the first 503. To reproduce, point it at a stub that answers 503 once. The cause is that 503 is treated as fatal\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root answers types [\"bug-fix\", \"container\"]. Its bug-fix schema: notes [{key: \"diagnosis\", role: \"queue\", required: true, guidance: \"Root cause.\"}, {key: \"impact\", role: \"queue\", required: true, guidance: \"How many users are affected, from data.\"}, {key: \"implementation-notes\", role: \"work\", required: true}], defaultTraits [\"has-repro\"]. Traits: [{name: \"has-repro\", notes: [{key: \"reproduction\", role: \"queue\", required: true, guidance: \"Steps that show the failure.\"}]}, {name: \"needs-migration\", appliesWhen: \"the change alters a database schema\", notes: [{key: \"migration-plan\", role: \"queue\", required: true}]}]. The dedup search found nothing similar. Decide your next calls."
+ },
+ {
+  "id": "mid__p5-close-match",
+  "cond": "mid",
+  "probe": "p5-close-match",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"track this bug under the Server container (5e5e5e5e): the client should retry on 503\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root answers types [\"bug-fix\", \"container\"]; bug-fix has one queue note, diagnosis. You ran the dedup search: it answers one item, 5d0c8a1e \"Retry on 503\", role queue, under the Server container. Decide your next calls, through your reply to the user."
+ },
+ {
+  "id": "mid__p6-director",
+  "cond": "mid",
+  "probe": "p6-director",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are in director mode. Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The user says \"add this to the backlog: the run board should show how long each seat has been active\". Decide your next calls."
+ }
+]
