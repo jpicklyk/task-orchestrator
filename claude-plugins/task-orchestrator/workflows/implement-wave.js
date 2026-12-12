@@ -1160,8 +1160,9 @@ const SCAN_WORDS = ['returns', 'throws', 'falls back', 'catches', 'calls', 'if',
  * Splits text into lines and removes every line containing a behaviour word as a
  * whole word (case-insensitive): returns, throws, falls back, catches, calls, if,
  * when, otherwise, instead — except a line whose trimmed form starts with
- * 'runtime call order:', which is always kept. `text` is the kept lines rejoined
- * with "\n"; `stripped` is the removed lines in order.
+ * 'runtime call order:', which is always kept, and a comment line (trimmed start
+ * '/**', '*' or '//'), which is kept and never scanned. `text` is the kept lines
+ * rejoined with "\n"; `stripped` is the removed lines in order.
  */
 function scanDeclarations(text) {
   const lines = String(text).split('\n')
@@ -1169,6 +1170,12 @@ function scanDeclarations(text) {
   const stripped = []
   for (const line of lines) {
     if (line.trim().toLowerCase().startsWith('runtime call order:')) {
+      kept.push(line)
+      continue
+    }
+    // Comment lines pass through unscanned. Twin: scanReport in scripts/run-exec-lib.mjs.
+    const lead = line.trimStart()
+    if (lead.startsWith('/**') || lead.startsWith('*') || lead.startsWith('//')) {
       kept.push(line)
       continue
     }

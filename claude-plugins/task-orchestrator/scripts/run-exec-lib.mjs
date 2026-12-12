@@ -850,13 +850,17 @@ export function stageResult(core, doc, state, idOrShort, seat, finalText, opts =
 /**
  * scanReport(core, text) -> {clean, hits:[{line (1-based), word}], redacted}.
  * hits.length === core.scanDeclarations(text).stripped.length by construction (the core's own
- * word list, core.SCAN_WORDS, the same 'runtime call order:' exemption; one hit recorded per stripped line).
+ * word list, core.SCAN_WORDS, the same 'runtime call order:' and comment-line exemptions; one hit
+ * recorded per stripped line).
  */
 export function scanReport(core, text) {
   const lines = String(text).split('\n')
   const hits = []
   lines.forEach((line, idx) => {
     if (line.trim().toLowerCase().startsWith('runtime call order:')) return
+    // Comment lines are exempt. Twin: scanDeclarations in workflows/implement-wave.js.
+    const lead = line.trimStart()
+    if (lead.startsWith('/**') || lead.startsWith('*') || lead.startsWith('//')) return
     for (const w of core.SCAN_WORDS) {
       const re = new RegExp(`\\b${w.replace(/ /g, '\\s+')}\\b`, 'i')
       if (re.test(line)) {

@@ -291,6 +291,16 @@ test('P-scan: declarations containing a behaviour word are redacted exactly as i
   assert.equal(out.prompt.includes('returns a value'), false)
 })
 
+test('P-scan-doc: a doc-comment line in the declarations reaches the in-run and the reseat test-author prompts', () => {
+  const { doc } = makeDoc()
+  const core = realCore()
+  const text = '/**\n * Returns the id when found.\n */\nfun find(id: String): Item?'
+  assert.ok(inRunTestAuthorPrompt(core, doc, text).includes(' * Returns the id when found.'))
+  const out = callReseat(core, doc, makeResult(doc), SHORT, 'test-author-a1', { pre: C2, declarations: text })
+  assert.equal(out.ok, true, JSON.stringify(out))
+  assert.ok(out.prompt.includes(' * Returns the id when found.'))
+})
+
 test('S3 (CLI): --declarations <file> is read as plain text and reaches the HANDOFF', () => {
   const { doc } = makeDoc()
   const dir = mkdtempSync(join(tmpdir(), 'reseat-cli-'))

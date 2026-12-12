@@ -567,6 +567,16 @@ test('S10: scanReport is clean with no hits and redacted text equals core.scanDe
   assert.equal(report.redacted, core.scanDeclarations(text).text)
 })
 
+test('S10-doc: scanReport neither counts nor redacts comment-led lines, and keeps hits.length === stripped.length', () => {
+  const core = realCore()
+  const lines = ['/**', '   * Returns the id when found.', '   */', '  // calls foo if bar', '/** throws on empty */', 'fun find(id: String): Item?', 'export function f(x) // returns a value', 'function foo(x) returns bar', 'runtime call order: calls x']
+  const text = lines.join('\n')
+  const report = scanReport(core, text)
+  assert.deepEqual(report.hits, [{ line: 7, word: 'returns' }, { line: 8, word: 'returns' }])
+  assert.equal(report.hits.length, core.scanDeclarations(text).stripped.length)
+  assert.equal(report.redacted, core.scanDeclarations(text).text)
+})
+
 // ── S11: verify — pure gitFacts cases + one temp-git CLI case ──────────────────────────────────
 
 function verifyFixture() {
