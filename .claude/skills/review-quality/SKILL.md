@@ -36,7 +36,7 @@ edge cases are a gap to report.
 - Inputs: the `test-plan` and `test-manifest` notes, and the orchestrator's per-child SHA table
   (Pre-SHA, Post-SHA, Test-Pre-SHA, Test-Post-SHA) with any declared fixture-repair SHAs. A
   trait-bearing item with no `test-plan` note is a blocking issue on its own.
-- Declared orchestrator fixture repairs are judged by rule `test-file-ownership` point 4 and rule
+- Declared orchestrator fixture repairs are judged by rule `contract-change-sweep` and rule
   `review-scoping` point 3; they may touch only construction or setup code, never assertions.
 - An oracle that matches the implementation but not its cited source is blocking.
 - `A<n>` lines in `orchestrator-confirmation` are red-test rulings (rule `arbitration`).

@@ -23,7 +23,7 @@ Agent(
   <Item carrying needs-test-author:> Do NOT create or modify any file under src/test/** - test
   authoring is a separate, independent test-author dispatch; report a needed test update in your
   return. <Any other item:> You own the test files your change needs, new or existing (and any its
-  planning note names): write, run and commit them with the change (rule test-file-ownership; on a bug fix, test first).
+  planning note names): write, run and commit them with the change (decision 0023; on a bug fix, test first).
 
   Before returning: run the compile self-check exactly as the contract's "Compile self-check"
   slot pins it, and handle its outcome by that slot's rules. Then commit exactly as the

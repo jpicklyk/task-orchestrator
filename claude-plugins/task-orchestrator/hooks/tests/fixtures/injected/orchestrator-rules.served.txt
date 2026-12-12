@@ -1,4 +1,4 @@
-ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (served abc54ad7), check-remote-first (served 9e08b51a). Fetch each of these rule keys with config op "rules" (rootId 11111111-1111-1111-1111-111111111111) and follow it, in this order: orchestration-discipline, closure-notes, feature-closure, trait-selection, live-checks, contract-change-sweep, test-file-ownership. ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: contract-change-sweep.
+ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (served abc54ad7), check-remote-first (served 9e08b51a), orchestration-discipline (served 7b5ba850). Fetch each of these rule keys with config op "rules" (rootId 11111111-1111-1111-1111-111111111111) and follow it, in this order: feature-closure, trait-selection, live-checks, contract-change-sweep. ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: contract-change-sweep.
 
 # protocol.orchestrator
 
@@ -95,3 +95,16 @@ Before sizing or planning work, find out whether the remote already has it.
 
 - A director has a background agent run the fetch and the search and return the fetched head and
   the result.
+
+# orchestration-discipline
+
+1. **Do not delegate verification.** Never dispatch a subagent to verify your own work: verification
+   is the item's review phase, the feature review, or, on a Direct-tier item, your own inline review.
+2. **The original reviewer re-checks the fixes.** After a blocking finding is fixed, the original
+   reviewer re-checks the fix diff against the finding ids, and a fresh reviewer seat only when it
+   cannot be resumed. An observation fix is re-checked only when it changes behaviour beyond the
+   finding. Never rewrite or append to another seat's note: your confirmation of the fixes goes in
+   your own finding-dispositions note (legacy default key `orchestrator-confirmation`).
+3. **A decision you raise carries its evidence.** When you raise for a seat that returned
+   `awaiting_decision` without a seat token, or for a skill, fill `context` and `links` as
+   `protocol.orchestrator` rule 3 says.

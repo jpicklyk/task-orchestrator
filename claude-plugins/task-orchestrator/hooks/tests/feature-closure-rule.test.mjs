@@ -66,7 +66,7 @@ test('S2: the rule holds the heading and the points a-d vocabulary, no CR byte, 
   assert.equal(raw.includes(13), false, 'no CR byte in the file');
   const body = raw.toString('utf-8');
   assert.ok(body.startsWith('# feature-closure'), 'heading');
-  for (const needle of ['review phase', 'every child', 'terminal', '`orchestrator-confirmation`', '`orchestration-discipline`', 'blocking', 'explicit']) {
+  for (const needle of ['review phase', 'every child', 'terminal', '`orchestrator-confirmation`', 'blocking', 'explicit']) {
     assert.ok(body.includes(needle), `rule lacks "${needle}"`);
   }
   assert.ok(normalizeForFingerprint(raw).length <= 16384, 'normalized length cap');

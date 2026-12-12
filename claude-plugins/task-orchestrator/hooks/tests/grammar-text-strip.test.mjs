@@ -75,7 +75,7 @@ test('S4: review-outcome reads one Verdict: line and accepts the old pair for on
 test('S5: the four rules point at the grammar rules and keep their point numbering', () => {
   const closure = rule('closure-notes');
   lacks(closure, ['green at', 'Review: pending'], 'closure-notes');
-  holds(closure, ['`grammar.closure-record`', 'never counts', 'closure-record'], 'closure-notes');
+  holds(closure, ['`grammar.closure-record`', 'closure-record'], 'closure-notes');
 
   const claims = rule('review-cited-claims');
   const claude = claims.slice(claims.indexOf('## claude:'));
@@ -91,7 +91,7 @@ test('S5: the four rules point at the grammar rules and keep their point numberi
   holds(feature, ['`grammar.finding-dispositions`', '`orchestrator-confirmation`'], 'feature-closure');
 
   const points = (text) => (text.match(/^\d+\. /gm) || []).length;
-  assert.deepEqual([closure, discipline, claims, feature].map(points), [7, 4, 4, 4]);
+  assert.deepEqual([closure, discipline, claims, feature].map(points), [7, 3, 4, 3]);
 });
 
 test('S6: the engineering references number scenarios without a literal id form', () => {

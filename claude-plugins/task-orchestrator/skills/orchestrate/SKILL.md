@@ -88,7 +88,7 @@ Before dispatching a seat at a feature or wave parent, branch on the parent's ro
 
 ### Batching and prompts
 
-**Batch writes** per the rule `orchestration-discipline` (point 2), fetched with `docs_read` `get` (`kind` `rule`, `slug` `orchestration-discipline`, `rootId`). The mechanic: one `ops[]` call carries many writes (`items_write`, `notes_write`, `deps_write` and `advance` all take an array).
+**Batch writes.** One `ops[]` call carries many writes (`items_write`, `notes_write`, `deps_write` and `advance` all take an array).
 
 Delegation prompts must include entity ids and full context; subagents start fresh.
 
@@ -120,7 +120,7 @@ A mechanical step whose result it needs only in summary may go to one agent at t
 
 ### Verification
 
-**Do not delegate verification.** Follow the rule `orchestration-discipline` (point 1); fetch it as above.
+**Do not delegate verification.** Follow the rule `orchestration-discipline` (point 1).
 
 ### Notes are the report
 

@@ -2091,7 +2091,7 @@ test('red-proof budget: an orchestrator verify entry whose appliesTo matches a f
 // the finding gets a re-review. Scenario ids OF-S1..OF-S9 are the item's frozen `test-plan` S1-S9
 // (prefixed here because S1-S17 name an earlier item's scenarios in this file; S10 is in
 // observation-triage-docs.test.mjs, S11 is the second half of OF-S2). Oracles: rule
-// orchestration-discipline point 3 (R), the method text of review-outcome.md at 793acd257^ (H) and the
+// orchestration-discipline point 2 (R), the method text of review-outcome.md at 793acd257^ (H) and the
 // item's task-scope acceptance criteria (T). BLIND test author: no implementation source was opened.
 // =============================================================================================
 

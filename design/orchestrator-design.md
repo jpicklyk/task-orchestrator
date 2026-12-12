@@ -121,7 +121,7 @@ One owner per concern. "Copies to remove" are the places that stated it at `28dd
 | Tier-2b launch gate | M2 (`step` returns `wait` for `approved` or `stop`) | `coordinator-tiers.md:111-117, 132, 174-175`; `SKILL.md:189, 202`; `code-mode.md:1174` |
 | Tier choice and launch call | M3 | `coordinator-tiers.md:64-93` prose dispatch for tier 2; `SKILL.md:178-189` |
 | The orchestrator brief | M3 (`launchProfile` prompt: the scope line only) | `coordinator-tiers.md:119-135, 176-190` |
-| Orchestration habits (`orchestration-discipline`: no verification subagent, batch writes, original reviewer re-checks, raise with evidence) | the bundled rule `orchestration-discipline`, reaching the orchestrator through M5 | `hooks/orchestration-context.mjs:46, 48` (SessionStart core restates it; seam S52, leaky) |
+| Orchestration habits | the bundled rule `orchestration-discipline`, reaching the orchestrator through M5 | `hooks/orchestration-context.mjs:46, 48` (SessionStart core restates it; seam S52, leaky) |
 | Feature closure policy | the bound rule `feature-closure` through M5 (P12 in [architecture-breakdown.md](architecture-breakdown.md)) | `post-run.md` Step 7b policy sentences; `orchestration-context.mjs:48` |
 | Project conduct for the orchestrator | M5 | project skill prose (0017 Consequences) |
 | How to do each judgement | M7, one reference file per `decide` kind | the judgement prose now spread in `SKILL.md:198-199`, `post-run.md` Steps 3, 5, 6 |
