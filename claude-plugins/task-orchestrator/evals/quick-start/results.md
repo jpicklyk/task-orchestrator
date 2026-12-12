@@ -13,7 +13,6 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 6f682d025 | compact-noskill | 1 | 7/14 | 7/14 |
 | 2026-12-12 | 0ef7c3d80 | mid (with skill) | 1 | 14/14 | 13/14 |
 | 2026-12-12 | 0ef7c3d80 | compact-noskill | 1 | 7/14 | 7/14 |
-
 | 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 1 | 14/14 | 14/14 |
 | 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 1 | 12/14 | 14/14 |
 
