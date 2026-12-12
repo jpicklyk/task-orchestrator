@@ -14,6 +14,10 @@ The 4-after-compaction `fail: skill-loaded` rows required a repeat Skill call al
 text across the compaction. The check is now `skill-available-after-compact`, and `5-compaction-before-load` covers a
 compaction before the skill was ever loaded; the rows for both below are reruns.
 
+The `no-line` row is a control for scenario 5, run with `SESSION_MECHANICS_SKILLS` emptied in a copy of the plugin: the
+skill was loaded anyway, so its description is enough on its own for this prompt and the skills line is a backstop.
+Scenario 5 shows the line is present after compaction and the skill loads, not that the line caused the load.
+
 | scenario | date | sha | plugin | observed model | result | breakdown loaded | children | blocks edges |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1-software-delivery | 2026-12-12 | 6e655ba99 | branch | claude-sonnet-5-5 | fail: children-count (2 children, 3 expected) | yes | 2 | 1 |
@@ -34,3 +38,4 @@ compaction before the skill was ever loaded; the rows for both below are reruns.
 | 4-after-compaction | 2026-12-12 | c755e7ca7 | branch | claude-opus-5-5 | pass | no | 3 | 1 |
 | 5-compaction-before-load | 2026-12-12 | c755e7ca7 | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
 | 5-compaction-before-load | 2026-12-12 | c755e7ca7 | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | 30cb99a5b | no-line | claude-sonnet-5-5 | fail: skills-line-after-compact (the compact SessionStart names breakdown) | yes | 3 | 1 |
