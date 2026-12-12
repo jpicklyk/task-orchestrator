@@ -222,4 +222,118 @@ class CrossRootMoveSchemaCheckTest {
             assertEquals("only-a-type", stored.type)
             assertEquals(listOf("only-a-trait"), stored.traits)
         }
+
+    @Test
+    fun `a move refuses a descendant whose type the destination root does not declare and writes nothing`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val f = fixture(dir)
+            val x = f.rig.make("X", f.rootA, "gamma-type")
+            val child = f.rig.make("child", x, "only-a-type")
+            val grandchild = f.rig.make("grandchild", child, "gamma-type")
+            val beforeX = f.rig.reload(x)
+            val beforeChild = f.rig.reload(child)
+            val beforeGrandchild = f.rig.reload(grandchild)
+
+            val err = f.moveToB(x).errorOrFail()
+
+            assertEquals(ErrorCode.SCHEMA_VIOLATION, err.code)
+            assertTrue(child.id.toString() in err.message && "only-a-type" in err.message, err.message)
+            assertTrue(grandchild.id.toString() !in err.message, "a declared descendant is not named: ${err.message}")
+            assertEquals(listOf("alpha-type", "gamma-type", "only-b-type"), err.violation().availableTypes)
+            assertEquals(beforeX, f.rig.reload(x), "the rejected move wrote nothing")
+            assertEquals(beforeChild, f.rig.reload(child))
+            assertEquals(beforeGrandchild, f.rig.reload(grandchild))
+        }
+
+    @Test
+    fun `a move refuses a descendant whose trait the destination root does not declare`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val f = fixture(dir)
+            val x = f.rig.make("X", f.rootA, "gamma-type")
+            val child = f.rig.make("child", x, "gamma-type", listOf("shared-trait", "only-a-trait"))
+            val beforeChild = f.rig.reload(child)
+
+            val err = f.moveToB(x).errorOrFail()
+
+            assertEquals(ErrorCode.SCHEMA_VIOLATION, err.code)
+            assertTrue(child.id.toString() in err.message && "only-a-trait" in err.message, err.message)
+            assertTrue("shared-trait" !in err.message.substringBefore("available"), err.message)
+            assertEquals(listOf("only-b-trait", "shared-trait"), err.violation().availableTraits)
+            assertEquals(f.rootA.id, f.rig.reload(x).parentId)
+            assertEquals(beforeChild, f.rig.reload(child))
+        }
+
+    @Test
+    fun `a move of a subtree whose descendants are all declared moves and re-roots them`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val f = fixture(dir)
+            val x = f.rig.make("X", f.rootA, "gamma-type")
+            val child = f.rig.make("child", x, "alpha-type", listOf("shared-trait"))
+
+            f.moveToB(x).orFail()
+
+            assertEquals(f.rootB.id, f.rig.reload(child).rootId)
+        }
+
+    @Test
+    fun `a move of a subtree with an untyped and a legacy untyped descendant moves`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val f = fixture(dir)
+            val x = f.rig.make("X", f.rootA, "gamma-type")
+            val untyped = f.rig.seed("untyped child", x)
+            val legacy = f.rig.seed("legacy child", x)
+            P7Raw.exec(db.jdbcUrl, "UPDATE work_items SET type = ? WHERE id = ?", "untyped", legacy.id)
+
+            f.moveToB(x).orFail()
+
+            assertEquals(f.rootB.id, f.rig.reload(untyped).rootId)
+            assertEquals(f.rootB.id, f.rig.reload(legacy).rootId)
+        }
+
+    @Test
+    fun `a same-root reparent does not check descendants against the root's declared sets`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val f = fixture(dir)
+            val sibling = f.rig.make("sibling", f.rootA, "gamma-type")
+            val x = f.rig.make("X", f.rootA, "gamma-type")
+            val child = f.rig.make("child", x, "only-a-type", listOf("only-a-trait"))
+            f.rig.raw
+                .configStore()
+                .upsert(f.rootA.id, "work_item_schemas:\n  other-type:\n    notes: []\n")
+
+            f.rig.svc
+                .patch(patchOf(f.rig.reload(x), parent = ParentChange.MoveUnder(sibling.id)), caller = null)
+                .orFail()
+
+            assertEquals(f.rootA.id, f.rig.reload(child).rootId)
+        }
+
+    @Test
+    fun `a move naming many undeclared descendants lists a capped number and counts the rest`(
+        @TempDir dir: Path
+    ): Unit =
+        runBlocking {
+            val f = fixture(dir)
+            val x = f.rig.make("X", f.rootA, "gamma-type")
+            val kids = (1..7).map { f.rig.make("kid $it", x, "only-a-type") }
+
+            val err = f.moveToB(x).errorOrFail()
+
+            assertEquals(ErrorCode.SCHEMA_VIOLATION, err.code)
+            val named = kids.count { it.id.toString() in err.message }
+            assertEquals(5, named, err.message)
+            assertTrue("+2 more" in err.message, err.message)
+            assertTrue("+2 more" in err.violation().reason)
+            assertEquals(f.rootA.id, f.rig.reload(x).parentId)
+        }
 }

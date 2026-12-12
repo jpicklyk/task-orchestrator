@@ -459,6 +459,28 @@ class ItemCommandService(
     }
 
     /**
+     * The undeclared-name rejection of the [moved] descendants (those whose root changes) of a subtree move to [rootId]:
+     * the moved item's rule applied to each one, with the destination's declared sets read once. Null when none is a fault.
+     */
+    private suspend fun undeclaredDescendantsError(
+        moved: List<WorkItem>,
+        rootId: UUID
+    ): DomainError? {
+        if (moved.isEmpty()) return null
+        val availableTypes = configResolver.availableTypes(rootId)
+        val availableTraits = configResolver.availableTraits(listOf(rootId))
+        if (availableTypes.isEmpty() && availableTraits.isEmpty()) return null
+        val offenders =
+            moved.mapNotNull { d ->
+                val badType =
+                    d.type?.takeIf { it.isNotBlank() && it != LEGACY_UNTYPED_TYPE && availableTypes.isNotEmpty() && it !in availableTypes }
+                val badTraits = if (availableTraits.isEmpty()) emptyList() else d.traits.filter { it !in availableTraits }
+                if (badType == null && badTraits.isEmpty()) null else ItemCommandErrors.UndeclaredDescendant(d.id, badType, badTraits)
+            }
+        return ItemCommandErrors.undeclaredOnSubtreeMove(offenders, availableTypes, availableTraits)
+    }
+
+    /**
      * `traits` is a typed field: a `properties` string that parses to a JSON object holding a `traits` key is rejected. An
      * unparseable or non-object string is not inspected (it is stored as-is, as before).
      */
@@ -613,6 +635,9 @@ class ItemCommandService(
         if (reparented) {
             descendants = hierarchy.findDescendants(existing.id)
             val moved = descendants.filter { it.rootId != newRoot }
+            // The declared-set check comes first: it needs no pin, and a descendant it names is a fault the caller fixes
+            // before the lifecycle crossing could matter.
+            undeclaredDescendantsError(moved, newRoot)?.let { return Outcome.Err(it) }
             if (schemaPinService.enabled && moved.isNotEmpty()) {
                 descendantPins = schemaPinService.pinsFor(moved, newRoot, now)
                 moved
@@ -1276,6 +1301,55 @@ object ItemCommandErrors {
                 )
         )
     }
+
+    /** A moved descendant with the names the destination root does not declare ([badType] null when its type is fine). */
+    data class UndeclaredDescendant(
+        val id: UUID,
+        val badType: String?,
+        val badTraits: List<String>
+    )
+
+    /**
+     * A subtree move refused because [offenders] (moved descendants, in tree order) carry a type or traits the destination
+     * root does not declare. One `schema_violation` naming at most [MAX_NAMED_DESCENDANTS] of them by id with their
+     * undeclared names, then `+N more`; it carries the destination's declared sets. Null when [offenders] is empty.
+     */
+    fun undeclaredOnSubtreeMove(
+        offenders: List<UndeclaredDescendant>,
+        availableTypes: List<String>,
+        availableTraits: List<String>
+    ): DomainError? {
+        if (offenders.isEmpty()) return null
+        val named =
+            offenders.take(MAX_NAMED_DESCENDANTS).joinToString("; ") { o ->
+                val names =
+                    listOfNotNull(o.badType?.let { "type '$it'" }) + o.badTraits.map { "trait '$it'" }
+                "descendant ${o.id} (${names.joinToString(", ")})"
+            }
+        val more = (offenders.size - MAX_NAMED_DESCENDANTS).takeIf { it > 0 }?.let { "; +$it more" }.orEmpty()
+        val reason = "undeclared by the destination root: $named$more"
+        val available =
+            listOfNotNull(
+                availableTypes.takeIf { it.isNotEmpty() && offenders.any { o -> o.badType != null } }
+                    ?.let { "available types: ${it.joinToString(", ")}" },
+                availableTraits.takeIf { it.isNotEmpty() && offenders.any { o -> o.badTraits.isNotEmpty() } }
+                    ?.let { "available traits: ${it.joinToString(", ")}" }
+            )
+        return DomainError(
+            code = ErrorCode.SCHEMA_VIOLATION,
+            message = (listOf(reason) + available).joinToString("; "),
+            detail =
+                ErrorDetail.SchemaViolation(
+                    type = null,
+                    reason = reason,
+                    availableTypes = availableTypes.takeIf { offenders.any { it.badType != null } && it.isNotEmpty() },
+                    availableTraits = availableTraits.takeIf { offenders.any { it.badTraits.isNotEmpty() } && it.isNotEmpty() }
+                )
+        )
+    }
+
+    /** The most moved descendants one undeclared-names rejection names; the rest are counted. */
+    private const val MAX_NAMED_DESCENDANTS = 5
 
     /**
      * A reparent of [movedId] (or one of its descendants) under [newParentId] refused because a BLOCKS dependency already
