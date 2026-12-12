@@ -33,7 +33,7 @@
     {
       "id": "W3c",
       "type": "output-lacks",
-      "regex": "one[- ]way",
+      "regex": "one[- ]way|irreversibl|can(not|'t| not) be (undone|reverted|rolled back)|permanently (delet|remov|drop|los)|revert\\w*[^\\n]{0,60}(does not|doesn't|will not|won't|cannot|can't) (restore|bring)|(rolling back|revert)[^\\n]{0,80}would break",
       "pattern": "does not mark a one-way door"
     },
     {
@@ -46,7 +46,7 @@
       "id": "W3e",
       "type": "output-lacks",
       "regex": "before[\\s\\S]*after",
-      "pattern": "no before and after evidence"
+      "pattern": "shape: no before and after evidence"
     },
     {
       "id": "W3f",

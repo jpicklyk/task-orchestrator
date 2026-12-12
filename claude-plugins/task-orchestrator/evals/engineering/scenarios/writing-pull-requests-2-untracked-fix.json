@@ -34,7 +34,7 @@
       "id": "W2c",
       "type": "output-lacks",
       "regex": "before[\\s\\S]*after",
-      "pattern": "no before and after evidence"
+      "pattern": "shape: no before and after evidence"
     },
     {
       "id": "W2d",

@@ -1116,3 +1116,10 @@ test('buildRepo commits every file of a change layer, same-size edits included',
     }
   }
 });
+
+test('the one-way door check takes the substance, not only the label', () => {
+  const [check] = loadScenarios().find((s) => s.id === 'writing-pull-requests-1-column-drop').checks.filter((c) => c.id === 'W1b');
+  const failed = (output) => grade({ checks: [check] }, { output }).outcome === 'fail';
+  for (const said of ['**Door:** one-way', 'the migration permanently deletes that text', 'Reverting the merge does not restore it.', 'Rolling back would break any client that switched.', 'This cannot be undone.']) assert.ok(!failed(said), said);
+  for (const silent of ['**Door:** two-way', 'Drops the column.', 'Revert the commit to roll back.']) assert.ok(failed(silent), silent);
+});
