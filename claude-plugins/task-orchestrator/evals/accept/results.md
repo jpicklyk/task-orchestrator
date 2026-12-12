@@ -2,6 +2,9 @@
 
 Checks passed over checks graded, one row per date and condition. Sonnet and Opus, both at medium effort. How to run: [README.md](README.md).
 
+Answers are written to a temporary out dir and are not committed: a cause read by hand names the scenarios and runs it
+was read from, and cannot be re-read once that folder is gone.
+
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |

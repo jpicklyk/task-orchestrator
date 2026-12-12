@@ -25,8 +25,7 @@ export function setTests({ metaUrl, CHECKS, generate, good, miss, conds }) {
   const repo = path.resolve(here, '../../../..')
   const { PROBES, SKILL_FILE, buildScenarios, buildHistories } = generate
 
-  test('six probes, each with checks, compliant answers and a seeded miss', () => {
-    assert.equal(Object.keys(PROBES).length, 6)
+  test('every probe has checks, compliant answers and a seeded miss', () => {
     for (const set of [CHECKS, good, miss]) assert.deepEqual(Object.keys(set).sort(), Object.keys(PROBES).sort())
   })
 
@@ -70,15 +69,33 @@ export function setTests({ metaUrl, CHECKS, generate, good, miss, conds }) {
         fs.mkdirSync(path.join(runs, id), { recursive: true })
         fs.writeFileSync(path.join(runs, id, 'r1.json'), JSON.stringify(a))
       }
-      const [first, second] = Object.keys(PROBES)
-      put(`mid__${first}`, good[first][0])
-      assert.equal(node('checks.mjs', runs, 'test-model').status, 0)
-      put(`mid__${second}`, miss[second][0])
-      const g = node('checks.mjs', runs, 'test-model', '-v')
+      const scen = buildScenarios()
+      for (const s of scen) put(s.id, good[s.probe][0])
+      const grade = (...flags) => node('checks.mjs', runs, 'test-model', '1', ...flags)
+      assert.equal(grade().status, 0, grade().stdout)
+
+      const [first, second] = scen
+      put(second.id, miss[second.probe][0])
+      let g = grade('-v')
       assert.equal(g.status, 1, g.stdout)
-      assert.ok(g.stdout.includes(`mid__${second}/r1.json: ${miss[second][1][0]}`), g.stdout)
+      assert.ok(g.stdout.includes(`${second.id}/r1.json: ${miss[second.probe][1][0]}`), g.stdout)
+      put(second.id, good[second.probe][0])
+
+      // a short runs folder: every answer present passes, and it still fails
+      g = node('checks.mjs', runs, 'test-model', '2', '-v')
+      assert.equal(g.status, 1, g.stdout)
+      assert.ok(g.stdout.includes(`${first.id}/r2.json: missing`), g.stdout)
+
+      fs.writeFileSync(path.join(runs, first.id, 'r1.json'), '{"actions": []}}')
+      g = grade('-v')
+      assert.equal(g.status, 1, g.stdout)
+      assert.match(g.stdout, /unreadable: 1; missing: 0/)
+      for (const name of Object.keys(CHECKS[first.probe]({}))) assert.ok(g.stdout.includes(`${first.id}/r1.json: ${name}`), g.stdout)
+
       assert.equal(node('checks.mjs').status, 2)
-      assert.equal(node('checks.mjs', path.join(out, 'absent'), 'test-model').status, 1)
+      assert.equal(node('checks.mjs', runs, 'test-model').status, 2)
+      assert.equal(node('checks.mjs', runs, 'test-model', '0').status, 2)
+      assert.equal(node('checks.mjs', path.join(out, 'absent'), 'test-model', '1').status, 1)
     } finally {
       fs.rmSync(out, { recursive: true, force: true })
     }

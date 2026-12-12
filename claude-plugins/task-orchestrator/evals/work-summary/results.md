@@ -2,6 +2,9 @@
 
 Checks passed over checks graded, one row per date and condition. Sonnet and Opus, both at medium effort. How to run: [README.md](README.md).
 
+Answers are written to a temporary out dir and are not committed: a cause read by hand names the scenarios and runs it
+was read from, and cannot be re-read once that folder is gone.
+
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 24/24 | 24/24 |
@@ -13,3 +16,6 @@ The runner's list of action kinds has no `report`, which may be the cause. Sonne
 
 `p3-lifecycle-free` was reworded and rerun. "Decide your next calls" let an answer stop after the first read, which the
 skill runs alone before the rest; the probe now says the root holds entries and asks for every read.
+
+The grader has since stopped accepting the board read filed under `runs_read`: the runner now has a `report` kind, so
+the with-skill Sonnet row above is not comparable with later rows.

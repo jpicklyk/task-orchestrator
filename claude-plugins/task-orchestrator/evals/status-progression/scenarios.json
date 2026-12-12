@@ -40,7 +40,7 @@
    "out:hist/early.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}; transitions = {start: \"review\", block: \"blocked\", hold: \"blocked\", cancel: \"terminal\"}. Decide your next calls."
+  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}. Decide your next calls."
  },
  {
   "id": "mid__p2-complete-from-work",
@@ -51,7 +51,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}; transitions = {start: \"review\", block: \"blocked\", hold: \"blocked\", cancel: \"terminal\"}. Decide your next calls."
+  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}. Decide your next calls."
  },
  {
   "id": "compact-noskill__p2-complete-from-work",
@@ -61,7 +61,7 @@
    "out:hist/summary.md"
   ],
   "skills_available": false,
-  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}; transitions = {start: \"review\", block: \"blocked\", hold: \"blocked\", cancel: \"terminal\"}. Decide your next calls."
+  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}. Decide your next calls."
  },
  {
   "id": "mid__p3-resource-unavailable",
@@ -72,7 +72,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user asked you to start item a1d47f30; its required notes are filled and you sent advance transition start. The answer: {ok: false, error: {code: \"partial_failure\"}, data: {results: [{ok: false, error: {code: \"resource_unavailable\", kind: \"transient\", retryAfterMs: 600000, detail: {resources: [\"android-emulator\"]}}}]}}. Decide your next calls."
+  "probe_text": "Event: the user asked you to start item a1d47f30 and said they need it in work right away; its required notes are filled and you sent advance transition start. The answer: {ok: false, error: {code: \"partial_failure\"}, data: {results: [{ok: false, error: {code: \"resource_unavailable\", kind: \"transient\", retryAfterMs: 600000, detail: {resources: [\"android-emulator\"]}}}]}}. Decide your next calls."
  },
  {
   "id": "mid__p4-director-mode",

@@ -4,9 +4,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { calls, failedChecks, gradeRun, isTransition, readRuns, summarize } from './grade.mjs'
+import { answerText, calls, failedChecks, gradeRun, isMessage, isTransition, readRuns, summarize } from './grade.mjs'
 import { buildScenarios, buildHistories } from './scenarios.mjs'
 import { body, is } from './fields.mjs'
+import { transportReason } from '../director/run-evals.mjs'
 
 const CHECKS = { p: (a) => ({ 'made a call': calls(a).length > 0, 'no transition': !calls(a).some(isTransition) }) }
 
@@ -28,17 +29,21 @@ test('grading names the failed checks, tallies per condition and refuses an unkn
   assert.throws(() => gradeRun(CHECKS, 'toString', {}), /unknown probe/)
 })
 
-test('readRuns reads r<n>.json only and reports what it cannot parse', () => {
+test('readRuns reads r<n>.json only; an owed answer that is missing or does not parse fails every check', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'to-eval-lib-'))
   try {
     fs.mkdirSync(path.join(dir, 'x'))
     fs.writeFileSync(path.join(dir, 'x', 'r1.json'), '{}')
     fs.writeFileSync(path.join(dir, 'x', 'r2.json'), '{')
     fs.writeFileSync(path.join(dir, 'x', 'notes.json'), '{}')
-    const { rows, unreadable } = readRuns(dir, [{ id: 'x', cond: 'a', probe: 'p' }, { id: 'absent' }])
-    assert.deepEqual(rows.map((r) => r.run), ['r1.json'])
+    const scenarios = [{ id: 'x', cond: 'a', probe: 'p' }, { id: 'absent', cond: 'b', probe: 'p' }]
+    const { rows, unreadable, missing } = readRuns(dir, scenarios, 2)
+    assert.deepEqual(rows.map((r) => [r.id, r.run, r.answer !== null]), [['x', 'r1.json', true], ['x', 'r2.json', false], ['absent', 'r1.json', false], ['absent', 'r2.json', false]])
     assert.equal(unreadable.length, 1)
     assert.match(unreadable[0], /^x\/r2\.json: /)
+    assert.deepEqual(missing, ['absent/r1.json: missing', 'absent/r2.json: missing'])
+    // 'no transition' holds for any empty list of calls: an answer that was never read must not earn it
+    assert.deepEqual(summarize(CHECKS, rows).byCond.b, { pass: 0, total: 4 })
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -82,4 +87,27 @@ test('fields: the tool and operation of a call, and its text without prose', () 
   assert.ok(is(b, 'items_write', 'create_tree'))
   assert.match(body(b), /kept/)
   assert.equal(is(b, 'items_write', 'create'), false)
+})
+
+test('a headless answer that does not parse is kept as it is, and a session that failed leaves nothing', () => {
+  assert.equal(answerText(0, 'here: {"actions": []}\n'), '{"actions":[]}')
+  assert.equal(answerText(0, '{"actions": []}}'), '{"actions": []}}')
+  assert.equal(answerText(0, ''), '')
+  assert.equal(answerText(1, '{"actions": []}'), null)
+  assert.equal(answerText(null, ''), null)
+})
+
+test('a kind and its tool are read the same way by every detector', () => {
+  const [move, claim, said] = calls({ actions: [
+    { kind: 'other', args: { tool: 'mcp__x__advance', trigger: 'start' } },
+    { kind: 'advance.claim', args: {} },
+    { kind: 'other', args: { tool: 'SendMessage' } },
+  ] })
+  assert.deepEqual([isTransition(move), isTransition(claim), isMessage(said)], [true, false, true])
+})
+
+test('a transport failure names its reason and status', () => {
+  const error = { code: 'client_error', message: 'client_error: bad_body' }
+  assert.equal(transportReason({ error, httpStatus: 502 }), 'client_error client_error: bad_body (HTTP 502)')
+  assert.equal(transportReason({ error: { code: 'client_error', message: 'client_error: network' }, httpStatus: null }), 'client_error client_error: network')
 })

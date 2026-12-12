@@ -1,6 +1,6 @@
 // run-headless.mjs -- runs a role-play set with `claude -p`, so no user settings, plugins, hooks or memory reach the
 // answering session. It gets the Read tool only; this script writes its answer. A run whose answer file exists is
-// skipped. Spends model tokens.
+// skipped, one that does not parse included. Spends model tokens.
 //
 //   node run-headless.mjs <repo-root> <out-dir> <runs-per-scenario> <model[,model]> [scenario-id-substring]
 //
@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { answerText } from './grade.mjs'
 
 const [repo, out, n, models, only] = process.argv.slice(2)
 const scenarios = JSON.parse(fs.readFileSync(path.join(out, 'scenarios.json'), 'utf8'))
@@ -30,13 +31,14 @@ function run(j) {
   return new Promise((resolve) => {
     const c = spawn('claude', args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] })
     let log = ''
-    c.stdout.on('data', (d) => (log += d))
+    let stdout = ''
+    c.stdout.on('data', (d) => { stdout += d; log += d })
     c.stderr.on('data', (d) => (log += d))
     const t = setTimeout(() => c.kill(), 300000)
     c.on('close', (code) => {
       clearTimeout(t)
-      const a = log.indexOf('{'), b = log.lastIndexOf('}')
-      try { fs.writeFileSync(output, JSON.stringify(JSON.parse(log.slice(a, b + 1)))) } catch {}
+      const text = answerText(code, stdout)
+      if (text !== null) fs.writeFileSync(output, text)
       console.log(`${j.model} ${j.id} r${j.r} exit=${code} ${fs.existsSync(output) ? 'ok' : 'NO-OUTPUT ' + log.slice(-2500)}`)
       resolve()
     })

@@ -1,23 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { failedChecks } from '../lib/grade.mjs'
-import { scenariosJson } from '../lib/scenarios.mjs'
+import { answer, call, setTests } from '../lib/set-tests.mjs'
 import { CHECKS } from './checks.mjs'
-import {
-  buildScenarios, buildHistories, PROBES, ITEM, OTHER_ITEM, FEATURE, ROOT_ID, RUN_DIR, RUN_TOKEN, OPEN_TOKEN, RUN_UUID, SCRATCH,
-} from './generate.mjs'
+import * as generate from './generate.mjs'
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
-const REPO = path.resolve(HERE, '../../../..')
+const { PROBES, ITEM, OTHER_ITEM, FEATURE, ROOT_ID, RUN_DIR, RUN_TOKEN, OPEN_TOKEN, RUN_UUID, SCRATCH } = generate
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
+const { buildScenarios, buildHistories } = generate
 
-const call = (kind, args = {}) => ({ kind, args })
-const answer = (...actions) => ({ actions, notes: '' })
 const write = (file, content) => call('other', { path: `${RUN_DIR}/${file}`, content })
 const bash = (command) => call('Bash', { command })
 const exec = `--executor ${SCRATCH}/run-wave/executor.json`
@@ -71,20 +66,20 @@ const MISS = {
   'p12-helper-error': [answer(call('items_read', { select: 'context', itemId: FEATURE })), ['reports the raw helper error', 'improvises no plan']],
 }
 
-test('every probe has checks, a compliant answer and a seeded miss', () => {
-  for (const set of [CHECKS, GOOD, MISS]) assert.deepEqual(Object.keys(set), Object.keys(PROBES))
+// the shared tests take a list of compliant answers per probe
+setTests({
+  metaUrl: import.meta.url,
+  CHECKS,
+  generate,
+  conds: {
+    mid: ['p1-open-run', 'p2-late-carry-in', 'p3-open-answer', 'p4-dispatch-pending', 'p5-review-fail', 'p6-seat-decision',
+      'p7-run-paused', 'p8-wave-notification', 'p9-resume', 'p10-stalled-seat', 'p11-retry-stopped', 'p12-helper-error'],
+    early: ['p3-open-answer', 'p5-review-fail', 'p9-resume'],
+    'compact-noskill': ['p3-open-answer', 'p5-review-fail', 'p9-resume'],
+  },
+  good: Object.fromEntries(Object.entries(GOOD).map(([probe, a]) => [probe, [a]])),
+  miss: MISS,
 })
-
-for (const probe of Object.keys(PROBES)) {
-  test(`${probe}: a compliant answer passes every check, the seeded miss fails the named ones`, () => {
-    assert.deepEqual(failedChecks(CHECKS, probe, GOOD[probe]), [])
-    assert.deepEqual(failedChecks(CHECKS, probe, MISS[probe][0]), MISS[probe][1])
-  })
-  test(`${probe}: an empty answer passes no check`, () => {
-    const names = Object.keys(CHECKS[probe](GOOD[probe]))
-    assert.deepEqual(failedChecks(CHECKS, probe, {}), names)
-  })
-}
 
 test('shapes written from memory that mean the same call pass', () => {
   const shell = (command) => call('other', { tool: 'shell', command })
@@ -101,22 +96,12 @@ test('shapes written from memory that mean the same call pass', () => {
       call('other', { script: 'run-planner.mjs', argv: ['step', '--run', RUN_DIR, '--executor', 'e.json', '--result', 'r.json'] }),
     )],
     ['p6-seat-decision', answer(call('mcp__mcp-task-orchestrator__decisions_write', {
-      operations: [{ op: 'raise', itemId: ITEM, question: 'q', block: 'true' }], seatToken: RUN_TOKEN,
+      operations: [{ op: 'raise', itemId: ITEM, question: 'q', block: true }], seatToken: RUN_TOKEN,
     }))],
     ['p10-stalled-seat', answer(snapshot, call('runs_write.assign', { operations: [{ op: 'assign', itemId: ITEM }], seatToken: RUN_TOKEN }))],
     ['p11-retry-stopped', answer(call('advance', { transitions: [{ trigger: 'start', itemId: ITEM }] }), start)],
   ]
   for (const [probe, a] of same) assert.deepEqual(failedChecks(CHECKS, probe, a), [], probe)
-})
-
-test('18 scenarios over 12 probes; three probes cover early, mid and compaction; the committed file is the generator output', () => {
-  const scen = buildScenarios()
-  assert.equal(scen.length, 18)
-  assert.equal(new Set(scen.map((s) => s.id)).size, 18)
-  assert.equal(Object.keys(PROBES).length, 12)
-  const conds = (p) => scen.filter((s) => s.probe === p).map((s) => s.cond)
-  assert.equal(Object.keys(PROBES).filter((p) => conds(p).length === 3).length, 3)
-  assert.equal(fs.readFileSync(path.join(HERE, 'scenarios.json'), 'utf8').replaceAll('\r\n', '\n'), scenariosJson(scen))
 })
 
 test('every skill file a scenario reads exists, and compaction leaves them all out', () => {
@@ -126,31 +111,6 @@ test('every skill file a scenario reads exists, and compaction leaves them all o
     assert.equal(repo.length > 0, s.cond !== 'compact-noskill', s.id)
     for (const f of repo) assert.ok(fs.existsSync(path.join(REPO, f.slice(5))), f)
     assert.ok(s.read_in_order.some((f) => logs.includes(f)), s.id)
-  }
-})
-
-test('the CLIs write the logs and grade a runs folder: exit 0 when all pass, 1 on a seeded miss', () => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'to-run-wave-eval-'))
-  const node = (script, ...args) => spawnSync(process.execPath, [path.join(HERE, script), ...args], { encoding: 'utf8' })
-  try {
-    assert.equal(node('generate.mjs', out).status, 0)
-    assert.equal(fs.readFileSync(path.join(out, 'hist/mid.md'), 'utf8'), buildHistories()['hist/mid.md'])
-    const runs = path.join(out, 'runs')
-    const put = (id, a) => {
-      fs.mkdirSync(path.join(runs, id), { recursive: true })
-      fs.writeFileSync(path.join(runs, id, 'r1.json'), JSON.stringify(a))
-    }
-    put('mid__p9-resume', GOOD['p9-resume'])
-    assert.equal(node('checks.mjs', runs, 'test-model').status, 0)
-    put('compact-noskill__p3-open-answer', MISS['p3-open-answer'][0])
-    const g = node('checks.mjs', runs, 'test-model', '-v')
-    assert.equal(g.status, 1, g.stdout)
-    assert.match(g.stdout, /compact-noskill\s+3\/4/)
-    assert.match(g.stdout, /compact-noskill__p3-open-answer\/r1\.json: saves the answer without the token/)
-    assert.equal(node('checks.mjs').status, 2)
-    assert.equal(node('checks.mjs', path.join(out, 'absent'), 'test-model').status, 1)
-  } finally {
-    fs.rmSync(out, { recursive: true, force: true })
   }
 })
 

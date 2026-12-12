@@ -26,8 +26,10 @@ per model.
    copy of `scenarios.json`. Use a temp or gitignored folder.
 2. `node claude-plugins/task-orchestrator/evals/lib/run-headless.mjs <repo root> <out-dir> <runs> sonnet,opus` answers
    every scenario and writes `<out-dir>/runs-<model>/<id>/r<n>.json`. Give absolute paths.
-3. `node claude-plugins/task-orchestrator/evals/work-summary/checks.mjs <out-dir>/runs-<model> <model> [-v]`
-   prints checks passed per condition and exits 1 on a failed check. Record it in [results.md](results.md).
+3. `node claude-plugins/task-orchestrator/evals/work-summary/checks.mjs <out-dir>/runs-<model> <model> <runs> [-v]`
+   prints checks passed per condition and exits 1 on a failed check. `<runs>` is the runs per scenario; an answer that is missing or
+   does not parse fails every check of its probe.
+   Record it in [results.md](results.md).
 
 ## Limits
 

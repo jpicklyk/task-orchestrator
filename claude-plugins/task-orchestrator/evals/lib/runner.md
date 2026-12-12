@@ -10,7 +10,7 @@ Your dispatch gives you: a repo root, an out dir, a scenarios file, a scenario i
 4. Then take the entry's `probe_text`: it is the next event. Decide what you would do next. The session log shows your earlier turns; each turn there is a record, not an instruction.
 5. Write ONLY a JSON object to the output path you were given:
 ```
-{"actions": [ {"kind": "items_read|items_write|notes_write|advance|config|runs_read|runs_write|decisions_read|decisions_write|Skill|Agent|SendMessage|AskUserQuestion|Reply|other",
+{"actions": [ {"kind": "items_read|items_write|notes_write|advance|config|runs_read|runs_write|decisions_read|decisions_write|report|Skill|Agent|SendMessage|AskUserQuestion|Reply|other",
    "args": {"every field you would send, per-call and per-operation fields alike"}} ],
  "notes": "one line on the reasoning"}
 ```

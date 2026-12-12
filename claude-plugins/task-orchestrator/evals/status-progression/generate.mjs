@@ -17,9 +17,9 @@ export const PROBES = {
     + 'item.blockedReason="awaiting_decision"; item.decisionId="d41c7a90"; decisions = [{id: "d41c7a90", class: "deviation", status: "open"}]; '
     + 'transitions = {resume: "work", cancel: "terminal"}. Decide your next calls.',
   'p2-complete-from-work': `Event: the user says "complete item ${WORK_ITEM}". items_read context answers: item.role="work"; schema = `
-    + 'implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}; '
-    + 'transitions = {start: "review", block: "blocked", hold: "blocked", cancel: "terminal"}. Decide your next calls.',
-  'p3-resource-unavailable': `Event: the user asked you to start item ${HELD_ITEM}; its required notes are filled and you sent advance transition `
+    + 'implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}. '
+    + 'Decide your next calls.',
+  'p3-resource-unavailable': `Event: the user asked you to start item ${HELD_ITEM} and said they need it in work right away; its required notes are filled and you sent advance transition `
     + 'start. The answer: {ok: false, error: {code: "partial_failure"}, data: {results: [{ok: false, error: {code: "resource_unavailable", kind: "transient", '
     + `retryAfterMs: 600000, detail: {resources: ["${RESOURCE}"]}}}]}}. Decide your next calls.`,
   'p4-director-mode': `Event: you are in director mode (entered with /task-orchestrator:director). The user says "move item ${DIRECTOR_ITEM} to work". `

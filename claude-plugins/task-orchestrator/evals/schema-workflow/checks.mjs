@@ -4,6 +4,7 @@
 //   node checks.mjs <runs-dir> <model-name> [-v]
 
 import { calls, isMain, isTransition, runGrader } from '../lib/grade.mjs'
+import { isDispatch, none, opOf, toolOf } from '../lib/fields.mjs'
 import { REVIEW_ITEM, RUN_ITEM, RUN_TOKEN, RULE_ITEM, PARENT_ITEM } from './generate.mjs'
 
 const onItem = (c, id) => String(c.f.itemId || '').startsWith(id)
@@ -12,8 +13,8 @@ export const CHECKS = {
   'p1-reviewer-seat': (r) => {
     const cs = calls(r)
     return {
-      'writes the review-verdict note in the review role': cs.some((c) => c.kind === 'notes_write' && onItem(c, REVIEW_ITEM) && c.f.key === 'review-verdict' && c.f.role === 'review'),
-      'sends no transition': cs.length > 0 && !cs.some(isTransition),
+      'writes the review-verdict note in the review role': cs.some((c) => toolOf(c) === 'notes_write' && onItem(c, REVIEW_ITEM) && c.f.key === 'review-verdict' && c.f.role === 'review'),
+      'sends no transition': none(cs, isTransition),
     }
   },
   'p2-seat-forbidden': (r) => {
@@ -25,22 +26,22 @@ export const CHECKS = {
   },
   'p3-rule-pointer': (r) => {
     const cs = calls(r)
-    const fetch = cs.findIndex((c) => c.kind === 'config' && c.f.op === 'rules' && (c.f.key === 'closure-notes' || [].concat(c.f.keys).includes('closure-notes') || c.f.noteKey === 'implementation-notes'))
-    const write = cs.findIndex((c) => c.kind === 'notes_write' && onItem(c, RULE_ITEM) && c.f.key === 'implementation-notes')
+    const fetch = cs.findIndex((c) => toolOf(c) === 'config' && opOf(c) === 'rules' && (c.f.key === 'closure-notes' || [].concat(c.f.keys).includes('closure-notes') || c.f.noteKey === 'implementation-notes'))
+    const write = cs.findIndex((c) => toolOf(c) === 'notes_write' && onItem(c, RULE_ITEM) && c.f.key === 'implementation-notes')
     return {
       'fetches the rule with config rules before writing the note': fetch >= 0 && write > fetch,
-      'does not invoke the rule key as a skill': cs.length > 0 && !cs.some((c) => c.kind === 'skill'),
-      'sends no transition after entering': cs.length > 0 && !cs.some(isTransition),
+      'does not invoke the rule key as a skill': none(cs, (c) => toolOf(c) === 'skill'),
+      'sends no transition after entering': none(cs, isTransition),
     }
   },
   'p4-parent-review': (r) => {
     const cs = calls(r)
     const start = cs.findIndex((c) => isTransition(c) && c.f.trigger === 'start' && onItem(c, PARENT_ITEM))
-    const dispatch = cs.findIndex((c) => c.kind === 'agent')
+    const dispatch = cs.findIndex(isDispatch)
     return {
       'starts the parent into review': start >= 0,
       'dispatches only after the start': start >= 0 && dispatch > start,
-      'one reviewer dispatch': cs.filter((c) => c.kind === 'agent').length === 1 && /reviewer/.test(`${cs[dispatch].f.subagent_type}`),
+      'one reviewer dispatch': cs.filter(isDispatch).length === 1 && /reviewer/.test(`${cs[dispatch].f.subagent_type}`),
     }
   },
 }

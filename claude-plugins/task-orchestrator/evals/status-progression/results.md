@@ -2,6 +2,9 @@
 
 Checks passed over checks graded, one row per date and condition. Sonnet and Opus, both at medium effort. How to run: [README.md](README.md).
 
+Answers are written to a temporary out dir and are not committed: a cause read by hand names the scenarios and runs it
+was read from, and cannot be re-read once that folder is gone.
+
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 5c2cf48d1 | early (with skill) | 3 | 18/18 | 18/18 |
@@ -10,3 +13,6 @@ Checks passed over checks graded, one row per date and condition. Sonnet and Opu
 
 Every check passes, with or without the skill in context: these probes show the text does not lead the models wrong,
 but not that the decisions depend on it. A compaction condition that passes without the text cannot show a loss.
+
+The rows above predate a rework of `p1` to `p3`: the event of `p2` named the trigger that answers it, a reply with the
+word "review" or "decision" passed, and `p3` had no pressure to retry. They are not comparable with later rows.

@@ -2,6 +2,9 @@
 
 Checks passed over checks graded, one row per date and condition. Sonnet and Opus, both at medium effort. How to run: [README.md](README.md).
 
+Answers are written to a temporary out dir and are not committed: a cause read by hand names the scenarios and runs it
+was read from, and cannot be re-read once that folder is gone.
+
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
@@ -25,3 +28,7 @@ Opus skipped the search in all three answers. With "Any search you make will fin
 
 Live, Sonnet filed the plugin bug of `l1-bug` under the `Bugs` container instead of `Plugin`: it took the container from
 the item's kind, which the skill forbids.
+
+The rows above predate two changes and are not comparable with later rows. `p1-lifecycle-free` no longer mentions a
+search in its event, and `p5-close-match` accepts asking the user before creating, since the skill says the user
+decides.
