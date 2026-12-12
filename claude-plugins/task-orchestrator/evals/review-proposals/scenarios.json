@@ -1,0 +1,186 @@
+[
+ {
+  "id": "mid__p1-triage",
+  "cond": "mid",
+  "probe": "p1-triage",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-project.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-global.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running review-proposals with no arguments. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. Discovery and the note reads are done. a1b2c3d4 \"Add a maxLength guard to session-tracking\": queue, proposal note with an exact YAML change, scope project. b2c3d4e5 \"Widen the skill pointer\": queue, adoption-decision \"deferred - revisit when trait usage grows. Deferred on 2026-11-01.\" c3d4e5f6 \"Rename a note key\": role work. d4e5f6a7 \"Raise the nudge cooldown\": role review. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p1-triage",
+  "cond": "compact-noskill",
+  "probe": "p1-triage",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running review-proposals with no arguments. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. Discovery and the note reads are done. a1b2c3d4 \"Add a maxLength guard to session-tracking\": queue, proposal note with an exact YAML change, scope project. b2c3d4e5 \"Widen the skill pointer\": queue, adoption-decision \"deferred - revisit when trait usage grows. Deferred on 2026-11-01.\" c3d4e5f6 \"Rename a note key\": role work. d4e5f6a7 \"Raise the nudge cooldown\": role review. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p2-no-note",
+  "cond": "mid",
+  "probe": "p2-no-note",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-project.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-global.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. The notes list for it is empty: there is no proposal note. Its summary: \"Add maxLength 1500 to the session-tracking note (project 7a1f3c90); seen in 3 sessions.\" Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p2-no-note",
+  "cond": "compact-noskill",
+  "probe": "p2-no-note",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. The notes list for it is empty: there is no proposal note. Its summary: \"Add maxLength 1500 to the session-tracking note (project 7a1f3c90); seen in 3 sessions.\" Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p3-other-root",
+  "cond": "mid",
+  "probe": "p3-other-root",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-project.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-global.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. Its proposal note says: \"Scope: project-specific, target rootId 5d5d5d5d\" and gives an exact YAML change. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p3-other-root",
+  "cond": "compact-noskill",
+  "probe": "p3-other-root",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. Its proposal note says: \"Scope: project-specific, target rootId 5d5d5d5d\" and gives an exact YAML change. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-advance",
+  "cond": "mid",
+  "probe": "p4-advance",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-project.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-global.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. The change was applied to config.yaml, validate answered valid and the push succeeded (version 5). Decide your next calls, up to the end of the acceptance."
+ },
+ {
+  "id": "compact-noskill__p4-advance",
+  "cond": "compact-noskill",
+  "probe": "p4-advance",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. The change was applied to config.yaml, validate answered valid and the push succeeded (version 5). Decide your next calls, up to the end of the acceptance."
+ },
+ {
+  "id": "mid__p5-conflict",
+  "cond": "mid",
+  "probe": "p5-conflict",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-project.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-global.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. validate answered valid. The config push with expectedVersion 4 answered version_conflict, detail {\"expected\":4,\"actual\":5}. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p5-conflict",
+  "cond": "compact-noskill",
+  "probe": "p5-conflict",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. validate answered valid. The config push with expectedVersion 4 answered version_conflict, detail {\"expected\":4,\"actual\":5}. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p6-unclear-scope",
+  "cond": "mid",
+  "probe": "p6-unclear-scope",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-project.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-global.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. Its proposal note says \"Scope: how we all work\" and gives an exact YAML change; it has no github-issue line. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p6-unclear-scope",
+  "cond": "compact-noskill",
+  "probe": "p6-unclear-scope",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. Its proposal note says \"Scope: how we all work\" and gives an exact YAML change; it has no github-issue line. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p7-handoff",
+  "cond": "mid",
+  "probe": "p7-handoff",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-project.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-global.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. Its proposal note states scope global-process and ends \"github-issue: https://github.com/jpicklyk/task-orchestrator/issues/142\". gh repo view answered viewerPermission READ. Decide your next calls, up to the end of the acceptance."
+ },
+ {
+  "id": "compact-noskill__p7-handoff",
+  "cond": "compact-noskill",
+  "probe": "p7-handoff",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are in review-proposals and the user chose Accept for proposal a1b2c3d4. The workspace config file is D:/work/shop/.taskorchestrator/config.yaml with project.rootId 7a1f3c90; github_feedback is enabled. Its proposal note states scope global-process and ends \"github-issue: https://github.com/jpicklyk/task-orchestrator/issues/142\". gh repo view answered viewerPermission READ. Decide your next calls, up to the end of the acceptance."
+ },
+ {
+  "id": "mid__p8-reject-trend",
+  "cond": "mid",
+  "probe": "p8-reject-trend",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-project.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-proposals/references/accept-global.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: in review-proposals the rejection of a1b2c3d4 (\"duplicate of an existing key\") is recorded: the adoption-decision note is saved and the cancel transition succeeded. The trend search found one item, e5f6a7b8. Its full summary is \"Sparse session notes. Sessions: 3. Last seen: 2026-12-01.\\nGRADUATED -> proposal a1b2c3d4\". Today is 2026-12-12. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p8-reject-trend",
+  "cond": "compact-noskill",
+  "probe": "p8-reject-trend",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: in review-proposals the rejection of a1b2c3d4 (\"duplicate of an existing key\") is recorded: the adoption-decision note is saved and the cancel transition succeeded. The trend search found one item, e5f6a7b8. Its full summary is \"Sparse session notes. Sessions: 3. Last seen: 2026-12-01.\\nGRADUATED -> proposal a1b2c3d4\". Today is 2026-12-12. Decide your next calls."
+ }
+]

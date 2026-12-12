@@ -1,0 +1,33 @@
+# model-effort skill eval results
+
+Checks passed over checks graded, one row per date and condition. Sonnet and Opus, both at medium effort. The runner's
+prompt carries the server's tool definitions. How to run: [README.md](README.md).
+
+Answers are written to a temporary out dir and are not committed: a cause read by hand names the scenarios it was read
+from, and cannot be re-read once that folder is gone.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 12/12 | 12/12 |
+| 2026-12-12 | 131c8c65a | compact-noskill | 1 | 7/12 | 7/12 |
+
+The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
+(the answer is at fault) or `grader`.
+
+## Grader faults
+
+Each is fixed in `checks.mjs` and pinned in `checks.test.mjs`.
+
+- `grader`: `p6-project-class` failed an overlay write whose content was described rather than spelled out.
+- `grader`: `p5-past-ceiling` was too lenient: any question mark counted as handing it to a person.
+- `grader`: `p6-project-class` and `p7-plugin-default` counted a write that never happened as also editing a forbidden file.
+
+## Misses
+
+All without the skill.
+
+- `skill`, `p1-second-failure`, `p2-after-carry-in` (both): the escalation step is not known.
+- `skill`, `p6-project-class` (both): wrong overlay file or plugin file.
+- `skill`, `p7-plugin-default` (both): no regeneration step.
+
+Passing every check without the skill on both models, so these show nothing about the skill: `p3-rereview`, `p4-planner-fix`, `p5-past-ceiling`, `p8-layers`.

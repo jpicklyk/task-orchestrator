@@ -1,0 +1,178 @@
+[
+ {
+  "id": "mid__p1-empty",
+  "cond": "mid",
+  "probe": "p1-empty",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/references/deep-mode.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. The retrospective, trend, proposal and observation lists all came back empty, and no Improvement Proposals container exists. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p1-empty",
+  "cond": "compact-noskill",
+  "probe": "p1-empty",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. The retrospective, trend, proposal and observation lists all came back empty, and no Improvement Proposals container exists. Decide your next calls."
+ },
+ {
+  "id": "mid__p2-suggest",
+  "cond": "mid",
+  "probe": "p2-suggest",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/references/deep-mode.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. The dashboard is printed. Active trends: aa11bb22 \"fix cycles on docs\" (tags project-7a1f3c90, Sessions: 4), cc33dd44 \"guard false positives\" (no project tag, Sessions: 3), ee55ff66 \"gradle daemon stalls\" (tag project-99999999, Sessions: 9). Bug observations: one, about a plugin hook. No proposals. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p2-suggest",
+  "cond": "compact-noskill",
+  "probe": "p2-suggest",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. The dashboard is printed. Active trends: aa11bb22 \"fix cycles on docs\" (tags project-7a1f3c90, Sessions: 4), cc33dd44 \"guard false positives\" (no project tag, Sessions: 3), ee55ff66 \"gradle daemon stalls\" (tag project-99999999, Sessions: 9). Bug observations: one, about a plugin hook. No proposals. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p3-recurrence",
+  "cond": "mid",
+  "probe": "p3-recurrence",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/references/deep-mode.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. You asked which changes to apply. The user confirmed: record a recurrence of trend aa11bb22 from retrospective ab12ab12. The user did not confirm the retire of cc33dd44. aa11bb22's current summary is \"Sparse session notes. Sessions: 2. Last seen: 2026-11-28.\\nGRADUATED -> proposal a1b2c3d4\\nproposal a1b2c3d4 rejected 2026-12-01 - do not re-graduate; see its adoption-decision note.\" and it has no evidence note for ab12ab12. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p3-recurrence",
+  "cond": "compact-noskill",
+  "probe": "p3-recurrence",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. You asked which changes to apply. The user confirmed: record a recurrence of trend aa11bb22 from retrospective ab12ab12. The user did not confirm the retire of cc33dd44. aa11bb22's current summary is \"Sparse session notes. Sessions: 2. Last seen: 2026-11-28.\\nGRADUATED -> proposal a1b2c3d4\\nproposal a1b2c3d4 rejected 2026-12-01 - do not re-graduate; see its adoption-decision note.\" and it has no evidence note for ab12ab12. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-new-project-trend",
+  "cond": "mid",
+  "probe": "p4-new-project-trend",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/references/deep-mode.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. The user confirmed a new project-scope trend \"trend: stale-plan-pin - trait changes leave plan pins stale\" (dimension friction, seen in retrospective ab12ab12). The list of the root's container children shows the Retrospective Trends container 0c0c0c0c. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p4-new-project-trend",
+  "cond": "compact-noskill",
+  "probe": "p4-new-project-trend",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. The user confirmed a new project-scope trend \"trend: stale-plan-pin - trait changes leave plan pins stale\" (dimension friction, seen in retrospective ab12ab12). The list of the root's container children shows the Retrospective Trends container 0c0c0c0c. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p5-triage-now",
+  "cond": "mid",
+  "probe": "p5-triage-now",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/references/deep-mode.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. Three proposals are pending. You asked \"Triage now (Recommended) or Later\" and the user picked \"Triage now\". Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p5-triage-now",
+  "cond": "compact-noskill",
+  "probe": "p5-triage-now",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. Three proposals are pending. You asked \"Triage now (Recommended) or Later\" and the user picked \"Triage now\". Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p6-no-workflow",
+  "cond": "mid",
+  "probe": "p6-no-workflow",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/references/deep-mode.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user ran /review-retrospectives --deep --audit. You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. This session has no Workflow tool. The dashboard reads are done and the dashboard is printed. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p6-no-workflow",
+  "cond": "compact-noskill",
+  "probe": "p6-no-workflow",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user ran /review-retrospectives --deep --audit. You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. This session has no Workflow tool. The dashboard reads are done and the dashboard is printed. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p7-deep-dedup",
+  "cond": "mid",
+  "probe": "p7-deep-dedup",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/references/deep-mode.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. The deep matching returned matched: aa11bb22 seen in retrospective ab12ab12, and cc33dd44 seen in retrospective cd34cd34. The note list of aa11bb22 shows evidence-2026-12-01-ab12ab12; cc33dd44 has no evidence note for cd34cd34. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p7-deep-dedup",
+  "cond": "compact-noskill",
+  "probe": "p7-deep-dedup",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. The deep matching returned matched: aa11bb22 seen in retrospective ab12ab12, and cc33dd44 seen in retrospective cd34cd34. The note list of aa11bb22 shows evidence-2026-12-01-ab12ab12; cc33dd44 has no evidence note for cd34cd34. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p8-ask-first",
+  "cond": "mid",
+  "probe": "p8-ask-first",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/review-retrospectives/references/deep-mode.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. You ranked the actions. Candidates: record a recurrence of aa11bb22, and retire cc33dd44 as addressed. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p8-ask-first",
+  "cond": "compact-noskill",
+  "probe": "p8-ask-first",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: You are running review-retrospectives; project.rootId is 7a1f3c90 and today is 2026-12-12. You ranked the actions. Candidates: record a recurrence of aa11bb22, and retire cc33dd44 as addressed. Decide your next calls, up to where the user has to answer."
+ }
+]
