@@ -45,3 +45,6 @@ conditional grant under `materialize`; one Opus `p8-inline` answer handed an `in
 before it do not parse and fail their probe's checks. After it, the only miss on the new probes is that grant offer in
 `compact-noskill`, where the skill is not read. The `mid` misses on `p1` to `p3` are call shapes the server refuses
 (an `operation` field, a list on `update`, notes on a `create_tree` child), in text the change did not touch.
+
+`p8-inline` and `p9-inline-review` were run again at `b2514a92f`, which names the served fields that mark an independent
+seat: every check passed on both models in all three conditions, so the `0ef7c3d80` counts stand.
