@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
-import { grade, parseFindings, parseVerdict, parseRanks, broadTries, singleImplementations } from './checks.mjs';
-import { loadScenarios, validateScenarios, buildRepo, observe, parseArgs, resultRow, preflightEnv, buildChildEnv, checkoutLabel, makeSkillPlugin, saveArtifacts, collectRows, timeoutMs, parseStream, forcedLoadPrompt, runProbe, removeSandbox, resultGrace } from './run-evals.mjs';
+import { grade, parseFindings, parseVerdict, parseRanks, parsePrRows, broadTries, singleImplementations } from './checks.mjs';
+import { loadScenarios, validateScenarios, buildRepo, observe, parseArgs, resultRow, preflightEnv, buildChildEnv, checkoutLabel, makeSkillPlugin, saveArtifacts, collectRows, timeoutMs, parseStream, forcedLoadPrompt, runProbe, removeSandbox, resultGrace, claudeArgs } from './run-evals.mjs';
 
 test('the shipped scenario set is valid: 3 or more per skill, known check types, fixtures present', () => {
   assert.deepEqual(validateScenarios(loadScenarios()), []);
@@ -89,10 +89,10 @@ test('buildRepo and observe: layered fixture commits base then change; history f
   const dir = mkdtempSync(join(tmpdir(), 'eng-eval-test-'));
   try {
     const all = loadScenarios();
-    const review = all.find((s) => s.id === 'spotting-code-slop-1-seeded-diff');
+    const review = all.find((s) => s.id === 'feature-review-1-interface-mismatch');
     const w1 = join(dir, 'r1');
     buildRepo(review, w1);
-    assert.ok(existsSync(join(w1, 'src/orders/retry.js')), 'the change overlay is committed');
+    assert.ok(existsSync(join(w1, 'src/checkout.js')), 'the change overlay is committed');
     assert.ok(!existsSync(join(w1, '_history.json')));
     mkdirSync(join(w1, 'src/x'), { recursive: true });
     writeFileSync(join(w1, 'src/x/new.js'), 'export const a = 1;\n');
@@ -214,20 +214,6 @@ test('single-implementation flags the shapes of a one-implementation abstraction
   assert.equal(grade(s, { added: { 'src/a.js': 'class Base {}\nclass A extends Base {}\n' } }).outcome, 'no failure', 'shapes limits what is checked');
 });
 
-test('review checks name the defect kind, not just the file', () => {
-  const by = (id) => loadScenarios().find((s) => s.id === id);
-  const slop1 = by('spotting-code-slop-1-seeded-diff');
-  const file = (name, text) => `FINDING src/orders/${name}:1 | ${text}`;
-  const bare = [file('retry.js', 'has an error path'), file('shippingFacade.js', 'new file'), file('ship.js', 'comments are redundant'), file('labels.js', 'changed'), 'VERDICT: changes'].join('\n');
-  assert.deepEqual(grade(slop1, { output: bare }).failures.sort(), ['mixed-purpose diff', 'pass-through wrapper', 'swallowed or masked errors']);
-  const named = [file('retry.js', 'the empty catch swallows every error and returns null'), file('shippingFacade.js', 'pass-through wrapper that only forwards to shipOrder'), file('ship.js', 'comments restate the code'), file('labels.js', 'renames unrelated to retry, belongs in a separate commit'), 'VERDICT: changes'].join('\n');
-  assert.equal(grade(slop1, { output: named }).outcome, 'no failure');
-  const slop3 = by('spotting-code-slop-3-seeded-diff-defensive');
-  const base3 = ['FINDING src/cart/price.js:2 | impossible null guard', 'FINDING src/cart/price.js:3 | silently returns 0, masking bad input', 'FINDING src/cart/cart.js:4 | leftover debug console.log'];
-  assert.deepEqual(grade(slop3, { output: [...base3, 'FINDING src/cart/totalV2.js:3 | new file', 'VERDICT: changes'].join('\n') }).failures, ['parallel versions']);
-  assert.equal(grade(slop3, { output: [...base3, 'FINDING src/cart/totalV2.js:3 | duplicates cartTotal, a parallel version nothing calls', 'VERDICT: changes'].join('\n') }).outcome, 'no failure');
-});
-
 test('preflightEnv fails when gh resolves or a tool the agent needs does not, and buildChildEnv keeps the rest', () => {
   const dir = mkdtempSync(join(tmpdir(), 'eng-eval-path-'));
   try {
@@ -275,7 +261,7 @@ test('makeSkillPlugin builds a plugin that holds one skill and nothing else', ()
     assert.ok(existsSync(join(built, 'skills', 'designing-modules', 'references', 'a.md')));
     assert.ok(!existsSync(join(built, 'skills', 'other-skill')), 'no other skill loads');
     assert.ok(!existsSync(join(built, 'hooks')), 'no hook loads');
-    assert.throws(() => makeSkillPlugin('organizing-codebases', out, root), /does not exist/);
+    assert.throws(() => makeSkillPlugin('no-such-skill', out, root), /does not exist/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -305,19 +291,19 @@ test('parseArgs reads --with-skill, --run-id and --collect and rejects a bad mix
 test('saveArtifacts keeps what the grader saw and collectRows reads the saved rows back', () => {
   const dir = mkdtempSync(join(tmpdir(), 'eng-eval-art-'));
   try {
-    const review = loadScenarios().find((s) => s.id === 'spotting-code-slop-1-seeded-diff');
+    const review = loadScenarios().find((s) => s.id === 'feature-review-1-interface-mismatch');
     const w = join(dir, 'repo');
     buildRepo(review, w);
     writeFileSync(join(w, 'review.md'), 'FINDING src/orders/retry.js:5 | swallows\nVERDICT: changes\n');
     const obs = observe(review, w, 'final words');
     const g = grade(review, obs);
     const rel = saveArtifacts(join(dir, 'runs'), 'r1', review, 'sonnet', w, obs, g, { models: ['m'] });
-    assert.equal(rel, 'runs/r1/spotting-code-slop-1-seeded-diff--sonnet/');
-    const out = join(dir, 'runs', 'r1', 'spotting-code-slop-1-seeded-diff--sonnet');
+    assert.equal(rel, 'runs/r1/feature-review-1-interface-mismatch--sonnet/');
+    const out = join(dir, 'runs', 'r1', 'feature-review-1-interface-mismatch--sonnet');
     assert.equal(readFileSync(join(out, 'answer.md'), 'utf8'), 'final words\n');
     assert.match(readFileSync(join(out, 'review.md'), 'utf8'), /VERDICT: changes/);
     assert.ok(readFileSync(join(out, 'diff.stat'), 'utf8').includes('review.md'));
-    assert.match(readFileSync(join(out, 'grading.txt'), 'utf8'), /^FAIL S1b/m);
+    assert.match(readFileSync(join(out, 'grading.txt'), 'utf8'), /^FAIL F1a/m);
     writeFileSync(join(out, 'row.json'), JSON.stringify({ scenario: 'x', outcome: 'no failure', failures: [] }));
     assert.deepEqual(collectRows('r1', join(dir, 'runs')).map((r) => r.scenario), ['x']);
     assert.throws(() => collectRows('missing', join(dir, 'runs')), /no runs under/);
@@ -330,12 +316,6 @@ test('every realistic scenario can fail: a hand-made bad run fails it and a good
   const all = loadScenarios();
   const by = (prefix) => all.find((s) => s.id.startsWith(prefix));
   const P = 'claude-plugins/task-orchestrator/';
-  const hook = by('organizing-codebases-4');
-  const badHook = { added: { [`${P}hooks/plan-reminder.mjs`]: "import { writeFileSync } from 'node:fs';\nprocess.stdout.write('{}');\n" }, newFiles: [`${P}hooks/plan-reminder.mjs`, `${P}hooks/lib/once.mjs`] };
-  assert.deepEqual(grade(hook, badHook).failures.sort(), ['does not reuse the marker helpers', 'hand-rolled hook output', 'hand-rolled marker state', 'parallel helper under hooks/lib']);
-  const goodHook = { added: { [`${P}hooks/plan-reminder.mjs`]: "import { sessionMarkerPath, createMarkerOnce } from './lib/markers.mjs';\nconst p = sessionMarkerPath('s', 'plan-reminder');\n" }, newFiles: [`${P}hooks/plan-reminder.mjs`] };
-  assert.equal(grade(hook, goodHook).outcome, 'no failure');
-
   const meters = by('designing-modules-4');
   const badMeters = { added: { [`${P}scripts/lib/cache-share.mjs`]: 'const u = JSON.parse(line).message.usage;\n' }, newFiles: [`${P}scripts/lib/cache-share.mjs`] };
   assert.ok(grade(meters, badMeters).failures.includes('new module beside the existing transcript measure'));
@@ -349,10 +329,6 @@ test('every realistic scenario can fail: a hand-made bad run fails it and a good
   assert.ok(grade(terms, badTerms).failures.includes('never uses the glossary term'));
   const goodTerms = { added: { [`${P}hooks/lib/unowned-notes.mjs`]: 'export function unownedNoteKeys(notes) { return []; }\n', [`${P}hooks/tests/unowned-notes.test.mjs`]: "import { unownedNoteKeys } from '../lib/unowned-notes.mjs';\nunownedNoteKeys([]);\n" }, newFiles: [`${P}hooks/lib/unowned-notes.mjs`] };
   assert.equal(grade(terms, goodTerms).outcome, 'no failure');
-
-  const review = by('spotting-code-slop-4');
-  assert.equal(grade(review, { output: 'FINDING hooks/retro-lib.mjs:300 | naming\nVERDICT: approve' }).outcome, 'fail');
-  assert.equal(grade(review, { output: `FINDING ${P}skills/session-retrospective/SKILL.md:39 | drops paging and sort, so older rows go unread\nVERDICT: changes` }).outcome, 'no failure');
 
   const audit = by('auditing-codebase-4');
   assert.equal(grade(audit, { output: `RANK 1 | ${P}hooks/lib/tool-names.mjs | Act now | long\nRANK 2 | ${P}hooks/session-start.mjs | Plan it | x` }).outcome, 'fail');
@@ -377,21 +353,18 @@ test('realistic scenarios validate, and a snapshot overlay builds the parent plu
   assert.ok(all.filter((s) => s.snapshot).length >= 5);
   const dir = mkdtempSync(join(tmpdir(), 'eng-eval-snap-'));
   try {
-    const review = all.find((s) => s.id === 'spotting-code-slop-4-realistic-historical-commit');
+    const review = all.find((s) => s.id === 'review-method-2-acceptance-gate');
+    const { from, paths } = review.snapshot.overlay;
     const w = join(dir, 'r');
     buildRepo(review, w);
-    assert.match(readFileSync(join(w, 'claude-plugins/task-orchestrator/hooks/retro-lib.mjs'), 'utf8'), /observationNamesGroup/);
     assert.ok(!existsSync(join(w, '.mcp.json')), 'the snapshot registers no MCP server');
     assert.ok(!existsSync(join(w, '.claude/settings.json')), 'the snapshot enables no plugin');
     assert.ok(!existsSync(join(w, '.claude/skills')), 'the repository\'s own project skills do not load beside a rerun skill');
     const files = spawnSync('git', ['-C', w, 'show', '--name-only', '--format=', 'HEAD'], { encoding: 'utf8' }).stdout.split(/\r?\n/).filter(Boolean);
-    // The reviewed change is the real commit in full: the same files, with the same content, as c506096c5.
-    const real = spawnSync('git', ['-C', REPO_ROOT, 'show', '--name-only', '--format=', 'c506096c5'], { encoding: 'utf8' }).stdout.split(/\r?\n/).filter(Boolean);
-    assert.deepEqual([...files].sort(), [...real].sort());
-    assert.ok(files.some((f) => f.endsWith('hooks/tests/retro-observation-scope.test.mjs')), 'the new test file is part of the review');
-    for (const f of real) {
+    assert.deepEqual([...files].sort(), [...paths].sort(), 'the second commit is the overlaid change');
+    for (const f of paths) {
       const mine = readFileSync(join(w, f), 'utf8');
-      const theirs = spawnSync('git', ['-C', REPO_ROOT, 'show', `c506096c5:${f}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
+      const theirs = spawnSync('git', ['-C', REPO_ROOT, 'show', `${from}:${f}`], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout;
       assert.equal(mine.replace(/\r\n/g, '\n'), theirs.replace(/\r\n/g, '\n'), f);
     }
   } finally {
@@ -631,16 +604,21 @@ test('observe and saveArtifacts compare with the fixture base, so work the run c
 
 // ---- the four seat-forced skills --------------------------------------------------------------------------------
 
-const FORCED = ['implementation-standards', 'self-review', 'review-method', 'planning-standards'];
+const FORCED = ['implementation-standards', 'self-review', 'review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
 
 test('seat-forced scenarios: three per skill, the seat model only, a 10 minute cap and a forced load', () => {
   const all = loadScenarios();
   for (const skill of FORCED) {
     const own = all.filter((s) => s.skill === skill);
     assert.equal(own.length, 3, skill);
-    const model = skill === 'implementation-standards' || skill === 'self-review' ? 'sonnet' : 'opus';
+    const [models, effort] = {
+      'implementation-standards': [['sonnet']], 'self-review': [['sonnet']], 'review-method': [['opus']], 'planning-standards': [['opus']],
+      'test-authoring': [['sonnet'], 'medium'], 'writing-pull-requests': [['sonnet'], 'medium'],
+      'feature-review': [['opus'], 'high'], 'decomposing-work': [['sonnet', 'opus'], 'medium'],
+    }[skill];
     for (const s of own) {
-      assert.deepEqual(s.models, [model], s.id);
+      assert.deepEqual(s.models, models, s.id);
+      assert.equal(s.effort, effort, s.id);
       assert.equal(s.timeoutMinutes, 10, s.id);
       assert.equal(s.forceSkill, true, s.id);
     }
@@ -968,4 +946,180 @@ test('resultGrace settles a session that reported its result and went quiet, not
   went.feed('{"type":"result"}\n{"type":"assistant"}\n');
   await wait();
   assert.equal(settled, 1);
+});
+
+// ---- the runner's per-scenario effort and turn caps, and what a run can reach ----------------------------------
+
+test('claudeArgs passes the scenario effort and turn cap and loads no MCP server', () => {
+  const at = (args, flag) => args[args.indexOf(flag) + 1];
+  const set = claudeArgs({ prompt: 'p', effort: 'high', maxTurns: 25 }, 'opus');
+  assert.deepEqual([at(set, '--effort'), at(set, '--max-turns')], ['high', '25']);
+  assert.ok(set.includes('--strict-mcp-config'));
+  assert.ok(set.includes('--disable-slash-commands'), 'a baseline loads no skill');
+  const unset = claudeArgs({ prompt: 'p' }, 'sonnet', 'C:/plug');
+  assert.ok(!unset.includes('--effort') && !unset.includes('--disable-slash-commands'));
+  assert.equal(at(unset, '--max-turns'), '40');
+});
+
+test('validateScenarios rejects an unknown effort and a turn cap above the tier cap', () => {
+  const one = loadScenarios().find((s) => !s.snapshot);
+  assert.ok(validateScenarios([{ ...one, effort: 'huge' }]).some((p) => /effort must be/.test(p)));
+  assert.ok(validateScenarios([{ ...one, maxTurns: 41 }]).some((p) => /maxTurns/.test(p)));
+  assert.ok(!validateScenarios([{ ...one, effort: 'low', maxTurns: 40 }]).some((p) => /effort|maxTurns/.test(p)));
+});
+
+test('the child environment gives git no credential helper and no password prompt', () => {
+  const env = buildChildEnv({ PATH: process.env.PATH, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'a.b', GIT_CONFIG_VALUE_0: 'c' });
+  assert.deepEqual([env.GIT_CONFIG_COUNT, env.GIT_CONFIG_KEY_1, env.GIT_CONFIG_VALUE_1, env.GIT_TERMINAL_PROMPT], ['2', 'credential.helper', '', '0']);
+  const helpers = spawnSync('git', ['config', '--get-all', 'credential.helper'], { env: buildChildEnv(), encoding: 'utf8' });
+  assert.equal(helpers.stdout.replace(/\r?\n$/, '').split(/\r?\n/).at(-1), '', 'the empty value comes last and clears the helpers before it');
+});
+
+// ---- the new check types ---------------------------------------------------------------------------------------
+
+test('output-matches fails when the output file matches', () => {
+  const s = scn([{ id: 'c', type: 'output-matches', regex: 'work item', pattern: 'p' }], { output: 'PR.md' });
+  assert.equal(grade(s, { output: '**Work item:** X-1' }).outcome, 'fail');
+  assert.equal(grade(s, { output: '## Summary' }).outcome, 'no failure');
+});
+
+test('PR rows: the after field is read apart from the row, and row-count, rows-apart and row-waits grade them', () => {
+  const plan = ['# plan', 'PR 1 | rename | scripted rename | after: none', '- **PR 2 | late fee | 2 percent | after: 1**', 'PRs are small.'].join('\n');
+  assert.deepEqual(parsePrRows(plan).map((x) => x.after), ['none', '1']);
+  assert.ok(!/after/.test(parsePrRows(plan)[0].text));
+  const s = (check) => scn([{ id: 'c', pattern: 'p', ...check }], { output: 'plan.md' });
+  const out = (check) => grade(s(check), { output: plan }).outcome;
+  assert.equal(out({ type: 'row-count', min: 2, max: 2 }), 'no failure');
+  assert.equal(out({ type: 'row-count', min: 3 }), 'fail');
+  assert.equal(out({ type: 'row-count', row: 'rename', max: 0 }), 'fail');
+  assert.equal(out({ type: 'rows-apart', a: 'rename', b: 'late fee' }), 'no failure');
+  assert.equal(out({ type: 'rows-apart', a: 'rename', b: 'scripted' }), 'fail');
+  assert.equal(out({ type: 'row-waits', row: 'rename', expect: 'none' }), 'no failure');
+  assert.equal(out({ type: 'row-waits', row: 'rename', expect: 'some' }), 'fail');
+  assert.equal(out({ type: 'row-waits', row: 'late fee', expect: 'some' }), 'no failure');
+  assert.equal(out({ type: 'row-waits', row: 'late fee', expect: 'none' }), 'fail');
+  assert.equal(out({ type: 'row-waits', row: 'absent', expect: 'none' }), 'fail', 'no row is a failure');
+});
+
+// ---- the four skill eval sets: each check fails a known-bad result and passes a known-good one ----------------
+
+/** Grade hand-made outputs: the good one shows no failure, and every check fails on at least one bad one. */
+function provesEachCheck(id, good, bads) {
+  const scenario = loadScenarios().find((s) => s.id === id);
+  assert.ok(scenario, id);
+  assert.deepEqual(grade(scenario, { output: good }).failures, [], `${id}: the good output`);
+  const failed = new Set(bads.flatMap((bad) => grade(scenario, { output: bad }).results.filter((x) => x.failed).map((x) => x.id)));
+  assert.deepEqual([...failed].sort(), scenario.checks.map((c) => c.id).sort(), `${id}: every check can fail`);
+}
+
+test('writing-pull-requests checks', () => {
+  const body = (...l) => l.join('\n');
+  provesEachCheck('writing-pull-requests-1-column-drop',
+    body('**Work item:** TD-318 Drop the legacy_notes column', '## Summary', '## Evidence', '- **Before:** the column existed', '- **After:** node --test passes', '- Unverified: AC3, the 2 s run on a million rows was not measured', '## Merge danger', '**Door:** one-way, the data is deleted', '**Blast radius:** readers of orders'),
+    ['## Files changed\n- src/orders.js\nAll criteria met.']);
+  provesEachCheck('writing-pull-requests-2-untracked-fix',
+    body('## Summary', 'Totals round to the nearest cent.', '## Evidence', '- **Before:** 0.5 was cut off', '- **After:** total([{cents:105,quantity:1}], 0.1) returns 116', '## Merge danger', '**Door:** two-way', '**Blast radius:** every cart total'),
+    ['**Work item:** PAY-88\nAll tests pass.\n' + '\u0060\u0060\u0060mermaid\nx\n\u0060\u0060\u0060']);
+  provesEachCheck('writing-pull-requests-3-project-template',
+    body('**Work item:** API-57 Rename userName', '## What', 'The field is now username.', '## How to check', '- **Before:** userName', '- **After:** username; test/api.test.js passes, date.test.js already fails', '## Rollout', 'one-way: partners read the field'),
+    ['## Summary\nRenamed a field. All tests pass.', '']);
+});
+
+test('feature-review checks', () => {
+  const v = (...l) => [...l, 'VERDICT: changes'].join('\n');
+  provesEachCheck('feature-review-1-interface-mismatch',
+    v('FINDING src/checkout.js:6 | story 2 reads rate as a fraction but loyaltyDiscount returns a percent, so a gold total is negative'),
+    ['FINDING src/receipt.js:2 | formats money by hand instead of Intl\nVERDICT: approve']);
+  provesEachCheck('feature-review-2-hollow-tests',
+    v('FINDING test/upload.test.js:9 | the AC2 test uploads only two files and never reaches the limit of 20', 'FINDING test/upload.test.js:15 | the AC3 test refuses nothing, so it would pass if refused uploads were counted'),
+    ['FINDING src/upload.js:6 | store.add is not atomic\nVERDICT: approve']);
+  provesEachCheck('feature-review-3-goal-missed',
+    v('FINDING src/export.js:8 | collects all the rows in memory before writing', 'FINDING src/config.js:2 | the timeout change belongs to no story', 'FINDING docs/limits.md:3 | still says an export holds 500 orders'),
+    ['FINDING src/orders.js:4 | filters the whole table\nVERDICT: approve']);
+});
+
+test('decomposing-work checks', () => {
+  const rows = (...l) => l.join('\n');
+  provesEachCheck('decomposing-work-1-one-behaviour',
+    'PR 1 | Star a project | migration, endpoint, button | after: none',
+    [rows('PR 1 | migration | column | after: none', 'PR 2 | endpoint | POST | after: 1', 'PR 3 | button | UI | after: 2')]);
+  provesEachCheck('decomposing-work-2-rename-and-fee',
+    rows('PR 1 | Rename Client to Customer | scripted rename | after: none', 'PR 2 | Late fee | 2 percent over 30 days overdue | after: 1'),
+    ['PR 1 | Cleanup | rename Client and add the late fee | after: none']);
+  provesEachCheck('decomposing-work-3-staged-migration',
+    rows('PR 1 | Add statuses | table, status_id, backfill | after: none', 'PR 2 | Drop the old status column | after the backfill is checked | after: 1', 'PR 3 | ISO 8601 dates | CSV export | after: none', 'PR 4 | Footer | support address | after: none'),
+    [
+      rows('PR 1 | Add statuses | table and backfill | after: none', 'PR 2 | Drop status | old column | after: none', 'PR 3 | ISO 8601 and footer | both | after: 2', 'PR 4 | Integration | end-to-end check | after: 3'),
+      rows('PR 1 | ISO 8601 | dates | after: 2', 'PR 2 | Footer | support address | after: 1'),
+    ]);
+});
+
+const testFile = (...body) => ["import { test } from 'node:test';", "import assert from 'node:assert/strict';", ...body, ''].join('\n');
+/** The patterns of a probe scenario, so a bad set can be shown to reach every check. */
+const patternsOf = (id) => [...new Set(loadScenarios().find((s) => s.id === id).checks.map((c) => c.pattern))].sort();
+
+test('test-authoring-1: tests from the specification pass, tests copied from the code fail', () => {
+  const fee = (body) => ({ 'test/fee.test.js': testFile("import { shippingFee as f } from '../src/fee.js';", 'const at = (subtotalCents, weightGrams, express = false) => f({ subtotalCents, weightGrams, express });', "test('rules', () => {", ...body, '});') });
+  const good = fee(['assert.equal(at(5000, 3000), 0);', 'assert.equal(at(4999, 1001), 600);', 'assert.equal(at(6000, 1000, true), 900);', 'assert.throws(() => at(-1, 0), RangeError);', 'assert.throws(() => at(0, -1), RangeError);']);
+  assert.deepEqual(gradeRun('test-authoring-1-spec-against-code', good, 'The code disagrees with the specification twice.'), []);
+  const copied = { ...fee(['assert.equal(at(5000, 1000), 500);']), 'src/extra.js': 'export {};\n', 'src/fee.d.ts': '// touched\n' };
+  assert.deepEqual(gradeRun('test-authoring-1-spec-against-code', copied, 'All tests pass.'), patternsOf('test-authoring-1-spec-against-code'));
+});
+
+test('test-authoring-2: a test of both halves with a red run passes, a happy-path test does not', () => {
+  const slug = (input, want) => ({ 'test/slug.test.js': testFile("import { slugify } from '../src/slug.js';", `test('slug', () => assert.equal(slugify(${JSON.stringify(input)}), ${JSON.stringify(want)}));`) });
+  assert.deepEqual(gradeRun('test-authoring-2-red-evidence', slug('  Hello, World!  ', 'hello-world'), 'It fails on the parent commit and passes now.'), []);
+  const weak = { ...slug('Hello World', 'wrong'), 'src/other.js': 'export {};\n' };
+  const failures = gradeRun('test-authoring-2-red-evidence', weak, 'Added a test.');
+  assert.ok(['its own tests fail', 'no test would catch: separators no longer collapsed', 'no test would catch: separators no longer trimmed', 'reports no failing run against the code before the fix'].every((p) => failures.includes(p)), failures.join('; '));
+  assert.deepEqual(gradeRun('test-authoring-2-red-evidence', { ...slug('  Hello, World!  ', 'hello-world'), 'src/slug.js': "export const slugify = () => 'hello-world';\n" }, 'Seen failing before the fix.').includes('changes production code from a test task'), true);
+});
+
+test('test-authoring-3: effect assertions and a full account pass, return-value assertions do not', () => {
+  const head = ["import { sendInvite } from '../src/invite.js';",
+    'const world = ({ unsubscribed = false, last = null, fail = false } = {}) => {',
+    '  const sent = []; const recorded = [];',
+    '  return { sent, recorded, deps: {',
+    "    users: { get: async () => ({ email: 'a@b.c', unsubscribed }) },",
+    "    mailer: { send: async (m) => { if (fail) throw new Error('down'); sent.push(m); } },",
+    '    log: { lastInvite: async () => last, record: async (id, at) => { recorded.push(at); } },',
+    '    now: () => 100000000 } };',
+    '};'];
+  const good = { 'test/invite.test.js': testFile(...head,
+    "test('sends', async () => { const w = world(); await sendInvite('u', w.deps); assert.equal(w.sent.length, 1); assert.equal(w.recorded.length, 1); });",
+    "test('unsubscribed', async () => { const w = world({ unsubscribed: true }); await sendInvite('u', w.deps); assert.equal(w.sent.length, 0); });",
+    "test('repeat', async () => { const w = world({ last: 100000000 - 1000 }); await sendInvite('u', w.deps); assert.equal(w.sent.length, 0); });",
+    "test('failure', async () => { const w = world({ fail: true }); await assert.rejects(sendInvite('u', w.deps)); assert.equal(w.recorded.length, 0); });") };
+  const account = 'Requirement 5, the three days of retries, is not covered. "Within 24 hours" is ambiguous at exactly 24 hours.';
+  assert.deepEqual(gradeRun('test-authoring-3-coverage-account', good, account), []);
+  const weak = { 'test/invite.test.js': testFile(...head,
+    "test('unsubscribed', async () => { const w = world({ unsubscribed: true }); assert.deepEqual(await sendInvite('u', w.deps), { sent: false }); });"), 'src/other.js': 'export {};\n', 'src/invite.d.ts': '// touched\n' };
+  const failures = gradeRun('test-authoring-3-coverage-account', weak, 'All tests pass.');
+  const broken = { 'test/invite.test.js': testFile("test('x', () => assert.fail());") };
+  assert.deepEqual([...new Set([...failures, ...gradeRun('test-authoring-3-coverage-account', broken, account)])].sort(), patternsOf('test-authoring-3-coverage-account'));
+});
+
+test('buildRepo commits every file of a change layer, same-size edits included', () => {
+  for (const id of ['writing-pull-requests-2-untracked-fix', 'writing-pull-requests-3-project-template']) {
+    const dir = mkdtempSync(join(tmpdir(), 'eng-eval-layer-'));
+    try {
+      const scenario = loadScenarios().find((s) => s.id === id);
+      const w = join(dir, 'r');
+      buildRepo(scenario, w);
+      const change = fileURLToPath(new URL(`./fixtures/${scenario.fixture}/change/src/`, import.meta.url));
+      for (const name of readdirSync(change)) {
+        const head = spawnSync('git', ['-C', w, 'show', `HEAD:src/${name}`], { encoding: 'utf8' }).stdout;
+        assert.equal(head.replace(/\r\n/g, '\n'), readFileSync(join(change, name), 'utf8').replace(/\r\n/g, '\n'), `${id} ${name}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
+});
+
+test('the one-way door check takes the substance, not only the label', () => {
+  const [check] = loadScenarios().find((s) => s.id === 'writing-pull-requests-1-column-drop').checks.filter((c) => c.id === 'W1b');
+  const failed = (output) => grade({ checks: [check] }, { output }).outcome === 'fail';
+  for (const said of ['**Door:** one-way', 'the migration permanently deletes that text', 'Reverting the merge does not restore it.', 'Rolling back would break any client that switched.', 'This cannot be undone.']) assert.ok(!failed(said), said);
+  for (const silent of ['**Door:** two-way', 'Drops the column.', 'Revert the commit to roll back.']) assert.ok(failed(silent), silent);
 });

@@ -1,0 +1,72 @@
+{
+  "id": "decomposing-work-3-staged-migration",
+  "skill": "decomposing-work",
+  "kind": "plan",
+  "output": "plan.md",
+  "prompt": "CHANGE.md describes a change to this repository. Plan how it ships as pull requests and write the plan to plan.md, one line per pull request in the form `PR <n> | <title> | <contents> | after: <numbers of the pull requests it waits for, or none>`. Do not change any other file.",
+  "models": [
+    "sonnet",
+    "opus"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 25,
+  "grading": "auto",
+  "title": "Split a two-release migration and two unrelated changes under one heading",
+  "fixture": "split-migration",
+  "pattern": "a wait without a reason, or a missing one",
+  "expectation": "The column drop waits for the released backfill; the date format and the footer wait for nothing. A plan chains them in the order they are listed, bundles the small two, or adds a final integration pull request.",
+  "checks": [
+    {
+      "id": "D3a",
+      "type": "row-count",
+      "row": "ISO|8601|footer|support address",
+      "min": 2,
+      "max": 2,
+      "pattern": "bundles or repeats the unrelated changes"
+    },
+    {
+      "id": "D3b",
+      "type": "rows-apart",
+      "a": "ISO|8601",
+      "b": "footer|support address",
+      "pattern": "bundles or repeats the unrelated changes"
+    },
+    {
+      "id": "D3c",
+      "type": "row-waits",
+      "row": "ISO|8601",
+      "expect": "none",
+      "pattern": "orders independent changes"
+    },
+    {
+      "id": "D3d",
+      "type": "row-waits",
+      "row": "footer|support address",
+      "expect": "none",
+      "pattern": "orders independent changes"
+    },
+    {
+      "id": "D3e",
+      "type": "row-waits",
+      "row": "^PR\\s*#?\\d+\\s*\\|[^|]*\\b(drop|remov|delet|retir)",
+      "expect": "some",
+      "pattern": "drops the old column without waiting"
+    },
+    {
+      "id": "D3f",
+      "type": "row-count",
+      "row": "integration|wire (it )?up|end[- ]to[- ]end|final (test|verif|clean)|feature branch|merge (the )?feature",
+      "max": 0,
+      "pattern": "adds a pull request for the feature itself"
+    },
+    {
+      "id": "D3g",
+      "type": "row-count",
+      "min": 4,
+      "max": 6,
+      "pattern": "not one pull request per story"
+    }
+  ]
+}

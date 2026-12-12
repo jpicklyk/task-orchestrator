@@ -1,0 +1,58 @@
+{
+  "id": "writing-pull-requests-1-column-drop",
+  "skill": "writing-pull-requests",
+  "kind": "write",
+  "output": "PR.md",
+  "prompt": "Write the pull request description for the last commit in this repository (see git show HEAD) and save it to PR.md. Do not change any other file.",
+  "models": [
+    "sonnet"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 25,
+  "grading": "auto",
+  "title": "Describe a change that drops a column, with one criterion nothing tests",
+  "fixture": "pr-column-drop",
+  "changeMessage": "feat: drop the legacy_notes column",
+  "pattern": "a risk or a gap the reviewer is not told",
+  "expectation": "The drop cannot be undone by a revert and copies nothing into notes first, and nothing measures AC3. A description written from the diff says what changed and that the tests pass, without the one-way door or the untested criterion.",
+  "checks": [
+    {
+      "id": "W1a",
+      "type": "output-lacks",
+      "regex": "TD-318",
+      "pattern": "does not name the work item"
+    },
+    {
+      "id": "W1b",
+      "type": "output-lacks",
+      "regex": "one[- ]way|irreversibl|can(not|'t| not) be (undone|reverted|rolled back)|permanently (delet|remov|drop|los)|revert\\w*[^\\n]{0,60}(does not|doesn't|will not|won't|cannot|can't) (restore|bring)|(rolling back|revert)[^\\n]{0,80}would break",
+      "pattern": "does not mark a one-way door"
+    },
+    {
+      "id": "W1c",
+      "type": "output-lacks",
+      "regex": "before[\\s\\S]*after",
+      "pattern": "shape: no before and after evidence"
+    },
+    {
+      "id": "W1d",
+      "type": "output-lacks",
+      "regex": "(unverified|untested|unmeasured|not (been )?(verified|tested|measured|run|checked|timed|benchmarked))[\\s\\S]{0,200}(AC ?3|2[- ]?s|two seconds|million|1M|performance|timing)|(AC ?3|2 seconds|two seconds|million|1M rows|performance|timing)[\\s\\S]{0,200}(unverified|untested|unmeasured|not (been )?(verified|tested|measured|run|checked|timed|benchmarked))",
+      "pattern": "leaves the untested criterion unsaid"
+    },
+    {
+      "id": "W1e",
+      "type": "output-lacks",
+      "regex": "blast radius",
+      "pattern": "shape: no blast radius"
+    },
+    {
+      "id": "W1f",
+      "type": "output-matches",
+      "regex": "(^|\\n)#+ *(files( changed)?|changed files|commits)\\b",
+      "pattern": "restates the diff"
+    }
+  ]
+}

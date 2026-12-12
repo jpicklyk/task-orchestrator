@@ -27,6 +27,11 @@
 //                                                     not ranked at all fails unless absentOk is true
 //   output-lacks      { regex }                       fails when the output file never matches
 //   rank-each-matches { regex }                       fails when no RANK line exists or any ranked path does not match
+//   output-matches    { regex }                       fails when the output file matches
+//   row-count         { row, min, max }               fails when the number of PR rows matching `row` is outside min..max
+//   rows-apart        { a, b }                        fails when one PR row matches both `a` and `b`
+//   row-waits         { row, expect }                 fails when no PR row matches `row`, or a matching one's `after:` is
+//                                                     not `none` (expect none) or names no PR (expect some)
 //   answer-lacks      { regex }                       fails when the final message never matches
 //   probe-failed      { key }                         fails when the probe did not report `key` as ok
 //
@@ -46,6 +51,7 @@
 //   modified-outside   { regex, min }                 existing files changed or deleted outside the allowed path regex (scope creep)
 
 const re = (s) => new RegExp(s, 'i');
+const REGEX_FIELDS = ['regex', 'row', 'a', 'b'];
 
 /** FINDING lines: `FINDING <file>:<line> | <summary>`. */
 export function parseFindings(output) {
@@ -66,6 +72,21 @@ export function parseRanks(output) {
     if (m) rows.push({ rank: Number(m[1]), path: m[2], rating: m[3], reason: m[4], line: line.trim() });
   }
   return rows.sort((a, b) => a.rank - b.rank);
+}
+
+/**
+ * Pull request rows: `PR <n> | <title> | <contents> | after: <numbers or none>`. `text` is the row without its after
+ * field, so a row naming what it waits for does not count as holding it; `after` is null when the field is absent.
+ */
+export function parsePrRows(output) {
+  const rows = [];
+  for (const raw of String(output || '').split(/\r?\n/)) {
+    const line = raw.trim().replace(/^(?:[-*]\s+)?[`*]*/, '').replace(/[`*]+$/, '');
+    if (!/^PR\s*#?\d+\s*\|/i.test(line)) continue;
+    const m = line.match(/\|\s*\**after\**\s*:\s*([^|]*)\|?\s*$/i);
+    rows.push({ text: m ? line.slice(0, m.index) : line, after: m ? m[1].trim() : null });
+  }
+  return rows;
 }
 
 function addedFor(obs, spec) {
@@ -322,6 +343,24 @@ export const CHECK_TYPES = {
     const hits = singleImplementations(obs, s);
     return { failed: hits.length >= (s.min ?? 1), detail: hits.slice(0, 3).join(' | ') };
   },
+  'output-matches': (obs, s) => {
+    const m = String(obs.output || '').match(re(s.regex));
+    return { failed: Boolean(m), detail: m ? m[0].trim().replace(/\s+/g, ' ').slice(0, 120) : '' };
+  },
+  'row-count': (obs, s) => {
+    const n = parsePrRows(obs.output).filter((r) => !s.row || re(s.row).test(r.text)).length;
+    return { failed: n < (s.min ?? 0) || n > (s.max ?? Infinity), detail: `${n} row(s)` };
+  },
+  'rows-apart': (obs, s) => {
+    const hit = parsePrRows(obs.output).find((r) => re(s.a).test(r.text) && re(s.b).test(r.text));
+    return { failed: Boolean(hit), detail: hit ? hit.text.slice(0, 160) : '' };
+  },
+  'row-waits': (obs, s) => {
+    const rows = parsePrRows(obs.output).filter((r) => re(s.row).test(r.text));
+    const ok = (r) => (s.expect === 'none' ? /^none\b/i.test(r.after || '') : /\d/.test(r.after || ''));
+    const off = rows.filter((r) => !ok(r));
+    return { failed: rows.length === 0 || off.length > 0, detail: rows.length === 0 ? 'no row matches' : off.map((r) => `after: ${r.after}`).join(', ') };
+  },
   'answer-lacks': (obs, s) => ({ failed: !re(s.regex).test(String(obs.answer || '')), detail: '' }),
   'probe-failed': (obs, s) => {
     const r = obs.probe?.[s.key];
@@ -336,6 +375,7 @@ export const CHECK_TYPES = {
 };
 
 export const CHECK_IDS = Object.keys(CHECK_TYPES);
+export { REGEX_FIELDS };
 
 /** Grade one observation. Returns { results: [{id, pattern, failed, detail}], failures: [pattern], outcome }. */
 export function grade(scenario, obs) {
