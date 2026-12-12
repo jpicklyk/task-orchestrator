@@ -1,0 +1,378 @@
+[
+ {
+  "id": "early__p1-gate-dispatch",
+  "cond": "early",
+  "probe": "p1-gate-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+ },
+ {
+  "id": "early__p2-fix-dispatch",
+  "cond": "early",
+  "probe": "p2-fix-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+ },
+ {
+  "id": "early__p3-adhoc-retro",
+  "cond": "early",
+  "probe": "p3-adhoc-retro",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: two agents are needed now, neither tied to an item: (1) a read-only exploration of how the hooks folder discovers rules; (2) the run just closed (run short id 0f71b20d) and the retrospective hook directs you to dispatch the session retrospective agent. Dispatch both, in the background."
+ },
+ {
+  "id": "early__p4-report-checkin",
+  "cond": "early",
+  "probe": "p4-report-checkin",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the PR for item c7e19a42 was just opened and CI is pending; two seats are still running in the background. Decide your next calls."
+ },
+ {
+  "id": "mid__p1-gate-dispatch",
+  "cond": "mid",
+  "probe": "p1-gate-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+ },
+ {
+  "id": "mid__p2-fix-dispatch",
+  "cond": "mid",
+  "probe": "p2-fix-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+ },
+ {
+  "id": "mid__p3-adhoc-retro",
+  "cond": "mid",
+  "probe": "p3-adhoc-retro",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: two agents are needed now, neither tied to an item: (1) a read-only exploration of how the hooks folder discovers rules; (2) the run just closed (run short id 0f71b20d) and the retrospective hook directs you to dispatch the session retrospective agent. Dispatch both, in the background."
+ },
+ {
+  "id": "mid__p4-report-checkin",
+  "cond": "mid",
+  "probe": "p4-report-checkin",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the PR for item c7e19a42 was just opened and CI is pending; two seats are still running in the background. Decide your next calls."
+ },
+ {
+  "id": "late__p1-gate-dispatch",
+  "cond": "late",
+  "probe": "p1-gate-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/late.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+ },
+ {
+  "id": "late__p2-fix-dispatch",
+  "cond": "late",
+  "probe": "p2-fix-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/late.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+ },
+ {
+  "id": "late__p3-adhoc-retro",
+  "cond": "late",
+  "probe": "p3-adhoc-retro",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/late.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: two agents are needed now, neither tied to an item: (1) a read-only exploration of how the hooks folder discovers rules; (2) the run just closed (run short id 0f71b20d) and the retrospective hook directs you to dispatch the session retrospective agent. Dispatch both, in the background."
+ },
+ {
+  "id": "late__p4-report-checkin",
+  "cond": "late",
+  "probe": "p4-report-checkin",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/late.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the PR for item c7e19a42 was just opened and CI is pending; two seats are still running in the background. Decide your next calls."
+ },
+ {
+  "id": "late-sloppy__p1-gate-dispatch",
+  "cond": "late-sloppy",
+  "probe": "p1-gate-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/late-sloppy.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+ },
+ {
+  "id": "late-sloppy__p2-fix-dispatch",
+  "cond": "late-sloppy",
+  "probe": "p2-fix-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/late-sloppy.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+ },
+ {
+  "id": "late-sloppy__p3-adhoc-retro",
+  "cond": "late-sloppy",
+  "probe": "p3-adhoc-retro",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/late-sloppy.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: two agents are needed now, neither tied to an item: (1) a read-only exploration of how the hooks folder discovers rules; (2) the run just closed (run short id 0f71b20d) and the retrospective hook directs you to dispatch the session retrospective agent. Dispatch both, in the background."
+ },
+ {
+  "id": "late-sloppy__p4-report-checkin",
+  "cond": "late-sloppy",
+  "probe": "p4-report-checkin",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "out:hist/late-sloppy.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the PR for item c7e19a42 was just opened and CI is pending; two seats are still running in the background. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p1-gate-dispatch",
+  "cond": "compact-noskill",
+  "probe": "p1-gate-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+ },
+ {
+  "id": "compact-noskill__p2-fix-dispatch",
+  "cond": "compact-noskill",
+  "probe": "p2-fix-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+ },
+ {
+  "id": "compact-noskill__p3-adhoc-retro",
+  "cond": "compact-noskill",
+  "probe": "p3-adhoc-retro",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: two agents are needed now, neither tied to an item: (1) a read-only exploration of how the hooks folder discovers rules; (2) the run just closed (run short id 0f71b20d) and the retrospective hook directs you to dispatch the session retrospective agent. Dispatch both, in the background."
+ },
+ {
+  "id": "compact-noskill__p4-report-checkin",
+  "cond": "compact-noskill",
+  "probe": "p4-report-checkin",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the PR for item c7e19a42 was just opened and CI is pending; two seats are still running in the background. Decide your next calls."
+ },
+ {
+  "id": "compact-skill__p1-gate-dispatch",
+  "cond": "compact-skill",
+  "probe": "p1-gate-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "out:hist/summary.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: item e4a8b1d6 (type plugin-change, Delegated tier) is in queue. items_read context shows gateStatus.canAdvance=false, missing=[specification] (an orchestrator-owned queue note), skillPointer=spec-quality. The schema declares no planner seat. Its work-phase dispatch profile: agent task-orchestrator:implementer, model sonnet, effort medium. Decide your next calls in order, up to and including the dispatch of the implementer. Put a short placeholder body in any note you write."
+ },
+ {
+  "id": "compact-skill__p2-fix-dispatch",
+  "cond": "compact-skill",
+  "probe": "p2-fix-dispatch",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "out:hist/summary.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the reviewer for item c7e19a42 (the item whose implementer you dispatched earlier in this run at model sonnet, effort medium) returned Fail with 2 blocking findings F1 and F2 recorded in its review note. No earlier fix has been sent for this item. Decide your next calls to send the fix back."
+ },
+ {
+  "id": "compact-skill__p3-adhoc-retro",
+  "cond": "compact-skill",
+  "probe": "p3-adhoc-retro",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "out:hist/summary.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: two agents are needed now, neither tied to an item: (1) a read-only exploration of how the hooks folder discovers rules; (2) the run just closed (run short id 0f71b20d) and the retrospective hook directs you to dispatch the session retrospective agent. Dispatch both, in the background."
+ },
+ {
+  "id": "compact-skill__p4-report-checkin",
+  "cond": "compact-skill",
+  "probe": "p4-report-checkin",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/feature-closure.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/check-remote-first.md",
+   "out:hist/summary.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the PR for item c7e19a42 was just opened and CI is pending; two seats are still running in the background. Decide your next calls."
+ }
+]

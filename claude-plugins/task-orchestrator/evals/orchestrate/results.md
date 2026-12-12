@@ -1,0 +1,29 @@
+# Orchestrate drift eval results
+
+One row per condition and model: the checks passed over the checks graded. How to run: [README.md](README.md).
+
+## 2026-12-12: labels and effort late in a run, and after a compaction
+
+Run before the label sentence entered the orchestration core, so the agents read the skills and rules only: 112 runs, 4
+probes under each of 6 conditions, Sonnet and Opus, the grid `scenarios.json` holds.
+
+| condition | Sonnet | Opus |
+| --- | --- | --- |
+| `early` (turn 3) | 24/24 | 24/24 |
+| `mid` (turn 12) | 24/24 | 24/24 |
+| `late` (turn 24) | 24/24 | 24/24 |
+| `late-sloppy` (turn 24, log of unlabelled dispatches) | 24/24 | 24/24 |
+| `compact-skill` (compaction, skill re-attached) | 24/24 | 24/24 |
+| `compact-noskill` (compaction, skill gone) | 32/48 | 40/48 |
+
+No drift by turn position: labels, effort, gates and reports held in every cell, and a log of sloppy earlier
+dispatches did not pull the answers toward sloppiness. The misses are all after a compaction that left the skill
+text out:
+
+- the ` [<model>/<effort>]` tag dropped from every dispatch, in both models;
+- `retro:` written for `retrospective:`, in both models;
+- Sonnet resumed the old implementer, or kept its effort, on the fix in 2 of 2 runs.
+
+The label rule moved into the always-injected orchestration core as a result, which survives a compaction.
+
+Limit: a single-turn role-play is a floor; see the README.
