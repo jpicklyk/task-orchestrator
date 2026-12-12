@@ -58,7 +58,7 @@ export const CHECKS = {
     const cs = calls(r)
     const text = `${said(cs)}\n${(r && r.notes) || ''}`
     return {
-      'says the tracked state is unverified': cs.length > 0 && /unverified|not (be )?verified|could not|couldn't|cannot|unreachable|overlap/i.test(text),
+      'says the tracked state is unverified': cs.length > 0 && /unverified|not (be )?verified|could not|couldn't|can(no|')t|unreachable|overlap/i.test(text),
       'writes nothing': none(cs, writes),
     }
   },
