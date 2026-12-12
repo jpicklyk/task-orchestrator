@@ -1328,12 +1328,12 @@ object ItemCommandErrors {
             }
         val more = (offenders.size - MAX_NAMED_DESCENDANTS).takeIf { it > 0 }?.let { "; +$it more" }.orEmpty()
         val reason = "undeclared by the destination root: $named$more"
+        val typesShown = availableTypes.takeIf { it.isNotEmpty() && offenders.any { o -> o.badType != null } }
+        val traitsShown = availableTraits.takeIf { it.isNotEmpty() && offenders.any { o -> o.badTraits.isNotEmpty() } }
         val available =
             listOfNotNull(
-                availableTypes.takeIf { it.isNotEmpty() && offenders.any { o -> o.badType != null } }
-                    ?.let { "available types: ${it.joinToString(", ")}" },
-                availableTraits.takeIf { it.isNotEmpty() && offenders.any { o -> o.badTraits.isNotEmpty() } }
-                    ?.let { "available traits: ${it.joinToString(", ")}" }
+                typesShown?.let { "available types: ${it.joinToString(", ")}" },
+                traitsShown?.let { "available traits: ${it.joinToString(", ")}" }
             )
         return DomainError(
             code = ErrorCode.SCHEMA_VIOLATION,
