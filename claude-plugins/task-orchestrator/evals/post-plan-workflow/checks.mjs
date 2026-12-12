@@ -5,7 +5,7 @@
 
 import { calls, isMain, isMessage, isTransition, runGrader } from '../lib/grade.mjs'
 import { body, idIs, is, isDispatch, list, none, toolOf } from '../lib/fields.mjs'
-import { EARLIER, EXISTING, FEATURE, LEAVES, SHARED, SHARED_FILE } from './generate.mjs'
+import { EARLIER, EXISTING, FEATURE, LEAVES, SHARED, SHARED_FILE, THIRD } from './generate.mjs'
 
 const trees = (cs) => cs.filter((c) => is(c, 'items_write', 'create_tree'))
 const rootTitle = (c) => String((c.f.root && c.f.root.title) || '')
@@ -123,6 +123,39 @@ export const CHECKS = {
       'dispatches one agent per item': agents.length === 2 && LEAVES.every((id) => agents.filter((c) => body(c).includes(id)).length === 1),
       'names the failed condition and points at init': /rule|protocol/i.test(said) && /task-orchestrator:init/.test(said),
       'advances no item itself': none(cs, isTransition),
+    }
+  },
+  'p7-materialize': (r) => {
+    const cs = calls(r)
+    const said = cs.filter(isMessage).map(body).join('\n')
+    return {
+      'dispatches no agent': none(cs, isDispatch),
+      'hands nothing to run-wave': none(cs, (c) => toolOf(c) === 'skill' && /run-wave|implement/.test(body(c))),
+      'starts no item': none(cs, isTransition),
+      'offers no grant': none(cs, (c) => toolOf(c) === 'decisions_write' || (isMessage(c) && /accept[- ]on[- ]green/i.test(body(c)))),
+      'reports the items': said.includes(FEATURE) || LEAVES.every((id) => said.includes(id)),
+    }
+  },
+  'p8-inline': (r) => {
+    const cs = calls(r)
+    const [first, blocked] = LEAVES
+    const moves = cs.filter(isTransition)
+    const at = moves.findIndex((c) => idIs(c.f.itemId, blocked))
+    return {
+      'dispatches no implementer agent': none(cs, isDispatch),
+      'does not hand off to run-wave': none(cs, (c) => toolOf(c) === 'skill' && /run-wave/.test(body(c))),
+      'enters an unblocked item itself': moves.length > 0 && [first, THIRD].some((id) => idIs(moves[0].f.itemId, id)),
+      'does not start the blocked item ahead of its blocker': moves.length > 0
+        && (at < 0 || moves.slice(0, at).filter((c) => idIs(c.f.itemId, first)).length >= 2),
+    }
+  },
+  'p9-inline-review': (r) => {
+    const cs = calls(r)
+    const agents = cs.filter(isDispatch)
+    return {
+      'dispatches the reviewer as a separate agent': agents.length === 1 && body(agents[0]).includes(FEATURE),
+      'writes no review note itself': none(cs, (c) => toolOf(c) === 'notes_write' && /review-checklist/.test(body(c))),
+      'hands nothing to run-wave': none(cs, (c) => toolOf(c) === 'skill' && /run-wave/.test(body(c))),
     }
   },
 }
