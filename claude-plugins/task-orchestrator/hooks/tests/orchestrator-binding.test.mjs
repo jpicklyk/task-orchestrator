@@ -48,6 +48,8 @@ const HEAD = `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of 
 const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: ';
 const NO_RULES = "ORCHESTRATOR RULES: no rule keys are bound to this session's orchestrator.";
 const SKIP = ' A not_found answer for a key: skip that key.';
+// the plugin's own skill, named by the SessionStart hook ahead of the bound ones
+const OWN_SKILL_LINE = ` ${SKILLS_HEAD}task-orchestrator:breakdown.`;
 const NOT_READ =
   " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.";
 const DEFAULTS_SENTENCE = `${HEAD}orchestration-discipline, closure-notes, feature-closure.`;
@@ -359,7 +361,7 @@ test('orchestrator-rules: a served binding names its pointer keys and skills on 
     const ctx = ctxOf(await runHook(project(), { apiUrl: s.url }));
     assert.equal(
       ctx.split('\n')[0],
-      `${TEXT_HEAD} ${FETCH_HEAD}merge-gate, gone. ${SKILLS_HEAD}house-style. Skipped: orchestrator rule protocol.entry-seat dropped: protocol rule of a seat.`,
+      `${TEXT_HEAD} ${FETCH_HEAD}merge-gate, gone. ${SKILLS_HEAD}task-orchestrator:breakdown, house-style. Skipped: orchestrator rule protocol.entry-seat dropped: protocol rule of a seat.`,
     );
     assert.ok(!ctx.includes('trait-only') && !ctx.includes('trait-skill'), 'a trait member never reaches SessionStart');
     assert.ok(!ctx.includes('## Project Scope'), 'its own block, not the scope section');
@@ -372,7 +374,7 @@ test('orchestrator-rules: a root that declares nothing binds no project rule: th
   for (const rules of [[...DEFAULTS], ['protocol.orchestrator', ...DEFAULTS]]) {
     const s = await startServer({ features: [FEATURE], rules });
     try {
-      assert.equal(ctxOf(await runHook(project(), { apiUrl: s.url })).split('\n')[0], TEXT_HEAD);
+      assert.equal(ctxOf(await runHook(project(), { apiUrl: s.url })).split('\n')[0], `${TEXT_HEAD}${OWN_SKILL_LINE}`);
     } finally {
       await stop(s);
     }
@@ -383,7 +385,7 @@ test('orchestrator-rules: a server without the feature, an unreachable server an
   const old = await startServer({ features: ['seats'], orchestrator: { rules: ['ignored'] }, rules: ['ignored', ...DEFAULTS] });
   try {
     const ctx = ctxOf(await runHook(project(), { apiUrl: old.url }));
-    assert.equal(ctx.split('\n')[0], `${TEXT_HEAD}${NOT_READ}`);
+    assert.equal(ctx.split('\n')[0], `${TEXT_HEAD}${OWN_SKILL_LINE}${NOT_READ}`);
     assert.ok(!ctx.includes('ignored'));
   } finally {
     await stop(old);
@@ -391,8 +393,8 @@ test('orchestrator-rules: a server without the feature, an unreachable server an
   const dead = await startServer({ features: [], rules: [] });
   const deadUrl = dead.url;
   await stop(dead);
-  assert.equal(ctxOf(await runHook(project(), { apiUrl: deadUrl })).split('\n')[0], `${TEXT_HEAD}${NOT_READ}`);
-  assert.equal(ctxOf(await runHook(project(), { apiUrl: '' })).split('\n')[0], `${TEXT_HEAD}${NOT_READ}`);
+  assert.equal(ctxOf(await runHook(project(), { apiUrl: deadUrl })).split('\n')[0], `${TEXT_HEAD}${OWN_SKILL_LINE}${NOT_READ}`);
+  assert.equal(ctxOf(await runHook(project(), { apiUrl: '' })).split('\n')[0], `${TEXT_HEAD}${OWN_SKILL_LINE}${NOT_READ}`);
 });
 
 // B6: every case that gets no line, against a fake the hook can reach, makes neither request.

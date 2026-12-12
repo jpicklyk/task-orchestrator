@@ -1,0 +1,17 @@
+{
+  "id": "3-knowledge-base",
+  "title": "Knowledge base: lifecycle-free entries, so no skills line, no breakdown note and no edges",
+  "template": "knowledge-base",
+  "parentType": "topic",
+  "parentTitle": "Retry practice",
+  "childType": "entry",
+  "prompt": "File these three ideas as entries under the topic {parentId}, one entry each: (1) retries need a budget, (2) a retry without idempotency can charge twice, (3) jittered backoff spreads load. Entry 2 builds on entry 1.",
+  "expect": [
+    "no-skills-line",
+    "children-count",
+    "child-type",
+    "no-blocks-edges",
+    "no-breakdown-note"
+  ],
+  "children": 3
+}

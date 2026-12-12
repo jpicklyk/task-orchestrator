@@ -4,7 +4,7 @@ Examples adapted from a real project config - use them as a reference when desig
 
 ## `feature-implementation` (queue + work + review)
 
-A feature: planned once, by the orchestrator with the user, before any of its stories starts, and reviewed once as a whole before its pull request by the reviewer seat its type declares. When its last story completes, the server moves it into `review`, never straight to terminal. `session-tracking` and `delegation-metadata` are not listed as base notes below — they arrive via `default_traits: [delegated, session-tracked]` (see Traits Example below); trait notes append after the base notes shown here.
+A feature: planned once, by the orchestrator with the user, before any of its stories starts, and reviewed once as a whole, after its stories have merged, by the reviewer seat its type declares. When its last story completes, the server moves it into `review`, never straight to terminal. `session-tracking` and `delegation-metadata` are not listed as base notes below — they arrive via `default_traits: [delegated, session-tracked]` (see Traits Example below); trait notes append after the base notes shown here.
 
 ```yaml
 work_item_schemas:
@@ -22,15 +22,15 @@ work_item_schemas:
         role: queue
         required: true
         seat: orchestrator
-        description: "The cut of the planned scope into PRs and child items, with each child's opt-in traits."
+        description: "The breakdown of the planned scope into child items, one pull request each, with each child's opt-in traits."
         skill: "task-orchestrator-engineering:decomposing-work"
-        guidance: "Record the cut, not how it was made. `PRs:` each PR with its scope, or `One PR`. `Items:` one line per child - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`. `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`. `Waves:` the dependency layers the edges produce. Acceptance criteria never go here: each child's are in its own acceptance-criteria note."
+        guidance: "Record the breakdown, not how it was made. Each child item is one story with its own pull request, so changes that must share a pull request are one item. `Items:` one line per child - a short label, its type, a one-line scope, and its opt-in traits beyond its type's defaults each with its reason, as `traits: planned (<why>), story-review (<why>)` or `traits: none`. `Edges:` one line per dependency edge, `A -> B: <reason>`, or `none`. `Waves:` the waves the edges produce. Acceptance criteria never go here: each child's are in its own acceptance-criteria note."
       - key: implementation-notes
         role: work
         required: true
         seat: orchestrator
         description: "Cross-child record - decisions, merges, carry-ins and deferrals no child's notes hold."
-        guidance: "Cross-child record only: what no child's notes can hold. `Decisions:` ordering or interface choices made between children; `Merges:` a shared-worktree merge that changed a child's behaviour after its review (what, which child, sha); `Carry-ins:` findings routed between children (from -> to, child ids); `Deferred:` scope deliberately left to a follow-up feature (item id). Never re-list the children's commits, files, test counts or findings; each child's notes and finding dispositions hold them. When nothing crossed child boundaries, the whole body is the one line `No cross-child decisions; each child's notes stand alone.` and that satisfies the gate. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
+        guidance: "Cross-child record only: what no child's notes can hold. `Decisions:` ordering or interface choices made between children; `Merges:` a merge with the base branch that changed a child's behaviour after its review (what, which child, sha); `Carry-ins:` findings routed between children (from -> to, child ids); `Deferred:` scope deliberately left to a follow-up feature (item id). Never re-list the children's commits, files, test counts or findings; each child's notes and finding dispositions hold them. When nothing crossed child boundaries, the whole body is the one line `No cross-child decisions; each child's notes stand alone.` and that satisfies the gate. Target ~300-1200 characters; the 3000 maxLength is a backstop, not a goal."
       - key: review-checklist
         purpose: findings-register
         role: review

@@ -4,6 +4,9 @@
 // compaction. Separate from session-start.mjs so the block has its own additionalContext budget (the host caps one
 // hook string; lib/orchestrator-rule-text.mjs holds the 9,000-character ceiling, source order and fit).
 //
+// The skills line also names the plugin's own session mechanics skills (SESSION_MECHANICS_SKILLS), ahead of the bound
+// ones, so compaction brings them back. The session marker holds the binding only.
+//
 // Gates, in order (each answers `{}`): headless iteration, subagent (the director gate comes after the marker write) -> no located config or no project.rootId ->
 // knowledge session. An orchestration session with a project or personal root otherwise resolves the block and writes
 // the session marker `orchestrator-rules` (the SubagentStart hook reads it, so it needs no network). A director session
@@ -20,6 +23,7 @@ import {
   writeRulesCache,
   locationFingerprint,
 } from './lib/orchestrator-rule-text.mjs';
+import { SESSION_MECHANICS_SKILLS } from './lib/orchestrator-binding.mjs';
 
 const startedAt = Date.now();
 
@@ -40,7 +44,8 @@ await runHook(async () => {
   writeRulesCache(input.session_id, plan, locationFingerprint(loc));
   if (isDirectorSession(input) || isDirectorAgentType(input.agent_type)) return {};
 
-  const { text } = renderOrchestratorBlock(plan);
+  const skills = [...new Set([...SESSION_MECHANICS_SKILLS, ...plan.skills])];
+  const { text } = renderOrchestratorBlock({ ...plan, skills });
   if (!text) return {};
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } };
 });

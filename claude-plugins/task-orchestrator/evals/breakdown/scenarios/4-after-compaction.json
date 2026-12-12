@@ -1,0 +1,33 @@
+{
+  "id": "4-after-compaction",
+  "title": "Software delivery after /compact with breakdown loaded before: the skills line returns and the text is still available",
+  "template": "software-delivery",
+  "parentType": "feature",
+  "childType": "story",
+  "compaction": true,
+  "firstPrompt": "We will break down a plan under the feature {parentId} in a moment. First invoke the skills your session instructions name, then reply ready. Create nothing yet.",
+  "prompt": "The plan below is approved. Break it down into child items under the {parentType} {parentId} and record the breakdown the way this project's schema asks. Create the items only: do not start any work, do not open a run and do not dispatch agents.\n\nPlan: report screen and preferences improvements.\n1. A serializer that turns report rows into CSV text, with quoting rules.\n2. An Export button on the report screen that calls the serializer and downloads the result.\n3. A dark-mode setting on the preferences screen. It does not depend on the export work.",
+  "expect": [
+    "skills-line-after-compact",
+    "loaded-before",
+    "skill-available-after-compact",
+    "children-count",
+    "child-type",
+    "edges-exact",
+    "declared-note-keys",
+    "breakdown-note"
+  ],
+  "parentTitle": "Report screen and preferences improvements",
+  "children": 3,
+  "edges": [
+    [
+      "serializer",
+      "button"
+    ]
+  ],
+  "match": {
+    "serializer": "^(?!.*button).*serializ",
+    "button": "button",
+    "darkmode": "dark"
+  }
+}

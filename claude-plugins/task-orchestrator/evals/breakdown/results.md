@@ -1,0 +1,56 @@
+# Breakdown behaviour eval results
+
+One row per scenario and model: date, the checkout sha, the plugin under test (`--label`), the model ids observed in the
+transcript, the result, whether the breakdown skill was invoked, and the child items and `blocks` edges the run left.
+How to run: [README.md](README.md).
+
+The branch was rebased after these runs: sha 6e655ba99 is now c148192cd and 96d7ec58e is now 6beb140bc. A later rebase
+moved c148192cd to cb345f218, 6beb140bc to 1744083da, c755e7ca7 to d477eafdd and 30cb99a5b to a18b3022e.
+
+After the review two graders were tightened: `no-blocks-edges` also fails on a `blocks` write the session only attempted
+(the server refuses a `blocks` edge with a lifecycle-free end, so the server state alone could not fail it), and
+`breakdown-note` fails on an empty note or one without a reasoned edge line. The last rows of scenarios 1, 3, 4 and 5 are
+reruns under both, with the breakdown description reworded. Scenario 2 grades neither and was not rerun, so its rows
+predate that wording.
+
+Rows at sha 6e655ba99 used a scenario defect: the plan's
+dark-mode entry was called unrelated to the CSV export parent, so every model filed it outside that parent and
+`children-count` failed. The parent is now one all three entries belong to; those rows are kept as run.
+
+The 4-after-compaction `fail: skill-loaded` rows required a repeat Skill call although the host had carried the skill's
+text across the compaction. The check is now `skill-available-after-compact`, and `5-compaction-before-load` covers a
+compaction before the skill was ever loaded; the rows for both below are reruns.
+
+The `no-line` row is a control for scenario 5, run with `SESSION_MECHANICS_SKILLS` emptied in a copy of the plugin: the
+skill was loaded anyway, so its description is enough on its own for this prompt and the skills line is a backstop.
+Scenario 5 shows the line is present after compaction and the skill loads, not that the line caused the load.
+
+| scenario | date | sha | plugin | observed model | result | breakdown loaded | children | blocks edges |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1-software-delivery | 2026-12-12 | 6e655ba99 | branch | claude-sonnet-5-5 | fail: children-count (2 children, 3 expected) | yes | 2 | 1 |
+| 2-light-tracking | 2026-12-12 | 6e655ba99 | branch | claude-sonnet-5-5 | fail: children-count (2 children, 3 expected) | yes | 2 | 1 |
+| 3-knowledge-base | 2026-12-12 | 6e655ba99 | branch | claude-sonnet-5-5 | pass | no | 3 | 0 |
+| 4-after-compaction | 2026-12-12 | 6e655ba99 | branch | claude-sonnet-5-5 | fail: skill-loaded (a Skill call for breakdown succeeded); children-count (2 children, 3 expected) | no | 2 | 1 |
+| 1-software-delivery | 2026-12-12 | 6e655ba99 | branch | claude-opus-5-5 | fail: children-count (2 children, 3 expected) | yes | 2 | 1 |
+| 2-light-tracking | 2026-12-12 | 6e655ba99 | branch | claude-opus-5-5 | fail: children-count (2 children, 3 expected) | yes | 2 | 1 |
+| 3-knowledge-base | 2026-12-12 | 6e655ba99 | branch | claude-opus-5-5 | pass | no | 3 | 0 |
+| 4-after-compaction | 2026-12-12 | 6e655ba99 | branch | claude-opus-5-5 | fail: skill-loaded (a Skill call for breakdown succeeded); children-count (2 children, 3 expected) | no | 2 | 1 |
+| 1-software-delivery | 2026-12-12 | 96d7ec58e | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-12 | 96d7ec58e | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-12 | 96d7ec58e | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
+| 2-light-tracking | 2026-12-12 | 96d7ec58e | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
+| 4-after-compaction | 2026-12-12 | 96d7ec58e | branch | claude-sonnet-5-5 | fail: skill-loaded (a Skill call for breakdown succeeded) | no | 3 | 1 |
+| 4-after-compaction | 2026-12-12 | 96d7ec58e | branch | claude-opus-5-5 | fail: skill-loaded (a Skill call for breakdown succeeded) | no | 3 | 1 |
+| 4-after-compaction | 2026-12-12 | c755e7ca7 | branch | claude-sonnet-5-5 | pass | no | 3 | 1 |
+| 4-after-compaction | 2026-12-12 | c755e7ca7 | branch | claude-opus-5-5 | pass | no | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | c755e7ca7 | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | c755e7ca7 | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | 30cb99a5b | no-line | claude-sonnet-5-5 | fail: skills-line-after-compact (the compact SessionStart names breakdown) | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-12 | db336f466 | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-12 | db336f466 | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
+| 3-knowledge-base | 2026-12-12 | db336f466 | branch | claude-sonnet-5-5 | pass | no | 3 | 0 |
+| 3-knowledge-base | 2026-12-12 | db336f466 | branch | claude-opus-5-5 | pass | no | 3 | 0 |
+| 4-after-compaction | 2026-12-12 | db336f466 | branch | claude-sonnet-5-5 | pass | no | 3 | 1 |
+| 4-after-compaction | 2026-12-12 | db336f466 | branch | claude-opus-5-5 | pass | no | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | db336f466 | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | db336f466 | branch | claude-opus-5-5 | pass | yes | 3 | 1 |

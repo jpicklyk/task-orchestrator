@@ -31,8 +31,7 @@ Work there using absolute paths and `git -C` (never `cd`); after the PR merges, 
 and delete the branch. Sync local `main` via `git fetch origin main:main` while `main` is not
 checked out anywhere, or a normal `git pull` from the main checkout when it is.
 
-Branch names: `fix/<short-description>` for a bug-fix, `fix/<grouped-description>` for a group
-of related fixes (front door Step 1, grouping), `chore/<short-description>` for tech debt.
+Branch names: `fix/<short-description>` for a bug-fix, `chore/<short-description>` for tech debt.
 
 ---
 

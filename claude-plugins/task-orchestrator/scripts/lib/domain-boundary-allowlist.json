@@ -53,6 +53,36 @@
       "name": "compact",
       "audit": "H17",
       "reason": "Host session command named as such"
+    },
+    {
+      "file": "evals/breakdown/README.md",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
+    },
+    {
+      "file": "evals/breakdown/checks.mjs",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
+    },
+    {
+      "file": "evals/breakdown/run-evals.mjs",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
+    },
+    {
+      "file": "evals/breakdown/scenarios/4-after-compaction.json",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
+    },
+    {
+      "file": "evals/breakdown/scenarios/5-compaction-before-load.json",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
     }
   ],
   "project": [

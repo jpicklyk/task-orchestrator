@@ -42,16 +42,13 @@ Use the result to inform the plan. Each planned task should:
 
 - name the declared `type` it will be created with (for example `feature-task`);
 - produce content that maps onto that type's required note keys;
-- list its dependencies by reason, so post-plan can wire only the semantic ones (see post-plan-workflow, "Dependencies").
+- list its dependencies with the reason for each (the breakdown, Step 3).
 
 **Load note-bound skills.** Once the plan's parent type is known (it may not be at plan-mode entry; resolve it when the tier and shape are clear), look at each required queue note of that type in `schemas`. For every note that carries `skill` (a string or a list; a list is loaded in order), load each bound skill before writing the part of the plan that note will hold: a pointer that is a served rule key is fetched with `config` op `rules` and followed; any other pointer is invoked as a skill (the convention in schema-workflow).
 
 ## Step 3: Plan with MCP awareness
 
-Structure the plan knowing it will be materialized after approval:
-
-- cut the work as each skill bound to the parent type's notes directs, in note order (see Step 2), including where it splits into more than one pull request;
-- when no note binds a skill, each task maps to one work item with clear boundaries, ordered by real dependency, not by file overlap.
+Structure the plan knowing it will be materialized after approval. When the plan will have child items, invoke the `task-orchestrator:breakdown` skill and plan the child items and their edges by it. A skill bound to the parent type's notes (Step 2) applies on top, in note order.
 
 ## Continue with plan mode
 

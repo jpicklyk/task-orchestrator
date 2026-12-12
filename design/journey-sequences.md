@@ -311,7 +311,7 @@ sequenceDiagram
 
 | Steps | Lane | Owner concept | Today | The design adds |
 |---|---|---|---|---|
-| 1-3 | Entry skill | mechanics skill, engineering skill | decomposing-work names a spike as a PR boundary reason (`PLUG/skills/decomposing-work/SKILL.md:25`); no shape skill | shape classifies each choice (`design/entry-skills.html:444`) |
+| 1-3 | Entry skill | mechanics skill, engineering skill | decomposing-work names a spike's result as a reason for a story to wait (`claude-plugins/task-orchestrator-engineering/skills/decomposing-work/SKILL.md:36`); no shape skill | shape classifies each choice (`design/entry-skills.html:444`) |
 | 4 | Server | server | `create_tree` deps may name existing items (`createTreeOp`, #787) | nothing |
 | 5 | Entry skill | schema | a type with a required work note and no review notes is expressible (R6); no incremental-delivery profile ships (`PLUG/skills/manage-schemas/references/profiles/`) | the profile, with "no production code in a spike" as a project rule (`design/user-journey-map.html:447`) |
 | 6-7 | Server | server | leaf rule and `builds` (`NextItemRecommender.Criteria.toEligibilityQuery`; `WorkItemSchema.builds`) | notes-filled filter (0004 phase 2, parked) |

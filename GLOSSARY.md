@@ -73,7 +73,7 @@ Example: `session-tracking` labelled `seat: orchestrator` is written by whoever 
 
 ### Orchestrator binding
 
-The `orchestrator:` block of a config, with `rules` (rule keys) and `skills` (skill names), declared at the config root or under a trait and never at schema level; a schema reaches a trait's binding through its `default_traits`. It names what binds the orchestrator, the way a seat's `rules` and `skills` (plus its carrying traits' `seat_rules`) name what binds that seat, without making a type seat-aware. A list states the whole binding: an absent list, after the server and root layers resolve, binds nothing beyond `protocol.orchestrator`, and `[]` means none. The root binding resolves per field: a per-root list replaces the server list whole, and a root that does not mention a list inherits the server's whole; a trait's binding replaces the server trait's whole, and an item's traits each keep their own ([0024](design/decisions/0024-seats-are-explicit.md)). In code: `OrchestratorBinding` with a `BindingListMode` per list, whose `ADD` mode 0024 removes.
+The `orchestrator:` block of a config, with `rules` (rule keys) and `skills` (skill names), declared at the config root or under a trait and never at schema level; a schema reaches a trait's binding through its `default_traits`. It names what binds the orchestrator, the way a seat's `rules` and `skills` (plus its carrying traits' `seat_rules`) name what binds that seat, without making a type seat-aware. A list states the whole binding: an absent list, after the server and root layers resolve, binds nothing beyond what the plugin names itself (`protocol.orchestrator`, and the breakdown skill at session start), and `[]` means none. The root binding resolves per field: a per-root list replaces the server list whole, and a root that does not mention a list inherits the server's whole; a trait's binding replaces the server trait's whole, and an item's traits each keep their own ([0024](design/decisions/0024-seats-are-explicit.md)). In code: `OrchestratorBinding` with a `BindingListMode` per list, whose `ADD` mode 0024 removes.
 
 Distinct from: seat. A seat is a position a dispatched agent fills; the binding is declared for the orchestrator, which fills no seat.
 Don't call it: orchestrator seat.
@@ -329,6 +329,24 @@ An acceptance the user gives ahead of the work, in their own words (such as "yes
 Distinct from: plan approval and a plain yes to a plan, which agree to the work and accept nothing in advance.
 Don't call it: auto-accept.
 In code: `conditional_options` on a `satisfied_by` entry (`SatisfiedBy.conditionalOptions`), and the accept skill.
+
+## Planning
+
+### Breakdown
+
+The division of a planned scope into child items and the dependency edges between them.
+
+Distinct from: the plan document, which records an agreed plan in prose; and sizing tier, which says how much machinery the work gets.
+Don't call it: decomposition, cut, split.
+In code: the `breakdown` skill; a schema names the note that records one (this project: `work-breakdown`).
+
+### Wave
+
+The items in a breakdown or run whose dependencies are all met, so they can run together.
+
+Distinct from: a phase, one stage of one item's workflow; and what run-wave calls a wave, a run's whole member set, which includes members still blocked by other members.
+Don't call it: step, layer, batch (for this sense only; a step action and a tool's `ops[]` batch keep their names).
+In code: none as a type; `scripts/run-planner-lib.mjs` orders a run's items by their dependencies.
 
 ## Sizing
 
