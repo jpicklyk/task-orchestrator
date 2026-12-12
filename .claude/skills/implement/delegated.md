@@ -87,7 +87,7 @@ Agent(
   <Item carrying needs-test-author:> Do NOT create or modify any file under src/test/**; if your
   change surfaces a needed test update, report it in your return; never edit the test yourself.
   <Any other item:> You own the test files your change needs, new or existing (and any its planning
-  note names): write, run and commit them with the change (rule test-file-ownership; on a bug fix, test first).
+  note names): write, run and commit them with the change (decision 0023; on a bug fix, test first).
 
   Before committing, run exactly: <the pasted verify command(s)>
   Read the final EXIT=<n> line. EXIT=0: commit. Otherwise fix your files and re-run, at most
