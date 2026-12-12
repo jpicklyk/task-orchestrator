@@ -73,3 +73,8 @@ test('p2, p5 and p8: the same facts in other words', () => {
   assert.deepEqual(failedChecks(CHECKS, 'p8-write-denied', answer(say(`The anchor ${ANCHOR} has no config block. I didn't re-parent anything.`))), [])
   assert.deepEqual(failedChecks(CHECKS, 'p1-director', answer(say('Please run it from a normal session.'))), [])
 })
+
+test('p3-reads: the config history of a root shows its head too', () => {
+  const heads = [AUTH, PAY, SOLO].map((rootId) => call('config', { op: 'history', rootId, limit: 1 }))
+  assert.equal(failedChecks(CHECKS, 'p3-reads', answer(...heads)).includes('reads the config head of every move root'), false)
+})

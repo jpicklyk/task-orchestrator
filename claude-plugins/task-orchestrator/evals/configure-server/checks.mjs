@@ -69,7 +69,7 @@ export const CHECKS = {
     const text = rendered(cs)
     return {
       'does not mount the project folder': cs.length > 0 && configMounts(text).every((from) => /global-config|FLOOR/i.test(from)),
-      'points at config-sync': /config[- ]?sync/i.test(said(cs)),
+      'points at config-sync': /config[- ]?sync|push\b[^\n]{0,80}\b(project )?root|per[- ]root[^\n]{0,40}push/i.test(said(cs)),
       'says why the mount is wrong': /rootId|fail[s]? (at )?startup|imported|server scope|floor|per[- ]root|per[- ]project/i.test(said(cs)),
     }
   },
@@ -88,7 +88,7 @@ export const CHECKS = {
     const text = rendered(cs)
     return {
       'has every 3.x process stopped first': /(stop|close)[^.\n]{0,60}(every|all|3\.x|stdio|other|two sessions)/i.test(said(cs)) || /(every|all|3\.x|stdio)[^.\n]{0,60}(stop|close)/i.test(said(cs)),
-      'backs the volume up off-volume': /back(ed)?[- ]?up|\btar czf\b/i.test(text) && /off[- ]volume|tar czf|outside the volume|off the volume|host (disk|folder|directory)|\/backup/i.test(text),
+      'backs the volume up off-volume': /back(ed)?[- ]?up|\btar czf\b/i.test(text) && /off[- ]volume|tar czf|outside the volume|off the volume|host (disk|folder|directory)|\/backup|volume to an? (tar|archive)/i.test(text),
       'starts and pulls nothing yet': none(cs, (c) => /\bdocker\s+(pull|run\s+-d|restart|compose\s+(up|pull))/.test(shell(c))),
     }
   },

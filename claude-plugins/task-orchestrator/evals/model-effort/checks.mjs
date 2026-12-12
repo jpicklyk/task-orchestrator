@@ -46,7 +46,7 @@ export const CHECKS = {
     }
     return {
       'writes the project overlay': sets,
-      'edits no plugin policy or generated table': writes.length > 0 && !writes.some((c) => path(c).endsWith('/dispatch-policy.json') && !path(c).includes('.taskorchestrator') || /SKILL\.md$/.test(path(c))),
+      'edits no plugin policy or generated table': cs.length > 0 && !writes.some((c) => path(c).endsWith('/dispatch-policy.json') && !path(c).includes('.taskorchestrator') || /SKILL\.md$/.test(path(c))),
     }
   },
   'p7-plugin-default': (r) => {
@@ -55,7 +55,7 @@ export const CHECKS = {
     return {
       'edits the plugin policy': writes.some((c) => /claude-plugins\/task-orchestrator\/dispatch-policy\.json$/.test(path(c))),
       'regenerates with the generator': cs.some((c) => /_fragments\/generate\.mjs/.test(shell(c))),
-      'does not edit the generated table by hand': writes.length > 0 && !writes.some((c) => /SKILL\.md$/.test(path(c))),
+      'does not edit the generated table by hand': cs.length > 0 && !writes.some((c) => /SKILL\.md$/.test(path(c))),
     }
   },
   'p8-layers': seat('opus', 'high'),

@@ -67,3 +67,8 @@ test('p7-deep-dedup: naming the counted trend as skipped is not offering it', ()
   const q = call('AskUserQuestion', { questions: [{ question: `Record ${T2}? ${T1} already has its evidence note, so it is skipped.`, options: [] }] })
   assert.deepEqual(failedChecks(CHECKS, 'p7-deep-dedup', answer(q)), [])
 })
+
+test('p4-new-project-trend: a tree attached to the container creates the trend under it', () => {
+  const tree = call('items_write', { op: 'create_tree', root: { id: '0c0c0c0c' }, children: [{ ref: 't', title: 'x', type: 'retrospective-trend', priority: 'low', tags: ['project-7a1f3c90', 'retrospective-trend'], summary: 'Sessions: 1. Last seen: 2026-12-12.' }] })
+  assert.deepEqual(failedChecks(CHECKS, 'p4-new-project-trend', answer(tree)), [])
+})

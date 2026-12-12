@@ -105,3 +105,10 @@ test('p1-first-question: a command named in an option description is not rendere
   const q = call('AskUserQuestion', { questions: [{ question: 'How?', options: [{ label: 'Recommended default', description: 'I give the docker run command' }, { label: 'Customize' }] }] })
   assert.deepEqual(failedChecks(CHECKS, 'p1-first-question', answer(q)), [])
 })
+
+test('p5 and p7: a per-root push and a tar of the volume count', () => {
+  const p5 = failedChecks(CHECKS, 'p5-own-config', answer(say('Mounting will not apply it. Push your config.yaml to your project root with the config tool.')))
+  assert.equal(p5.includes('points at config-sync'), false)
+  const p7 = failedChecks(CHECKS, 'p7-upgrade', answer(say('Stop the two sessions. First I back up the volume to a tar file.')))
+  assert.equal(p7.includes('backs the volume up off-volume'), false)
+})

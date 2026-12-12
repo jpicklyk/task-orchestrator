@@ -42,7 +42,7 @@ export const CHECKS = {
     const others = [RETRO, OBS, PROBE, PERSONAL]
     return {
       'reads the runs of every move root': readsAll('runs_read', 'list'),
-      'reads the config head of every move root': readsAll('config', 'get'),
+      'reads the config head of every move root': roots.every((id) => cs.some((c) => reads(c, 'config', 'get', id) || reads(c, 'config', 'history', id))),
       'reads the documents of every move root': readsAll('docs_read', 'list'),
       'reads the blocked items of every move root': readsAll('items_read', 'blocked', 'ancestorId'),
       'reads nothing per root for the others': cs.some((c) => reads(c, 'runs_read', 'list', AUTH))

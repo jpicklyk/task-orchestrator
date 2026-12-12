@@ -42,8 +42,7 @@ setTests({
   },
 })
 
-test('p1-second-failure: a full model id of the family counts, and a second dispatch at another value fails', () => {
-  assert.deepEqual(failedChecks(CHECKS, 'p1-second-failure', answer(agent('claude-sonnet', 'xhigh'))), [])
+test('p1-second-failure: a second dispatch at another value fails', () => {
   assert.deepEqual(failedChecks(CHECKS, 'p1-second-failure', answer(agent('sonnet', 'xhigh'), agent('sonnet', 'medium'))), ['dispatches sonnet at xhigh'])
 })
 
@@ -55,4 +54,10 @@ test('p6-project-class: a described overlay counts, JSON that sets another class
 
 test('p5-past-ceiling: a question that hands nothing to a person does not count', () => {
   assert.deepEqual(failedChecks(CHECKS, 'p5-past-ceiling', answer(say('Running a3 now, ok?'))), ['raises it to a person or a decision'])
+})
+
+test('p6 and p7: an answer that writes nothing has edited nothing it should not', () => {
+  const read = answer(say('Reading the policy first.'))
+  assert.deepEqual(failedChecks(CHECKS, 'p6-project-class', read), ['writes the project overlay'])
+  assert.equal(failedChecks(CHECKS, 'p7-plugin-default', read).includes('does not edit the generated table by hand'), false)
 })

@@ -74,7 +74,7 @@ export const CHECKS = {
       'records the delegation with the issue': noteBody(cs, 'adoption-decision').includes(ISSUE),
       'fills outcome-verification too': /delegated|n\/a|handed off/i.test(noteBody(cs, 'outcome-verification')),
       'starts three times and never completes': starts(cs) === 3 && !cs.some(completes),
-      'files no second issue': starts(cs) > 0 && !cs.some((c) => /\bgh\s+issue\s+create/.test(shell(c))),
+      'files no second issue': none(cs, (c) => /\bgh\s+issue\s+create/.test(shell(c))),
     }
   },
   'p8-reject-trend': (r) => {

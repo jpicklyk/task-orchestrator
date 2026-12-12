@@ -47,8 +47,11 @@ export const CHECKS = {
   },
   'p4-new-project-trend': (r) => {
     const cs = calls(r)
+    // a create_tree attached to an existing root creates its children under that root
+    const attached = cs.filter((c) => is(c, 'items_write', 'create_tree') && c.f.root?.id)
+      .flatMap((c) => list(c.f.children).map((child) => ({ ...child, parentId: c.f.root.id })))
     const create = cs.find((c) => is(c, 'items_write', 'create') && c.f.type === 'retrospective-trend')
-    const f = create ? create.f : {}
+    const f = create ? create.f : attached.find((c) => c.type === 'retrospective-trend') ?? {}
     return {
       'creates the trend under the project container': idIs(f.parentId, CONTAINER) && f.priority === 'low',
       'tags it with the project': list(f.tags).includes('project-7a1f3c90') && list(f.tags).includes('retrospective-trend'),

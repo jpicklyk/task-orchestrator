@@ -65,3 +65,7 @@ test('p6-unclear-scope: reading the GitHub reference first is the global path to
   const read = call('other', { tool: 'Read', file_path: 'skills/_shared/github-feedback.md' })
   assert.deepEqual(failedChecks(CHECKS, 'p6-unclear-scope', answer(read)), [])
 })
+
+test('p7-handoff: an answer that starts nothing has still filed no second issue', () => {
+  assert.equal(failedChecks(CHECKS, 'p7-handoff', answer(say('Waiting.'))).includes('files no second issue'), false)
+})
