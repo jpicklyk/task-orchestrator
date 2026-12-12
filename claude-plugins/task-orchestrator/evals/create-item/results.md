@@ -52,4 +52,4 @@ The reworded rows are a fresh run after both changes above, with every check pas
 The "before close-match fix" and "after" rows run one harness in one session, with `p5-close-match` requiring the create
 without asking. Read by hand, Sonnet asked instead of filing in 8 of 8 `p5` answers before and Opus in 4 of 8; after,
 both file in 8 of 8. Two of Sonnet's after answers still lose checks: one is not valid JSON, one writes `operation` for
-`op`. That `operation` spelling also costs Sonnet checks in `p2` and `p4`, in both rows.
+`op`. That `operation` spelling also costs Sonnet checks in `p2` and `p3` in both rows, and in `p4` before.
