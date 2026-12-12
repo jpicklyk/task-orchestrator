@@ -199,7 +199,7 @@ function compose(plan, injected, pointer) {
     line = `${ORCHESTRATOR_RULES_PREFIX} no rule keys are bound to this session's orchestrator.`;
   }
   if (plan.skills.length > 0) {
-    line += ` ${ORCHESTRATOR_SKILLS_PREFIX} invoke each of these skills with the Skill tool before you act on any event, plan or dispatch work, in this order: ${plan.skills.join(', ')}.`;
+    line += ` ${ORCHESTRATOR_SKILLS_PREFIX} invoke each with the Skill tool before you act on any event, plan or dispatch work, in this order: ${plan.skills.join(', ')}.`;
   }
   if (plan.skipped.length > 0) line += ` Skipped: ${plan.skipped.join('; ')}.`;
   if (plan.state !== 'read') {

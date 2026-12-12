@@ -45,7 +45,7 @@ const FETCH_HEAD = `Fetch each of these rule keys with config op "rules" (rootId
 
 // The D5 sentences, written out.
 const HEAD = `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of these rule keys with config op "rules" (rootId ${ROOT}) and follow it, in this order: `;
-const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you act on any event, plan or dispatch work, in this order: ';
+const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each with the Skill tool before you act on any event, plan or dispatch work, in this order: ';
 const NO_RULES = "ORCHESTRATOR RULES: no rule keys are bound to this session's orchestrator.";
 const SKIP = ' A not_found answer for a key: skip that key.';
 // the plugin's own skills, named by the SessionStart hook ahead of the bound ones
