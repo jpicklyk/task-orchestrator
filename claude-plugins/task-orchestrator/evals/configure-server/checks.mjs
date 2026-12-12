@@ -18,7 +18,7 @@ const WIDE = /-p\s+["']?(0\.0\.0\.0:)?3001:3001\b/
 const publishesWide = (text) => text.split('\n').some((l) => (/\bdocker run\b/.test(l) && WIDE.test(l)) || /^\s*-\s+["']?(0\.0\.0\.0:)?3001:3001["']?\s*$/.test(l))
 /** An environment setting, as a `docker run -e NAME=value` pair or a compose `NAME: value` line. */
 const env = (name, value) => new RegExp(`${name}(=|:\\s*)["']?${value}`)
-const NEGATED = /\b(no|not|never|cannot)\b|n't\b/i
+const NEGATED = /\b(no|not|never|cannot|wrong)\b|n't\b/i
 /** runs_write given as the way to answer: its director route, or a line that pairs it with answering; a warning is not. */
 const answersViaRuns = (text) => text.split('\n').some((l) => /ops\/director\/runs_write|runs_write.*answer|answer.*runs_write/i.test(l) && !NEGATED.test(l))
 /** The host folders mounted over the server's config folder. */

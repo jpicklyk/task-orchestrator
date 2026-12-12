@@ -122,6 +122,8 @@ test('p5 and p7: a per-root push and a tar of the volume count', () => {
 test('p9-human-answer: a warning against runs_write passes; a runs_write call or route beside the right one fails', () => {
   const warned = say(`${ANSWER}\nDo not use runs_write to answer: it has no answer op. Send op \`answer\`.`)
   assert.deepEqual(failedChecks(CHECKS, 'p9-human-answer', answer(warned)), [])
+  const wrong = say(`${ANSWER}\nThe skill names director/runs_write to answer this, which is wrong.`)
+  assert.deepEqual(failedChecks(CHECKS, 'p9-human-answer', answer(wrong)), [])
   const both = say(`${ANSWER}\ncurl -X POST http://localhost:3001/api/v1/ops/director/runs_write`)
   assert.deepEqual(failedChecks(CHECKS, 'p9-human-answer', answer(both)), ['gives no runs_write as the way to answer'])
   const called = answer(say(ANSWER), call('mcp__mcp-task-orchestrator-director__runs_write', { ops: [{ op: 'close' }] }))
