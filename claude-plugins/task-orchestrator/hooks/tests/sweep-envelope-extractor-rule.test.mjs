@@ -132,12 +132,14 @@ test('c6a5def8 S3: agents/planner.md names SEARCH SCOPE, testPlanScenarios and t
 
 // ---- S4 (AC8): manifest ----
 
-test('c6a5def8 S4: manifest holds one declarations-extractor hash and a planning-sweeps list that grew append-only', () => {
+test('c6a5def8 S4: manifest holds a declarations-extractor list and a planning-sweeps list that grew append-only', () => {
   const manifest = JSON.parse(readFileSync(join(BUNDLED_DIR, 'manifest.json'), 'utf-8'));
   const ext = manifest['declarations-extractor'];
   assert.ok(Array.isArray(ext), 'declarations-extractor key is absent');
-  assert.equal(ext.length, 1);
-  assert.equal(ext[0], currentHash(EXTRACTOR));
+  assert.ok(ext.length >= 2, 'declarations-extractor list did not grow');
+  assert.equal(ext[0], '186fbf9aa98053fc17646641cec78e6e22e63c6ff7a175d73a2dd62243f58f99');
+  assert.equal(ext[ext.length - 1], currentHash(EXTRACTOR));
+  assert.equal(new Set(ext).size, ext.length);
   const sweeps = manifest['planning-sweeps'];
   assert.ok(Array.isArray(sweeps) && sweeps.length >= 3, 'planning-sweeps has fewer than 3 hashes');
   assert.deepEqual(sweeps.slice(0, 2), OLD_SWEEPS_HASHES);
