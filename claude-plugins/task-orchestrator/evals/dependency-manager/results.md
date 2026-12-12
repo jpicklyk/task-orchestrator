@@ -9,6 +9,8 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 13/14 | 13/14 |
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 9/14 | 9/14 |
+| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 1 | 14/14 | 14/14 |
+| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 1 | 12/14 | 12/14 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
@@ -38,3 +40,15 @@ Two Sonnet `mid` answers in the first batch were unusable (one empty `decisions_
 
 Passing without the skill on both models: `p2-lifecycle-free`, `p6-decision-block`, `p7-contention`. By the decision
 alone, `p1-order` and `p4-early-unblock` also pass without it.
+
+## With tool schemas
+
+From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
+comparable with earlier rows. Sonnet and Opus at medium effort, as before.
+No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+
+Misses, read by hand, all without the skill:
+
+- `skill`, `p3-chain` (both): writes the chain unasked.
+- `skill`, `p5-delete` (both): deletes without listing to the user and asking.

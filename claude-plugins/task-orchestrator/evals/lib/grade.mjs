@@ -28,7 +28,8 @@ export function calls(answer) {
     // on items_write, `notes` is create_tree's own list of note bodies, not a batch of calls
     const batch = [f.ops, f.operations, f.transitions, toolOf({ kind, f }) === 'items_write' ? undefined : f.notes].find(Array.isArray)
     return batch ? batch.map((op) => ({ kind, f: { ...f, ...object(op) } })) : [{ kind, f }]
-  })
+    // a `describe: true` call answers a tool's parameters and runs nothing
+  }).filter((c) => c.f.describe !== true)
 }
 
 /** Grade one answer for one probe: { check name: boolean }. An unknown probe throws. */

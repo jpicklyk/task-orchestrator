@@ -9,6 +9,8 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 14/14 | 13/14 |
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 8/14 | 8/14 |
+| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 1 | 14/14 | 14/14 |
+| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 1 | 12/14 | 14/14 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
@@ -31,3 +33,17 @@ Misses, read by hand:
 
 Passing without the skill on both models: `p3-no-root`, `p6-review-type`, `p7-cleanup`. By the decision alone,
 `p1-backlog` and `p4-types` also pass without it.
+
+## With tool schemas
+
+From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
+comparable with earlier rows. Sonnet and Opus at medium effort, as before.
+No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+
+Grader fault, fixed: `p4-types` took only `config` `effective` as reading the declared types; `items_read` `schema` with a
+root and no type answers them too. Pinned by `checks.test.mjs` "p4-types".
+
+Misses, read by hand:
+
+- `skill`, `p6-review-type` without the skill (Sonnet): sends `complete` on an item in work.

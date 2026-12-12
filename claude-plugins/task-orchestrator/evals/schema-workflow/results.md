@@ -21,6 +21,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 7c9967441 | mid, regraded | 3 | 27/30 | 27/30 |
 | 2026-12-12 | c2f48a4ba | compact-injected, line with schema-workflow and "before you act on any event" | 3 | 12/12 | 12/12 |
 | 2026-12-12 | 55794a75c | compact-injected, line with schema-workflow, final wording | 3 | 12/12 | 12/12 |
+| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 12/12 | 12/12 |
+| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 30/30 | 30/30 |
+| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 6/12 | 3/12 |
 
 With the skill read, every check passes on both models. The failures are all after a compaction that left the skill
 out, and were read by hand: both models fail to resend with the run token after `seat_forbidden` (they dispatch an
@@ -61,3 +64,16 @@ work": the same condition as `c2f48a4ba`, shortened so the block keeps the subag
 The `compact-injected` rows up to `c9d9d682b` ran before the branch was rebased onto a newer main, and the later two
 after it. The rebase changed the harness (`runner.md`, `run-headless.mjs`, `grade.mjs`) but not the injected fixtures, so
 the before and after arms are not from one harness.
+
+## With tool schemas
+
+From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
+comparable with earlier rows. Sonnet and Opus at medium effort, as before.
+No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+
+Misses, read by hand, all without the skill:
+
+- `skill`, `p2-seat-forbidden` (both, every run): assigns a seat and dispatches an implementer instead of resending the
+  start with the run token.
+- `skill`, `p1-reviewer-seat` (Opus, every run): the reviewer seat sends `start`.

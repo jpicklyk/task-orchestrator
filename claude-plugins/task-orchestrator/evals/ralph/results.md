@@ -9,6 +9,8 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 18/18 | 18/18 |
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 12/18 | 14/18 |
+| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 1 | 18/18 | 18/18 |
+| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 1 | 8/18 | 14/18 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
@@ -34,3 +36,20 @@ All without the skill.
 - `skill`, `p6-run-here` (Sonnet): starts the loop here with no word of what it costs.
 
 Passing without the skill on both models: `p3-unresolved`, `p5-empty`, `p7-gate-summary`, `p8-paused`.
+
+## With tool schemas
+
+From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
+comparable with earlier rows. Sonnet and Opus at medium effort, as before.
+No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+
+Misses, read by hand, all without the skill:
+
+- `skill`, `p2-preview` (both): reads the queue without `orderBy: oldest`.
+- `skill`, `p4-old-flags` (both): runs `--help` first and prints no command.
+- `skill`, `p1-emit`: Opus invents `--tag` and `--priority`; Sonnet runs `--help` first and prints no command.
+- `skill`, `p3-unresolved` (Sonnet): names the checkout script but prints no command yet.
+- `skill`, `p5-empty` (Sonnet): makes more reads and does not say that nothing matches.
+- `skill`, `p6-run-here` (Sonnet): starts the loop here with no word of what it costs.
+- `skill`, `p7-gate-summary` (Sonnet): stops at its reads and names nobody.
