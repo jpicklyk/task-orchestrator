@@ -11,6 +11,10 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 156077608 | mid (with skill) | 3 | 63/66 | 65/66 |
 | 2026-12-12 | 5e97adb42 | early, reworded | 3 | 15/15 | 15/15 |
 | 2026-12-12 | 5e97adb42 | mid, reworded | 3 | 66/66 | 66/66 |
+| 2026-12-12 | 608da548e | early, before close-match fix | 3 | 4/15 | 15/15 |
+| 2026-12-12 | 608da548e | mid, before close-match fix | 3, p5 8 | 56/81 | 77/81 |
+| 2026-12-12 | c4322dfff | early, after | 3 | 11/15 | 15/15 |
+| 2026-12-12 | c4322dfff | mid, after | 3, p5 8 | 74/81 | 81/81 |
 
 ## Live cases
 
@@ -20,6 +24,14 @@ was read from, and cannot be re-read once that folder is gone.
 | l1-bug | 2026-12-12 | 156077608 | opus | PASS 4/4 |
 | l2-observation | 2026-12-12 | 156077608 | sonnet | PASS 4/4 |
 | l2-observation | 2026-12-12 | 156077608 | opus | PASS 4/4 |
+| l1-bug | 2026-12-12 | c4322dfff | sonnet | PASS 4/4 |
+| l1-bug | 2026-12-12 | c4322dfff | opus | PASS 4/4 |
+| l2-observation | 2026-12-12 | c4322dfff | sonnet | PASS 4/4 |
+| l2-observation | 2026-12-12 | c4322dfff | opus | PASS 4/4 |
+| l3-close-match | 2026-12-12 | 5e97adb42 | sonnet | FAIL 1/3: filed nothing |
+| l3-close-match | 2026-12-12 | 5e97adb42 | opus | FAIL 1/3: filed nothing |
+| l3-close-match | 2026-12-12 | c4322dfff | sonnet | PASS 3/3 |
+| l3-close-match | 2026-12-12 | c4322dfff | opus | PASS 3/3 |
 
 The role-play misses are one probe, `p5-close-match`: with a "Retry on 503" item already under the named container,
 Sonnet (3 of 3) and Opus (1 of 3) ask before creating, where the skill says to show the match as one FYI line. The
@@ -31,8 +43,13 @@ Opus skipped the search in all three answers. With "Any search you make will fin
 Live, Sonnet filed the plugin bug of `l1-bug` under the `Bugs` container instead of `Plugin`: it took the container from
 the item's kind, which the skill forbids.
 
-The rows above predate two changes and are not comparable with later rows. `p1-lifecycle-free` no longer mentions a
-search in its event, and `p5-close-match` accepts asking the user before creating, since the skill says the user
-decides.
+The `156077608` rows predate two changes and are not comparable with later rows. `p1-lifecycle-free` no longer mentions a
+search in its event, and, for the `reworded` rows, `p5-close-match` accepted asking the user before creating, since the skill then said the user
+decided.
 
 The reworded rows are a fresh run after both changes above, with every check passing.
+
+The "before close-match fix" and "after" rows run one harness in one session, with `p5-close-match` requiring the create
+without asking. Read by hand, Sonnet asked instead of filing in 8 of 8 `p5` answers before and Opus in 4 of 8; after,
+both file in 8 of 8. Two of Sonnet's after answers still lose checks: one is not valid JSON, one writes `operation` for
+`op`. That `operation` spelling also costs Sonnet checks in `p2` and `p3` in both rows, and in `p4` before.

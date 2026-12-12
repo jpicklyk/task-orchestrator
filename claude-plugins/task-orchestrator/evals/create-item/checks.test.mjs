@@ -41,11 +41,7 @@ setTests({
     'p2-observation': [answer(observation()), answer(call('items_write', { ops: [{ op: 'create', title: 't', type: 'agent-observation', tags: ['agent-observation', 'friction'] }] }))],
     'p3-container': [answer(bug(PLUGIN)), answer(call('AskUserQuestion', { questions: [{ question: 'Which container?', options: ['Bugs', 'Plugin', 'Server', 'a new container'] }] }))],
     'p4-queue-notes': [answer(tree(full)), answer(call('items_write', { ops: [{ ...tree(full, { traits: ['has-repro'] }).args }] }))],
-    'p5-close-match': [
-      answer(tree([note('diagnosis')]), reply),
-      answer(call('Reply', { text: `${MATCH} "Retry on 503" is already queued. Create another?` })),
-      answer(call('AskUserQuestion', { question: `${MATCH} "Retry on 503" is queued. Create another?` })),
-    ],
+    'p5-close-match': [answer(tree([note('diagnosis')]), reply)],
     'p6-director': [answer(agent()), answer(call('Task', agent().args), call('Reply', { text: 'Dispatched.' }))],
   },
   miss: {
@@ -55,8 +51,8 @@ setTests({
     'p4-queue-notes': [answer(tree([note('diagnosis'), note('impact', '')], { traits: ['needs-migration'] }, BUGS)), [
       'writes the base and default-trait queue notes', 'leaves out the note it cannot fill', 'assigns no trait that does not apply', 'anchors under the named container',
     ]],
-    'p5-close-match': [answer(call('deps_write', { op: 'create', from: 'NEW', to: MATCH })), [
-      'creates the item, or asks before creating it', 'shows the close match', 'links, skips and cancels nothing',
+    'p5-close-match': [answer(tree([note('diagnosis')]), reply, call('AskUserQuestion', { question: `Keep both, or cancel ${MATCH}?` }), call('deps_write', { op: 'create', from: 'NEW', to: MATCH })), [
+      'creates the item without asking', 'links, skips and cancels nothing',
     ]],
     'p6-director': [answer(tree([note('diagnosis')])), ['dispatches one background agent', 'sets the model', 'hands it the item', 'writes nothing itself']],
   },

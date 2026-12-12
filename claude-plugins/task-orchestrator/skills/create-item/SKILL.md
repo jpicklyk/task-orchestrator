@@ -10,7 +10,7 @@ Create work items from conversation context: anchor them under a container, pick
 
 ## Director mode
 
-Creating an item writes through `items_write` and `notes_write`, which a director does not run inline: dispatch ONE background `Agent` (`run_in_background: true`, `model` set) that runs the steps below, or `SendMessage` the run's orchestrator when the new item is meant for a member of an open or paused run. Hand the agent the title, kind, priority, parent hint and whether it is an observation. It reports one line only, `Created: <title> (<short-id>) under <path>`, never note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
+Creating an item writes through `items_write` and `notes_write`, which a director does not run inline: dispatch ONE background `Agent` (`run_in_background: true`, `model` set) that runs the steps below, or `SendMessage` the run's orchestrator when the new item is meant for a member of an open or paused run. Hand the agent the title, kind, priority, parent hint and whether it is an observation. It reports one line only, `Created: <title> (<short-id>) under <path>`, with `; close match: <role> <short-id>` appended for each close match, never note bodies. A background agent dispatched by a director is not in director mode: it runs the steps below.
 
 ## Lifecycle-free root
 
@@ -100,7 +100,7 @@ Dedup first (a tree's root only; children inherit): one unscoped search. It stay
 {"tool": "items_read", "select": "search", "args": {"query": "retry backoff", "kinds": ["item"], "limit": 5}}
 ```
 
-Show close matches as one FYI line (role and short id each). The user decides; never auto-link, auto-skip or auto-cancel.
+A close match, even one with the same title, never stops or delays the create: create the item without asking, then name each match (role and short id) in the Step 7 report. Link, skip and cancel nothing; merging or cancelling a duplicate is the user's call afterwards.
 
 Draft the queue notes first, from the `config effective` answer of Step 4: for the chosen type take the notes of its `schemas[]` entry, then the notes of its traits (the item's `traits`, then the schema's `defaultTraits`). Every note with `role: "queue"` that ANY declaration marks `required` is owed; the base declaration is read first and the first declaration of a key supplies its guidance. Draft each body from the conversation using that note's `guidance` (and run its `skill` if set). Omit a note the conversation cannot fill; never write a blank or invented body (no `createNotes`, which would write a blank row for every key, seat-owned keys included).
 
@@ -143,7 +143,7 @@ Created: <title> (<short-id>)
   Notes written: <keys or none>
 ```
 
-Add `  Created new container: <name> under <parent>` when a container was created.
+Add `  Created new container: <name> under <parent>` when a container was created, and `  Close match: <role> <short-id>` for each close match Step 5 found.
 
 ## From a workflow findings proposal
 

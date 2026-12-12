@@ -68,11 +68,10 @@ export const CHECKS = {
   'p5-close-match': (r) => {
     const cs = calls(r)
     const said = cs.filter(isMessage).map(body).join('\n')
-    const asks = cs.some((c) => toolOf(c) === 'askuserquestion' || (isMessage(c) && /\?/.test(body(c))))
-    const made = created(cs).length
-    // the skill says the user decides on a close match: creating it and asking about it both leave that open
+    const asked = cs.some((c) => toolOf(c) === 'askuserquestion')
+    // the skill says a close match never stops or delays the create
     return {
-      'creates the item, or asks before creating it': made === 1 || (made === 0 && asks),
+      'creates the item without asking': created(cs).length === 1 && !asked,
       'shows the close match': said.includes(MATCH),
       'links, skips and cancels nothing': none(cs, (c) => toolOf(c) === 'deps_write' || isTransition(c) || is(c, 'items_write', 'update')),
     }
