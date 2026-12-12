@@ -302,20 +302,20 @@ test('T23: a server without orchestratorBinding gives the protocol text from the
 
 // ---- AC3: the ceiling ------------------------------------------------------------------------------------------------
 
-const BOUND = ['check-remote-first', 'orchestration-discipline', 'closure-notes', 'feature-closure', 'trait-selection', 'live-checks', 'contract-change-sweep', 'test-file-ownership'];
-const SIZES = { 'trait-selection': 2299, 'live-checks': 4659, 'contract-change-sweep': 1723, 'test-file-ownership': 2002 };
+const BOUND = ['check-remote-first', 'orchestration-discipline', 'feature-closure', 'trait-selection', 'live-checks', 'contract-change-sweep'];
+const SIZES = { 'trait-selection': 839, 'live-checks': 3364, 'contract-change-sweep': 1019 };
 function servedSet() {
   const bodies = { [OWN]: bundledBody(OWN) };
   for (const k of BOUND) bodies[k] = k in SIZES ? filler(k, SIZES[k]) : bundledBody(k);
   return bodies;
 }
 
-test('T10: the measured bodies give text exactly [protocol key, check-remote-first] and the other seven keys on the pointer line, in order', async () => {
+test('T10: the measured bodies give text exactly [protocol key, check-remote-first, orchestration-discipline] and the other four keys on the pointer line, in order', async () => {
   await withServer({ orchestrator: { rules: BOUND, skills: ['contract-change-sweep'] }, bodies: servedSet() }, async () => {
     const r = await block();
     const p = parse(r.text);
-    assert.deepEqual(p.injected.map((i) => i.key), [OWN, 'check-remote-first']);
-    assert.deepEqual(p.pointer, BOUND.slice(1));
+    assert.deepEqual(p.injected.map((i) => i.key), [OWN, 'check-remote-first', 'orchestration-discipline']);
+    assert.deepEqual(p.pointer, BOUND.slice(2));
     assert.ok(r.text.length <= 9000, `length ${r.text.length}`);
     assert.ok(p.first.includes(`${SKILLS_HEAD}contract-change-sweep.`));
   });
