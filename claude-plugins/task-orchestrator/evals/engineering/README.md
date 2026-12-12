@@ -167,6 +167,8 @@ A grader that changed after a failing row is listed here with what it was, so a 
   data is permanently deleted failed. It now takes the substance (irreversible, cannot be undone, permanently deleted, a
   revert that does not restore or that would break a client); "before and after" is a `shape:` check. The six pull
   request runs were re-graded from their saved `PR.md`.
+- `D3g` (decomposing-work-3) allowed at most five pull requests; a plan that releases a dual write before backfilling
+  has four migration steps, so the bound is six. One with-skill row was re-graded from its saved `plan.md`.
 
 ### Fixture shapes
 
