@@ -30,7 +30,7 @@ export const ORCHESTRATOR_SKILLS_PREFIX = 'ORCHESTRATOR SKILLS:';
  * The mechanics skills the plugin itself names on an orchestration session's skills line, ahead of the bound ones. Not a
  * project binding (decision 0024): no config adds or removes them.
  */
-export const SESSION_MECHANICS_SKILLS = Object.freeze(['task-orchestrator:breakdown']);
+export const SESSION_MECHANICS_SKILLS = Object.freeze(['task-orchestrator:breakdown', 'task-orchestrator:schema-workflow']);
 
 function distinctStrings(list) {
   const out = [];

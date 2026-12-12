@@ -48,8 +48,8 @@ const HEAD = `ORCHESTRATOR RULES: as this session's orchestrator, fetch each of 
 const SKILLS_HEAD = 'ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: ';
 const NO_RULES = "ORCHESTRATOR RULES: no rule keys are bound to this session's orchestrator.";
 const SKIP = ' A not_found answer for a key: skip that key.';
-// the plugin's own skill, named by the SessionStart hook ahead of the bound ones
-const OWN_SKILL_LINE = ` ${SKILLS_HEAD}task-orchestrator:breakdown.`;
+// the plugin's own skills, named by the SessionStart hook ahead of the bound ones
+const OWN_SKILL_LINE = ` ${SKILLS_HEAD}task-orchestrator:breakdown, task-orchestrator:schema-workflow.`;
 const NOT_READ =
   " The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.";
 const DEFAULTS_SENTENCE = `${HEAD}orchestration-discipline, closure-notes, feature-closure.`;
@@ -361,7 +361,7 @@ test('orchestrator-rules: a served binding names its pointer keys and skills on 
     const ctx = ctxOf(await runHook(project(), { apiUrl: s.url }));
     assert.equal(
       ctx.split('\n')[0],
-      `${TEXT_HEAD} ${FETCH_HEAD}merge-gate, gone. ${SKILLS_HEAD}task-orchestrator:breakdown, house-style. Skipped: orchestrator rule protocol.entry-seat dropped: protocol rule of a seat.`,
+      `${TEXT_HEAD} ${FETCH_HEAD}merge-gate, gone. ${SKILLS_HEAD}task-orchestrator:breakdown, task-orchestrator:schema-workflow, house-style. Skipped: orchestrator rule protocol.entry-seat dropped: protocol rule of a seat.`,
     );
     assert.ok(!ctx.includes('trait-only') && !ctx.includes('trait-skill'), 'a trait member never reaches SessionStart');
     assert.ok(!ctx.includes('## Project Scope'), 'its own block, not the scope section');
