@@ -23,7 +23,8 @@ export function calls(answer) {
   return list.flatMap((raw) => {
     const a = object(raw)
     const kind = String(a.kind || '').toLowerCase().replace(/^mcp__.*__/, '').split('.')[0]
-    const f = { ...a, ...object(a.args) }
+    // args may hold a whole call shape ({ tool, op, args }), one level further down
+    const f = { ...a, ...object(a.args), ...object(object(a.args).args) }
     // on items_write, `notes` is create_tree's own list of note bodies, not a batch of calls
     const batch = [f.ops, f.operations, f.transitions, toolOf({ kind, f }) === 'items_write' ? undefined : f.notes].find(Array.isArray)
     return batch ? batch.map((op) => ({ kind, f: { ...f, ...object(op) } })) : [{ kind, f }]

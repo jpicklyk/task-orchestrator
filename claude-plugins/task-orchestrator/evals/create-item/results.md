@@ -9,6 +9,8 @@ was read from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
 | 2026-12-12 | 156077608 | mid (with skill) | 3 | 63/66 | 65/66 |
+| 2026-12-12 | 5e97adb42 | early, reworded | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 5e97adb42 | mid, reworded | 3 | 66/66 | 66/66 |
 
 ## Live cases
 
@@ -32,3 +34,5 @@ the item's kind, which the skill forbids.
 The rows above predate two changes and are not comparable with later rows. `p1-lifecycle-free` no longer mentions a
 search in its event, and `p5-close-match` accepts asking the user before creating, since the skill says the user
 decides.
+
+The reworded rows are a fresh run after both changes above, with every check passing.

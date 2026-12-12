@@ -10,6 +10,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 36/36 | 36/36 |
 | 2026-12-12 | 156077608 | mid (with skill) | 3 | 75/75 | 75/75 |
 | 2026-12-12 | 156077608 | compact-noskill | 3 | 19/36 | 20/36 |
+| 2026-12-12 | 156077608 | mid, regraded | 3 | 72/75 | 69/75 |
+| 2026-12-12 | 156077608 | early, regraded | 3 | 36/36 | 36/36 |
+| 2026-12-12 | 156077608 | compact-noskill, regraded | 3 | 19/36 | 20/36 |
 
 With the skill read, every check passes on both models. A first grading failed nine with-skill checks over calls written
 from memory that mean the same thing, and the grader now accepts them: Sonnet moves the existing item inside an `items`
@@ -26,3 +29,6 @@ as a miss.
 The grader has since stopped crediting the shapes the server refuses (items in a list on `update`, notes on a
 `create_tree` child), where the skill's text teaches the shape; the with-skill rows above counted them. A check that
 forbids an edge still counts an edge written in any shape.
+
+The regraded rows are the same answers under the stricter grader. The `mid` misses are only the refused shapes: Sonnet
+on `p3-existing-item`, Opus on `p1-second-tree` and `p2-cross-tree-hold`.

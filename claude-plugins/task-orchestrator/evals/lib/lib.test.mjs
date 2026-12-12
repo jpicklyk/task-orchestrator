@@ -111,3 +111,9 @@ test('a transport failure names its reason and status', () => {
   assert.equal(transportReason({ error, httpStatus: 502 }), 'client_error client_error: bad_body (HTTP 502)')
   assert.equal(transportReason({ error: { code: 'client_error', message: 'client_error: network' }, httpStatus: null }), 'client_error client_error: network')
 })
+
+test('a whole call shape inside args is read one level down', () => {
+  const [c] = calls({ actions: [{ kind: 'items_write', args: { tool: 'items_write', op: 'create_tree', args: { root: { type: 'x' } } } }] })
+  assert.equal(c.f.op, 'create_tree')
+  assert.deepEqual(c.f.root, { type: 'x' })
+})

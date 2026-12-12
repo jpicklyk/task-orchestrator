@@ -9,6 +9,7 @@ was read from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 24/24 | 24/24 |
 | 2026-12-12 | 156077608 | mid (with skill) | 3 | 75/78 | 78/78 |
+| 2026-12-12 | 156077608 | mid, regraded | 3 | 72/78 | 78/78 |
 
 The three Sonnet misses are the board read: two answers send an empty `runs_read` and one a note saying it is skipped.
 The runner's list of action kinds has no `report`, which may be the cause. Sonnet answers that file the read under
@@ -19,3 +20,6 @@ skill runs alone before the rest; the probe now says the root holds entries and 
 
 The grader has since stopped accepting the board read filed under `runs_read`: the runner now has a `report` kind, so
 the with-skill Sonnet row above is not comparable with later rows.
+
+In the regraded row, Sonnet's misses are the board read on `p1-board` and `p2-dashboard-reads`, in all three runs of
+each.
