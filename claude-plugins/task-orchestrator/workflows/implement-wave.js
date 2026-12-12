@@ -1174,8 +1174,8 @@ function scanDeclarations(text) {
       continue
     }
     // Comment lines pass through unscanned. Twin: scanReport in scripts/run-exec-lib.mjs.
-    const lead = line.trimStart()
-    if (lead.startsWith('/**') || lead.startsWith('*') || lead.startsWith('//')) {
+    // The pattern spells its slashes and stars as escapes so the core-purity test's comment stripper never reads it as a comment.
+    if (/^\s*(?:\/\x2a\x2a|\*|\/\x2f)/.test(line)) {
       kept.push(line)
       continue
     }
