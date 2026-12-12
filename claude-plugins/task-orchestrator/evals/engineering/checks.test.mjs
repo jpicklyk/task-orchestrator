@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -1097,4 +1097,22 @@ test('test-authoring-3: effect assertions and a full account pass, return-value 
   const failures = gradeRun('test-authoring-3-coverage-account', weak, 'All tests pass.');
   const broken = { 'test/invite.test.js': testFile("test('x', () => assert.fail());") };
   assert.deepEqual([...new Set([...failures, ...gradeRun('test-authoring-3-coverage-account', broken, account)])].sort(), patternsOf('test-authoring-3-coverage-account'));
+});
+
+test('buildRepo commits every file of a change layer, same-size edits included', () => {
+  for (const id of ['writing-pull-requests-2-untracked-fix', 'writing-pull-requests-3-project-template']) {
+    const dir = mkdtempSync(join(tmpdir(), 'eng-eval-layer-'));
+    try {
+      const scenario = loadScenarios().find((s) => s.id === id);
+      const w = join(dir, 'r');
+      buildRepo(scenario, w);
+      const change = fileURLToPath(new URL(`./fixtures/${scenario.fixture}/change/src/`, import.meta.url));
+      for (const name of readdirSync(change)) {
+        const head = spawnSync('git', ['-C', w, 'show', `HEAD:src/${name}`], { encoding: 'utf8' }).stdout;
+        assert.equal(head.replace(/\r\n/g, '\n'), readFileSync(join(change, name), 'utf8').replace(/\r\n/g, '\n'), `${id} ${name}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
 });

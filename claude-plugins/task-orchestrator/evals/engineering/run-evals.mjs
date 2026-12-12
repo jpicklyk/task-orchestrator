@@ -236,6 +236,8 @@ export function buildRepo(scenario, work) {
   git(work, ['commit', '-q', '-m', 'initial']);
   if (layered) {
     copyFixtureTree(join(fx, 'change'), work);
+    // a Windows copy keeps the source mtime, so a change of the same size can look unchanged to the index: rehash all
+    git(work, ['read-tree', '--empty']);
     git(work, ['add', '-A']);
     git(work, ['commit', '-q', '-m', scenario.changeMessage || scenario.title]);
   }
