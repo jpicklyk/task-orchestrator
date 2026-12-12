@@ -32,10 +32,11 @@ export function toolSchemas(repo) {
 }
 
 /** What one session is told: the runner instructions to follow, its scenario and the tool definitions. */
-export function buildPrompt(repo, out, id) {
+export function buildPrompt(repo, out, id, core) {
   const runner = `${repo}/claude-plugins/task-orchestrator/evals/lib/runner.md`
   return [
-    `Follow ${runner}. Repo root: ${repo}. Out dir: ${out}. Scenarios file: ${out}/scenarios.json. Scenario id: ${id}. You have no write tool: ignore the output path step and reply with ONLY the JSON object.`,
+    `Follow ${runner}. Repo root: ${repo}. Out dir: ${out}. Scenarios file: ${out}/scenarios.json. Scenario id: ${id}. You have no write tool: ignore the output path step and reply with ONLY the JSON object.`
+      + (core ? ` Core file: ${out}/${core}.` : ''),
     '',
     '## Tool definitions',
     'The session you role-play has these Task Orchestrator tools. You cannot call them.',
@@ -51,13 +52,13 @@ function main([repo, out, n, models, only]) {
   for (const model of models.split(','))
     for (const s of scenarios)
       for (let r = 1; r <= Number(n); r++)
-        if (!only || s.id.includes(only)) jobs.push({ model, id: s.id, r })
+        if (!only || s.id.includes(only)) jobs.push({ model, id: s.id, core: s.core, r })
 
   function run(j) {
     const output = path.join(out, `runs-${j.model}`, j.id, `r${j.r}.json`).replaceAll('\\', '/')
     if (fs.existsSync(output)) return Promise.resolve()
     fs.mkdirSync(path.dirname(output), { recursive: true })
-    const prompt = buildPrompt(repo, out, j.id)
+    const prompt = buildPrompt(repo, out, j.id, j.core)
     const args = ['-p', '--model', j.model, '--effort', 'medium', '--setting-sources', 'project', '--strict-mcp-config',
       '--tools', 'Read', '--add-dir', repo, out]
     return new Promise((resolve) => {

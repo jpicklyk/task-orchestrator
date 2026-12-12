@@ -66,6 +66,14 @@ test('a condition without the skill reads only its session log', () => {
   assert.match(hist['hist/summary.md'], /some-skill/)
 })
 
+test('a condition with a core file carries it on its scenario, and no other condition does', () => {
+  const scen = buildScenarios({ probes: { p: 'e' }, plan: { p: ['compact-noskill', 'compact-injected'] }, skillFiles: ['repo:s'] })
+  assert.deepEqual(scen.map((s) => ['core' in s, s.core, s.skills_available, s.read_in_order]), [
+    [false, undefined, false, ['out:hist/summary.md']],
+    [true, 'inject/compact.md', true, ['out:hist/summary.md']],
+  ])
+})
+
 test('a batch list under another name is one call per element', () => {
   for (const name of ['operations', 'transitions', 'notes']) {
     const got = calls({ actions: [{ kind: 'advance', args: { seatToken: 't', [name]: [{ trigger: 'start' }] } }] })

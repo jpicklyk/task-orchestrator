@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { failedChecks } from './grade.mjs'
-import { scenariosJson } from './scenarios.mjs'
+import { CONDS, scenariosJson } from './scenarios.mjs'
 
 export const call = (kind, args = {}) => ({ kind, args })
 export const answer = (...actions) => ({ actions, notes: '' })
@@ -53,7 +53,7 @@ export function setTests({ metaUrl, CHECKS, generate, good, miss, conds }) {
     assert.ok(fs.existsSync(path.join(repo, SKILL_FILE.slice(5))))
     const logs = Object.keys(buildHistories()).map((f) => `out:${f}`)
     for (const s of buildScenarios()) {
-      assert.equal(s.read_in_order.includes(SKILL_FILE), s.cond !== 'compact-noskill', s.id)
+      assert.equal(s.read_in_order.includes(SKILL_FILE), CONDS[s.cond].skills, s.id)
       assert.ok(s.read_in_order.some((f) => logs.includes(f)), s.id)
     }
   })
