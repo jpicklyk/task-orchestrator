@@ -13,7 +13,8 @@ not found by the reviewer after.
    hit file gets one disposition, either an edit (naming the line) or no edit (naming why). A
    search with no hits is still reported, as 0.
 3. **Docs sweep.** Whenever the item changes or adds a script, a hook, a tool or a command, search its file
-   name and the name users know it by, across the search scope. Every file that mentions it gets
+   name and the name users know it by; whenever it cuts a document or a section of one, search
+   the file name, the cut heading and the link target; both across the search scope. Every file that mentions it gets
    one disposition: edited here, owned by a sibling item (its short id), left alone (naming why),
    or unowned. Report an unowned file so the orchestrator can route it before review.
 4. **Key-noun sweep after a blocking finding.** A fix cycle that follows a finding starts with a

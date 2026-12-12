@@ -15,11 +15,11 @@ const LINE =
   'including 0 hits.'
 const DOCS_LINE =
   'Docs sweep: for every script, hook, tool or command this item changes or adds, grep its file name and ' +
-  'user-facing name across the whole repository; give every hit file one disposition in ' +
+  'user-facing name, and for every document or section of one it cuts, grep that document name, the cut heading text and every link to it, across the whole repository; give every hit file one disposition in ' +
   'your planning note (edit in this item; owned by sibling <short>; no edit, with the reason; unowned) and ' +
   'report the grep in sweep as kind docs, listing unowned hit files in unowned.'
 const EMPTY_SWEEP_LINE =
-  'sweep: [] only when this item changes no enumerated surface and no script; otherwise one entry per grep, 0 hits included.'
+  'sweep: [] only when this item changes no enumerated surface, no script and no cut document or section; otherwise one entry per grep, 0 hits included.'
 const SCENARIO_LINE = 'testPlanScenarios: list every scenario id your test-plan note numbers, in order, one id per entry, written exactly as the test plan writes it, never a range.'
 
 const countOf = (line) => (text) => text.split(line).length - 1

@@ -1160,8 +1160,9 @@ const SCAN_WORDS = ['returns', 'throws', 'falls back', 'catches', 'calls', 'if',
  * Splits text into lines and removes every line containing a behaviour word as a
  * whole word (case-insensitive): returns, throws, falls back, catches, calls, if,
  * when, otherwise, instead — except a line whose trimmed form starts with
- * 'runtime call order:', which is always kept. `text` is the kept lines rejoined
- * with "\n"; `stripped` is the removed lines in order.
+ * 'runtime call order:', which is always kept, and a comment line (trimmed start
+ * '/**', '*' or '//'), which is kept and never scanned. `text` is the kept lines
+ * rejoined with "\n"; `stripped` is the removed lines in order.
  */
 function scanDeclarations(text) {
   const lines = String(text).split('\n')
@@ -1169,6 +1170,12 @@ function scanDeclarations(text) {
   const stripped = []
   for (const line of lines) {
     if (line.trim().toLowerCase().startsWith('runtime call order:')) {
+      kept.push(line)
+      continue
+    }
+    // Comment lines pass through unscanned. Twin: scanReport in scripts/run-exec-lib.mjs.
+    // The pattern spells its slashes and stars as escapes so the core-purity test's comment stripper never reads it as a comment.
+    if (/^\s*(?:\/\x2a\x2a|\*|\/\x2f)/.test(line)) {
       kept.push(line)
       continue
     }
@@ -1816,12 +1823,12 @@ function promptReturn(stage, item, plan) {
     )
     lines.push(
       'Docs sweep: for every script, hook, tool or command this item changes or adds, grep its file name and ' +
-        'user-facing name ' + docsSweepScope(plan) + '; give every hit file one disposition in ' +
+        'user-facing name, and for every document or section of one it cuts, grep that document name, the cut heading text and every link to it, ' + docsSweepScope(plan) + '; give every hit file one disposition in ' +
         'your planning note (edit in this item; owned by sibling <short>; no edit, with the reason; unowned) and ' +
         'report the grep in sweep as kind docs, listing unowned hit files in unowned.'
     )
     lines.push(
-      'sweep: [] only when this item changes no enumerated surface and no script; otherwise one entry per grep, 0 hits included.'
+      'sweep: [] only when this item changes no enumerated surface, no script and no cut document or section; otherwise one entry per grep, 0 hits included.'
     )
     const noTurnShapes = plan && plan.project && Array.isArray(plan.project.redProofShapesWithoutOrchestrator)
       ? plan.project.redProofShapesWithoutOrchestrator.filter((s) => typeof s === 'string' && s.trim() !== '').map((s) => s.trim())

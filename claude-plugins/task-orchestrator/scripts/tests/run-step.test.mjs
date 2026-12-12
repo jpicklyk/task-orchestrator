@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { loadWaveCore } from '../lib/wave-core.mjs'
 import { initState, next, stageResult, resultFromState } from '../run-exec-lib.mjs'
 import { sessionTrackingClean } from '../../hooks/lib/parsed-formats.mjs'
+import { retroMetrics } from '../lib/retro-metrics.mjs'
 import {
   STEP_CONTRACT, EXECUTOR_CONTRACT, EXECUTOR_KINDS, DECIDE_KINDS, DECIDE_SCHEMAS, findTokenKey, liveOwedOpen,
   checkDecide, mergeProvenanceBody, declaredPlannerOf,
@@ -1273,7 +1274,7 @@ test('FC2: a mechanical review Fail reseats the fix seat on the open run, dispat
   assert.equal(fix.length, 1, 'one fresh implementer-a1 seat')
   const prompt = fix[0].agent.prompt
   assert.match(prompt, /FIX CYCLE A1/)
-  assert.ok(prompt.includes("work only blocking findings B1 in the item's review register"), 'the ruling clause of a mechanical cycle names the blocking ids')
+  assert.ok(prompt.includes("work only findings B1 in the item's review register"), 'the ruling clause of a mechanical cycle names the blocking ids')
   const re = dispatches(ex, 'reviewer-a1:aaaaaaaa')
   assert.equal(re.length, 1, 'one fresh reviewer-a1')
   assert.ok(re[0].agent.prompt.includes('B1'), 'the re-review prompt carries the blocking finding')
@@ -3611,4 +3612,29 @@ test('8934e6dd S1 (O4): the rejected carry-ins of every resumed generation count
   put(['plan', 'g2'], 'late-carry-ins.json', [rejected(4, B)])
   assert.equal(ex.run().code, 0)
   assert.match(closedText(ex), /; carry-ins rejected 4; ownership declared 0\nneeds: /)
+})
+
+// Issue 845: a fix cycle that is not a recorded Fail, and every in-run re-review, reach extra-seats.
+const extraLine = (ex) => lastProvenanceBody(ex, 'aaaaaaaa').split(/\r?\n/).find((l) => l.startsWith('extra-seats=')) || ''
+const cyclesOf = (ex) => retroMetrics({ items: [{ id: 'aaaaaaaa-1111-4111-8111-111111111111', type: 'feature-task', runId: 'r-1', delegationMetadata: lastProvenanceBody(ex, 'aaaaaaaa'), sessionTracking: null }] }).fixCycle.cycles
+
+test('RS-1: an observation-fix cycle writes an implementer-a1 extra-seats row of cause review', () => {
+  const ex = runToDone(obsOpts({ delegationMetadata: true, reviewOutcomes: [OBS('implementer')] }))
+  assert.match(extraLine(ex), /implementer-a1:[^:,]+:[^:,]+:[^:,]+:review/)
+  assert.equal(ex.readState().phase, 'closed')
+})
+
+test('RS-2: a mechanical Fail run also records its re-review as a reviewer-a1 row of cause review', () => {
+  const ex = runToDone(fixCycleOpts({ delegationMetadata: true }))
+  const line = extraLine(ex)
+  assert.match(line, /implementer-a1:/)
+  assert.match(line, /reviewer-a1:[^:,]+:[^:,]+:[^:,]+:review/)
+})
+
+test('RS-3: retroMetrics counts cycle 1 from both rewritten bodies', () => {
+  const obs = cyclesOf(runToDone(obsOpts({ delegationMetadata: true, reviewOutcomes: [OBS('implementer')] })))
+  assert.deepEqual(obs.map((c) => c.cycle), [1])
+  const fail = cyclesOf(runToDone(fixCycleOpts({ delegationMetadata: true })))
+  assert.deepEqual(fail.map((c) => c.cycle), [1])
+  assert.ok(fail[0].seats.includes('reviewer-a1') && fail[0].seats.includes('implementer-a1'))
 })

@@ -291,6 +291,16 @@ test('P-scan: declarations containing a behaviour word are redacted exactly as i
   assert.equal(out.prompt.includes('returns a value'), false)
 })
 
+test('P-scan-doc: a doc-comment line in the declarations reaches the in-run and the reseat test-author prompts', () => {
+  const { doc } = makeDoc()
+  const core = realCore()
+  const text = '/**\n * Returns the id when found.\n */\nfun find(id: String): Item?'
+  assert.ok(inRunTestAuthorPrompt(core, doc, text).includes(' * Returns the id when found.'))
+  const out = callReseat(core, doc, makeResult(doc), SHORT, 'test-author-a1', { pre: C2, declarations: text })
+  assert.equal(out.ok, true, JSON.stringify(out))
+  assert.ok(out.prompt.includes(' * Returns the id when found.'))
+})
+
 test('S3 (CLI): --declarations <file> is read as plain text and reaches the HANDOFF', () => {
   const { doc } = makeDoc()
   const dir = mkdtempSync(join(tmpdir(), 'reseat-cli-'))
@@ -941,5 +951,73 @@ test('d0c4f620: a base owning neither note (planner, implementer with no notes) 
     assert.equal(out.prompt.includes('Rewrite '), false, seat)
     // a non-writing base (planner) gets the ruling clause alone; a writing base keeps the commit sentence
     assert.ok(fixCycleLine(out.prompt).endsWith(seat === 'planner-a1' ? 'cites.' : 'never the whole tree.'), seat)
+  }
+})
+
+// ── #720: findings wording, the base seat's VERIFY, the breach clause ───────────────────────────
+
+const IMPL_VERIFY = { name: 'impl', command: 'echo impl-verify', seats: ['implementer'] }
+const AUTHOR_VERIFY = { name: 'author', command: 'echo author-verify', seats: ['test-author'] }
+
+function verifyDoc() {
+  const item = itemFixture({ short: SHORT, stages: stageList() })
+  const args = planFixture({ items: [item], project: { verify: [IMPL_VERIFY, AUTHOR_VERIFY] } })
+  return { contract: 'run-wave/plan-doc-v1', args, meta: {} }
+}
+
+function verifyBlockOf(text) {
+  const i = text.indexOf('VERIFY:')
+  if (i === -1) return ''
+  const rest = text.slice(i)
+  const j = rest.indexOf('\n\n')
+  return j === -1 ? rest : rest.slice(0, j)
+}
+
+test('#720 R1: a findings reseat names the ids without calling them blocking', () => {
+  const { doc } = makeDoc()
+  const out = callReseat(realCore(), doc, makeResult(doc), SHORT, 'implementer-a1', { pre: C2, findings: ['O2'] })
+  assert.equal(out.ok, true, JSON.stringify(out))
+  const line = fixCycleLine(out.prompt)
+  assert.ok(line.startsWith("FIX CYCLE A1: work only findings O2 in the item's review register."), line)
+  assert.equal(/blocking/i.test(line), false, line)
+})
+
+test('#720 R2: an implementer fix seat gets the base implementer VERIFY block, and the plan is not mutated', () => {
+  const doc = verifyDoc()
+  const before = JSON.stringify(doc)
+  const state = initState(doc, 'A')
+  state.outs[`${SHORT}:planner`] = PLANNER_OUT
+  state.outs[`${SHORT}:implementer`] = IMPL_OUT
+  state.outs[`${SHORT}:declarations-extractor`] = DECL_NONE
+  const inRun = verifyBlockOf(prompt(realCore(), doc, state, SHORT, 'implementer'))
+  assert.ok(inRun.includes('echo impl-verify'), inRun)
+  const out = callReseat(realCore(), doc, makeResult(doc), SHORT, 'implementer-a2', { pre: C2 })
+  assert.equal(out.ok, true, JSON.stringify(out))
+  const block = verifyBlockOf(out.prompt)
+  assert.equal(block, inRun)
+  assert.ok(!block.includes('echo author-verify'), block)
+  assert.equal(JSON.stringify(doc), before, 'the input plan is unchanged')
+  assert.deepEqual(doc.args.project.verify[0].seats, ['implementer'])
+})
+
+test('#720 R3: a test-author fix seat gets the test-author VERIFY entries only', () => {
+  const doc = verifyDoc()
+  const out = callReseat(realCore(), doc, makeResult(doc), SHORT, 'test-author-a1', { pre: C2, declarations: 'export function f(x)' })
+  assert.equal(out.ok, true, JSON.stringify(out))
+  const block = verifyBlockOf(out.prompt)
+  assert.ok(block.includes('echo author-verify'), block)
+  assert.ok(!block.includes('echo impl-verify'), block)
+})
+
+test('#720 R4: a breach reseat with no findings and no carry-ins names no ruling and redoes the base seat work', () => {
+  for (const planner of [['amendments'], null]) {
+    const list = stageList()
+    if (planner) list.find((s) => s.seat === 'planner').notes = [...(list.find((s) => s.seat === 'planner').notes || []), ...planner]
+    const { doc } = makeDoc({ list })
+    const out = callReseat(realCore(), doc, makeResult(doc), SHORT, 'implementer-a1', { pre: C2, cause: 'breach' })
+    assert.equal(out.ok, true, JSON.stringify(out))
+    const line = fixCycleLine(out.prompt)
+    assert.ok(line.includes("redo the implementer seat's work from the item's notes"), line)
+    assert.equal(/ruling|Amendment|blocking/i.test(line), false, line)
   }
 })

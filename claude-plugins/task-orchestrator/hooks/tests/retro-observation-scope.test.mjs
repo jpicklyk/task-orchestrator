@@ -331,14 +331,9 @@ test("S15: hooks/README.md says the triage signal is an observation whose title 
   assert.ok(readme.includes("whose title or summary names one of the group's runs"), 'README triage paragraph');
 });
 
-test('S16: session-retrospective SKILL.md Step 1 reads observations with fields summary and keeps only rows naming an in-scope id', () => {
-  const raw = readFileSync(join(PLUGIN, 'skills', 'session-retrospective', 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
-  const start = raw.search(/^## Step 1\b[^\n]*$/m);
-  assert.ok(start >= 0, 'Step 1 heading exists');
-  const rest = raw.slice(start + 1);
-  const next = rest.search(/^## /m);
-  const step1 = flat(next >= 0 ? rest.slice(0, next) : rest);
+test('S16: session-retrospective gather.md reads observations with fields summary and keeps only rows naming an in-scope id', () => {
+  const step1 = flat(readFileSync(join(PLUGIN, 'skills', 'session-retrospective', 'references', 'gather.md'), 'utf8'));
   for (const needle of ['fields: ["summary"]', 'names an in-scope id', '8 or more characters', 'createdAfter', 'retro-reported']) {
-    assert.ok(step1.includes(needle), 'Step 1 names ' + needle);
+    assert.ok(step1.includes(needle), 'gather.md names ' + needle);
   }
 });

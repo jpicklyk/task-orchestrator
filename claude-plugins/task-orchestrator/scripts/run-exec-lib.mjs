@@ -415,6 +415,18 @@ function noteLimitSentences(baseStage, keys) {
   return out
 }
 
+// A copy of plan whose project.verify entries that list baseSeat also list seat; the input is not mutated.
+function withFixSeatVerify(plan, baseSeat, seat) {
+  const verify = plan && plan.project && plan.project.verify
+  if (!Array.isArray(verify)) return plan
+  const copy = verify.map((v) => (
+    v && Array.isArray(v.seats) && v.seats.includes(baseSeat) && !v.seats.includes(seat)
+      ? Object.assign({}, v, { seats: [...v.seats, seat] })
+      : v
+  ))
+  return Object.assign({}, plan, { project: Object.assign({}, plan.project, { verify: copy }) })
+}
+
 /**
  * The escalation step of a new fix-cycle row: 1 + the earlier ledger rows of the same base seat
  * (lower cycle, another seat id) whose cause is review or test. A row with no cause (written before
@@ -448,8 +460,11 @@ function escalationStep(ledger, seat, baseSeat, cycle) {
  * then a limit sentence for each key the line names that the base stage's noteLimits carries),
  * CEILING_STOP_LINE when an escalated cycle runs at the policy escalation ceiling, and the Method B
  * addendum on Method B plans. opts.findings (string[], cause review only) is the mechanical class: the
- * line's ruling clause becomes "work only blocking findings <ids> in the item's review register", so no
- * amending planner runs. opts.carryIns (string[], cause carry-in on a planner-v1 base only) names carry-in
+ * line's ruling clause becomes "work only findings <ids> in the item's review register", so no
+ * amending planner runs. The prompt's plan is a copy in which every project.verify entry that lists the base
+ * seat also lists the fix seat, so the fix seat gets the base seat's VERIFY commands. With cause breach and neither
+ * findings nor carry-ins, the ruling clause is "redo the <base> seat's work from the item's notes; this seat
+ * replaces one that breached" (no ruling or amendment is named). opts.carryIns (string[], cause carry-in on a planner-v1 base only) names carry-in
  * notes written after the plan: CARRY-INS lists the plan item's carryIns then each given key not in it
  * (the plan is not mutated), and the FIX CYCLE ruling clause names the given keys. Each key must start
  * 'carry-in-', not be 'carry-in-dispositions' and be at most 200 chars, else invalid args. opts =
@@ -563,7 +578,8 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   }
   // The server knows only the base seat: the fix cycle reads the base seat's token file.
   const tokenFile = core.seatTokenFile(plan, item, baseStage)
-  const promptPlan = tokenFile ? Object.assign({}, plan, { serverRunId: null }) : plan
+  const verifyPlan = withFixSeatVerify(plan, baseSeat, seat)
+  const promptPlan = tokenFile ? Object.assign({}, verifyPlan, { serverRunId: null }) : verifyPlan
   const promptItem = carryIns
     ? Object.assign({}, item, {
       carryIns: [...(item.carryIns || []), ...carryIns.filter((k) => !(item.carryIns || []).includes(k))],
@@ -583,7 +599,7 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   let rulingClause
   let namedKeys
   if (findings) {
-    rulingClause = `work only blocking findings ${findings.join(', ')} in the item's review register.`
+    rulingClause = `work only findings ${findings.join(', ')} in the item's review register.`
     namedKeys = ownedRewrites
   } else if (carryIns) {
     const keyList = carryIns.join(', ')
@@ -600,6 +616,9 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
         ? ' Put the carry-in dispositions in that ruling, never in the frozen planning note.'
         : ' Put the carry-in dispositions in that section, never in the frozen planning note.'
     }
+  } else if (cause === 'breach') {
+    rulingClause = `redo the ${baseSeat} seat's work from the item's notes; this seat replaces one that breached.`
+    namedKeys = ownedRewrites
   } else if (hasAmendmentsNote) {
     rulingClause = `work only ruling A${cycle} in the item's ${rulingsKey} note and the blocking findings it cites.`
     namedKeys = [rulingsKey, ...ownedRewrites]
@@ -850,13 +869,17 @@ export function stageResult(core, doc, state, idOrShort, seat, finalText, opts =
 /**
  * scanReport(core, text) -> {clean, hits:[{line (1-based), word}], redacted}.
  * hits.length === core.scanDeclarations(text).stripped.length by construction (the core's own
- * word list, core.SCAN_WORDS, the same 'runtime call order:' exemption; one hit recorded per stripped line).
+ * word list, core.SCAN_WORDS, the same 'runtime call order:' and comment-line exemptions; one hit
+ * recorded per stripped line).
  */
 export function scanReport(core, text) {
   const lines = String(text).split('\n')
   const hits = []
   lines.forEach((line, idx) => {
     if (line.trim().toLowerCase().startsWith('runtime call order:')) return
+    // Comment lines are exempt. Twin: scanDeclarations in workflows/implement-wave.js.
+    const lead = line.trimStart()
+    if (lead.startsWith('/**') || lead.startsWith('*') || lead.startsWith('//')) return
     for (const w of core.SCAN_WORDS) {
       const re = new RegExp(`\\b${w.replace(/ /g, '\\s+')}\\b`, 'i')
       if (re.test(line)) {

@@ -30,22 +30,7 @@ Gate loop, before every `advance`: read the gate (`items_read` `context`), fill 
 
 ## Step 1 - Gather Scope and Numbers
 
-**Items.** Per `--run`: `runs_read` `get` (`rootId`, `scopeId`, `marks`), `seats` (`ended: true`) and `frontier`. Members are the distinct seat `itemId`s plus the frontier's `waiting` and `inFlight` ids, deduplicated on 8 hex characters; with none, the `scopeId` overview. A root UUID is the whole scope (`items_read` `list`, `ancestorId`, `limit: 200`). With neither, list `role: terminal` items modified in the last 24h under the project root (`## Project Scope` or `project.rootId`), else unscoped.
-
-**Run marks.** `Run marks: <run8> <keys>` goes in `session-metrics`; `retro-retry` or `retro-failed` is a friction finding, `retro-skipped` reads "triaged low-signal". A run is **stale** only when the dispatch directive says its scope never completed or, for a manual run, when its `scopeId` item is not terminal, `runs_read` `list` (`rootId`) shows no open or paused run with that `scopeId` and its newest run closed over 7 days ago; a scope merely not terminal yet is not stale. A stale run's title is `[stale] Retrospective - ...`, its header `Stale: scope <8hex> never completed - not a delivery review`; 3d reads its unfinished items as abandoned.
-
-**Numbers.** Run once, before the notes (helper: run-wave SKILL.md, Step 0); every figure comes from this JSON:
-
-```
-node "<helper>" retro-metrics --root <rootId> --run <runId> [--run <runId>]... [--session-dir "<dir>"]
-```
-
-**Notes.** Per item (20 at most) `get` only its closure-record note (`notePurposes` key; unmarked: `session-tracking`). Defect inputs:
-
-- **Observations:** `list` `type: agent-observation`, `createdAfter` the earliest run `openedAt` (no `--run`: earliest in-scope `createdAt`, else now minus 24h), `fields: ["summary"]`, `limit: 200`; keep only rows whose title or summary names an in-scope id (8 hex compared; run labels of 8 or more characters count); skip `retro-reported`; `get` `observation-detail` (20 at most).
-- **Review record:** only items with a fix cycle (`after A<n>`) or Deviations or Friction not `none` (at most 10): `get` the finding-dispositions note (unmarked: `orchestrator-confirmation`); for its `follow-up` and `accepted:` lines read the findings-register note once (unmarked: `review-checklist`, else the first review note).
-
-A `measured: false` document or section is a gap: say so. No items in scope, or no closure-record note: exit with `No implementation run data found. Nothing to retrospect.`
+Gather the items in scope, the run marks, the `retro-metrics` numbers and the notes as [`references/gather.md`](references/gather.md) says, and exit there when nothing is in scope.
 
 ## Step 2 - Aggregate
 
@@ -77,19 +62,7 @@ Recurrence: upsert `evidence-<YYYY-MM-DD>-<retro-short-id>` (role `work`), updat
 
 ## Step 7 - Proposals
 
-For each trend touched in Step 6 with **Sessions >= 2** (a standing trend only when this run raised a finding and an earlier evidence note recorded one):
-
-**7a** Find or create the `Improvement Proposals` root item (unscoped, as 5a).
-
-### 7b. Create proposal items
-Scope is its trend's: a `project-*` tag is project scope (`project-specific`); any other trend is `product` when every F-line routed to it this run is `scope=product`, else `global-process`. Create it (`type: "improvement-proposal"`, `tags: ["improvement-proposal"]`, `priority: "low"`, title `Proposal: <concrete change>`) under the 7a container (project scope: the per-project container, [`references/routing.md`](references/routing.md)). Fill its `proposal` note straight after the create, or `review-proposals` is blocked:
-
-```to-call
-{"tool": "notes_write", "op": "upsert", "args": {"itemId": "<proposal-uuid>", "key": "proposal", "role": "queue", "body": "Problem and evidence: <pattern, retrospective ids, sessions>.\nChange: <exact YAML or rule text, skill file and section, or hook event, matcher and purpose>.\nExpected effect: <measurable effect and how later runs measure it>.\nBlast radius: <schemas, skills or agents touched>.\nScope: <product | global-process | project-specific; target rootId when project-specific>."}}
-```
-
-### 7c. GitHub issues (product-scope proposals only)
-Best-effort: a failure is a one-line reason, the retrospective continues. Gate, guard, dedup, template, record-back: [`../_shared/github-feedback.md`](../_shared/github-feedback.md).
+For each trend touched in Step 6 with **Sessions >= 2** (a standing trend only when this run raised a finding and an earlier evidence note recorded one), create and fill a proposal and file a product-scope one upstream as [`references/routing.md`](references/routing.md#proposals) says.
 
 ## Step 8 - Meta-Evaluation
 

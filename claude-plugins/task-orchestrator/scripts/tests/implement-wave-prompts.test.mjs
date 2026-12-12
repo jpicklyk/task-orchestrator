@@ -331,6 +331,14 @@ test('T-scan: scanDeclarations strips behaviour-word lines and keeps runtime cal
   assert.ok(stripped.some((l) => l.includes('this line throws on failure')), 'stripped must record the removed throws-line')
 })
 
+test('T-scan-doc: scanDeclarations keeps comment-led lines and still strips signature lines with behaviour words', () => {
+  const core = loadCore(SCRIPT_PATH)
+  const lines = ['/**', '   * Returns the id when found.', '   */', '  // calls foo if bar', '/** throws on empty */', 'fun find(id: String): Item?', 'export function f(x) // returns a value', 'function foo(x) returns bar', 'runtime call order: calls x']
+  const { text, stripped } = core.scanDeclarations(lines.join('\n'))
+  assert.deepEqual(text.split('\n'), [...lines.slice(0, 6), lines[8]])
+  assert.deepEqual(stripped, [lines[6], lines[7]])
+})
+
 // ---- handoff wiring sanity (part 12) ----
 
 test('handoff: implementer prompt carries the planner handoff fields when outs are supplied', () => {
