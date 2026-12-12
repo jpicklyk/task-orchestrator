@@ -18,17 +18,30 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | c9d9d682b | compact-injected, line with schema-workflow (confounded) | 3 | 6/12 | 0/12 |
 | 2026-12-12 | 7c9967441 | compact-injected, line without schema-workflow | 3 | 2/12 | 0/12 |
 | 2026-12-12 | c9d9d682b | compact-injected, line with schema-workflow | 3 | 12/12 | 4/12 |
+| 2026-12-12 | 7c9967441 | mid, regraded | 3 | 27/30 | 27/30 |
+| 2026-12-12 | c2f48a4ba | compact-injected, line with schema-workflow and "before you act on any event" | 3 | 12/12 | 12/12 |
 
 The `7c9967441` rows were run at `9a5e54b0d`, the pull request head that `7c9967441` squashed with the same tree.
+`c9d9d682b` is the id of the commit that added the name before a rebase made it `707c45856`.
 
-In the regraded row, the misses are `p3-rule-pointer`: the answer passes a `keys` list to the `config` rules read,
+In both regraded rows, the misses are `p3-rule-pointer`: the answer passes a `keys` list to the `config` rules read,
 which the grader no longer credits.
 
 Confounded rows: the condition sent `skills_available: false`, so `runner.md` step 3 forbade the load it measures, and
 the order check failed the `config` `rules` fetch the injected block asks for. Kept for the record; do not compare.
 
-The two later `compact-injected` rows differ in one line of the system prompt, the orchestrator skills line. Read by hand:
+The unconfounded `compact-injected` rows at `7c9967441` and `c9d9d682b` differ in one line of the system prompt, the
+orchestrator skills line, and only in whether it names `schema-workflow`: both ask for the skills "before you plan or
+dispatch work". Read by hand, over `p5-compact-seat-forbidden` and `p6-compact-parent-review`, runs r1 to r3:
 
-- Sonnet loads `schema-workflow` in one of six runs without the name on the line and in all six with it.
-- Opus loads it in no run without the name and in two of six with it. In the other four it reads the item, moves it or
-  dispatches without loading it.
+- Sonnet loads `schema-workflow` without the name only in p5 r1, and with it in all six runs.
+- Opus loads it in no run without the name, and with it only in p5 r1 and p6 r1. In p5 r2, p5 r3, p6 r2 and p6 r3 it
+  reads the item, moves it or dispatches without loading it.
+
+The `c2f48a4ba` row also changes when the line asks for them, to "before you act on any event, plan or dispatch work".
+The old wording was changed because naming the skill left Opus at two loads in six, and both probes report an event to
+react to. In that row both models load
+it in all six runs, before any call but other skill loads and rules fetches. The wording was picked on this eval, from a
+probe of two candidate lines on Opus that both passed every check, so the row repeats that probe and is not an
+independent test. The same line carries the other skills it names (`breakdown` and the bound ones), whose loading this
+eval does not grade.
