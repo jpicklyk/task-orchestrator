@@ -194,3 +194,15 @@ test('the prompt defines the tools and director ops each role-play set calls', (
   }
   assert.ok(calls > 0)
 })
+
+test('a describe call runs nothing, alone or as the flag of a batch', () => {
+  const describe = { kind: 'items_write', args: { describe: true, ops: [{ op: 'repin' }] } }
+  assert.deepEqual(calls({ actions: [describe, { kind: 'items_read', args: { select: 'get', describe: true } }] }), [])
+  assert.equal(calls({ actions: [describe, { kind: 'Reply', args: { text: 'x' } }] }).length, 1)
+  assert.equal(calls({ actions: [{ kind: 'items_write', args: { describe: false, ops: [{ op: 'repin' }] } }] }).length, 1)
+})
+
+test('a wait told in an action field is prose, not the command it mentions', () => {
+  const [c] = calls({ actions: [{ kind: 'other', args: { action: 'end the turn, then run step --result r.json' } }] })
+  assert.equal(body(c), '')
+})
