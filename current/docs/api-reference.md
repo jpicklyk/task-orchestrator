@@ -106,7 +106,10 @@ it goes dangling if that root's document is deleted). Document-sourced links kee
 `type` cannot be cleared; a changed type is checked against the destination root's declared types. A patch that moves
 the item to another root also checks its type and traits, changed or not, against the destination root: an undeclared
 name is one `schema_violation` naming every undeclared type and trait, and nothing is written or converted (an item
-with no type, or with the legacy stored type `untyped`, still moves; the item's descendants are not checked). A
+with no type, or with the legacy stored type `untyped`, still moves). Every descendant whose root changes is checked
+the same way against the destination root: any with an undeclared type or trait refuses the move as one
+`schema_violation` that names up to five of them by id with their undeclared names and counts the rest (`+N more`),
+before anything is written. A
 reparent that would turn a stored `blocks` dependency into one between an item and its own ancestor or descendant, or
 that would close a chain of stored `blocks` edges back through the parent-completes-after-its-children rule, is
 `invalid_request` whose violation names the moved item (`itemId`), with the edge's descendant end (for a chain, the
