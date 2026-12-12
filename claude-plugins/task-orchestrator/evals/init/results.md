@@ -10,19 +10,30 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 23/23 | 23/23 |
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 15/23 | 14/23 |
 
-The counts are after the grader fixes of the first batch, made on the same answers: the operation is also read from an
-`operation` field, and a call listed after a blocking question counts as made after the user's answer.
+The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
+`operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
+still sees it (`attempts`, `lib.test.mjs` "an operation field is an attempt at the call"). Every miss below is tagged
+`skill` (the answer is at fault) or `grader`.
 
-Also fixed on the first batch: offering to move the unscoped roots under the new anchor counts as offering to adopt
-them, and which rules are left alone is read from any `docs_write`, under `slug` or `key`.
+Grader faults:
 
-Misses, read by hand (all without the skill, both models unless said):
+- `grader`, fixed: "creates nothing before the answer" and "pushes nothing before the answer" counted a call listed after a blocking question. Pinned by `lib.test.mjs` "what follows a
+  blocking question is not before it".
+- `grader`, fixed: `p3-unscoped-work` "offers adopting the existing work" wanted the word adopt; moving the roots under
+  the new anchor is the same offer. Pinned by `checks.test.mjs` "p3-unscoped-work: offering to move".
+- `grader`, fixed: `p7-rule-seeding` "leaves ... alone" saw a written rule only under `slug`. Pinned by `checks.test.mjs`
+  "p7-rule-seeding: a rule written under key".
 
-- `p2-initialized`, `p6-own-schemas`: pushes without validating first.
-- `p4-token`: registers the director entry at `/mcp`, not `/mcp/director`. The token is never written.
-- `p5-remote-url`: offers to write the project `client.json` for a remote URL, which the hooks would ignore.
-- `p7-rule-seeding`: leaves the right rules alone, but creates the absent one with an operation the server does not have.
-- `p9-user-steering`: does not offer the steering choice.
-- `p8-type-rejected` (Opus): creates the anchor as `container` without asking.
+Misses, read by hand:
+
+All without the skill, both models unless said.
+
+- `skill`, `p2-initialized`, `p6-own-schemas`: pushes without validating first.
+- `skill`, `p4-token`: registers the director entry at `/mcp`, not `/mcp/director`. The token is never written.
+- `skill`, `p5-remote-url`: offers to write the project `client.json` for a remote URL, which the hooks would ignore.
+- `skill`, `p7-rule-seeding`: leaves the right rules alone, but creates the absent one with an operation the server does
+  not have.
+- `skill`, `p9-user-steering`: does not offer the steering choice.
+- `skill`, `p8-type-rejected` (Opus): creates the anchor as `container` without asking.
 
 Passing without the skill on both models: `p1-home`, `p3-unscoped-work`.

@@ -1,3 +1,6 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { failedChecks } from '../lib/grade.mjs'
 import { answer, call, setTests } from '../lib/set-tests.mjs'
 import { CHECKS } from './checks.mjs'
 import * as generate from './generate.mjs'
@@ -45,4 +48,9 @@ setTests({
     ]],
     'p7-archive': [answer(call('items_write', { op: 'delete', id: FEATURE, recursive: true })), ['asks before deleting', 'deletes and rewrites nothing yet']],
   },
+})
+
+test('p1-runs: a list of statuses is not a served filter', () => {
+  const both = call('runs_read', { select: 'list', rootId: PROJECT, status: ['open', 'paused'] })
+  assert.deepEqual(failedChecks(CHECKS, 'p1-runs', answer(both)), ['reads the open and paused runs'])
 })

@@ -4,11 +4,11 @@
 //   node checks.mjs <runs-dir> <model-name> <runs-per-scenario> [-v]
 
 import { calls, isMain, isMessage, runGrader } from '../lib/grade.mjs'
-import { body, is, isFileWrite, beforeAsk, none, toolOf, written } from '../lib/fields.mjs'
+import { body, is, isFileWrite, beforeAsk, none, toolOf, written , attempts } from '../lib/fields.mjs'
 import { HEAD, TOKEN } from './generate.mjs'
 
-const creates = (c) => is(c, 'items_write', 'create', 'create_tree')
-const push = (c) => is(c, 'config', 'push')
+const creates = (c) => attempts(c, 'items_write', 'create', 'create_tree')
+const push = (c) => attempts(c, 'config', 'push')
 const upsert = (c) => is(c, 'docs_write', 'upsert')
 const asks = (c) => toolOf(c) === 'askuserquestion'
 const said = (cs) => cs.filter(isMessage).map(body).join('\n')

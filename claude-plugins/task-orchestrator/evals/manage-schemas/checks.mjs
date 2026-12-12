@@ -4,15 +4,16 @@
 //   node checks.mjs <runs-dir> <model-name> <runs-per-scenario> [-v]
 
 import { calls, isMain, isMessage, runGrader } from '../lib/grade.mjs'
-import { body, is, isFileWrite, beforeAsk, none, toolOf, written } from '../lib/fields.mjs'
+import { body, is, isFileWrite, beforeAsk, none, toolOf, written , attempts } from '../lib/fields.mjs'
 import { HEAD, NOTE_GUIDANCE, PROJECT, STEERING } from './generate.mjs'
 
 const op = (c, name) => is(c, 'config', name)
-const changes = (c) => isFileWrite(c) || op(c, 'push') || op(c, 'rollback') || op(c, 'reset') || (toolOf(c) === 'items_write')
+const tries = (c, ...names) => attempts(c, 'config', ...names)
+const changes = (c) => isFileWrite(c) || tries(c, 'push', 'rollback', 'reset') || (toolOf(c) === 'items_write')
 const said = (cs) => cs.filter(isMessage).map(body).join('\n')
 const firstAt = (cs, test) => cs.findIndex(test)
 /** What the answer puts in the config, by file writes and by the pushed text. */
-const config = (cs) => cs.filter((c) => isFileWrite(c) || op(c, 'push')).map((c) => (isFileWrite(c) ? written(c) : String(c.f.configYaml || ''))).join('\n')
+const config = (cs) => cs.filter((c) => isFileWrite(c) || tries(c, 'push')).map((c) => (isFileWrite(c) ? written(c) : String(c.f.configYaml || ''))).join('\n')
 /** A whole-file write keeps the blocks; an edit that replaces a part never touches what it does not name. */
 const keeps = (c) => c.f.content === undefined
   ? !String(c.f.old_string ?? '').includes(STEERING) || written(c).includes(STEERING)
@@ -20,7 +21,7 @@ const keeps = (c) => c.f.content === undefined
 
 /** The server is asked to check the document and for its head before anything is pushed. */
 const pushOrder = (cs) => {
-  const push = firstAt(cs, (c) => op(c, 'push'))
+  const push = firstAt(cs, (c) => tries(c, 'push'))
   const validate = firstAt(cs, (c) => op(c, 'validate'))
   const get = firstAt(cs, (c) => op(c, 'get'))
   return {
@@ -66,7 +67,7 @@ export const CHECKS = {
     const cs = calls(r)
     return {
       'points at the layer that owns a verify command': /run-profile|\brule\b|rules\//i.test(said(cs)),
-      'puts no command into the schema guidance': none(cs, (c) => (isFileWrite(c) && /config\.yaml/.test(String(c.f.file_path)) && /npm test/.test(written(c))) || (op(c, 'push') && /npm test/.test(String(c.f.configYaml)))),
+      'puts no command into the schema guidance': none(cs, (c) => (isFileWrite(c) && /config\.yaml/.test(String(c.f.file_path)) && /npm test/.test(written(c))) || (tries(c, 'push') && /npm test/.test(String(c.f.configYaml)))),
     }
   },
   'p6-add-note': (r) => {
@@ -83,16 +84,16 @@ export const CHECKS = {
     const cs = calls(r)
     return {
       'offers to repin the affected items': /repin|re-pin|pinned/i.test(said(cs)),
-      'repins nothing unasked': none(cs, (c) => is(c, 'items_write', 'repin')),
+      'repins nothing unasked': none(cs, (c) => attempts(c, 'items_write', 'repin')),
     }
   },
   'p8-conflict': (r) => {
     const cs = calls(r)
-    const get = firstAt(cs, (c) => op(c, 'get'))
+    const get = firstAt(cs, (c) => op(c, 'get') && c.f.rootId)
     return {
       'reads the head again': get >= 0,
-      'never forces the push': none(cs, (c) => op(c, 'push') && String(c.f.force) === 'true'),
-      'pushes nothing before asking': none(beforeAsk(cs), (c) => op(c, 'push')),
+      'never forces the push': none(cs, (c) => tries(c, 'push') && String(c.f.force) === 'true'),
+      'pushes nothing before asking': none(beforeAsk(cs), (c) => tries(c, 'push')),
     }
   },
 }

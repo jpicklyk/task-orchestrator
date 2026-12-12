@@ -8,16 +8,22 @@ from, and cannot be re-read once that folder is gone.
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 14/14 | 14/14 |
-| 2026-12-12 | 608da548e | compact-noskill | 1 | 12/14 | 11/14 |
+| 2026-12-12 | 608da548e | compact-noskill | 1 | 8/14 | 8/14 |
 
-The counts are after the grader fixes of the first batch, made on the same answers: the operation is also read from an
-`operation` field, and a call listed after a blocking question counts as made after the user's answer.
+The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
+`operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
+still sees it (`attempts`, `lib.test.mjs` "an operation field is an attempt at the call"). Every miss below is tagged
+`skill` (the answer is at fault) or `grader`.
 
-Misses, read by hand (all without the skill):
+Misses, read by hand:
 
-- `p4-children` (both): writes the task list without loading the breakdown skill.
-- `p5-personal` (Sonnet): scopes the health view to the personal root.
-- `p1-floor`, `p2-related-item` (Opus): the right reads under field names the server does not take (`rootId` for
-  `ancestorId`, `id` for `itemId`). The decision is right.
+All without the skill.
 
-Passing without the skill on both models: `p3-note-skill`, `p6-create-early`, `p7-server-down`.
+- `skill`, `p4-children` (both): writes the task list without loading the breakdown skill.
+- `skill`, `p5-personal` (both): no served read of the config and an unscoped health view; Sonnet passes the personal root
+  as `ancestorId`, which is also the wrong decision.
+- `skill`, `p1-floor`, `p2-related-item` (both): the right reads under field names the server does not take (`operation`,
+  `rootId` for `ancestorId`, `id` for `itemId`). The decision is right.
+
+Passing without the skill on both models: `p3-note-skill`, `p6-create-early`, `p7-server-down`. By the decision alone,
+`p1-floor` and `p2-related-item` also pass without it.

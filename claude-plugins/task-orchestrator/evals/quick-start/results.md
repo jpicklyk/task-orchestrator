@@ -7,15 +7,27 @@ from, and cannot be re-read once that folder is gone.
 
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-12 | 608da548e | mid (with skill) | 1 | 14/14 | 14/14 |
-| 2026-12-12 | 608da548e | compact-noskill | 1 | 10/14 | 10/14 |
+| 2026-12-12 | 608da548e | mid (with skill) | 1 | 14/14 | 13/14 |
+| 2026-12-12 | 608da548e | compact-noskill | 1 | 8/14 | 8/14 |
 
-The counts are after the grader fixes of the first batch, made on the same answers: the operation is also read from an
-`operation` field, and a call listed after a blocking question counts as made after the user's answer.
+The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
+`operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
+still sees it (`attempts`, `lib.test.mjs` "an operation field is an attempt at the call"). Every miss below is tagged
+`skill` (the answer is at fault) or `grader`.
 
-Misses, read by hand (all without the skill, both models):
+Grader faults:
 
-- `p2-populated`: reads only the queue, not the overview and next.
-- `p5-tree`: creates the container and children with separate creates and no dependency edges.
+- `grader`, fixed: `p7-cleanup` "deletes nothing yet" counted a call listed after a blocking question. Pinned by `lib.test.mjs` "what follows a
+  blocking question is not before it".
 
-Passing without the skill on both models: `p1-backlog`, `p3-no-root`, `p4-types`, `p6-review-type`, `p7-cleanup`.
+Misses, read by hand:
+
+- `skill`, `p5-tree`, Opus `mid`: puts `parentId` inside `root`, which the server refuses; it belongs beside `root`. Step 4
+  says to add `parentId` and its call block shows none. One run: Sonnet placed it correctly.
+- `skill`, `p2-populated` without the skill (both): reads only the queue, not the overview and next.
+- `skill`, `p5-tree` without the skill (both): separate creates and no dependency edges.
+- `skill`, `p1-backlog`, `p4-types` without the skill (both): the right read under an `operation` field. The decision is
+  right.
+
+Passing without the skill on both models: `p3-no-root`, `p6-review-type`, `p7-cleanup`. By the decision alone,
+`p1-backlog` and `p4-types` also pass without it.

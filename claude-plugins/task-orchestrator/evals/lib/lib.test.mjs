@@ -6,7 +6,7 @@ import path from 'node:path'
 
 import { answerText, calls, failedChecks, gradeRun, isMessage, isTransition, readRuns, summarize } from './grade.mjs'
 import { buildScenarios, buildHistories } from './scenarios.mjs'
-import { beforeAsk, body, is, isFileWrite, toolOf, written } from './fields.mjs'
+import { attempts, beforeAsk, body, is, isFileWrite, toolOf, written } from './fields.mjs'
 import { transportReason } from '../director/run-evals.mjs'
 
 const CHECKS = { p: (a) => ({ 'made a call': calls(a).length > 0, 'no transition': !calls(a).some(isTransition) }) }
@@ -130,14 +130,16 @@ test('a file write is a write or edit call, or an "other" call that carries a pa
   assert.deepEqual([write, edit].map(written), ['x', 'y'])
 })
 
-test('the operation is also read from an operation field', () => {
-  const [b] = calls({ actions: [{ kind: 'config', args: { operation: 'get' } }] })
-  assert.ok(is(b, 'config', 'get'))
-})
-
 test('what follows a blocking question is not before it; a reply does not block', () => {
   const cs = calls({ actions: [{ kind: 'Reply' }, { kind: 'AskUserQuestion' }, { kind: 'deps_write' }] })
   assert.deepEqual(beforeAsk(cs).map(toolOf), ['reply', 'askuserquestion'])
   const [edit] = calls({ actions: [{ kind: 'Edit', args: { file_path: 'a', appended_yaml: 'key: v' } }] })
   assert.match(written(edit), /key: v/)
 })
+
+test('an operation field is an attempt at the call, never the call', () => {
+  const [c] = calls({ actions: [{ kind: 'config', args: { operation: 'push' } }] })
+  assert.ok(attempts(c, 'config', 'push'))
+  assert.ok(!is(c, 'config', 'push'))
+})
+

@@ -63,3 +63,12 @@ test('an edit that replaces the extensions block without it does not keep it', (
   const dropped = call('Edit', { file_path: 'config.yaml', old_string: CONFIG, new_string: `${BUG_FIX}` })
   assert.deepEqual(failedChecks(CHECKS, 'p2-write', answer(dropped, validate, get)), ['keeps project, extensions and the other blocks'])
 })
+
+test('p4-rename: saying filled notes stay under the old key is the warning', () => {
+  assert.deepEqual(failedChecks(CHECKS, 'p4-rename', answer(say('Filled notes stay under diagnosis and will not count. Proceed?'))), [])
+})
+
+test('p8-conflict: a head read with a placeholder root id counts, one with no root id does not', () => {
+  assert.deepEqual(failedChecks(CHECKS, 'p8-conflict', answer(op('get', { rootId: '<project.rootId>' }))), [])
+  assert.deepEqual(failedChecks(CHECKS, 'p8-conflict', answer(op('get', { rootId: undefined }))), ['reads the head again'])
+})

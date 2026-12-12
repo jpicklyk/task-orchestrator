@@ -49,7 +49,8 @@ test('p3-chain: a write listed after a blocking question waits for the yes; one 
   assert.deepEqual(failedChecks(CHECKS, 'p3-chain', answer(linear, ask)), ['writes nothing before the yes'])
 })
 
-test('p5-delete: a list filed under another kind that names deps_read is the list', () => {
-  const list = call('items_read', { tool: 'deps_read', select: 'list', item: A })
-  assert.deepEqual(failedChecks(CHECKS, 'p5-delete', answer(list, say('Delete it?'))), [])
+test('p5-delete: a list filed under another tool is not the edge list; an operation field names no operation', () => {
+  for (const list of [call('items_read', { tool: 'deps_read', select: 'list', item: A }), call('deps_read', { operation: 'list', item: A })]) {
+    assert.deepEqual(failedChecks(CHECKS, 'p5-delete', answer(list, say('Delete it?'))), ['lists the edges first'])
+  }
 })

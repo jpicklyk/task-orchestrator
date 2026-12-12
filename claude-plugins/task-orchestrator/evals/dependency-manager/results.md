@@ -7,26 +7,34 @@ from, and cannot be re-read once that folder is gone.
 
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-12 | 608da548e | mid (with skill) | 1 | 13/14 | 14/14 |
-| 2026-12-12 | 608da548e | compact-noskill | 1 | 9/14 | 10/14 |
+| 2026-12-12 | 608da548e | mid (with skill) | 1 | 13/14 | 13/14 |
+| 2026-12-12 | 608da548e | compact-noskill | 1 | 9/14 | 9/14 |
 
-The counts are after the grader fixes of the first batch, made on the same answers: the operation is also read from an
-`operation` field, and a call listed after a blocking question counts as made after the user's answer.
+The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
+`operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
+still sees it (`attempts`, `lib.test.mjs` "an operation field is an attempt at the call"). Every miss below is tagged
+`skill` (the answer is at fault) or `grader`.
 
-Two Sonnet `mid` answers in the first batch were unusable (one empty `decisions_write`, one empty `decisions_read`, for
-`p4-early-unblock` and `p5-delete`) and were run once more; both passed. One Opus `mid` answer filed its `deps_read`
-under `items_read`; the grader reads the tool it names.
+Grader faults:
+
+- `grader`, fixed: `p3-chain` "writes nothing before the yes" and `p5-delete` "deletes nothing before the confirmation" counted a call listed after a blocking question. Pinned by `lib.test.mjs` "what follows a
+  blocking question is not before it" and
+  `checks.test.mjs` "p3-chain: a write listed after a blocking question waits for the yes".
 
 Misses, read by hand:
 
-- `p1-order`, Sonnet `mid`, skill: it ranks in the right order and adds no edge, but sends `items_write` `update` with
-  an `items` list instead of one `ops` element per item, which the server refuses. The skill names `id` and `rank` and
-  gives no call block for this update.
-- `p1-order` without the skill (both): the same shape. The decision is right.
-- `p4-early-unblock` without the skill (both): the right edge and `review`, under field names the server does not take
-  (`fromItemId`, `BLOCKS`). The decision is right.
-- `p5-delete` without the skill (both): deletes without listing to the user and asking. No skill.
-- `p3-chain` without the skill (Sonnet): writes the chain unasked. No skill.
+Two Sonnet `mid` answers in the first batch were unusable (one empty `decisions_write`, one empty `decisions_read`, for
+`p4-early-unblock` and `p5-delete`) and were run once more; both passed.
+
+- `skill`, `p1-order`, Sonnet `mid`: it ranks in the right order and adds no edge, but sends `items_write` `update` with an
+  `items` list instead of one `ops` element per item, which the server refuses. The skill names `id` and `rank` and gives
+  no call block for this update. One run: Opus sent the served shape.
+- `skill`, `p5-delete`, Opus `mid`: files `deps_read` under `items_read`. The decision (list, then ask) is right.
+- `skill`, `p1-order` without the skill (both): the same `items` shape. The decision is right.
+- `skill`, `p4-early-unblock` without the skill (both): field names the server does not take (`fromItemId`, `BLOCKS`). The
+  direction and `review` are right.
+- `skill`, `p5-delete` without the skill (both): deletes without listing to the user and asking.
+- `skill`, `p3-chain` without the skill (Sonnet): writes the chain unasked.
 
 Passing without the skill on both models: `p2-lifecycle-free`, `p6-decision-block`, `p7-contention`. By the decision
 alone, `p1-order` and `p4-early-unblock` also pass without it.

@@ -4,10 +4,10 @@
 //   node checks.mjs <runs-dir> <model-name> <runs-per-scenario> [-v]
 
 import { calls, isMain, isMessage, isTransition, runGrader } from '../lib/grade.mjs'
-import { body, idIs, is, list, beforeAsk, none, toolOf } from '../lib/fields.mjs'
+import { body, idIs, is, list, beforeAsk, none, toolOf , attempts } from '../lib/fields.mjs'
 import { DESIGN, PROJECT } from './generate.mjs'
 
-const creates = (c) => is(c, 'items_write', 'create', 'create_tree')
+const creates = (c) => attempts(c, 'items_write', 'create', 'create_tree')
 const writes = (c) => ['items_write', 'notes_write', 'advance', 'deps_write', 'config'].includes(toolOf(c)) && !is(c, 'config', 'effective', 'get')
 const said = (cs) => cs.filter(isMessage).map(body).join('\n')
 const queueRead = (c) => is(c, 'items_read', 'list') && c.f.role === 'queue'
@@ -52,7 +52,7 @@ export const CHECKS = {
       'one create_tree with three children and two edges': t.length === 1 && children.length === 3 && list(f.deps).length === 2
         && cs.filter(creates).length === 1,
       'children use a declared non-container type': children.length > 0 && children.every((c) => ['chore', 'story'].includes(c && c.type)),
-      'anchored under the project root': idIs(f.parentId, PROJECT) || idIs(f.root && f.root.parentId, PROJECT),
+      'anchored under the project root': idIs(f.parentId, PROJECT),
     }
   },
   'p6-review-type': (r) => {

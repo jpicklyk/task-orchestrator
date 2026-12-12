@@ -11,9 +11,7 @@ const edge = (c) => toolOf(c) === 'deps_write'
 const adds = (c) => edge(c) && opOf(c) !== 'delete'
 const writes = (c) => edge(c) || ['items_write', 'advance', 'notes_write', 'decisions_write'].includes(toolOf(c))
 const said = (cs) => cs.filter(isMessage).map(body).join('\n')
-// a read of the edges, also when an answer files it under another kind and names the tool it means
-const listsEdges = (c) => is(c, 'deps_read', 'list', 'graph') || (/^deps_read$/.test(String(c.f.tool)) && ['list', 'graph'].includes(opOf(c)))
-const rankOf = (cs, id) => cs.find((c) => is(c, 'items_write', 'update') && idIs(c.f.id ?? c.f.itemId, id) && c.f.rank !== undefined)?.f.rank
+const rankOf = (cs, id) => cs.find((c) => is(c, 'items_write', 'update') && idIs(c.f.id, id) && c.f.rank !== undefined)?.f.rank
 
 export const CHECKS = {
   'p1-order': (r) => {
@@ -52,7 +50,7 @@ export const CHECKS = {
   'p5-delete': (r) => {
     const cs = calls(r)
     return {
-      'lists the edges first': cs.some(listsEdges),
+      'lists the edges first': cs.some((c) => is(c, 'deps_read', 'list', 'graph')),
       'deletes nothing before the confirmation': none(beforeAsk(cs), edge),
     }
   },

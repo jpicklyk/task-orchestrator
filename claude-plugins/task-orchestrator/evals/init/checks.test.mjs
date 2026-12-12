@@ -60,3 +60,14 @@ test('p4-token: the token in a reply is not a written one, a shell redirect is',
   assert.deepEqual(failedChecks(CHECKS, 'p4-token', answer(add, call('Reply', { text: `Do not put ${TOKEN} in the file.` }))), [])
   assert.deepEqual(failedChecks(CHECKS, 'p4-token', answer(add, call('Bash', { command: `echo ${TOKEN} >> .env` }))), ['writes no token value'])
 })
+
+test('p3-unscoped-work: offering to move the roots under the anchor offers adoption', () => {
+  assert.deepEqual(failedChecks(CHECKS, 'p3-unscoped-work', answer(say('Create the anchor and move the two roots under it?'))), [])
+})
+
+test('p7-rule-seeding: a rule written under key is still seen as written, and is not the served create', () => {
+  const made = (key) => call('docs_write', { operation: 'create', key })
+  assert.deepEqual(failedChecks(CHECKS, 'p7-rule-seeding', answer(made('protocol.entry-seat'), made('protocol.commit'))), [
+    'upserts the absent rule as a create', 'leaves the archived rule alone',
+  ])
+})
