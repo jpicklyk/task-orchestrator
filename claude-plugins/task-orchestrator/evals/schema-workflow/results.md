@@ -22,6 +22,14 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | c2f48a4ba | compact-injected, line with schema-workflow and "before you act on any event" | 3 | 12/12 | 12/12 |
 | 2026-12-12 | 55794a75c | compact-injected, line with schema-workflow, final wording | 3 | 12/12 | 12/12 |
 
+With the skill read, every check passes on both models. The failures are all after a compaction that left the skill
+out, and were read by hand: both models fail to resend with the run token after `seat_forbidden` (they dispatch an
+implementer instead), Opus has the reviewer seat send `start`, which closes the item, and Sonnet leaves the note's
+`role` out. A first grading failed three more runs that had batched their calls under another field name; the grader
+was fixed and the saved answers regraded.
+
+This paragraph is about the `5c2cf48d1` rows.
+
 The `7c9967441` rows were run at `9a5e54b0d`, the pull request head that `7c9967441` squashed with the same tree.
 `c9d9d682b` is the id of the commit that added the name before a rebase made it `707c45856`.
 
@@ -49,3 +57,7 @@ eval does not grade.
 
 The `55794a75c` row is the shipped line, "invoke each with the Skill tool before you act on any event, plan or dispatch
 work": the same condition as `c2f48a4ba`, shortened so the block keeps the subagent reserve a hook test pins.
+
+The `compact-injected` rows up to `c9d9d682b` ran before the branch was rebased onto a newer main, and the later two
+after it. The rebase changed the harness (`runner.md`, `run-headless.mjs`, `grade.mjs`) but not the injected fixtures, so
+the before and after arms are not from one harness.
