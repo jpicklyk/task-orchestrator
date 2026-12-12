@@ -402,7 +402,7 @@ Fail needs no ruling beyond its class. Each Fail is recorded in the item's dispa
 `delegation-metadata`) as one `review-fail=` line: the class, its one-line reason, who ruled
 (`ruled-by=<planner seat>` or `ruled-by=orchestrator`) and the fix seats dispatched for that cycle
 (grammar: "Provenance grammar" in the session-retrospective skill's `references/metrics.md`). `step`
-writes it under the run token once the item's review settles whenever a fix seat ran or a Fail was recorded (the `extra-seats` rows hold every fix seat and every in-run re-review, then the `review-fail=` lines), keeping any prose lines; by hand, the
+writes under the run token, once the item's review settles, on a recorded Fail or any reseat: the fix seats and the in-run re-reviews as `extra-seats` rows, plus a `review-fail=` line per recorded Fail, keeping any prose lines; by hand, the
 `provenance --item` output carries it from the result's `reviewFails` (see "Recording out-of-run
 seats").
 
