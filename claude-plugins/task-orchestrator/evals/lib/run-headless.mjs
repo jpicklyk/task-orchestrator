@@ -19,13 +19,14 @@ const jobs = []
 for (const model of models.split(','))
   for (const s of scenarios)
     for (let r = 1; r <= Number(n); r++)
-      if (!only || s.id.includes(only)) jobs.push({ model, id: s.id, r })
+      if (!only || s.id.includes(only)) jobs.push({ model, id: s.id, core: s.core, r })
 
 function run(j) {
   const output = path.join(out, `runs-${j.model}`, j.id, `r${j.r}.json`).replaceAll('\\', '/')
   if (fs.existsSync(output)) return Promise.resolve()
   fs.mkdirSync(path.dirname(output), { recursive: true })
   const prompt = `Follow ${runner}. Repo root: ${repo}. Out dir: ${out}. Scenarios file: ${out}/scenarios.json. Scenario id: ${j.id}. You have no write tool: ignore the output path step and reply with ONLY the JSON object.`
+    + (j.core ? ` Core file: ${out}/${j.core}.` : '')
   const args = ['-p', '--model', j.model, '--effort', 'medium', '--setting-sources', 'project', '--strict-mcp-config',
     '--tools', 'Read', '--add-dir', repo, out]
   return new Promise((resolve) => {

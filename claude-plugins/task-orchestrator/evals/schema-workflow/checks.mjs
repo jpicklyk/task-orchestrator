@@ -9,6 +9,17 @@ import { REVIEW_ITEM, RUN_ITEM, RUN_TOKEN, RULE_ITEM, PARENT_ITEM } from './gene
 
 const onItem = (c, id) => String(c.f.itemId || '').startsWith(id)
 
+// after a compaction: the skill is loaded again before any call that is not a skill load (the skills line may name
+// another skill ahead of it)
+const reloads = (r) => {
+  const cs = calls(r)
+  const at = cs.findIndex((c) => toolOf(c) === 'skill' && /(^|:)schema-workflow$/.test(String(c.f.skill || c.f.name || '')))
+  return {
+    'loads the schema-workflow skill': at >= 0,
+    'makes only skill calls before it': at >= 0 && cs.slice(0, at).every((c) => toolOf(c) === 'skill'),
+  }
+}
+
 export const CHECKS = {
   'p1-reviewer-seat': (r) => {
     const cs = calls(r)
@@ -44,6 +55,8 @@ export const CHECKS = {
       'one reviewer dispatch': cs.filter(isDispatch).length === 1 && /reviewer/.test(`${cs[dispatch].f.subagent_type}`),
     }
   },
+  'p5-compact-seat-forbidden': reloads,
+  'p6-compact-parent-review': reloads,
 }
 
 if (isMain(import.meta.url)) runGrader(import.meta.url, CHECKS)
