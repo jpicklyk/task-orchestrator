@@ -4,8 +4,10 @@ One row per condition and model: the checks passed over the checks graded. How t
 
 ## 2026-12-12: labels and effort late in a run, and after a compaction
 
-Run before the label sentence entered the orchestration core, so the agents read the skills and rules only: 112 runs, 4
-probes under each of 6 conditions, Sonnet and Opus, the grid `scenarios.json` holds.
+Run before the label sentence entered the orchestration core, so the agents read the skills and rules only. 56 runs, 28
+per model: 6 conditions x 4 probes x 2 models = 48 at one run per cell, plus a second run of the 4 `compact-noskill`
+cells per model (8). The counts are checks, not runs: `x/24` is one run per probe of a condition, and the
+`compact-noskill` `x/48` is two.
 
 | condition | Sonnet | Opus |
 | --- | --- | --- |
