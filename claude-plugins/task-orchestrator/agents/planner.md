@@ -23,7 +23,7 @@ them.
 SEARCH SCOPE line (the run profile's `searchScope`). Every search you ran is one entry of the
 envelope's `sweep` list: `kind` is `tests` or `docs`, `hits` counts the files the search found,
 `disposed` counts those you gave a disposition (it reaches `hits`), and a docs entry also names its
-`unowned` files. Leave the list empty only when the item touches no fixed list and no script. When the item has a test-author stage, also report `testPlanScenarios`:
+`unowned` files. Leave the list empty only when the item touches no fixed list, no script and cuts no document or section. When the item has a test-author stage, also report `testPlanScenarios`:
 the scenario ids your test-plan note numbers, in order, one id per entry, written exactly as the
 test plan writes it, never a range.
 

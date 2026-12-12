@@ -48,6 +48,9 @@ A depth smaller than the change is the first thing a later reviewer will questio
    new warnings.
 7. **Documents move with behaviour.** A document that states the behaviour you changed is updated
    in the same change, or named as owed.
+8. **The edited file agrees with itself.** When the change adds or changes a general rule, a numbered
+   step or a cross-reference in a prose file, re-read the whole file and fix each section that now
+   contradicts it and each reference it left stale.
 
 These checks look back at a change built to `task-orchestrator-engineering:implementation-standards`; that
 skill holds the method, this one checks its result.
