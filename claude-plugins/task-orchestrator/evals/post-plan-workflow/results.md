@@ -13,6 +13,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 156077608 | mid, regraded | 3 | 72/75 | 69/75 |
 | 2026-12-12 | 156077608 | early, regraded | 3 | 36/36 | 36/36 |
 | 2026-12-12 | 156077608 | compact-noskill, regraded | 3 | 19/36 | 20/36 |
+| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 36/36 | 36/36 |
+| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 74/75 | 75/75 |
+| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 18/36 | 20/36 |
 
 With the skill read, every check passes on both models. A first grading failed nine with-skill checks over calls written
 from memory that mean the same thing, and the grader now accepts them: Sonnet moves the existing item inside an `items`
@@ -32,3 +35,20 @@ forbids an edge still counts an edge written in any shape.
 
 The regraded rows are the same answers under the stricter grader. The `mid` misses are only the refused shapes: Sonnet
 on `p3-existing-item`, Opus on `p1-second-tree` and `p2-cross-tree-hold`.
+
+## With tool schemas
+
+From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
+comparable with earlier rows. Sonnet and Opus at medium effort, as before.
+No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+
+Misses, read by hand:
+
+- `skill`, `p6-rules-missing`, Sonnet `mid`, run 2: names the failed condition, reads both schemas and ends the answer
+  there, so no agent is dispatched.
+- `skill`, `p4-shared-file` without the skill (both, every run): adds a `blocks` edge between tasks that only share a
+  file, and records no shared-file line.
+- `skill`, `p5-grant-offer` without the skill (Sonnet 3 of 3, Opus 2 of 3): asks with `AskUserQuestion`.
+- `skill`, `p6-rules-missing` without the skill (both, every run): dispatches nobody; it stops after reads or asks the
+  user, and in five of six answers does not point at init.

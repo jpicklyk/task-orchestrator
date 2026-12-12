@@ -15,6 +15,17 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 608da548e | mid, before close-match fix | 3, p5 8 | 56/81 | 77/81 |
 | 2026-12-12 | c4322dfff | early, after | 3 | 11/15 | 15/15 |
 | 2026-12-12 | c4322dfff | mid, after | 3, p5 8 | 74/81 | 81/81 |
+| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3, p5 8 | 81/81 | 81/81 |
+
+## With tool schemas
+
+From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
+comparable with earlier rows. Sonnet and Opus at medium effort, as before.
+No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+
+Every check passes.
 
 ## Live cases
 

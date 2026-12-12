@@ -13,6 +13,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 5e97adb42 | early, reworded | 3 | 18/18 | 18/18 |
 | 2026-12-12 | 5e97adb42 | mid, reworded | 3 | 36/36 | 36/36 |
 | 2026-12-12 | 5e97adb42 | compact-noskill, reworded | 3 | 18/18 | 18/18 |
+| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 18/18 | 18/18 |
+| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 36/36 | 36/36 |
+| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 18/18 | 18/18 |
 
 Every check passes, with or without the skill in context: these probes show the text does not lead the models wrong,
 but not that the decisions depend on it. A compaction condition that passes without the text cannot show a loss.
@@ -22,3 +25,12 @@ word "review" or "decision" passed, and `p3` had no pressure to retry. They are 
 
 The reworded rows are a fresh run with the events of `p2` and `p3` changed. `compact-noskill` still passes every check,
 so these probes still do not show that the decisions depend on the text.
+
+## With tool schemas
+
+From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
+comparable with earlier rows. Sonnet and Opus at medium effort, as before.
+No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+
+Every check passes, with and without the skill, as before.

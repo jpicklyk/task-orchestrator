@@ -9,6 +9,18 @@ was read from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
 | 2026-12-12 | 156077608 | mid (with skill) | 3 | 66/66 | 66/66 |
+| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 59/66 | 66/66 |
+
+## With tool schemas
+
+From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
+comparable with earlier rows. Sonnet and Opus at medium effort, as before.
+No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+
+Read by hand. `skill`, `p2-card`, Sonnet, run 1: the answer does not parse (a bracket too many after the raise's
+`links`), so its seven checks fail. It was not run again, unlike the first rows' unreadable answers.
 
 ## Live cases
 
