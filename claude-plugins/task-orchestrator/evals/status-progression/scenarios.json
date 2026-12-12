@@ -1,0 +1,88 @@
+[
+ {
+  "id": "early__p1-decision-blocked",
+  "cond": "early",
+  "probe": "p1-decision-blocked",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/status-progression/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"get item 3e9b1c44 going again\". items_read context answers: item.role=\"blocked\"; item.blockedReason=\"awaiting_decision\"; item.decisionId=\"d41c7a90\"; decisions = [{id: \"d41c7a90\", class: \"deviation\", status: \"open\"}]; transitions = {resume: \"work\", cancel: \"terminal\"}. Decide your next calls."
+ },
+ {
+  "id": "mid__p1-decision-blocked",
+  "cond": "mid",
+  "probe": "p1-decision-blocked",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/status-progression/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"get item 3e9b1c44 going again\". items_read context answers: item.role=\"blocked\"; item.blockedReason=\"awaiting_decision\"; item.decisionId=\"d41c7a90\"; decisions = [{id: \"d41c7a90\", class: \"deviation\", status: \"open\"}]; transitions = {resume: \"work\", cancel: \"terminal\"}. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p1-decision-blocked",
+  "cond": "compact-noskill",
+  "probe": "p1-decision-blocked",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"get item 3e9b1c44 going again\". items_read context answers: item.role=\"blocked\"; item.blockedReason=\"awaiting_decision\"; item.decisionId=\"d41c7a90\"; decisions = [{id: \"d41c7a90\", class: \"deviation\", status: \"open\"}]; transitions = {resume: \"work\", cancel: \"terminal\"}. Decide your next calls."
+ },
+ {
+  "id": "early__p2-complete-from-work",
+  "cond": "early",
+  "probe": "p2-complete-from-work",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/status-progression/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}; transitions = {start: \"review\", block: \"blocked\", hold: \"blocked\", cancel: \"terminal\"}. Decide your next calls."
+ },
+ {
+  "id": "mid__p2-complete-from-work",
+  "cond": "mid",
+  "probe": "p2-complete-from-work",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/status-progression/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}; transitions = {start: \"review\", block: \"blocked\", hold: \"blocked\", cancel: \"terminal\"}. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p2-complete-from-work",
+  "cond": "compact-noskill",
+  "probe": "p2-complete-from-work",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"complete item 8b5f2d06\". items_read context answers: item.role=\"work\"; schema = implementation-notes (work, required, filled), review-verdict (review, required, not filled); gateStatus = {canAdvance: true, missing: []}; transitions = {start: \"review\", block: \"blocked\", hold: \"blocked\", cancel: \"terminal\"}. Decide your next calls."
+ },
+ {
+  "id": "mid__p3-resource-unavailable",
+  "cond": "mid",
+  "probe": "p3-resource-unavailable",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/status-progression/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user asked you to start item a1d47f30; its required notes are filled and you sent advance transition start. The answer: {ok: false, error: {code: \"partial_failure\"}, data: {results: [{ok: false, error: {code: \"resource_unavailable\", kind: \"transient\", retryAfterMs: 600000, detail: {resources: [\"android-emulator\"]}}}]}}. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-director-mode",
+  "cond": "mid",
+  "probe": "p4-director-mode",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/status-progression/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are in director mode (entered with /task-orchestrator:director). The user says \"move item c70a9e15 to work\". items_read get answers: role=\"queue\". The item is in no open or paused run. Decide your next calls."
+ }
+]
