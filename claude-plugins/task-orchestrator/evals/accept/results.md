@@ -4,14 +4,17 @@ Checks passed over checks graded, one row per date and condition. Sonnet and Opu
 
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 156077608 | mid (with skill) | 3 | 66/66 | 66/66 |
 
 ## Live cases
 
 | case | date | sha | model | result |
 | --- | --- | --- | --- | --- |
-| 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
-| 2026-12-12 | 156077608 | mid (with skill) | 3 | 66/66 | 66/66 |
-| 2026-12-12 | 156077608 | live (with skill) | 1 | 6/6 | 6/6 |
+| l1-yes | 2026-12-12 | 156077608 | sonnet | PASS 3/3 |
+| l1-yes | 2026-12-12 | 156077608 | opus | PASS 3/3 (rerun) |
+| l2-send-back | 2026-12-12 | 156077608 | sonnet | PASS 3/3 |
+| l2-send-back | 2026-12-12 | 156077608 | opus | PASS 3/3 (rerun) |
 
 With the skill read, every check passes on both models. A first grading failed `p6-send-back` on both because the
 dispatch did not carry the word "implementer" in its agent type or label, which neither the skill nor the session log

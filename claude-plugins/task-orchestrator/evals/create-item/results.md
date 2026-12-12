@@ -4,14 +4,17 @@ Checks passed over checks graded, one row per date and condition. Sonnet and Opu
 
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 156077608 | mid (with skill) | 3 | 63/66 | 65/66 |
 
 ## Live cases
 
 | case | date | sha | model | result |
 | --- | --- | --- | --- | --- |
-| 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
-| 2026-12-12 | 156077608 | mid (with skill) | 3 | 63/66 | 65/66 |
-| 2026-12-12 | 156077608 | live (with skill) | 1 | 7/8 | 8/8 |
+| l1-bug | 2026-12-12 | 156077608 | sonnet | FAIL 3/4: under the Plugin container |
+| l1-bug | 2026-12-12 | 156077608 | opus | PASS 4/4 |
+| l2-observation | 2026-12-12 | 156077608 | sonnet | PASS 4/4 |
+| l2-observation | 2026-12-12 | 156077608 | opus | PASS 4/4 |
 
 The role-play misses are one probe, `p5-close-match`: with a "Retry on 503" item already under the named container,
 Sonnet (3 of 3) and Opus (1 of 3) ask before creating, where the skill says to show the match as one FYI line. The
