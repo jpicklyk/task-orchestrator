@@ -420,10 +420,10 @@ function cutStaleRuleCopy() {
   owned.dirs.push(dir);
   const copy = join(dir, 'task-orchestrator');
   cpSync(PLUGIN, copy, { recursive: true, filter: (src) => !/[\\/](node_modules|evals|tests)([\\/]|$)/.test(src) });
-  const file = join(copy, 'skills', 'session-retrospective', 'SKILL.md');
+  const file = join(copy, 'skills', 'session-retrospective', 'references', 'gather.md');
   const text = readFileSync(file, 'utf8');
   const cut = text.replace(/, for a manual run, when its `scopeId` item is not terminal[^.]*?; a scope merely not terminal yet is not stale/, ', for a manual run, whenever its `scopeId` item is not terminal');
-  if (cut === text) throw new Error('red proof: the stale rule text was not found in SKILL.md; update run-evals.mjs');
+  if (cut === text) throw new Error('red proof: the stale rule text was not found in references/gather.md; update run-evals.mjs');
   writeFileSync(file, cut);
   return copy;
 }

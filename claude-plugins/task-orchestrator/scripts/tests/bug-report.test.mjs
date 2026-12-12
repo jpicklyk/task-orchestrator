@@ -1239,7 +1239,7 @@ test('S17 session-retrospective SKILL.md stays within 14000 bytes and links the 
   const t = read(PLUGIN, 'skills', 'session-retrospective', 'SKILL.md')
   assert.ok(Buffer.byteLength(t, 'utf8') <= 14000, `bytes ${Buffer.byteLength(t, 'utf8')}`)
   assert.ok(t.includes('../_shared/github-feedback.md#bug-reports-product-defects'))
-  const s7b = section(t, /^### 7b\./m, /\n### /)
+  const s7b = section(read(PLUGIN, 'skills', 'session-retrospective', 'references', 'routing.md'), /^### 7b\./m, /\n### /)
   assert.ok(s7b.includes('product'))
   assert.ok(s7b.includes('global-process'))
 })

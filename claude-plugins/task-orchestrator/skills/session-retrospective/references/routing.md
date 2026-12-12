@@ -1,8 +1,8 @@
 # Classification, routing and trend scoping
 
-The detail behind Steps 3f, 4, 5e, 6 and 7b of the skill: how each finding is classified, where a defect goes, how project trends stay under the project, and what a proposal carries. Call shapes: [`../../_generated/call-shapes.md`](../../_generated/call-shapes.md); read each write's `data.results[i]`.
+The detail behind Steps 3f, 4, 5e, 6 and 7 of the skill: how each finding is classified, where a defect goes, how project trends stay under the project, and what a proposal carries. Call shapes: [`../../_generated/call-shapes.md`](../../_generated/call-shapes.md); read each write's `data.results[i]`.
 
-Contents: [Finding rubric](#finding-rubric) | [F-line format](#f-line-format) | [Trend scoping](#trend-scoping) | [Trend writes](#trend-writes) | [Defect routing](#defect-routing) | [Agent-discipline slips](#agent-discipline-slips) | [Proposal content](#proposal-content)
+Contents: [Finding rubric](#finding-rubric) | [F-line format](#f-line-format) | [Trend scoping](#trend-scoping) | [Trend writes](#trend-writes) | [Defect routing](#defect-routing) | [Agent-discipline slips](#agent-discipline-slips) | [Proposals](#proposals)
 
 ## Finding rubric
 
@@ -45,14 +45,14 @@ Project trends live apart from global ones so one project's pattern never counts
 - **Project list.** `type: "retrospective-trend"`, `tags: ["project-<root8>"]`.
 
 ```to-call
-{"tool": "items_read", "select": "list", "args": {"type": "retrospective-trend", "tags": ["project-<root8>"], "role": "queue", "limit": 100, "fields": ["summary", "createdAt", "modifiedAt"]}}
+{"tool": "items_read", "select": "list", "args": {"type": "retrospective-trend", "tags": ["project-<root8>"], "role": "queue", "limit": 200, "fields": ["summary"]}}
 ```
 
 ```to-call
-{"tool": "items_read", "select": "list", "args": {"tags": ["retrospective-trend"], "role": "queue", "limit": 100, "fields": ["summary", "createdAt", "modifiedAt"]}}
+{"tool": "items_read", "select": "list", "args": {"tags": ["retrospective-trend"], "role": "queue", "limit": 200, "fields": ["summary"]}}
 ```
 
-A finding of scope `project` is matched only against the project list; every other finding only against the global list. Match by title and summary; when unsure, search with the finding's keywords (`tags: ["retrospective-trend"]`). A match increments `Sessions: N` in Step 6; anything else is a new-trend candidate. With no project root (a personal root or none) a project finding is recorded in `improvement-signals` and no trend is written.
+Follow `page.next` on each list while a page is full. A finding of scope `project` is matched only against the project list; every other finding only against the global list. Match by title and summary; when unsure, search with the finding's keywords (`tags: ["retrospective-trend"]`). A match increments `Sessions: N` in Step 6; anything else is a new-trend candidate. With no project root (a personal root or none) a project finding is recorded in `improvement-signals` and no trend is written.
 
 ## Trend writes
 
@@ -110,6 +110,18 @@ memory: <pattern> -> <correct behaviour> (<reason>)
 
 The dispatching session saves each line to its memory when the retrospective returns.
 
-## Proposal content
+## Proposals
 
-A proposal carries a concrete change: schema, trait, rule or run-profile edits with exact YAML or rule text; skill text only for mechanics or generic engineering practice; hooks naming event, matcher and purpose. Its scope is its trend's: a `project-*` tag means project scope (`Scope: project-specific` in the `proposal` note). Any other trend is `product` only when every F-line routed to the trend this run is `scope=product`, else `global-process` (`Scope: product` or `Scope: global-process`). A project-scope proposal is created under a per-project `Improvement Proposals` container beneath the project root (found or created as the `Retrospective Trends` container above).
+A proposal carries a concrete change: schema, trait, rule or run-profile edits with exact YAML or rule text; skill text only for mechanics or generic engineering practice; hooks naming event, matcher and purpose.
+
+**7a** Find or create the `Improvement Proposals` root item (unscoped, as 5a).
+
+### 7b. Create proposal items
+Scope is its trend's: a `project-*` tag is project scope (`project-specific`); any other trend is `product` when every F-line routed to it this run is `scope=product`, else `global-process`. Create it (`type: "improvement-proposal"`, `tags: ["improvement-proposal"]`, `priority: "low"`, title `Proposal: <concrete change>`) under the 7a container. A project-scope proposal goes under a per-project `Improvement Proposals` container beneath the project root (found or created as the `Retrospective Trends` container above); its `proposal` note says `Scope: project-specific`, `Scope: product` or `Scope: global-process`. Fill its `proposal` note straight after the create, or `review-proposals` is blocked:
+
+```to-call
+{"tool": "notes_write", "op": "upsert", "args": {"itemId": "<proposal-uuid>", "key": "proposal", "role": "queue", "body": "Problem and evidence: <pattern, retrospective ids, sessions>.\nChange: <exact YAML or rule text, skill file and section, or hook event, matcher and purpose>.\nExpected effect: <measurable effect and how later runs measure it>.\nBlast radius: <schemas, skills or agents touched>.\nScope: <product | global-process | project-specific; target rootId when project-specific>."}}
+```
+
+### 7c. GitHub issues (product-scope proposals only)
+Best-effort: a failure is a one-line reason, the retrospective continues. Gate, guard, dedup, template, record-back: [`../../_shared/github-feedback.md`](../../_shared/github-feedback.md).

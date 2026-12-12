@@ -79,7 +79,7 @@ const isUpsert = (b, key, role) =>
 // ---- S11: session-retrospective 7b writes the proposal note -------------------------------------
 
 test('S11: between 7b and 7c there is a notes_write upsert to-call with key proposal, role queue', () => {
-  const { text } = between(RETRO, /^(Step\s+)?7b\b/i, /^(Step\s+)?7c\b/i);
+  const { text } = between(readLf('skills', 'session-retrospective', 'references', 'routing.md'), /^(Step\s+)?7b\b/i, /^(Step\s+)?7c\b/i);
   const blocks = blocksOf(text);
   assert.ok(blocks.some((b) => isUpsert(b, 'proposal', 'queue')), `blocks: ${JSON.stringify(blocks)}`);
 });

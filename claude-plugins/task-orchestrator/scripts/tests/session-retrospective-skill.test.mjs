@@ -207,10 +207,11 @@ test('S19: hooks/README.md has a Retrospective trigger section naming retro-trig
 
 const ROUTING_PATH = join(SKILL_DIR, 'references', 'routing.md')
 const ROUTING = lf(readFileSync(ROUTING_PATH, 'utf8'))
+const GATHER = lf(readFileSync(join(SKILL_DIR, 'references', 'gather.md'), 'utf8'))
 const EVALUATION = lf(readFileSync(join(SKILL_DIR, 'references', 'evaluation.md'), 'utf8'))
 
 test('W2-AC1: Step 1 reads observations created after the run opened, skips retro-reported, and gates the review record', () => {
-  const s1 = section(SKILL, /^## Step 1\b[^\n]*$/m)
+  const s1 = GATHER
   for (const needle of ['createdAfter', 'retro-reported', 'orchestrator-confirmation', 'after A<n>', 'at most 10']) {
     assert.ok(s1.includes(needle), 'Step 1 names ' + needle)
   }
@@ -262,14 +263,14 @@ test('W2-AC6: agent-discipline creates nothing and ends the report as memory lin
 })
 
 test('W2-AC7: 7c files product-scope proposals only and the shared reference says product-scope; 7b scope comes from the trend', () => {
-  assert.match(SKILL, /^### 7c\. GitHub issues \(product-scope proposals only\)/m)
+  assert.match(ROUTING, /^### 7c\. GitHub issues \(product-scope proposals only\)/m)
   assert.match(lf(readFileSync(join(SKILLS, '_shared', 'github-feedback.md'), 'utf8')).split('\n')[2], /product-scope/)
-  assert.match(section(SKILL, /^### 7b\b[^\n]*$/m), /`project-\*` tag/)
+  assert.match(section(ROUTING, /^### 7b\b[^\n]*$/m), /`project-\*` tag/)
 })
 
 test('W2-AC8: the skill names the run marks and the stale rule', () => {
   for (const needle of ['retro-skipped', 'retro-retry', 'retro-failed', '[stale]', 'Stale: scope']) {
-    assert.ok(SKILL.includes(needle), needle)
+    assert.ok(GATHER.includes(needle), needle)
   }
 })
 
@@ -294,13 +295,13 @@ test('W2-AC10: SKILL.md stays at most 250 lines and 14000 bytes', () => {
 // -- W2 fix cycle A1: findings B1 and O1-O5 ------------------------------------------------------------
 
 test('W2-B1: a scope merely not terminal yet is not stale; a manual run is stale only when abandoned (7 days, no live run)', () => {
-  const marks = SKILL.split('\n').find((l) => l.startsWith('**Run marks.**'))
+  const marks = GATHER.split('\n').find((l) => l.startsWith('**Run marks.**'))
   assert.ok(marks, 'the Run marks paragraph exists')
   assert.match(marks, /scope merely not terminal yet is not stale/)
   assert.match(marks, /dispatch directive says its scope never completed/)
   assert.match(marks, /no open or paused run with that `scopeId`/)
   assert.match(marks, /closed over 7 days ago/)
-  assert.equal(/other than the root whose item is not terminal/.test(SKILL), false, 'the in-flight-scope rule is gone')
+  assert.equal(/other than the root whose item is not terminal/.test(SKILL + GATHER), false, 'the in-flight-scope rule is gone')
   assert.match(EVALUATION, /never one merely still in flight/)
 })
 
@@ -323,7 +324,7 @@ test('W2-O2: the regression description and the create shape agree', () => {
 
 test('W2-O3: the global container searches keep the depth-0 root-item qualifier', () => {
   assert.match(section(SKILL, /^## Step 4\b[^\n]*$/m), /depth-0 root item[^\n]*no parent/)
-  assert.match(SKILL, /\*\*7a\*\* Find or create the .Improvement Proposals. root item \(unscoped, as 5a\)/)
+  assert.match(ROUTING, /\*\*7a\*\* Find or create the .Improvement Proposals. root item \(unscoped, as 5a\)/)
   assert.match(SKILL, /\*\*5a\*\* Find the .Session Retrospectives. root item/)
 })
 
@@ -379,11 +380,11 @@ test('A3: the checklist carries its own 5e bug-report line and Step 5e and 8b ma
 // -- Note purposes (item 1afb07ed, T11) -------------------------------------------------------------
 
 test('T11: the retrospective text and the dispatch directive name note purposes, not one project key set', async () => {
-  const s1 = section(SKILL, /^## Step 1\b[^\n]*$/m)
+  const s1 = GATHER
   for (const needle of ['closure-record', 'finding-dispositions', 'findings-register', 'notePurposes']) {
     assert.ok(s1.includes(needle), 'Step 1 names ' + needle)
   }
-  const exit = SKILL.split('\n').find((l) => l.includes('No implementation run data found'))
+  const exit = GATHER.split('\n').find((l) => l.includes('No implementation run data found'))
   assert.ok(exit, 'the exit line exists')
   assert.equal(exit.includes('session-tracking'), false, exit)
   assert.ok(section(SKILL, /^## Step 2\b[^\n]*$/m).includes('purposeFallbacks'), 'Step 2 records the fallback lines')
@@ -394,4 +395,58 @@ test('T11: the retrospective text and the dispatch directive name note purposes,
   const directive = buildDispatch(['r-aaa'], 'root-1')
   for (const needle of ['closure-record', 'dispatch-provenance']) assert.ok(directive.includes(needle), needle)
   for (const needle of ['session-tracking', 'delegation-metadata']) assert.equal(directive.includes(needle), false, needle)
+})
+
+// -- W3 (item 20b3d7f1): Step 1 and Step 7 detail moved to references, list reads paged --------------
+// Oracle: the item's specification AC1-AC3 and task-scope D1-D7.
+
+const GATHER_PATH = join(SKILL_DIR, 'references', 'gather.md')
+const gatherText = () => lf(readFileSync(GATHER_PATH, 'utf8'))
+const listCalls = (text) => {
+  const fence = String.fromCharCode(96).repeat(3)
+  return text.split(fence).filter((b) => b.startsWith('to-call') && b.includes('"select": "list"')).map((b) => JSON.parse(b.slice('to-call'.length).trim()))
+}
+
+test('W3-S1: gather.md pages its observation read and its root-scope list', () => {
+  const g = gatherText()
+  const obs = g.split('\n').find((l) => l.startsWith('- **Observations:**'))
+  assert.ok(obs, 'the Observations line exists')
+  assert.ok(obs.includes('page.next'), 'observations follow page.next')
+  const items = g.split('\n').find((l) => l.startsWith('**Items.**'))
+  assert.ok(items && items.includes('ancestorId') && items.includes('page.next'), 'the root-scope list follows page.next')
+})
+
+test('W3-S2: the routing trend lists read 200 rows with summary only and follow page.next', () => {
+  const scoping = section(ROUTING, /^## Trend scoping$/m)
+  const calls = listCalls(scoping)
+  assert.equal(calls.length, 2)
+  for (const c of calls) {
+    assert.equal(c.args.limit, 200)
+    assert.deepEqual(c.args.fields, ['summary'])
+  }
+  assert.match(scoping, /follow `page\.next` on each list while a page is full/i)
+  assert.match(EVALUATION, /following `page\.next` while a page is full/)
+})
+
+test('W3-S3: Step 1 and Step 7 are pointer sentences; the detail lives in references', () => {
+  const s1 = section(SKILL, /^## Step 1\b[^\n]*$/m)
+  assert.ok(s1.includes('references/gather.md'))
+  assert.equal(s1.includes('**Run marks.**'), false)
+  assert.equal(s1.includes('**Observations:**'), false)
+  const s7 = section(SKILL, /^## Step 7\b[^\n]*$/m)
+  assert.ok(s7.includes('references/routing.md#proposals'))
+  assert.match(s7, /Sessions >= 2/)
+  assert.equal(/^### 7[bc]/m.test(SKILL), false)
+  assert.match(ROUTING, /^## Proposals$/m)
+  assert.ok(ROUTING.includes('(#proposals)'))
+  assert.equal(ROUTING.includes('(#proposal-content)'), false)
+})
+
+test('W3-S4: each moved instruction appears exactly once across SKILL.md and the references', () => {
+  const all = [SKILL, ...readdirSync(join(SKILL_DIR, 'references')).filter((f) => f.endsWith('.md')).map((f) => lf(readFileSync(join(SKILL_DIR, 'references', f), 'utf8')))].join('\n')
+  const count = (needle) => all.split(needle).length - 1
+  for (const needle of ['**Run marks.**', 'names an in-scope id', 'No implementation run data found', '**7a** Find or create', 'straight after the create']) {
+    assert.equal(count(needle), 1, needle)
+  }
+  assert.equal(all.toLowerCase().split("scope is its trend's").length - 1, 1, "scope is its trend's")
 })
