@@ -20,6 +20,7 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | c9d9d682b | compact-injected, line with schema-workflow | 3 | 12/12 | 4/12 |
 | 2026-12-12 | 7c9967441 | mid, regraded | 3 | 27/30 | 27/30 |
 | 2026-12-12 | c2f48a4ba | compact-injected, line with schema-workflow and "before you act on any event" | 3 | 12/12 | 12/12 |
+| 2026-12-12 | 55794a75c | compact-injected, line with schema-workflow, final wording | 3 | 12/12 | 12/12 |
 
 The `7c9967441` rows were run at `9a5e54b0d`, the pull request head that `7c9967441` squashed with the same tree.
 `c9d9d682b` is the id of the commit that added the name before a rebase made it `707c45856`.
@@ -45,3 +46,6 @@ it in all six runs, before any call but other skill loads and rules fetches. The
 probe of two candidate lines on Opus that both passed every check, so the row repeats that probe and is not an
 independent test. The same line carries the other skills it names (`breakdown` and the bound ones), whose loading this
 eval does not grade.
+
+The `55794a75c` row is the shipped line, "invoke each with the Skill tool before you act on any event, plan or dispatch
+work": the same condition as `c2f48a4ba`, shortened so the block keeps the subagent reserve a hook test pins.
