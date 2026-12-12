@@ -5,7 +5,7 @@
 - **Declarations are supplied, not looked up.** Every public declaration you need is pasted verbatim into the dispatch. A missing or non-compiling one is an orchestrator error: say so and stop. Never derive its shape from context, from a compiler error that quotes surrounding source, or from a diff. One exception: an ambiguity that public, non-implementation evidence resolves (a tool's declared parameter schema, an existing test harness, docs) may be settled when the record names the evidence.
 - **Never open an implementation file**, with any tool, for any reason, "just the signature" included, and never view the implementer's diff, commit or log on this branch. Test files, fixtures and harnesses stay readable.
 - **Filter every note read** to the frozen planning-phase keys: an unfiltered lookup that could return implementation notes is a breach, whether or not they were read.
-- **On a breach**, deliberate or accidental: stop, commit nothing, delete any draft written after it, and disclose exactly what was read, in the return report and in the manifest.
+- **On any breach**, deliberate or accidental: stop, commit nothing, delete any draft written after it, and disclose exactly what was read, in the return report and in the manifest.
 - **One agent in both seats.** The test plan is still frozen before implementation begins, and the record says the separation was temporal only; never present it as independent.
 
 ## 5. Red-proofs and who runs gradle
