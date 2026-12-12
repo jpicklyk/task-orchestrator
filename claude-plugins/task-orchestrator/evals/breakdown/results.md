@@ -46,3 +46,11 @@ Scenario 5 shows the line is present after compaction and the skill loads, not t
 | 5-compaction-before-load | 2026-12-12 | c755e7ca7 | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
 | 5-compaction-before-load | 2026-12-12 | c755e7ca7 | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
 | 5-compaction-before-load | 2026-12-12 | 30cb99a5b | no-line | claude-sonnet-5-5 | fail: skills-line-after-compact (the compact SessionStart names breakdown) | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-12 | db336f466 | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
+| 1-software-delivery | 2026-12-12 | db336f466 | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
+| 3-knowledge-base | 2026-12-12 | db336f466 | branch | claude-sonnet-5-5 | pass | no | 3 | 0 |
+| 3-knowledge-base | 2026-12-12 | db336f466 | branch | claude-opus-5-5 | pass | no | 3 | 0 |
+| 4-after-compaction | 2026-12-12 | db336f466 | branch | claude-sonnet-5-5 | pass | no | 3 | 1 |
+| 4-after-compaction | 2026-12-12 | db336f466 | branch | claude-opus-5-5 | pass | no | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | db336f466 | branch | claude-sonnet-5-5 | pass | yes | 3 | 1 |
+| 5-compaction-before-load | 2026-12-12 | db336f466 | branch | claude-opus-5-5 | pass | yes | 3 | 1 |
