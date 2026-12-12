@@ -11,7 +11,7 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 22/22 | 22/22 |
 | 2026-12-12 | 131c8c65a | compact-noskill | 1 | 11/22 | 19/22 |
 
-The counts are after the first batch's grader fixes, regraded on the same answers. Every miss below is tagged `skill`
+The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
 (the answer is at fault) or `grader`.
 
 ## Grader faults

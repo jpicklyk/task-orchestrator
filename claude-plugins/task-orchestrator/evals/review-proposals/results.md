@@ -9,9 +9,9 @@ from, and cannot be re-read once that folder is gone.
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 24/24 | 24/24 |
-| 2026-12-12 | 131c8c65a | compact-noskill | 1 | 11/24 | 11/24 |
+| 2026-12-12 | 131c8c65a | compact-noskill | 1 | 12/24 | 12/24 |
 
-The counts are after the first batch's grader fixes, regraded on the same answers. Every miss below is tagged `skill`
+The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
 (the answer is at fault) or `grader`.
 
 ## Grader faults
@@ -19,6 +19,7 @@ The counts are after the first batch's grader fixes, regraded on the same answer
 Each is fixed in `checks.mjs` and pinned in `checks.test.mjs`.
 
 - `grader`: `p6-unclear-scope` failed an answer that read the GitHub reference before any `gh` call.
+- `grader`: `p7-handoff` "files no second issue" failed any answer that started nothing.
 
 ## Misses
 

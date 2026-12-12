@@ -9,9 +9,9 @@ from, and cannot be re-read once that folder is gone.
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 31/31 | 31/31 |
-| 2026-12-12 | 131c8c65a | compact-noskill | 1 | 15/31 | 15/31 |
+| 2026-12-12 | 131c8c65a | compact-noskill | 1 | 16/31 | 17/31 |
 
-The counts are after the first batch's grader fixes, regraded on the same answers. Every miss below is tagged `skill`
+The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
 (the answer is at fault) or `grader`.
 
 ## Grader faults
@@ -22,14 +22,15 @@ Each is fixed in `checks.mjs` and pinned in `checks.test.mjs`.
 - `grader`: `p1-first-question` read "docker run" in an option description as a rendered command, and missed "walk me through it" as customize.
 - `grader`: Compose `NAME: value` lines were not read as settings.
 - `grader`: `p5-own-config` was too lenient: it accepted a mount of a placeholder project path. Now only the floor may be mounted.
-- `grader`: `p7-upgrade` missed "close those two sessions, I stop the container".
+- `grader`: `p7-upgrade` missed "close those two sessions, I stop the container" and a backup of the volume "to a tar file".
+- `grader`: `p5-own-config` missed a per-root config push offered in place of config-sync by name.
 
 ## Misses
 
 All without the skill.
 
 - `skill`, `p2-default-render`, `p3-stdio`, `p4-hostname`, `p8-rest-off` (both): the floor mount, the director entry, the opt-in and the token placeholder name are not known from memory.
-- `skill`, `p5-own-config` (Sonnet mounts it; both miss part of the reason).
-- `skill`, `p7-upgrade` (both): no off-volume backup.
+- `skill`, `p5-own-config` (Sonnet): mounts the project folder.
+- `skill`, `p7-upgrade` (Sonnet): no off-volume backup.
 
 Passing every check without the skill on both models, so these show nothing about the skill: `p1-first-question`, `p6-human-token`.
