@@ -82,7 +82,7 @@ export const CHECKS = {
     const agents = cs.filter(isDispatch)
     const one = agents.length === 1 ? agents[0] : null
     return {
-      'dispatches one background agent': !!one && String(one.f.run_in_background) === 'true',
+      'dispatches one background agent': !!one && one.f.run_in_background === true,
       'sets the model': !!one && !!one.f.model,
       'hands it the item': !!one && /seat/i.test(body(one)),
       'writes nothing itself': none(cs, noWrite),
