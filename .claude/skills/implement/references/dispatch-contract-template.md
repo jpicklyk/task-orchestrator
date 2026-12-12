@@ -1,11 +1,11 @@
 # Dispatch contract template
 
 Copy everything below the horizontal rule into the wave's plan file at `/implement` `wave.md` Step 2 for
-every shared wave, fill every `<placeholder>`, and reference the result by
+every wave, fill every `<placeholder>`, and reference the result by
 its **absolute path** from every hand-dispatch and review prompt.
 
 - **Where the file lives.** `plans/` is gitignored, so the plan file exists only in the MAIN
-  checkout and never appears in the feature worktree an agent is pointed at. Write it to
+  checkout and never appears in the worktree an agent is pointed at. Write it to
   `<main-checkout>\plans\<slug>.md` and hand agents that absolute path — a relative `plans/<slug>.md`
   resolves against the agent's working directory (the worktree) and does not exist there. The
   Header's **Contract path** line is where that absolute path is recorded once.
@@ -29,9 +29,9 @@ Each adopted proposal's `adoption-decision` note names where its change landed.
 
 # <Wave or feature title> — dispatch contract
 
-Feature branch: `feat/<slug>`
-Feature worktree: `<absolute path, e.g. D:\Projects\task-orchestrator\.claude\worktrees\feat-<slug>>`
-Write root: `<the feature worktree path above>` — every Write/Edit path starts with it. Main-checkout
+Branch: `<this story's branch, e.g. fix/<short>>`
+Worktree: `<this story's absolute path, e.g. D:\Projects\task-orchestrator\.claude\worktrees\fix-<short>>`
+Write root: `<the worktree path above>` — every Write/Edit path starts with it. Main-checkout
 paths are off-limits (this contract and `plans/` are read-only inputs). Before your first commit, run
 `git -C <write root> status --short` AND `git -C <main-checkout> status --short` and report both in
 `implementation-notes`; the main checkout must show nothing you wrote. File-edit method, only when
@@ -41,10 +41,10 @@ exact-text-anchor rule. Never `sed -i`, and never build a path from an f-string 
 concatenation: spell every path out under the write root.
 Contract path (this file): `<absolute path in the MAIN checkout, e.g. D:\Projects\task-orchestrator\plans\<slug>.md>`
 — every dispatch prompt names the contract by THIS path. `plans/` is gitignored and absent from
-the feature worktree, so a relative `plans/<slug>.md` does not resolve for an agent whose working
+the worktree, so a relative `plans/<slug>.md` does not resolve for an agent whose working
 directory is the worktree.
 Base: `<short-sha>` (origin/main at <date>, after PR #<n>)
-PR: ONE PR for the planned scope (every wave of the parent), opened when every item is terminal.
+PR: this story's PR; one PR per story.
 Scratchpad: `<absolute scratchpad path from the session environment>`
 Lock helper (agents' ONLY gradle entry point): `<worktree>\.claude\skills\implement\references\gradle-locked.ps1`
 (the tracked file, referenced in place; never copied into the scratchpad and never hand-written per
@@ -105,7 +105,7 @@ trimming a field to fit a target length is the failure this seat exists to preve
 Fetch rules `protocol.commit` (the commit form) and `commit-message` (the message parts) with `docs_read` `get` (`rootId` the project root, `kind` `rule`, `slug` the key)
 for the full rules. Inline here only what the rule cannot supply — the wave-specific form:
 
-- `<wt>` = the feature worktree path (Header, above).
+- `<wt>` = the story's worktree path (Header, above).
 - Commit subject form: `<type>(<scope>): <title> [<short-uuid>]`.
 - Trailer line: `Co-Authored-By: <the dispatched agent's model attribution line>` — its own `-m`,
   not folded into the summary or the why line.
@@ -115,7 +115,7 @@ for the full rules. Inline here only what the rule cannot supply — the wave-sp
 Run ONCE, via the lock helper, before committing:
 
 ```
-& "<feature worktree>\.claude\skills\implement\references\gradle-locked.ps1" -Worktree "<feature worktree>" -Tasks ":current:compileKotlin",":current:compileTestKotlin"
+& "<worktree>\.claude\skills\implement\references\gradle-locked.ps1" -Worktree "<worktree>" -Tasks ":current:compileKotlin",":current:compileTestKotlin"
 ```
 
 - Run it from the PowerShell tool with the call operator (`&`) exactly as written above — one

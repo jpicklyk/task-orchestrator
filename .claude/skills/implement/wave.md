@@ -3,9 +3,7 @@
 Read by the orchestrator on a Parallel-tier feature or a Delegated batch of 2+ ready items, and by a coordinator handed a run-wave review, once front door Step 1 is done; this file is the whole wave path.
 
 A wave runs through `/task-orchestrator:run-wave` (Step 3b), which generates every seat prompt.
-Two modes: **shared** (a Parallel feature: one planned scope, its waves run in turn in one feature
-worktree, one PR when the parent is terminal) and **per-item** (a Delegated batch of unrelated items: one branch and PR per
-item). Front-door sections are cited by name ("Envelope", "Base freshness", "Verification
+Every story is its own worktree, branch and PR (per-item mode). Front-door sections are cited by name ("Envelope", "Base freshness", "Verification
 command", "CHANGELOG bullet", "Live-owed check", "Planning rules", "Arbitration — Red Author-Authored Tests", "Merge gate", "After
 merge", "Retrospective"). A dispatch run-wave does not generate (no run-wave, a one-off fix agent,
 an arbitration re-dispatch) follows the front door Route table's hand-dispatch row.
@@ -16,31 +14,7 @@ an arbitration re-dispatch) follows the front door Route table's hand-dispatch r
 
 Run front door "Base freshness" first.
 
-**Shared mode:** create a **single feature worktree** that all child agents share:
-
-```bash
-FEATURE_SLUG=<slug>
-FEATURE_BRANCH=feat/$FEATURE_SLUG
-FEATURE_WORKTREE=.claude/worktrees/feat-$FEATURE_SLUG
-
-# Resume detection — if the branch/worktree already exist (orchestrator restart
-# mid-feature), reuse them rather than recreating:
-if git show-ref --verify --quiet "refs/heads/$FEATURE_BRANCH"; then
-  echo "Resuming existing feature branch $FEATURE_BRANCH"
-else
-  git branch "$FEATURE_BRANCH" main
-fi
-if [ ! -d "$FEATURE_WORKTREE" ]; then
-  git worktree add "$FEATURE_WORKTREE" "$FEATURE_BRANCH"
-fi
-```
-
-All child-task agents work in this **shared** worktree (Step 4). The feature branch is pushed and
-PR'd **once**, across every wave, when the parent feature reaches terminal (Step 6); no PR opens between waves. One worktree per feature, not per
-child: one commit history, one CI cycle, one PR, and no cross-PR contamination. The legacy
-per-dispatch `isolation: "worktree"` pattern is deprecated.
-
-**Plan file as dispatch contract (every shared wave).** Before the first dispatch, instantiate
+**Plan file as dispatch contract (every wave).** Before the first dispatch, instantiate
 [`references/dispatch-contract-template.md`](references/dispatch-contract-template.md) at
 `<main-checkout>\plans\<slug>.md` and fill every slot (the template's `n/a` form for one that does not apply).
 `plans/` is gitignored and absent from the worktree, so always hand out the absolute path recorded
@@ -50,11 +24,8 @@ Under run-wave, seat prompts are generated and do not read the file; it then ser
 orchestrator (fallback dispatches, the commit map) and the reviewers. The contract makes execution
 free of deviation, not the plan correct: front door "Planning rules" covers that.
 
-**Per-item mode:** run-wave creates one worktree and branch per item (`run-profile.json`
-`branchPrefix.perItem`, `fix/`); on resume it reuses an existing branch or worktree.
-
-Branch names: `feat/<feature-slug>` for a feature-implementation parent (the integration branch),
-`fix/<short-description>` per item in per-item mode.
+Run-wave creates one worktree and branch per story (`run-profile.json` `branchPrefix.perItem`,
+`fix/`); on resume it reuses an existing branch or worktree.
 
 ---
 
@@ -85,17 +56,14 @@ says, with the model and effort the planner seat declares.
 
 ## Step 3b - Run the wave
 
-Run `/task-orchestrator:run-wave` over the parent (shared) or the batch's item ids (per-item), one
-run per topological layer:
-
-- **Shared:** `--mode shared --worktree $FEATURE_WORKTREE --branch $FEATURE_BRANCH` reuses the
-  Step 2 worktree and branch.
-- **Per-item:** `--mode per-item`.
+Run `/task-orchestrator:run-wave` over the parent or the batch's item ids, one run per topological
+layer, always with `--mode per-item`: the mode `auto` picks `shared` when every candidate has one
+parent, which is a feature's stories.
 
 The run plan dispatches the planner-v1, implementer, declarations-extractor and test-author seats
 (Steps 3-4b describe what they do), then runs post-run: verify (ownership, SHAs), the notes audit and the batched advance. This repo's `run-profile.json` sets `review` to
 `{mode: "handoff", skill: "implement", step: "wave.md Step 5", onFail: "fix-cycle"}` (`onFail` `fix-cycle`: a review
-Fail gets a fix pass without asking, as Step 5 below says): the run stays open, a reviewer seat is assigned per item, and control comes
+Fail gets a fix pass without asking, as Step 5 below says): the run stays open, a reviewer seat is assigned per item that has a review lane, and control comes
 back to Step 5 here. The run closes after Step 5's verdicts (`post-run.md` Step 5, then Step 7).
 A run already open on the root is resumed instead (`--resume <runId>`, run-wave preflight F7).
 
@@ -121,20 +89,20 @@ A seat prompt never carries a suite command: it points at the contract's Compile
 `Workflow`, Method B via `next`-scheduling), reading each stage's `dispatchBySeat` entry for model,
 effort and agent. By hand:
 
-- **Independent children:** dispatch parallel subagents into the **shared feature worktree**.
-  Each agent receives the worktree path and branch name. Do **not** use `isolation: "worktree"` on
-  the Agent tool — that would spawn a separate worktree per dispatch.
-- **Dependent children** (a semantic dependency; sharing a file alone is not one): dispatch
-  sequentially into the shared worktree, waiting for each agent's commit before the next.
-- **Shared code first.** When a child modifies shared code (domain models, enums, database
-  schema, test infrastructure), dispatch it first, run Step 4c's build verification on its commit
-  to set a clean baseline, then dispatch the rest in parallel. Several agents reporting the same
-  "pre-existing" failures is contamination from an earlier parallel commit, not a baseline.
+- **Independent stories:** dispatch parallel subagents, each into its own worktree. Each agent
+  receives its worktree path and branch name. Do **not** use `isolation: "worktree"` on the Agent
+  tool — that would spawn a separate worktree per dispatch.
+- **Dependent stories** (a semantic dependency; sharing a file alone is not one): start in the next
+  run layer, after the predecessor's PR is `MERGED`. Every worktree branches from `origin/main`, so
+  stacked branches are not supported.
+- **Shared code first.** When a story modifies shared code (domain models, enums, database
+  schema, test infrastructure), that story merges first; the stories that build on it start in the
+  next run layer.
 
 **File-edit overlap discipline:** Scope each agent to its row in the dispatch contract's File
-ownership slot (filled at Step 2 from the dispatch contract template). When inherent overlap exists, under
-run-wave declare the file in both scopes (`Shared file, lock-serialized: <path> (with <other short>)`)
-and add no BLOCKS edge; a hand-dispatch still dispatches sequentially, without an edge.
+ownership slot (filled at Step 2 from the dispatch contract template). When inherent overlap exists, a
+run-wave plan defers one story or the stories conflict at merge time; a hand-dispatch dispatches
+sequentially, without an edge.
 
 **Test-file ownership boundary.** Rule `test-file-ownership`.
 
@@ -167,17 +135,17 @@ red test the author wrote goes to front door "Arbitration — Red Author-Authore
 
 **Build verification (orchestrator-owned, serialized).** After the last writer seat of a
 parallel batch commits (or between sequential children), confirm a clean tree
-(`git -C <feature-worktree> status`) and run front door "Verification command" with `<wt>` the
-feature worktree (per-item mode: each item's worktree). This is the wave's ONE full-suite run:
+(`git -C <item-worktree> status`) and run front door "Verification command" with `<wt>` each
+item's worktree. This is the wave's ONE full-suite run:
 incremental, before any PR opens; under run-wave, before `post-run.md` Step 4's batched advance.
 Do not re-run it per seat return, and do not let a seat run it for you.
 
 A failure means a recently-committed child broke something. Dispatch a fix agent
-(same shared worktree) before continuing. Do **not** advance any child to review
+(same worktree) before continuing. Do **not** advance any child to review
 until the build is green, and never retry until green: a retry hides a real bug. A red
 author-authored test is not a build failure (front door "Arbitration — Red Author-Authored Tests").
 
-**Post-implementation steps** (in the feature worktree):
+**Post-implementation steps** (in each item's worktree):
 
 1. **Log findings as work items** — any issue surfaced during implementation and
    not addressed here is logged via `/task-orchestrator:create-item` before moving on.
@@ -196,7 +164,7 @@ author-authored test is not a build failure (front door "Arbitration — Red Aut
 ## Step 5 — Review Phase
 
 A coordinator handed the review by run-wave (`review: "handoff"`) starts here, with the run open
-and a reviewer seat assigned per item (`post-run.md` Step 5).
+and a reviewer seat assigned per item that has a review lane (`post-run.md` Step 5).
 
 - **`newRole` is `terminal`:** the schema has no review phase (its resolved schema has no
   review-role note). Go to Step 6.
@@ -207,34 +175,32 @@ and a reviewer seat assigned per item (`post-run.md` Step 5).
 (a story carrying `story-review`, or a type that declares a reviewer seat); every other child is
 checked by the feature review (decision 0025). Coherence across the children's files is that
 review's job, not a per-child reviewer's. The parent feature's `review-checklist` is never filled
-here: the parent is reviewed once, in Step 6, "When all children reach terminal", item 3, after
+here: the parent is reviewed once, in Step 6, "When every child is terminal", item 2, after
 every child is terminal.
 
-A per-child reviewer reads **that child's owned files** in the shared worktree, per rule
+A per-child reviewer reads **that child's owned files** in the item's worktree, per rule
 `review-scoping` point 1 and the contract's **Review scoping** slot.
 
 **Review agent template (copy verbatim, fill placeholders):**
 
 ```
-You are reviewing one child task within a shared feature worktree.
+You are reviewing one child task in its own worktree.
 
-- Feature worktree: <FEATURE_WORKTREE_PATH>
-- Feature branch: <FEATURE_BRANCH>
+- Worktree: <ITEM_WORKTREE_PATH>
+- Branch: <ITEM_BRANCH>
 - Dispatch contract: <ABSOLUTE path from its Header "Contract path" line, e.g.
   D:\Projects\task-orchestrator\plans\<slug>.md> — read it first; it wins on conflict
   with this prompt. It lives in the main checkout, not in the worktree above.
 - This child's owned files (its row in the contract's File ownership slot):
   <FILE LIST>
 - Your review scope is the diff of exactly those files:
-  git -C <FEATURE_WORKTREE_PATH> diff <BASE_SHA>..HEAD -- <FILE LIST>
-  (<BASE_SHA> is the wave's pre-dispatch worktree HEAD, taken after any base merge, so main's
-  commits are not in it.)
-- Other children committed into this same branch, and later fix-up, formatter or
-  fixture-repair commits may touch these files. Review the owned-file diff above as it
-  stands now; do NOT review another child's files, and do NOT bound your review by a
-  commit range.
+  git -C <ITEM_WORKTREE_PATH> diff <BASE_SHA>..HEAD -- <FILE LIST>
+  (<BASE_SHA> is the run snapshot's origin/main.)
+- Later fix-up, formatter or fixture-repair commits may touch these files. Review the owned-file
+  diff above as it stands now; do NOT review another item's files, and do NOT bound your review by
+  a commit range.
 
-Run ALL commands from within the feature worktree.
+Run ALL commands from within the item's worktree.
 Read ALL files from that directory. Do NOT read from the main working directory.
 
 The orchestrator's wave-build passed after the most recent commit batch, and the PR's
@@ -254,11 +220,6 @@ bar. Mark each finding blocking or observation and state your confidence; the
 orchestrator's verdict handling is the downstream filter, not your own judgment.
 ```
 
-In per-item mode, the same template names the item's own worktree and branch, and the scope is
-`git -C <item worktree> diff <BASE_SHA>..HEAD -- <owned files>`. `<BASE_SHA>` is the run
-snapshot's origin/main in per-item mode; shared mode uses the feature worktree's pre-dispatch head,
-taken after any base merge, so main's commits are not in it (`run-planner-lib.mjs`).
-
 **Label and seat parts.** Dispatch every reviewer with the Agent `description` `reviewer:<short>` (the label
 table is the "Label rule" of run-wave `post-run.md`; do not restate it). On a run-wave run, which is open under
 `review: "handoff"` with a reviewer seat assigned per item (`post-run.md` Step 5), append to the template the SEAT
@@ -273,8 +234,8 @@ a bound run: copy those two paragraphs from its output and never write the token
 | **Pass with observations** | Proceed to Step 6; dispose observations per Dispositions at child close (`fixed` only under run-wave `post-run.md` Step 5 "Observation triage") |
 | **Fail — blocking issues** | Run the fix pass without asking: a fix seat scoped to the blocking findings (run-wave `post-run.md` Step 5 "Fix cycle after a Fail"), then the original reviewer re-checks the fix diff. Report to the user with the full findings only when the attempt cap stops the cycle or a fix needs a scope or design ruling. |
 
-A child's review failure does not stop its siblings (their commits are already on the feature
-branch): continue them and report every failure together. Each failed child then blocks parent
+A child's review failure does not stop its siblings' own PRs: continue them and report every
+failure together. Each failed child then blocks parent
 finalization (fix and re-review), is descoped (cancelled), or has its commits reverted.
 
 A fix cycle on a run-wave item under `review: "handoff"` takes the still-open-run branch of run-wave `post-run.md` Step 5 "Fallback" (re-assign the base seat, reseat with the run's own `plan.json`, and after the re-review rewrite `session-tracking` and re-upsert `delegation-metadata` as that Fallback's step 5 says, under the run's coordinator token); it opens no `<runId>-a<n>` run, and the numbered steps 1-6 apply only once the run has closed.
@@ -292,91 +253,7 @@ from. Automatically retrying hides these signals.
 
 ## Step 6 — Finalize and PR
 
-### Shared mode - finalize ONCE at parent-feature completion
-
-**For each child task** (after its review passes, if it has one):
-
-1. For children whose schema/trait declares a review phase (the schema requires a
-   `review-checklist` note), confirm `review-checklist` is filled. Children without one advance work→terminal
-   directly — there is nothing to confirm.
-2. Advance the child to terminal only if it is not already terminal (Step 4c item 5 already
-   advanced each child out of work; a review-less child is terminal by now, so skip it). A child
-   sitting in review takes one `advance` `transition` with `trigger: "complete"` (`itemId` the
-   child's id) to reach terminal, and only after its review passes. While the run is open (under
-   `review: "handoff"` it stays open through the review), that advance and the child's
-   `orchestrator-confirmation` go under the coordinator token: a token-less write to an orchestrator-seat
-   key of a run member is refused (`post-run.md` Step 3), and the coordinator token passes the seat
-   gate (`current/docs/api-reference.md`, `advance`, `seat_forbidden`). Then close the run with `post-run.md` Step 7.
-3. **Do NOT push. Do NOT create a PR.** The work is committed to `feat/<feature-slug>`
-   inside the shared worktree; that's the integration point.
-
-**When children remain for a later wave**, the wave ends with its Step 4c run green and its
-commits on the branch. Run front door "Base freshness" for the branch: when origin/main moved,
-`git -C <feature-worktree> merge origin/main -m "chore: merge main into feat/<feature-slug> [<parent-short>]"`,
-never rebase (the tagged conventional subject keeps the branch eligible for a merge commit, front
-door "Merge method"). When the merge stops on a conflict, the orchestrator resolves it in the
-feature worktree; a conflict in a child's owned files that needs judgement goes to a writer seat on
-that worktree (front door Route table, hand-dispatch row). The resolution is committed as the merge
-commit itself (`git -C <feature-worktree> commit --no-edit --cleanup=strip` keeps the `-m` subject
-from MERGE_MSG and drops its `# Conflicts:` comment lines, which would otherwise land in the merge
-commit body) and checked with `git log -1 --format=%s`; never abort and rebase. It is a writer
-commit, so Step 4c build verification runs again before Step 3b. Then Step 3b for the next layer.
-
-**When all children reach terminal**, the parent feature is ready to finalize (a child that is only a live
-check needing a refreshed plugin cache or a user opt-in counts as done here; it is split off after the
-merge, step 8):
-
-1. Fill the parent's `implementation-notes` and `session-tracking` per each note's guidance and
-   rule `closure-notes` point 5 - under the coordinator token while the parent is a member of an
-   open run; the only re-edits are the ones run-wave `references/post-run.md` Step 3 sanctions, and
-   the step 8 post-merge live acceptance line is written as rule `live-checks` "Post-merge holder" (d) says.
-2. **No second suite run.** The last wave's Step 4c run is the whole-suite run, after the last writer
-   commit. If a writer seat committed after it (a fix seat, a merge round), that run was not the
-   last writer's, so Step 4c runs again before the PR.
-3. Advance the parent to review. The orchestrator never authors the parent's `review-checklist`,
-   whatever the child count. Run the feature review (rule `feature-closure`, `run-wave`
-   `post-run.md` Step 7b), with one child or many: one independent agent dispatched as the
-   feature type's reviewer seat declares (its `agent`, `model` and `effort`; Agent `description`
-   `reviewer:<parent-short>`; it runs under an assigned reviewer seat only when the parent is a
-   member of the open run, otherwise token-less) over
-   `git -C <feature-worktree-path> diff origin/main...HEAD`, handed each child's verdict and
-   disposition count lines (a child with no review phase is listed as such). It follows the
-   skills its seat binds, records findings on a child without a review of its own on the parent,
-   never re-lists a reviewed child's disposed observation, and fills the parent's
-   `review-checklist`. The orchestrator records one line per finding in the parent's
-   `orchestrator-confirmation`, in the line and count forms of rule `grammar.finding-dispositions`
-   (fetch it with `config` `rules` when the dispatch did not give it), and rules a ruling-needed
-   Fail itself, since the parent has no planner seat. See Step 5's reviewer scoping, which never fills the parent note.
-4. **CHANGELOG check and Docs line** - as front door "Merge gate" says: the fragment the
-   orchestrator or docs seat wrote before review (Step 4c), or `Changelog: none (<why>)` in the PR
-   body; the Docs line and the fragment requirement are built from
-   `git diff --name-only origin/main...HEAD`, never from the plan, and recomputed after any merge round.
-5. Push the feature branch:
-   ```bash
-   git -C <feature-worktree-path> push -u origin feat/<feature-slug>
-   ```
-6. Write the body as front door "Merge gate" (PR body) says, then create **one** PR for the whole
-   feature:
-   ```bash
-   gh pr create --base main --title "feat(<scope>): <feature description>" --body-file <body-file>
-   ```
-7. **Merge gate** - run front door "Merge gate" (merge method, green checks, fallback merge,
-   state `MERGED` confirmed) first. The method is `--merge` when every first-parent commit subject
-   is conventional and item-tagged, else `--squash`; the branch is never rebased to qualify. Only after the PR is `MERGED`:
-   ```bash
-   git checkout main
-   git pull origin main
-   git worktree remove <feature-worktree-path>
-   git branch -D feat/<feature-slug>
-   ```
-8. **Post-merge live acceptance** - front door "After merge", BEFORE step 9: a terminal parent
-   takes no new children.
-9. Advance the parent feature to terminal (only after the count line of its
-   dispositions is written) with `trigger: "complete"`;
-   when step 8 applies this is its (e), run once after (a)-(d).
-10. **Retrospective** - front door "Retrospective".
-
-### Per-item mode - one PR per item
+### Each story - one PR
 
 For each item, once its review passes, or once `post-run.md` Step 4 has completed it (a
 review-less item): its own PR from its own branch, per front door "Merge gate" (Commit form,
@@ -388,6 +265,36 @@ under the coordinator token while the run is open; a token-less write to an orch
 (`post-run.md` Step 3). When every item has its verdict, close the run with `post-run.md` Step 7. A
 parent with a review phase, with one child or many, gets `post-run.md` Step 7b's feature closure once its
 last child's PR has merged. Then front door "Retrospective".
+
+### When every child is terminal
+
+The parent feature is ready to finalize (a child that is only a live check needing a refreshed
+plugin cache or a user opt-in counts as done here; it is split off after the merge, step 3):
+
+1. Fill the parent's `implementation-notes` and `session-tracking` per each note's guidance and
+   rule `closure-notes` point 5 - under the coordinator token while the parent is a member of an
+   open run; the only re-edits are the ones run-wave `references/post-run.md` Step 3 sanctions, and
+   the step 3 post-merge live acceptance line is written as rule `live-checks` "Post-merge holder" (d) says.
+2. Advance the parent to review. The orchestrator never authors the parent's `review-checklist`,
+   whatever the child count. Run the feature review (rule `feature-closure`, `run-wave`
+   `post-run.md` Step 7b), with one child or many: one independent agent dispatched as the
+   feature type's reviewer seat declares (its `agent`, `model` and `effort`; Agent `description`
+   `reviewer:<parent-short>`; it runs under an assigned reviewer seat only when the parent is a
+   member of the open run, otherwise token-less) over the union of the children's merged PRs
+   (`post-run.md` Step 7b), handed each child's verdict and
+   disposition count lines (a child with no review phase is listed as such). It follows the
+   skills its seat binds, records findings on a child without a review of its own on the parent,
+   never re-lists a reviewed child's disposed observation, and fills the parent's
+   `review-checklist`. The orchestrator records one line per finding in the parent's
+   `orchestrator-confirmation`, in the line and count forms of rule `grammar.finding-dispositions`
+   (fetch it with `config` `rules` when the dispatch did not give it), and rules a ruling-needed
+   Fail itself, since the parent has no planner seat. See Step 5's reviewer scoping, which never fills the parent note.
+3. **Post-merge live acceptance** - front door "After merge", BEFORE step 4: a terminal parent
+   takes no new children.
+4. Advance the parent feature to terminal (only after the count line of its
+   dispositions is written) with `trigger: "complete"`;
+   when step 3 applies this is its (e), run once after (a)-(d).
+5. **Retrospective** - front door "Retrospective".
 
 ### Hand-off
 

@@ -25,7 +25,7 @@ names a tracked item, never prose. Before the work-exit `advance`, read that lin
 neither suffix, or a matrix with `live-owed` cells and no `**Live-owed**:` line, is open and holds
 the item in work until it is run or deferred.
 
-**Post-merge holder.** This is the post-merge step `live-acceptance`. After the feature PR has
+**Post-merge holder.** This is the post-merge step `live-acceptance`. After the last child's PR has
 merged, if the only non-terminal children are live checks that need a refreshed plugin cache or a
 user opt-in:
 
@@ -42,6 +42,4 @@ user opt-in:
   `orchestrator-confirmation`.
 - (e) Complete the feature, only after (a) to (c): a terminal parent takes no new children.
 
-The next session runs the checks, fills the holder's `session-tracking` and completes it. In shared
-mode, where the feature review runs before the feature PR is pushed, the split and the feature's
-complete wait for the merge.
+The next session runs the checks, fills the holder's `session-tracking` and completes it.

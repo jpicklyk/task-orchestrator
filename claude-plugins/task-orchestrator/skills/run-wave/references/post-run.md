@@ -170,7 +170,7 @@ now pointing at another item's commit).
 
 **The red-proof policy.** Method: `methods/red-proof.md`.
 
-The decision-point **budget mutations** are not run here: they run after the PR that holds the wave's work merges (per-item mode: each item's PR; shared mode: the feature PR),
+The decision-point **budget mutations** are not run here: they run after the PR that holds the wave's work merges (each item's PR),
 batched across the wave, at the merged SHA, by the project's declared post-merge step (Step 7a below).
 Carry each item's `redProof.shape` forward to that step unchanged.
 
@@ -688,8 +688,7 @@ A rebuilt folder does not know which worktrees the run created, so every `create
 
 Step 7a is Ship's after-merge half: a step that is not done is retried once, then left to a decision (see Ship).
 
-Runs once the PR that holds the wave's work has merged (per-item mode: each item's PR; shared mode: the feature
-PR, so for a shared wave this step follows the project's finalization) - never before a merge,
+Runs once the PR that holds the wave's work has merged (each item's PR) - never before a merge,
 and never as a gate on one. The steps are the project's: `plan.json` `meta.postRun` holds the entries declared when
 the run was planned (`references/snapshot.md`, `runSteps`), and this step runs those whose `when` is `post-merge`. Launch each
 in the background and go on to `SKILL.md` Step 9; the next wave's planners do not wait for it.
@@ -728,8 +727,7 @@ The policy is the rule `feature-closure`; this step is how run-wave carries it o
 Applies to a parent whose resolved schema has a review phase (for example a
 `feature-implementation` type), with one child or many, once EVERY child is terminal (a child a declared post-merge step moves out, such as a live
 check that needs a refreshed plugin cache or a user opt-in, is the exception: see "Post-merge steps"
-below). Shared mode: before the feature PR is pushed, so before Step 7a. Per-item mode: after the last
-child's PR has merged; it does not wait on Step 7a. Not covered here: a
+below). After the last child's PR has merged; it does not wait on Step 7a. Not covered here: a
 parent whose schema has no review phase (it cascades to terminal when its last child completes and
 its required notes are filled).
 
@@ -743,10 +741,8 @@ into review, never to terminal, and `complete` from work is refused for it.
    Dispatch the reviewer seat the parent's type declares, with `description` `reviewer:<parent-short>` (Label rule) and an explicit `model` and `effort`: its
    seat entry's values, then the parent's review dispatch profile, then its per-seat override, field by field; a seat that resolves no model or effort is a config gap, reported as a decision. Range: the merged diff of the feature's owned files,
    pathspec = the union of the children's owned files (the reviewer also runs `git diff --stat
-   <range>` over the WHOLE range, without the pathspec, and flags any off-scope change; this
-   whole-range check applies in shared mode, while in per-item mode compare each child PR's merged
-   diff instead, since the base merges in between are not the feature's changes): shared mode, after `git -C <feature-worktree> fetch origin`,
-   `git -C <feature-worktree> diff origin/main...HEAD -- <paths>` (three dots measure from the merge-base, so base commits merged between waves drop out, where a recorded base SHA reads them as the feature's); per-item mode the same pathspec over
+   <range>` over the WHOLE range, without the pathspec, and flags any off-scope change; compare each child PR's merged
+   diff, since the base merges in between are not the feature's changes): the same pathspec over
    the base-branch range from the SHA before the first child merged to the merged tip, so unrelated
    base merges stay out. Input: the verdict line of each child's findings register (its
    `review-checklist`, or the first review-role note its reviewer filled when the schema declares
@@ -768,9 +764,8 @@ into review, never to terminal, and `complete` from work is refused for it.
    review: a review-role parent never cascades to terminal), or dispatch that child's work seat as a fresh
    `<seat>-a<n>` (`description` `<seat>-a<n>:<child-short>`, Label rule), scoped to the finding's file, at the
    escalated effort (the step is 1 plus the seat's earlier review or test fixes, as Step 5 states), as a NON-ENTRY
-   seat that never transitions the child or the parent. In shared mode it commits on the feature branch; in
-   per-item mode there is no feature branch, so the fix lands as its own small PR against the base branch and the
-   re-check reads that PR's diff. Either way the commit carries a `Seat: <seat>-a<n>` trailer and the
+   seat that never transitions the child or the parent. The fix lands as its own small PR against the base branch and the
+   re-check reads that PR's diff. The commit carries a `Seat: <seat>-a<n>` trailer and the
    `[<child-short>]` tag; the orchestrator records the seat in the child's `delegation-metadata` and rewrites the
    parent's `review-fail=` line for this run so `fix-seats=` lists every fix seat it dispatched, each as
    `<child-short>:<seat>-a<n>` (still `none` when the children's own seats fixed it after a `reopen`). Then resume
@@ -779,7 +774,7 @@ into review, never to terminal, and `complete` from work is refused for it.
 4. **Complete.** The orchestrator's explicit `advance` `transition` `complete` on the parent, once
    the rule `feature-closure` allows it.
 
-**Post-merge steps.** After the feature PR has merged, run Step 7a's declared post-merge steps before item 4's
+**Post-merge steps.** After the last child's PR has merged, run Step 7a's declared post-merge steps before item 4's
 complete. A step that moves children out of the feature (the rule it names says whether it does) runs before
 that complete, because a terminal parent takes no new children. Under `meta.review.mode` `handoff` the
 project's finalization carries the same steps. No server gate enforces them: it is discipline, like the
