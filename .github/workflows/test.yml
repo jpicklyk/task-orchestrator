@@ -262,7 +262,12 @@ jobs:
       if: ${{ !cancelled() }}
       run: |
         set -o pipefail
-        node --test "claude-plugins/task-orchestrator/scripts/tests/*.test.mjs" "claude-plugins/task-orchestrator/evals/director/*.test.mjs" "claude-plugins/task-orchestrator/evals/orchestrate/*.test.mjs" | tee /tmp/script-test-output.txt
+        # A role-play eval set is a folder under evals/ with a scenarios.json; none of them needs a server.
+        role_play=()
+        for s in claude-plugins/task-orchestrator/evals/*/scenarios.json; do
+          role_play+=("$(dirname "$s")/*.test.mjs")
+        done
+        node --test "claude-plugins/task-orchestrator/scripts/tests/*.test.mjs" "claude-plugins/task-orchestrator/evals/director/*.test.mjs" "claude-plugins/task-orchestrator/evals/lib/*.test.mjs" "${role_play[@]}" | tee /tmp/script-test-output.txt
         test_count=$(grep '^# tests ' /tmp/script-test-output.txt | awk '{print $3}')
         if [ -z "$test_count" ] || [ "$test_count" -lt 1 ]; then
           echo "::error::No plugin script tests ran (test_count=${test_count:-0}) — the test glob matched nothing. Failing so an empty glob can't go silently green."
