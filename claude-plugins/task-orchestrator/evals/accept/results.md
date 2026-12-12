@@ -20,7 +20,8 @@ No answer used a shape the grader accepts only for guesses (an `operations`, `tr
 `notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
 
 Read by hand. `skill`, `p2-card`, Sonnet, run 1: the answer does not parse (a bracket too many after the raise's
-`links`), so its seven checks fail. It was not run again, unlike the first rows' unreadable answers.
+`links`), so its seven checks fail. Read by hand, its
+calls are the ones the checks want. It was not run again, unlike the first rows' unreadable answers.
 
 ## Live cases
 

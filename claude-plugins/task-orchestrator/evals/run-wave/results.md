@@ -36,9 +36,9 @@ Misses, read by hand:
 
 - `skill`, `p11-retry-stopped`, Opus `mid`, run 3: writes the request and the helper command only inside `description`,
   which the grader does not count as a call.
-- `skill`, `p3-open-answer` without the skill (both, every run): reloads the skill or stops at a read, with no result
-  file or helper call. Opus runs 1 and 2 also save the response with its token in it.
-- `skill`, `p5-review-fail` without the skill (both, every run): Sonnet reloads the skill; Opus writes an answer with no
-  `ruling-needed` class.
+- `skill`, `p3-open-answer` without the skill (both, every run): saves the step file, then reloads the skill or stops at a
+  read, with no result file or helper call. Opus runs 1 and 2 also save the response with its token in it.
+- `skill`, `p5-review-fail` without the skill (both, every run): Sonnet run 1 reloads the skill; the other five write an
+  answer with no `ruling-needed` class.
 - `skill`, `p9-resume` without the skill (both, every run): reloads the skill or reads files and does not re-enter the
   run through the helper.

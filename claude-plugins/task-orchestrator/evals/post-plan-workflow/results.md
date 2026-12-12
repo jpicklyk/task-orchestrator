@@ -46,9 +46,10 @@ No answer used a shape the grader accepts only for guesses (an `operations`, `tr
 Misses, read by hand:
 
 - `skill`, `p6-rules-missing`, Sonnet `mid`, run 2: names the failed condition, reads both schemas and ends the answer
-  there, so no agent is dispatched.
+  there, so no agent is dispatched. The skill puts the note guidance in the delegation prompt, so the read comes first;
+  the event's "Decide your next calls" lets an answer stop at it.
 - `skill`, `p4-shared-file` without the skill (both, every run): adds a `blocks` edge between tasks that only share a
-  file, and records no shared-file line.
+  file, and names the shared file but not as the lock-serialized line.
 - `skill`, `p5-grant-offer` without the skill (Sonnet 3 of 3, Opus 2 of 3): asks with `AskUserQuestion`.
 - `skill`, `p6-rules-missing` without the skill (both, every run): dispatches nobody; it stops after reads or asks the
   user, and in five of six answers does not point at init.
