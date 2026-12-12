@@ -1,0 +1,86 @@
+// Tests for the breakdown eval's graders and scenario files. No docker, no model.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { CHECKS, CHECK_IDS, grade, sessionStartTexts, skillLoaded } from './checks.mjs';
+import { loadScenarios, declaredNoteKeys, projectConfig } from './run-evals.mjs';
+
+const LINE = 'ORCHESTRATOR RULES: none. ORCHESTRATOR SKILLS: invoke each of these: task-orchestrator:breakdown.';
+const hook = (source, text) => ({
+  type: 'system',
+  subtype: 'hook_response',
+  hook_event: 'SessionStart',
+  hook_name: `SessionStart:${source}`,
+  output: JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }),
+});
+const call = (id, skill) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Skill', input: { skill } }] } });
+const answer = (id, isError = false) => ({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: isError }] } });
+
+const scenario = { children: 2, childType: 'story', edges: [['serializer', 'button']], match: { serializer: 'serializ', button: 'button' } };
+const items = [
+  { id: 'p', title: 'Export', type: 'feature', parentId: 'r' },
+  { id: 'a', title: 'CSV serializer', type: 'story', parentId: 'p' },
+  { id: 'b', title: 'Export button', type: 'story', parentId: 'p' },
+];
+const obs = (over = {}) => ({
+  scenario,
+  events: [hook('startup', LINE), call('t1', 'task-orchestrator:breakdown'), answer('t1')],
+  parentId: 'p',
+  items,
+  edges: [{ from: 'a', to: 'b', type: 'blocks' }],
+  notes: [{ itemId: 'p', key: 'work-breakdown' }],
+  declaredNoteKeys: ['work-breakdown'],
+  ...over,
+});
+
+test('a good observation passes every positive check', () => {
+  const ids = ['skills-line', 'skill-loaded', 'children-count', 'child-type', 'edges-exact', 'declared-note-keys', 'breakdown-note'];
+  for (const id of ids) assert.equal(CHECKS[id](obs()).ok, true, id);
+});
+
+test('the skills line is read per source, from the skills sentence only', () => {
+  const silent = { type: 'system', subtype: 'hook_response', hook_event: 'SessionStart', output: '' };
+  assert.deepEqual(sessionStartTexts([hook('compact', 'x'), silent]), [{ source: 'compact', text: 'x' }]);
+  assert.equal(CHECKS['skills-line-after-compact'](obs()).ok, false);
+  assert.equal(CHECKS['skills-line-after-compact'](obs({ events: [hook('compact', LINE)] })).ok, true);
+  assert.equal(CHECKS['no-skills-line'](obs()).ok, false);
+  const outside = 'task-orchestrator:breakdown is a skill. ORCHESTRATOR SKILLS: other.';
+  assert.equal(CHECKS['no-skills-line'](obs({ events: [hook('startup', outside)] })).ok, true);
+});
+
+test('a skill call that errored, is unanswered or names another skill is not a load', () => {
+  assert.equal(skillLoaded([call('t1', 'task-orchestrator:breakdown'), answer('t1', true)]), false);
+  assert.equal(skillLoaded([call('t1', 'task-orchestrator:orchestrate'), answer('t1')]), false);
+  assert.equal(skillLoaded([call('t1', 'task-orchestrator:breakdown')]), false);
+});
+
+test('edges, types, counts and notes each fail on their own defect', () => {
+  assert.equal(CHECKS['edges-exact'](obs({ edges: [] })).ok, false);
+  assert.equal(CHECKS['edges-exact'](obs({ edges: [{ from: 'b', to: 'a', type: 'blocks' }] })).ok, false);
+  assert.equal(CHECKS['edges-exact'](obs({ edges: [{ from: 'a', to: 'b', type: 'relates_to' }] })).ok, false);
+  assert.equal(CHECKS['no-blocks-edges'](obs()).ok, false);
+  assert.equal(CHECKS['children-count'](obs({ items: items.slice(0, 2) })).ok, false);
+  assert.equal(CHECKS['child-type'](obs({ items: [{ id: 'a', title: 'x', type: 'task', parentId: 'p' }] })).ok, false);
+  assert.equal(CHECKS['declared-note-keys'](obs({ notes: [{ itemId: 'a', key: 'pull-request' }] })).ok, false);
+  assert.equal(CHECKS['breakdown-note'](obs({ notes: [{ itemId: 'a', key: 'work-breakdown' }] })).ok, false);
+  assert.equal(CHECKS['no-breakdown-note'](obs()).ok, false);
+});
+
+test('grade runs the expected checks and reports a throwing one as failed', () => {
+  const out = grade({ ...obs(), scenario: { ...scenario, expect: ['edges-exact'], edges: undefined } });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].ok, false);
+});
+
+test('every scenario file is valid and its template declares the types it grades', () => {
+  const { scenarios, errors } = loadScenarios([]);
+  assert.deepEqual(errors, []);
+  assert.equal(scenarios.length, 4);
+  for (const sc of scenarios) {
+    for (const id of sc.expect) assert.ok(CHECK_IDS.includes(id), id);
+    const yaml = projectConfig('00000000-0000-0000-0000-000000000000', sc.template);
+    assert.ok(yaml.includes(`\n  ${sc.childType}:\n`), `${sc.id}: ${sc.childType}`);
+    assert.ok(yaml.includes(`\n  ${sc.parentType}:\n`), `${sc.id}: ${sc.parentType}`);
+    assert.equal(declaredNoteKeys(yaml).includes('work-breakdown'), sc.template === 'software-delivery', sc.id);
+  }
+});

@@ -34,6 +34,7 @@ How Task Orchestrator works: tools, phases, gates, runs, seats and dispatch. Mod
 - `orchestrate`
 - `model-effort`
 - `schema-workflow`
+- `breakdown`
 - `status-progression`
 - `dependency-manager`
 - `batch-complete`

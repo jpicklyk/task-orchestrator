@@ -1,4 +1,4 @@
-ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (bundled abc54ad7). The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.
+ORCHESTRATOR RULES: as this session's orchestrator, follow the rule text below, in this order: protocol.orchestrator (bundled abc54ad7). ORCHESTRATOR SKILLS: invoke each of these skills with the Skill tool before you plan or dispatch work, in this order: task-orchestrator:breakdown. The root's orchestrator binding was not read (no REST API, no answer, or a server without orchestratorBinding): only the protocol key is named, no project rule.
 
 # protocol.orchestrator
 

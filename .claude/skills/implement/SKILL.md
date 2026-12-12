@@ -93,12 +93,13 @@ first dispatch:
 | Scope is clear, no user participation needed | **Autonomous** — agent handles the pipeline |
 | Unclear scope or ambiguous complexity | **Ask the user** |
 
-When processing multiple items, evaluate whether related items (e.g., bugs in the
-same module, fixes that touch the same files) should be grouped into a single branch
-and PR. Group when the changes are cohesive and independent fixes would create
-merge conflicts. Keep items separate when they're unrelated or when isolation makes
-review cleaner. A batch of unrelated bug fixes is not a Parallel-tier feature: each fix gets its
-own branch and PR (run-wave per-item mode). Items materialized from one approved plan share one parent feature, whatever their wave count, and each is its own PR (`wave.md` Step 3b); a split into several parents is named on its first parent's `work-breakdown` note.
+One item is one branch and one PR. When processing multiple items, look for related ones (bugs
+in the same module, fixes that touch the same files) that have to ship together, and make those
+one item before work starts; items that stay separate ship separately. A batch of unrelated bug
+fixes is not a Parallel-tier feature: each fix gets its own branch and PR (run-wave per-item
+mode). Items materialized from one approved plan share one parent feature, whatever their wave
+count, and each is its own PR (`wave.md` Step 3b); a plan with several parents is named on its
+first parent's `work-breakdown` note.
 
 ---
 

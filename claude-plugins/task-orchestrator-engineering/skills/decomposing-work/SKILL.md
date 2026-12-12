@@ -1,62 +1,36 @@
 ---
 name: decomposing-work
-description: "Cutting a planned scope into pull requests and work items. Use when cutting an approved scope into PRs and items, when judging a proposed cut, or when asked whether work should ship as one PR or several."
+description: "How big one pull request of a code change should be, one per story. Use when dividing a code change into stories, when a proposed story looks too big or too small, or when asked whether code work should ship as one pull request or several."
 user-invocable: false
 ---
 
 # Decomposing work
 
-A cut answers three questions: how many pull requests, which items, and in what order. Make the cut once per planned scope, before the work starts, and record it where the plan is approved so a reviewer can challenge it.
+This skill is about code: how big each story of a change is, and in what order the stories reach the main line. Where the project sets its own rules for pull requests or item limits, they take precedence over everything below.
 
-Where the project sets its own rules for PR boundaries or item limits, they take precedence over every criterion below.
+## One story, one pull request
 
-## 1. A step is not a PR
+A story is one implementer's unit, and it ships as its own pull request: one branch, one set of acceptance criteria, one review, one merge. A feature never has a pull request of its own.
 
-- A **step** is one dependency layer (a wave, section 4) and protects accuracy. Every item in it ends green with its commit; the step ends with the test suite green, the project's guards passing and a commit on the shared branch. Then check the base: integrate the moved main line before the next step starts. Prefer a merge over a rebase when anything records the branch's commit ids (review records, logs, references in documents), since a rebase rewrites them.
-- A **PR** exists for the main line: it pays one CI run, one review and one merge.
-- Default: one planned scope is one PR. The steps inside it are commits, not PRs.
+So the question "one pull request or several?" is the question "one story or several?". Changes that must reach the main line together are one story. Changes that can land separately are separate stories. Each pull request leaves the main line building, its tests passing, and nothing half-usable exposed.
 
-## 2. A PR boundary needs a named reason
+## How big a story is
 
-Divide a scope into several PRs only where the boundary cites one of these:
+**Make two stories when**
+- there is more than one behaviour change;
+- the files that need judgement are more than one context can hold (when the project sets a file limit for one implementer's unit, use it; this skill adds no number);
+- a reviewer could not give the whole one verdict;
+- a mechanical diff is large enough to bury a behaviour change for the reader of the pull request.
 
-1. Later work outside the scope, or a release, needs this state on the main line.
-2. CI checks something the local suite does not, and later steps build on it.
-3. The plan depends on what this step shows (a measurement, a spike). A boundary whose outcome decides the rest of the plan is this reason: finding out late that it failed costs more than an early PR.
-4. A mechanical diff is large enough to bury a behaviour change for the reader of the PR. This is the PR's own human review, not an item's review verdict. Moves and behaviour changes kept in separate items are enough when the move's diff stays small enough for that reader to review; the move gets its own PR only when it does not.
-5. Other work landing on the same files makes a long branch costly.
-6. The state must be released and observed before what depends on it (a data migration).
+**Make one story when**
+- one part cannot be green on the main line without the other;
+- the fixed cost of a story (planning, records, review, tests, a CI run) exceeds the work;
+- two parts would be built at once in the same files and neither can simply wait for the other.
 
-The scope's overall size, the number of waves and wanting a checkpoint are not reasons. Each boundary is written with its reason; a cut with no boundary is written as "One PR".
+Size by judgement, not volume. A scripted move across many files is one story; a semantic change across a few files may be two.
 
-## 3. An item is one implementer's unit that ends green
+Prefer thin end-to-end slices that each leave something working over one story per layer (storage, logic, interface).
 
-An item has one context an implementer can hold, one acceptance set, one review verdict and one commit after which the tree builds and the guards pass.
+## Order
 
-**Split an item when**
-- it carries more than one behaviour change;
-- it touches more files that need judgement than one context can hold (when the project sets a file limit for one implementer's unit, use it; this skill adds no number);
-- a reviewer could not give it one verdict.
-
-**Merge items when**
-- the fixed cost of an item (its planning, its records, its review, its tests) exceeds the work;
-- one cannot be green without the other;
-- they share files and would run in the same wave (or order them with an edge instead, or keep them in the wave when the project's tooling serializes edits to the shared file).
-
-Size by judgement, not volume. A scripted move across many files is one item; a semantic change across a few files may be two.
-
-Prefer thin end-to-end slices that each leave something working over one item per layer (storage, logic, interface). A cut the criteria above or section 2 call for still stands.
-
-## 4. Waves are derived, not designed
-
-- Add an edge only for a real dependency: B needs something A produces, or B cannot be reviewed until A exists. Ordering for taste is not a dependency.
-- A wave is a dependency layer: the items with no unmet edge. List the items, add the edges, then read the waves off.
-- More layers do not mean more PRs. Waves run inside one PR unless section 2 applies.
-
-## 5. What a breakdown records
-
-- PR boundaries, each with its reason from section 2, or "One PR".
-- Items: type and a one-line scope each.
-- Edges, each with the reason it exists.
-- Waves, written as the derived layers.
-- Files shared by more than one item, and how each is resolved.
+A story waits for another only for a real reason: it needs what the other produces; the other's state has to be released and observed first (a data migration); or the other's result decides the rest of the plan (a measurement, a spike). A story that waits starts from a main line that already holds the one it waited for. Preferring an order is not a reason.
