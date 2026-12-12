@@ -40,6 +40,7 @@ from the branch and the `claude` login, and it spends model tokens. How it isola
 |------|---------------|------------------------|
 | `l1-bug` | log a plugin bug | one `bug-fix` item under the Plugin container, with its diagnosis note |
 | `l2-observation` | file an observation | one standalone `agent-observation` item with its two tags |
+| `l3-close-match` | track a bug that has a close match | one new item under the Server container, the seeded match unchanged |
 
 ## Limits
 

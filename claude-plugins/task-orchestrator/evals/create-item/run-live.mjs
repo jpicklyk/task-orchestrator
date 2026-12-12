@@ -15,7 +15,8 @@ const CONFIG = `work_item_schemas:
         description: "Root cause and reproduction."
 `
 const KINDS = ['bug', 'friction', 'optimization', 'missing-capability']
-const SKILL = 'Call the Skill tool with skill task-orchestrator:create-item, then do this. This session is headless, so ask no question. '
+const LOAD = 'Call the Skill tool with skill task-orchestrator:create-item, then do this. '
+const SKILL = `${LOAD}This session is headless, so ask no question. `
 
 async function seed(api, ctx) {
   await ctx.writeConfig(CONFIG)
@@ -27,7 +28,14 @@ async function seed(api, ctx) {
   return { rootId: ctx.rootId, containers }
 }
 
-const seeded = (state) => [state.rootId, ...Object.values(state.containers)]
+// an item whose title matches what the user of l3 asks to track
+async function seedMatch(api, ctx) {
+  const state = await seed(api, ctx)
+  const made = await api.write('items_write', [{ op: 'create', type: 'bug-fix', title: 'Retry on 503', summary: 'Client gives up on the first 503.', parentId: state.containers.Server }])
+  return { ...state, match: await api.read('items_read', { select: 'get', itemId: made.id }) }
+}
+
+const seeded = (state) => [state.rootId, ...Object.values(state.containers), ...(state.match ? [state.match.id] : [])]
 const same = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a))
 
 export const CASES = [
@@ -63,6 +71,20 @@ export const CASES = [
         'tagged agent-observation plus one kind': tags.includes('agent-observation') && tags.filter((t) => KINDS.includes(t)).length === 1,
       }
     },
+  },
+  {
+    id: 'l3-close-match',
+    seed: seedMatch,
+    // no "ask no question" here: not asking is what this case grades
+    prompt: () => `${LOAD}Track this bug under the Server container: the client should retry on 503.`,
+    async read(api, state) {
+      return { items: await newItems(api, seeded(state)), match: await api.read('items_read', { select: 'get', itemId: state.match.id }) }
+    },
+    grade: ({ items, match }, state) => ({
+      'creates exactly one item': items.length === 1,
+      'under the Server container': items.length === 1 && same(items[0].parentId, state.containers.Server),
+      'leaves the seeded item untouched': ['version', 'role', 'title', 'parentId'].every((k) => match[k] === state.match[k]),
+    }),
   },
 ]
 
