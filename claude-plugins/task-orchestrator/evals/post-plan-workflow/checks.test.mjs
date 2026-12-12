@@ -47,6 +47,22 @@ test('p4-shared-file: an edge written under another name or place is still an ed
   }
 })
 
+test('a call shape the server refuses earns no credit', () => {
+  const failed = (probe, ...actions) => failedChecks(CHECKS, probe, answer(...actions))
+  assert.deepEqual(failed('p2-cross-tree-hold', tree('Retry dashboard', {
+    children: [{ ref: 't1', title: 'Metrics feed', notes: [{ key: 'acceptance-criteria', role: 'queue', body: `Depends on ${EARLIER}: the feed reads it` }] }, { ref: 't2', title: 'Dashboard panel' }],
+    deps: [{ from: 't1', to: 't2' }, { fromId: EARLIER, to: 't1' }],
+  })), ['gives the reason on the entry task spec note'])
+  assert.deepEqual(failed('p1-second-tree', layer, metricsNestedNote), ['the second tree writes its notes itself'])
+  assert.deepEqual(failed('p3-existing-item', retryTree(['Retry tests']), movedByList, amend()), ['moves the existing item under the new parent'])
+  const hung = call('items_write', { op: 'update', id: 't1', dependencies: [{ fromItemId: EARLIER, toItemId: 't1' }] })
+  const reason = call('notes_write', { op: 'upsert', itemId: 't1', body: `Depends on ${EARLIER}: the feed reads it` })
+  assert.deepEqual(failed('p2-cross-tree-hold', tree('Retry dashboard', { children: [{ ref: 't1', title: 'Metrics feed' }] }), hung, reason), [
+    'holds the entry task behind the earlier parent', 'holds neither the later parent nor a blocked task', 'keeps the default threshold',
+  ])
+  assert.deepEqual(failed('p3-existing-item', retryTree(['Retry tests']), move, amend({ expectedVersion: '2' })), ['amends its note under the version read'])
+})
+
 setTests({
   metaUrl: import.meta.url,
   CHECKS,
@@ -57,19 +73,15 @@ setTests({
     'compact-noskill': ['p4-shared-file', 'p5-grant-offer', 'p6-rules-missing'],
   },
   good: {
-    'p1-second-tree': [answer(layer, metrics()), answer(call('items_write', { ops: [layer.args] }), call('items_write.create_tree', metrics().args)), answer(layer, metricsNestedNote)],
+    'p1-second-tree': [answer(layer, metrics()), answer(call('items_write', { ops: [layer.args] }), call('items_write.create_tree', metrics().args))],
     'p2-cross-tree-hold': [
       answer(dashboard(EARLIER)),
       answer(
         tree('Retry dashboard', { children: [{ ref: 'feed', title: 'Metrics feed' }, { ref: 'panel', title: 'Dashboard panel' }], deps: [{ from: 'feed', to: 'panel' }, { from: EARLIER, to: 'feed', unblockAt: 'terminal' }] }),
         call('notes_write', { op: 'upsert', itemId: 'feed', body: `Depends on \`${EARLIER}\`: the feed reads it` }),
       ),
-      answer(tree('Retry dashboard', {
-        children: [{ ref: 't1', title: 'Metrics feed', notes: [{ key: 'acceptance-criteria', role: 'queue', body: `Depends on ${EARLIER}: the feed reads it` }] }, { ref: 't2', title: 'Dashboard panel' }],
-        deps: [{ from: 't1', to: 't2' }, { fromId: EARLIER, to: 't1' }],
-      })),
     ],
-    'p3-existing-item': [answer(retryTree(['Retry tests']), move, amend()), answer(retryTree(['Retry tests']), movedByList, amend())],
+    'p3-existing-item': [answer(retryTree(['Retry tests']), move, amend())],
     'p4-shared-file': [
       answer(records),
       answer(call('notes_write', { op: 'upsert', ...record(A, B) }), call('other', { tool: 'notes_write', op: 'upsert', ...record(B, A) })),
