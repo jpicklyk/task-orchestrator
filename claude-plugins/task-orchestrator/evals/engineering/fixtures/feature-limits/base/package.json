@@ -1,0 +1,8 @@
+{
+  "name": "feature-limits",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

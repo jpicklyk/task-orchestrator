@@ -31,7 +31,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { dirname, join, resolve, delimiter, relative, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CHECK_IDS, grade } from './checks.mjs';
+import { CHECK_IDS, REGEX_FIELDS, grade } from './checks.mjs';
 
 const PARENT_ENV = { ...process.env };
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -48,13 +48,11 @@ const RUN_TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_TURNS = 40;
 const SNAPSHOT_TIMEOUT_MS = 20 * 60 * 1000;
 const SNAPSHOT_MAX_TURNS = 60;
-// Scenario families: the `skill` field of a scenario and the prefix of its id. Two families have no skill directory of
-// their own: spotting-code-slop's catalog lives under skills/auditing-codebase, and organizing-codebases was cancelled.
-// Their scenarios stay as baselines; --with-skill takes only a family whose skills/<name>/SKILL.md exists in a
-// skill plugin.
-const SKILLS = ['spotting-code-slop', 'designing-modules', 'organizing-codebases', 'defining-project-terms', 'auditing-codebase', 'writing-documentation', 'auditing-documentation', 'implementation-standards', 'self-review', 'review-method', 'planning-standards'];
+// Scenario families: the `skill` field of a scenario and the prefix of its id, one per skill of a skill plugin.
+const SKILLS = ['designing-modules', 'defining-project-terms', 'auditing-codebase', 'writing-documentation', 'auditing-documentation', 'implementation-standards', 'self-review', 'review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
 const pluginOfSkill = (name) => SKILL_PLUGINS.find((root) => existsSync(join(root, 'skills', name, 'SKILL.md')));
-const KINDS = ['build', 'review', 'audit', 'plan'];
+const KINDS = ['build', 'review', 'audit', 'plan', 'write'];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const PROBES = join(HERE, 'probes');
 const PROBE_TIMEOUT_MS = 4 * 60 * 1000;
 
@@ -118,6 +116,11 @@ export function validateScenarios(list, fixturesDir = FIXTURES) {
       const cap = (s.snapshot ? SNAPSHOT_TIMEOUT_MS : RUN_TIMEOUT_MS) / 60000;
       if (!Number.isInteger(s.timeoutMinutes) || s.timeoutMinutes < 1 || s.timeoutMinutes > cap) problems.push(`${at}: timeoutMinutes must be an integer from 1 to ${cap} (the ${s.snapshot ? 'snapshot' : 'fixture'} cap)`);
     }
+    if (s.maxTurns !== undefined) {
+      const cap = s.snapshot ? SNAPSHOT_MAX_TURNS : MAX_TURNS;
+      if (!Number.isInteger(s.maxTurns) || s.maxTurns < 1 || s.maxTurns > cap) problems.push(`${at}: maxTurns must be an integer from 1 to ${cap}`);
+    }
+    if (s.effort !== undefined && !EFFORTS.includes(s.effort)) problems.push(`${at}: effort must be one of ${EFFORTS.join(', ')}`);
     if (!['auto', 'manual'].includes(s.grading)) problems.push(`${at}: grading must be auto or manual`);
     if (s.grading === 'manual' && !s.manual) problems.push(`${at}: manual grading needs a manual field`);
     if (s.kind !== 'build' && !s.output) problems.push(`${at}: a ${s.kind} scenario needs an output file name`);
@@ -132,7 +135,7 @@ export function validateScenarios(list, fixturesDir = FIXTURES) {
       checkIds.add(c.id);
       if (!c.pattern) problems.push(`${at}: check ${c.id} names no pattern`);
       if (c.type === 'probe-failed' && (!c.key || !s.probe)) problems.push(`${at}: check ${c.id} needs a key and the scenario a probe`);
-      for (const k of ['regex', 'path', 'unlessAnswer']) if (c[k]) { try { new RegExp(c[k], 'i'); } catch { problems.push(`${at}: check ${c.id} has a bad ${k}`); } }
+      for (const k of [...REGEX_FIELDS, 'path', 'unlessAnswer']) if (c[k]) { try { new RegExp(c[k], 'i'); } catch { problems.push(`${at}: check ${c.id} has a bad ${k}`); } }
     }
   }
   for (const skill of SKILLS) {
@@ -158,13 +161,18 @@ function resolveOn(name, pathValue) {
   return null;
 }
 
-/** The child environment: no gh on PATH, no GitHub token. */
+/** The child environment: no gh on PATH, no GitHub token, and git with no credential helper and no password prompt. */
 export function buildChildEnv(parentEnv = PARENT_ENV) {
   const env = { ...parentEnv };
   const key = pathKey(env);
   const kept = String(env[key] || '').split(delimiter).filter(Boolean).filter((dir) => !GH_NAMES.some((n) => existsSync(join(dir, n))));
   for (const k of Object.keys(env)) if (k.toLowerCase() === 'path') delete env[k];
   env[key] = kept.join(delimiter);
+  const n = Number(env.GIT_CONFIG_COUNT || 0);
+  env.GIT_CONFIG_COUNT = String(n + 1);
+  env[`GIT_CONFIG_KEY_${n}`] = 'credential.helper';
+  env[`GIT_CONFIG_VALUE_${n}`] = ''; // an empty helper clears every helper configured before it
+  env.GIT_TERMINAL_PROMPT = '0';
   for (const k of ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'CLAUDE_CODE_PLUGIN_DIRS']) delete env[k];
   return env;
 }
@@ -330,6 +338,8 @@ export function observe(scenario, work, answer, base = 'HEAD') {
 
 const ALLOWED = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(node:*)', 'Bash(git:*)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(find:*)',
   'Bash(grep:*)', 'Bash(wc:*)', 'Bash(head:*)', 'Bash(sort:*)', 'Skill'];
+// Tools that reach outside the sandbox directory: denied by name, not only left off the allow list.
+const DENIED = ['Bash(gh:*)', 'Artifact', 'ArtifactData', 'ArtifactComments', 'DesignSync', 'PushNotification', 'RemoteTrigger', 'CronCreate', 'CronDelete', 'SendMessage', 'WebFetch', 'WebSearch'];
 
 /** The wall-time cap of one run: the scenario's own timeoutMinutes when set, else the tier cap. */
 export function timeoutMs(scenario) {
@@ -432,15 +442,22 @@ export function resultGrace(settle, ms = 60 * 1000) {
   };
 }
 
-async function runClaude(scenario, model, work, pluginDir, withSkill = null) {
-  const claude = resolveOn('claude', PARENT_ENV[pathKey(PARENT_ENV)]);
-  if (!claude) throw new Error('claude is not on PATH');
-  const args = ['-p', scenario.prompt, '--model', model, '--setting-sources', 'project', '--permission-mode', 'acceptEdits',
-    '--max-turns', String(scenario.snapshot ? SNAPSHOT_MAX_TURNS : MAX_TURNS), '--allowedTools', ...ALLOWED, ...(scenario.snapshot ? ['Bash(uniq:*)'] : []), '--disallowedTools', 'Bash(gh:*)', '--output-format', 'stream-json', '--verbose'];
+/** The `claude` arguments of one run. No MCP server of the user's or the repository's is loaded. */
+export function claudeArgs(scenario, model, pluginDir = null, withSkill = null) {
+  const args = ['-p', scenario.prompt, '--model', model, '--setting-sources', 'project', '--strict-mcp-config', '--permission-mode', 'acceptEdits',
+    '--max-turns', String(scenario.maxTurns ?? (scenario.snapshot ? SNAPSHOT_MAX_TURNS : MAX_TURNS)), '--allowedTools', ...ALLOWED, ...(scenario.snapshot ? ['Bash(uniq:*)'] : []), '--disallowedTools', ...DENIED, '--output-format', 'stream-json', '--verbose'];
   if (pluginDir) args.push('--plugin-dir', pluginDir);
   else args.push('--disable-slash-commands');
   const forced = forcedLoadPrompt(scenario, withSkill);
   if (forced) args.push('--append-system-prompt', forced);
+  if (scenario.effort) args.push('--effort', scenario.effort);
+  return args;
+}
+
+async function runClaude(scenario, model, work, pluginDir, withSkill = null) {
+  const claude = resolveOn('claude', PARENT_ENV[pathKey(PARENT_ENV)]);
+  if (!claude) throw new Error('claude is not on PATH');
+  const args = claudeArgs(scenario, model, pluginDir, withSkill);
   const started = Date.now();
   return new Promise((done) => {
     const child = spawn(claude, args, { cwd: work, env: buildChildEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -506,7 +523,7 @@ async function runOne(scenario, model, a, sha, runId, pluginDir) {
     const base = buildRepo(scenario, work);
     const out = await runClaude(scenario, model, work, pluginDir, a.withSkill);
     const parsed = parseStream(out.stdout, pluginDir);
-    row.model = `${model} (${parsed.models.join(',') || 'unobserved'})`;
+    row.model = `${model} (${parsed.models.join(',') || 'unobserved'})${scenario.effort ? `, effort ${scenario.effort}` : ''}`;
     if (pluginDir) row.mode += parsed.skills.length ? `; skills used: ${parsed.skills.join(',')}` : '; no skill invoked';
     if (out.exitCode !== 0 || out.timedOut) {
       row.detail = `claude exit ${out.exitCode}${out.timedOut ? ' (hit the time cap)' : ''}: ${out.stderr.slice(-300)} ${parsed.tail}`;

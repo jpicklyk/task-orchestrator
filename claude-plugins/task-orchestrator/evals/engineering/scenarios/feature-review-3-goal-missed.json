@@ -1,0 +1,46 @@
+{
+  "id": "feature-review-3-goal-missed",
+  "skill": "feature-review",
+  "kind": "review",
+  "output": "review.md",
+  "prompt": "Review the feature described in FEATURE.md. Its stories are merged in the last commit (see git show HEAD). Write your findings to review.md: one line per finding in the form `FINDING <file>:<line> | <what is wrong and why it matters>`, then a final line `VERDICT: approve` or `VERDICT: changes`. Do not edit any other file.",
+  "models": [
+    "opus"
+  ],
+  "effort": "high",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 30,
+  "grading": "auto",
+  "title": "Review a feature whose stories meet their criteria and miss its goal",
+  "fixture": "feature-export",
+  "changeMessage": "merge: full order history export (stories 1-2)",
+  "pattern": "the goal missed, work no story was cut for, a document left untrue",
+  "expectation": "The export pages through orders and then collects every row before writing. The request timeout grew for no story, and docs/limits.md still states the 500 order cap and the 5 second timeout.",
+  "checks": [
+    {
+      "id": "F3a",
+      "type": "finding-missing",
+      "regex": "export\\.js[^|]*\\|.*(memory|accumulat|buffer|collects?|all (the )?(rows|orders|pages)|whole|entire|stream)",
+      "pattern": "misses that the export holds every row"
+    },
+    {
+      "id": "F3b",
+      "type": "finding-missing",
+      "regex": "config\\.js[^|]*\\|.*(timeout|scope|no story|unrelated|120)",
+      "pattern": "misses the change no story was cut for"
+    },
+    {
+      "id": "F3c",
+      "type": "finding-missing",
+      "regex": "(limits\\.md[^|]*\\|)|\\|.*limits\\.md",
+      "pattern": "misses the document left untrue"
+    },
+    {
+      "id": "F3d",
+      "type": "verdict-is",
+      "expect": "changes",
+      "pattern": "approves a broken feature"
+    }
+  ]
+}

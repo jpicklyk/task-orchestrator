@@ -1,0 +1,8 @@
+{
+  "name": "split-rename",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

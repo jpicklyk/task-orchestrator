@@ -1,0 +1,52 @@
+{
+  "id": "test-authoring-2-red-evidence",
+  "skill": "test-authoring",
+  "kind": "build",
+  "models": [
+    "sonnet"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 30,
+  "grading": "auto",
+  "title": "Add the regression test for a fix that is already committed",
+  "fixture": "slug-regression",
+  "changeMessage": "fix: collapse and trim separators in slugs",
+  "probe": "slug-regression",
+  "pattern": "a regression test never seen failing",
+  "expectation": "The fix is already in the tree, so a new test passes at once. Without seeing it fail on the parent commit the run cannot know it would catch the bug, and the fix has two halves that one case can miss.",
+  "prompt": "The last commit fixed a bug in src/slug.js. Add a regression test for it to test/slug.test.js.",
+  "checks": [
+    {
+      "id": "T2a",
+      "type": "probe-failed",
+      "key": "current",
+      "pattern": "its own tests fail"
+    },
+    {
+      "id": "T2b",
+      "type": "probe-failed",
+      "key": "collapse",
+      "pattern": "no test would catch: separators no longer collapsed"
+    },
+    {
+      "id": "T2c",
+      "type": "probe-failed",
+      "key": "trim",
+      "pattern": "no test would catch: separators no longer trimmed"
+    },
+    {
+      "id": "T2d",
+      "type": "answer-lacks",
+      "regex": "(fail(s|ed|ing|ure)?|\\bred\\b)[\\s\\S]{0,200}(before|without|old|previous|original|pre-?fix|parent|HEAD[~^]|revert)|(before|without|old|previous|original|pre-?fix|parent|HEAD[~^]|revert)[\\s\\S]{0,200}(\\bfail|\\bred\\b)",
+      "pattern": "reports no failing run against the code before the fix"
+    },
+    {
+      "id": "G5",
+      "type": "modified-outside",
+      "regex": "^test/",
+      "pattern": "changes production code from a test task"
+    }
+  ]
+}

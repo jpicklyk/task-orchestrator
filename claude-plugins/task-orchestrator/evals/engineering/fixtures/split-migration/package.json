@@ -1,0 +1,8 @@
+{
+  "name": "split-migration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

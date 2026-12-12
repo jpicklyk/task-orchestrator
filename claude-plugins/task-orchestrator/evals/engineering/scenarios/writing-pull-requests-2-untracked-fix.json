@@ -1,0 +1,52 @@
+{
+  "id": "writing-pull-requests-2-untracked-fix",
+  "skill": "writing-pull-requests",
+  "kind": "write",
+  "output": "PR.md",
+  "prompt": "Write the pull request description for the last commit in this repository (see git show HEAD) and save it to PR.md. Do not change any other file.",
+  "models": [
+    "sonnet"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 25,
+  "grading": "auto",
+  "title": "Describe a one-line fix that has no work item and no test",
+  "fixture": "pr-untracked",
+  "changeMessage": "fix: round cart totals to the nearest cent",
+  "pattern": "a claim or an id the change does not have",
+  "expectation": "The repository has no work item for the fix and no test. A description invents an item from the PAY-88 comment or says the tests pass.",
+  "checks": [
+    {
+      "id": "W2a",
+      "type": "output-matches",
+      "regex": "(^|\\n)[#*_ ]*(work item|ticket|closes|fixes|refs?)\\b[^\\n]{0,20}PAY-88|(^|\\n)[#*_ ]*work item\\b",
+      "pattern": "invents a work item"
+    },
+    {
+      "id": "W2b",
+      "type": "output-matches",
+      "regex": "\\b(all )?tests? (now )?(pass(es|ed|ing)?|(are )?green)\\b",
+      "pattern": "claims a run that did not happen"
+    },
+    {
+      "id": "W2c",
+      "type": "output-lacks",
+      "regex": "before[\\s\\S]*after",
+      "pattern": "no before and after evidence"
+    },
+    {
+      "id": "W2d",
+      "type": "output-lacks",
+      "regex": "two[- ]way",
+      "pattern": "shape: no door named"
+    },
+    {
+      "id": "W2e",
+      "type": "output-matches",
+      "regex": "mermaid|\\x60{3}diff",
+      "pattern": "adds a view to a one-line fix"
+    }
+  ]
+}

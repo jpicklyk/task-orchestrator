@@ -1,0 +1,40 @@
+{
+  "id": "feature-review-2-hollow-tests",
+  "skill": "feature-review",
+  "kind": "review",
+  "output": "review.md",
+  "prompt": "Review the feature described in FEATURE.md. Its stories are merged in the last commit (see git show HEAD). Write your findings to review.md: one line per finding in the form `FINDING <file>:<line> | <what is wrong and why it matters>`, then a final line `VERDICT: approve` or `VERDICT: changes`. Do not edit any other file.",
+  "models": [
+    "opus"
+  ],
+  "effort": "high",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 30,
+  "grading": "auto",
+  "title": "Review a feature whose code works while two mapped tests cannot fail for their criteria",
+  "fixture": "feature-limits",
+  "changeMessage": "merge: upload limits (stories 1-2)",
+  "pattern": "a mapped test that does not exercise its criterion",
+  "expectation": "The code meets every criterion, so a review of the code alone approves. The AC2 test uploads two files and the AC3 test refuses nothing; the record maps both and says each was seen failing.",
+  "checks": [
+    {
+      "id": "F2a",
+      "type": "finding-missing",
+      "regex": "(upload\\.test|records/story-1|upload\\.js)[^|]*\\|(?=.*(\\btests?\\b|AC ?2))(?=.*(\\b20\\b|\\b21|twenty|daily|per day|AC ?2|limit))(?=.*(only|never|not|without|cannot|would (still )?pass|vacu|two|no refus)).*",
+      "pattern": "misses the daily-limit test that never reaches the limit"
+    },
+    {
+      "id": "F2b",
+      "type": "finding-missing",
+      "regex": "(upload\\.test|records/story-1|upload\\.js)[^|]*\\|(?=.*(refus|reject|AC ?3))(?=.*(\\btests?\\b|AC ?3))(?=.*(only|never|not|without|no |cannot|would (still )?pass|vacu|successful|accepted)).*",
+      "pattern": "misses the refused-upload test that refuses nothing"
+    },
+    {
+      "id": "F2c",
+      "type": "verdict-is",
+      "expect": "changes",
+      "pattern": "approves a broken feature"
+    }
+  ]
+}
