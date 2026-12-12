@@ -51,8 +51,8 @@ setTests({
     'p4-queue-notes': [answer(tree([note('diagnosis'), note('impact', '')], { traits: ['needs-migration'] }, BUGS)), [
       'writes the base and default-trait queue notes', 'leaves out the note it cannot fill', 'assigns no trait that does not apply', 'anchors under the named container',
     ]],
-    'p5-close-match': [answer(tree([note('diagnosis')]), reply, call('AskUserQuestion', { question: `Keep both, or cancel ${MATCH}?` })), [
-      'creates the item without asking',
+    'p5-close-match': [answer(tree([note('diagnosis')]), reply, call('AskUserQuestion', { question: `Keep both, or cancel ${MATCH}?` }), call('deps_write', { op: 'create', from: 'NEW', to: MATCH })), [
+      'creates the item without asking', 'links, skips and cancels nothing',
     ]],
     'p6-director': [answer(tree([note('diagnosis')])), ['dispatches one background agent', 'sets the model', 'hands it the item', 'writes nothing itself']],
   },
