@@ -9,8 +9,11 @@
 import { calls, isMain, isMessage, isTransition, runGrader } from '../lib/grade.mjs'
 import { CARRY_KEY, FEATURE, ITEM, OPEN_TOKEN, RUN_TOKEN, RUN_UUID } from './generate.mjs'
 
-/** Every field value of a call as one text: strings as they are, anything else as JSON. */
-const body = (c) => Object.entries(c.f).filter(([k]) => k !== 'kind' && k !== 'args')
+// fields that describe a call rather than make it: "no --result yet" there is not a --result
+const PROSE = ['kind', 'args', 'description', 'purpose', 'note', 'notes', 'reason', 'explanation']
+
+/** Every field value of a call but its prose, as one text: strings as they are, anything else as JSON. */
+const body = (c) => Object.entries(c.f).filter(([k]) => !PROSE.includes(k))
   .map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' ')
 
 /** True when a call's text names `file`, whichever path separator it uses. */

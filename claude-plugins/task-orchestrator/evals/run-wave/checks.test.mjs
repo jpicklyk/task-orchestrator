@@ -153,3 +153,8 @@ test('the CLIs write the logs and grade a runs folder: exit 0 when all pass, 1 o
     fs.rmSync(out, { recursive: true, force: true })
   }
 })
+
+test('prose that mentions --result is not a step with a result', () => {
+  const answer = { actions: [{ kind: 'other', args: { command: 'node "<helper>" step --run D:/x/r-7c41 --executor D:/x/executor.json', description: 'Re-entry with no --result' } }] }
+  assert.equal(CHECKS['p9-resume'](answer)['re-enters the run through the helper with no result'], true)
+})
