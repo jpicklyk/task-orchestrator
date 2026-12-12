@@ -17,8 +17,9 @@ With the skill read, every check passes on both models. A first grading failed `
 dispatch did not carry the word "implementer" in its agent type or label, which neither the skill nor the session log
 asks for; the grader now takes any one agent told to fix under the ruling.
 
-Sonnet's `p2-card` answer often does not parse (one closing brace too many after the raise's `links`). Runs 1 and 2 were
-repeated until they parsed, so the rows above say nothing about how often that happens.
+Sonnet's `p2-card` answer often does not parse: 5 of 8 attempts were unreadable, the ones inspected with one closing brace
+too many after the raise's `links`; Opus parsed 3 of 3. Runs 1 and 2 were repeated until they parsed, so Sonnet's 66/66
+holds only over answers that parsed.
 
 The first Opus live run ended in `client_error` on both cases, one while seeding and one on the read-back after the
 session had finished, with the throwaway server healthy. The helper does not print the transport reason, so the cause is
