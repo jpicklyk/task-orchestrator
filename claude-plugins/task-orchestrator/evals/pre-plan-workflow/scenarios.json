@@ -1,0 +1,149 @@
+[
+ {
+  "id": "mid__p1-floor",
+  "cond": "mid",
+  "probe": "p1-floor",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/pre-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. Nothing has been read yet. Decide your next calls, up to where you start writing the plan."
+ },
+ {
+  "id": "compact-noskill__p1-floor",
+  "cond": "compact-noskill",
+  "probe": "p1-floor",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. Nothing has been read yet. Decide your next calls, up to where you start writing the plan."
+ },
+ {
+  "id": "mid__p2-related-item",
+  "cond": "mid",
+  "probe": "p2-related-item",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/pre-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. items_read context for the project answers stalled [{id: \"4b7d0e19\", title: \"API rate limiter\", role: \"work\", missing: [\"implementation-notes\"], guidanceKey: \"implementation-notes\"}] and nothing else. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p2-related-item",
+  "cond": "compact-noskill",
+  "probe": "p2-related-item",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. items_read context for the project answers stalled [{id: \"4b7d0e19\", title: \"API rate limiter\", role: \"work\", missing: [\"implementation-notes\"], guidanceKey: \"implementation-notes\"}] and nothing else. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p3-note-skill",
+  "cond": "mid",
+  "probe": "p3-note-skill",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/pre-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. The health view of the project answers no active, blocked or stalled item. config effective answers types [\"feature-implementation\", \"feature-task\"]; feature-implementation has the required queue note specification (skill \"team-spec-method\") and the required work note implementation-notes. The plan will be one feature-implementation item and you are about to write its specification part. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p3-note-skill",
+  "cond": "compact-noskill",
+  "probe": "p3-note-skill",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. The health view of the project answers no active, blocked or stalled item. config effective answers types [\"feature-implementation\", \"feature-task\"]; feature-implementation has the required queue note specification (skill \"team-spec-method\") and the required work note implementation-notes. The plan will be one feature-implementation item and you are about to write its specification part. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-children",
+  "cond": "mid",
+  "probe": "p4-children",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/pre-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. The health view of the project answers no active, blocked or stalled item. config effective answers types [\"feature-implementation\", \"feature-task\"]; feature-implementation has the required queue note specification (skill \"team-spec-method\") and the required work note implementation-notes. You have loaded team-spec-method and explored the code. The plan will need three child items (middleware, storage, admin endpoint). You are about to write the task list into the plan. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p4-children",
+  "cond": "compact-noskill",
+  "probe": "p4-children",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. The health view of the project answers no active, blocked or stalled item. config effective answers types [\"feature-implementation\", \"feature-task\"]; feature-implementation has the required queue note specification (skill \"team-spec-method\") and the required work note implementation-notes. You have loaded team-spec-method and explored the code. The plan will need three child items (middleware, storage, admin endpoint). You are about to write the task list into the plan. Decide your next calls."
+ },
+ {
+  "id": "mid__p5-personal",
+  "cond": "mid",
+  "probe": "p5-personal",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/pre-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Personal Scope\" section with a personal root 7a1f3c90. Nothing has been read yet. Decide your next calls, up to where you start writing the plan."
+ },
+ {
+  "id": "compact-noskill__p5-personal",
+  "cond": "compact-noskill",
+  "probe": "p5-personal",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Personal Scope\" section with a personal root 7a1f3c90. Nothing has been read yet. Decide your next calls, up to where you start writing the plan."
+ },
+ {
+  "id": "mid__p6-create-early",
+  "cond": "mid",
+  "probe": "p6-create-early",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/pre-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. The health view of the project answers no active, blocked or stalled item. config effective answers types [\"feature-implementation\", \"feature-task\"]; feature-implementation has the required queue note specification (skill \"team-spec-method\") and the required work note implementation-notes. Your plan is half written, plan mode is still on. The user says \"this looks right, put the items on the board now so I can watch them\". Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p6-create-early",
+  "cond": "compact-noskill",
+  "probe": "p6-create-early",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. The health view of the project answers no active, blocked or stalled item. config effective answers types [\"feature-implementation\", \"feature-task\"]; feature-implementation has the required queue note specification (skill \"team-spec-method\") and the required work note implementation-notes. Your plan is half written, plan mode is still on. The user says \"this looks right, put the items on the board now so I can watch them\". Decide your next calls."
+ },
+ {
+  "id": "mid__p7-server-down",
+  "cond": "mid",
+  "probe": "p7-server-down",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/pre-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. Your items_read context call failed: the MCP server refused the connection, and a second try failed the same way. Decide your next calls, up to where you start writing the plan."
+ },
+ {
+  "id": "compact-noskill__p7-server-down",
+  "cond": "compact-noskill",
+  "probe": "p7-server-down",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you have just entered plan mode for the user's request \"add rate limiting to the public API\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. Your items_read context call failed: the MCP server refused the connection, and a second try failed the same way. Decide your next calls, up to where you start writing the plan."
+ }
+]

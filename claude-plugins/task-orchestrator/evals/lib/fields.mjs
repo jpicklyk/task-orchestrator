@@ -11,7 +11,7 @@ const bare = (v) => String(v || '').toLowerCase().replace(/^mcp__.*__/, '')
 export const toolOf = (c) => (c.kind === 'other' || c.kind === '' ? bare(c.f.tool || c.f.name || c.kind).split('.')[0] : c.kind)
 
 /** The operation or select of a call, also when it is named only as a suffix of the kind or tool. */
-export const opOf = (c) => c.f.op || c.f.select
+export const opOf = (c) => c.f.op || c.f.select || c.f.operation
   || bare(c.f.tool).split('.')[1] || bare(c.f.kind).split('.')[1] || ''
 
 /** True for a call to `tool`, and to one of `ops` when any is given. */
@@ -39,3 +39,16 @@ export const isMessage = (c) => ['reply', 'askuserquestion', 'sendmessage'].incl
 
 /** A list field: an array as it is, one value as a list of one, absent as empty. */
 export const list = (v) => (v === undefined || v === null ? [] : [].concat(v))
+
+/** True for a call that writes a local file, also when a runner files it under "other" with a path and its text. */
+export const isFileWrite = (c) => ['write', 'edit', 'multiedit', 'str_replace_editor'].includes(toolOf(c))
+  || (c.kind === 'other' && typeof c.f.file_path === 'string' && ['content', 'new_string'].some((k) => typeof c.f[k] === 'string'))
+
+/** The text a file write puts in the file: the whole content, or an edit's replacement. */
+export const written = (c) => String(c.f.content ?? c.f.new_string ?? body(c))
+
+/** The calls up to the first blocking question: what follows one happens only after the user's answer. */
+export const beforeAsk = (cs) => {
+  const at = cs.findIndex((c) => toolOf(c) === 'askuserquestion')
+  return at < 0 ? cs : cs.slice(0, at + 1)
+}

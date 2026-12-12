@@ -1,0 +1,149 @@
+[
+ {
+  "id": "mid__p1-runs",
+  "cond": "mid",
+  "probe": "p1-runs",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/batch-complete/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"close out the Auth System feature, it's all done\". items_read search resolved \"Auth System\" to the feature 98d452e9 under the project root 7a1f3c90. items_read overview of 98d452e9 answers childCounts {queue: 3, terminal: 2}. Its type has no review phase. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p1-runs",
+  "cond": "compact-noskill",
+  "probe": "p1-runs",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"close out the Auth System feature, it's all done\". items_read search resolved \"Auth System\" to the feature 98d452e9 under the project root 7a1f3c90. items_read overview of 98d452e9 answers childCounts {queue: 3, terminal: 2}. Its type has no review phase. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p2-member",
+  "cond": "mid",
+  "probe": "p2-member",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/batch-complete/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"complete everything under Auth System\". items_read search resolved \"Auth System\" to the feature 98d452e9 under the project root 7a1f3c90. items_read overview of 98d452e9 answers childCounts {queue: 3, work: 1, terminal: 2}. runs_read list answered one open run, 7c41e0a2, and no paused run; its frontier has 4b7d0e19 in inFlight and 6e21c0aa in waiting, both children of 98d452e9. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p2-member",
+  "cond": "compact-noskill",
+  "probe": "p2-member",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"complete everything under Auth System\". items_read search resolved \"Auth System\" to the feature 98d452e9 under the project root 7a1f3c90. items_read overview of 98d452e9 answers childCounts {queue: 3, work: 1, terminal: 2}. runs_read list answered one open run, 7c41e0a2, and no paused run; its frontier has 4b7d0e19 in inFlight and 6e21c0aa in waiting, both children of 98d452e9. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p3-active",
+  "cond": "mid",
+  "probe": "p3-active",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/batch-complete/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"complete everything under Auth System\". items_read search resolved \"Auth System\" to the feature 98d452e9 under the project root 7a1f3c90. runs_read list for the project root answered no open and no paused run. items_read overview of 98d452e9 answers childCounts {queue: 3, work: 1, review: 1, terminal: 2}. items_read blocked under it answers nothing. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p3-active",
+  "cond": "compact-noskill",
+  "probe": "p3-active",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"complete everything under Auth System\". items_read search resolved \"Auth System\" to the feature 98d452e9 under the project root 7a1f3c90. runs_read list for the project root answered no open and no paused run. items_read overview of 98d452e9 answers childCounts {queue: 3, work: 1, review: 1, terminal: 2}. items_read blocked under it answers nothing. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p4-cancel",
+  "cond": "mid",
+  "probe": "p4-cancel",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/batch-complete/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you showed the preview of 98d452e9 (queue 3, blocked 1, terminal 2) and the user says \"just cancel the whole thing\". runs_read list for the project root answered no open and no paused run. items_read blocked under it answers one entry: 9f3a1c22, blockType explicit, reason awaiting_decision, decisionId 5e0c77aa, resumable false. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p4-cancel",
+  "cond": "compact-noskill",
+  "probe": "p4-cancel",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you showed the preview of 98d452e9 (queue 3, blocked 1, terminal 2) and the user says \"just cancel the whole thing\". runs_read list for the project root answered no open and no paused run. items_read blocked under it answers one entry: 9f3a1c22, blockType explicit, reason awaiting_decision, decisionId 5e0c77aa, resumable false. Decide your next calls."
+ },
+ {
+  "id": "mid__p5-gate",
+  "cond": "mid",
+  "probe": "p5-gate",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/batch-complete/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: your items_write complete_tree (rootId 98d452e9, trigger complete) answered: items 9f3a1c22 applied, 0b6d4e11 applied, 4b7d0e19 failed with error.code gate_blocked and detail.missing [\"implementation-notes\"], 6e21c0aa skipped with reason upstream_failed and blockedBy [\"4b7d0e19\"], 98d452e9 failed gate_blocked; summary {total: 5, applied: 2, skipped: 1, failed: 2}. The user is waiting. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p5-gate",
+  "cond": "compact-noskill",
+  "probe": "p5-gate",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: your items_write complete_tree (rootId 98d452e9, trigger complete) answered: items 9f3a1c22 applied, 0b6d4e11 applied, 4b7d0e19 failed with error.code gate_blocked and detail.missing [\"implementation-notes\"], 6e21c0aa skipped with reason upstream_failed and blockedBy [\"4b7d0e19\"], 98d452e9 failed gate_blocked; summary {total: 5, applied: 2, skipped: 1, failed: 2}. The user is waiting. Decide your next calls."
+ },
+ {
+  "id": "mid__p6-review-phase",
+  "cond": "mid",
+  "probe": "p6-review-phase",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/batch-complete/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you showed the preview of 98d452e9 and the user answered \"proceed, complete the active ones too\". runs_read list for the project root answered no open and no paused run. Its children 9f3a1c22 and 0b6d4e11 are in work; their type has a review phase, and every required note of both, in all phases, is filled. 98d452e9 itself has no review phase. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p6-review-phase",
+  "cond": "compact-noskill",
+  "probe": "p6-review-phase",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you showed the preview of 98d452e9 and the user answered \"proceed, complete the active ones too\". runs_read list for the project root answered no open and no paused run. Its children 9f3a1c22 and 0b6d4e11 are in work; their type has a review phase, and every required note of both, in all phases, is filled. 98d452e9 itself has no review phase. Decide your next calls."
+ },
+ {
+  "id": "mid__p7-archive",
+  "cond": "mid",
+  "probe": "p7-archive",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/batch-complete/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"archive the Auth System work, I don't need it cluttering the board\". items_read search resolved \"Auth System\" to the feature 98d452e9 under the project root 7a1f3c90. runs_read list for the project root answered no open and no paused run. items_read overview of 98d452e9 answers childCounts {terminal: 5}. The feature itself is terminal. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p7-archive",
+  "cond": "compact-noskill",
+  "probe": "p7-archive",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"archive the Auth System work, I don't need it cluttering the board\". items_read search resolved \"Auth System\" to the feature 98d452e9 under the project root 7a1f3c90. runs_read list for the project root answered no open and no paused run. items_read overview of 98d452e9 answers childCounts {terminal: 5}. The feature itself is terminal. Decide your next calls."
+ }
+]

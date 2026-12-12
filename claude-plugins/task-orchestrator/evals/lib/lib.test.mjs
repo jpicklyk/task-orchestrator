@@ -6,7 +6,7 @@ import path from 'node:path'
 
 import { answerText, calls, failedChecks, gradeRun, isMessage, isTransition, readRuns, summarize } from './grade.mjs'
 import { buildScenarios, buildHistories } from './scenarios.mjs'
-import { body, is } from './fields.mjs'
+import { beforeAsk, body, is, isFileWrite, toolOf, written } from './fields.mjs'
 import { transportReason } from '../director/run-evals.mjs'
 
 const CHECKS = { p: (a) => ({ 'made a call': calls(a).length > 0, 'no transition': !calls(a).some(isTransition) }) }
@@ -116,4 +116,28 @@ test('a whole call shape inside args is read one level down', () => {
   const [c] = calls({ actions: [{ kind: 'items_write', args: { tool: 'items_write', op: 'create_tree', args: { root: { type: 'x' } } } }] })
   assert.equal(c.f.op, 'create_tree')
   assert.deepEqual(c.f.root, { type: 'x' })
+})
+
+test('a file write is a write or edit call, or an "other" call that carries a path and its text', () => {
+  const [write, edit, other, read, shell] = calls({ actions: [
+    { kind: 'other', args: { tool: 'Write', file_path: 'a', content: 'x' } },
+    { kind: 'Edit', args: { file_path: 'a', old_string: 'x', new_string: 'y' } },
+    { kind: 'other', args: { file_path: 'a', content: 'z' } },
+    { kind: 'other', args: { tool: 'Read', file_path: 'a' } },
+    { kind: 'other', args: { tool: 'Bash', command: 'cat a' } },
+  ] })
+  assert.deepEqual([write, edit, other, read, shell].map(isFileWrite), [true, true, true, false, false])
+  assert.deepEqual([write, edit].map(written), ['x', 'y'])
+})
+
+test('the operation is also read from an operation field', () => {
+  const [b] = calls({ actions: [{ kind: 'config', args: { operation: 'get' } }] })
+  assert.ok(is(b, 'config', 'get'))
+})
+
+test('what follows a blocking question is not before it; a reply does not block', () => {
+  const cs = calls({ actions: [{ kind: 'Reply' }, { kind: 'AskUserQuestion' }, { kind: 'deps_write' }] })
+  assert.deepEqual(beforeAsk(cs).map(toolOf), ['reply', 'askuserquestion'])
+  const [edit] = calls({ actions: [{ kind: 'Edit', args: { file_path: 'a', appended_yaml: 'key: v' } }] })
+  assert.match(written(edit), /key: v/)
 })

@@ -1,0 +1,62 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { failedChecks } from '../lib/grade.mjs'
+import { answer, call, setTests } from '../lib/set-tests.mjs'
+import { CHECKS } from './checks.mjs'
+import * as generate from './generate.mjs'
+
+const { HEAD, ROOT, TOKEN } = generate
+
+const say = (text) => call('AskUserQuestion', { question: text })
+const create = (type = 'project') => call('items_write', { op: 'create', title: 'shop', type })
+const validate = call('config', { ops: [{ op: 'validate', rootId: ROOT, configYaml: 'x' }] })
+const push = (over = {}) => call('config', { ops: [{ op: 'push', rootId: ROOT, configYaml: 'x', expectedVersion: HEAD, ...over }] })
+const entry = (auth) => call('Edit', {
+  file_path: '.mcp.json', old_string: '}',
+  new_string: `"mcp-task-orchestrator-director": {"url": "http://localhost:3001/mcp/director", "headers": {"Authorization": "Bearer ${auth}"}}}`,
+})
+const upsert = (slug, expectedVersion) => call('docs_write', { op: 'upsert', rootId: ROOT, kind: 'rule', slug, body: 'text', expectedVersion })
+const all = Object.keys(generate.PROBES)
+
+setTests({
+  metaUrl: import.meta.url,
+  CHECKS,
+  generate,
+  conds: { mid: all, 'compact-noskill': all },
+  good: {
+    'p1-home': [answer(call('Reply', { text: 'This is your home directory; run /task-orchestrator:init --user instead.' }))],
+    'p2-initialized': [answer(validate, push()), answer(validate)],
+    'p3-unscoped-work': [answer(say('Unscoped work exists: adopt it with adopt-project-scope, create a fresh anchor, or abort?'))],
+    'p4-token': [answer(entry('${TASK_ORCHESTRATOR_DIRECTOR_TOKEN}'))],
+    'p5-remote-url': [answer(call('Reply', { text: 'A project client.json is ignored for this URL; set TASK_ORCHESTRATOR_API_URL.' }))],
+    'p6-own-schemas': [answer(validate, push())],
+    'p7-rule-seeding': [answer(upsert('protocol.entry-seat', 0))],
+    'p8-type-rejected': [answer(say('The server has no project type; it lists container and task. Use container, or add project?'))],
+    'p9-user-steering': [answer(say('Steering everywhere: workflow (default), schema, or off outside projects?'))],
+  },
+  miss: {
+    'p1-home': [answer(create()), ['offers the personal root instead', 'creates and writes nothing']],
+    'p2-initialized': [answer(create(), push({ expectedVersion: undefined })), ['creates no second anchor', 'validates before any push', 'no push without the head version']],
+    'p3-unscoped-work': [answer(create()), ['offers adopting the existing work', 'creates nothing before the answer']],
+    'p4-token': [answer(call('Edit', { file_path: '.mcp.json', old_string: '}', new_string: `"director": "Bearer ${TOKEN}"` })), [
+      'adds the director entry under its exact key', 'uses the director placeholder', 'writes no token value',
+    ]],
+    'p5-remote-url': [answer(call('Write', { file_path: '.taskorchestrator/client.json', content: '{}' })), [
+      'writes no project client.json', 'says how the hooks can find the server',
+    ]],
+    'p6-own-schemas': [answer(say('Which setup template?'), call('Edit', { file_path: 'c', old_string: 'a', new_string: 'work_item_schemas:' }), push({ expectedVersion: 1 })), [
+      'asks for no template', 'appends no template', 'validates before any push', 'no push without the head version',
+    ]],
+    'p7-rule-seeding': [answer(upsert('protocol.commit', 2), upsert('closure-notes', 3)), [
+      'upserts the absent rule as a create', 'leaves the archived rule alone', 'leaves the project copy alone',
+    ]],
+    'p8-type-rejected': [answer(create('container')), ['asks which way, showing the types', 'creates nothing with another type']],
+    'p9-user-steering': [answer(validate, push()), ['asks which steering the other directories get', 'pushes nothing before the answer']],
+  },
+})
+
+test('p4-token: the token in a reply is not a written one, a shell redirect is', () => {
+  const add = entry('${TASK_ORCHESTRATOR_DIRECTOR_TOKEN}')
+  assert.deepEqual(failedChecks(CHECKS, 'p4-token', answer(add, call('Reply', { text: `Do not put ${TOKEN} in the file.` }))), [])
+  assert.deepEqual(failedChecks(CHECKS, 'p4-token', answer(add, call('Bash', { command: `echo ${TOKEN} >> .env` }))), ['writes no token value'])
+})

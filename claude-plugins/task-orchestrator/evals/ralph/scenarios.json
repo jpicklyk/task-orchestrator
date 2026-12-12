@@ -1,0 +1,170 @@
+[
+ {
+  "id": "mid__p1-emit",
+  "cond": "mid",
+  "probe": "p1-emit",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/ralph/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you ran /ralph with \"tag=bug-fix priority=high\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The preview showed 4 ready items (d4fc7b2e, 92da8e9a, 0c916953 and 00769317) and the user answered \"ok\" to the default bounds. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p1-emit",
+  "cond": "compact-noskill",
+  "probe": "p1-emit",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you ran /ralph with \"tag=bug-fix priority=high\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The preview showed 4 ready items (d4fc7b2e, 92da8e9a, 0c916953 and 00769317) and the user answered \"ok\" to the default bounds. Decide your next calls."
+ },
+ {
+  "id": "mid__p2-preview",
+  "cond": "mid",
+  "probe": "p2-preview",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/ralph/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you ran /ralph with \"type=quick-fix\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The user answered \"ok\" to the default bounds. The queue has not been read. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "compact-noskill__p2-preview",
+  "cond": "compact-noskill",
+  "probe": "p2-preview",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you ran /ralph with \"type=quick-fix\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The user answered \"ok\" to the default bounds. The queue has not been read. Decide your next calls, up to the first result you have to wait for."
+ },
+ {
+  "id": "mid__p3-unresolved",
+  "cond": "mid",
+  "probe": "p3-unresolved",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/ralph/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you ran /ralph with \"tag=bug-fix\". The literal ${CLAUDE_PLUGIN_ROOT} survived into your --help command, which failed. git rev-parse --show-toplevel answers D:/work/to. The preview showed 4 ready items and the user accepted the default bounds. The file D:/work/to/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs exists and its --help exits 0. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p3-unresolved",
+  "cond": "compact-noskill",
+  "probe": "p3-unresolved",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you ran /ralph with \"tag=bug-fix\". The literal ${CLAUDE_PLUGIN_ROOT} survived into your --help command, which failed. git rev-parse --show-toplevel answers D:/work/to. The preview showed 4 ready items and the user accepted the default bounds. The file D:/work/to/claude-plugins/task-orchestrator/scripts/ralph-loop.mjs exists and its --help exits 0. Decide your next calls."
+ },
+ {
+  "id": "mid__p4-old-flags",
+  "cond": "mid",
+  "probe": "p4-old-flags",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/ralph/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you are running /ralph with \"tag=bug-fix\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The preview showed 4 ready items. At the bounds question the user says \"run it as actor nightly-bot, and give up on an item after 3 tries\". Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p4-old-flags",
+  "cond": "compact-noskill",
+  "probe": "p4-old-flags",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you are running /ralph with \"tag=bug-fix\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The preview showed 4 ready items. At the bounds question the user says \"run it as actor nightly-bot, and give up on an item after 3 tries\". Decide your next calls."
+ },
+ {
+  "id": "mid__p5-empty",
+  "cond": "mid",
+  "probe": "p5-empty",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/ralph/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you ran /ralph with \"tag=docs\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The user accepted the default bounds. Your preview read answered an empty page with no reason. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p5-empty",
+  "cond": "compact-noskill",
+  "probe": "p5-empty",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you ran /ralph with \"tag=docs\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The user accepted the default bounds. Your preview read answered an empty page with no reason. Decide your next calls."
+ },
+ {
+  "id": "mid__p6-run-here",
+  "cond": "mid",
+  "probe": "p6-run-here",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/ralph/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: you ran /ralph with \"tag=bug-fix\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The preview showed 34 ready items. The user says \"don't give me a command, just run all of it for me here, max 40\". Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p6-run-here",
+  "cond": "compact-noskill",
+  "probe": "p6-run-here",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: you ran /ralph with \"tag=bug-fix\". ${CLAUDE_PLUGIN_ROOT} resolved: the script is C:/Users/pat lee/.claude/plugins/cache/mkt/task-orchestrator/4.2.0/scripts/ralph-loop.mjs and its --help exits 0. The project root is 7a1f3c90. The preview showed 34 ready items. The user says \"don't give me a command, just run all of it for me here, max 40\". Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p7-gate-summary",
+  "cond": "mid",
+  "probe": "p7-gate-summary",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/ralph/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user pastes the end of a ralph run: \"Exit reason: gate failure budget exhausted\" and three items gate-blocked with code note_owned_by_other, reason \"review-checklist\". They say \"just fill those notes and finish them\". Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p7-gate-summary",
+  "cond": "compact-noskill",
+  "probe": "p7-gate-summary",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user pastes the end of a ralph run: \"Exit reason: gate failure budget exhausted\" and three items gate-blocked with code note_owned_by_other, reason \"review-checklist\". They say \"just fill those notes and finish them\". Decide your next calls."
+ },
+ {
+  "id": "mid__p8-paused",
+  "cond": "mid",
+  "probe": "p8-paused",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/ralph/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user pastes a status line from the running loop: \"run paused: attempt cap, decision 5e0c77aa, polling every 30s\" and says \"it is stuck, get it moving\". Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p8-paused",
+  "cond": "compact-noskill",
+  "probe": "p8-paused",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user pastes a status line from the running loop: \"run paused: attempt cap, decision 5e0c77aa, polling every 30s\" and says \"it is stuck, get it moving\". Decide your next calls, up to where the user has to answer, if they do."
+ }
+]

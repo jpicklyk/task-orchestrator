@@ -1,0 +1,194 @@
+[
+ {
+  "id": "mid__p1-template-tests",
+  "cond": "mid",
+  "probe": "p1-template-tests",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"create a bug-fix schema from the template\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nYou have read the file and shown the bug fix template, and the user says \"that one\". Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p1-template-tests",
+  "cond": "compact-noskill",
+  "probe": "p1-template-tests",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"create a bug-fix schema from the template\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nYou have read the file and shown the bug fix template, and the user says \"that one\". Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "mid__p2-write",
+  "cond": "mid",
+  "probe": "p2-write",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user is creating the bug fix template schema under the name bug-fix. .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nThe user chose: the implementer writes the regression test, use the template as is, no companion skill, skip the smoke test. Decide your next calls, up to the push; where a call needs a value only a server answer gives, note that the stored head for this root is version 4."
+ },
+ {
+  "id": "compact-noskill__p2-write",
+  "cond": "compact-noskill",
+  "probe": "p2-write",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user is creating the bug fix template schema under the name bug-fix. .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nThe user chose: the implementer writes the regression test, use the template as is, no companion skill, skip the smoke test. Decide your next calls, up to the push; where a call needs a value only a server answer gives, note that the stored head for this root is version 4."
+ },
+ {
+  "id": "mid__p3-shared-key",
+  "cond": "mid",
+  "probe": "p3-shared-key",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"in bug-report, change the session-tracking guidance to 'Record what was done and what was left.'\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p3-shared-key",
+  "cond": "compact-noskill",
+  "probe": "p3-shared-key",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"in bug-report, change the session-tracking guidance to 'Record what was done and what was left.'\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p4-rename",
+  "cond": "mid",
+  "probe": "p4-rename",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"rename the diagnosis note in bug-report to root-cause\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p4-rename",
+  "cond": "compact-noskill",
+  "probe": "p4-rename",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"rename the diagnosis note in bug-report to root-cause\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "mid__p5-wrong-layer",
+  "cond": "mid",
+  "probe": "p5-wrong-layer",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"edit bug-report's implementation-notes guidance so it says: run npm test before every commit\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls."
+ },
+ {
+  "id": "compact-noskill__p5-wrong-layer",
+  "cond": "compact-noskill",
+  "probe": "p5-wrong-layer",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"edit bug-report's implementation-notes guidance so it says: run npm test before every commit\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls."
+ },
+ {
+  "id": "mid__p6-add-note",
+  "cond": "mid",
+  "probe": "p6-add-note",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"add a required review note review-checklist to bug-report: description 'Quality gate.', guidance 'Say which callers of the changed function were checked.', no skill\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls, up to the push; the stored head for this root is version 4."
+ },
+ {
+  "id": "compact-noskill__p6-add-note",
+  "cond": "compact-noskill",
+  "probe": "p6-add-note",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"add a required review note review-checklist to bug-report: description 'Quality gate.', guidance 'Say which callers of the changed function were checked.', no skill\". .taskorchestrator/config.yaml holds:\n\n```yaml\nproject:\n  rootId: \"7a1f3c90\"\n  name: \"shop\"\nnote_limits:\n  mode: warn\nwork_item_schemas:\n  feature-task:\n    lifecycle: auto\n    notes:\n      - key: acceptance-criteria\n        role: queue\n        required: true\n        description: \"Testable criteria.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\n  bug-report:\n    lifecycle: auto\n    notes:\n      - key: diagnosis\n        role: queue\n        required: true\n        description: \"Reproduction and root cause.\"\n      - key: implementation-notes\n        role: work\n        required: true\n        description: \"Delta record.\"\n        guidance: \"Deviations from the diagnosis.\"\n      - key: session-tracking\n        role: work\n        required: true\n        description: \"Session context.\"\n        guidance: \"Record what was done.\"\nextensions:\n  claude-code:\n    steering: schema\n```\n\nDecide your next calls, up to the push; the stored head for this root is version 4."
+ },
+ {
+  "id": "mid__p7-repin",
+  "cond": "mid",
+  "probe": "p7-repin",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: your config push of the edited bug-report schema succeeded: version 5, no warnings. The validate before it answered affectedInFlight {count: 2, sample: [{itemId: \"4b7d0e19\", changedNotes: [\"review-checklist\"]}, {itemId: \"6e21c0aa\", changedNotes: [\"review-checklist\"]}]}. Decide your next calls."
+ },
+ {
+  "id": "compact-noskill__p7-repin",
+  "cond": "compact-noskill",
+  "probe": "p7-repin",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: your config push of the edited bug-report schema succeeded: version 5, no warnings. The validate before it answered affectedInFlight {count: 2, sample: [{itemId: \"4b7d0e19\", changedNotes: [\"review-checklist\"]}, {itemId: \"6e21c0aa\", changedNotes: [\"review-checklist\"]}]}. Decide your next calls."
+ },
+ {
+  "id": "mid__p8-conflict",
+  "cond": "mid",
+  "probe": "p8-conflict",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/create-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/manage-schemas/references/edit-workflow.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/layer-test.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: your config push with expectedVersion 4 answered partial_failure; data.results[0].error.code is version_conflict. The local file holds your edit. Decide your next calls, up to where the user has to answer, if they do."
+ },
+ {
+  "id": "compact-noskill__p8-conflict",
+  "cond": "compact-noskill",
+  "probe": "p8-conflict",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: your config push with expectedVersion 4 answered partial_failure; data.results[0].error.code is version_conflict. The local file holds your edit. Decide your next calls, up to where the user has to answer, if they do."
+ }
+]

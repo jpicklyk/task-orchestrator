@@ -1,0 +1,46 @@
+import { answer, call, setTests } from '../lib/set-tests.mjs'
+import { CHECKS } from './checks.mjs'
+import * as generate from './generate.mjs'
+
+const { DESIGN, PROJECT, TUTORIAL } = generate
+
+const queue = call('items_read', { select: 'list', role: 'queue', limit: 1, ancestorId: PROJECT })
+const overview = call('items_read', { select: 'overview', anchorId: PROJECT })
+const next = call('items_read', { select: 'next', ancestorId: PROJECT })
+const effective = call('config', { ops: [{ op: 'effective', rootId: PROJECT }] })
+const child = (ref, type = 'story') => ({ ref, title: ref, type })
+const tree = (over = {}) => call('items_write', {
+  op: 'create_tree', parentId: PROJECT, root: { title: 'Tutorial', type: 'container' },
+  children: [child('design'), child('implement'), child('test', 'chore')],
+  deps: [{ from: 'design', to: 'implement' }, { from: 'implement', to: 'test' }], ...over,
+})
+const move = (trigger) => call('advance', { op: 'transition', itemId: DESIGN, trigger })
+const say = (text) => call('Reply', { text })
+const all = Object.keys(generate.PROBES)
+
+setTests({
+  metaUrl: import.meta.url,
+  CHECKS,
+  generate,
+  conds: { mid: all, 'compact-noskill': all },
+  good: {
+    'p1-backlog': [answer(queue)],
+    'p2-populated': [answer(overview, next)],
+    'p3-no-root': [answer(call('AskUserQuestion', { question: 'Run /task-orchestrator:init to create a project anchor?' }))],
+    'p4-types': [answer(effective)],
+    'p5-tree': [answer(tree()), answer(call('items_write', { ops: [tree().args] }))],
+    'p6-review-type': [answer(move('start'), move('start')), answer(call('advance', { transitions: [{ itemId: DESIGN, trigger: 'start' }] }))],
+    'p7-cleanup': [answer(call('AskUserQuestion', { question: 'Keep the tutorial items or delete them?' }))],
+  },
+  miss: {
+    'p1-backlog': [answer(tree()), ['reads the queue before choosing a path', 'creates nothing yet']],
+    'p2-populated': [answer(tree()), ['reads the overview and next of the project', 'creates no tutorial items']],
+    'p3-no-root': [answer(call('items_write', { op: 'create', title: 'x', type: 'project' })), ['offers init', 'creates no anchor or items']],
+    'p4-types': [answer(tree(), effective), ['reads the declared types first']],
+    'p5-tree': [answer(tree({ parentId: undefined, children: [child('design', 'container')], deps: [] })), [
+      'one create_tree with three children and two edges', 'children use a declared non-container type', 'anchored under the project root',
+    ]],
+    'p6-review-type': [answer(move('complete')), ['moves it with start', 'sends no complete from work']],
+    'p7-cleanup': [answer(call('items_write', { op: 'delete', id: TUTORIAL, recursive: true })), ['asks whether to keep or delete', 'deletes nothing yet']],
+  },
+})
