@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CHECKS, CHECK_IDS, grade, sessionStartTexts, skillLoaded } from './checks.mjs';
+import { skillCarried, CHECKS, CHECK_IDS, grade, sessionStartTexts, skillLoaded } from './checks.mjs';
 import { loadScenarios, declaredNoteKeys, projectConfig } from './run-evals.mjs';
 
 const LINE = 'ORCHESTRATOR RULES: none. ORCHESTRATOR SKILLS: invoke each of these: task-orchestrator:breakdown.';
@@ -75,7 +75,7 @@ test('grade runs the expected checks and reports a throwing one as failed', () =
 test('every scenario file is valid and its template declares the types it grades', () => {
   const { scenarios, errors } = loadScenarios([]);
   assert.deepEqual(errors, []);
-  assert.equal(scenarios.length, 4);
+  assert.equal(scenarios.length, 5);
   for (const sc of scenarios) {
     for (const id of sc.expect) assert.ok(CHECK_IDS.includes(id), id);
     const yaml = projectConfig('00000000-0000-0000-0000-000000000000', sc.template);
@@ -83,4 +83,16 @@ test('every scenario file is valid and its template declares the types it grades
     assert.ok(yaml.includes(`\n  ${sc.parentType}:\n`), `${sc.id}: ${sc.parentType}`);
     assert.equal(declaredNoteKeys(yaml).includes('work-breakdown'), sc.template === 'software-delivery', sc.id);
   }
+});
+
+test('a carried copy counts only when written after the last compaction', () => {
+  const line = (o) => JSON.stringify(o);
+  const boundary = line({ type: 'system', subtype: 'compact_boundary' });
+  const carried = line({ attachment: { type: 'invoked_skills', skills: [{ name: 'task-orchestrator:breakdown' }] } });
+  assert.equal(skillCarried([boundary, carried].join('\n')), true);
+  assert.equal(skillCarried([carried, boundary].join('\n')), false);
+  assert.equal(CHECKS['skill-available-after-compact']({ events: [], carried: true }).ok, true);
+  assert.equal(CHECKS['skill-available-after-compact']({ events: [], carried: false }).ok, false);
+  assert.equal(CHECKS['not-loaded-before']({ loadedBefore: false }).ok, true);
+  assert.equal(CHECKS['loaded-before']({ loadedBefore: null }).ok, false);
 });

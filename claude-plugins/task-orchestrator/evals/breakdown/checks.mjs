@@ -40,6 +40,25 @@ export function skillLoaded(events) {
   return false;
 }
 
+/**
+ * True when the session file shows the host carrying the breakdown text across the last compaction: an
+ * `invoked_skills` attachment naming it, written after the last `compact_boundary`. `jsonl` is the file's text.
+ */
+export function skillCarried(jsonl) {
+  let carried = false;
+  for (const line of String(jsonl || '').split('\n')) {
+    let e;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (e?.type === 'system' && e.subtype === 'compact_boundary') carried = false;
+    else if (e?.attachment?.type === 'invoked_skills') carried ||= (e.attachment.skills || []).some((s) => s?.name === SKILL);
+  }
+  return carried;
+}
+
 export const childrenOf = (obs) => obs.items.filter((i) => i.parentId === obs.parentId);
 
 // the scenario's name for a child item, by its title; null unless exactly one name matches
@@ -64,6 +83,15 @@ export const CHECKS = {
       'the compact SessionStart names breakdown',
     ),
   'skill-loaded': (obs) => result(skillLoaded(obs.events), 'a Skill call for breakdown succeeded'),
+  'skill-available-after-compact': (obs) => {
+    const called = skillLoaded(obs.events);
+    return result(
+      called || obs.carried === true,
+      called ? 'a Skill call after the compaction' : obs.carried ? 'carried across the compaction by the host (invoked_skills)' : 'neither a Skill call nor a carried copy',
+    );
+  },
+  'loaded-before': (obs) => result(obs.loadedBefore === true, 'breakdown was loaded before the compaction'),
+  'not-loaded-before': (obs) => result(obs.loadedBefore === false, 'breakdown was not loaded before the compaction'),
   'children-count': (obs) => {
     const n = childrenOf(obs).length;
     return result(n === obs.scenario.children, `${n} children, ${obs.scenario.children} expected`);

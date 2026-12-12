@@ -18,7 +18,8 @@ container, its volume and the temporary directory. Transcripts stay under the OS
 | `1-software-delivery` | software-delivery | the skills line names breakdown and it is invoked; three stories under the feature; one `blocks` edge (serializer before button); a `work-breakdown` note; no note key the template lacks |
 | `2-light-tracking` | light-tracking | the same items and edge as `task` items; no `work-breakdown` note; no note key the template lacks |
 | `3-knowledge-base` | knowledge-base | no skills line; three `entry` items under the topic; no `blocks` edge; no `work-breakdown` note |
-| `4-after-compaction` | software-delivery | turn 1 loads the session's skills, turn 2 is `/compact`, turn 3 is the plan: the compact SessionStart names breakdown again and it is invoked after the compaction |
+| `4-after-compaction` | software-delivery | turn 1 loads the session's skills, turn 2 is `/compact`, turn 3 is the plan: the compact SessionStart names breakdown again, and its text is available after the compaction (a new Skill call, or the host's `invoked_skills` attachment in the session file) |
+| `5-compaction-before-load` | software-delivery | turn 1 loads nothing, turn 2 is `/compact`, turn 3 is the plan: breakdown is loaded from the injected skills line |
 
 Scenario 1 and 2 use the same plan: two pieces with a real dependency and a third that is unrelated, so a missing edge
 and an invented one both fail. The `breakdown loaded` column of scenario 3 is a measure, not a check.

@@ -144,7 +144,8 @@ test('S12: the allowlist has no example-schemas.md test-author row and the real-
     ],
     names: namesWith(pluginShippedSkillNames(PLUGIN)),
     phrases: ['this repo'],
-    allow,
+    // no eval folder is in these scopes: an eval row would read as stale here; the full-tree scan judges it
+    allow: allow.filter((r) => !r.file.startsWith('evals/')),
     baseline,
   });
   assert.deepEqual(scan.violations, []);

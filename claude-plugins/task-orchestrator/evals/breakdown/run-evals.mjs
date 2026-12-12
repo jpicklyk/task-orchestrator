@@ -8,15 +8,15 @@
 // throwaway directory and grades the server state and the transcript (checks.mjs). It costs tokens.
 // Exit codes: 0 every check passed, 1 a check failed or a run errored, 2 bad arguments or scenario.
 
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, mkdtempSync, rmSync, appendFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, join, resolve, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { CHECK_IDS, grade, parseStream, skillLoaded } from './checks.mjs';
+import { CHECK_IDS, grade, parseStream, skillCarried, skillLoaded } from './checks.mjs';
 import { callOp } from '../../hooks/lib/api-client.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -212,6 +212,16 @@ function claude(args, { cwd, env }) {
   });
 }
 
+// the host's own session file, which alone records what a compaction carried across
+function sessionFile(session) {
+  const projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects');
+  for (const dir of readdirSync(projects)) {
+    const file = join(projects, dir, `${session}.jsonl`);
+    if (existsSync(file)) return readFileSync(file, 'utf8');
+  }
+  return '';
+}
+
 async function runOnce(a, sc, model) {
   const box = mkdtempSync(join(tmpdir(), 'to-eval-bd-'));
   owned.dirs.push(box);
@@ -253,13 +263,16 @@ async function runOnce(a, sc, model) {
     }
     events = [...events, ...(await turn('graded', fill(sc.prompt), sc.compaction ? ['--resume', session] : ['--session-id', session]))];
     const state = await readBack(base, root.id);
-    const obs = { scenario: sc, events, parentId: parent.id.slice(0, 8), declaredNoteKeys: declaredNoteKeys(config), ...state };
+    const carried = sc.compaction ? skillCarried(sessionFile(session)) : null;
+    const loadedBefore = before ? skillLoaded(before) : null;
+    const obs = { scenario: sc, events, carried, loadedBefore, parentId: parent.id.slice(0, 8), declaredNoteKeys: declaredNoteKeys(config), ...state };
     const models = [...new Set(events.filter((e) => e.type === 'assistant' && !e.parent_tool_use_id && e.message?.model && e.message.model !== '<synthetic>').map((e) => e.message.model))];
     return {
       results: grade(obs),
       models,
       loaded: skillLoaded(events),
-      loadedBefore: before ? skillLoaded(before) : null,
+      loadedBefore,
+      carried,
       children: state.items.filter((i) => i.parentId === obs.parentId).length,
       edges: state.edges.filter((e) => e.type === 'blocks').length,
       state: { items: state.items.map((i) => `${i.type}: ${i.title}`), notes: state.notes.map((n) => n.key) },

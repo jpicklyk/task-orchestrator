@@ -4,14 +4,15 @@ One row per scenario and model: date, the checkout sha, the plugin under test (`
 transcript, the result, whether the breakdown skill was invoked, and the child items and `blocks` edges the run left.
 How to run: [README.md](README.md).
 
+The branch was rebased after these runs: sha 6e655ba99 is now c148192cd and 96d7ec58e is now 6beb140bc.
+
 Rows at sha 6e655ba99 used a scenario defect: the plan's
 dark-mode entry was called unrelated to the CSV export parent, so every model filed it outside that parent and
 `children-count` failed. The parent is now one all three entries belong to; those rows are kept as run.
 
-4-after-compaction fails `skill-loaded` on both models at 96d7ec58e: the compact SessionStart names breakdown, but the
-graded turn makes no new Skill call. Each of those two session files holds an `invoked_skills` attachment naming
-`task-orchestrator:breakdown`, so the host carried the text loaded before compaction across it. What happens when the
-skill was never loaded before compaction is not covered.
+The 4-after-compaction `fail: skill-loaded` rows required a repeat Skill call although the host had carried the skill's
+text across the compaction. The check is now `skill-available-after-compact`, and `5-compaction-before-load` covers a
+compaction before the skill was ever loaded; the rows for both below are reruns.
 
 | scenario | date | sha | plugin | observed model | result | breakdown loaded | children | blocks edges |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
