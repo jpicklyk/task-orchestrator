@@ -98,7 +98,7 @@ same module, fixes that touch the same files) should be grouped into a single br
 and PR. Group when the changes are cohesive and independent fixes would create
 merge conflicts. Keep items separate when they're unrelated or when isolation makes
 review cleaner. A batch of unrelated bug fixes is not a Parallel-tier feature: each fix gets its
-own branch and PR (run-wave per-item mode). Items materialized from one approved plan share one parent feature and each is its own PR (`wave.md` Step 2); a split into several parents is named on its first parent's `work-breakdown` note.
+own branch and PR (run-wave per-item mode). Items materialized from one approved plan share one parent feature, whatever their wave count, and each is its own PR (`wave.md` Step 3b); a split into several parents is named on its first parent's `work-breakdown` note.
 
 ---
 

@@ -31,7 +31,7 @@ Each adopted proposal's `adoption-decision` note names where its change landed.
 
 Branch: `<this story's branch, e.g. fix/<short>>`
 Worktree: `<this story's absolute path, e.g. D:\Projects\task-orchestrator\.claude\worktrees\fix-<short>>`
-Write root: `<the worktree path above>` — every Write/Edit path starts with it. Main-checkout
+Write root: `<the worktree path above>` - every Write/Edit path starts with it. Main-checkout
 paths are off-limits (this contract and `plans/` are read-only inputs). Before your first commit, run
 `git -C <write root> status --short` AND `git -C <main-checkout> status --short` and report both in
 `implementation-notes`; the main checkout must show nothing you wrote. File-edit method, only when
@@ -93,7 +93,7 @@ trimming a field to fit a target length is the failure this seat exists to preve
 |---|---|
 | `diagnosis-corrections` | What the diagnosis/task-scope got wrong or missed, with current `file:line` — or `none`. |
 | `defect-class-siblings` | Every other site sharing the root-cause pattern (same cast/fallback idiom, same predicate, same wildcard or character class, same error-classification path, other readers or writers of the field), found by a named sweep (command + scope + hit count). Mark each one `frozen as D#` or `deferred: <reason>`, or return `none (sweep: <command>)`. |
-| `cross-stream-file-overlaps` | Files this stream must write that another stream in the same wave also touches, or `none`. In one shared worktree a shared file is lock-serialized and is never by itself a reason for a BLOCKS edge. |
+| `cross-stream-file-overlaps` | Files this stream must write that another stream in the same wave also touches, or `none`. Each story has its own worktree: the run plan defers one of the two (a BLOCKS edge or a deferral, so it starts after the other's PR is `MERGED`) or they conflict at merge time. |
 | `missing-api-or-seam` | A surface the fix needs that does not exist yet, with the exact proposed NEW signature — or `none`. |
 | `test-plan-status` | Whether `test-plan` is filled and frozen (`filled (<n> chars)`) or still open, and why. |
 | `main-files` | The stream's production files (`src/main`), comma-separated. |
@@ -179,7 +179,7 @@ edit on exact text (`old_string`), never on line numbers; an instruction that lo
 for an agent quotes the text, not a line range.
 
 Declared cross-stream overlaps: `<file → the streams that both write, and the serialization or
-arbitration rule that applies ("lock-serialized, no BLOCKS edge" for a file shared in one worktree) — or "none (explicitly verified by all planners)">`.
+arbitration rule that applies ("deferred: <story> starts after <story>'s PR is MERGED", or "conflict at merge time") - or "none (explicitly verified by all planners)">`.
 Untouched by implementers: `<files no stream may write — wiring/entry points, shared harnesses,
 and all docs>`.
 Scope decisions (orchestrator): `<in/out-of-scope calls a reader would otherwise re-litigate,

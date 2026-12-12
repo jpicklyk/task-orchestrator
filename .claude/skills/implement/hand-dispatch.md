@@ -35,7 +35,7 @@ Agent(
   model="<dispatch.model, else the implementation class>",
   effort="<dispatch.effort, else the implementation class>",
   subagent_type="<dispatch.agent when the item's resolved profile names one, else general-purpose>"
-  // NOTE: no isolation parameter — agents of one item share its worktree
+  // NOTE: no isolation parameter - agents of one item share its worktree
 )
 ```
 

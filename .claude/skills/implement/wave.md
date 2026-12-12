@@ -91,10 +91,12 @@ effort and agent. By hand:
 
 - **Independent stories:** dispatch parallel subagents, each into its own worktree. Each agent
   receives its worktree path and branch name. Do **not** use `isolation: "worktree"` on the Agent
-  tool — that would spawn a separate worktree per dispatch.
+  tool - that would spawn a separate worktree per dispatch.
 - **Dependent stories** (a semantic dependency; sharing a file alone is not one): start in the next
   run layer, after the predecessor's PR is `MERGED`. Every worktree branches from `origin/main`, so
-  stacked branches are not supported.
+  stacked branches are not supported. A predecessor with no review phase completes at `post-run.md`
+  Step 4, before its PR merges, and run-wave Step 9 then puts the unblocked items into the next
+  frontier on its own, so the orchestrator must not launch the dependent until the PR shows `MERGED`.
 - **Shared code first.** When a story modifies shared code (domain models, enums, database
   schema, test infrastructure), that story merges first; the stories that build on it start in the
   next run layer.

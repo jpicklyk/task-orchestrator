@@ -618,14 +618,6 @@ process requires:
   most projects — this skill does not open PRs itself; that's the project workflow's job.
 - A merge round that conflicts on an `appendOnlyFiles` file is resolved by the project's own
   workflow; where it gives none, keep both sides' added lines.
-- A merge round git completes without conflict is not yet a semantic merge. Merge the base with
-  `git merge --no-commit --no-ff <base>`, then list the files both sides changed: with `<mb>` =
-  `git merge-base HEAD MERGE_HEAD`, intersect `git diff --name-only <mb> HEAD` (the branch side) and
-  `git diff --name-only <mb> MERGE_HEAD` (the base side). For each prose file in the intersection
-  (`.md`, agent, rule and skill files), read the merged region for duplicated or contradictory
-  paragraphs and fix them before committing; for code, run the run profile's `verify[]` entries that
-  name the `orchestrator` seat. Record `both-sides files: <list>, checked` (or `both-sides files:
-  none`) in the merge commit's body and in the feature parent's `session-tracking` at finalization.
 
 ---
 
@@ -727,7 +719,7 @@ The policy is the rule `feature-closure`; this step is how run-wave carries it o
 Applies to a parent whose resolved schema has a review phase (for example a
 `feature-implementation` type), with one child or many, once EVERY child is terminal (a child a declared post-merge step moves out, such as a live
 check that needs a refreshed plugin cache or a user opt-in, is the exception: see "Post-merge steps"
-below). After the last child's PR has merged; it does not wait on Step 7a. Not covered here: a
+below). It runs after the last child's PR has merged and does not wait on Step 7a. Not covered here: a
 parent whose schema has no review phase (it cascades to terminal when its last child completes and
 its required notes are filled).
 
@@ -739,12 +731,10 @@ into review, never to terminal, and `complete` from work is refused for it.
 
 1. **Dispatch one feature reviewer.** The parent is in review (Step 5 "Feature review").
    Dispatch the reviewer seat the parent's type declares, with `description` `reviewer:<parent-short>` (Label rule) and an explicit `model` and `effort`: its
-   seat entry's values, then the parent's review dispatch profile, then its per-seat override, field by field; a seat that resolves no model or effort is a config gap, reported as a decision. Range: the merged diff of the feature's owned files,
-   pathspec = the union of the children's owned files (the reviewer also runs `git diff --stat
-   <range>` over the WHOLE range, without the pathspec, and flags any off-scope change; compare each child PR's merged
-   diff, since the base merges in between are not the feature's changes): the same pathspec over
-   the base-branch range from the SHA before the first child merged to the merged tip, so unrelated
-   base merges stay out. Input: the verdict line of each child's findings register (its
+   seat entry's values, then the parent's review dispatch profile, then its per-seat override, field by field; a seat that resolves no model or effort is a config gap, reported as a decision. Range: the merged diff of the feature's owned files (pathspec = the union of the
+   children's owned files) over the base-branch range from the SHA before the first child merged to
+   the merged tip, so unrelated base merges stay out. The reviewer also runs `git diff --stat
+   <range>` over the WHOLE range, without the pathspec, and flags any off-scope change. Input: the verdict line of each child's findings register (its
    `review-checklist`, or the first review-role note its reviewer filled when the schema declares
    none) and its `orchestrator-confirmation` count line (`notes_read(select:"get", ...)` per
    child; read the bodies, hand over the two lines), plus any child disposition line reading
