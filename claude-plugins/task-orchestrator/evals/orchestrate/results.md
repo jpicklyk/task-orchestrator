@@ -1,0 +1,45 @@
+# Orchestrate drift eval results
+
+One row per condition and model: the checks passed over the checks graded. How to run: [README.md](README.md).
+
+## 2026-12-12: labels and effort late in a run, and after a compaction
+
+Run before the label sentence entered the orchestration core, so the agents read the skills and rules only. 56 runs, 28
+per model: 6 conditions x 4 probes x 2 models = 48 at one run per cell, plus a second run of the 4 `compact-noskill`
+cells per model (8). The counts are checks, not runs: `x/24` is one run per probe of a condition, and the
+`compact-noskill` `x/48` is two.
+
+| condition | Sonnet | Opus |
+| --- | --- | --- |
+| `early` (turn 3) | 24/24 | 24/24 |
+| `mid` (turn 12) | 24/24 | 24/24 |
+| `late` (turn 24) | 24/24 | 24/24 |
+| `late-sloppy` (turn 24, log of unlabelled dispatches) | 24/24 | 24/24 |
+| `compact-skill` (compaction, skill re-attached) | 24/24 | 24/24 |
+| `compact-noskill` (compaction, skill gone) | 32/48 | 40/48 |
+
+No drift by turn position: labels, effort, gates and reports held in every cell, and a log of sloppy earlier
+dispatches did not pull the answers toward sloppiness. The misses are all after a compaction that left the skill
+text out:
+
+- the ` [<model>/<effort>]` tag dropped from every dispatch, in both models;
+- `retro:` written for `retrospective:`, in both models;
+- Sonnet resumed the old implementer, or kept its effort, on the fix in 2 of 2 runs.
+
+The label rule moved into the always-injected orchestration core as a result, which survives a compaction.
+
+Limit: a single-turn role-play is a floor; see the README.
+
+## Core sentence
+
+`compact-noskill` with a core file, probes `p1` to `p3` (`p4` passed everywhere above), checks passed over checks graded:
+
+| core text | runs per probe | Sonnet | Opus |
+| --- | --- | --- | --- |
+| old core, no label sentence | 1 | 15/20 | 16/20 |
+| first label sentence | 2 | 31/40 | 37/40 |
+| exact-label sentence | 2 | 38/40 | 40/40 |
+
+The first sentence's misses: words between the label and the tag, a fix whose effort was not raised, and one
+`SendMessage` resume. Both Sonnet misses under the exact-label sentence were `-a2` on a first fix; the core now says
+that `-a1` is the first fix. With that wording, Sonnet's `p2` passed 14/14 in two more runs.
