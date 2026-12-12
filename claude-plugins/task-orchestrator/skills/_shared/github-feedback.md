@@ -1,6 +1,6 @@
 # GitHub Feedback Filing
 
-Shared conventions for turning a **product-scope** improvement proposal, or a qualifying product defect, into a GitHub issue on the upstream repo. Used by `session-retrospective` Step 7c (filing) and by `review-proposals` (issue reuse when accepting a global proposal); both link it as `../_shared/github-feedback.md`. This file sits in `skills/_shared/`, which holds text two skills share and is not a skill directory.
+Shared conventions for turning a **product-scope** improvement proposal, or a qualifying product defect, into a GitHub issue on the upstream repo. Used by `session-retrospective` Step 7c (filing) and by `review-proposals` (issue reuse when accepting a global proposal); `review-proposals` links it as `../_shared/github-feedback.md` and Step 7c's link lives in `session-retrospective/references/routing.md` as `../../_shared/github-feedback.md`. This file sits in `skills/_shared/`, which holds text two skills share and is not a skill directory.
 
 Project-scoped proposals never reach this file: they anchor under their project root instead (session-retrospective Step 7b) and are applied to config, not filed upstream.
 
