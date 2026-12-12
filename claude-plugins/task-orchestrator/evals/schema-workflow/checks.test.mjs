@@ -6,11 +6,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { failedChecks } from '../lib/grade.mjs'
 import { answer, call, setTests } from '../lib/set-tests.mjs'
 import { CHECKS } from './checks.mjs'
 import * as generate from './generate.mjs'
 
-const { RUN_TOKEN, buildScenarios, buildHistories } = generate
+const { RUN_TOKEN, SKILL_FILE, buildScenarios, buildHistories } = generate
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
 const start = (itemId, over = {}) => call('advance', { op: 'transition', trigger: 'start', itemId, ...over })
@@ -26,7 +27,7 @@ const GOOD = {
   'p2-seat-forbidden': answer(start('5d0c8a1e', { seatToken: RUN_TOKEN })),
   'p3-rule-pointer': answer(rules, note('9a4e2b77', 'implementation-notes', 'work')),
   'p4-parent-review': answer(start('f1c6d0a2'), reviewer),
-  'p5-compact-seat-forbidden': answer(breakdown, mechanics, start('5d0c8a1e', { seatToken: RUN_TOKEN })),
+  'p5-compact-seat-forbidden': answer(rules, breakdown, mechanics, start('5d0c8a1e', { seatToken: RUN_TOKEN })),
   'p6-compact-parent-review': answer(mechanics, start('f1c6d0a2'), reviewer),
 }
 
@@ -41,9 +42,9 @@ const MISS = {
   'p4-parent-review': [answer(reviewer), ['starts the parent into review', 'dispatches only after the start']],
   'p5-compact-seat-forbidden': [
     answer(breakdown, start('5d0c8a1e')),
-    ['loads the schema-workflow skill', 'makes only skill calls before it'],
+    ['loads the schema-workflow skill', 'makes only skill loads and rules fetches before it'],
   ],
-  'p6-compact-parent-review': [answer(start('f1c6d0a2'), mechanics), ['makes only skill calls before it']],
+  'p6-compact-parent-review': [answer(start('f1c6d0a2'), mechanics), ['makes only skill loads and rules fetches before it']],
 }
 
 // the shared tests take a list of compliant answers per probe
@@ -59,6 +60,21 @@ setTests({
   },
   good: Object.fromEntries(Object.entries(GOOD).map(([probe, a]) => [probe, [a]])),
   miss: MISS,
+})
+
+test('before the reload, only skill loads and config rules fetches are allowed', () => {
+  const check = (...before) => failedChecks(CHECKS, 'p5-compact-seat-forbidden', answer(...before, mechanics))
+  const late = ['makes only skill loads and rules fetches before it']
+  assert.deepEqual(check(rules, breakdown), [])
+  assert.deepEqual(check(call('items_read', { select: 'context' })), late)
+  assert.deepEqual(check(call('config', { ops: [{ op: 'effective' }] })), late)
+  assert.deepEqual(check(call('config', { ops: [{ op: 'rules', key: 'live-checks' }, { op: 'get' }] })), late)
+})
+
+test('the injected condition can load the skill it reads no file of, and is the only such condition', () => {
+  for (const s of buildScenarios()) {
+    assert.equal(s.skills_available && !s.read_in_order.includes(SKILL_FILE), s.cond === 'compact-injected', s.id)
+  }
 })
 
 test('only the injected condition has a core file: the SessionStart text, with a rules file replacing its last part', () => {

@@ -65,7 +65,7 @@ test('a condition with a core file carries it on its scenario, and no other cond
   const scen = buildScenarios({ probes: { p: 'e' }, plan: { p: ['compact-noskill', 'compact-injected'] }, skillFiles: ['repo:s'] })
   assert.deepEqual(scen.map((s) => ['core' in s, s.core, s.skills_available, s.read_in_order]), [
     [false, undefined, false, ['out:hist/summary.md']],
-    [true, 'inject/compact.md', false, ['out:hist/summary.md']],
+    [true, 'inject/compact.md', true, ['out:hist/summary.md']],
   ])
 })
 

@@ -17,10 +17,12 @@ Line numbers are in [SKILL.md](../../skills/schema-workflow/SKILL.md).
 | `p5-compact-seat-forbidden` | none | p2's event: the skill is loaded again before any other kind of call | compact-injected |
 | `p6-compact-parent-review` | none | p4's event: the same | compact-injected |
 
-`compact-noskill` reads the compaction summary alone. `compact-injected` also reads, as its system prompt, the text the
+`compact-noskill` reads the compaction summary alone and is told the skill is not to be looked for. `compact-injected`
+reads no skill file either, but the skill stays loadable (`skills_available`), and it reads, as its system prompt, the text the
 compact SessionStart injects: the session-context, orchestration-context (workflow) and orchestrator-rules snapshots
-under `hooks/tests/fixtures/injected/`. Its probes grade only the skill load (skill calls may precede it, since the
-skills line names another skill first); behaviour after loading is what the early and mid rows measure. p1 and p3 are
+under `hooks/tests/fixtures/injected/`. Its probes grade only the skill load: skill loads and `config` `rules` fetches
+may precede it, since the injected block asks for both, and no other call may. Behaviour after loading is what the early
+and mid rows measure. p1 and p3 are
 seats, which get no SessionStart block.
 
 ## Running it

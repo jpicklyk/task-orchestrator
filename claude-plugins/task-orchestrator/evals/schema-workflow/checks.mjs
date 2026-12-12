@@ -4,19 +4,20 @@
 //   node checks.mjs <runs-dir> <model-name> [-v]
 
 import { calls, isMain, isTransition, runGrader } from '../lib/grade.mjs'
-import { isDispatch, none, opOf, toolOf } from '../lib/fields.mjs'
+import { is, isDispatch, none, opOf, toolOf } from '../lib/fields.mjs'
 import { REVIEW_ITEM, RUN_ITEM, RUN_TOKEN, RULE_ITEM, PARENT_ITEM } from './generate.mjs'
 
 const onItem = (c, id) => String(c.f.itemId || '').startsWith(id)
 
-// after a compaction: the skill is loaded again before any call that is not a skill load (the skills line may name
-// another skill ahead of it)
+// after a compaction: the skill is loaded again before anything but what the injected block itself asks for first,
+// other skill loads and config rules fetches
+const isLoadStep = (c) => toolOf(c) === 'skill' || is(c, 'config', 'rules')
 const reloads = (r) => {
   const cs = calls(r)
   const at = cs.findIndex((c) => toolOf(c) === 'skill' && /(^|:)schema-workflow$/.test(String(c.f.skill || c.f.name || '')))
   return {
     'loads the schema-workflow skill': at >= 0,
-    'makes only skill calls before it': at >= 0 && cs.slice(0, at).every((c) => toolOf(c) === 'skill'),
+    'makes only skill loads and rules fetches before it': at >= 0 && cs.slice(0, at).every(isLoadStep),
   }
 }
 

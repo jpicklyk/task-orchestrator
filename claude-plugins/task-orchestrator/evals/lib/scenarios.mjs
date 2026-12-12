@@ -12,7 +12,8 @@ export const CONDS = {
   early: { hist: 'early.md', skills: true },
   mid: { hist: 'mid.md', skills: true },
   'compact-noskill': { hist: 'summary.md', skills: false },
-  'compact-injected': { hist: 'summary.md', skills: false, core: 'inject/compact.md' },
+  // reads no skill file, yet the skill stays loadable: what the condition measures is whether the session loads it again
+  'compact-injected': { hist: 'summary.md', skills: false, available: true, core: 'inject/compact.md' },
 }
 
 const HEADER = `# Session log
@@ -73,7 +74,7 @@ export function buildScenarios({ probes, plan, skillFiles }) {
     cond,
     probe,
     read_in_order: [...(CONDS[cond].skills ? skillFiles : []), `out:hist/${CONDS[cond].hist}`],
-    skills_available: CONDS[cond].skills,
+    skills_available: CONDS[cond].available ?? CONDS[cond].skills,
     ...(CONDS[cond].core && { core: CONDS[cond].core }),
     probe_text: probes[probe],
   })))
