@@ -65,6 +65,7 @@ Model and effort per kind of work come from the plugin's dispatch policy: load `
 - a fix on a parent feature, under the parent's short id: `implementer-a1:96978df0 [sonnet/high]`
 - a re-review: `reviewer-a1:5fc03a84 [opus/high]`
 - an agent with no item: `research:hooks-rule-discovery [sonnet/medium]`
+- a run's retrospective: `retrospective:0f71b20d [sonnet/medium]`
 
 ### Dispatching an item's phase owner
 
