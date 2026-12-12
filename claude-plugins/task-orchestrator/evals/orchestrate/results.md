@@ -1,6 +1,6 @@
-# Orchestrate drift eval results
+# Orchestrate eval results
 
-One row per condition and model: the checks passed over the checks graded. How to run: [README.md](README.md).
+One row per drift condition or other suite, and per model: the checks passed over the checks graded. How to run: [README.md](README.md).
 
 ## 2026-12-12: labels and effort late in a run, and after a compaction
 

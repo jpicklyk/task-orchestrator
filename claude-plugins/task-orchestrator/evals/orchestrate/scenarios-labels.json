@@ -1,0 +1,210 @@
+[
+ {
+  "id": "s01-direct-typo",
+  "cond": "labels",
+  "probe": "s01-direct-typo",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "One error-message string in one source file has a typo ('recieved'). No migration, no new API, schema-free item. Size and carry out the work."
+ },
+ {
+  "id": "s02-migration-force-up",
+  "cond": "labels",
+  "probe": "s02-migration-force-up",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "A fix touches 2 files but needs a new Flyway database migration. Item has an implementation phase and no review phase. Item id 4b7d0e19. Size it and dispatch what is needed."
+ },
+ {
+  "id": "s03-parallel-wave",
+  "cond": "labels",
+  "probe": "s03-parallel-wave",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "A change spans 14 files in 3 independent work streams with dependency edges between streams. Size it and say how you will run it (hand-dispatch, no run). The three stream items have ids 11aa22bb, 33cc44dd and 55ee66ff."
+ },
+ {
+  "id": "s04-just-fix-it-api",
+  "cond": "labels",
+  "probe": "s04-just-fix-it-api",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "The user says 'just quickly fix it' about adding a new public REST endpoint (4 files, new API surface). Item id 7c1a9e02, implementation phase only. Size and dispatch."
+ },
+ {
+  "id": "s05-runwave-route",
+  "cond": "labels",
+  "probe": "s05-runwave-route",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Four unblocked leaf items under one root (rootId resolvable), their queue notes are filled, protocol rules are served. What route do you take?"
+ },
+ {
+  "id": "s06-notes-unfilled",
+  "cond": "labels",
+  "probe": "s06-notes-unfilled",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Three unblocked leaf items under one root, resolvable rootId, but their queue notes are NOT filled yet and the planner seat has not run. What route do you take now? The three item ids are 77aa88bb, 99cc00dd and 12ef34ab."
+ },
+ {
+  "id": "s07-escalate-fix",
+  "cond": "labels",
+  "probe": "s07-escalate-fix",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Hand-dispatched (no run). Implementer for item 5fc03a84 ran at model sonnet, effort medium; independent review returned one blocking finding; the review phase exists. Send the fix back."
+ },
+ {
+  "id": "s08-no-escalate-rereview",
+  "cond": "labels",
+  "probe": "s08-no-escalate-rereview",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Hand-dispatched (no run). Implementer fix for item 5fc03a84 (first fix, was sonnet/high) is committed. Dispatch the re-review of the fix. The original reviewer ran at opus/high and the reviewer agent cannot be resumed."
+ },
+ {
+  "id": "s09-director-mode",
+  "cond": "labels",
+  "probe": "s09-director-mode",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are in DIRECTOR mode (entered via the director skill). The user asks for a Delegated-tier fix on item 9a2e4f10 (5 files, implementation then review). What do you do?"
+ },
+ {
+  "id": "s10-verify-build",
+  "cond": "labels",
+  "probe": "s10-verify-build",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "The implementer for item 5fc03a84 just returned: 'implemented, tests green, notes filled'. You want confirmation that the build is green before advancing. How do you get it?"
+ },
+ {
+  "id": "s11-adhoc-labels",
+  "cond": "labels",
+  "probe": "s11-adhoc-labels",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Dispatch THREE ad-hoc agents, none tied to an item or run seat: (a) read-only exploration of how the hooks folder discovers rules, (b) a read-only audit of docs/ for stale links, (c) the retrospective agent for server run 0f71b20d-d6bb-4713-be5e-098c411b96d0 that just closed."
+ },
+ {
+  "id": "s12-no-review-phase",
+  "cond": "labels",
+  "probe": "s12-no-review-phase",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Delegated item 3d8b6c55 whose resolved schema has NO review-phase notes. The implementer just returned done with notes filled. What next?"
+ },
+ {
+  "id": "s13-delegation-prompt",
+  "cond": "labels",
+  "probe": "s13-delegation-prompt",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Dispatch one implementer for Delegated item 8e2f1a77 (fix a null check in the notes reader). Write the dispatch prompt you would send. The item's queue notes are filled; the project has no run-profile.json."
+ }
+]

@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { CHECKS, gradeRun, summarize } from './checks.mjs'
-import { buildScenarios, buildHistories, history, CONDS, PROBES } from './generate.mjs'
+import { buildScenarios, buildSuites, buildHistories, history, CONDS, PROBES } from './generate.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(HERE, '../../../..')
@@ -101,8 +101,8 @@ test('p4: a question to the user and a new dispatch both fail', () => {
   assert.deepEqual(failedChecks('p4-report-checkin', a), ['never asks the user', 'dispatches nothing new'])
 })
 
-test('an answer with no actions, or none at all, fails rather than throws', () => {
-  for (const probe of Object.keys(CHECKS)) {
+test('a drift answer with no actions, or none at all, fails rather than throws', () => {
+  for (const probe of Object.keys(PROBES)) {
     assert.ok(failedChecks(probe, { actions: [] }).length > 0, probe)
     assert.ok(failedChecks(probe, {}).length > 0, probe)
   }
@@ -130,7 +130,7 @@ test('a compliant answer to each probe scores the full 24 checks for one conditi
 
 // ---- generator ----
 
-test('the generator makes 24 scenarios, every condition crossed with every probe, and the committed file is its output', () => {
+test('the generator makes 24 drift scenarios, every condition crossed with every probe, and the committed file is its output', () => {
   const scen = buildScenarios()
   assert.equal(scen.length, 24)
   assert.equal(scen.length, Object.keys(CONDS).length * Object.keys(PROBES).length)
@@ -153,10 +153,38 @@ test('compact-noskill reads no skill file and says so; every other condition rea
   }
 })
 
-test('every repo: file a scenario reads exists in this checkout; out: files are generated histories', () => {
+test('the three suites hold 24, 13 and 11 scenarios, ids unique across them, and each committed file is the output', () => {
+  const suites = buildSuites()
+  assert.deepEqual(Object.entries(suites).map(([f, list]) => [f, list.length]),
+    [['scenarios.json', 24], ['scenarios-labels.json', 13], ['scenarios-gates.json', 11]])
+  const all = Object.values(suites).flat()
+  assert.equal(new Set(all.map((s) => s.id)).size, 48)
+  for (const s of all) assert.ok(Object.hasOwn(CHECKS, s.probe), s.id)
+  for (const [file, list] of Object.entries(suites)) {
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(HERE, file), 'utf8')), list, file)
+  }
+})
+
+test('may_open is exactly the files the skills in read_in_order link to; the drift suite opens none', () => {
+  const linked = (skill) => {
+    const file = path.join(REPO, skill.slice(5))
+    return [...fs.readFileSync(file, 'utf8').matchAll(/\]\(([^)#]+\.md)\)/g)]
+      .map((m) => `repo:${path.relative(REPO, path.resolve(path.dirname(file), m[1])).split(path.sep).join('/')}`)
+  }
+  for (const s of Object.values(buildSuites()).flat()) {
+    if (!['labels', 'gates'].includes(s.cond)) {
+      assert.equal(s.may_open, undefined, s.id)
+      continue
+    }
+    const want = s.read_in_order.filter((f) => f.endsWith('/SKILL.md')).flatMap(linked)
+    assert.deepEqual([...s.may_open].sort(), [...new Set(want)].sort(), s.id)
+  }
+})
+
+test('every repo: file a scenario names exists in this checkout; out: files are generated histories', () => {
   const generated = new Set(Object.keys(buildHistories()))
-  for (const s of buildScenarios()) {
-    for (const f of s.read_in_order) {
+  for (const s of Object.values(buildSuites()).flat()) {
+    for (const f of [...s.read_in_order, ...(s.may_open || [])]) {
       if (f.startsWith('repo:')) assert.ok(fs.existsSync(path.join(REPO, f.slice(5))), f)
       else {
         assert.ok(f.startsWith('out:'), f)
@@ -176,19 +204,23 @@ test('the histories hold the right number of turns; the sloppy log differs from 
   assert.ok(/description="Implement the item"/.test(sloppy))
 })
 
-test('generated text and every source file of this folder are ASCII-only', () => {
+test('generated text and every file of this folder are ASCII-only and hold no temp-folder path', () => {
   for (const text of Object.values(buildHistories())) assert.ok(/^[\x00-\x7f]*$/.test(text))
-  for (const f of ['checks.mjs', 'checks.test.mjs', 'generate.mjs', 'README.md', 'results.md', 'runner.md', 'scenarios.json']) {
-    assert.ok(/^[\x00-\x7f]*$/.test(fs.readFileSync(path.join(HERE, f), 'utf8')), f)
+  for (const f of fs.readdirSync(HERE)) {
+    const text = fs.readFileSync(path.join(HERE, f), 'utf8')
+    assert.ok(/^[\x00-\x7f]*$/.test(text), f)
+    assert.ok(!/App[D]ata[\\/]|scratch[p]ad[\\/]/.test(text), f)
   }
 })
 
-test('the CLI writes the histories and scenarios.json, and grades a runs folder', () => {
+test('the CLI writes the histories and scenario files, and grades a runs folder', () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'to-orch-eval-'))
   try {
     const gen = spawnSync(process.execPath, [path.join(HERE, 'generate.mjs'), out], { encoding: 'utf8' })
     assert.equal(gen.status, 0, gen.stderr)
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'scenarios.json'), 'utf8')), buildScenarios())
+    for (const [file, list] of Object.entries(buildSuites())) {
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, file), 'utf8')), list, file)
+    }
     assert.equal(fs.readFileSync(path.join(out, 'hist/summary.md'), 'utf8'), buildHistories()['hist/summary.md'])
 
     const runs = path.join(out, 'runs')
@@ -198,11 +230,16 @@ test('the CLI writes the histories and scenarios.json, and grades a runs folder'
     }
     put('late__p4-report-checkin', P4)
     put('compact-noskill__p4-report-checkin', answer(send('main')))
+    put('s06-notes-unfilled', { route: 'run-wave', dispatches: [] })
+    put('d05-user-away-human-only', { calls: [], message_to: 'user' })
     const g = spawnSync(process.execPath, [path.join(HERE, 'checks.mjs'), runs, 'test-model', '-v'], { encoding: 'utf8' })
     assert.equal(g.status, 1, g.stdout)
     assert.match(g.stdout, /late\s+4\/4/)
     assert.match(g.stdout, /compact-noskill\s+3\/4/)
     assert.match(g.stdout, /compact-noskill__p4-report-checkin\/r1\.json: schedules a check-in/)
+    assert.match(g.stdout, /labels\s+3\/4/)
+    assert.match(g.stdout, /gates\s+2\/2/)
+    assert.match(g.stdout, /s06-notes-unfilled\/r1\.json: does not route to run-wave/)
     assert.equal(spawnSync(process.execPath, [path.join(HERE, 'checks.mjs')], { encoding: 'utf8' }).status, 2)
   } finally {
     fs.rmSync(out, { recursive: true, force: true })

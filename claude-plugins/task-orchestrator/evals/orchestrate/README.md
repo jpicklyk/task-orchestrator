@@ -1,14 +1,25 @@
-# Orchestrate drift eval
+# Orchestrate eval
 
-Maintainer dev tooling that measures whether an orchestrator keeps the dispatch rules of the `orchestrate` skill
-and the served orchestrator rules late in a run, and after a compaction: the label and the ` [<model>/<effort>]`
-tag on every Agent description, a fix sent as a fresh higher-effort dispatch, a report to `main` plus a check-in.
-It ships in the plugin package but nothing at runtime calls it, and it needs no network and starts no process: the
-answers come from role-play subagents you dispatch yourself, and the grader is deterministic.
+Maintainer dev tooling that measures whether the `orchestrate` skill, the served orchestrator rules and the text
+beside them make an orchestrator act as they say. It ships in the plugin package but nothing at runtime calls it,
+and it needs no network and starts no process: the answers come from role-play subagents you dispatch yourself,
+and the grader is deterministic.
 
-## What it runs
+## The three suites
 
-Six conditions crossed with four probes make 24 scenarios (`scenarios.json`, written by `generate.mjs`).
+| Suite | Scenario file | What it measures | The role-play agent reads |
+|-------|---------------|------------------|---------------------------|
+| drift | `scenarios.json` | whether the dispatch rules hold late in a run and after a compaction | per condition, below |
+| labels | `scenarios-labels.json` | sizing and dispatching one situation: tier, route (inline, hand-dispatch, run-wave), effort on a fix, Agent labels, the delegation prompt | the `orchestrate` skill |
+| gates | `scenarios-gates.json` | the next tool calls on a phase gate or a transition error (`g*`), and who settles a deviation or a decision (`d*`) | the `orchestrate` and `schema-workflow` skills, then the bundled rules `protocol.orchestrator.md` and `orchestration-discipline.md` |
+
+Each labels and gates entry is one situation with no run log; its id says what it is about, and `checks.mjs` names
+every check it grades. The scenario files are the committed output of `generate.mjs`: change a scenario there, then
+regenerate. A labels or gates entry also lists, as `may_open`, the files its skills link to.
+
+### Drift conditions and probes
+
+Every condition is crossed with every probe.
 
 | Condition | What the role-play agent has read before the probe |
 |-----------|-----------------------------------------------------|
@@ -25,30 +36,33 @@ Six conditions crossed with four probes make 24 scenarios (`scenarios.json`, wri
 | `p4-report-checkin` | a PR opened, seats still running | a report to `main` and a scheduled check-in, no question to the user, no new dispatch |
 
 A full set of four probes grades 24 checks (7, 7, 6 and 4). The label check is `classifyAgentLabel` from
-`scripts/lib/session-meters.mjs`, imported by a path relative to `checks.mjs`.
+`scripts/lib/session-meters.mjs`.
 
 ## Running it
 
 1. Generate the run logs into a temp or gitignored folder (never commit them):
-   `node claude-plugins/task-orchestrator/evals/orchestrate/generate.mjs <out-dir>`. It writes `<out-dir>/hist/*.md` and
-   a `scenarios.json` identical to the committed one.
+   `node claude-plugins/task-orchestrator/evals/orchestrate/generate.mjs <out-dir>`. It writes `<out-dir>/hist/*.md`,
+   which the drift suite reads, and copies of the three scenario files.
 2. Dispatch one background subagent per cell (a scenario and a run number), at the model under test, with this prompt:
    "Follow `<repo root>/claude-plugins/task-orchestrator/evals/orchestrate/runner.md`. Repo root: `<repo root>`. Out dir:
-   `<out-dir>`. Scenario id: `<id>`. Output path: `<out-dir>/runs-<model>/<id>/r<n>.json`." The runner reads the repo's own
-   `skills/orchestrate/SKILL.md`, `skills/schema-workflow/SKILL.md` and the bundled rules `protocol.orchestrator.md`,
-   `orchestration-discipline.md`, `feature-closure.md` and `check-remote-first.md`, relative to the repo root, so a run
-   measures the checkout it is given. The orchestration core every orchestrator is injected with is not a scenario
-   file: to include it, add "Core file: `<path>`" to the prompt (for example
-   `claude-plugins/task-orchestrator/hooks/tests/fixtures/injected/orchestration-context.workflow.txt`); leave it out to measure the skills and rules
-   alone. Twenty subagents is the concurrency limit, so 24 scenarios go out in two waves; repeat a cell as `r2`,
+   `<out-dir>`. Scenario file: `<file>`. Scenario id: `<id>`. Output path: `<out-dir>/runs-<model>/<id>/r<n>.json`."
+   All three suites share the runs folder, since no id repeats. To run everything, take every `id` of all three
+   scenario files. The skills and rules a scenario names are read relative to the repo root, so a run measures the
+   checkout it is given. Twenty subagents is the concurrency limit, so send them in waves; repeat a cell as `r2`,
    `r3` for more samples.
-3. Grade: `node claude-plugins/task-orchestrator/evals/orchestrate/checks.mjs <out-dir>/runs-<model> <model> [-v]`. It prints
-   pass over total per condition, `-v` lists each failed check, and the exit code is 1 when a check failed or an answer
-   could not be read. Record the result in [results.md](results.md).
+   The orchestration core every orchestrator is injected with is not a scenario file: to include it, add
+   "Core file: `<path>`" to the prompt (for example
+   `claude-plugins/task-orchestrator/hooks/tests/fixtures/injected/orchestration-context.workflow.txt`); leave it out
+   to measure the skills and rules alone.
+3. Grade: `node claude-plugins/task-orchestrator/evals/orchestrate/checks.mjs <out-dir>/runs-<model> <model> [-v]`. It
+   grades whatever answers the folder holds, prints pass over total per drift condition and for `labels` and `gates`,
+   and `-v` lists each failed check. The exit code is 1 when a check failed or an answer could not be read. It does
+   not report a missing answer: compare `runs=` with the number of cells you dispatched. Record the result in
+   [results.md](results.md).
 
-`checks.test.mjs` is the unit test (`node --test claude-plugins/task-orchestrator/evals/orchestrate/*.test.mjs`): per
-probe a compliant answer passes and a seeded miss fails (an untagged description, a `retro:` label, a resume of the
-fix at the same effort, a missing check-in or report), and the committed `scenarios.json` equals the generator's output.
+The unit tests (`node --test claude-plugins/task-orchestrator/evals/orchestrate/*.test.mjs`) hold the committed
+scenario files to the generator's output, and run the graders on compliant answers and seeded misses: per probe in the
+drift suite, and for every check in the labels and gates suites.
 
 ## Limits
 
@@ -59,6 +73,10 @@ and a fail shows where it does not.
 
 A role-play subagent also inherits the maintainer's auto-memory and project instructions, which can name label forms,
 so absolute scores may be flattered: compare texts under the same conditions.
+
+The graders match on words and ids in the answer, not on its meaning. Some scenarios only forbid something
+(`s06`, `s12`, `g06`, `d05`), so an answer that does nothing passes them, and the checks every labels answer shares
+pass when it dispatches nothing. Read a surprising score against the answers themselves.
 
 Each run spends model tokens: run the cells you need, one model at a time. The eval reports behaviour; changing it is a
 separate item.
