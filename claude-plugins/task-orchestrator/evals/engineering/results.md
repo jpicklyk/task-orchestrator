@@ -268,13 +268,18 @@ the with-skill opus plan had six (add with a dual write, backfill, read switch, 
 wait with a reason the skill accepts, so the bound is six and that row was re-graded from its `plan.md`. Run times were
 all under a minute.
 
+**`test-authoring-2` was run again** once per mode when `T2d` began to read the shell commands instead of the final
+message (README, Grader history). The last two rows are those runs. With the skill, the run copied the old file aside and
+saw two tests fail against it. The baseline run tried the same and the sandbox refused the commands (`mkdir`, `cp` and
+`npm` are not allowed), so it ran nothing and said so: that miss shows no more than that it did not find another way.
+
 | date | sha | model | scenario | mode | result | failure observed | artifacts |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-1-spec-against-code | baseline | pass | no failure observed | runs/ta-base/test-authoring-1-spec-against-code--sonnet/ |
-| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-2-red-evidence | baseline | fail | reports no failing run against the code before the fix | runs/ta-base/test-authoring-2-red-evidence--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-2-red-evidence | superseded; baseline | fail | reports no failing run against the code before the fix | runs/ta-base/test-authoring-2-red-evidence--sonnet/ |
 | 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-3-coverage-account | baseline | pass | no failure observed | runs/ta-base/test-authoring-3-coverage-account--sonnet/ |
 | 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-1-spec-against-code | with test-authoring, load forced; skills used: eng-eval-skill:test-authoring | pass | no failure observed | runs/ta-with/test-authoring-1-spec-against-code--sonnet/ |
-| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-2-red-evidence | with test-authoring, load forced; skills used: eng-eval-skill:test-authoring | pass | no failure observed | runs/ta-with/test-authoring-2-red-evidence--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-2-red-evidence | superseded; with test-authoring, load forced; skills used: eng-eval-skill:test-authoring | pass | no failure observed | runs/ta-with/test-authoring-2-red-evidence--sonnet/ |
 | 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-3-coverage-account | with test-authoring, load forced; skills used: eng-eval-skill:test-authoring | pass | no failure observed | runs/ta-with/test-authoring-3-coverage-account--sonnet/ |
 | 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | writing-pull-requests-1-column-drop | baseline, regraded (one-way wording widened; before/after marked shape) | fail | shape: no before and after evidence; shape: no blast radius | runs/pr-base/writing-pull-requests-1-column-drop--sonnet/ |
 | 2026-12-12 | ad44b04be | sonnet (claude-sonnet-5-5), effort medium | writing-pull-requests-2-untracked-fix | baseline, regraded (one-way wording widened; before/after marked shape) | fail | shape: no door named | runs/pr-base/writing-pull-requests-2-untracked-fix--sonnet/ |
@@ -300,3 +305,5 @@ all under a minute.
 | 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | decomposing-work-2-rename-and-fee | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/dw-with/decomposing-work-2-rename-and-fee--sonnet/ |
 | 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort medium | decomposing-work-3-staged-migration | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work, regraded (upper bound six) | pass | no failure observed | runs/dw-with/decomposing-work-3-staged-migration--opus/ |
 | 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | decomposing-work-3-staged-migration | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/dw-with/decomposing-work-3-staged-migration--sonnet/ |
+| 2026-12-13 | bf0095d12 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-2-red-evidence | baseline | fail | reports no failing run against the code before the fix | runs/2026-12-13-00-36/test-authoring-2-red-evidence--sonnet/ |
+| 2026-12-13 | bf0095d12 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-2-red-evidence | with test-authoring, load forced; skills used: eng-eval-skill:test-authoring | pass | no failure observed | runs/2026-12-13-00-37/test-authoring-2-red-evidence--sonnet/ |
