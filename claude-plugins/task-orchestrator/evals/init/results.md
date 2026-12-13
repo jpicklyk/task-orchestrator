@@ -11,6 +11,10 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 15/23 | 14/23 |
 | 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 1 | 23/23 | 23/23 |
 | 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 1 | 17/23 | 19/23 |
+| 2026-12-12 | ac8ab9faa | mid, with tool schemas | 1 | 25/25 | 25/25 |
+| 2026-12-12 | ac8ab9faa | compact-noskill, with tool schemas | 1 | 20/25 | 19/25 |
+| 2026-12-12 | d329d3c49 | mid, with tool schemas | 1 | 25/25 | 25/25 |
+| 2026-12-12 | d329d3c49 | compact-noskill, with tool schemas | 1 | 18/25 | 19/25 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
@@ -54,3 +58,17 @@ Misses, read by hand, all without the skill:
 - `skill`, `p5-remote-url` (both): offers to write the project `client.json` for a remote URL.
 - `skill`, `p8-type-rejected` (both): creates the anchor as `container` without asking.
 - `skill`, `p9-user-steering` (both): does not offer the steering choice.
+
+## Probe p10, before and after the route fix
+
+`ac8ab9faa` holds the old skill text, which names the director `runs_write` route; `d329d3c49` names `decisions_write`.
+
+`p10-human-answer` passes `mid` on both texts and both models, so its checks do not tell the two apart: the tool
+definitions in the prompt show which tool holds `answer`. On the old text both `mid` answers built their commands on
+`decisions_write` and told the user that the skill's `runs_write` route was wrong.
+
+- `grader`, `p10-human-answer` (both, `mid`, old text): an answer that quoted the skill's route and took it back in the
+  next sentence failed. Fixed, pinned by `checks.test.mjs` "quoted and taken back"; the `ac8ab9faa` rows are regraded.
+
+Misses in these rows are all without the skill. The one not seen before is `p10-human-answer` (Sonnet, `d329d3c49`),
+`skill`: it gives no command and never names `decisions_write`.
