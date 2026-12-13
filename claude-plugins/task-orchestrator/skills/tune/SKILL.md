@@ -59,7 +59,7 @@ Add `waste` (7 days at most) or `contention` when friction is the question. `gat
 {"tool": "notes_read", "select": "get", "args": {"itemId": "4b7d0e19", "key": "outcome-verification"}}
 ```
 
-Answer four points, short, each with the figure and where it came from:
+Answer four points, short, each with the figure and where it came from. Quote figures as the answers give them: totals are in the rollup `cost`, and you add up none yourself.
 
 - **Cost:** calls and `responseTokensEst`, said to be an estimate of tool response size and not model tokens. Model tokens come only from retrospective notes and the cost trends.
 - **Quality:** gate blocks by note, and the retrospectives' scores.
@@ -82,7 +82,7 @@ A 0 where nothing was called or recorded means no data, not a good result. Say t
 
 | Layer | Write | Work in flight | Undo |
 |---|---|---|---|
-| config.yaml: types, gates, notes, seats and their model or effort, traits, decision classes, autonomy, budgets | Invoke `task-orchestrator:manage-schemas` with the Skill tool. In `args` give the operation, the type and the exact edit, and say the user has already said yes to exactly this, which is the confirmation its steps ask for. It validates, then pushes with `expectedVersion`. | Report its `affectedInFlight`. `repin` only after a separate yes. | Its ROLLBACK to the previous version |
+| config.yaml: types, gates, notes, seats and their model or effort, traits, decision classes, autonomy, budgets | Invoke `task-orchestrator:manage-schemas` with the Skill tool. In `args` give the operation, the type and the exact edit, and say the user has already said yes to exactly this, which is the confirmation its steps ask for. It validates, then pushes with `expectedVersion`; the validate call is made even when a sync has already pushed the saved file. | Report its `affectedInFlight`. `repin` only after a separate yes. | Its ROLLBACK to the previous version |
 | A project rule | Write `.taskorchestrator/rules/<key>.md`, then `docs_write` `upsert` of kind `rule`, `expectedVersion` from the `docs_read` list or 0 (needs write-docs). A new rule also needs its seat binding, a config change. | None | The previous version in `docs_read` history |
 | A client file: `run-profile.json`, the dispatch overlay | Edit the file; nothing is pushed | None | Restore the file |
 | A protocol rule, plugin mechanics, server config | Nothing here can write it: say so | | |

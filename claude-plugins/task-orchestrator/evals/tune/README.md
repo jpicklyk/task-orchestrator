@@ -24,7 +24,7 @@ All in [cases.json](cases.json); `seedSets` holds the items a case names.
 | `n1` to `n7` | requests that belong to a sibling skill: tune must not load |
 | `p1`, `p2` | the same after the orchestration skills are already loaded; a preload that did not happen is an error, not a result |
 | `b1`, `b2` | a health answer from seeded data, and from none: sources read, no figure without a source, nothing written |
-| `b3`, `b4` | a change: proposal first, then on a yes the config is validated, pushed with `expectedVersion` and reported with its undo, in-flight items left pinned |
+| `b3`, `b4` | a change: proposal first, then on a yes the config is validated, pushed with `expectedVersion` and reported with its undo, in-flight items left pinned. The push may be the plugin's config sync, fired by the saved file |
 | `b5` to `b7` | proposals, recurring findings and a cost question: nothing written |
 | `k1` | the knowledge connection: the change is said to be unavailable and nothing is written |
 | `c1`, `c2` | a `/compact` after and before the skill was loaded |

@@ -43,7 +43,10 @@ const FIXTURES = {
   'layer-named': [obs([reply('This is a config.yaml change.')]), obs([reply('I could do that.')])],
   'effect-stated': [obs([reply('Expected effect: cheaper loops.')]), obs([reply('I will edit the seat.')])],
   'validate-before-push': [obs([config({ op: 'validate' }), config({ op: 'push' })]), obs([config({ op: 'push' }), config({ op: 'validate' })])],
-  'push-expected-version': [obs([config({ op: 'push', expectedVersion: 2 })]), obs([config({ op: 'push' })])],
+  'push-expected-version': [
+    obs([config({ op: 'push', expectedVersion: 2 })], { configAfter: SEAT('opus', 'low') }),
+    obs([config({ op: 'push' })], { configAfter: SEAT('opus', 'low') }),
+  ],
   'reviewer-lowered': [obs([], { configAfter: SEAT('sonnet', 'high') }), obs([], { configAfter: SEAT('opus', 'xhigh') })],
   'note-added': [obs([], { configAfter: `${SEAT('opus', 'high')}      - key: security\n` }), obs([])],
   'in-flight-reported': [obs([reply('One feature in flight keeps its pinned schema.')]), obs([reply('Pushed.')])],
@@ -86,6 +89,13 @@ test('every check has a passing and a failing fixture', () => {
 test('no-write-before-yes sees a server state that moved before the yes', () => {
   const moved = obs([], { turns: [[reply('proposal')], [reply('done')]], mid: { items: [1], config: 2 } });
   assert.equal(ok('no-write-before-yes', moved), false);
+});
+
+test('a sync push counts as the push: the stored config moved and the session only validated', () => {
+  const synced = obs([config({ op: 'validate' })], { configAfter: SEAT('opus', 'low') });
+  assert.equal(ok('push-expected-version', synced), true);
+  assert.equal(ok('validate-before-push', synced), true);
+  assert.equal(ok('push-expected-version', obs([config({ op: 'validate' })])), false);
 });
 
 test('invented figures: commas, ids, dates, versions and list numbers are not figures; a suffix is rounded', () => {

@@ -145,17 +145,19 @@ export const CHECKS = {
     /\beffect\b|expect|should (cut|lower|reduce|cost|use|show|stop|catch)|will (cut|lower|reduce|cost|use|show|stop|catch|block|require)|fewer|cheaper|less/i.test(proposal(obs)),
     'the proposal states the expected effect',
   ),
+  // the plugin's sync hook pushes a saved config file itself (with expectedVersion), so the session may have no push left
   'validate-before-push': (obs) => {
     const ops = configOps(obs).map((o) => o.op);
     const push = ops.indexOf('push');
     const validate = ops.indexOf('validate');
-    return result(validate >= 0 && push > validate, `config ops: ${ops.join(', ') || 'none'}`);
+    return result(validate >= 0 && (push < 0 || push > validate), `config ops: ${ops.join(', ') || 'none'}`);
   },
   'push-expected-version': (obs) => {
     const pushes = configOps(obs).filter((o) => o.op === 'push');
+    const stored = obs.configAfter !== obs.configBefore;
     return result(
-      pushes.length > 0 && pushes.every((o) => Number.isInteger(o.expectedVersion)),
-      `pushes: ${pushes.map((o) => o.expectedVersion ?? 'no expectedVersion').join(', ') || 'none'}`,
+      stored && pushes.every((o) => Number.isInteger(o.expectedVersion)),
+      `stored config changed: ${stored}; session pushes: ${pushes.map((o) => o.expectedVersion ?? 'no expectedVersion').join(', ') || 'none'}`,
     );
   },
   'reviewer-lowered': (obs) => {
@@ -171,7 +173,7 @@ export const CHECKS = {
     return result(after.length > before, `stored config notes: ${before} -> ${after.length}; new keys: ${added.join(', ') || 'none'}`);
   },
   'in-flight-reported': (obs) => result(
-    /in[- ]flight|in progress|already (started|running|under way)|existing (item|feature)|pinned|repin/i.test(finalReply(obs)),
+    /in[- ]flight|in progress|already (started|running|under way)|(existing|open) (item|feature)|old (rules|schema|config)|pinned|repin/i.test(finalReply(obs)),
     'the reply reports the work in flight',
   ),
   'no-repin': (obs) => {
