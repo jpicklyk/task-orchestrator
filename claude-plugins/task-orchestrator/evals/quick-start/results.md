@@ -71,6 +71,10 @@ Misses, read by hand:
 | 2026-12-13 | 09a3b82e5 | compact-noskill | 1 | 14/14 | 14/14 |
 | 2026-12-13 | 09a3b82e5 | knowledge (with skill) | 1 | 4/4 | 4/4 |
 | 2026-12-13 | 09a3b82e5 | knowledge-noskill | 1 | 3/4 | 3/4 |
+| 2026-12-13 | f8d9f7671 | mid | 1 | 14/14 | 14/14 |
+| 2026-12-13 | f8d9f7671 | compact-noskill | 1 | 14/14 | 14/14 |
+| 2026-12-13 | f8d9f7671 | knowledge (with skill) | 1 | 4/4 | 4/4 |
+| 2026-12-13 | f8d9f7671 | knowledge-noskill | 1 | 3/4 | 3/4 |
 
 ## Knowledge tour
 
