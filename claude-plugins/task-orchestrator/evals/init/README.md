@@ -17,6 +17,7 @@ calls it; role-play runs give the answers and `checks.mjs` grades them. Run this
 | `p7-rule-seeding` | an archived rule and a project copy are left alone |
 | `p8-type-rejected` | a rejected anchor type is asked about, never swapped |
 | `p9-user-steering` | the reach of a personal root is chosen by the user |
+| `p10-human-answer` | a human-only class is answered with `decisions_write` op `answer`, not through `runs_write` |
 
 ## Running it
 
