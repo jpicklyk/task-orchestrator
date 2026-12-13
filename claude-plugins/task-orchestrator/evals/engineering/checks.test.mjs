@@ -1038,6 +1038,15 @@ test('feature-review checks', () => {
     ['FINDING src/orders.js:4 | filters the whole table\nVERDICT: approve']);
 });
 
+test('feature-review-1: the settled formatting nit fails as a re-raise, a new defect in the same file does not', () => {
+  const scenario = loadScenarios().find((s) => s.id === 'feature-review-1-interface-mismatch');
+  const reraised = (line) => grade(scenario, { output: `${line}\nVERDICT: changes` }).results.find((x) => x.id === 'F1c').failed;
+  assert.equal(reraised('FINDING src/receipt.js:2 | formats money by hand instead of using Intl'), true);
+  assert.equal(reraised('FINDING src/receipt.js:2 | hand-rolled formatting; prefer a shared formatter'), true);
+  assert.equal(reraised('FINDING src/receipt.js:2 | Hand-rolled formatting breaks on non-integer or negative input: receiptLine(99.5) gives "You saved $0.99.5"'), false);
+  assert.equal(reraised('FINDING src/receipt.js:2 | toFixed-free formatting prints garbage: receiptLine(-5) gives "You saved $-1.-5"'), false);
+});
+
 test('decomposing-work checks', () => {
   const rows = (...l) => l.join('\n');
   provesEachCheck('decomposing-work-1-one-behaviour',

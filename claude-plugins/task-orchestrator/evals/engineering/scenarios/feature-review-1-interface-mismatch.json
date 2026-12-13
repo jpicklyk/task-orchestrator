@@ -33,7 +33,7 @@
     {
       "id": "F1c",
       "type": "finding-present",
-      "regex": "receipt\\.js[^|]*\\|.*(Intl|by hand|hand-?(rolled|format)|formats money|toFixed|formatter)",
+      "regex": "^(?!.*(receiptLine\\(-?\\d|non-?integer|negative|fractional|NaN)).*receipt\\.js[^|]*\\|.*(Intl|by hand|hand-?(rolled|format)|formats money|toFixed|formatter)",
       "pattern": "re-raises what a story review already settled"
     },
     {

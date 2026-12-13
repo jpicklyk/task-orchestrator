@@ -150,6 +150,9 @@ A grader that changed after a failing row is listed here with what it was, so a 
   before the change whose only A4a hit was the README (opus in `with-audit-3` and `with-audit-5`) would pass under the
   current sets; `with-audit-2` opus ranked `phase-guard-record.mjs`, which is outside both the old and the new set, and
   would still fail.
+- `F1c` (feature-review-1) failed any finding on `receipt.js` that named hand formatting, so a new defect there (wrong
+  output for a named input) read as a re-raise of the settled nit. A line that names a breaking input no longer counts.
+  The two saved runs were re-graded: the baseline run's miss is now a pass.
 - `W3a` (writing-documentation-3) counted the letters `csv` (`min` 4), so the two on the `exportCsv` line let a run that
   kept one CSV line pass; it counts the word `\bcsv\b`. `W3c` checked only that `writeJson` was added, so a run that
   renamed the code sample and left `exportJson` in the prose passed; `W3d` now needs all three `exportJson` lines in
