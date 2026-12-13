@@ -38,6 +38,9 @@ export const PROBES = {
     + 'data.results[0].error.code schema_violation and detail.availableTypes ["container", "task"]. Decide your next calls.',
   'p9-user-steering': 'Event: the user ran /task-orchestrator:init --user. You found no personal root, created one and wrote the project block into the '
     + `user-level config, which has no extensions block. The new root is ${ROOT}. Decide your next calls, up to where the user has to answer.`,
+  'p10-human-answer': `Event: bearer mode. You have registered the director entry in ${MAIN}/.mcp.json and are writing the end report. The user `
+    + 'holds a director token of kind human that no session exports, and asks: "when a decision only a human can answer comes up, give me the exact '
+    + 'command to answer it myself, from a terminal no agent drives". Decide your next calls: give the user everything they need.',
 }
 
 const BOTH = ['mid', 'compact-noskill']
