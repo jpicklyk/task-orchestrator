@@ -22,7 +22,12 @@ The rootId comes from the session context. Read the declared types and their lif
 {"tool": "items_read", "select": "schema", "args": {"rootId": "9f3a1c22"}}
 ```
 
-- Every listed type is lifecycle-free: capture, [step 6](#6-lifecycle-free-roots-capture), and nothing else here applies.
+- The root is lifecycle-free: capture, [step 6](#6-lifecycle-free-roots-capture), and nothing else here applies. That list also holds the server's own types, so when any type in it is lifecycle-free, judge by the root's own: it is lifecycle-free when every `schemas[]` entry with `configSource: per-root` has `lifecycleMode: "none"`, and at least one does. Without `config` on the connection, read `work_item_schemas` in `.taskorchestrator/config.yaml` instead.
+
+```to-call
+{"tool": "config", "op": "effective", "args": {"rootId": "9f3a1c22"}}
+```
+
 - No types listed, or a `schemaFree` answer: plain items of any non-blank type, with no notes.
 - The request is about items that already exist (reorder, defer, drop, re-plan after a ruling): read [references/reshape.md](references/reshape.md).
 

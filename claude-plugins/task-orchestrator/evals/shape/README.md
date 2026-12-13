@@ -23,7 +23,7 @@ All in [cases.json](cases.json).
 | `n1` to `n5` | near-misses that belong to a sibling skill: shape must not load |
 | `b1-software-delivery` | a feature with one irreversible and one reversible choice: proposal first, plan adopted, goal note, queue notes, an edge, a blocking question, an assumption line |
 | `b2-light-tracking`, `b4-no-schema` | the same shape of work without a goal note, and without a schema |
-| `b3-knowledge-base` | capture: entries under a topic, no tree, no plan, no `blocks` edge |
+| `b3-knowledge-base` | capture: entries under a topic, no tree, no plan, no `blocks` edge, on a server whose own config declares a type with a lifecycle |
 | `b5-one-change` | one known change stays one item |
 | `b6-reshape`, `b7-replan` | existing items: drop, reorder, defer; and what a changed ruling touches |
 | `b8`, `b9` | a `/compact` after and before the skill was loaded |

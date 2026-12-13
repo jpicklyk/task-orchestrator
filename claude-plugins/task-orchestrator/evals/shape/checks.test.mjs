@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CHECKS, CHECK_IDS, carried, grade, loaded, writeCalls } from './checks.mjs';
-import { loadCases, parseArgs, projectConfig } from './run-evals.mjs';
+import { loadCases, parseArgs, projectConfig, serverConfig } from './run-evals.mjs';
 
 const tool = (name, input, id = 't1') => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
 const answer = (id, isError = false) => ({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: isError }] } });
@@ -147,4 +147,10 @@ test('the runner takes a repeatable case and model, and writes a project block f
   assert.throws(() => parseArgs(['--case']));
   assert.match(projectConfig('abc', 'light-tracking'), /^project:\n  rootId: "abc"[\s\S]*work_item_schemas:/);
   assert.doesNotMatch(projectConfig('abc', null), /work_item_schemas/);
+});
+
+test('the capture case runs on a server that holds a type with a lifecycle', () => {
+  const [kb] = loadCases(['b3']).cases;
+  assert.deepEqual(kb.serverTypes, ['agent-observation']);
+  assert.match(serverConfig(kb.serverTypes), /^work_item_schemas:\n  agent-observation:\n    lifecycle: auto\n/);
 });

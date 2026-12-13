@@ -109,13 +109,13 @@ const freePort = () =>
     });
   });
 
-export async function startServer(image) {
+export async function startServer(image, dockerArgs = []) {
   const id = `to-eval-bd-${randomBytes(4).toString('hex')}`;
   const port = await freePort();
   owned.containers.push(id);
   const run = docker(['run', '-d', '--name', id, '-v', `${id}:/app/data`,
     '-e', 'MCP_TRANSPORT=http', '-e', 'API_ENABLED=true', '-e', 'API_AUTH_MODE=none', '-e', 'API_ALLOW_UNAUTHENTICATED=true',
-    '-p', `127.0.0.1:${port}:3001`, image]);
+    '-p', `127.0.0.1:${port}:3001`, ...dockerArgs, image]);
   if (run.status !== 0) throw new Error(`docker run failed: ${(run.stderr || '').trim()}`);
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 90; i += 1) {

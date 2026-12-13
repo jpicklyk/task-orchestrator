@@ -332,6 +332,9 @@
     },
     {
       "id": "b3-knowledge-base",
+      "serverTypes": [
+        "agent-observation"
+      ],
       "kind": "behaviour",
       "template": "knowledge-base",
       "turns": [

@@ -81,6 +81,27 @@ export function projectConfig(rootId, template) {
   return `${head}\n${readFileSync(join(TEMPLATES, `${template}.yaml`), 'utf8').replace(/\r\n/g, '\n')}`;
 }
 
+/** The config the server itself holds: one schema with a lifecycle per type in `serverTypes`. */
+export function serverConfig(types) {
+  return `work_item_schemas:\n${types.map((t) => `  ${t}:\n    lifecycle: auto\n    notes: []\n`).join('')}`;
+}
+
+/** The `docker run` arguments that give the server that config; none for a case without `serverTypes`. */
+function serverMount(c, box) {
+  if (!c.serverTypes) return [];
+  const dir = join(box, 'server', '.taskorchestrator');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'config.yaml'), serverConfig(c.serverTypes));
+  return ['-v', `${dir}:/project/.taskorchestrator:ro`];
+}
+
+/** Stops the run unless the server's types really show in the root's list: the case would test nothing without them. */
+async function requireServerTypes(base, rootId, types) {
+  const listed = (await read(base, 'items_read', { select: 'schema', rootId })).types ?? [];
+  const missing = types.filter((t) => !listed.some((l) => l.type === t && l.lifecycle === 'auto'));
+  if (missing.length) throw new Error(`the server config did not load: ${missing.join(', ')} not listed`);
+}
+
 /** Creates the case's seeded items and notes; returns {ref: full id}, `root` included. */
 async function seed(base, c, rootId) {
   const ids = { root: rootId };
@@ -131,10 +152,11 @@ async function runOnce(a, c, model) {
   const dirs = { work: join(box, 'work'), home: join(box, 'home'), tmp: join(box, 'tmp') };
   for (const d of [...Object.values(dirs), join(dirs.work, '.taskorchestrator')]) mkdirSync(d, { recursive: true });
   try {
-    const base = await startServer(a.image);
+    const base = await startServer(a.image, serverMount(c, box));
     const root = await write(base, 'items_write', { op: 'create', type: 'project', title: `eval ${c.id}` });
     const config = projectConfig(root.id, c.template);
     if (c.template) await write(base, 'config', { op: 'push', rootId: root.id, configYaml: config });
+    if (c.serverTypes) await requireServerTypes(base, root.id, c.serverTypes);
     writeFileSync(join(dirs.work, '.taskorchestrator', 'config.yaml'), config);
     const ids = await seed(base, c, root.id);
     const mcp = join(box, 'mcp.json');
