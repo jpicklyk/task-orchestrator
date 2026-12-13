@@ -7,6 +7,7 @@ Every skill folder here is flat, because Claude Code discovers a plugin skill on
 A typed way in for the user.
 
 - `shape`
+- `learn`
 - `accept`
 - `director`
 - `run-audit`

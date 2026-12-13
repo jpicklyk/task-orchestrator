@@ -1,6 +1,6 @@
 ---
 name: quick-start
-description: Interactive onboarding for the MCP Task Orchestrator. Detects empty or populated workspaces and walks through how plan mode, persistent tracking, and the MCP work together. Use when a user says "get started", "how do I use this", "quick start", "first time setup", "onboard me", "what can this MCP do", or "help me learn task orchestrator".
+description: Hands-on onboarding for the MCP Task Orchestrator. Detects empty or populated workspaces and walks through how plan mode, persistent tracking, and the MCP work together by creating tutorial items. Use when a user says "get started", "quick start", "first time setup" or "onboard me". Not for questions about how something works, what a term means or why an item is blocked (learn).
 argument-hint: "[optional: describe what you want to track, e.g. 'a web app project']"
 ---
 

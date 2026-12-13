@@ -113,7 +113,7 @@ async function requireServerTypes(base, rootId, types) {
 }
 
 /** Creates the case's seeded items and notes; returns {ref: full id}, `root` included. */
-async function seed(base, c, rootId) {
+export async function seed(base, c, rootId) {
   const ids = { root: rootId };
   const fill = (t) => t.replace(/\{id:([a-z]+)\}/g, (_, ref) => ids[ref].slice(0, 8));
   for (const s of c.seeds || []) {
