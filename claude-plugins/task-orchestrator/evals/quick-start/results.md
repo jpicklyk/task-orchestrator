@@ -9,6 +9,10 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 14/14 | 13/14 |
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 8/14 | 8/14 |
+| 2026-12-12 | 6f682d025 | mid (with skill) | 1 | 14/14 | 13/14 |
+| 2026-12-12 | 6f682d025 | compact-noskill | 1 | 7/14 | 7/14 |
+| 2026-12-12 | 0ef7c3d80 | mid (with skill) | 1 | 14/14 | 13/14 |
+| 2026-12-12 | 0ef7c3d80 | compact-noskill | 1 | 7/14 | 7/14 |
 | 2026-12-12 | 131c8c65a | mid, with tool schemas | 1 | 14/14 | 14/14 |
 | 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 1 | 12/14 | 14/14 |
 
@@ -33,6 +37,9 @@ Misses, read by hand:
 
 Passing without the skill on both models: `p3-no-root`, `p6-review-type`, `p7-cleanup`. By the decision alone,
 `p1-backlog` and `p4-types` also pass without it.
+
+The `6f682d025` and `0ef7c3d80` rows are the run before and after the plan-flow diagram started naming `plan_approval`;
+no probe reads the diagram.
 
 ## With tool schemas
 

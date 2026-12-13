@@ -48,7 +48,7 @@ Review applies only when the item's schema declares review-phase notes; otherwis
 
 **Director mode.** No tier runs inline: Direct and Delegated work becomes ONE background `Agent` (`run_in_background: true`, `model` set) that runs the pipeline above; Parallel work goes to an orchestrator (see [coordinator-tiers.md](../_shared/coordinator-tiers.md)). A background agent dispatched by a director is not in director mode: it runs the tiers above.
 
-**Multi-item dispatch:** when post-plan-workflow's four-part condition holds (two or more unblocked leaf items, a resolvable rootId, [notes filled](../_shared/notes-filled.md), protocol rules served), dispatch goes through `/task-orchestrator:run-wave`; otherwise hand-dispatch.
+**Multi-item dispatch:** when post-plan-workflow's four-part condition holds (two or more unblocked leaf items, a resolvable rootId, [notes filled](../_shared/notes-filled.md), protocol rules served), dispatch goes through `/task-orchestrator:run-wave`; otherwise hand-dispatch. For a just-approved plan this applies under `plan_approval: dispatch` (the default) only; under `inline` or `materialize`, post-plan-workflow governs.
 
 ## Delegation
 

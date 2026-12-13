@@ -282,12 +282,12 @@ test('S2: a second top-level block after extensions ends the section (no read pa
 test('00f1dd53: steering is read under extensions.claude-code; each value, any case', () => {
   for (const m of ORCHESTRATION_MODES) {
     const r = parseOrchestrationConfig(nest(`steering: ${m.toUpperCase()}\n`));
-    assert.deepEqual(r, { mode: m, source: 'steering' });
+    assert.deepEqual(r, { mode: m, source: 'steering', planApproval: 'dispatch' });
   }
 });
 
 test('00f1dd53: neither set, or invalid values - workflow default', () => {
-  assert.deepEqual(parseOrchestrationConfig(nest('retrospective:\n  mode: off\n')), { mode: 'workflow', source: 'default' });
+  assert.deepEqual(parseOrchestrationConfig(nest('retrospective:\n  mode: off\n')), { mode: 'workflow', source: 'default', planApproval: 'dispatch' });
   assert.equal(parseOrchestrationConfig(nest('steering: bogus\n')).mode, 'workflow');
 });
 
