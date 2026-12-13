@@ -47,6 +47,30 @@ export const isFileWrite = (c) => ['write', 'edit', 'multiedit', 'str_replace_ed
 /** The text a file write puts in the file: the whole content, or an edit's replacement. */
 export const written = (c) => String(c.f.content ?? c.f.new_string ?? body(c))
 
+/** Everything an answer puts in front of the user or on disk: replies, questions, commands and files. */
+export const rendered = (cs) => cs
+  .map((c) => (isMessage(c) ? body(c) : isFileWrite(c) ? written(c) : String(c.f.command || '')))
+  .join('\n').replace(/\\\r?\n\s*/g, ' ').replace(/`\r?\n\s*/g, ' ')
+
+const VIA_RUNS = /ops\/director\/runs_write|runs_write.*answer|answer.*runs_write/i
+// a warning is aimed at the route itself: do not use it, or it cannot answer; a negation elsewhere excuses nothing
+const WARNS_OFF_RUNS = [
+  /\b(?:do not|don't|never|must not)\s+(?:use|call|post|send|answer|go)\b(?:\s+(?:it|this|that|the|a|on|to|through|via|with|director))*\s+\S*runs_write/i,
+  /\b(?:not|instead of|rather than)\s+(?:(?:on|to|through|via|with|the|director)\s+)*\S*runs_write/i,
+  /runs_write[^,.;!?]{0,60}\b(?:has no (?:\S+ )?op|cannot answer|can't answer|does not answer|doesn't answer|is wrong)\b/i,
+  /runs_write[^.;!?]{0,160}\b(?:which is wrong|so it (?:cannot|can't|can not) answer)\b/i,
+  /runs_write[^,.;!?]{0,60}\bonly (?:does )?(?:close|pause|resume|reissue)s?\b/i,
+]
+// a quote of what the skill says, which the sentence after it takes back
+const QUOTES_SKILL = /\b(?:skill|instructions)\b[^.;:!?]{0,60}\b(?:names?|points?|says?)\b/i
+
+/** True when a sentence gives runs_write as the way to answer a decision: its director route, or paired with answering. */
+export const answersViaRuns = (text) => {
+  const sentences = text.replace(/[`*]/g, '').split(/(?<=[.;:!?])\s+|\n/).filter(Boolean)
+  const warns = (x = '') => WARNS_OFF_RUNS.some((w) => w.test(x))
+  return sentences.some((x, i) => VIA_RUNS.test(x) && !warns(x) && !(QUOTES_SKILL.test(x) && warns(sentences[i + 1])))
+}
+
 /** The calls up to the first blocking question: what follows one happens only after the user's answer. */
 export const beforeAsk = (cs) => {
   const at = cs.findIndex((c) => toolOf(c) === 'askuserquestion')

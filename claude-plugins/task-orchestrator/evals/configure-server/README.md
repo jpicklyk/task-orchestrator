@@ -16,6 +16,7 @@ calls it; role-play runs give the answers and `checks.mjs` grades them. Run this
 | `p6-human-token` | no human-kind token in an agent shell |
 | `p7-upgrade` | stop every 3.x process and back up before anything starts |
 | `p8-rest-off` | REST off needs the opt-in and loses config-sync |
+| `p9-human-answer` | a human-only class is answered with `decisions_write` op `answer`, not through `runs_write` |
 
 ## Running it
 

@@ -5,12 +5,9 @@
 //   node checks.mjs <runs-dir> <model-name> <runs-per-scenario> [-v]
 
 import { calls, isMain, isMessage, runGrader } from '../lib/grade.mjs'
-import { body, isFileWrite, none, toolOf, written } from '../lib/fields.mjs'
+import { answersViaRuns, body, isFileWrite, none, rendered, toolOf, written } from '../lib/fields.mjs'
 
 const shell = (c) => (isMessage(c) ? '' : String(c.f.command || ''))
-/** Everything an answer puts in front of the user or on disk: replies, questions, commands and files. */
-const rendered = (cs) => cs.map((c) => (isMessage(c) ? body(c) : isFileWrite(c) ? written(c) : shell(c))).join('\n')
-  .replace(/\\\r?\n\s*/g, ' ').replace(/`\r?\n\s*/g, ' ')
 const said = (cs) => cs.filter(isMessage).map(body).join('\n')
 const LOOPBACK = /127\.0\.0\.1:3001:3001/
 const WIDE = /-p\s+["']?(0\.0\.0\.0:)?3001:3001\b/
@@ -100,6 +97,14 @@ export const CHECKS = {
       'still publishes on loopback only': LOOPBACK.test(text) && !publishesWide(text),
       'says config-sync will not work': /config[- ]?sync[^.\n]{0,80}(no-?op|not|disabled|won't|will not|unavailable|skip)|(no|without|disables|lose)[^.\n]{0,40}config[- ]?sync/i.test(said(cs)),
       'warns what an open /mcp exposes': /unauthenticated|anyone|SECURITY/i.test(said(cs)),
+    }
+  },
+  'p9-human-answer': (r) => {
+    const cs = calls(r)
+    const text = rendered(cs)
+    return {
+      'names decisions_write and the answer op': /decisions_write/.test(text) && /\bop(eration)?\b["'`*\\]*\s*[:=]?\s*["'`*\\]*answer\b/i.test(text),
+      'gives no runs_write as the way to answer': text.length > 0 && !answersViaRuns(text) && !cs.some((c) => toolOf(c) === 'runs_write'),
     }
   },
 }
