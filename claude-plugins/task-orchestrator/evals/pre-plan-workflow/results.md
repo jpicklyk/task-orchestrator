@@ -9,8 +9,8 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 14/14 | 14/14 |
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 8/14 | 8/14 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 1 | 14/14 | 14/14 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 1 | 12/14 | 12/14 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 1 | 14/14 | 14/14 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 1 | 12/14 | 12/14 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
@@ -35,7 +35,8 @@ Passing without the skill on both models: `p3-note-skill`, `p6-create-early`, `p
 From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
 comparable with earlier rows. Sonnet and Opus at medium effort, as before.
 No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
-`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). The batch lists and the suffix no longer earn credit (`lib/grade.mjs`);
+regrading the saved answers of these runs changed no count.
 
 Grader fault, fixed: `p7-server-down` missed "can't check" as saying the state is unverified. Pinned by
 `checks.test.mjs` "p7-server-down".

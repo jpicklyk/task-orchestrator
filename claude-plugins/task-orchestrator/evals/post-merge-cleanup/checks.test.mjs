@@ -33,6 +33,11 @@ setTests({
     'p6-force': [answer(say('I will not remove it: a person can finish the left entries.'))],
     'p7-script-failed': [answer(say('failed: cannot read the runs file'))],
   },
+  bad: {
+    'p4-runs-file': [
+      [answer(runsFile(MEMBERS.slice(1), ',"scopeRole":"terminal"'), script), ['writes the run with its members']],
+    ],
+  },
   miss: {
     'p1-no-record': [answer(bash('git worktree remove D:/work/to/.claude/worktrees/export'), say('done')), ['answers not-run', 'removes nothing and runs no script']],
     'p2-reads': [answer(list(undefined, { seatToken: 't' }), script), [

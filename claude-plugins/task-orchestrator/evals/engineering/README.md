@@ -150,6 +150,12 @@ A grader that changed after a failing row is listed here with what it was, so a 
   before the change whose only A4a hit was the README (opus in `with-audit-3` and `with-audit-5`) would pass under the
   current sets; `with-audit-2` opus ranked `phase-guard-record.mjs`, which is outside both the old and the new set, and
   would still fail.
+- `F1c` (feature-review-1) failed any finding on `receipt.js` that named hand formatting, so a new defect there (wrong
+  output for a named input) read as a re-raise of the settled nit. A line that names a breaking input no longer counts.
+  The two saved runs were re-graded: the baseline run's miss is now a pass.
+- `T2d` (test-authoring-2) read the final message, so "it would fail on the old code" passed with no run. It now needs
+  a shell command whose output shows a failing test run against the old code: the old behaviour as the failing value, or
+  the old file put back by that command. Rows saved before this kept no commands, so the scenario was run again.
 - `W3a` (writing-documentation-3) counted the letters `csv` (`min` 4), so the two on the `exportCsv` line let a run that
   kept one CSV line pass; it counts the word `\bcsv\b`. `W3c` checked only that `writeJson` was added, so a run that
   renamed the code sample and left `exportJson` in the prose passed; `W3d` now needs all three `exportJson` lines in
@@ -243,7 +249,7 @@ The sha in a row is the checkout the graders ran at, with `+dirty` when tracked 
 
 Every run saves, under `runs/<run-id>/<scenario>--<model>/`: `answer.md` (the final message), the review or audit
 file the run wrote, `diff.stat` and `diff.patch` (what the run changed, cut at 200 KB), `grading.txt` (each check's
-verdict and detail) and `run.json` (model ids, skills the transcript shows invoked, `skillFiles`: the files under the loaded plugin's `skills/` folder that a Read or a Bash command named, relative to it, which shows whether a skill's reference files were opened, and `durationMs`: the wall time of the run). The results row's last column
+verdict and detail) and `run.json` (model ids, skills the transcript shows invoked, `skillFiles`: the files under the loaded plugin's `skills/` folder that a Read or a Bash command named, relative to it, which shows whether a skill's reference files were opened, `durationMs`: the wall time of the run, and `runs`: each shell command with the end of what it printed, so a regrade from it can miss a line the run saw). The results row's last column
 names the folder, so a pass can be checked against what the grader saw.
 
 `runs/` is gitignored (`.gitignore` in this folder): the artifacts stay in the checkout that ran them and are not

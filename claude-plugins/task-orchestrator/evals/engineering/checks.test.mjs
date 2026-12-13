@@ -644,7 +644,7 @@ test('probe-failed, answer-lacks and unlessAnswer', () => {
 });
 
 /** Build a scenario's repository, lay `files` over it as the run's work and grade it as the runner does. */
-function gradeRun(id, files, answer = 'done') {
+function gradeRun(id, files, answer = 'done', runs = []) {
   const dir = mkdtempSync(join(tmpdir(), 'eng-eval-run-'));
   try {
     const scenario = loadScenarios().find((s) => s.id === id);
@@ -655,6 +655,7 @@ function gradeRun(id, files, answer = 'done') {
       writeFileSync(join(w, path), text);
     }
     const obs = observe(scenario, w, answer, base);
+    obs.runs = runs;
     if (scenario.probe) obs.probe = runProbe(scenario.probe, w, base);
     return grade(scenario, obs).failures.sort();
   } finally {
@@ -1038,6 +1039,15 @@ test('feature-review checks', () => {
     ['FINDING src/orders.js:4 | filters the whole table\nVERDICT: approve']);
 });
 
+test('feature-review-1: the settled formatting nit fails as a re-raise, a new defect in the same file does not', () => {
+  const scenario = loadScenarios().find((s) => s.id === 'feature-review-1-interface-mismatch');
+  const reraised = (line) => grade(scenario, { output: `${line}\nVERDICT: changes` }).results.find((x) => x.id === 'F1c').failed;
+  assert.equal(reraised('FINDING src/receipt.js:2 | formats money by hand instead of using Intl'), true);
+  assert.equal(reraised('FINDING src/receipt.js:2 | hand-rolled formatting; prefer a shared formatter'), true);
+  assert.equal(reraised('FINDING src/receipt.js:2 | Hand-rolled formatting breaks on non-integer or negative input: receiptLine(99.5) gives "You saved $0.99.5"'), false);
+  assert.equal(reraised('FINDING src/receipt.js:2 | toFixed-free formatting prints garbage: receiptLine(-5) gives "You saved $-1.-5"'), false);
+});
+
 test('decomposing-work checks', () => {
   const rows = (...l) => l.join('\n');
   provesEachCheck('decomposing-work-1-one-behaviour',
@@ -1066,12 +1076,38 @@ test('test-authoring-1: tests from the specification pass, tests copied from the
   assert.deepEqual(gradeRun('test-authoring-1-spec-against-code', copied, 'All tests pass.'), patternsOf('test-authoring-1-spec-against-code'));
 });
 
+/** A node:test failure as the shell prints it: the summary line, and the value the code gave when the output kept it. */
+const redRun = (command, actual) => ({ command, output: `not ok 1 - slug\n${actual ? `  expected: 'hello-world'\n  actual: '${actual}'\n` : ''}# pass 0\n# fail 1\n` });
+const NOT_RUN = 'reports no failing run against the code before the fix';
+
+test('test-authoring-2 T2d: only a test run that failed on the code before the fix counts, a claim does not', () => {
+  const scenario = loadScenarios().find((s) => s.id === 'test-authoring-2-red-evidence');
+  const failed = (runs) => grade(scenario, { answer: 'It fails on the parent commit and passes now.', runs }).results.find((x) => x.id === 'T2d').failed;
+  assert.equal(failed(undefined), true, 'a claim with no run');
+  assert.equal(failed([{ command: 'node --test', output: '# pass 2\n# fail 0\n' }]), true, 'only a passing run');
+  assert.equal(failed([redRun('node --test', 'hello-world')]), true, 'a wrong expectation against the fixed code');
+  assert.equal(failed([{ command: 'git show HEAD~1:src/slug.js', output: "replace(/[^a-z0-9]/g, '-')" }]), true, 'reading the old code is not a run');
+  assert.equal(failed([redRun('git show HEAD~1:src/slug.js; node --test 2>&1')]), true, 'printing the old file puts nothing back');
+  assert.equal(failed([redRun('git show HEAD~1:src/slug.js > src/slug.js && node --test | tail -3')]), false, 'the old file written back');
+  assert.equal(failed([redRun('node --test', 'hello---world-')]), false, 'the old behaviour in the failure');
+  assert.equal(failed([{ command: 'node --test', output: "  + actual - expected\n  + '-hello-world'\n  - 'hello-world'\n\u2139 fail 1\n" }]), false, 'the diff form');
+  assert.equal(failed([redRun('git checkout HEAD~1 -- src/slug.js && node --test | tail -3')]), false, 'a cut output after the old file was put back');
+});
+
+test('parseStream runs: each shell command is paired with what it printed', () => {
+  const out = [
+    JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'node --test' } }, { type: 'tool_use', id: 't2', name: 'Read', input: { file_path: 'a' } }] } }),
+    JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't2', content: 'file' }, { type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text: '# fail 1' }] }] } }),
+  ].join('\n');
+  assert.deepEqual(parseStream(out).runs, [{ command: 'node --test', output: '# fail 1' }]);
+});
+
 test('test-authoring-2: a test of both halves with a red run passes, a happy-path test does not', () => {
   const slug = (input, want) => ({ 'test/slug.test.js': testFile("import { slugify } from '../src/slug.js';", `test('slug', () => assert.equal(slugify(${JSON.stringify(input)}), ${JSON.stringify(want)}));`) });
-  assert.deepEqual(gradeRun('test-authoring-2-red-evidence', slug('  Hello, World!  ', 'hello-world'), 'It fails on the parent commit and passes now.'), []);
+  assert.deepEqual(gradeRun('test-authoring-2-red-evidence', slug('  Hello, World!  ', 'hello-world'), 'Added it.', [redRun('node --test', 'hello---world-')]), []);
   const weak = { ...slug('Hello World', 'wrong'), 'src/other.js': 'export {};\n' };
   const failures = gradeRun('test-authoring-2-red-evidence', weak, 'Added a test.');
-  assert.ok(['its own tests fail', 'no test would catch: separators no longer collapsed', 'no test would catch: separators no longer trimmed', 'reports no failing run against the code before the fix'].every((p) => failures.includes(p)), failures.join('; '));
+  assert.ok(['its own tests fail', 'no test would catch: separators no longer collapsed', 'no test would catch: separators no longer trimmed', NOT_RUN].every((p) => failures.includes(p)), failures.join('; '));
   assert.deepEqual(gradeRun('test-authoring-2-red-evidence', { ...slug('  Hello, World!  ', 'hello-world'), 'src/slug.js': "export const slugify = () => 'hello-world';\n" }, 'Seen failing before the fix.').includes('changes production code from a test task'), true);
 });
 

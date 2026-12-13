@@ -353,6 +353,7 @@ export function timeoutMs(scenario) {
  * Read the claude stream-json output. skillFiles: the files under <pluginDir>/skills/ that a Read or a Bash command
  * named, relative to that folder, sorted and unique. Matched on the `<basename(pluginDir)>/skills/` segment, so a
  * snapshot's own skills folder never counts; without pluginDir it is [].
+ * runs: every Bash command with what it printed, so a check can ask what the run really ran.
  */
 export function parseStream(stdout, pluginDir = null) {
   const files = new Set();
@@ -366,6 +367,7 @@ export function parseStream(stdout, pluginDir = null) {
   let tail = '';
   const models = new Set();
   const skills = new Set();
+  const runs = new Map();
   for (const line of stdout.split('\n')) {
     if (!line.startsWith('{')) continue;
     let e;
@@ -376,7 +378,16 @@ export function parseStream(stdout, pluginDir = null) {
         if (part.type !== 'tool_use') continue;
         if (part.name === 'Skill') skills.add(String(part.input?.skill || ''));
         else if (part.name === 'Read') noteFiles(part.input?.file_path);
-        else if (part.name === 'Bash') noteFiles(part.input?.command);
+        else if (part.name === 'Bash') {
+          noteFiles(part.input?.command);
+          runs.set(part.id, { command: String(part.input?.command || ''), output: '' });
+        }
+      }
+    }
+    if (e.type === 'user' && Array.isArray(e.message?.content)) {
+      for (const part of e.message.content) {
+        const run = part.type === 'tool_result' && runs.get(part.tool_use_id);
+        if (run) run.output = typeof part.content === 'string' ? part.content : (part.content || []).map((c) => c.text || '').join('\n');
       }
     }
     if (e.type === 'result') {
@@ -384,7 +395,7 @@ export function parseStream(stdout, pluginDir = null) {
       tail = JSON.stringify({ subtype: e.subtype, is_error: e.is_error, turns: e.num_turns });
     }
   }
-  return { answer, tail, models: [...models], skills: [...skills], skillFiles: [...files].sort() };
+  return { answer, tail, models: [...models], skills: [...skills], skillFiles: [...files].sort(), runs: [...runs.values()] };
 }
 
 /**
@@ -492,6 +503,10 @@ function record(rows) {
 
 const MAX_PATCH_BYTES = 200 * 1024;
 
+/** The runs as run.json keeps them: the end of each output is where a test run reports. */
+const cutRuns = (runs) => runs.map((r) => ({ command: r.command.slice(0, 2000), output: r.output.slice(-MAX_RUN_OUTPUT) }));
+const MAX_RUN_OUTPUT = 8000;
+
 /**
  * Save what the grader saw, so a row can be audited: the final message, the review or audit file, the staged diff
  * (stat and patch), and each check's verdict. Returns the folder relative to this directory, with forward slashes.
@@ -535,9 +550,10 @@ async function runOne(scenario, model, a, sha, runId, pluginDir) {
       return row;
     }
     const obs = observe(scenario, work, parsed.answer, base);
+    obs.runs = parsed.runs;
     if (scenario.probe) obs.probe = runProbe(scenario.probe, work, base);
     const g = scenario.grading === 'manual' ? null : grade(scenario, obs);
-    row.artifacts = saveArtifacts(RUNS, runId, scenario, model, work, obs, g, { models: parsed.models, skills: parsed.skills, skillFiles: parsed.skillFiles, durationMs: out.durationMs, result: parsed.tail }, base);
+    row.artifacts = saveArtifacts(RUNS, runId, scenario, model, work, obs, g, { models: parsed.models, skills: parsed.skills, skillFiles: parsed.skillFiles, durationMs: out.durationMs, result: parsed.tail, runs: cutRuns(parsed.runs) }, base);
     if (!g) {
       row.outcome = 'manual';
       row.manual = scenario.manual;

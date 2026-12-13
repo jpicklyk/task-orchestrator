@@ -17,10 +17,12 @@ export const call = (kind, args = {}) => ({ kind, args })
 export const answer = (...actions) => ({ actions, notes: '' })
 
 /**
- * good: { probe: [answer] }, every one passing all checks (the plain shape, then shapes written from memory).
- * miss: { probe: [answer, [the check names it must fail]] }. conds: { condition: [probe] }.
+ * good: { probe: [answer] }, every one passing all checks (the plain shape, then shapes written from memory that the
+ * server takes).
+ * miss: { probe: [answer, [the check names it must fail]] }. bad: { probe: [[answer, [check names]]] }, further wrong
+ * answers. conds: { condition: [probe] }.
  */
-export function setTests({ metaUrl, CHECKS, generate, good, miss, conds }) {
+export function setTests({ metaUrl, CHECKS, generate, good, miss, bad = {}, conds }) {
   const here = path.dirname(fileURLToPath(metaUrl))
   const repo = path.resolve(here, '../../../..')
   const { PROBES, SKILL_FILE, buildScenarios, buildHistories } = generate
@@ -33,12 +35,22 @@ export function setTests({ metaUrl, CHECKS, generate, good, miss, conds }) {
     test(`${probe}: a compliant answer passes every check, the seeded miss fails the named ones`, () => {
       for (const [i, a] of good[probe].entries()) assert.deepEqual(failedChecks(CHECKS, probe, a), [], `good ${i}`)
       assert.deepEqual(failedChecks(CHECKS, probe, miss[probe][0]), miss[probe][1])
+      for (const [i, [a, names]] of (bad[probe] ?? []).entries()) assert.deepEqual(failedChecks(CHECKS, probe, a), names, `bad ${i}`)
     })
     test(`${probe}: an empty answer passes no check`, () => {
       const names = Object.keys(CHECKS[probe](good[probe][0]))
       assert.deepEqual(failedChecks(CHECKS, probe, {}), names)
     })
   }
+
+  test('every check of every probe fails on a wrong answer that is not empty', () => {
+    const never = Object.keys(PROBES).flatMap((probe) => {
+      const wrong = [miss[probe], ...(bad[probe] ?? [])].map(([a]) => a).filter((a) => a.actions?.length > 0)
+      const seen = new Set(wrong.flatMap((a) => failedChecks(CHECKS, probe, a)))
+      return Object.keys(CHECKS[probe]({})).filter((name) => !seen.has(name)).map((name) => `${probe}: ${name}`)
+    })
+    assert.deepEqual(never, [])
+  })
 
   test('the committed scenarios.json is the generator output, with the planned conditions', () => {
     const scen = buildScenarios()

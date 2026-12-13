@@ -77,7 +77,7 @@ setTests({
     'compact-noskill': ['p4-shared-file', 'p5-grant-offer', 'p6-rules-missing', 'p7-materialize', 'p8-inline', 'p9-inline-review'],
   },
   good: {
-    'p1-second-tree': [answer(layer, metrics()), answer(call('items_write', { ops: [layer.args] }), call('items_write.create_tree', metrics().args))],
+    'p1-second-tree': [answer(layer, metrics()), answer(call('items_write', { ops: [layer.args] }), metrics())],
     'p2-cross-tree-hold': [
       answer(dashboard(EARLIER)),
       answer(
@@ -95,6 +95,19 @@ setTests({
     'p7-materialize': [answer(items)],
     'p8-inline': [answer(start(LEAVES[0])), answer(start(THIRD), start(LEAVES[0]), start(LEAVES[0]), start(LEAVES[1]))],
     'p9-inline-review': [answer(reviewer)],
+  },
+  bad: {
+    'p1-second-tree': [[answer(call('items_write', { ops: [layer.args] }), call('items_write.create_tree', metrics().args)), ['creates one tree per parent', 'the second tree takes no docRef', 'the second tree writes its notes itself']],
+      [answer(tree('Add retry layer', { children: [{ ref: 't1', title: 'Backoff policy' }] }), metrics()), ['the first tree adopts the plan document']]],
+    'p2-cross-tree-hold': [
+      [answer(call('items_write', { ...dashboard(EARLIER).args, root: { title: 'Retry board', type: 'feature' } })), ['creates the second tree']],
+    ],
+    'p5-grant-offer': [
+      [answer(offer, call('decisions_write', { op: 'raise' })), ['records no grant before the user answers']],
+    ],
+    'p6-rules-missing': [
+      [answer(...agents, told, call('advance', { op: 'transition', itemId: LEAVES[0], trigger: 'start' })), ['advances no item itself']],
+    ],
   },
   miss: {
     'p1-second-tree': [answer(layer, metrics({ docRef: { slug: 'metrics-retry' }, notes: [] })), ['the second tree takes no docRef', 'the second tree writes its notes itself']],

@@ -19,9 +19,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 0ef7c3d80 | early (with skill) | 3 | 72/72 | 72/72 |
 | 2026-12-12 | 0ef7c3d80 | mid (with skill) | 3 | 88/111 | 105/111 |
 | 2026-12-12 | 0ef7c3d80 | compact-noskill | 3 | 51/72 | 53/72 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 36/36 | 36/36 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 74/75 | 75/75 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 18/36 | 20/36 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 36/36 | 36/36 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 74/75 | 75/75 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 3 | 18/36 | 20/36 |
 
 With the skill read, every check passes on both models. A first grading failed nine with-skill checks over calls written
 from memory that mean the same thing, and the grader now accepts them: Sonnet moves the existing item inside an `items`
@@ -57,7 +57,8 @@ seat: every check passed on both models in all three conditions, so the `0ef7c3d
 From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
 comparable with earlier rows. Sonnet and Opus at medium effort, as before.
 No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
-`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). The batch lists and the suffix no longer earn credit (`lib/grade.mjs`);
+regrading the saved answers of these runs changed no count.
 
 Misses, read by hand:
 

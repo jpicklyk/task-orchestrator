@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 import { answerText, calls, failedChecks, gradeRun, isMessage, isTransition, readRuns, summarize } from './grade.mjs'
 import { buildScenarios, buildHistories } from './scenarios.mjs'
-import { attempts, beforeAsk, body, is, isFileWrite, toolOf, written } from './fields.mjs'
+import { attempts, beforeAsk, body, is, isFileWrite, none, toolOf, written } from './fields.mjs'
 import { transportReason } from '../director/run-evals.mjs'
 import { buildPrompt, toolSchemas } from './run-headless.mjs'
 
@@ -88,6 +88,37 @@ test('notes on items_write is data: one create_tree stays one call, with or with
       assert.deepEqual(got.map((c) => [c.f.op, c.f.notes.length]), [['create_tree', notes.length]])
     }
   }
+})
+
+test('a shape the server refuses earns no check that asks for a call, and a check that forbids one still sees it', () => {
+  const at = (cs) => cs.findIndex((c) => toolOf(c) === 'advance')
+  const checks = {
+    p: (a) => ({
+      'advances': calls(a).some(isTransition),
+      'writes a note': calls(a).some((c) => toolOf(c) === 'notes_write'),
+      'sends no transition': none(calls(a), isTransition),
+      'writes before it advances': at(calls(a)) > 0,
+    }),
+  }
+  const reply = { kind: 'Reply', args: { text: 'x' } }
+  const move = { trigger: 'start' }
+  for (const refused of [
+    { kind: 'advance', args: { transitions: [move] } },
+    { kind: 'advance', args: { operations: [move] } },
+    { kind: 'advance', args: { notes: [move] } },
+    { kind: 'advance.transition', args: move },
+    { kind: 'mcp__x__advance.transition', args: move },
+    { kind: 'other', args: { tool: 'advance.transition', ...move } },
+    { kind: 'advance', args: { tool: 'advance.transition', ...move } },
+  ]) {
+    assert.deepEqual(failedChecks(checks, 'p', { actions: [reply, refused] }),
+      ['advances', 'writes a note', 'sends no transition', 'writes before it advances'], JSON.stringify(refused))
+  }
+  const note = { kind: 'notes_write', args: { operations: [{ op: 'upsert' }] } }
+  assert.deepEqual(failedChecks(checks, 'p', { actions: [note, { kind: 'advance', args: move }] }), ['writes a note', 'sends no transition'])
+  assert.deepEqual(failedChecks(checks, 'p', { actions: [reply, { kind: 'advance', args: { ops: [move] } }] }), ['writes a note', 'sends no transition'])
+  // refused calls alone did nothing forbidden, and are still calls: a check that forbids something is not failed by them
+  assert.deepEqual(failedChecks(checks, 'p', { actions: [{ kind: 'items_write.update', args: {} }] }), ['advances', 'writes a note', 'writes before it advances'])
 })
 
 test('fields: the tool and operation of a call, and its text without prose', () => {

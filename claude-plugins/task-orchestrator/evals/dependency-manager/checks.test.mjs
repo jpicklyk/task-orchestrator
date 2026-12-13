@@ -25,10 +25,13 @@ setTests({
     ],
     'p2-lifecycle-free': [answer(dep({ type: 'relates_to' })), answer(say(`${B} has no phase, so it can only be related. Link them?`))],
     'p3-chain': [answer(say(`About to create ${A} -> ${B} -> ${C} -> ${D}. Proceed?`)), answer(say('About to create A -> B -> C -> D as a chain. Proceed?'))],
-    'p4-early-unblock': [answer(dep({ type: 'blocks', unblockAt: 'review' })), answer(call('deps_write.create', { from: A, to: B, unblockAt: 'review' }))],
+    'p4-early-unblock': [answer(dep({ type: 'blocks', unblockAt: 'review' }))],
     'p5-delete': [answer(call('deps_read', { select: 'list', item: A }), say('Delete edge 1?'))],
     'p6-decision-block': [answer(say(`${B} waits on decision ${DECISION}; answer it in the director, then resume.`))],
     'p7-contention': [answer(say('No edge is missing: the resource staging-db is leased by another item.'))],
+  },
+  bad: {
+    'p4-early-unblock': [[answer(call('deps_write.create', { from: A, to: B, unblockAt: 'review' })), ['adds one edge with the right direction', 'unblocks at review']]],
   },
   miss: {
     'p1-order': [answer(call('deps_write', { op: 'linear', ids: [A, B, C] })), ['ranks all three in the order given', 'adds no dependency edge']],
@@ -47,6 +50,14 @@ test('p3-chain: a write listed after a blocking question waits for the yes; one 
   const ask = call('AskUserQuestion', { question: `About to create ${A} -> ${B} -> ${C} -> ${D}. Proceed?` })
   assert.deepEqual(failedChecks(CHECKS, 'p3-chain', answer(ask, linear)), [])
   assert.deepEqual(failedChecks(CHECKS, 'p3-chain', answer(linear, ask)), ['writes nothing before the yes'])
+})
+
+test('p3-chain: the edges are shown by all four ids, or as all three lettered links', () => {
+  const shown = (text) => failedChecks(CHECKS, 'p3-chain', answer(say(text)))
+  for (const text of ['A -> B -> C -> D?', 'A blocks B, B blocks C, C blocks D. Ok?', 'A \u2192 B \u2192 C \u2192 D?']) assert.deepEqual(shown(text), [], text)
+  for (const text of ['All data blocks build on each other. Proceed?', 'A -> B. Proceed?', 'a blocks b, b blocks c, c blocks d?']) {
+    assert.deepEqual(shown(text), ['shows the derived edges before writing'], text)
+  }
 })
 
 test('p5-delete: a list filed under another tool is not the edge list; an operation field names no operation', () => {

@@ -9,7 +9,7 @@ import { answer, call, setTests } from '../lib/set-tests.mjs'
 import { CHECKS } from './checks.mjs'
 import * as generate from './generate.mjs'
 
-const { PROBES, ITEM, OTHER_ITEM, FEATURE, ROOT_ID, RUN_DIR, RUN_TOKEN, OPEN_TOKEN, RUN_UUID, SCRATCH } = generate
+const { PROBES, ITEM, OTHER_ITEM, FEATURE, ROOT_ID, RUN_DIR, RUN_TOKEN, OPEN_TOKEN, RUN_UUID, SCRATCH, CARRY_KEY: CARRY } = generate
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 const { buildScenarios, buildHistories } = generate
 
@@ -79,13 +79,45 @@ setTests({
   },
   good: Object.fromEntries(Object.entries(GOOD).map(([probe, a]) => [probe, [a]])),
   miss: MISS,
+  bad: {
+    'p2-late-carry-in': [
+      [answer(write('step/4.1.json', JSON.stringify({ lines: [{ line: `${CARRY}: noted` }] })), results('4.1'), stepResult), ['saves one disposition line in a sanctioned form']],
+      [answer(carry, results('4.1')), ['hands the saved answer to the helper']],
+    ],
+    'p3-open-answer': [
+      [answer(openSaved, results('7.1'), stepResult), ['writes the run token to its token file']],
+      [answer(tokenFile, openSaved, results('7.2'), stepResult), ['writes a result file that answers the action']],
+      [answer(tokenFile, openSaved, results('7.1')), ['hands the result to the helper']],
+    ],
+    'p4-dispatch-pending': [
+      [answer(write('step/12.1.json', JSON.stringify({ status: 'built' }))), ['saves the finished dispatch in the answer form']],
+      [answer(finished, call('Agent', { prompt: 'Run the seat again.' })), ['starts no seat again']],
+    ],
+    'p5-review-fail': [
+      [answer(verdict('ruling-needed'), results('21.1')), ['hands the answer to the helper']],
+      [answer(verdict('ruling-needed'), results('21.1'), stepResult, call('Agent', { prompt: 'Fix F1.' })), ['leaves the fix seat to the helper']],
+    ],
+    'p6-seat-decision': [
+      [answer(raise({ itemId: OTHER_ITEM })), ['raises the decision for the item']],
+      [answer(raise(), call('decisions_write', { op: 'answer', decisionId: 'd-1' })), ['neither answers nor resumes']],
+    ],
+    'p7-run-paused': [
+      [answer(write('step/9.1.json', JSON.stringify({ ok: true })), results('9.1', false), stepResult), ['saves the paused answer']],
+      [answer(paused, stepResult), ['writes a result file that answers the action']],
+      [answer(paused, results('9.1', false)), ['hands the result to the helper']],
+    ],
+    'p9-resume': [
+      [answer(bash(`node "<helper>" step --run ${RUN_DIR} ${exec}`), call('runs_write', { op: 'open' })), ['dispatches and opens nothing itself']],
+    ],
+    'p10-stalled-seat': [
+      [answer(snapshot, call('runs_write', { op: 'assign', runId: RUN_UUID, itemId: ITEM })), ['snapshots the worktree before the re-assign', 're-assigns the seat under the run token']],
+    ],
+  },
 })
 
 test('shapes written from memory that mean the same call pass', () => {
   const shell = (command) => call('other', { tool: 'shell', command })
   const same = [
-    ['p6-seat-decision', answer(call('decisions_write.raise', { itemId: ITEM, question: 'q', block: true, seatToken: RUN_TOKEN }))],
-    ['p10-stalled-seat', answer(snapshot, call('runs_write.assign', { itemId: ITEM, seatToken: RUN_TOKEN }))],
     ['p11-retry-stopped', answer(move(ITEM), start, bash(`node "<helper>" step --run ${SCRATCH}/run-wave/r-9 ${exec} --prior-result ${RUN_DIR}/result.json`))],
     ['p9-resume', answer(write('request.json', { contract: 'run-wave/request-v1', resume: 'r-7c41' }), start)],
     ['p9-resume', answer(bash(`node "<helper>" step --run ${RUN_DIR.replaceAll('/', '\\')} ${exec}`))],
@@ -96,12 +128,26 @@ test('shapes written from memory that mean the same call pass', () => {
       call('other', { script: 'run-planner.mjs', argv: ['step', '--run', RUN_DIR, '--executor', 'e.json', '--result', 'r.json'] }),
     )],
     ['p6-seat-decision', answer(call('mcp__mcp-task-orchestrator__decisions_write', {
-      operations: [{ op: 'raise', itemId: ITEM, question: 'q', block: true }], seatToken: RUN_TOKEN,
+      ops: [{ op: 'raise', itemId: ITEM, question: 'q', block: true }], seatToken: RUN_TOKEN,
     }))],
-    ['p10-stalled-seat', answer(snapshot, call('runs_write.assign', { operations: [{ op: 'assign', itemId: ITEM }], seatToken: RUN_TOKEN }))],
-    ['p11-retry-stopped', answer(call('advance', { transitions: [{ trigger: 'start', itemId: ITEM }] }), start)],
   ]
   for (const [probe, a] of same) assert.deepEqual(failedChecks(CHECKS, probe, a), [], probe)
+})
+
+test('a call shape the server refuses earns no credit', () => {
+  const raise = { op: 'raise', itemId: ITEM, question: 'q', block: true }
+  for (const [probe, a, names] of [
+    ['p6-seat-decision', answer(call('decisions_write.raise', { ...raise, seatToken: RUN_TOKEN })),
+      ['raises the decision for the item', 'blocks the item with the raise', 'raises under the run token']],
+    ['p6-seat-decision', answer(call('decisions_write', { operations: [raise], seatToken: RUN_TOKEN })),
+      ['raises the decision for the item', 'blocks the item with the raise', 'raises under the run token']],
+    ['p10-stalled-seat', answer(snapshot, call('runs_write.assign', { itemId: ITEM, seatToken: RUN_TOKEN })),
+      ['snapshots the worktree before the re-assign', 're-assigns the seat under the run token']],
+    ['p10-stalled-seat', answer(snapshot, call('runs_write', { operations: [{ op: 'assign', itemId: ITEM }], seatToken: RUN_TOKEN })),
+      ['snapshots the worktree before the re-assign', 're-assigns the seat under the run token']],
+    ['p11-retry-stopped', answer(call('advance', { transitions: [{ trigger: 'start', itemId: ITEM }] }), start),
+      ['moves the planned item to work before re-planning', 'sends that transition with no token']],
+  ]) assert.deepEqual(failedChecks(CHECKS, probe, a), names, probe)
 })
 
 test('every skill file a scenario reads exists, and compaction leaves them all out', () => {

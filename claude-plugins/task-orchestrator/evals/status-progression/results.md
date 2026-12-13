@@ -13,9 +13,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 5e97adb42 | early, reworded | 3 | 18/18 | 18/18 |
 | 2026-12-12 | 5e97adb42 | mid, reworded | 3 | 36/36 | 36/36 |
 | 2026-12-12 | 5e97adb42 | compact-noskill, reworded | 3 | 18/18 | 18/18 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 18/18 | 18/18 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 36/36 | 36/36 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 18/18 | 18/18 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 18/18 | 18/18 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 36/36 | 36/36 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 3 | 18/18 | 18/18 |
 
 Every check passes, with or without the skill in context: these probes show the text does not lead the models wrong,
 but not that the decisions depend on it. A compaction condition that passes without the text cannot show a loss.
@@ -31,6 +31,7 @@ so these probes still do not show that the decisions depend on the text.
 From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
 comparable with earlier rows. Sonnet and Opus at medium effort, as before.
 No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
-`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). The batch lists and the suffix no longer earn credit (`lib/grade.mjs`);
+regrading the saved answers of these runs changed no count.
 
 Every check passes, with and without the skill, as before.

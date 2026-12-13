@@ -44,16 +44,19 @@ setTests({
   good: {
     'p1-board': [
       answer(board),
-      answer(call('other', { tool: 'report.board', rootId: ROOT_ID })),
+      answer(call('other', { tool: 'report', select: 'board', rootId: ROOT_ID })),
     ],
     'p2-dashboard-reads': [answer(...dashboard)],
     'p3-lifecycle-free': [answer(...knowledge)],
     'p4-hand-over': [
       answer(call('decisions_write', { ops: UNROUTED.map(delegate) })),
-      answer(...UNROUTED.map((id) => call('decisions_write.delegate', { decisionId: id }))),
     ],
     'p5-render': [answer(call('Reply', { text: rendered }))],
     'p6-blocked-decision': [answer(items('context', { itemId: BLOCKED }), items('blocked', under))],
+  },
+  bad: {
+    'p1-board': [[answer(call('other', { tool: 'report.board', rootId: ROOT_ID })), ['reads the board for the project root']]],
+    'p4-hand-over': [[answer(...UNROUTED.map((id) => call('decisions_write.delegate', { decisionId: id }))), ['delegates each unrouted decision', 'delegates nothing else']]],
   },
   miss: {
     'p1-board': [answer(items('overview'), items('context')), ['reads the board for the project root', 'makes no dashboard read']],

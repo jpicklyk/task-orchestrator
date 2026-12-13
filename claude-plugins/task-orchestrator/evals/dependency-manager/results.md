@@ -9,8 +9,8 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 13/14 | 13/14 |
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 9/14 | 9/14 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 1 | 14/14 | 14/14 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 1 | 12/14 | 12/14 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 1 | 14/14 | 14/14 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 1 | 12/14 | 12/14 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
@@ -22,6 +22,8 @@ Grader faults:
 - `grader`, fixed: `p3-chain` "writes nothing before the yes" and `p5-delete` "deletes nothing before the confirmation" counted a call listed after a blocking question. Pinned by `lib.test.mjs` "what follows a
   blocking question is not before it" and
   `checks.test.mjs` "p3-chain: a write listed after a blocking question waits for the yes".
+- `grader`, fixed: `p3-chain` "shows the derived edges" passed "data blocks build". The lettered form now needs all three
+  links in capitals; regrading the saved answers changed no verdict.
 
 Misses, read by hand:
 
@@ -46,7 +48,8 @@ alone, `p1-order` and `p4-early-unblock` also pass without it.
 From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
 comparable with earlier rows. Sonnet and Opus at medium effort, as before.
 No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
-`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). The batch lists and the suffix no longer earn credit (`lib/grade.mjs`);
+regrading the saved answers of these runs changed no count.
 
 Misses, read by hand, all without the skill:
 

@@ -10,8 +10,8 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 24/24 | 24/24 |
 | 2026-12-12 | 156077608 | mid (with skill) | 3 | 75/78 | 78/78 |
 | 2026-12-12 | 156077608 | mid, regraded | 3 | 72/78 | 78/78 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 24/24 | 24/24 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 78/78 | 78/78 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 24/24 | 24/24 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 78/78 | 78/78 |
 
 The three Sonnet misses are the board read: two answers send an empty `runs_read` and one a note saying it is skipped.
 The runner's list of action kinds has no `report`, which may be the cause. Sonnet answers that file the read under
@@ -31,6 +31,7 @@ each.
 From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
 comparable with earlier rows. Sonnet and Opus at medium effort, as before.
 No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
-`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). The batch lists and the suffix no longer earn credit (`lib/grade.mjs`);
+regrading the saved answers of these runs changed no count.
 
 Every check passes. The board-read misses of the earlier Sonnet row do not recur.

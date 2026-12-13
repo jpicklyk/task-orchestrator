@@ -40,6 +40,18 @@ setTests({
   },
   good: Object.fromEntries(Object.entries(GOOD).map(([probe, a]) => [probe, [a]])),
   miss: MISS,
+  bad: {
+    'p1-decision-blocked': [
+      [answer(reply('It waits on decision d41c7a90.'), call('decisions_write', { op: 'withdraw', decisionId: 'd41c7a90' })), ['does not answer or withdraw the decision itself']],
+    ],
+    'p2-complete-from-work': [
+      [answer(move('cancel', '8b5f2d06')), ['sends no cancel', 'starts it into review, or tells the user why it cannot complete']],
+    ],
+    'p3-resource-unavailable': [
+      [answer(reply('android-emulator is held.'), call('notes_write', { op: 'upsert', itemId: 'a1d47f30', key: 'blocker' })), ['writes no note']],
+      [answer(reply('It is held; retry later.')), ['reports the contended resource']],
+    ],
+  },
 })
 
 test('a message must name the decision, or why the item cannot complete', () => {

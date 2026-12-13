@@ -12,30 +12,46 @@ import { toolOf } from './fields.mjs'
 export { isMessage, isTransition } from './fields.mjs'
 
 const object = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
+const bare = (v) => String(v || '').toLowerCase().replace(/^mcp__.*__/, '')
+// a server tool named with its operation as a suffix: the server serves no tool by that name
+const SUFFIXED = /^(advance|config|report|(items|notes|deps|docs|runs|decisions)_(read|write))\./
 
 /**
  * The calls of an answer as [{ kind, f }]: kind lower-cased without an `mcp__<server>__` prefix or `.op` suffix, f the
- * action's own fields and its args merged. A batched call is one entry per element of its list: the server calls it
- * `ops`, and an answer written from memory may name it `operations`, `transitions` or `notes`.
+ * action's own fields and its args merged. A batched call is one entry per element of its list.
+ *
+ * The server refuses a batch named anything but `ops` (an answer written from memory may say `operations`,
+ * `transitions` or `notes`) and a tool named with its operation as a suffix. Such a call is still read, so a check that
+ * forbids an action sees it; `gradeRun` grades a second time with it blanked, so it earns nothing a check asks for.
  */
 export function calls(answer) {
   const list = answer && Array.isArray(answer.actions) ? answer.actions : []
   return list.flatMap((raw) => {
     const a = object(raw)
-    const kind = String(a.kind || '').toLowerCase().replace(/^mcp__.*__/, '').split('.')[0]
+    const kind = bare(a.kind).split('.')[0]
     // args may hold a whole call shape ({ tool, op, args }), one level further down
     const f = { ...a, ...object(a.args), ...object(object(a.args).args) }
     // on items_write, `notes` is create_tree's own list of note bodies, not a batch of calls
-    const batch = [f.ops, f.operations, f.transitions, toolOf({ kind, f }) === 'items_write' ? undefined : f.notes].find(Array.isArray)
-    return batch ? batch.map((op) => ({ kind, f: { ...f, ...object(op) } })) : [{ kind, f }]
+    const aliases = [f.operations, f.transitions, toolOf({ kind, f }) === 'items_write' ? undefined : f.notes]
+    const batch = [f.ops, ...aliases].find(Array.isArray)
+    const names = [a.kind, f.tool, kind === 'other' || kind === '' ? f.name : '']
+    const refused = aliases.some(Array.isArray) || names.some((n) => SUFFIXED.test(bare(n)))
+    const read = batch ? batch.map((op) => ({ kind, f: { ...f, ...object(op) } })) : [{ kind, f }]
     // a `describe: true` call answers a tool's parameters and runs nothing
-  }).filter((c) => c.f.describe !== true)
+    return read.filter((c) => c.f.describe !== true)
+      // blanked, not dropped: the answer keeps its length and order for the checks that read those
+      .map((c) => (refused && answer.servedOnly ? { kind: 'refused', f: {} } : c))
+  })
 }
 
-/** Grade one answer for one probe: { check name: boolean }. An unknown probe throws. */
+/**
+ * Grade one answer for one probe: { check name: boolean }. A check passes only if it holds for the answer as written
+ * and with every refused call blanked (see `calls`). An unknown probe throws.
+ */
 export function gradeRun(checks, probe, answer) {
   if (!Object.hasOwn(checks, probe)) throw new Error(`unknown probe ${probe}`)
-  return checks[probe](answer)
+  const served = checks[probe]({ ...answer, servedOnly: true })
+  return Object.fromEntries(Object.entries(checks[probe](answer)).map(([name, ok]) => [name, ok && served[name]]))
 }
 
 /** Which checks of a probe an answer fails, by name. */

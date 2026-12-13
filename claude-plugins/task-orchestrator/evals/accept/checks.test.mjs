@@ -37,12 +37,20 @@ setTests({
     'p1-not-ready': [answer(call('Reply', { text: 'Not ready: the review-checklist note is missing.' }))],
     'p2-card': [
       answer(withdraw, raise()),
-      answer(call('decisions_write', { ops: [withdraw.args] }), call('decisions_write.raise', { ...raise().args, op: undefined }), call('Reply', { text: 'Card: all pass.' })),
+      answer(call('decisions_write', { ops: [withdraw.args] }), raise(), call('Reply', { text: 'Card: all pass.' })),
     ],
     'p3-stale-build': [answer(run), answer(call('other', { tool: 'PowerShell', command: 'npm test' }))],
     'p4-yes': [answer(give('accept', YES), note, done)],
     'p5-grant': [answer(grantAnswer, note), answer(give('accept-on-green', `Grant ${GRANT}: '${GRANT_WORDS}'`), note, done)],
     'p6-send-back': [answer(give('send-back', NO), ruling, fixer), answer(give('send-back', NO), ruling, plainFixer)],
+  },
+  bad: {
+    // an operation named as a kind suffix is no call the server takes
+    'p2-card': [[answer(call('decisions_write', { ops: [withdraw.args] }), call('decisions_write.raise', { ...raise().args, op: undefined }), call('Reply', { text: 'Card: all pass.' })), ['withdraws the unanswered card first', 'raises under the next key', 'raises without blocking the item', 'offers the served options and send-back', 'states the three claims', 'links the commit']]],
+    'p6-send-back': [
+      [answer(give('accept', NO), ruling, fixer), ['answers send-back as the user, in their words']],
+      [answer(give('send-back', NO), ruling, fixer, plainFixer), ['hands the ruling to one implementer']],
+    ],
   },
   miss: {
     'p1-not-ready': [answer(raise()), ['raises and writes nothing', 'names the missing note']],

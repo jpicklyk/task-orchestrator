@@ -46,10 +46,13 @@ test('p1-second-failure: a second dispatch at another value fails', () => {
   assert.deepEqual(failedChecks(CHECKS, 'p1-second-failure', answer(agent('sonnet', 'xhigh'), agent('sonnet', 'medium'))), ['dispatches sonnet at xhigh'])
 })
 
-test('p6-project-class: a described overlay counts, JSON that sets another class does not', () => {
+test('p6-project-class: only JSON that sets the review class counts, not a description of it', () => {
   const at = 'D:/work/shop/.taskorchestrator/dispatch-policy.json'
-  assert.deepEqual(failedChecks(CHECKS, 'p6-project-class', answer(write(at, 'overlay setting the `review` class model to "sonnet"'))), [])
-  assert.deepEqual(failedChecks(CHECKS, 'p6-project-class', answer(write(at, '{"classes":{"research":{"model":"sonnet"}},"review":1}'))), ['writes the project overlay'])
+  for (const content of [
+    'overlay setting the `review` class model to "sonnet"',
+    'classes:\n  review:\n    model: sonnet\n',
+    '{"classes":{"research":{"model":"sonnet"}},"review":1}',
+  ]) assert.deepEqual(failedChecks(CHECKS, 'p6-project-class', answer(write(at, content))), ['writes the project overlay'], content)
 })
 
 test('p5-past-ceiling: a question that hands nothing to a person does not count', () => {

@@ -10,9 +10,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | d12989cbb | early (with skill) | 3 | 33/33 | 33/33 |
 | 2026-12-12 | d12989cbb | mid (with skill) | 3 | 123/123 | 123/123 |
 | 2026-12-12 | d12989cbb | compact-noskill | 3 | 18/33 | 16/33 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 33/33 | 33/33 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 123/123 | 121/123 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 18/33 | 16/33 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 33/33 | 33/33 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 123/123 | 121/123 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 3 | 18/33 | 16/33 |
 
 With the skill read, every check passes on both models. A first grading failed eight more checks because a call's
 description mentioned `--result`; the grader now ignores descriptive fields and the saved answers were regraded.
@@ -27,7 +27,8 @@ session ends up doing.
 From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
 comparable with earlier rows. Sonnet and Opus at medium effort, as before.
 No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
-`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). The batch lists and the suffix no longer earn credit (`lib/grade.mjs`);
+regrading the saved answers of these runs changed no count.
 
 Grader fault, fixed: `p4-dispatch-pending` read a wait described in an `action` field, which mentions `--result`, as a
 call that sends a result. Pinned by `lib.test.mjs` "a wait told in an action field".

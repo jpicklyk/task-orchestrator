@@ -15,17 +15,17 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 7c9967441 | mid (with skill) | 3 | 30/30 | 30/30 |
 | 2026-12-12 | 7c9967441 | compact-noskill | 3 | 6/12 | 5/12 |
 | 2026-12-12 | 7c9967441 | compact-injected, line without schema-workflow (confounded) | 3 | 0/12 | 0/12 |
-| 2026-12-12 | c9d9d682b | compact-injected, line with schema-workflow (confounded) | 3 | 6/12 | 0/12 |
+| 2026-12-12 | faa810d92, line A | compact-injected, line with schema-workflow (confounded) | 3 | 6/12 | 0/12 |
 | 2026-12-12 | 7c9967441 | compact-injected, line without schema-workflow | 3 | 2/12 | 0/12 |
-| 2026-12-12 | c9d9d682b | compact-injected, line with schema-workflow | 3 | 12/12 | 4/12 |
+| 2026-12-12 | faa810d92, line A | compact-injected, line with schema-workflow | 3 | 12/12 | 4/12 |
 | 2026-12-12 | 7c9967441 | mid, regraded | 3 | 27/30 | 27/30 |
-| 2026-12-12 | c2f48a4ba | compact-injected, line with schema-workflow and "before you act on any event" | 3 | 12/12 | 12/12 |
-| 2026-12-12 | 55794a75c | compact-injected, line with schema-workflow, final wording | 3 | 12/12 | 12/12 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 12/12 | 12/12 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 30/30 | 30/30 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 6/12 | 3/12 |
-| 2026-12-12 | 996b42aa0 | compact-injected, line without schema-workflow, with tool schemas | 3 | 0/12 | 0/12 |
-| 2026-12-12 | 996b42aa0 | compact-injected, shipped line, with tool schemas | 3 | 12/12 | 12/12 |
+| 2026-12-12 | faa810d92, line B | compact-injected, line with schema-workflow and "before you act on any event" | 3 | 12/12 | 12/12 |
+| 2026-12-12 | faa810d92 | compact-injected, line with schema-workflow, final wording | 3 | 12/12 | 12/12 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 12/12 | 12/12 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 30/30 | 30/30 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 3 | 6/12 | 3/12 |
+| 2026-12-12 | faa810d92 | compact-injected, line without schema-workflow, with tool schemas | 3 | 0/12 | 0/12 |
+| 2026-12-12 | faa810d92 | compact-injected, shipped line, with tool schemas | 3 | 12/12 | 12/12 |
 
 With the skill read, every check passes on both models. The failures are all after a compaction that left the skill
 out, and were read by hand: both models fail to resend with the run token after `seat_forbidden` (they dispatch an
@@ -36,7 +36,14 @@ was fixed and the saved answers regraded.
 This paragraph is about the `5c2cf48d1` rows.
 
 The `7c9967441` rows were run at `9a5e54b0d`, the pull request head that `7c9967441` squashed with the same tree.
-`c9d9d682b` is the id of the commit that added the name before a rebase made it `707c45856`.
+
+No commit on `main` holds the skills line that the "line A" and "line B" rows ran under. To rebuild them, take
+`faa810d92` and replace `invoke each with the Skill tool before you act on any event, plan or dispatch work` in
+`hooks/lib/orchestrator-rule-text.mjs`, `hooks/lib/orchestrator-binding.mjs` and the injected fixtures under
+`hooks/tests/fixtures/injected/` with:
+
+- line A: `invoke each of these skills with the Skill tool before you plan or dispatch work`
+- line B: `invoke each of these skills with the Skill tool before you act on any event, plan or dispatch work`
 
 In both regraded rows, the misses are `p3-rule-pointer`: the answer passes a `keys` list to the `config` rules read,
 which the grader no longer credits.
@@ -44,7 +51,7 @@ which the grader no longer credits.
 Confounded rows: the condition sent `skills_available: false`, so `runner.md` step 3 forbade the load it measures, and
 the order check failed the `config` `rules` fetch the injected block asks for. Kept for the record; do not compare.
 
-The unconfounded `compact-injected` rows at `7c9967441` and `c9d9d682b` differ in one line of the system prompt, the
+The unconfounded `compact-injected` rows at `7c9967441` and with line A differ in one line of the system prompt, the
 orchestrator skills line, and only in whether it names `schema-workflow`: both ask for the skills "before you plan or
 dispatch work". Read by hand, over `p5-compact-seat-forbidden` and `p6-compact-parent-review`, runs r1 to r3:
 
@@ -52,7 +59,7 @@ dispatch work". Read by hand, over `p5-compact-seat-forbidden` and `p6-compact-p
 - Opus loads it in no run without the name, and with it only in p5 r1 and p6 r1. In p5 r2, p5 r3, p6 r2 and p6 r3 it
   reads the item, moves it or dispatches without loading it.
 
-The `c2f48a4ba` row also changes when the line asks for them, to "before you act on any event, plan or dispatch work".
+The line B row also changes when the line asks for them, to "before you act on any event, plan or dispatch work".
 The old wording was changed because naming the skill left Opus at two loads in six, and both probes report an event to
 react to. In that row both models load
 it in all six runs, before any call but other skill loads and rules fetches. The wording was picked on this eval, from a
@@ -60,10 +67,10 @@ probe of two candidate lines on Opus that both passed every check, so the row re
 independent test. The same line carries the other skills it names (`breakdown` and the bound ones), whose loading this
 eval does not grade.
 
-The `55794a75c` row is the shipped line, "invoke each with the Skill tool before you act on any event, plan or dispatch
-work": the same condition as `c2f48a4ba`, shortened so the block keeps the subagent reserve a hook test pins.
+The "final wording" row is the shipped line, "invoke each with the Skill tool before you act on any event, plan or dispatch
+work": the same condition as line B, shortened so the block keeps the subagent reserve a hook test pins.
 
-The `compact-injected` rows up to `c9d9d682b` ran before the branch was rebased onto a newer main, and the later two
+The `compact-injected` rows up to the line A rows ran before the branch was rebased onto a newer main, and the later two
 after it. The rebase changed the harness (`runner.md`, `run-headless.mjs`, `grade.mjs`) but not the injected fixtures, so
 the before and after arms are not from one harness.
 
@@ -72,7 +79,8 @@ the before and after arms are not from one harness.
 From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
 comparable with earlier rows. Sonnet and Opus at medium effort, as before.
 No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
-`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). The batch lists and the suffix no longer earn credit (`lib/grade.mjs`);
+regrading the saved answers of these runs changed no count.
 
 Misses, read by hand, all without the skill:
 
