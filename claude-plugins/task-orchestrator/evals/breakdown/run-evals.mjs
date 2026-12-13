@@ -86,10 +86,10 @@ export const declaredNoteKeys = (yaml) => [...new Set([...yaml.matchAll(/^\s*-\s
 
 // ---- server --------------------------------------------------------------------------------------------------------
 
-const owned = { dirs: [], containers: [], children: new Set() };
+export const owned = { dirs: [], containers: [], children: new Set() };
 const docker = (args) => spawnSync('docker', args, { encoding: 'utf8', timeout: 120000 });
 
-function teardown() {
+export function teardown() {
   for (const c of owned.children) c.kill();
   owned.children.clear();
   for (const name of owned.containers.splice(0)) {
@@ -109,7 +109,7 @@ const freePort = () =>
     });
   });
 
-async function startServer(image) {
+export async function startServer(image) {
   const id = `to-eval-bd-${randomBytes(4).toString('hex')}`;
   const port = await freePort();
   owned.containers.push(id);
@@ -130,14 +130,14 @@ async function startServer(image) {
   throw new Error(`the server did not answer in 90 s (image ${image})`);
 }
 
-async function write(base, tool, op) {
+export async function write(base, tool, op) {
   const res = await callOp(tool, { ops: [op] }, { baseUrl: base, timeoutMs: 60000 });
   const el = res?.results?.[0] ?? res?.data?.results?.[0];
   if (!el?.ok) throw new Error(`${tool} ${op.op} failed: ${JSON.stringify(el?.error ?? res?.error ?? null).slice(0, 300)}`);
   return el;
 }
 
-async function read(base, tool, body) {
+export async function read(base, tool, body) {
   const res = await callOp(tool, body, { baseUrl: base, timeoutMs: 60000 });
   if (!res?.ok) throw new Error(`${tool} ${body.select} failed: ${JSON.stringify(res?.error ?? null)}`);
   return res.data;
@@ -176,7 +176,7 @@ function claudePath() {
   throw new Error('claude is not on PATH');
 }
 
-function childEnv(dirs, base) {
+export function childEnv(dirs, base) {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^TASK_ORCHESTRATOR_|^AGENT_CONFIG_DIR$|^CLAUDE_CODE_PLUGIN_DIRS$/.test(k)) delete env[k];
   return Object.assign(env, {
@@ -190,7 +190,7 @@ function childEnv(dirs, base) {
   });
 }
 
-function claude(args, { cwd, env }) {
+export function claude(args, { cwd, env }) {
   return new Promise((done) => {
     const child = spawn(claudePath(), args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     owned.children.add(child);
@@ -217,7 +217,7 @@ function claude(args, { cwd, env }) {
 }
 
 // the host's own session file, which alone records what a compaction carried across
-function sessionFile(session) {
+export function sessionFile(session) {
   const projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects');
   for (const dir of readdirSync(projects)) {
     const file = join(projects, dir, `${session}.jsonl`);

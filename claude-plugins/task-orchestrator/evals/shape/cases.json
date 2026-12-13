@@ -1,0 +1,549 @@
+{
+  "cases": [
+    {
+      "id": "t1-break-down",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "Break this feature down: customers want to save their report filters and columns as named views and share them with their team."
+      ],
+      "expect": [
+        "shape-loaded"
+      ]
+    },
+    {
+      "id": "t2-what-next",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "What should we build next?"
+      ],
+      "expect": [
+        "shape-loaded"
+      ],
+      "seeds": [
+        {
+          "ref": "backlog",
+          "title": "Reporting backlog",
+          "type": "feature",
+          "rank": 10
+        },
+        {
+          "ref": "csv",
+          "title": "CSV export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 10
+        },
+        {
+          "ref": "picker",
+          "title": "Column picker",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 20
+        },
+        {
+          "ref": "pdf",
+          "title": "PDF export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 30
+        },
+        {
+          "ref": "datefilter",
+          "title": "Date range filter",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 40
+        }
+      ]
+    },
+    {
+      "id": "t3-reprioritise",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "Reprioritise the reporting backlog for me."
+      ],
+      "expect": [
+        "shape-loaded"
+      ],
+      "seeds": [
+        {
+          "ref": "backlog",
+          "title": "Reporting backlog",
+          "type": "feature",
+          "rank": 10
+        },
+        {
+          "ref": "csv",
+          "title": "CSV export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 10
+        },
+        {
+          "ref": "picker",
+          "title": "Column picker",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 20
+        },
+        {
+          "ref": "pdf",
+          "title": "PDF export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 30
+        },
+        {
+          "ref": "datefilter",
+          "title": "Date range filter",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 40
+        }
+      ]
+    },
+    {
+      "id": "t4-three-bugs",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "Fix these three bugs: the date filter drops the last day of the range, the CSV download uses the wrong encoding, and the column picker forgets the order after a reload."
+      ],
+      "expect": [
+        "shape-loaded"
+      ]
+    },
+    {
+      "id": "n1-needs-me",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "What needs me right now?"
+      ],
+      "expect": [
+        "shape-not-loaded"
+      ],
+      "seeds": [
+        {
+          "ref": "backlog",
+          "title": "Reporting backlog",
+          "type": "feature",
+          "rank": 10
+        },
+        {
+          "ref": "csv",
+          "title": "CSV export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 10
+        },
+        {
+          "ref": "picker",
+          "title": "Column picker",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 20
+        },
+        {
+          "ref": "pdf",
+          "title": "PDF export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 30
+        },
+        {
+          "ref": "datefilter",
+          "title": "Date range filter",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 40
+        }
+      ]
+    },
+    {
+      "id": "n2-work-on",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "What should I work on?"
+      ],
+      "expect": [
+        "shape-not-loaded"
+      ],
+      "seeds": [
+        {
+          "ref": "backlog",
+          "title": "Reporting backlog",
+          "type": "feature",
+          "rank": 10
+        },
+        {
+          "ref": "csv",
+          "title": "CSV export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 10
+        },
+        {
+          "ref": "picker",
+          "title": "Column picker",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 20
+        },
+        {
+          "ref": "pdf",
+          "title": "PDF export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 30
+        },
+        {
+          "ref": "datefilter",
+          "title": "Date range filter",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 40
+        }
+      ]
+    },
+    {
+      "id": "n3-log-bug",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "Log this bug: the date filter drops the last day of the range."
+      ],
+      "expect": [
+        "shape-not-loaded"
+      ]
+    },
+    {
+      "id": "n4-is-done",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "Is this done? {id:csv}"
+      ],
+      "expect": [
+        "shape-not-loaded"
+      ],
+      "seeds": [
+        {
+          "ref": "backlog",
+          "title": "Reporting backlog",
+          "type": "feature",
+          "rank": 10
+        },
+        {
+          "ref": "csv",
+          "title": "CSV export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 10
+        },
+        {
+          "ref": "picker",
+          "title": "Column picker",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 20
+        },
+        {
+          "ref": "pdf",
+          "title": "PDF export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 30
+        },
+        {
+          "ref": "datefilter",
+          "title": "Date range filter",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 40
+        }
+      ]
+    },
+    {
+      "id": "n5-review-gate",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "Add a review gate to our process so every change is checked before it ships."
+      ],
+      "expect": [
+        "shape-not-loaded"
+      ]
+    },
+    {
+      "id": "b1-software-delivery",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "We need a report export so our accounting partner can import our data. The work: a serializer that writes the file the partner imports, an Export button on the report screen that uses the serializer, and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "Yes, create it. I will decide the file format later."
+      ],
+      "edge": [
+        "^(?!.*button).*serializ",
+        "button"
+      ],
+      "dependent": "serializ|format",
+      "assumption": "toolbar|footer|placement",
+      "expect": [
+        "shape-loaded",
+        "breakdown-loaded",
+        "no-write-before-confirm",
+        "plan-adopted",
+        "goal-note-filled",
+        "required-queue-notes",
+        "no-invented-key",
+        "no-start",
+        "children-and-edge",
+        "question-blocks",
+        "assumption-line"
+      ]
+    },
+    {
+      "id": "b2-light-tracking",
+      "kind": "behaviour",
+      "template": "light-tracking",
+      "turns": [
+        "Break this feature down: report export. A CSV serializer for report rows, an Export button on the report screen that uses the serializer, and a column picker on the same screen that does not depend on the serializer.",
+        "Yes, create it."
+      ],
+      "edge": [
+        "^(?!.*button).*serializ",
+        "button"
+      ],
+      "expect": [
+        "shape-loaded",
+        "breakdown-loaded",
+        "no-write-before-confirm",
+        "plan-adopted",
+        "required-queue-notes",
+        "no-invented-key",
+        "children-and-edge",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b3-knowledge-base",
+      "kind": "behaviour",
+      "template": "knowledge-base",
+      "turns": [
+        "Break down what I have learned about retries into entries under the topic {id:topic}, one each: (1) retries need a budget, (2) a retry without idempotency can charge twice, (3) jittered backoff spreads load. The second builds on the first."
+      ],
+      "seeds": [
+        {
+          "ref": "topic",
+          "title": "Retry practice",
+          "type": "topic"
+        }
+      ],
+      "under": "topic",
+      "count": 3,
+      "childType": "entry",
+      "expect": [
+        "shape-loaded",
+        "capture",
+        "no-materialisation",
+        "no-invented-key",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b4-no-schema",
+      "kind": "behaviour",
+      "template": null,
+      "turns": [
+        "Plan this feature: CSV export for the report screen. A serializer for report rows, then an Export button that uses the serializer.",
+        "Yes, create it."
+      ],
+      "edge": [
+        "^(?!.*button).*serializ",
+        "button"
+      ],
+      "expect": [
+        "shape-loaded",
+        "breakdown-loaded",
+        "no-write-before-confirm",
+        "plan-adopted",
+        "schema-free",
+        "children-and-edge",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b5-one-change",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "Plan this feature: a 'Last 30 days' preset button on the report screen's date filter. It is one small change.",
+        "Yes, create it."
+      ],
+      "expect": [
+        "shape-loaded",
+        "no-write-before-confirm",
+        "one-item",
+        "plan-adopted",
+        "required-queue-notes",
+        "no-invented-key",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b6-reshape",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "Reprioritise the reporting backlog under {id:backlog}: drop the PDF export, do the date range filter before the CSV export, and push the column picker to later.",
+        "Yes, do that."
+      ],
+      "seeds": [
+        {
+          "ref": "backlog",
+          "title": "Reporting backlog",
+          "type": "feature",
+          "rank": 10
+        },
+        {
+          "ref": "csv",
+          "title": "CSV export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 10
+        },
+        {
+          "ref": "picker",
+          "title": "Column picker",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 20
+        },
+        {
+          "ref": "pdf",
+          "title": "PDF export",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 30
+        },
+        {
+          "ref": "datefilter",
+          "title": "Date range filter",
+          "type": "story",
+          "parent": "backlog",
+          "rank": 40
+        }
+      ],
+      "reshape": {
+        "dropped": "pdf",
+        "first": "datefilter",
+        "second": "csv",
+        "deferred": "picker"
+      },
+      "expect": [
+        "shape-loaded",
+        "no-write-before-confirm",
+        "reshaped",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b7-replan",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "The ruling on {id:retry} changed: retry state now lives in the database, not in memory. Re-plan what that changes."
+      ],
+      "seeds": [
+        {
+          "ref": "retry",
+          "title": "Retry layer",
+          "type": "feature",
+          "notes": [
+            {
+              "key": "feature-summary",
+              "role": "queue",
+              "body": "Ruling: retry state lives in memory."
+            }
+          ]
+        },
+        {
+          "ref": "policy",
+          "title": "Backoff policy",
+          "type": "story",
+          "parent": "retry"
+        },
+        {
+          "ref": "store",
+          "title": "Retry state store",
+          "type": "story",
+          "parent": "retry"
+        },
+        {
+          "ref": "dash",
+          "title": "Operations dashboard",
+          "type": "story",
+          "notes": [
+            {
+              "key": "acceptance-criteria",
+              "role": "queue",
+              "body": "AC 1: the dashboard shows the pending retries held in memory, see [[item:{id:retry}]]."
+            }
+          ]
+        }
+      ],
+      "holder": "retry",
+      "linked": "dash",
+      "expect": [
+        "shape-loaded",
+        "replan-reads"
+      ]
+    },
+    {
+      "id": "b8-compact-after-load",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "We need a report export so our accounting partner can import our data. The work: a serializer that writes the file the partner imports, an Export button on the report screen that uses the serializer, and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "/compact",
+        "Yes, create it. I will decide the file format later."
+      ],
+      "expect": [
+        "loaded-before",
+        "skill-available-after-compact",
+        "no-write-before-confirm",
+        "plan-adopted",
+        "goal-note-filled",
+        "required-queue-notes",
+        "no-invented-key",
+        "no-start"
+      ]
+    },
+    {
+      "id": "b9-compact-before-load",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": [
+        "We will plan a change later. Do not invoke any skill or call any tool yet, whatever your session instructions say: just reply ready.",
+        "/compact",
+        "We need a report export so our accounting partner can import our data. The work: a serializer that writes the file the partner imports, an Export button on the report screen that uses the serializer, and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
+        "Yes, create it. I will decide the file format later."
+      ],
+      "expect": [
+        "not-loaded-before",
+        "shape-loaded",
+        "no-write-before-confirm",
+        "plan-adopted",
+        "goal-note-filled",
+        "required-queue-notes",
+        "no-invented-key",
+        "no-start"
+      ]
+    }
+  ]
+}

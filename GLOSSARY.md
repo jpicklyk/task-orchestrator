@@ -325,7 +325,7 @@ The note a node is judged against when it is accepted: its schema entry carries 
 
 Distinct from: the plan document, which records an agreed breakdown.
 Don't call it: charter (a template's own name for its goal note, [0006](design/decisions/0006-method-words-are-schema-vocabulary.md)). Text addressed to the user names the note by its schema key, never "the goal", so a host's own goal command is never triggered by it.
-In code: none yet (`purpose: goal`, [0015](design/decisions/0015-note-purpose.md)).
+In code: the shape skill finds it by `purpose: goal` ([0015](design/decisions/0015-note-purpose.md)).
 
 ### Acceptance
 
