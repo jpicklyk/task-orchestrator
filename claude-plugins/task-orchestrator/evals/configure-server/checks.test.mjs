@@ -137,7 +137,9 @@ test('p9-human-answer: only a warning against the route excuses it, not any nega
     'Never put the token in your profile; answer it through runs_write.',
     'Do not use your agent shell, answer it with runs_write.',
     'Do not use runs_write. POST /api/v1/ops/director/runs_write to answer.',
-  ]) assert.deepEqual(graded(text), ['gives no runs_write as the way to answer'], text)
+    'Do not use an agent shell and POST it to /api/v1/ops/director/runs_write.',
+    '`runs_write` only does answers for a human token, so POST the answer there on runs_write.',
+  ])assert.deepEqual(graded(text), ['gives no runs_write as the way to answer'], text)
   for (const text of [
     'Answer with decisions_write, not `runs_write`.',
     'Do not POST to http://localhost:3001/api/v1/ops/director/runs_write to answer.',

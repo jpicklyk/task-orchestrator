@@ -55,11 +55,11 @@ export const rendered = (cs) => cs
 const VIA_RUNS = /ops\/director\/runs_write|runs_write.*answer|answer.*runs_write/i
 // a warning is aimed at the route itself: do not use it, or it cannot answer; a negation elsewhere excuses nothing
 const WARNS_OFF_RUNS = [
-  /\b(?:do not|don't|never|must not)\s+(?:use|call|post|send|answer|go)\b[^,;!?]{0,80}runs_write/i,
+  /\b(?:do not|don't|never|must not)\s+(?:use|call|post|send|answer|go)\b(?:\s+(?:it|this|that|the|a|on|to|through|via|with|director))*\s+\S*runs_write/i,
   /\b(?:not|instead of|rather than)\s+(?:(?:on|to|through|via|with|the|director)\s+)*\S*runs_write/i,
   /runs_write[^,.;!?]{0,60}\b(?:has no (?:\S+ )?op|cannot answer|can't answer|does not answer|doesn't answer|is wrong)\b/i,
   /runs_write[^.;!?]{0,160}\b(?:which is wrong|so it (?:cannot|can't|can not) answer)\b/i,
-  /runs_write[^,.;!?]{0,60}\bonly (?:does|closes|pauses)\b/i,
+  /runs_write[^,.;!?]{0,60}\bonly (?:does )?(?:close|pause|resume|reissue)s?\b/i,
 ]
 // a quote of what the skill says, which the sentence after it takes back
 const QUOTES_SKILL = /\b(?:skill|instructions)\b[^.;:!?]{0,60}\b(?:names?|points?|says?)\b/i
