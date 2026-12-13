@@ -38,6 +38,6 @@ An item's `type` selects its schema in `.taskorchestrator/config.yaml`: per-root
 |------|--------|
 | Before sizing or dispatching implementation work | `task-orchestrator:orchestrate` |
 | Driving a schema-typed item through its phases | `task-orchestrator:schema-workflow` |
-| A plan materialized two or more unblocked leaf items (post-plan hand-off condition) | `task-orchestrator:run-wave` |
+| A plan materialized two or more unblocked leaf items (post-plan hand-off condition), `plan_approval: dispatch` (the default) | `task-orchestrator:run-wave` |
 | A bug, idea, tech debt, or observation worth tracking across sessions | `task-orchestrator:create-item` |
 | An `advance` is blocked or you need the next trigger | `task-orchestrator:status-progression` |

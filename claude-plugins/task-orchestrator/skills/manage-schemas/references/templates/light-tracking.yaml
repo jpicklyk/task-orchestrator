@@ -1,6 +1,7 @@
 extensions:
   claude-code:
     steering: schema
+    plan_approval: inline
     template: {name: light-tracking, version: 1, variant: base}
 
 work_item_schemas:

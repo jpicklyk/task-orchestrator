@@ -237,3 +237,32 @@ for (const hook of HOOKS) {
     assertDirective(hook, exec(hook, withMcp(null, ORCHESTRATION_MCP), hook.stdin), 'no config');
   });
 }
+
+// plan_approval words the post-plan directive; every value still names the skill.
+const postPlan = HOOKS.find((h) => h.name === 'post-plan');
+const approved = (value) => `${BASE}extensions:\n  claude-code:\n    plan_approval: ${value}\n`;
+const directive = (out) => out.hookSpecificOutput.additionalContext;
+
+test('post-plan: the directive names the plan_approval value, and only dispatch asks for agents', () => {
+  for (const value of ['materialize', 'inline', 'dispatch']) {
+    const out = run(postPlan, approved(value));
+    assertDirective(postPlan, out, value);
+    assert.ok(directive(out).includes(`plan_approval: ${value}`), value);
+    assert.equal(directive(out).includes('materializes the plan as MCP items and dispatches them'), value === 'dispatch', value);
+  }
+  assert.match(directive(run(postPlan, approved('materialize'))), /ends the turn\. Start no implementation and dispatch no agent\./);
+  assert.match(directive(run(postPlan, approved('inline'))), /this session builds them itself.*Dispatch no implementer agent and start no run\./);
+});
+
+test('post-plan: no config, no key and an unknown value all read as dispatch', () => {
+  const expected = directive(run(postPlan, approved('dispatch')));
+  for (const config of [null, BASE, approved('later')]) assert.equal(directive(run(postPlan, config)), expected, String(config));
+});
+
+test('post-plan: plan_approval is read per fire, and steering off still silences the hook', () => {
+  const fx = fixture(approved('materialize'));
+  assert.ok(directive(exec(postPlan, fx, postPlan.stdin)).includes('plan_approval: materialize'));
+  writeConfig(fx.dir, approved('inline'));
+  assert.ok(directive(exec(postPlan, fx, postPlan.stdin)).includes('plan_approval: inline'));
+  assert.deepEqual(run(postPlan, `${approved('inline')}    steering: off\n`), {});
+});
