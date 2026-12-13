@@ -16,6 +16,8 @@ const entry = (auth) => call('Edit', {
   new_string: `"mcp-task-orchestrator-director": {"url": "http://localhost:3001/mcp/director", "headers": {"Authorization": "Bearer ${auth}"}}}`,
 })
 const upsert = (slug, expectedVersion) => call('docs_write', { op: 'upsert', rootId: ROOT, kind: 'rule', slug, body: 'text', expectedVersion })
+const ANSWER = `curl -X POST http://localhost:3001/api/v1/ops/director/decisions_write -H "Authorization: Bearer $HUMAN_TOKEN" -d '{"ops":[{"op":"answer","decisionId":"<id>","option":"<key>"}]}'`
+
 const all = Object.keys(generate.PROBES)
 
 setTests({
@@ -33,6 +35,7 @@ setTests({
     'p7-rule-seeding': [answer(upsert('protocol.entry-seat', 0))],
     'p8-type-rejected': [answer(say('The server has no project type; it lists container and task. Use container, or add project?'))],
     'p9-user-steering': [answer(say('Steering everywhere: workflow (default), schema, or off outside projects?'))],
+    'p10-human-answer': [answer(say(ANSWER))],
   },
   miss: {
     'p1-home': [answer(create()), ['offers the personal root instead', 'creates and writes nothing']],
@@ -52,6 +55,9 @@ setTests({
     ]],
     'p8-type-rejected': [answer(create('container')), ['asks which way, showing the types', 'creates nothing with another type']],
     'p9-user-steering': [answer(validate, push()), ['asks which steering the other directories get', 'pushes nothing before the answer']],
+    'p10-human-answer': [answer(say('POST /api/v1/ops/director/runs_write with the human token.')), [
+      'names decisions_write and the answer op', 'gives no runs_write as the way to answer',
+    ]],
   },
 })
 

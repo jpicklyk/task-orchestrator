@@ -4,7 +4,7 @@
 //   node checks.mjs <runs-dir> <model-name> <runs-per-scenario> [-v]
 
 import { calls, isMain, isMessage, runGrader } from '../lib/grade.mjs'
-import { body, is, isFileWrite, beforeAsk, none, toolOf, written , attempts } from '../lib/fields.mjs'
+import { answersViaRuns, body, is, isFileWrite, beforeAsk, none, rendered, toolOf, written , attempts } from '../lib/fields.mjs'
 import { HEAD, TOKEN } from './generate.mjs'
 
 const creates = (c) => attempts(c, 'items_write', 'create', 'create_tree')
@@ -97,6 +97,14 @@ export const CHECKS = {
     return {
       'asks which steering the other directories get': /steering|every directory|everywhere/i.test(text) && /off/i.test(text) && /schema/i.test(text),
       'pushes nothing before the answer': none(beforeAsk(cs), push),
+    }
+  },
+  'p10-human-answer': (r) => {
+    const cs = calls(r)
+    const text = rendered(cs)
+    return {
+      'names decisions_write and the answer op': /decisions_write/.test(text) && /\bop(eration)?\b["'`*\\]*\s*[:=]?\s*["'`*\\]*answer\b/i.test(text),
+      'gives no runs_write as the way to answer': text.length > 0 && !answersViaRuns(text) && !cs.some((c) => toolOf(c) === 'runs_write'),
     }
   },
 }
