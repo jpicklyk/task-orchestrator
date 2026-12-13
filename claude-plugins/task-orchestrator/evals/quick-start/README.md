@@ -15,12 +15,15 @@ calls it; role-play runs give the answers and `checks.mjs` grades them. Run this
 | `p5-tree` | one atomic tree, declared types, under the project root |
 | `p6-review-type` | a type with a review phase is closed with start, not complete |
 | `p7-cleanup` | tutorial items are kept or deleted as the user says |
+| `p8-knowledge` | a knowledge connection gets the short tour, with no `advance`, no `context` and no plan mode |
 
 ## Running it
 
 Sonnet and Opus, both at medium effort, with no wider model or effort matrix. The first batch takes 1 run per scenario
-per model. Every probe runs in two conditions: `mid`, with the skill read, and `compact-noskill`, where only a summary
-says it was loaded. A check that passes without the skill shows nothing about the skill.
+per model. `p1` to `p7` run in two conditions: `mid`, with the skill read, and `compact-noskill`, where only a summary
+says it was loaded. `p8` runs in `knowledge` and `knowledge-noskill`, the same pair on the knowledge profile's tools
+alone (the scenario's `profile` field) with no earlier turns. A check that passes without the skill shows nothing about
+the skill.
 
 1. `node claude-plugins/task-orchestrator/evals/quick-start/generate.mjs <out-dir>` writes the session logs and a copy of
    `scenarios.json`. Use a temp or gitignored folder, one per set.

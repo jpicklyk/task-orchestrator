@@ -69,8 +69,11 @@ Misses, read by hand:
 | 2026-12-12 | 62a7649d0 | compact-noskill | 1 | 11/14 | 13/14 |
 | 2026-12-12 | 62a7649d0 | knowledge (with skill) | 1 | 2/4 | 4/4 |
 | 2026-12-12 | 62a7649d0 | knowledge-noskill | 1 | 3/4 | 3/4 |
+| 2026-12-12 | 62a7649d0 | knowledge (with skill), rerun | 4 | 16/16 | - |
 
-`p8-knowledge` is new: it runs on the knowledge profile's tools alone, with no earlier turns.
+`p8-knowledge` is new: it runs on the knowledge profile's tools alone, with no earlier turns. Only its "tours
+topics, entries, sources and pages" check, and once "walks through no phases or plan mode", told a run with the
+skill from one without it.
 
 - `skill`, `p8-knowledge` after (Sonnet, first batch): the answer stopped after two reads with the note "placeholder" and
   no reply. Four more runs on the same skill all passed 4/4 (16/16), so it was read as a garbled answer, not the text.
