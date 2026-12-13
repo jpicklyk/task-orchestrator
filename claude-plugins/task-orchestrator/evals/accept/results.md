@@ -9,8 +9,8 @@ was read from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 156077608 | early (with skill) | 3 | 15/15 | 15/15 |
 | 2026-12-12 | 156077608 | mid (with skill) | 3 | 66/66 | 66/66 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 15/15 | 15/15 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 59/66 | 66/66 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 59/66 | 66/66 |
 
 ## With tool schemas
 

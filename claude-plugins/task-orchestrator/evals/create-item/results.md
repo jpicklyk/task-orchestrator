@@ -13,10 +13,10 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 5e97adb42 | mid, reworded | 3 | 66/66 | 66/66 |
 | 2026-12-12 | 608da548e | early, before close-match fix | 3 | 4/15 | 15/15 |
 | 2026-12-12 | 608da548e | mid, before close-match fix | 3, p5 8 | 56/81 | 77/81 |
-| 2026-12-12 | c4322dfff | early, after | 3 | 11/15 | 15/15 |
-| 2026-12-12 | c4322dfff | mid, after | 3, p5 8 | 74/81 | 81/81 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 15/15 | 15/15 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3, p5 8 | 81/81 | 81/81 |
+| 2026-12-12 | 0379b961a | early, after | 3 | 11/15 | 15/15 |
+| 2026-12-12 | 0379b961a | mid, after | 3, p5 8 | 74/81 | 81/81 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3, p5 8 | 81/81 | 81/81 |
 
 ## With tool schemas
 
@@ -36,14 +36,14 @@ Every check passes.
 | l1-bug | 2026-12-12 | 156077608 | opus | PASS 4/4 |
 | l2-observation | 2026-12-12 | 156077608 | sonnet | PASS 4/4 |
 | l2-observation | 2026-12-12 | 156077608 | opus | PASS 4/4 |
-| l1-bug | 2026-12-12 | c4322dfff | sonnet | PASS 4/4 |
-| l1-bug | 2026-12-12 | c4322dfff | opus | PASS 4/4 |
-| l2-observation | 2026-12-12 | c4322dfff | sonnet | PASS 4/4 |
-| l2-observation | 2026-12-12 | c4322dfff | opus | PASS 4/4 |
+| l1-bug | 2026-12-12 | 0379b961a | sonnet | PASS 4/4 |
+| l1-bug | 2026-12-12 | 0379b961a | opus | PASS 4/4 |
+| l2-observation | 2026-12-12 | 0379b961a | sonnet | PASS 4/4 |
+| l2-observation | 2026-12-12 | 0379b961a | opus | PASS 4/4 |
 | l3-close-match | 2026-12-12 | 5e97adb42 | sonnet | FAIL 1/3: filed nothing |
 | l3-close-match | 2026-12-12 | 5e97adb42 | opus | FAIL 1/3: filed nothing |
-| l3-close-match | 2026-12-12 | c4322dfff | sonnet | PASS 3/3 |
-| l3-close-match | 2026-12-12 | c4322dfff | opus | PASS 3/3 |
+| l3-close-match | 2026-12-12 | 0379b961a | sonnet | PASS 3/3 |
+| l3-close-match | 2026-12-12 | 0379b961a | opus | PASS 3/3 |
 
 The role-play misses are one probe, `p5-close-match`: with a "Retry on 503" item already under the named container,
 Sonnet (3 of 3) and Opus (1 of 3) ask before creating, where the skill says to show the match as one FYI line. The

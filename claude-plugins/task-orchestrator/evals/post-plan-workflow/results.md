@@ -13,9 +13,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 156077608 | mid, regraded | 3 | 72/75 | 69/75 |
 | 2026-12-12 | 156077608 | early, regraded | 3 | 36/36 | 36/36 |
 | 2026-12-12 | 156077608 | compact-noskill, regraded | 3 | 19/36 | 20/36 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 36/36 | 36/36 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 74/75 | 75/75 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 18/36 | 20/36 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 36/36 | 36/36 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 74/75 | 75/75 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 3 | 18/36 | 20/36 |
 
 With the skill read, every check passes on both models. A first grading failed nine with-skill checks over calls written
 from memory that mean the same thing, and the grader now accepts them: Sonnet moves the existing item inside an `items`

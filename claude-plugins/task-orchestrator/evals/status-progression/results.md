@@ -13,9 +13,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 5e97adb42 | early, reworded | 3 | 18/18 | 18/18 |
 | 2026-12-12 | 5e97adb42 | mid, reworded | 3 | 36/36 | 36/36 |
 | 2026-12-12 | 5e97adb42 | compact-noskill, reworded | 3 | 18/18 | 18/18 |
-| 2026-12-12 | 7ecb747b7 | early, with tool schemas | 3 | 18/18 | 18/18 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 3 | 36/36 | 36/36 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 3 | 18/18 | 18/18 |
+| 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 18/18 | 18/18 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 36/36 | 36/36 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 3 | 18/18 | 18/18 |
 
 Every check passes, with or without the skill in context: these probes show the text does not lead the models wrong,
 but not that the decisions depend on it. A compaction condition that passes without the text cannot show a loss.

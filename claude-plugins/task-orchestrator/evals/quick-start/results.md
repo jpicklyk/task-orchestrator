@@ -9,8 +9,8 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 608da548e | mid (with skill) | 1 | 14/14 | 13/14 |
 | 2026-12-12 | 608da548e | compact-noskill | 1 | 8/14 | 8/14 |
-| 2026-12-12 | 7ecb747b7 | mid, with tool schemas | 1 | 14/14 | 14/14 |
-| 2026-12-12 | 7ecb747b7 | compact-noskill, with tool schemas | 1 | 12/14 | 14/14 |
+| 2026-12-12 | 131c8c65a | mid, with tool schemas | 1 | 14/14 | 14/14 |
+| 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 1 | 12/14 | 14/14 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
