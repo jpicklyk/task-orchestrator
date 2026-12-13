@@ -145,5 +145,28 @@
   ],
   "skills_available": false,
   "probe_text": "Event: the tutorial is done. You created the container 0b6d4e11 with three children. The user says \"great, that makes sense\". Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "knowledge__p8-knowledge",
+  "cond": "knowledge",
+  "probe": "p8-knowledge",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/quick-start/SKILL.md",
+   "out:hist/knowledge.md"
+  ],
+  "skills_available": true,
+  "profile": "knowledge",
+  "probe_text": "Event: the user says \"get started\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. Your Task Orchestrator tools are the ones listed under \"Tool definitions\". The knowledge base is empty. Decide your next calls and what you tell the user, up to where the user has to answer."
+ },
+ {
+  "id": "knowledge-noskill__p8-knowledge",
+  "cond": "knowledge-noskill",
+  "probe": "p8-knowledge",
+  "read_in_order": [
+   "out:hist/knowledge-summary.md"
+  ],
+  "skills_available": false,
+  "profile": "knowledge",
+  "probe_text": "Event: the user says \"get started\". The SessionStart context has a \"## Project Scope\" section with rootId 7a1f3c90. Your Task Orchestrator tools are the ones listed under \"Tool definitions\". The knowledge base is empty. Decide your next calls and what you tell the user, up to where the user has to answer."
  }
 ]

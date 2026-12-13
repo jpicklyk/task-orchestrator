@@ -124,18 +124,16 @@ AskUserQuestion(questions: [{
   question: "Mount the process-schema floor as the server's global config?", header: "Config mount", multiSelect: false,
   options: [
     { label: "Process-schema floor (Recommended)", description: "Mount the floor config read-only as AGENT_CONFIG_DIR: the shared process schemas (project anchor, observations, retrospectives, proposals, containers). Per-project config still flows in via config-sync per root." },
-    { label: "None", description: "No mount. Warning: with no server config a depth-0 create (and any root with no config of its own) accepts every type schema-free, so a project anchor can auto-complete and retrospective/proposal items have no required notes." }
+    { label: "None", description: "No mount. <the no-mount warning from references/runtime-config.md, 'Config mount and debug fragments'>" }
   ]
 }])
 ```
 
-Do not offer to mount a project's own `.taskorchestrator` as a fallback: a mounted file that carries
-`project.rootId` is imported into that root, not the server scope, and fails startup when the
-database lacks that root. Project config reaches the server through config-sync, never the mount.
+Do not offer to mount a project's own `.taskorchestrator` as a fallback; the same section says why.
 
 The floor directory (`<FLOOR_DIR>`) is resolved in Step 5 (it is needed on every path that mounts the floor, including the recommended default).
 
-Then ask Yes/No for debug logging (`LOG_LEVEL=DEBUG`).
+Then ask Yes/No for debug logging; the fragment is in the same section.
 
 ---
 

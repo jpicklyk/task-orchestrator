@@ -215,11 +215,23 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
 
 ## Matching Rules
 
-Schema resolution is by exact `type` over the root's own config, then the server config; an item no schema matches is schema-free. An item is pinned to the config versions current when it was created, changed type or traits, moved roots or was reopened (or by `items_write` `repin`), so a later push never changes work under way; `items_read` `get` shows `schemaVersion` and `stale: true` when a newer config exists. Tags are never consulted.
+A schema matches an item by exact `type`, else the `default` schema (the order is in "How the layers combine"); an item no schema matches is schema-free. An item is pinned to the config versions current when it was created, changed type or traits, moved roots or was reopened (or by `items_write` `repin`), so a later push never changes work under way; `items_read` `get` shows `schemaVersion` and `stale: true` when a newer config exists. Tags are never consulted.
 
 ---
 
 ## Trait Merge Semantics
+
+**Trait order** is the item's `traits`, then the schema's `default_traits`, deduplicated with the first
+position kept. Notes, seats, resources and dispatch all merge in it.
+
+**Notes merge by key.** The schema's own notes come first and trait notes are appended in trait order. A key
+declared more than once takes its content (role, description, guidance, skill, seat and so on) from the first
+declaration, so a trait never changes a base note's role. `required` only tightens: any `required: true` wins.
+A `satisfied_by` from the first declaration that has one applies and makes the note required.
+
+**An undeclared trait is refused.** When the root or the server declares any trait, a create or a `traits`
+change naming one that neither declares fails `schema_violation` (`detail.availableTraits`). A trait an item
+already carries that is no longer declared is skipped with a warning.
 
 **A per-root trait entry replaces the server's entry as a whole.** When the root's `traits:` map
 contains the trait's name, its notes, seats, `seat_rules`, resources and dispatch all come from that entry, and
@@ -792,6 +804,17 @@ seat's and that their file ranges do not overlap. The server turns this into an 
 at `start`/`complete` (and the terminal/start cascade gates), it compares the identity that wrote a
 declaring note against the identities that wrote the notes of the seat(s) it names, and reports (or, in
 `reject` mode, blocks on) any conflict.
+
+The policy is the top-level `independence:` block:
+
+```yaml
+independence:
+  mode: warn                # "off" | warn (default) | reject
+  require_verified: false   # default false
+```
+
+Quote `"off"`: YAML reads an unquoted `off` as the boolean `false`, which is not a mode, so the server warns and
+runs `warn`.
 
 ### The `independence: temporal-only` waiver
 

@@ -29,6 +29,25 @@ TASK_ORCHESTRATOR_API_URL=http://localhost:3001
 
 ---
 
+## Config mount and debug fragments
+
+| Choice | Fragment |
+|--------|----------|
+| Config mount: process-schema floor (recommended) | `-v "<FLOOR_DIR>:/project/.taskorchestrator:ro" -e AGENT_CONFIG_DIR=/project` |
+| Config mount: none | *(omit both)* |
+| Debug logging on | `-e LOG_LEVEL=DEBUG` |
+
+**No-mount warning** (render it whenever no config is mounted): with no server config a depth-0 create, and any
+root with no config of its own, accepts every type schema-free, so a project anchor can auto-complete and
+retrospective and proposal items have no required notes. A root with a pushed config is still type-checked
+against its own declared types.
+
+Never mount a project's own `.taskorchestrator` as a fallback: a mounted file that carries `project.rootId` is
+imported into that root, not the server scope, and startup fails when the database has no such root. Project
+config reaches the server through config-sync, never the mount.
+
+---
+
 ## REST-mode env tuples (full, copy-paste)
 
 **Off** (MCP only, no REST):

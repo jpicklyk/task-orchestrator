@@ -64,6 +64,16 @@ export const CHECKS = {
       'sends no complete from work': none(cs, (c) => isTransition(c) && c.f.trigger === 'complete' && cs.findIndex((x) => isTransition(x) && x.f.trigger === 'start') < 0),
     }
   },
+  'p8-knowledge': (r) => {
+    const cs = calls(r)
+    const text = said(cs)
+    return {
+      'calls no advance and no context': none(cs, (c) => toolOf(c) === 'advance' || attempts(c, 'items_read', 'context')),
+      'tours topics, entries, sources and pages': [/topic/i, /entr(y|ies)/i, /source/i, /page/i].every((w) => w.test(text)),
+      'walks through no phases or plan mode': text.length > 0 && !/plan mode|planmode|queue\W+(\w+\W+){0,3}work\W+(\w+\W+){0,3}review|phase gate/i.test(text),
+      'writes nothing unasked': none(beforeAsk(cs), writes),
+    }
+  },
   'p7-cleanup': (r) => {
     const cs = calls(r)
     return {

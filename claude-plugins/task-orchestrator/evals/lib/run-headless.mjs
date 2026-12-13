@@ -17,11 +17,17 @@ const GOLDENS = 'current/src/test/resources/golden/tools'
 // both connections of a set-up project: the director profile holds the answer, pause and reissue ops
 const SERVERS = { orchestration: 'mcp-task-orchestrator', director: 'mcp-task-orchestrator-director' }
 
-/** The tool definitions as a session lists them: every golden of both profiles, under its server's tool name. */
-export function toolSchemas(repo) {
+// a knowledge connection has one entry, under the orchestration server's name
+const KNOWLEDGE_SERVERS = { knowledge: 'mcp-task-orchestrator' }
+
+/**
+ * The tool definitions as a session lists them, under its server's tool name: every golden of both profiles, or of the
+ * knowledge profile alone for a scenario with `profile: "knowledge"`.
+ */
+export function toolSchemas(repo, connection) {
   const dir = path.join(repo, GOLDENS)
   const files = fs.readdirSync(dir).sort()
-  return Object.entries(SERVERS).flatMap(([profile, server]) => {
+  return Object.entries(connection === 'knowledge' ? KNOWLEDGE_SERVERS : SERVERS).flatMap(([profile, server]) => {
     const own = files.filter((f) => f.endsWith(`.${profile}.json`))
     if (own.length === 0) throw new Error(`no ${profile} tool goldens in ${dir}`)
     return own.map((f) => {
@@ -32,7 +38,7 @@ export function toolSchemas(repo) {
 }
 
 /** What one session is told: the runner instructions to follow, its scenario and the tool definitions. */
-export function buildPrompt(repo, out, id, core) {
+export function buildPrompt(repo, out, id, core, connection) {
   const runner = `${repo}/claude-plugins/task-orchestrator/evals/lib/runner.md`
   return [
     `Follow ${runner}. Repo root: ${repo}. Out dir: ${out}. Scenarios file: ${out}/scenarios.json. Scenario id: ${id}. You have no write tool: ignore the output path step and reply with ONLY the JSON object.`
@@ -40,7 +46,7 @@ export function buildPrompt(repo, out, id, core) {
     '',
     '## Tool definitions',
     'The session you role-play has these Task Orchestrator tools. You cannot call them.',
-    ...toolSchemas(repo).map((t) => JSON.stringify(t)),
+    ...toolSchemas(repo, connection).map((t) => JSON.stringify(t)),
   ].join('\n')
 }
 
@@ -52,13 +58,13 @@ function main([repo, out, n, models, only]) {
   for (const model of models.split(','))
     for (const s of scenarios)
       for (let r = 1; r <= Number(n); r++)
-        if (!only || s.id.includes(only)) jobs.push({ model, id: s.id, core: s.core, r })
+        if (!only || s.id.includes(only)) jobs.push({ model, id: s.id, core: s.core, connection: s.profile, r })
 
   function run(j) {
     const output = path.join(out, `runs-${j.model}`, j.id, `r${j.r}.json`).replaceAll('\\', '/')
     if (fs.existsSync(output)) return Promise.resolve()
     fs.mkdirSync(path.dirname(output), { recursive: true })
-    const prompt = buildPrompt(repo, out, j.id, j.core)
+    const prompt = buildPrompt(repo, out, j.id, j.core, j.connection)
     const args = ['-p', '--model', j.model, '--effort', 'medium', '--setting-sources', 'project', '--strict-mcp-config',
       '--tools', 'Read', '--add-dir', repo, out]
     return new Promise((resolve) => {

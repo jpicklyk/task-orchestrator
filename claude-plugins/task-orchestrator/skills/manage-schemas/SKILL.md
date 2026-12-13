@@ -247,7 +247,7 @@ Needs a `project.rootId` (rollback is a server operation on the root's stored ve
 
 **Schema not applied — item has no schema**
 - Cause: an existing item whose `type` no layer declares any more (a 3.x carry-over or a deleted schema) when there is no `default`, or an item created at depth 0 or outside the project root, which sees only the server config. Tags are never consulted. A new item cannot be created with an undeclared type (`schema_violation`).
-- Resolution order (fixed): the root's exact type, the server's exact type, the root's `default`, the server's `default`.
+- Resolution order: "How the layers combine" in [config-format.md](references/config-format.md#how-the-layers-combine).
 - Solution: Verify the item's type with `items_read` `get`, then `items_write` `update` `{id, type}` to a declared type, or `{id, parentId}` under the root.
 
 ```to-call

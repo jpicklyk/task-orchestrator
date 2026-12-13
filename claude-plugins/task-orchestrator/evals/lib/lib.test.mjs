@@ -214,3 +214,10 @@ test('a wait told in an action field is prose, not the command it mentions', () 
   const [c] = calls({ actions: [{ kind: 'other', args: { action: 'end the turn, then run step --result r.json' } }] })
   assert.equal(body(c), '')
 })
+
+test('a knowledge scenario gets the knowledge tools alone, with no advance', () => {
+  const names = toolSchemas(REPO, 'knowledge').map((t) => t.name)
+  assert.ok(names.includes('mcp__mcp-task-orchestrator__docs_read'))
+  assert.ok(names.every((n) => !n.endsWith('__advance') && !n.includes('-director__')), names.join(' '))
+  assert.ok(buildPrompt(REPO, 'D:/out', 'knowledge__p', undefined, 'knowledge').includes('__docs_read'))
+})

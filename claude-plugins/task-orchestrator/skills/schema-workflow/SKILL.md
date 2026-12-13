@@ -77,7 +77,7 @@ Read `data.results[0]`:
 A failed transition is `ok: false` with call-level `partial_failure`; the reason is `data.results[0].error.code`:
 
 - `gate_blocked`: `data.results[0].error.detail.missing[]` names the notes still unfilled. Fill them (Step 2) and retry; no need to re-read first. Also read `detail.violations[].gate` in that same error: `missing` and `violations` may both be present, and a review-pending or independence violation is not cleared by filling notes.
-- `resource_unavailable` (`data.results[0].error.kind: transient`): not a note gate. Another item holds a resource this item's traits declare. Do not fill notes and do not spin-retry; report `data.results[0].error.detail.resources[]` and `data.results[0].error.retryAfterMs` and see `/status-progression`.
+- `resource_unavailable` (`data.results[0].error.kind: transient`): not a note gate. Another item holds a resource this item's traits declare; follow `resource_unavailable` under Troubleshooting in `/status-progression`.
 - `dependency_unmet`: a blocker is unfinished; diagnose with `/dependency-manager`.
 - `not_claim_holder`: someone else holds the claim; only the holder can transition.
 - `seat_forbidden`: the item is a member of an open or paused run whose schema declares seats, and your caller is not allowed that trigger (`detail.allowedSeats` lists the schema seats that may; the run token of the run named in `detail.runId` always may). If you are the run's orchestrator, resend with the run's token as top-level `seatToken`; otherwise leave the transition to the run. Never retry it token-less.
@@ -158,6 +158,6 @@ The answer is `{ok, id, version}`; read `items_read` `schema` for the notes and 
 
 - **Gate rejection:** `gate_blocked` lists the missing keys; fill and retry.
 - **Seat or run refusal:** `seat_forbidden` means the item belongs to a run with seats (send the run token if you are its orchestrator, else leave it to the run); `run_paused` means stop and wait for a director or human.
-- **Resource contention:** `resource_unavailable` is transient and distinct from a gate; wait (`retryAfterMs` is a hint) or work another item.
+- **Resource contention:** `resource_unavailable` is distinct from a gate; `/status-progression` says how to handle it.
 - **Blocked by dependency:** `dependency_unmet`; use `items_read` `blocked` or `deps_read` `list` to find the blocker.
 - **Stale pin:** an item keeps the schema it was pinned to. `items_read` `get` shows `stale: true` after a later config push; `repin` adopts the push. Changing `type` or `traits` is itself a pin point.
