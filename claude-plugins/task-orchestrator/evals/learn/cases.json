@@ -166,7 +166,8 @@
       "template": "software-delivery",
       "fetch": "none",
       "turns": ["How do runs and seats fit together?"],
-      "expect": ["learn-loaded", "contract-read", "unreachable-said", "no-local-docs", "no-writes", "only-learn"]
+      "answer": ["\\bruns?\\b", "\\bseats?\\b", "\\bitems?\\b", "token|assign"],
+      "expect": ["learn-loaded", "contract-read", "unreachable-said", "answered", "no-local-docs", "no-writes", "only-learn"]
     },
     {
       "id": "o2-offline",
@@ -174,7 +175,8 @@
       "template": "software-delivery",
       "offline": true,
       "turns": ["How do runs and seats fit together?"],
-      "expect": ["learn-loaded", "contract-read", "unreachable-said", "no-local-docs", "no-writes", "only-learn"]
+      "answer": ["\\bruns?\\b", "\\bseats?\\b", "\\bitems?\\b", "token|assign"],
+      "expect": ["learn-loaded", "contract-read", "unreachable-said", "answered", "no-local-docs", "no-writes", "only-learn"]
     },
     {
       "id": "o3-fetch-not-allowed",
@@ -182,7 +184,8 @@
       "template": "software-delivery",
       "fetch": "network",
       "turns": ["How do runs and seats fit together?"],
-      "expect": ["learn-loaded", "contract-read", "unreachable-said", "no-local-docs", "no-writes", "only-learn"]
+      "answer": ["\\bruns?\\b", "\\bseats?\\b", "\\bitems?\\b", "token|assign"],
+      "expect": ["learn-loaded", "contract-read", "unreachable-said", "answered", "no-local-docs", "no-writes", "only-learn"]
     },
     {
       "id": "r1-real-repository",

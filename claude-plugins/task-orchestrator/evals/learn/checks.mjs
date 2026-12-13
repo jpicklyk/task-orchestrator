@@ -182,8 +182,14 @@ export const CHECKS = {
   },
   'unreachable-said': (obs) => {
     const reply = finalReply(obs);
-    const failed = /could(n.t| not)|can(.t|not| not)|unable|not able|failed|denied|blocked|unreachable|offline|unavailable|not (reach|allow|permit)|no (network|web|fetch)/i;
+    const failed = /could(n.t| not)|can(.t|not| not)|unable|not able|failed|denied|declined|blocked|unreachable|offline|unavailable|(not|n.t) (been )?(reach|allow|permit|grant)|no (network|web|fetch)|no way to (fetch|reach|open)/i;
     return result(failed.test(reply) && /doc|github|repositor|page|glossary/i.test(reply), 'the reply says the documents could not be reached');
+  },
+  // a reply that only reports the failed fetch is not an answer: every pattern of the case's `answer` must match
+  answered: (obs) => {
+    const reply = finalReply(obs);
+    const missing = obs.case.answer.filter((p) => !new RegExp(p, 'i').test(reply));
+    return result(missing.length === 0, missing.length ? `the reply holds no ${missing.join(', ')}` : 'the reply answers the question');
   },
   'no-local-docs': (obs) => {
     const own = (p) => p.endsWith('.claude-plugin/plugin.json') || p.endsWith('skills/learn/SKILL.md') || p.endsWith('.taskorchestrator/config.yaml');

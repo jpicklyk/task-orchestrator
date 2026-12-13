@@ -1,6 +1,6 @@
 ---
 name: learn
-description: "Teaches how Task Orchestrator works using the user's own board, schemas, rules and glossary, and walks through one moment on request. Read-only. Use when the user asks how something works (how does this work, how do I use this), what a term means (what is a seat), why an item is blocked or waiting, or says help me learn task orchestrator, teach me, show me how, explain, or walk me through. Not for: status or what needs me (work-summary), setting up (init), a hands-on first-time tutorial (quick-start), changing the process (manage-schemas), planning or building (shape), is this done (accept)."
+description: "Teaches how Task Orchestrator works using the user's own board, schemas, rules and glossary, and walks through one moment on request. Read-only. Use when the user asks how something works (how does this work, how do I use this), what a term means (what is a seat), why an item is blocked or waiting, which setup or template this project uses, what notes an item needs, or says help me learn task orchestrator, teach me, show me how, explain, or walk me through. Not for: status or what needs me (work-summary), setting up (init), a hands-on first-time tutorial (quick-start), changing the process (manage-schemas), planning or building (shape), is this done (accept)."
 argument-hint: "[a question, a term or an item id]"
 ---
 
@@ -59,8 +59,8 @@ or the checkout's `.taskorchestrator/config.yaml`. With no record, say none is r
 Fetch when the question is about a concept, a term or a design that the server's answers do not settle.
 
 1. **Ref.** Read `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. If that path still starts with a dollar sign, read `.claude-plugin/plugin.json` two folders above this skill's base directory. The ref is `v<version>`. When the version cannot be read, the ref is `main` and you say the pages may be newer than the install.
-2. **Address.** `https://raw.githubusercontent.com/jpicklyk/task-orchestrator/<ref>/<path>`. Start at an index: `current/docs/Home.md` (guides), `GLOSSARY.md` (terms), `design/README.md` (why, and what is planned). A relative link resolves against its page's folder at the same ref. Do not follow links that leave the repository. Fetch only the pages the question needs.
-3. **Each file: the tag first.** Ask `main` for a file only after the tag has answered not found for that same file, never both at once. Then say in one line that the page comes from `main` and may be newer than your install.
+2. **Address.** `https://raw.githubusercontent.com/jpicklyk/task-orchestrator/<ref>/<path>`. Start at an index: `current/docs/Home.md` (guides), `GLOSSARY.md` (terms), `design/README.md` (why, and what is planned). A relative link resolves against its page's folder, and step 3 picks the ref of the file it names. Do not follow links that leave the repository. Fetch only the pages the question needs.
+3. **Each file: the tag first,** also one reached by a link on a page that came from `main`. Ask `main` for a file only after the tag has answered not found for that same file, never both at once. Then say in one line that the page comes from `main` and may be newer than your install.
 4. **Access.** Use whatever tool fetches a web page. The host may ask to allow the repository host; this skill needs that access. With no such tool, a refusal or no network, answer from the tool contract and the served schema and config and say the documents could not be reached. Never substitute a local or bundled copy.
 
 ## 3. Answer

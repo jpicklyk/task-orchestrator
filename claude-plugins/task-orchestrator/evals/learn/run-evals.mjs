@@ -71,6 +71,7 @@ export function loadCases(only = []) {
     for (const set of (c.pages || 'base').split(',')) if (!existsSync(join(PAGES, set))) errors.push(`${c.id}: unknown page set ${set}`);
     if (!Array.isArray(c.expect) || c.expect.length === 0) errors.push(`${c.id}: no expect`);
     for (const id of c.expect || []) if (!CHECK_IDS.includes(id)) errors.push(`${c.id}: unknown check ${id}`);
+    if (c.expect?.includes('answered') && !c.answer?.length) errors.push(`${c.id}: answered needs answer`);
     const refs = new Set(['root']);
     for (const s of c.seeds || []) {
       if (s.parent && !refs.has(s.parent)) errors.push(`${c.id}: seed ${s.ref} before its parent ${s.parent}`);
