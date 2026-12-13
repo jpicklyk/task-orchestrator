@@ -43,6 +43,15 @@ export function setTests({ metaUrl, CHECKS, generate, good, miss, bad = {}, cond
     })
   }
 
+  test('every check of every probe fails on a wrong answer that is not empty', () => {
+    const never = Object.keys(PROBES).flatMap((probe) => {
+      const wrong = [miss[probe], ...(bad[probe] ?? [])].map(([a]) => a).filter((a) => a.actions?.length > 0)
+      const seen = new Set(wrong.flatMap((a) => failedChecks(CHECKS, probe, a)))
+      return Object.keys(CHECKS[probe]({})).filter((name) => !seen.has(name)).map((name) => `${probe}: ${name}`)
+    })
+    assert.deepEqual(never, [])
+  })
+
   test('the committed scenarios.json is the generator output, with the planned conditions', () => {
     const scen = buildScenarios()
     assert.equal(fs.readFileSync(path.join(here, 'scenarios.json'), 'utf8').replaceAll('\r\n', '\n'), scenariosJson(scen))

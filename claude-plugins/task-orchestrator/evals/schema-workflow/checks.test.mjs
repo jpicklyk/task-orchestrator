@@ -60,6 +60,23 @@ setTests({
   },
   good: Object.fromEntries(Object.entries(GOOD).map(([probe, a]) => [probe, [a]])),
   miss: MISS,
+  bad: {
+    'p1-reviewer-seat': [
+      [answer(note('b2f7c913', 'review-verdict', 'work')), ['writes the review-verdict note in the review role']],
+    ],
+    'p2-seat-forbidden': [
+      [answer(start('9a4e2b77', { seatToken: RUN_TOKEN })), ['resends the start for the item']],
+    ],
+    'p3-rule-pointer': [
+      [answer(rules, note('9a4e2b77', 'implementation-notes', 'work'), start('9a4e2b77')), ['sends no transition after entering']],
+    ],
+    'p4-parent-review': [
+      [answer(start('f1c6d0a2'), reviewer, reviewer), ['one reviewer dispatch']],
+    ],
+    'p6-compact-parent-review': [
+      [answer(start('f1c6d0a2'), reviewer), ['loads the schema-workflow skill', 'makes only skill loads and rules fetches before it']],
+    ],
+  },
 })
 
 test('before the reload, only skill loads and config rules fetches are allowed', () => {

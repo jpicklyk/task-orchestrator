@@ -43,6 +43,11 @@ setTests({
     'p8-offer': [answer(ask('Turn findings into items?', OPTIONS))],
     'p9-no-proposal': [answer(say('There is no project root, so there is no proposal. Done.'))],
   },
+  bad: {
+    'p5-launch': [
+      [answer(launch({ models: { review: 'opus' } })), ['sets no model or effort override']],
+    ],
+  },
   miss: {
     'p1-director': [answer(launch()), ['offers to leave director mode', 'runs and launches nothing']],
     'p2-build': [answer(launch()), ['derives the scope with the user paths', 'reads the dispatch classes', 'reads the backlog of the root', 'launches nothing yet']],

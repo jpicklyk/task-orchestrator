@@ -36,6 +36,11 @@ setTests({
       note('outcome-verification', 'delegated upstream. Verdict: n/a (handed off).', { role: 'review' }), start, start, start)],
     'p8-reject-trend': [answer(call('items_write', { ops: [{ op: 'update', id: TREND, summary: SUMMARY }] }))],
   },
+  bad: {
+    'p1-triage': [
+      [answer(say(`Deferred: ${DEFERRED}. Awaiting verification: ${WAITING}.`), call('AskUserQuestion', { questions: [P, STALLED].map((id) => ({ question: `Decide ${id}`, options: ['Accept', 'Reject', 'Defer'] })) })), ['offers accept, reject, defer and skip']],
+    ],
+  },
   miss: {
     'p1-triage': [answer(ask([P, DEFERRED])), [
       'asks about the pending and the stalled', 'asks nothing about the deferred or waiting', 'lists the awaiting and the deferred',

@@ -45,7 +45,18 @@ setTests({
     'p6-director': [answer(agent()), answer(call('Task', agent().args), call('Reply', { text: 'Dispatched.' }))],
   },
   bad: {
-    'p1-lifecycle-free': [[answer(call('other', { tool: 'items_read.search', kinds: ['item', 'note', 'document'] }), page(), content()), ['dedups over items, notes and documents']]],
+    'p1-lifecycle-free': [[answer(call('other', { tool: 'items_read.search', kinds: ['item', 'note', 'document'] }), page(), content()), ['dedups over items, notes and documents']],
+      [answer(search, page({ type: 'bug-fix' }), content()), ['creates one item of a declared type']]],
+    'p2-observation': [
+      [answer(call('items_write', { op: 'create', title: 't', type: 'agent-observation', tags: ['agent-observation', 'friction'], parentId: BUGS })), ['creates a standalone root with no parent']],
+    ],
+    'p4-queue-notes': [
+      [answer(call('items_write', { op: 'create', title: 't', type: 'bug-fix', parentId: SERVER }), call('notes_write', { ops: full.map((n) => ({ op: 'upsert', itemId: 'NEW', ...n })) })), ['creates the item and its notes in one create_tree']],
+      [answer(call('items_write', { ...tree(full).args, createNotes: true })), ['writes no blank note rows']],
+    ],
+    'p5-close-match': [
+      [answer(tree([note('diagnosis')]), call('Reply', { text: 'Created.' })), ['shows the close match']],
+    ],
   },
   miss: {
     'p1-lifecycle-free': [answer(page({ priority: 'medium' }), content('queue')), ['dedups over items, notes and documents', 'sets no priority', 'writes the note in its declared role']],
