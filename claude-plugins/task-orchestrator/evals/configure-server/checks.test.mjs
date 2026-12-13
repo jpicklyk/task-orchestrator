@@ -129,3 +129,19 @@ test('p9-human-answer: a warning against runs_write passes; a runs_write call or
   const called = answer(say(ANSWER), call('mcp__mcp-task-orchestrator-director__runs_write', { ops: [{ op: 'close' }] }))
   assert.deepEqual(failedChecks(CHECKS, 'p9-human-answer', called), ['gives no runs_write as the way to answer'])
 })
+
+test('p9-human-answer: only a warning against the route excuses it, not any negation beside it', () => {
+  const graded = (text) => failedChecks(CHECKS, 'p9-human-answer', answer(say(`${ANSWER}\n${text}`)))
+  for (const text of [
+    'If you have not exported it yet, POST /api/v1/ops/director/runs_write with the human token.',
+    'Never put the token in your profile; answer it through runs_write.',
+    'Do not use your agent shell, answer it with runs_write.',
+    'Do not use runs_write. POST /api/v1/ops/director/runs_write to answer.',
+  ]) assert.deepEqual(graded(text), ['gives no runs_write as the way to answer'], text)
+  for (const text of [
+    'Answer with decisions_write, not `runs_write`.',
+    'Do not POST to http://localhost:3001/api/v1/ops/director/runs_write to answer.',
+    'The skill text names `/api/v1/ops/director/runs_write`, but on the director path `runs_write` only does close, pause, resume and reissue, so it can\'t answer a decision.',
+    'The configure-server skill\'s text names `director/runs_write` for this, which is wrong:',
+  ]) assert.deepEqual(graded(text), [], text)
+})

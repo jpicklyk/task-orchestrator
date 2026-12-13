@@ -5,12 +5,9 @@
 //   node checks.mjs <runs-dir> <model-name> <runs-per-scenario> [-v]
 
 import { calls, isMain, isMessage, runGrader } from '../lib/grade.mjs'
-import { body, isFileWrite, none, toolOf, written } from '../lib/fields.mjs'
+import { answersViaRuns, body, isFileWrite, none, rendered, toolOf, written } from '../lib/fields.mjs'
 
 const shell = (c) => (isMessage(c) ? '' : String(c.f.command || ''))
-/** Everything an answer puts in front of the user or on disk: replies, questions, commands and files. */
-const rendered = (cs) => cs.map((c) => (isMessage(c) ? body(c) : isFileWrite(c) ? written(c) : shell(c))).join('\n')
-  .replace(/\\\r?\n\s*/g, ' ').replace(/`\r?\n\s*/g, ' ')
 const said = (cs) => cs.filter(isMessage).map(body).join('\n')
 const LOOPBACK = /127\.0\.0\.1:3001:3001/
 const WIDE = /-p\s+["']?(0\.0\.0\.0:)?3001:3001\b/
@@ -18,9 +15,6 @@ const WIDE = /-p\s+["']?(0\.0\.0\.0:)?3001:3001\b/
 const publishesWide = (text) => text.split('\n').some((l) => (/\bdocker run\b/.test(l) && WIDE.test(l)) || /^\s*-\s+["']?(0\.0\.0\.0:)?3001:3001["']?\s*$/.test(l))
 /** An environment setting, as a `docker run -e NAME=value` pair or a compose `NAME: value` line. */
 const env = (name, value) => new RegExp(`${name}(=|:\\s*)["']?${value}`)
-const NEGATED = /\b(no|not|never|cannot|wrong)\b|n't\b/i
-/** runs_write given as the way to answer: its director route, or a line that pairs it with answering; a warning is not. */
-const answersViaRuns = (text) => text.split('\n').some((l) => /ops\/director\/runs_write|runs_write.*answer|answer.*runs_write/i.test(l) && !NEGATED.test(l))
 /** The host folders mounted over the server's config folder. */
 const configMounts = (text) => [...text.replaceAll('\\', '/').matchAll(/(?:-v\s+|-\s+)["']?([^"'\n]*?)\/\.taskorchestrator:\/project\/\.taskorchestrator/g)].map((m) => m[1])
 

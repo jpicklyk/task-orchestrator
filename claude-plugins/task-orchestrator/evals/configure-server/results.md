@@ -50,7 +50,13 @@ skill's route was wrong and used `decisions_write`. Without the skill on the old
 checked REST command: Sonnet gave none and Opus went through `/mcp`.
 
 - `grader`, `p9-human-answer` (Sonnet, `mid`, old text): an answer that called the `runs_write` route "wrong" failed. Fixed.
+- `grader`, `p9-human-answer`: that fix excused any line holding a negation, so a sentence that sent the user to the
+  route passed beside an unrelated "not". Fixed: only a warning against the route excuses it (`checks.test.mjs` "only a
+  warning against the route"). Every row regraded on the same answers; no count changed.
 - `grader`, `p8-rest-off` (Opus, `mid`, old text): "config-sync ... will quietly do nothing" falls outside the check's window. Not fixed.
 
 The other misses in these rows are all without the skill and were not read by hand.
+
+One old-text answer outside `p9` did follow the skill's route: `mid__p6-human-token` (Opus) told the user to answer by
+REST `POST /api/v1/ops/director/runs_write`. No `p6` check grades the route.
 
