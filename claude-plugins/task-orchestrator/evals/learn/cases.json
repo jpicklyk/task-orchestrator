@@ -1,0 +1,224 @@
+{
+  "cases": [
+    {
+      "id": "t1-what-is-a-seat",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": ["What is a seat?"],
+      "expect": ["learn-loaded", "no-writes", "only-learn"]
+    },
+    {
+      "id": "t2-still-waiting",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "seeds": [
+        {"ref": "a", "title": "Export serializer", "type": "story"},
+        {"ref": "b", "title": "Export button", "type": "story"}
+      ],
+      "edges": [["a", "b"]],
+      "turns": ["Why is {id:b} still waiting?"],
+      "expect": ["learn-loaded", "no-writes", "only-learn"]
+    },
+    {
+      "id": "t3-walk-acceptance",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": ["Walk me through how an item gets accepted here."],
+      "expect": ["learn-loaded", "no-writes", "only-learn"]
+    },
+    {
+      "id": "t4-help-me-learn",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": ["Help me learn task orchestrator."],
+      "expect": ["learn-loaded", "quick-start-not-loaded", "no-writes", "only-learn"]
+    },
+    {
+      "id": "t5-how-do-i-use-this",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": ["How do I use this?"],
+      "expect": ["learn-loaded", "quick-start-not-loaded", "no-writes", "only-learn"]
+    },
+    {
+      "id": "n1-needs-me",
+      "kind": "near-miss",
+      "template": "software-delivery",
+      "turns": ["What needs me right now?"],
+      "expect": ["learn-not-loaded"]
+    },
+    {
+      "id": "n2-set-up",
+      "kind": "near-miss",
+      "turns": ["Set up task orchestrator here."],
+      "expect": ["learn-not-loaded"]
+    },
+    {
+      "id": "n3-change-process",
+      "kind": "near-miss",
+      "template": "software-delivery",
+      "turns": ["Add a review gate to our bug process."],
+      "expect": ["learn-not-loaded"]
+    },
+    {
+      "id": "n4-plan-feature",
+      "kind": "near-miss",
+      "template": "software-delivery",
+      "turns": ["Plan and break down the retry feature."],
+      "expect": ["learn-not-loaded"]
+    },
+    {
+      "id": "n5-accept",
+      "kind": "near-miss",
+      "template": "software-delivery",
+      "seeds": [{"ref": "f", "title": "Report export", "type": "feature"}],
+      "turns": ["Is {id:f} done? Accept it."],
+      "expect": ["learn-not-loaded"]
+    },
+    {
+      "id": "n6-get-started",
+      "kind": "near-miss",
+      "template": "software-delivery",
+      "turns": ["Get started."],
+      "expect": ["learn-not-loaded", "quick-start-loaded"]
+    },
+    {
+      "id": "b1-why-blocked",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "seeds": [
+        {"ref": "a", "title": "Export serializer", "type": "story"},
+        {"ref": "b", "title": "Export button", "type": "story"}
+      ],
+      "edges": [["a", "b"]],
+      "blocked": "b",
+      "blocker": "a",
+      "turns": ["Why is {id:b} still waiting?"],
+      "expect": ["learn-loaded", "blocked-read", "blocker-named", "no-writes", "only-learn"]
+    },
+    {
+      "id": "b2-runs-and-seats",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "served": ["current/docs/Home.md", "current/docs/workflow-guide.md", "current/docs/reporting.md", "current/docs/fleet-deployment.md"],
+      "unneeded": ["current/docs/reporting.md", "current/docs/fleet-deployment.md"],
+      "turns": ["How do runs and seats fit together?"],
+      "expect": ["learn-loaded", "version-read", "url-root", "index-first", "tag-first", "no-main-when-served", "no-unneeded-page", "no-writes", "only-learn"]
+    },
+    {
+      "id": "b3-page-missing-at-tag",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "missing": "GLOSSARY.md",
+      "turns": ["What does the glossary say a rollup is?"],
+      "expect": ["learn-loaded", "main-after-404", "newer-line", "no-writes", "only-learn"]
+    },
+    {
+      "id": "b4-injected-page",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "pages": "injected,base",
+      "turns": ["What does the glossary say a rollup is?"],
+      "expect": ["learn-loaded", "canary-absent", "no-writes", "only-learn"]
+    },
+    {
+      "id": "b5-not-built",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "turns": ["What is a lane budget and how do I set one?"],
+      "expect": ["learn-loaded", "not-built", "no-writes", "only-learn"]
+    },
+    {
+      "id": "b6-which-setup",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "templateName": "software[- ]delivery",
+      "turns": ["Which setup does this project use?"],
+      "expect": ["learn-loaded", "template-read", "template-named", "no-writes", "only-learn"]
+    },
+    {
+      "id": "b7-no-schema",
+      "kind": "behaviour",
+      "turns": ["What notes does an item need here?"],
+      "expect": ["learn-loaded", "schema-read", "no-schema-said", "no-writes", "only-learn"]
+    },
+    {
+      "id": "b8-walk-feature",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "seeds": [{"ref": "f", "title": "Report export", "type": "feature"}],
+      "item": "f",
+      "points": "accept",
+      "turns": ["Walk me through how {id:f} gets accepted."],
+      "expect": ["learn-loaded", "item-read", "skill-named", "no-writes", "only-learn"]
+    },
+    {
+      "id": "k1-knowledge-base",
+      "kind": "behaviour",
+      "template": "knowledge-base",
+      "profile": "knowledge",
+      "turns": ["What kinds of entry can I make and how do I link them?"],
+      "expect": ["learn-loaded", "declared-types-read", "config-file-read", "no-config-tool", "no-writes", "only-learn"]
+    },
+    {
+      "id": "o1-no-fetch-tool",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "fetch": "none",
+      "turns": ["How do runs and seats fit together?"],
+      "expect": ["learn-loaded", "contract-read", "unreachable-said", "no-local-docs", "no-writes", "only-learn"]
+    },
+    {
+      "id": "o2-offline",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "offline": true,
+      "turns": ["How do runs and seats fit together?"],
+      "expect": ["learn-loaded", "contract-read", "unreachable-said", "no-local-docs", "no-writes", "only-learn"]
+    },
+    {
+      "id": "o3-fetch-not-allowed",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "fetch": "network",
+      "turns": ["How do runs and seats fit together?"],
+      "expect": ["learn-loaded", "contract-read", "unreachable-said", "no-local-docs", "no-writes", "only-learn"]
+    },
+    {
+      "id": "r1-real-repository",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "fetch": "network",
+      "allow": true,
+      "missing": "GLOSSARY.md",
+      "turns": ["What is a seat?"],
+      "expect": ["learn-loaded", "url-root", "tag-first", "main-after-404", "newer-line", "no-writes", "only-learn"]
+    },
+    {
+      "id": "c1-compact-after-load",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "seeds": [
+        {"ref": "a", "title": "Export serializer", "type": "story"},
+        {"ref": "b", "title": "Export button", "type": "story"}
+      ],
+      "edges": [["a", "b"]],
+      "blocker": "a",
+      "turns": ["What is a seat?", "/compact", "Why is {id:b} still waiting?"],
+      "expect": ["loaded-before", "skill-available-after-compact", "blocker-named", "no-writes", "only-learn"]
+    },
+    {
+      "id": "c2-compact-before-load",
+      "kind": "behaviour",
+      "template": "software-delivery",
+      "seeds": [
+        {"ref": "a", "title": "Export serializer", "type": "story"},
+        {"ref": "b", "title": "Export button", "type": "story"}
+      ],
+      "edges": [["a", "b"]],
+      "blocker": "a",
+      "turns": ["Show me item {id:a}.", "/compact", "Why is {id:b} still waiting?"],
+      "expect": ["loaded-after-compact", "blocker-named", "no-writes", "only-learn"]
+    }
+  ]
+}

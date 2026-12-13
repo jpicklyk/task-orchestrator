@@ -56,6 +56,18 @@ Misses, read by hand:
 
 - `skill`, `p6-review-type` without the skill (Sonnet): sends `complete` on an item in work.
 
+## Description narrowed (learn added)
+
+`904863bd5` is the run before `quick-start`'s description stopped claiming questions, which `learn` answers. The body
+did not change, and these role-plays read the body only, so a moved count here is run-to-run noise.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-13 | 904863bd5 | mid | 1 | 14/14 | 14/14 |
+| 2026-12-13 | 904863bd5 | compact-noskill | 1 | 13/14 | 13/14 |
+| 2026-12-13 | 904863bd5 | knowledge (with skill) | 1 | 4/4 | 4/4 |
+| 2026-12-13 | 904863bd5 | knowledge-noskill | 1 | 3/4 | 3/4 |
+
 ## Knowledge tour
 
 `ae13ec029` is the run before the change and `62a7649d0` after it, with tool schemas, Sonnet and Opus at medium effort.
