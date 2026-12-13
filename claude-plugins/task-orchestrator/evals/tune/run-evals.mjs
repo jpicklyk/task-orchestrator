@@ -226,6 +226,8 @@ async function main(argv) {
     process.exit(130);
   });
   let failed = 0;
+  // a request whose only pending timer is an abort signal does not hold the event loop, and node would exit mid-run
+  const alive = setInterval(() => {}, 1000);
   for (const model of a.models.length ? a.models : DEFAULT_MODELS) {
     for (const c of cases) {
       console.log(`${c.id} [${model}]`);
@@ -244,6 +246,7 @@ async function main(argv) {
       if (a.record) record(a, c, model, out);
     }
   }
+  clearInterval(alive);
   console.log(`transcripts: ${TRANSCRIPTS}`);
   return failed ? 1 : 0;
 }
