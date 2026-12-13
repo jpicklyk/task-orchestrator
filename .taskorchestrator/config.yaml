@@ -79,8 +79,8 @@ work_item_schemas:
 
   feature-task:
     # A story is built, tested and self-reviewed by its implementer; its correctness is checked by the
-    # feature review. A separate reviewer comes with the story-review trait, which a standalone item above
-    # the Direct tier carries; a planner comes with the planned trait (decision 0025).
+    # feature review. A separate reviewer comes with the story-review trait (its applies_when says when; e.g. a standalone item above
+    # the Direct tier); a planner comes with the planned trait (decision 0025).
     lifecycle: auto
     default_traits: [delegated, session-tracked, has-pull-request]
     seats:
