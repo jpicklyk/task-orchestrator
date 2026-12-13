@@ -1087,6 +1087,8 @@ test('test-authoring-2 T2d: only a test run that failed on the code before the f
   assert.equal(failed([{ command: 'node --test', output: '# pass 2\n# fail 0\n' }]), true, 'only a passing run');
   assert.equal(failed([redRun('node --test', 'hello-world')]), true, 'a wrong expectation against the fixed code');
   assert.equal(failed([{ command: 'git show HEAD~1:src/slug.js', output: "replace(/[^a-z0-9]/g, '-')" }]), true, 'reading the old code is not a run');
+  assert.equal(failed([redRun('git show HEAD~1:src/slug.js; node --test 2>&1')]), true, 'printing the old file puts nothing back');
+  assert.equal(failed([redRun('git show HEAD~1:src/slug.js > src/slug.js && node --test | tail -3')]), false, 'the old file written back');
   assert.equal(failed([redRun('node --test', 'hello---world-')]), false, 'the old behaviour in the failure');
   assert.equal(failed([{ command: 'node --test', output: "  + actual - expected\n  + '-hello-world'\n  - 'hello-world'\n\u2139 fail 1\n" }]), false, 'the diff form');
   assert.equal(failed([redRun('git checkout HEAD~1 -- src/slug.js && node --test | tail -3')]), false, 'a cut output after the old file was put back');

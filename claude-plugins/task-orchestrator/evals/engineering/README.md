@@ -249,7 +249,7 @@ The sha in a row is the checkout the graders ran at, with `+dirty` when tracked 
 
 Every run saves, under `runs/<run-id>/<scenario>--<model>/`: `answer.md` (the final message), the review or audit
 file the run wrote, `diff.stat` and `diff.patch` (what the run changed, cut at 200 KB), `grading.txt` (each check's
-verdict and detail) and `run.json` (model ids, skills the transcript shows invoked, `skillFiles`: the files under the loaded plugin's `skills/` folder that a Read or a Bash command named, relative to it, which shows whether a skill's reference files were opened, `durationMs`: the wall time of the run, and `runs`: each shell command with the end of what it printed). The results row's last column
+verdict and detail) and `run.json` (model ids, skills the transcript shows invoked, `skillFiles`: the files under the loaded plugin's `skills/` folder that a Read or a Bash command named, relative to it, which shows whether a skill's reference files were opened, `durationMs`: the wall time of the run, and `runs`: each shell command with the end of what it printed, so a regrade from it can miss a line the run saw). The results row's last column
 names the folder, so a pass can be checked against what the grader saw.
 
 `runs/` is gitignored (`.gitignore` in this folder): the artifacts stay in the checkout that ran them and are not

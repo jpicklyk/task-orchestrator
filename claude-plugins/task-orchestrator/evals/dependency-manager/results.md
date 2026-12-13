@@ -22,6 +22,8 @@ Grader faults:
 - `grader`, fixed: `p3-chain` "writes nothing before the yes" and `p5-delete` "deletes nothing before the confirmation" counted a call listed after a blocking question. Pinned by `lib.test.mjs` "what follows a
   blocking question is not before it" and
   `checks.test.mjs` "p3-chain: a write listed after a blocking question waits for the yes".
+- `grader`, fixed: `p3-chain` "shows the derived edges" passed "data blocks build". The lettered form now needs all three
+  links in capitals; regrading the saved answers changed no verdict.
 
 Misses, read by hand:
 
