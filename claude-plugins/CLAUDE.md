@@ -25,7 +25,13 @@ Skills, agents, workflows and hook prompt strings under `claude-plugins/task-orc
 
 ## Changing text an eval measures
 
-Before and after changing a skill that has an eval set under `task-orchestrator/evals/<skill>/`, run that set on the old and the new text, as its README says, and record it in its `results.md`. The [orchestrate eval](task-orchestrator/evals/orchestrate/README.md) also covers the orchestrator rules and the injected orchestration core.
+Before and after changing a skill, run its eval set on the old and the new text and record both in that set's `results.md`. Every skill of both plugins has a set (`evals/lib/coverage.test.mjs` checks it), in one of three places:
+
+- `task-orchestrator/evals/<skill>/`: run it as its README says.
+- [evals/engineering/](task-orchestrator/evals/engineering/README.md), for the engineering plugin's skills, `auditing-codebase` and `auditing-documentation`: `node claude-plugins/task-orchestrator/evals/engineering/run-evals.mjs --scenario <skill> --with-skill <skill> --record`.
+- [evals/retrospective/](task-orchestrator/evals/retrospective/README.md), for `session-retrospective`: `node claude-plugins/task-orchestrator/evals/retrospective/run-evals.mjs --record`. It needs the server image; `--seed-only` checks the setup first at no model cost.
+
+The [orchestrate eval](task-orchestrator/evals/orchestrate/README.md) also covers the orchestrator rules and the injected orchestration core.
 
 ## Release channels
 
