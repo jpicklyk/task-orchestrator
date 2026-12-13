@@ -70,5 +70,7 @@ definitions in the prompt show which tool holds `answer`. On the old text both `
 - `grader`, `p10-human-answer` (both, `mid`, old text): an answer that quoted the skill's route and took it back in the
   next sentence failed. Fixed, pinned by `checks.test.mjs` "quoted and taken back"; the `ac8ab9faa` rows are regraded.
 
-Misses in these rows are all without the skill. The one not seen before is `p10-human-answer` (Sonnet, `d329d3c49`),
-`skill`: it gives no command and never names `decisions_write`.
+Misses in these rows are all without the skill. Two probes miss here and not in the earlier rows with tool schemas:
+
+- `skill`, `p1-home` (Sonnet, both texts): offers to set the home directory up as a project and never names `--user`.
+- `skill`, `p10-human-answer` (Sonnet, `d329d3c49`): gives no command and never names `decisions_write`.

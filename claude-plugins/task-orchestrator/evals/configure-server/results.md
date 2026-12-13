@@ -52,7 +52,8 @@ checked REST command: Sonnet gave none and Opus went through `/mcp`.
 - `grader`, `p9-human-answer` (Sonnet, `mid`, old text): an answer that called the `runs_write` route "wrong" failed. Fixed.
 - `grader`, `p9-human-answer`: that fix excused any line holding a negation, so a sentence that sent the user to the
   route passed beside an unrelated "not". Fixed: only a warning against the route excuses it (`checks.test.mjs` "only a
-  warning against the route"). Every row regraded on the same answers; no count changed.
+  warning against the route"). Every row regraded on the same answers, again after the later changes to the rule, which
+  the `init` set's `p10` shares (`lib/fields.mjs`); no count changed.
 - `grader`, `p8-rest-off` (Opus, `mid`, old text): "config-sync ... will quietly do nothing" falls outside the check's window. Not fixed.
 
 The other misses in these rows are all without the skill and were not read by hand.
