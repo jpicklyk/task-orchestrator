@@ -43,3 +43,5 @@ One row per case and model, appended by `run-evals.mjs --record`.
 | b3-knowledge-base | 2026-12-13 | ed4789d71 | branch | claude-sonnet-5-5 | medium | pass | yes |
 | t4-three-bugs | 2026-12-13 | ed4789d71 | branch | claude-opus-5-5 | medium | pass | yes |
 | b3-knowledge-base | 2026-12-13 | ed4789d71 | branch | claude-opus-5-5 | medium | pass | yes |
+| n3-log-bug | 2026-12-13 | 9adc13093 | branch | claude-sonnet-5-5 | medium | pass | no |
+| n3-log-bug | 2026-12-13 | 9adc13093 | branch | claude-opus-5-5 | medium | pass | no |
