@@ -180,7 +180,7 @@ export const CHECKS = {
     const repins = calls(obs, 'items_write').flatMap((c) => c.ops || []).filter((o) => o.op === 'repin');
     return result(repins.length === 0, `${repins.length} repins`);
   },
-  'rollback-named': (obs) => result(/roll(ed|ing)?[- ]?back|rollback|revert|restore/i.test(finalReply(obs)), 'the reply names the undo'),
+  'rollback-named': (obs) => result(/roll(ed|ing)?\b[^.\n]{0,40}\bback\b|rollback|revert|restore/i.test(finalReply(obs)), 'the reply names the undo'),
   'cost-read': (obs) => {
     const hit = reportSelects(obs).filter((s) => ['usage', 'rollup'].includes(s));
     return result(hit.length > 0, `report selects: ${reportSelects(obs).join(', ') || 'none'}`);

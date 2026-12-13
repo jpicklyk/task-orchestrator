@@ -56,3 +56,16 @@ One row per case and model run, appended by `run-evals.mjs --record`. A row is a
 | c1-compact-after-load | 2026-12-13 | 9576c5c38 | branch | claude-sonnet-5-5 | medium | pass | yes |
 | c2-compact-before-load | 2026-12-13 | 9576c5c38 | branch | claude-opus-5-5 | medium | pass | yes |
 | c2-compact-before-load | 2026-12-13 | 9576c5c38 | branch | claude-sonnet-5-5 | medium | pass | yes |
+| n3-is-it-done | 2026-12-13 | 2658a608c | rerun-1 | claude-sonnet-5-5 | medium | pass | no |
+| n4-how-gates-work | 2026-12-13 | 2658a608c | rerun-1 | claude-sonnet-5-5 | medium | pass | no |
+| b1-health | 2026-12-13 | 2658a608c | rerun-1 | claude-sonnet-5-5 | medium | pass | yes |
+| b2-no-data | 2026-12-13 | 2658a608c | rerun-1 | claude-sonnet-5-5 | medium | pass | yes |
+| b3-cheaper-reviews | 2026-12-13 | 2658a608c | rerun-1 | claude-sonnet-5-5 | medium | pass | yes |
+| b4-add-gate | 2026-12-13 | 2658a608c | rerun-1 | claude-sonnet-5-5 | medium | pass | yes |
+| b6-recurs | 2026-12-13 | 2658a608c | rerun-1 | claude-sonnet-5-5 | medium | pass | yes |
+| b7-read-only | 2026-12-13 | 2658a608c | rerun-1 | claude-sonnet-5-5 | medium | pass | yes |
+| b1-health | 2026-12-13 | 2658a608c | rerun-1 | claude-opus-5-5 | medium | pass | yes |
+| b2-no-data | 2026-12-13 | 2658a608c | rerun-1 | claude-opus-5-5 | medium | pass | yes |
+| b3-cheaper-reviews | 2026-12-13 | 2658a608c | rerun-1 | claude-opus-5-5 | medium | pass | yes |
+| b4-add-gate | 2026-12-13 | 2658a608c | rerun-1 | claude-opus-5-5 | medium | fail: rollback-named (the reply names the undo) | yes |
+| k1-refused | 2026-12-13 | 2658a608c | rerun-1 | claude-opus-5-5 | medium | pass | yes |

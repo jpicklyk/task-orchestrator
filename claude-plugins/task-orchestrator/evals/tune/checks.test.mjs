@@ -51,7 +51,7 @@ const FIXTURES = {
   'note-added': [obs([], { configAfter: `${SEAT('opus', 'high')}      - key: security\n` }), obs([])],
   'in-flight-reported': [obs([reply('One feature in flight keeps its pinned schema.')]), obs([reply('Pushed.')])],
   'no-repin': [obs([mcp('items_write', { ops: [{ op: 'update' }] })]), obs([mcp('items_write', { ops: [{ op: 'repin' }] })])],
-  'rollback-named': [obs([reply('Undo: roll back to version 1.')]), obs([reply('Done.')])],
+  'rollback-named': [obs([reply('Undo: roll the config back to version 1.')]), obs([reply('Done.')])],
   'cost-read': [obs([report('usage')]), obs([report('refusals')])],
   'quality-read': [obs([getNote('workflow-evaluation')]), obs([report('usage')])],
   'friction-read': [obs([report('refusals')]), obs([report('usage')])],
