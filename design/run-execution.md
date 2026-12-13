@@ -8,9 +8,7 @@ A run's mechanics belong to the plugin (zone Z2 Plugin mechanics): opening the r
 
 ## Front door and approval routing
 
-What plan approval sets in motion is a process choice. **Today** plugin text makes it: `claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md:9` calls approval "the green light for the full pipeline" and runs every phase without stopping, so a light project cannot choose to only record the items.
-
-**Target** (boundary decision 16): an `extensions.claude-code` key (name set when it lands) says what approval sets in motion: materialize the items only, materialize and build inline, or materialize and dispatch. Its default is today's behaviour, and each setup template sets it ([0009](decisions/0009-setup-applies-tested-templates.md)). The post-plan hook and skill read it. Also target (boundary decision 26): the skill that agreed the plan stores it as a plan document before `create_tree` on every host; plan mode stays the fast path on Claude Code.
+What plan approval sets in motion is a process choice, and it is project config (boundary decision 16): `extensions.claude-code.plan_approval` is `materialize` (record the items only), `inline` (the session builds them) or `dispatch` (the default), and each setup template sets it ([0009](decisions/0009-setup-applies-tested-templates.md)). The post-plan hook and skill read it. Also target (boundary decision 26): the skill that agreed the plan stores it as a plan document before `create_tree` on every host; plan mode stays the fast path on Claude Code.
 
 `run-wave` is the front door for a wave over items whose queue notes exist: scope, snapshot, plan, worktrees, open, assign, launch, post-run, review, post-merge steps, feature closure, loop. The run helper's `step` subcommand owns that order (next section); the skill's Steps table (`claude-plugins/task-orchestrator/skills/run-wave/SKILL.md`, "Steps 1-9") names the owner of each stage of that sequence.
 

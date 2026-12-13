@@ -94,7 +94,7 @@ security assessment of pending changes) over authoring a custom methodology.
 
 Offer these during customization when a need surfaces that the chosen profile doesn't cover.
 How traits merge with a schema and with each other:
-[config-format.md](config-format.md#trait-merge-semantics).
+[config-format.md](config-format.md#trait-merge-semantics), and for trait resources [its resource merge rules](config-format.md#merge-semantics---read-this-before-combining-traits).
 
 ```yaml
 traits:
