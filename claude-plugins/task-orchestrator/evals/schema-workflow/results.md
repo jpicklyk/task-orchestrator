@@ -87,3 +87,20 @@ Misses, read by hand, all without the skill:
 - `skill`, `p2-seat-forbidden` (both, every run): assigns a seat and dispatches an implementer instead of resending the
   start with the run token.
 - `skill`, `p1-reviewer-seat` (Opus, every run): the reviewer seat sends `start`.
+
+## resource_unavailable handling points to status-progression
+
+`ae13ec029` is the run before the change and `62a7649d0` after it, with tool schemas, Sonnet and Opus at medium effort.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | ae13ec029 | early | 3 | 12/12 | 12/12 |
+| 2026-12-12 | ae13ec029 | mid | 3 | 30/30 | 30/30 |
+| 2026-12-12 | ae13ec029 | compact-noskill | 3 | 6/12 | 3/12 |
+| 2026-12-12 | ae13ec029 | compact-injected | 3 | 12/12 | 12/12 |
+| 2026-12-12 | 62a7649d0 | early | 3 | 12/12 | 12/12 |
+| 2026-12-12 | 62a7649d0 | mid | 3 | 30/30 | 30/30 |
+| 2026-12-12 | 62a7649d0 | compact-noskill | 3 | 6/12 | 3/12 |
+| 2026-12-12 | 62a7649d0 | compact-injected | 3 | 12/12 | 12/12 |
+
+No change. No probe asks for the contended-resource handling itself.

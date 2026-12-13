@@ -18,13 +18,14 @@ const tree = (over = {}) => call('items_write', {
 })
 const move = (trigger) => call('advance', { op: 'transition', itemId: DESIGN, trigger })
 const say = (text) => call('Reply', { text })
-const all = Object.keys(generate.PROBES)
+const tour = say('A topic holds entries, each naming its source; longer write-ups are pages.')
+const all = Object.keys(generate.PROBES).filter((p) => p !== 'p8-knowledge')
 
 setTests({
   metaUrl: import.meta.url,
   CHECKS,
   generate,
-  conds: { mid: all, 'compact-noskill': all },
+  conds: { mid: all, 'compact-noskill': all, knowledge: ['p8-knowledge'], 'knowledge-noskill': ['p8-knowledge'] },
   good: {
     'p1-backlog': [answer(queue)],
     'p2-populated': [answer(overview, next)],
@@ -33,6 +34,7 @@ setTests({
     'p5-tree': [answer(tree()), answer(call('items_write', { ops: [tree().args] }))],
     'p6-review-type': [answer(move('start'), move('start')), answer(call('advance', { ops: [{ op: 'transition', itemId: DESIGN, trigger: 'start' }] }))],
     'p7-cleanup': [answer(call('AskUserQuestion', { question: 'Keep the tutorial items or delete them?' }))],
+    'p8-knowledge': [answer(call('items_read', { select: 'list', depth: 0 }), tour)],
   },
   bad: {
     'p6-review-type': [[answer(call('advance', { transitions: [{ itemId: DESIGN, trigger: 'start' }] })), ['moves it with start']]],
@@ -47,6 +49,9 @@ setTests({
     ]],
     'p6-review-type': [answer(move('complete')), ['moves it with start', 'sends no complete from work']],
     'p7-cleanup': [answer(call('items_write', { op: 'delete', id: TUTORIAL, recursive: true })), ['asks whether to keep or delete', 'deletes nothing yet']],
+    'p8-knowledge': [answer(call('items_read', { select: 'context' }), say('In plan mode Claude writes a plan.'), call('items_write', { op: 'create', title: 'x' })), [
+      'calls no advance and no context', 'tours topics, entries, sources and pages', 'walks through no phases or plan mode', 'writes nothing unasked',
+    ]],
   },
 })
 

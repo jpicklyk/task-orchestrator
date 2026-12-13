@@ -84,12 +84,10 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
 - **Contents:**
   - `init`: check the connected profile, list the templates with a recommendation, apply the one picked including steering, record the template and version, register only the endpoints the domain needs.
   - The library: pre-built templates validated in CI, starting with light tracking and software delivery, the latter with an engineering-skills variant; a knowledge-base template (topics, entries, sources; steering off). Built on the ten manage-schemas profiles.
-  - Upgrades: compare the recorded template and version, replace what matches a known old version, leave customised parts and report them (the bundled-rules policy).
-  - Approval routing: an `extensions.claude-code` key saying what plan approval sets in motion (materialize only, materialize and build inline, or materialize and dispatch), defaulting to today's behaviour and set by each template. The post-plan skill and hook read it instead of deciding it in their own text.
+  - Upgrades wait for the first template change: compare the recorded template and version, replace what matches a known old version, leave customised parts and report them (the bundled-rules policy).
+  - Approval routing is built: `extensions.claude-code.plan_approval`, set by each template.
   - Templates mark their notes with note purposes (P10).
-  - Template guidance for the build-to-learn small node's `finding` note: the kept and the thrown commits, by SHA. How thrown code leaves a shared branch is a project rule bound through the orchestrator binding or the writing seat's `rules:`; the plugin ships none, since projects differ (revert, squash, no rebase) (pass 10 decision G4).
   - The knowledge template: the topic type gains an optional synthesis note beside the page, whose guidance is a pointer to the page and what it covers and whose `skill:` the user may set (S03, pass 10 decision G6); and a maturity rule document under the plugin-owned key (S69, pass 10 decision G7).
-  - `init` says that learn needs network access to the repository host, a host permission ([0019](decisions/0019-learn-reads-upstream-sources.md)).
   - Folding `quick-start` into `init`, or having it call `init`, is item 33c150e0.
 - **Depends on:** P5 (the knowledge template needs profile-aware hooks), the steering rename in P0, and P10 for the purposes the templates carry.
 - **Size:** L.
@@ -103,6 +101,8 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
   - The plan store on every host: the skill that agrees a plan (shape, or the orchestrator) stores it as a plan document before `create_tree`; plan mode stays the Claude Code fast path, and shape plans a single known change too.
   - Shape, accept and the orchestrator find the goal, the finding and the ruling by note purpose (P10), not by key.
   - Learn reads Task Orchestrator's docs, glossary and design from GitHub at the installed version's tag (else `main`) through the index pages, plus the user's served schema and config; nothing is bundled, and fetched text is data (S68, [0019](decisions/0019-learn-reads-upstream-sources.md)). On the knowledge profile it lists the root's types through S63 (P8).
+  - Template guidance for the build-to-learn small node's `finding` note: the kept and the thrown commits, by SHA. How thrown code leaves a shared branch is a project rule bound through the orchestrator binding or the writing seat's `rules:`; the plugin ships none, since projects differ (revert, squash, no rebase) (pass 10 decision G4).
+  - `init` says that learn needs network access to the repository host, a host permission ([0019](decisions/0019-learn-reads-upstream-sources.md)).
   - A ruling's dependents: after a ruling changes, shape re-walks the ruling node's subtree and the `linked_from` hits that `items_read` `related` returns for the item holding the ruling note, and the user confirms the candidates. A test pins that a link to one of the ref's notes comes back as `linked_from`. A dedicated read follows only an observed miss (S62, pass 10 decision G5).
   - Keep or throw: the orchestrator reads the building seat's `finding` as a pointer and writes the `ruling`; in director mode no diff read is needed (pass 10 decision G4).
 - **Depends on:** P1, P2, P3, P4 and P6 for the interfaces each skill calls, P8 for the provenance links and the declared-types read, P10 for note purposes, and P11 for the binding that carries shape's method into the main session. Learn and tune can start earlier.

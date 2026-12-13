@@ -23,8 +23,8 @@ gate enforcement once repinned:
 - In-flight items keep their pinned schema, and so their gate, until they are repinned;
   after a repin, advance no longer checks required notes for them
 - New "bug-fix" creates fail `schema_violation` unless the server declares "bug-fix"
-  (then they take the server's schema); after a repin, existing items resolve the next
-  schema in the fixed order (server "bug-fix", root `default`, server `default`) or none
+  (then they take the server's schema); after a repin, existing items resolve whatever
+  schema still matches their type, or none
 
 This does NOT delete any existing notes or items — it only removes the schema definition.
 ```

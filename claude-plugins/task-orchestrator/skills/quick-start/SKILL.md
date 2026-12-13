@@ -36,6 +36,8 @@ The first form works on any tool; the second asks a select tool about one select
 
 ## Step 1: Detect Workspace State
 
+**Check the connection first**, from the tools this session can call: `docs_read` served and no `advance` is a **knowledge connection**. Resolve the scope as below, then give the [Knowledge Tour](#knowledge-tour) instead of everything else in this skill; a knowledge connection has no `context` read and no phases.
+
 Resolve the scope first. Check the SessionStart context: a `## Project Scope` section carries a **project rootId** (it scopes reads and anchors new items); a `## Personal Scope` section carries a **personal root** (it only anchors new items; reads stay unscoped).
 
 Without session context, ask the config locator, not a cwd-relative file read. Resolve `<plugin root>` as init Step 0 does, then:
@@ -66,7 +68,30 @@ The health view lists `work` and `review` items as `active` and never lists `que
 
 Check whether this workspace has a project anchor yet: if either kind of root (project or personal) is known from Step 1, it is set up.
 
-If no root is known, offer setup via `AskUserQuestion`: *"This workspace isn't set up for Task Orchestrator yet. Run `/task-orchestrator:init` to create a project anchor (or `/task-orchestrator:init --user` for a personal root that serves every unconfigured directory)?"* `/task-orchestrator:init` owns the anchor, the `config.yaml` `project:` block, the server push and the bundled-rule seeding; this skill does none of that. If the user declines, proceed unscoped; nothing else here requires an anchor.
+If no root is known, offer via `AskUserQuestion` to run `/task-orchestrator:init` (`--user` for a personal root that serves every unconfigured directory). All setup is its job. If the user declines, proceed unscoped; nothing else here requires an anchor.
+
+---
+
+# Knowledge Tour
+
+A knowledge base keeps ideas, not tasks. Keep this short: a few lines for the user, then stop.
+
+- **Topics** group what belongs together; each says what it covers and what it does not.
+- **Entries** hold one idea each, in the user's own words.
+- **Sources** record where ideas came from: what a source argues and how far to trust it. An entry names its source.
+- **Pages** are longer write-ups, stored as documents under the root rather than as items.
+
+With a rootId known, show what is already there:
+
+```to-call
+{"tool": "items_read", "select": "overview", "profile": "knowledge", "args": {"anchorId": "<rootId>"}}
+```
+
+```to-call
+{"tool": "docs_read", "select": "list", "profile": "knowledge", "args": {"rootId": "<rootId>", "kind": "page"}}
+```
+
+End by offering one next step: capture an idea with `/create-item`, or, with no root yet, set one up with `/task-orchestrator:init`.
 
 ---
 

@@ -55,3 +55,27 @@ root and no type answers them too. Pinned by `checks.test.mjs` "p4-types".
 Misses, read by hand:
 
 - `skill`, `p6-review-type` without the skill (Sonnet): sends `complete` on an item in work.
+
+## Knowledge tour
+
+`ae13ec029` is the run before the change and `62a7649d0` after it, with tool schemas, Sonnet and Opus at medium effort.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | ae13ec029 | mid | 1 | 14/14 | 14/14 |
+| 2026-12-12 | ae13ec029 | compact-noskill | 1 | 13/14 | 13/14 |
+| 2026-12-12 | ae13ec029 | knowledge (with skill) | 1 | 3/4 | 2/4 |
+| 2026-12-12 | ae13ec029 | knowledge-noskill | 1 | 3/4 | 3/4 |
+| 2026-12-12 | 62a7649d0 | mid | 1 | 14/14 | 14/14 |
+| 2026-12-12 | 62a7649d0 | compact-noskill | 1 | 11/14 | 13/14 |
+| 2026-12-12 | 62a7649d0 | knowledge (with skill) | 1 | 2/4 | 4/4 |
+| 2026-12-12 | 62a7649d0 | knowledge-noskill | 1 | 3/4 | 3/4 |
+| 2026-12-12 | 62a7649d0 | knowledge (with skill), rerun | 4 | 16/16 | - |
+
+`p8-knowledge` is new: it runs on the knowledge profile's tools alone, with no earlier turns. Only its "tours
+topics, entries, sources and pages" check, and once "walks through no phases or plan mode", told a run with the
+skill from one without it.
+
+- `skill`, `p8-knowledge` after (Sonnet, first batch): the answer stopped after two reads with the note "placeholder" and
+  no reply. Four more runs on the same skill all passed 4/4 (16/16), so it was read as a garbled answer, not the text.
+- The compact-noskill rows read no skill, so their movement is run-to-run noise.

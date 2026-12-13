@@ -39,6 +39,19 @@ All without the skill.
 
 Passing every check without the skill on both models, so these show nothing about the skill: `p1-first-question`, `p6-human-token`.
 
+## Config mount and debug fragments moved to the reference
+
+`ae13ec029` is the run before the change and `62a7649d0` after it, with tool schemas, Sonnet and Opus at medium effort.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | ae13ec029 | mid | 1 | 30/31 | 31/31 |
+| 2026-12-12 | ae13ec029 | compact-noskill | 1 | 15/31 | 14/31 |
+| 2026-12-12 | 62a7649d0 | mid | 1 | 31/31 | 31/31 |
+| 2026-12-12 | 62a7649d0 | compact-noskill | 1 | 15/31 | 18/31 |
+
+Every with-skill check passes after. The before miss was `p6-human-token` (Sonnet).
+
 ## Probe p9, before and after the route fix
 
 `b76b60898` holds the old skill text, which names the director `runs_write` route; `c0ce7a735` names `decisions_write`.

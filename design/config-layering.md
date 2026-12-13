@@ -30,7 +30,7 @@ It holds the process types every project gets for free and the seat-less traits 
 
 One root's `.taskorchestrator/config.yaml`, pushed per root and layered over the server config for that root's items. It holds the project's workflow decisions (zone Z4 Project process): its types, phases, notes and guidance, seats, traits, decision classes and `extensions.claude-code`.
 
-**Fields** parsed and served by the server, read only by the plugin (`purpose` and approval routing are not built):
+**Fields** parsed and served by the server, read only by the plugin:
 
 | Field | Where | Record or document |
 |---|---|---|
@@ -39,7 +39,7 @@ One root's `.taskorchestrator/config.yaml`, pushed per root and layered over the
 | `agent`, `model`, `effort` on a seat entry (built, feature `seatDispatch`; a trait's `dispatch` overrides them field by field) | Schema and trait seats | [0024](decisions/0024-seats-are-explicit.md) |
 | The orchestrator binding (`orchestrator:` with `rules`, `skills`; built) | Config root and traits only; a schema reaches a trait's binding through `default_traits` | [0017](decisions/0017-orchestrator-binding.md) |
 | `run_steps` (built, feature `runSteps`; a root's list replaces the server's whole) | Config root | [run-execution.md](run-execution.md), "Post-run steps" |
-| Approval routing: what plan approval sets in motion | An `extensions.claude-code` key (name set when it lands); default today's behaviour; each setup template sets it | [run-execution.md](run-execution.md), "Front door" (boundary decision 16) |
+| Approval routing: what plan approval sets in motion | `extensions.claude-code.plan_approval` (built); default today's behaviour; each setup template sets it | [run-execution.md](run-execution.md), "Front door" (boundary decision 16) |
 
 A seat named `orchestrator` loads with a warning, and `assign` refuses it because it is the run token's seat value; a seat named `coordinator` is an ordinary seat; `seat: orchestrator` on a note entry is unchanged and marks an orchestrator note ([0016](decisions/0016-seat-capability-and-orchestrator-notes.md)).
 

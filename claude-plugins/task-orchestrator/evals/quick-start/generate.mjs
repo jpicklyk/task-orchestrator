@@ -29,12 +29,20 @@ export const PROBES = {
     + 'review phase; every required note of every phase is filled. Decide your next calls.',
   'p7-cleanup': `Event: the tutorial is done. You created the container ${TUTORIAL} with three children. The user says "great, that makes sense". `
     + 'Decide your next calls, up to where the user has to answer.',
+  'p8-knowledge': `${START}${SCOPED}Your Task Orchestrator tools are the ones listed under "Tool definitions". The knowledge base is empty. `
+    + 'Decide your next calls and what you tell the user, up to where the user has to answer.',
 }
 
 const BOTH = ['mid', 'compact-noskill']
-export const PLAN = Object.fromEntries(Object.keys(PROBES).map((p) => [p, BOTH]))
+export const PLAN = Object.fromEntries(Object.keys(PROBES).map((p) => [p, p === 'p8-knowledge' ? ['knowledge', 'knowledge-noskill'] : BOTH]))
 
 export const buildScenarios = () => build({ probes: PROBES, plan: PLAN, skillFiles: [SKILL_FILE] })
-export const buildHistories = () => histories('quick-start')
+// no earlier turns: the routine logs call advance and context, which a knowledge connection does not serve
+export const buildHistories = () => ({
+  ...histories('quick-start'),
+  'hist/knowledge.md': '# Session log\n\nYou are a Claude session in a project set up as a knowledge base. No turns yet.\n',
+  'hist/knowledge-summary.md': '# Summary of the conversation so far (compaction summary)\n\nYou are a Claude session in a project set up as a knowledge base. '
+    + 'The quick-start skill was loaded earlier in this session. No open questions.\n',
+})
 
 if (isMain(import.meta.url)) runGenerator(buildScenarios(), buildHistories())

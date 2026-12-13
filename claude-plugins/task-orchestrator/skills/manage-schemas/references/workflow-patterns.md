@@ -93,8 +93,8 @@ security assessment of pending changes) over authoring a custom methodology.
 ## 3. Cross-Domain Trait Library
 
 Offer these during customization when a need surfaces that the chosen profile doesn't cover.
-Merge rules: base-schema note keys beat trait notes; resources union across traits with
-`exclusive` winning mode conflicts.
+How traits merge with a schema and with each other:
+[config-format.md](config-format.md#trait-merge-semantics), and for trait resources [its resource merge rules](config-format.md#merge-semantics---read-this-before-combining-traits).
 
 ```yaml
 traits:

@@ -70,7 +70,7 @@ An observation takes no container: it is a standalone root with no `parentId`.
 
 Use the chosen container as `parentId`. When the chosen answer is a new container, or none exists yet, create it first with `items_write` `create` and a declared type (Step 4; `container` when the config lists it), then use its id. With only a personal root known, use it as the parent.
 
-Process-global types such as `agent-observation` resolve from the server config wherever they sit (4.0 rule: per-root type, server type, per-root `default`, server `default`), so an observation is created as a standalone depth-0 item of type `agent-observation` with no `parentId`, in line with [adopt-project-scope](../adopt-project-scope/SKILL.md). Existing items under an old Observations container stay where they are.
+Process-global types such as `agent-observation` resolve from the server config wherever they sit, so an observation is created as a standalone depth-0 item of type `agent-observation` with no `parentId`, in line with [adopt-project-scope](../adopt-project-scope/SKILL.md). Existing items under an old Observations container stay where they are.
 
 ## Step 4 - Pick the type and traits
 
@@ -102,7 +102,7 @@ Dedup first (a tree's root only; children inherit): one unscoped search. It stay
 
 A close match, even one with the same title, never stops or delays the create: create the item without asking, then name each match (role and short id) in the Step 7 report. Link, skip and cancel nothing; merging or cancelling a duplicate is the user's call afterwards.
 
-Draft the queue notes first, from the `config effective` answer of Step 4: for the chosen type take the notes of its `schemas[]` entry, then the notes of its traits (the item's `traits`, then the schema's `defaultTraits`). Every note with `role: "queue"` that ANY declaration marks `required` is owed; the base declaration is read first and the first declaration of a key supplies its guidance. Draft each body from the conversation using that note's `guidance` (and run its `skill` if set). Omit a note the conversation cannot fill; never write a blank or invented body (no `createNotes`, which would write a blank row for every key, seat-owned keys included).
+Draft the queue notes first, from the `config effective` answer of Step 4: for the chosen type take the notes of its `schemas[]` entry, then the notes of its traits (the item's `traits`, then the schema's `defaultTraits`). Draft every `role: "queue"` note that any of them marks `required`; Step 6 reads the merged schema and catches what differs. Draft each body from the conversation using that note's `guidance` (and run its `skill` if set). Omit a note the conversation cannot fill; never write a blank or invented body (no `createNotes`, which would write a blank row for every key, seat-owned keys included).
 
 Create the item and its notes in ONE `create_tree` call, which commits all or nothing. A single item (bug, standalone task) is a `root` only, with no `children`; an observation is the same call without `parentId`, tagged `agent-observation` plus one kind tag. Each `notes[]` entry names its item by `itemRef`: `root` or a child `ref`.
 

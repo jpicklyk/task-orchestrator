@@ -35,3 +35,18 @@ No answer used a shape the grader accepts only for guesses (an `operations`, `tr
 regrading the saved answers of these runs changed no count.
 
 Every check passes, with and without the skill, as before.
+
+## Claim release on resource_unavailable
+
+`ae13ec029` is the run before the change and `62a7649d0` after it, with tool schemas, Sonnet and Opus at medium effort.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | ae13ec029 | early | 3 | 18/18 | 18/18 |
+| 2026-12-12 | ae13ec029 | mid | 3 | 36/36 | 36/36 |
+| 2026-12-12 | ae13ec029 | compact-noskill | 3 | 18/18 | 18/18 |
+| 2026-12-12 | 62a7649d0 | early | 3 | 18/18 | 18/18 |
+| 2026-12-12 | 62a7649d0 | mid | 3 | 36/36 | 36/36 |
+| 2026-12-12 | 62a7649d0 | compact-noskill | 3 | 18/18 | 18/18 |
+
+Every check passes before and after.
