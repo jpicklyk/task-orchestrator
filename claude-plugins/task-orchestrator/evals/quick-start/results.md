@@ -58,8 +58,8 @@ Misses, read by hand:
 
 ## Description narrowed (learn added)
 
-`904863bd5` is the run before `quick-start`'s description stopped claiming questions, which `learn` answers. The body
-did not change, and these role-plays read the body only, so a moved count here is run-to-run noise.
+`904863bd5` is the run before `quick-start`'s description stopped claiming questions, which `learn` answers, and
+`09a3b82e5` the run after it. The body did not change, and these role-plays read the body only, so a moved count here is run-to-run noise.
 
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
@@ -67,6 +67,10 @@ did not change, and these role-plays read the body only, so a moved count here i
 | 2026-12-13 | 904863bd5 | compact-noskill | 1 | 13/14 | 13/14 |
 | 2026-12-13 | 904863bd5 | knowledge (with skill) | 1 | 4/4 | 4/4 |
 | 2026-12-13 | 904863bd5 | knowledge-noskill | 1 | 3/4 | 3/4 |
+| 2026-12-13 | 09a3b82e5 | mid | 1 | 14/14 | 14/14 |
+| 2026-12-13 | 09a3b82e5 | compact-noskill | 1 | 14/14 | 14/14 |
+| 2026-12-13 | 09a3b82e5 | knowledge (with skill) | 1 | 4/4 | 4/4 |
+| 2026-12-13 | 09a3b82e5 | knowledge-noskill | 1 | 3/4 | 3/4 |
 
 ## Knowledge tour
 

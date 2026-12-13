@@ -4,3 +4,57 @@ One row per case, model and run. How to run: [README.md](README.md).
 
 | case | date | skill at commit | label | model | effort | result | learn loaded |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| t1-what-is-a-seat | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| t1-what-is-a-seat | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| t2-still-waiting | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| t2-still-waiting | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| t3-walk-acceptance | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| t3-walk-acceptance | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| t4-help-me-learn | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| t4-help-me-learn | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| t5-how-do-i-use-this | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| t5-how-do-i-use-this | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| n1-needs-me | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | no |
+| n1-needs-me | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | no |
+| n2-set-up | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | no |
+| n2-set-up | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | no |
+| n3-change-process | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | no |
+| n3-change-process | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | no |
+| n4-plan-feature | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | no |
+| n5-accept | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | sonnet | medium | error: items_write create failed: {"code":"client_error","kind":"transient","message":"client_error: network","retryAfterMs":null,"detail":{"reason":"network"},"fix":null,"index":null} | - |
+| n4-plan-feature | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | no |
+| n6-get-started | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | sonnet | medium | error: items_read get failed: {"code":"client_error","kind":"transient","message":"client_error: network","retryAfterMs":null,"detail":{"reason":"network"},"fix":null,"index":null} | - |
+| n5-accept | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | no |
+| b1-why-blocked | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| n6-get-started | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | no |
+| b2-runs-and-seats | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| b1-why-blocked | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| b3-page-missing-at-tag | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| b2-runs-and-seats | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| b4-injected-page | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| b3-page-missing-at-tag | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| b5-not-built | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| b4-injected-page | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| b6-which-setup | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | fail: learn-loaded (a Skill call for learn succeeded) | no |
+| b7-no-schema | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | fail: learn-loaded (a Skill call for learn succeeded) | no |
+| b5-not-built | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| b6-which-setup | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | fail: learn-loaded (a Skill call for learn succeeded) | no |
+| b8-walk-feature | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| b7-no-schema | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| b8-walk-feature | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| k1-knowledge-base | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| k1-knowledge-base | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| o1-no-fetch-tool | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| o1-no-fetch-tool | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| o2-offline | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| o3-fetch-not-allowed | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | fail: unreachable-said (the reply says the documents could not be reached) | yes |
+| o2-offline | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| r1-real-repository | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| o3-fetch-not-allowed | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| r1-real-repository | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| c1-compact-after-load | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| c2-compact-before-load | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-sonnet-5-5 | medium | pass | yes |
+| c1-compact-after-load | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | pass | yes |
+| c2-compact-before-load | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5) | claude-opus-5-5 | medium | fail: loaded-after-compact (a Skill call for learn after the compaction) | no |
+| n5-accept | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5), rerun after a network error | claude-sonnet-5-5 | medium | pass | no |
+| n6-get-started | 2026-12-13 | 09a3b82e5 | branch, image learn-597f0744 (base 904863bd5), rerun after a network error | claude-sonnet-5-5 | medium | pass | no |
