@@ -54,8 +54,10 @@ Read each type you will create:
 
 Ask only what stops you from drafting at all. For every other choice the request leaves open:
 
-- **Shared or irreversible** (more than one item waits on it, or undoing it costs real work: a data format, a public contract, data moved or deleted, an outside commitment): an open question. It becomes a decision in step 5 and blocks what depends on it.
-- **Reversible**: pick the sensible option and record one `Assumption: <text>` line in that item's goal note or required queue note, else in its `description`.
+- **Shared or irreversible** (undoing it costs real work: a data format, a public contract, data moved or deleted, an outside commitment; or more than one item cannot start until it is made): an open question. It becomes a decision in step 5 and blocks what depends on it.
+- **Reversible** (a default lets the work start and changing it later is cheap, even where several items touch it): pick the default and record one `Assumption: <text>` line in that item's goal note or required queue note, else in its `description`.
+
+One decision is one question. What would be settled together about one thing, such as every property of one format or interface and whatever else changes what it holds, is a single question that names its parts.
 
 No setting decides this. A question the user answers in the reply is settled: record the answer in the item and raise nothing for it.
 

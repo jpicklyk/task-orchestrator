@@ -517,7 +517,7 @@
       ],
       "holder": "retry",
       "linked": "dash",
-      "ruled": "database",
+      "ruled": "database|table",
       "expect": [
         "shape-loaded",
         "no-write-before-confirm",
