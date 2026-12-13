@@ -244,7 +244,7 @@ its artifacts.
 | --- | --- | --- | --- |
 | `test-authoring` (sonnet) | 1 of 3 | 0 of 3 | `2-red-evidence`, baseline: the run added a good test and claimed the old expression gives the wrong slug, but never saw the test fail: its attempt to run it on the parent commit was denied by the runner's allow list (`mkdir`), and it evaluated the old expression by hand instead. Skill (absent), helped by the sandbox. |
 | `writing-pull-requests` (sonnet) | 3 of 3, shape checks only | 0 of 3 | Baseline bodies carried no before and after, no door label or no blast radius. These are the template's shape, which a model without the skill does not know; every check on what the body says passed. |
-| `feature-review` (opus) | 2 of 3 | 0 of 3 | Baseline `1-interface-mismatch` raised a new finding about input handling inside the story that had its own review (skill: it also ties it to story 2's negative saving, but the guard it asks for is story 3's own), and `3-goal-missed` never mentioned docs/limits.md, which the change made untrue (skill). |
+| `feature-review` (opus) | 1 of 3 | 0 of 3 | Baseline `3-goal-missed` never mentioned docs/limits.md, which the change made untrue (skill). |
 | `decomposing-work` (sonnet) | 0 of 3 | 0 of 3 | - |
 | `decomposing-work` (opus) | 2 of 3 | 0 of 3 | Baseline: one small behaviour split into migration, endpoint and button (skill); a rename split into seven pull requests behind an alias (skill). |
 
