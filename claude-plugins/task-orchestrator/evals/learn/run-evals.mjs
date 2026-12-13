@@ -110,7 +110,7 @@ export const tagOf = (pluginDir) =>
   `v${JSON.parse(readFileSync(join(pluginDir, '.claude-plugin', 'plugin.json'), 'utf8')).version}`;
 
 /** Everything a run could change: the items under the root with their notes, edges, documents, decisions and config. */
-async function snapshot(base, rootId) {
+export async function snapshot(base, rootId) {
   const listed = await read(base, 'items_read', { select: 'list', ancestorId: rootId, limit: 200 });
   const items = [];
   const edges = new Map();

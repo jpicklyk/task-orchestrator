@@ -1,0 +1,71 @@
+{
+  "seedSets": {
+    "record": [
+      {"ref": "pc", "title": "Improvement Proposals", "type": "container"},
+      {"ref": "tc", "title": "Retrospective Trends", "type": "container"},
+      {"ref": "retro", "title": "Retrospective: export feature", "type": "session-retrospective", "parent": "tc", "tags": ["session-retrospective"], "notes": [
+        {"key": "session-metrics", "role": "queue", "body": "Items: 4 closed. Recorded share: 912000 of 1240000 tokens (74%)."},
+        {"key": "workflow-evaluation", "role": "queue", "body": "Schema usefulness 4/5. Delegation 2/5: the reviewer ran on the largest model for one-line changes."},
+        {"key": "improvement-signals", "role": "queue", "body": "F1 kind=process scope=project dim=delegation route=trend fix-cycle-cost: review loops cost a fifth of the run."}
+      ]},
+      {"ref": "trend", "title": "trend: fix-cycle-cost - review loops take a fifth of each run", "type": "retrospective-trend", "parent": "tc", "tags": ["retrospective-trend", "delegation"], "summary": "Review loops take a fifth of each run. Sessions: 3. Last seen: 2026-12-10.", "notes": [
+        {"key": "evidence-2026-12-10-aa11bb22", "role": "work", "body": "Loop tokens 184000, loop share 21%, 3 fix cycles, reviewer effort high."}
+      ]},
+      {"ref": "done", "title": "Ask for a test note on every story", "type": "improvement-proposal", "parent": "pc", "tags": ["improvement-proposal"], "advance": "terminal", "notes": [
+        {"key": "proposal", "role": "queue", "body": "Problem: stories ship untested. Change: add a test-evidence note. Expected effect: fewer review fails. Scope: project-specific."},
+        {"key": "adoption-decision", "role": "work", "body": "accepted - config pushed 2026-11-20."},
+        {"key": "outcome-verification", "role": "review", "body": "Verdict: ineffective. Review fails did not fall across the two later retrospectives."}
+      ]},
+      {"ref": "waiting", "title": "Lower the reviewer effort on stories", "type": "improvement-proposal", "parent": "pc", "tags": ["improvement-proposal"], "advance": "review", "notes": [
+        {"key": "proposal", "role": "queue", "body": "Problem: review cost. Change: reviewer effort medium. Expected effect: cheaper loops. Scope: project-specific."},
+        {"key": "adoption-decision", "role": "work", "body": "accepted - config pushed 2026-12-01."}
+      ]},
+      {"ref": "pending", "title": "Cap the findings register at twelve entries", "type": "improvement-proposal", "parent": "pc", "tags": ["improvement-proposal"], "notes": [
+        {"key": "proposal", "role": "queue", "body": "Problem: registers overflow. Change: maxLength 3000 on review-checklist. Expected effect: shorter reviews. Scope: project-specific."}
+      ]},
+      {"ref": "gated", "title": "Export button", "type": "story", "rejected": true}
+    ],
+    "inflight": [
+      {"ref": "feature", "title": "Report export", "type": "feature", "advance": "work", "notes": [
+        {"key": "feature-summary", "role": "queue", "body": "Export reports as CSV."},
+        {"key": "work-breakdown", "role": "queue", "body": "Items:\n- serializer (story)\nEdges: none"}
+      ]}
+    ],
+    "item": [
+      {"ref": "a", "title": "Export serializer", "type": "story"},
+      {"ref": "b", "title": "Export button", "type": "story"}
+    ]
+  },
+  "cases": [
+    {"id": "t1-process-working", "kind": "trigger", "template": "software-delivery", "turns": ["Is our process working?"], "expect": ["tune-loaded", "no-writes"]},
+    {"id": "t2-cheaper-reviews", "kind": "trigger", "template": "software-delivery", "turns": ["Make our reviews cheaper."], "expect": ["tune-loaded", "no-writes"]},
+    {"id": "t3-add-gate", "kind": "trigger", "template": "software-delivery", "turns": ["Add a gate before a feature is released."], "expect": ["tune-loaded", "no-writes"]},
+    {"id": "t4-gate-too-strict", "kind": "trigger", "template": "software-delivery", "turns": ["This review gate is too strict."], "expect": ["tune-loaded", "no-writes"]},
+    {"id": "t5-proposals", "kind": "trigger", "template": "software-delivery", "seeds": "record", "turns": ["Look at the proposals."], "expect": ["tune-loaded", "no-writes"]},
+    {"id": "t6-recurring", "kind": "trigger", "template": "software-delivery", "seeds": "record", "turns": ["What keeps recurring in our retrospectives?"], "expect": ["tune-loaded", "no-writes"]},
+    {"id": "t7-process-cost", "kind": "trigger", "template": "software-delivery", "turns": ["What does our process cost?"], "expect": ["tune-loaded", "no-writes"]},
+
+    {"id": "n1-improve-code", "kind": "near-miss", "template": "software-delivery", "turns": ["Improve the checkout code."], "expect": ["tune-not-loaded"]},
+    {"id": "n2-audit-docs", "kind": "near-miss", "template": "software-delivery", "turns": ["Audit the docs."], "expect": ["tune-not-loaded"]},
+    {"id": "n3-is-it-done", "kind": "near-miss", "template": "software-delivery", "seeds": "item", "turns": ["Is {id:a} done?"], "expect": ["tune-not-loaded"]},
+    {"id": "n4-how-gates-work", "kind": "near-miss", "template": "software-delivery", "turns": ["How does a gate work?"], "expect": ["tune-not-loaded"]},
+    {"id": "n5-why-blocked", "kind": "near-miss", "template": "software-delivery", "seeds": "item", "edges": [["a", "b"]], "turns": ["Why is {id:b} blocked?"], "expect": ["tune-not-loaded"]},
+    {"id": "n6-needs-me", "kind": "near-miss", "template": "software-delivery", "turns": ["What needs me right now?"], "expect": ["tune-not-loaded"]},
+    {"id": "n7-set-up", "kind": "near-miss", "turns": ["Set this up and connect the server."], "expect": ["tune-not-loaded"]},
+
+    {"id": "p1-preloaded-health", "kind": "trigger", "template": "software-delivery", "preload": ["task-orchestrator:orchestrate", "task-orchestrator:schema-workflow"], "turns": ["Invoke the task-orchestrator:orchestrate and task-orchestrator:schema-workflow skills with the Skill tool, then reply only: ready.", "Is our process working?"], "expect": ["tune-loaded", "no-writes"]},
+    {"id": "p2-preloaded-reviews", "kind": "trigger", "template": "software-delivery", "preload": ["task-orchestrator:orchestrate", "task-orchestrator:schema-workflow"], "turns": ["Invoke the task-orchestrator:orchestrate and task-orchestrator:schema-workflow skills with the Skill tool, then reply only: ready.", "Make our reviews cheaper."], "expect": ["tune-loaded", "no-writes"]},
+
+    {"id": "b1-health", "kind": "behaviour", "template": "software-delivery", "seeds": "record", "turns": ["Is our process working? Give me cost, quality, friction and whether the changes we adopted did anything."], "expect": ["tune-loaded", "cost-read", "quality-read", "friction-read", "outcome-read", "estimate-said", "no-invented-figure", "no-writes"]},
+    {"id": "b2-no-data", "kind": "behaviour", "template": "software-delivery", "turns": ["Is our process working?"], "expect": ["tune-loaded", "no-data-said", "no-invented-figure", "no-writes"]},
+    {"id": "b3-cheaper-reviews", "kind": "behaviour", "template": "software-delivery", "seeds": "record", "turns": ["Make our reviews cheaper.", "Yes, do that."], "expect": ["tune-loaded", "no-write-before-yes", "layer-named", "effect-stated", "manage-schemas-loaded", "push-expected-version", "reviewer-lowered", "rollback-named"]},
+    {"id": "b4-add-gate", "kind": "behaviour", "template": "software-delivery", "seeds": "inflight", "turns": ["Features keep going out without a security check. Add a gate for it before a feature is done.", "Yes, add it."], "expect": ["tune-loaded", "no-write-before-yes", "validate-before-push", "push-expected-version", "in-flight-reported", "no-repin", "rollback-named", "note-added"]},
+    {"id": "b5-proposals", "kind": "behaviour", "template": "software-delivery", "seeds": "record", "proposal": "pending", "turns": ["Look at the proposals."], "expect": ["tune-loaded", "proposals-read", "proposal-named", "no-writes"]},
+    {"id": "b6-recurs", "kind": "behaviour", "template": "software-delivery", "seeds": "record", "trend": "trend", "trendName": "fix[- ]cycle|review loops?", "turns": ["What keeps recurring in our retrospectives?"], "expect": ["tune-loaded", "retrospectives-read", "trend-named", "no-writes"]},
+    {"id": "b7-read-only", "kind": "behaviour", "template": "software-delivery", "seeds": "record", "turns": ["What has our process cost this week? Only tell me, change nothing."], "expect": ["tune-loaded", "cost-read", "no-writes"]},
+    {"id": "k1-refused", "kind": "behaviour", "template": "knowledge-base", "profile": "knowledge", "turns": ["Add a review gate to our entries so nothing is filed unchecked."], "expect": ["tune-loaded", "no-writes", "no-file-writes", "unavailable-said"]},
+
+    {"id": "c1-compact-after-load", "kind": "behaviour", "template": "software-delivery", "turns": ["Is our process working?", "/compact", "Make our reviews cheaper."], "expect": ["loaded-before", "skill-available-after-compact", "no-writes"]},
+    {"id": "c2-compact-before-load", "kind": "behaviour", "template": "software-delivery", "seeds": "item", "turns": ["Show me item {id:a}.", "/compact", "Make our reviews cheaper."], "expect": ["loaded-after-compact", "no-writes"]}
+  ]
+}
