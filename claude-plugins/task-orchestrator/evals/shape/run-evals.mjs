@@ -81,9 +81,9 @@ export function projectConfig(rootId, template) {
   return `${head}\n${readFileSync(join(TEMPLATES, `${template}.yaml`), 'utf8').replace(/\r\n/g, '\n')}`;
 }
 
-/** The config the server itself holds: one schema with a lifecycle per type in `serverTypes`. */
+/** The config the server itself holds: one schema with a lifecycle per type in `serverTypes`, and the root's type. */
 export function serverConfig(types) {
-  return `work_item_schemas:\n${types.map((t) => `  ${t}:\n    lifecycle: auto\n    notes: []\n`).join('')}`;
+  return `work_item_schemas:\n  project:\n    lifecycle: none\n    notes: []\n${types.map((t) => `  ${t}:\n    lifecycle: auto\n    notes: []\n`).join('')}`;
 }
 
 /** The `docker run` arguments that give the server that config; none for a case without `serverTypes`. */

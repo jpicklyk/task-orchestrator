@@ -152,5 +152,5 @@ test('the runner takes a repeatable case and model, and writes a project block f
 test('the capture case runs on a server that holds a type with a lifecycle', () => {
   const [kb] = loadCases(['b3']).cases;
   assert.deepEqual(kb.serverTypes, ['agent-observation']);
-  assert.match(serverConfig(kb.serverTypes), /^work_item_schemas:\n  agent-observation:\n    lifecycle: auto\n/);
+  assert.match(serverConfig(kb.serverTypes), /\n  agent-observation:\n    lifecycle: auto\n/);
 });
