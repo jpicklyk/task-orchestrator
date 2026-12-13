@@ -9,6 +9,7 @@ A typed way in for the user.
 - `shape`
 - `learn`
 - `accept`
+- `tune`
 - `director`
 - `run-audit`
 - `work-summary`

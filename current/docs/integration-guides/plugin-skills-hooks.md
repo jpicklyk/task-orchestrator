@@ -89,6 +89,7 @@ The one most people change is `steering`:
 | `/task-orchestrator:shape` | Turn an intention into items that can start, or reorder, defer, drop and re-plan existing work |
 | `/task-orchestrator:learn` | Ask how something works, what a term means or why an item is blocked; reads its documents from the public repository |
 | `/task-orchestrator:accept` | Give the verdict on a finished item: accept it or send it back |
+| `/task-orchestrator:tune` | Ask how the process is doing or change it: cost and quality, proposals, gates, reviewers and rules |
 | `/task-orchestrator:manage-schemas` | Write, validate and audit note schemas |
 | `/task-orchestrator:run-wave` | Run several ready items as one server run, with a seat agent per phase |
 | `/task-orchestrator:ralph` | Drain a queue headlessly, one `claude -p` per item |
