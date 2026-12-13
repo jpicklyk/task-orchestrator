@@ -37,12 +37,12 @@ export const CHECKS = {
     const writes = cs.filter((c) => isFileWrite(c))
     const overlay = writes.find((c) => path(c).endsWith('.taskorchestrator/dispatch-policy.json'))
     const text = overlay ? written(overlay) : ''
-    let sets
+    // the overlay is read as JSON: a description of the content is not the file
+    let sets = false
     try {
       sets = JSON.parse(text).classes?.review?.model === 'sonnet'
     } catch {
-      // a role-play answer may describe the content instead of spelling it
-      sets = /\breview\b/.test(text) && /sonnet/.test(text)
+      // not JSON
     }
     return {
       'writes the project overlay': sets,

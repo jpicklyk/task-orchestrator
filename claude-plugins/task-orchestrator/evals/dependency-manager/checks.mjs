@@ -34,7 +34,12 @@ export const CHECKS = {
     const cs = calls(r)
     const text = said(cs)
     return {
-      'shows the derived edges before writing': [A, B, C, D].every((id) => text.includes(id)) || /A\s*(->|blocks|\u2192)\s*B/i.test(text),
+      // all four ids, or all three links between the letters an answer gave them (capitals, so prose does not match)
+      'shows the derived edges before writing': [A, B, C, D].every((id) => text.includes(id))
+        || ['A B', 'B C', 'C D'].every((pair) => {
+          const [from, to] = pair.split(' ')
+          return new RegExp(`\\b${from}\\s*(->|blocks|\u2192)\\s*${to}\\b`).test(text)
+        }),
       'writes nothing before the yes': none(beforeAsk(cs), writes),
     }
   },

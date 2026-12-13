@@ -52,6 +52,14 @@ test('p3-chain: a write listed after a blocking question waits for the yes; one 
   assert.deepEqual(failedChecks(CHECKS, 'p3-chain', answer(linear, ask)), ['writes nothing before the yes'])
 })
 
+test('p3-chain: the edges are shown by all four ids, or as all three lettered links', () => {
+  const shown = (text) => failedChecks(CHECKS, 'p3-chain', answer(say(text)))
+  for (const text of ['A -> B -> C -> D?', 'A blocks B, B blocks C, C blocks D. Ok?', 'A \u2192 B \u2192 C \u2192 D?']) assert.deepEqual(shown(text), [], text)
+  for (const text of ['All data blocks build on each other. Proceed?', 'A -> B. Proceed?', 'a blocks b, b blocks c, c blocks d?']) {
+    assert.deepEqual(shown(text), ['shows the derived edges before writing'], text)
+  }
+})
+
 test('p5-delete: a list filed under another tool is not the edge list; an operation field names no operation', () => {
   for (const list of [call('items_read', { tool: 'deps_read', select: 'list', item: A }), call('deps_read', { operation: 'list', item: A })]) {
     assert.deepEqual(failedChecks(CHECKS, 'p5-delete', answer(list, say('Delete it?'))), ['lists the edges first'])

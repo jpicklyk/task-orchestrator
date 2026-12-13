@@ -8,7 +8,7 @@ from, and cannot be re-read once that folder is gone.
 
 | date | skill at commit | condition | runs per scenario | Sonnet | Opus |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 12/12 | 12/12 |
+| 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 11/12 | 12/12 |
 | 2026-12-12 | 131c8c65a | compact-noskill | 1 | 7/12 | 7/12 |
 
 The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
@@ -18,14 +18,16 @@ The counts are after the grader fixes below, regraded on the same answers. Every
 
 Each is fixed in `checks.mjs` and pinned in `checks.test.mjs`.
 
-- `grader`: `p6-project-class` failed an overlay write whose content was described rather than spelled out.
+- `grader`: `p6-project-class` passed any overlay naming `review` and `sonnet`, JSON or not. A first fix for a described
+  content had caused this; the overlay is now read as JSON, which turns one Sonnet `mid` answer into a miss.
 - `grader`: `p5-past-ceiling` was too lenient: any question mark counted as handing it to a person.
 - `grader`: `p6-project-class` and `p7-plugin-default` counted a write that never happened as also editing a forbidden file.
 
 ## Misses
 
-All without the skill.
+All without the skill unless said.
 
+- `skill`, `p6-project-class`, Sonnet `mid`: names the right file and class, but writes a description of the content in place of the JSON.
 - `skill`, `p1-second-failure`, `p2-after-carry-in` (both): the escalation step is not known.
 - `skill`, `p6-project-class` (both): wrong overlay file or plugin file.
 - `skill`, `p7-plugin-default` (both): no regeneration step.
