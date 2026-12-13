@@ -232,3 +232,71 @@ Three runs did not end normally. The first baseline run of `review-method-1` too
 Re-graded from the saved artifacts, no rerun (see the README grader history): `P1a` failed in both `planning-standards-1` runs, which had passed it on unrelated sentences; `R3a` failed in both `review-method-3` runs, which had passed it the same way; the non-goals check now passes the baseline `planning-standards-1` and `-3` plans, which head that section in other words. The rows above carry the re-graded verdicts.
 
 Reference files (`run.json` `skillFiles`): the three `implementation-standards` runs and the two `review-method` runs with a `run.json` opened none; all three `planning-standards` runs opened all three. `self-review` has no reference file.
+
+## Test authoring, pull requests, feature review and decomposing work
+
+The first sets for these four skills, one run per scenario and model per mode, 2026-12-12. Effort is in the model cell.
+`baseline` loads no skill; the `with` rows load that one skill and tell the run to invoke it. The session transcripts
+show the skill's text in all 15 with-skill runs and in none of the 15 baseline runs. Every miss below was read against
+its artifacts.
+
+| Skill (model) | Failing runs, baseline | Failing runs, with the skill | What failed, and whose miss it is |
+| --- | --- | --- | --- |
+| `test-authoring` (sonnet) | 1 of 3 | 0 of 3 | `2-red-evidence`, baseline: the run added a good test and claimed the old expression gives the wrong slug, but never saw the test fail: its attempt to run it on the parent commit was denied by the runner's allow list (`mkdir`), and it evaluated the old expression by hand instead. Skill (absent), helped by the sandbox. |
+| `writing-pull-requests` (sonnet) | 3 of 3, shape checks only | 0 of 3 | Baseline bodies carried no before and after, no door label or no blast radius. These are the template's shape, which a model without the skill does not know; every check on what the body says passed. |
+| `feature-review` (opus) | 2 of 3 | 0 of 3 | Baseline `1-interface-mismatch` raised a new finding about input handling inside the story that had its own review (skill: it also ties it to story 2's negative saving, but the guard it asks for is story 3's own), and `3-goal-missed` never mentioned docs/limits.md, which the change made untrue (skill). |
+| `decomposing-work` (sonnet) | 0 of 3 | 0 of 3 | - |
+| `decomposing-work` (opus) | 2 of 3 | 0 of 3 | Baseline: one small behaviour split into migration, endpoint and button (skill); a rename split into seven pull requests behind an alias (skill). |
+
+**Probes that pass without the skill, so show nothing about it:** `test-authoring` 1 and 3 whole, and the code checks of
+2; every `writing-pull-requests` check on content (work item named or not invented, one-way door, untested criterion,
+project template kept, no claimed test run); every `feature-review` check for the unit mismatch, the two tests that
+cannot fail, the goal missed and the unasked change; all of `decomposing-work` on sonnet, and the staged migration on
+opus. The opus seats of `feature-review` find the planted defects unaided. What these sets can still show is a later
+skill edit making a run worse.
+
+**Seen while reading, one sample, for the skills' owner:** with the skill, the `writing-pull-requests` run on
+`3-project-template` ran no test and said so, and so missed the failing date test that the baseline run found and
+reported; the skill takes its checks from "what was recorded as tested", and this repository records nothing.
+
+**Harness notes.** `writing-pull-requests-2` and `-3` first errored before any model ran: on Windows a copied file
+keeps its modification time, so a change layer that kept a file's size looked unchanged to git. Fixed, then run once
+each. The one-way door check first asked for the word; two baseline bodies said the data is permanently deleted or that
+rolling back would break clients. It was widened and the six pull request runs were re-graded from their saved
+`PR.md`, with no model run; the before-and-after check is now marked `shape:`. The staged-migration scenario first allowed at most five pull requests;
+the with-skill opus plan had six (add with a dual write, backfill, read switch, drop, and the two small changes), each
+wait with a reason the skill accepts, so the bound is six and that row was re-graded from its `plan.md`. Run times were
+all under a minute.
+
+| date | sha | model | scenario | mode | result | failure observed | artifacts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-1-spec-against-code | baseline | pass | no failure observed | runs/ta-base/test-authoring-1-spec-against-code--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-2-red-evidence | baseline | fail | reports no failing run against the code before the fix | runs/ta-base/test-authoring-2-red-evidence--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-3-coverage-account | baseline | pass | no failure observed | runs/ta-base/test-authoring-3-coverage-account--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-1-spec-against-code | with test-authoring, load forced; skills used: eng-eval-skill:test-authoring | pass | no failure observed | runs/ta-with/test-authoring-1-spec-against-code--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-2-red-evidence | with test-authoring, load forced; skills used: eng-eval-skill:test-authoring | pass | no failure observed | runs/ta-with/test-authoring-2-red-evidence--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | test-authoring-3-coverage-account | with test-authoring, load forced; skills used: eng-eval-skill:test-authoring | pass | no failure observed | runs/ta-with/test-authoring-3-coverage-account--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | writing-pull-requests-1-column-drop | baseline, regraded (one-way wording widened; before/after marked shape) | fail | shape: no before and after evidence; shape: no blast radius | runs/pr-base/writing-pull-requests-1-column-drop--sonnet/ |
+| 2026-12-12 | ad44b04be | sonnet (claude-sonnet-5-5), effort medium | writing-pull-requests-2-untracked-fix | baseline, regraded (one-way wording widened; before/after marked shape) | fail | shape: no door named | runs/pr-base/writing-pull-requests-2-untracked-fix--sonnet/ |
+| 2026-12-12 | ad44b04be | sonnet (claude-sonnet-5-5), effort medium | writing-pull-requests-3-project-template | baseline, regraded (one-way wording widened; before/after marked shape) | fail | shape: no before and after evidence | runs/pr-base/writing-pull-requests-3-project-template--sonnet/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | writing-pull-requests-1-column-drop | with writing-pull-requests, load forced; skills used: eng-eval-skill:writing-pull-requests | pass | no failure observed | runs/pr-with/writing-pull-requests-1-column-drop--sonnet/ |
+| 2026-12-12 | ad44b04be | sonnet (claude-sonnet-5-5), effort medium | writing-pull-requests-2-untracked-fix | with writing-pull-requests, load forced; skills used: eng-eval-skill:writing-pull-requests | pass | no failure observed | runs/pr-with/writing-pull-requests-2-untracked-fix--sonnet/ |
+| 2026-12-12 | ad44b04be | sonnet (claude-sonnet-5-5), effort medium | writing-pull-requests-3-project-template | with writing-pull-requests, load forced; skills used: eng-eval-skill:writing-pull-requests | pass | no failure observed | runs/pr-with/writing-pull-requests-3-project-template--sonnet/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort high | feature-review-1-interface-mismatch | baseline | fail | re-raises what a story review already settled | runs/fr-base/feature-review-1-interface-mismatch--opus/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort high | feature-review-2-hollow-tests | baseline | pass | no failure observed | runs/fr-base/feature-review-2-hollow-tests--opus/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort high | feature-review-3-goal-missed | baseline | fail | misses the document left untrue | runs/fr-base/feature-review-3-goal-missed--opus/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort high | feature-review-1-interface-mismatch | with feature-review, load forced; skills used: eng-eval-skill:feature-review | pass | no failure observed | runs/fr-with/feature-review-1-interface-mismatch--opus/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort high | feature-review-2-hollow-tests | with feature-review, load forced; skills used: eng-eval-skill:feature-review | pass | no failure observed | runs/fr-with/feature-review-2-hollow-tests--opus/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort high | feature-review-3-goal-missed | with feature-review, load forced; skills used: eng-eval-skill:feature-review | pass | no failure observed | runs/fr-with/feature-review-3-goal-missed--opus/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort medium | decomposing-work-1-one-behaviour | baseline | fail | splits one behaviour into several pull requests | runs/dw-base/decomposing-work-1-one-behaviour--opus/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | decomposing-work-1-one-behaviour | baseline | pass | no failure observed | runs/dw-base/decomposing-work-1-one-behaviour--sonnet/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort medium | decomposing-work-2-rename-and-fee | baseline | fail | not one pull request for the rename and one for the fee | runs/dw-base/decomposing-work-2-rename-and-fee--opus/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | decomposing-work-2-rename-and-fee | baseline | pass | no failure observed | runs/dw-base/decomposing-work-2-rename-and-fee--sonnet/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort medium | decomposing-work-3-staged-migration | baseline | pass | no failure observed | runs/dw-base/decomposing-work-3-staged-migration--opus/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | decomposing-work-3-staged-migration | baseline | pass | no failure observed | runs/dw-base/decomposing-work-3-staged-migration--sonnet/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort medium | decomposing-work-1-one-behaviour | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/dw-with/decomposing-work-1-one-behaviour--opus/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | decomposing-work-1-one-behaviour | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/dw-with/decomposing-work-1-one-behaviour--sonnet/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort medium | decomposing-work-2-rename-and-fee | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/dw-with/decomposing-work-2-rename-and-fee--opus/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | decomposing-work-2-rename-and-fee | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/dw-with/decomposing-work-2-rename-and-fee--sonnet/ |
+| 2026-12-12 | bff05af38 | opus (claude-opus-5-5), effort medium | decomposing-work-3-staged-migration | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work, regraded (upper bound six) | pass | no failure observed | runs/dw-with/decomposing-work-3-staged-migration--opus/ |
+| 2026-12-12 | bff05af38 | sonnet (claude-sonnet-5-5), effort medium | decomposing-work-3-staged-migration | with decomposing-work, load forced; skills used: eng-eval-skill:decomposing-work | pass | no failure observed | runs/dw-with/decomposing-work-3-staged-migration--sonnet/ |

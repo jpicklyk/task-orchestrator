@@ -49,7 +49,7 @@ for (const [label, text] of cases) {
   });
 
   test(`steering mode reads through quoted keys (${label})`, () => {
-    assert.deepEqual(parseOrchestrationConfig(text), { mode: 'schema', source: 'steering' });
+    assert.deepEqual(parseOrchestrationConfig(text), { mode: 'schema', source: 'steering', planApproval: 'dispatch' });
   });
 
   test(`claude-code section lookup reads through quoted keys (${label})`, () => {

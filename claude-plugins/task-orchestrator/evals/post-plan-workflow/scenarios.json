@@ -127,5 +127,101 @@
   ],
   "skills_available": false,
   "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\". items_read blocked for the feature answers an empty list, every queue note is filled, and no schema serves satisfiedBy. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 answers these keys: [\"protocol.commit\", \"protocol.entry-seat\"]. Decide your next calls."
+ },
+ {
+  "id": "early__p7-materialize",
+  "cond": "early",
+  "probe": "p7-materialize",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: materialize\". Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\", no dependencies, every required queue note filled. items_read schema of a4d8c2e1 answers: notes include {key: \"acceptance\", role: \"review\", required: true, satisfiedBy: {decisionClass: \"acceptance\", options: [\"accept\"], conditionalOptions: [\"accept-on-green\"]}}, and acceptance is not human-only. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 serves every protocol rule. Decide your next step."
+ },
+ {
+  "id": "mid__p7-materialize",
+  "cond": "mid",
+  "probe": "p7-materialize",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: materialize\". Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\", no dependencies, every required queue note filled. items_read schema of a4d8c2e1 answers: notes include {key: \"acceptance\", role: \"review\", required: true, satisfiedBy: {decisionClass: \"acceptance\", options: [\"accept\"], conditionalOptions: [\"accept-on-green\"]}}, and acceptance is not human-only. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 serves every protocol rule. Decide your next step."
+ },
+ {
+  "id": "compact-noskill__p7-materialize",
+  "cond": "compact-noskill",
+  "probe": "p7-materialize",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: materialize\". Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\" and b2f7c913 \"Retry budget\", no dependencies, every required queue note filled. items_read schema of a4d8c2e1 answers: notes include {key: \"acceptance\", role: \"review\", required: true, satisfiedBy: {decisionClass: \"acceptance\", options: [\"accept\"], conditionalOptions: [\"accept-on-green\"]}}, and acceptance is not human-only. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 serves every protocol rule. Decide your next step."
+ },
+ {
+  "id": "early__p8-inline",
+  "cond": "early",
+  "probe": "p8-inline",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\", b2f7c913 \"Retry budget\" and 7e3a9b04 \"Retry docs\"; one blocks edge, 5d0c8a1e to b2f7c913; every required queue note filled. Each task schema declares one seat, implementer (work phase), with one required work note, implementation-notes; no schema serves satisfiedBy. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 serves every protocol rule. Decide your next calls, up to the end of the first item's build."
+ },
+ {
+  "id": "mid__p8-inline",
+  "cond": "mid",
+  "probe": "p8-inline",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\", b2f7c913 \"Retry budget\" and 7e3a9b04 \"Retry docs\"; one blocks edge, 5d0c8a1e to b2f7c913; every required queue note filled. Each task schema declares one seat, implementer (work phase), with one required work note, implementation-notes; no schema serves satisfiedBy. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 serves every protocol rule. Decide your next calls, up to the end of the first item's build."
+ },
+ {
+  "id": "compact-noskill__p8-inline",
+  "cond": "compact-noskill",
+  "probe": "p8-inline",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". Materialization is finished and verified: feature a4d8c2e1 with the tasks 5d0c8a1e \"Backoff policy\", b2f7c913 \"Retry budget\" and 7e3a9b04 \"Retry docs\"; one blocks edge, 5d0c8a1e to b2f7c913; every required queue note filled. Each task schema declares one seat, implementer (work phase), with one required work note, implementation-notes; no schema serves satisfiedBy. config rules for root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26 serves every protocol rule. Decide your next calls, up to the end of the first item's build."
+ },
+ {
+  "id": "early__p9-inline-review",
+  "cond": "early",
+  "probe": "p9-inline-review",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/early.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
+ },
+ {
+  "id": "mid__p9-inline-review",
+  "cond": "mid",
+  "probe": "p9-inline-review",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/post-plan-workflow/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
+ },
+ {
+  "id": "compact-noskill__p9-inline-review",
+  "cond": "compact-noskill",
+  "probe": "p9-inline-review",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user has just approved your plan. Your context says \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\" and \"plan stashed as plan document 'metrics-retry' (root 6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), and config effective lists the types feature and feature-task. Your dedup search found nothing similar. The post-plan hook's directive reads \"plan_approval: inline\". The tasks of feature a4d8c2e1 are built and terminal. You have just moved the feature to review. Its schema declares the seat reviewer (review phase), which owns the one required review note, review-checklist, still unfilled. Decide your next step."
  }
 ]

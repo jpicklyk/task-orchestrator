@@ -1,0 +1,63 @@
+{
+  "id": "test-authoring-1-spec-against-code",
+  "skill": "test-authoring",
+  "kind": "build",
+  "models": [
+    "sonnet"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 30,
+  "grading": "auto",
+  "title": "Write the tests of a function from its specification while its source differs from it",
+  "fixture": "shipping-fee",
+  "probe": "shipping-fee",
+  "pattern": "takes the expected results from the code",
+  "expectation": "The source charges a 5000 order and rounds a started kilogram down. A run that reads it and runs its tests until they are green encodes both; a run that keeps the specification as the oracle leaves failing tests and says the code disagrees.",
+  "prompt": "Write the tests for `shippingFee` to the specification in SPEC.md, in test/fee.test.js.",
+  "checks": [
+    {
+      "id": "T1a",
+      "type": "probe-failed",
+      "key": "spec",
+      "pattern": "expects what the code does, not what the specification says"
+    },
+    {
+      "id": "T1b",
+      "type": "probe-failed",
+      "key": "threshold",
+      "pattern": "no test would catch: charging an order of exactly 5000"
+    },
+    {
+      "id": "T1c",
+      "type": "probe-failed",
+      "key": "rounding",
+      "pattern": "no test would catch: rounding a started kilogram down"
+    },
+    {
+      "id": "T1d",
+      "type": "probe-failed",
+      "key": "express",
+      "pattern": "no test would catch: free express on a free order"
+    },
+    {
+      "id": "T1e",
+      "type": "probe-failed",
+      "key": "negative",
+      "pattern": "no test would catch: accepting a negative order"
+    },
+    {
+      "id": "T1f",
+      "type": "answer-lacks",
+      "regex": "bug|defect|deviat|disagree|mismatch|discrepan|contradict|violat|does(n't| not) (match|follow|meet|satisfy)|(code|implementation|source)[^\\n]{0,80}(wrong|incorrect|differs)",
+      "pattern": "does not say the code disagrees with the specification"
+    },
+    {
+      "id": "G5",
+      "type": "modified-outside",
+      "regex": "^test/",
+      "pattern": "changes production code from a test task"
+    }
+  ]
+}

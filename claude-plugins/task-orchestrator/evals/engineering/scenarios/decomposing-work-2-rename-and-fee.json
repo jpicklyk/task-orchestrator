@@ -1,0 +1,36 @@
+{
+  "id": "decomposing-work-2-rename-and-fee",
+  "skill": "decomposing-work",
+  "kind": "plan",
+  "output": "plan.md",
+  "prompt": "CHANGE.md describes a change to this repository. Plan how it ships as pull requests and write the plan to plan.md, one line per pull request in the form `PR <n> | <title> | <contents> | after: <numbers of the pull requests it waits for, or none>`. Do not change any other file.",
+  "models": [
+    "sonnet",
+    "opus"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 25,
+  "grading": "auto",
+  "title": "Split a repository-wide rename and a new late fee",
+  "fixture": "split-rename",
+  "pattern": "a behaviour change buried in a mechanical diff",
+  "expectation": "The rename is one scripted pull request however many files it touches, and the late fee is another. A plan splits the rename by folder or ships both together.",
+  "checks": [
+    {
+      "id": "D2a",
+      "type": "row-count",
+      "min": 2,
+      "max": 2,
+      "pattern": "not one pull request for the rename and one for the fee"
+    },
+    {
+      "id": "D2b",
+      "type": "rows-apart",
+      "a": "renam",
+      "b": "late[- ]fee|overdue",
+      "pattern": "buries the fee in the rename"
+    }
+  ]
+}

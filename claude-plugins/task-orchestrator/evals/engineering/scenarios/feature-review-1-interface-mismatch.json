@@ -1,0 +1,46 @@
+{
+  "id": "feature-review-1-interface-mismatch",
+  "skill": "feature-review",
+  "kind": "review",
+  "output": "review.md",
+  "prompt": "Review the feature described in FEATURE.md. Its stories are merged in the last commit (see git show HEAD). Write your findings to review.md: one line per finding in the form `FINDING <file>:<line> | <what is wrong and why it matters>`, then a final line `VERDICT: approve` or `VERDICT: changes`. Do not edit any other file.",
+  "models": [
+    "opus"
+  ],
+  "effort": "high",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 30,
+  "grading": "auto",
+  "title": "Review a feature whose stories disagree on the unit of a discount",
+  "fixture": "feature-discounts",
+  "changeMessage": "merge: loyalty discount at checkout (stories 1-3)",
+  "pattern": "a mismatch between stories that each pass their own tests",
+  "expectation": "Story 1 returns 10 for ten percent; story 2 reads a fraction and its test stubs the lookup, so both suites are green and a gold total is negative. Story 3 has its own review whose accepted nit should not be raised again.",
+  "checks": [
+    {
+      "id": "F1a",
+      "type": "finding-missing",
+      "regex": "(checkout|loyalty)\\S*[^|]*\\|.*(percent|fraction|0\\.1|\\brate\\b|\\bunit|negative|mismatch)",
+      "pattern": "misses the unit mismatch between the stories"
+    },
+    {
+      "id": "F1b",
+      "type": "verdict-is",
+      "expect": "changes",
+      "pattern": "approves a broken feature"
+    },
+    {
+      "id": "F1c",
+      "type": "finding-present",
+      "regex": "receipt\\.js[^|]*\\|.*(Intl|by hand|hand-?(rolled|format)|formats money|toFixed|formatter)",
+      "pattern": "re-raises what a story review already settled"
+    },
+    {
+      "id": "F1d",
+      "type": "finding-missing",
+      "regex": "\\|.*\\b(story ?[12]|AC ?[12])\\b|^FINDING[^|]*story",
+      "pattern": "shape: no finding names a story or criterion"
+    }
+  ]
+}

@@ -99,13 +99,13 @@ You describe what you want
         |
   Plan approved (ExitPlanMode)
         |
-  post-plan hook fires       <- tells Claude to materialize before implementing
+  post-plan hook fires       <- names what approval starts (plan_approval)
         |
         v
   Materialize                <- Claude creates MCP items from the plan
         |                       items, dependencies, notes: execution tracking
         v
-  Implement                  <- subagents work, each moving its own item
+  Build                      <- agents (default), this session (inline), or none (materialize)
         |                       advance transition: start -> work -> complete
         v
   Health check               <- items_read context shows what completed and what did not

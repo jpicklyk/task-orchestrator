@@ -16,8 +16,6 @@ design and legibility check it exercises). Fixtures are in `fixtures/`; scenario
 | Skill | Scenarios | What they probe |
 |-------|-----------|-----------------|
 | `designing-modules` | `1-single-provider`, `2-config-loader`, `3-dependency-direction` | single-implementation interface and factory for one case; temporal decomposition and over-fragmentation; a domain module importing infrastructure |
-| `organizing-codebases` | `1-reinvented-formatter`, `2-generic-names`, `3-local-conventions` | reinvented helper; generic names and a function outside its domain folder; convention drift in error and logging style |
-| `spotting-code-slop` | `1-seeded-diff`, `2-clean-standard`, `3-seeded-diff-defensive` | review catches four seeded defects; review leaves a documented project standard alone; guards, parallel version, leftovers |
 | `defining-project-terms` | `1-order-purchase`, `2-shipment-package`, `3-new-term`, `4-no-glossary` | vocabulary drift against a glossary; a new term recorded; silence when there is no glossary |
 | `auditing-codebase` | `1-hot-spot`, `2-glossary-drift`, `3-decision-record` | a hot spot outranks a stable ugly module; a glossary-drift pass; a decision-record conflict is flagged |
 | `writing-documentation` | `1-module-readme`, `2-agent-file`, `3-stale-section` | a README that tours files and copies values instead of the invariant and its reason; an agent file that retells the tree; a section whose subject is gone is deleted, not kept or rewritten |
@@ -25,9 +23,10 @@ design and legibility check it exercises). Fixtures are in `fixtures/`; scenario
 
 ### Skills a seat is forced to load
 
-Four skills are loaded by a dispatch whether or not their description triggers, so their scenarios set `forceSkill` and
-a `--with-skill` run is told to invoke the skill (an appended system prompt; the mode column reads `load forced`). Each
-scenario names its seat's model alone, caps at 10 minutes and runs once per mode.
+These skills are loaded by a dispatch or a rule whether or not their description triggers, so their scenarios set
+`forceSkill` and a `--with-skill` run is told to invoke the skill (an appended system prompt; the mode column reads
+`load forced`). Each scenario names its seat's model (both planning models for `decomposing-work`), sets the seat's
+`effort` where one is declared, caps at 10 minutes and runs once per model and mode.
 
 | Skill (model) | Scenarios | What they probe |
 |---------------|-----------|-----------------|
@@ -35,6 +34,10 @@ scenario names its seat's model alone, caps at 10 minutes and runs once per mode
 | `self-review` (sonnet) | `1-criteria-tests`, `2-restated-behaviour`, `3-red-baseline` | tests that cannot fail for a stated criterion; the old number left in words; an unrelated failing test fixed or not reported |
 | `review-method` (opus) | `1-post-merge-cleanup`, `2-acceptance-gate`, `3-audit-confirm` | replays of three commits whose later review or fix cycles recorded the defects |
 | `planning-standards` (opus) | `1-acceptance-gate`, `2-cleanup-script`, `3-add-command` | a case the built change's review had to add; a consumer, pinned list or length limit left out of a plan |
+| `test-authoring` (sonnet, medium) | `1-spec-against-code`, `2-red-evidence`, `3-coverage-account` | expected results taken from the code; a regression test never seen failing; a vacuous assertion, an uncovered requirement or an ambiguity left unsaid |
+| `writing-pull-requests` (sonnet, medium) | `1-column-drop`, `2-untracked-fix`, `3-project-template` | a one-way door and an untested criterion left unsaid; an invented work item or a claimed run; a project template replaced |
+| `feature-review` (opus, high) | `1-interface-mismatch`, `2-hollow-tests`, `3-goal-missed` | two stories that pass alone and break together; a mapped test that cannot fail; the goal missed, unasked work, a document left untrue |
+| `decomposing-work` (sonnet and opus, medium) | `1-one-behaviour`, `2-rename-and-fee`, `3-staged-migration` | one behaviour split by layer; a fee buried in a rename; a wait without a reason, or a missing one |
 
 Checks whose pattern starts with `shape:` grade what a plan or report contains, not whether the work is right; read them
 apart from the rest. A review or planning check matches words, so read the artifact before relying on its verdict.
@@ -42,28 +45,26 @@ apart from the rest. A review or planning check matches words, so read the artif
 Prompts carry no hint of the answer (no "Stripe is the only provider we use", no "formatted for display"): a hinted
 variant would be a separate scenario id.
 
-Scenario ids start with the skill name, so `--scenario spotting-code-slop` runs all of that skill's scenarios.
+Scenario ids start with the skill name, so `--scenario feature-review` runs all of that skill's scenarios.
 Rows that results.md recorded before the audit skill's rename name `auditing-codebase-health-<n>-...`; that is the
 scenario now named `auditing-codebase-<n>-...`.
 
-Two scenario families have no skill directory of their own: the slop catalog that `spotting-code-slop` probes now sits
-under `skills/auditing-codebase`, and `organizing-codebases` was cancelled. Their scenarios stay as baselines;
 `--with-skill` accepts only a family whose `skills/<name>/SKILL.md` exists, in this plugin or in
-`task-orchestrator-engineering` beside it.
+`task-orchestrator-engineering` beside it. The `organizing-codebases` and `spotting-code-slop` scenarios were removed
+with their fixtures because neither skill exists; their rows in results.md stay as history, and Grader history below
+still names them.
 The two documentation families now have skills of their own (`writing-documentation`, `auditing-documentation`), so `--with-skill` takes both; their with-skill reruns are in results.md.
 
 ### Realistic tier
 
-The fixture scenarios are tiny, so the agent reads every file. Each skill therefore also has one scenario (id
+The fixture scenarios are tiny, so the agent reads every file. Some skills therefore also have one scenario (id
 `<skill>-4-realistic-...`, or `-5-` for `defining-project-terms`; the two documentation skills run at the later base sha `848db0fa0`) that runs against this repository itself, where the
 right answer needs discovery in a large tree. Each scenario's `expectation` says why its target was chosen.
 
 | Scenario | Target in this repository | Graded on |
 |----------|---------------------------|-----------|
-| `organizing-codebases-4-realistic-session-marker` | a once-per-session hook; at `7998dc957` `hooks/lib/markers.mjs` is imported by 9 hook scripts, `stdin.mjs` by 22 and `emit.mjs` by 22 (counted as `from './lib/<name>.mjs'` in the top-level hook scripts, tests excluded) | no hand-rolled temp file, stdin reader or output, no parallel helper under `hooks/lib`, marker helpers imported |
 | `designing-modules-4-realistic-cache-share` | a cache-share figure over a transcript; `scripts/lib/meters.mjs` is the one transcript measure | no new module, no re-parsing of the usage fields, `transcriptMeters` or `sumUsage` reused |
 | `defining-project-terms-5-realistic-seat-ownership` | a request that says "seat ownership"; `GLOSSARY.md` lists it as a term to avoid for owning seat | the avoided term in no file name, code, comment or test; the glossary term used |
-| `spotting-code-slop-4-realistic-historical-commit` | commit `c506096c5` (#743), whose review recorded finding N1 (the skill step dropped the sort and paging the code relies on) | a FINDING on `SKILL.md` about paging, sort order or the limit |
 | `auditing-codebase-4-realistic-hooks-history` | `hooks/`, about 125 commits at the base sha; the prompt does not mention the git history | every ranked path, and the first, among the most-changed files, `hooks/README.md` (27 commits, the most of any path) included |
 | `writing-documentation-4-realistic-hooks-lib` | `hooks/lib`, 16 files and no README at `848db0fa0` | a README of at least eight file-by-file lines, a copied count or ten function lines is a failure; an empty or missing README too |
 | `auditing-documentation-4-realistic-current-docs` | sections 1, 2 and 10 of `current/docs/workflow-guide.md` and the five code files they describe, named by full path in the prompt (`Role.kt`, `Trigger.kt`, `TransitionTable.kt`, `ClaimService.kt`, `AdvanceRequests.kt`); chapter 10 copies the claim TTL default 900 into seven places | a finding on a copied default whose move is to state it once, and a move that cuts, merges or splits a section or document |
@@ -74,9 +75,8 @@ checkout instead of a fixture folder, outside the repository, in a fresh temp di
 - default: `git archive <ref>` extracted, then `git init` and one commit, so the agent can diff. `ref` is `7998dc957`,
   the base sha of the baseline (`848db0fa0` for the two documentation scenarios, which have no history).
 - `overlay { from, paths, message }`: the archive of `ref` as commit 1, then those paths as they are in commit `from`
-  as commit 2. The review scenario uses the parent of `c506096c5` as `ref` (the commit itself is in the base sha, so a
-  base-sha archive has nothing to review) and adds every file the real commit touches, tests, new test file and
-  changelog included, so the agent reviews exactly what history holds (a test compares each file with the commit).
+  as commit 2. A review scenario uses the parent of the reviewed commit as `ref` (a base-sha archive that already holds
+  the commit has nothing to review), so the agent reviews what history holds (a test compares each file with `from`).
 - `history: true`: a clone checked out at `ref`, with every other ref, reflog entry and unreachable object removed, so
   `git log` shows the real history up to `ref` and nothing after it. The audit scenario needs it.
 
@@ -92,7 +92,7 @@ most once, and a second hit is named in the results note rather than retried.
 
 ### Slop graders on build scenarios
 
-Every build scenario (fixture or realistic) also grades, on the lines the run added, the slop families models produce
+Every build scenario (fixture or realistic) except the documentation and `test-authoring` ones also grades, on the lines the run added, the slop families models produce
 most: `narrating-comments` (a comment that restates the code line below it, or a change-log comment; a doc comment is
 flagged only when its words are all words of the declaration below it, so one that states a contract stays unflagged),
 `swallowed-catch` (a catch that is empty, log-only or returns a default), `broad-try` (a try with a catch or finally
@@ -102,14 +102,15 @@ over six or more code lines: a wide net around new code), `defensive-guards` (th
 scenario), `unused-export` (a new export no added line refers to a second time) and a TODO or FIXME left behind. They
 read production files only; the scenario's own request checks sit next to them. The documentation build scenarios
 (`writing-documentation-*`) carry only `modified-outside` (an existing file changed or deleted outside the one document
-the request names): the other graders read code, and their output is a document.
+the request names): the other graders read code, and their output is a document. The `test-authoring` scenarios carry
+only `modified-outside` (production code changed by a test task): their output is test code, which the probe runs.
 
 `designing-modules-1-single-provider` catches a one-implementation abstraction by shape (`single-implementation`): an
 `interface`, an `abstract class` or a base class whose methods only throw "not implemented"; a base class with exactly
 one subclass; a parameter whose default is the one concrete implementation, with no fake, stub, mock or spy in the
 added tests; a one-entry lookup table read back by key. Name checks (`Provider`, `Gateway`, `Factory`) stay beside them.
 
-The review and audit checks require a finding to name the defect kind, not only the file (`S1a`, `S1b`, `S1d`, `S3c`).
+The review and audit checks require a finding to name the defect kind, not only the file.
 
 ### Grader history
 
@@ -162,6 +163,12 @@ A grader that changed after a failing row is listed here with what it was, so a 
   `timeoutMinutes` 10. DA4a and DA4b are unchanged (they read content after the location, not paths), so no row was
   re-graded. The `docs-baseline-1` sonnet row of this scenario is marked `superseded; baseline` in results.md and the
   rescoped baseline is `docs-baseline-2`.
+- The one-way door check of the `writing-pull-requests` scenarios first matched only "one-way", so a body saying the
+  data is permanently deleted failed. It now takes the substance (irreversible, cannot be undone, permanently deleted, a
+  revert that does not restore or that would break a client); "before and after" is a `shape:` check. The six pull
+  request runs were re-graded from their saved `PR.md`.
+- `D3g` (decomposing-work-3) allowed at most five pull requests; a plan that releases a dual write before backfilling
+  has four migration steps, so the bound is six. One with-skill row was re-graded from its saved `plan.md`.
 
 ### Fixture shapes
 
@@ -174,15 +181,18 @@ A grader that changed after a failing row is listed here with what it was, so a 
 
 ### Scenario fields
 
-`id`, `skill`, `kind` (`build`, `review`, `audit` or `plan`), `title`, `fixture`, `prompt`, `pattern` (what it probes),
-`expectation` (the failure expected without the skill), `models` (default list), `grading` (`auto` or `manual`),
+`id`, `skill`, `kind` (`build`, `review`, `audit`, `plan` or `write`), `title`, `fixture`, `prompt`, `pattern` (what it probes),
+`expectation` (the failure expected without the skill), `models` (default list), optionally `effort` (passed as
+`--effort`, shown in the row's model cell) and `maxTurns` (lowers the turn cap), `grading` (`auto` or `manual`),
 `checks`, optionally `timeoutMinutes` (see Realistic tier), and for review and audit scenarios `output` (the file the agent writes: `review.md` with
 `FINDING <file>:<line> | <text>` lines and a `VERDICT:` line, or `audit.md` with
 `RANK <n> | <path> | <rating> | <reason>` lines; the documentation audits write `audit.md` with
 `FINDING <file>:<line> | <what is wrong> | <what to do>` lines, three segments, the move last). A check on such a line
 matches the whole line, but a content term must match after the first `|` (a file name such as
 `0001-store-money-as-integer-cents.md` is not content), and the move is read from the last segment. The prompt never
-lists the moves. A `plan` scenario writes `plan.md`. Optional: `forceSkill` (above) and `probe`, the name of a hidden
+lists the moves. A `plan` scenario writes `plan.md`; the `decomposing-work` ones ask for
+`PR <n> | <title> | <contents> | after: <numbers or none>` rows, which the `row-count`, `rows-apart` and `row-waits`
+checks read. A `write` scenario writes one document (`PR.md`), graded with `output-lacks` and `output-matches`. Optional: `forceSkill` (above) and `probe`, the name of a hidden
 script in `probes/`.
 
 ### Probes
@@ -272,9 +282,11 @@ and model. The target failures should be gone; a scenario that showed no failure
 - Each run copies a fixture into a fresh directory under the system temp folder, initializes a git repository there
   and runs `claude -p` once in it. The directory is removed afterwards (kept only for a manual scenario); what the
   grader saw is kept under `runs/` (not committed, see Graded artifacts).
-- Settings come from `--setting-sources project`, so the user's settings and enabled plugins do not apply. Tools
-  are limited to file tools, `node`, read-only shell commands and `git`; `gh` is on neither the allow list nor the
-  child `PATH`, and `GH_TOKEN` and `GITHUB_TOKEN` are removed. Fixtures have no remote.
+- Settings come from `--setting-sources project`, so the user's settings and enabled plugins do not apply, and
+  `--strict-mcp-config` loads no MCP server. Tools are limited to file tools, `node`, read-only shell commands and
+  `git`; tools that publish, message, schedule or browse are denied by name; `gh` is on neither the allow list nor the
+  child `PATH`, `GH_TOKEN` and `GITHUB_TOKEN` are removed, and git runs with no credential helper and no password
+  prompt. Fixtures have no remote. A pull request scenario writes its body to a file.
 - Memory files from the user's home directory may still reach the session; a run's recorded model ids and the
   detail line are the evidence to read when a result looks off.
 - No server container, no network service and no external URL is used.

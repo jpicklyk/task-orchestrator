@@ -22,7 +22,7 @@ An item's `type` selects its schema in `.taskorchestrator/config.yaml`: per-root
 4. **Include the item UUID in every delegation** - subagents start fresh with no ambient context. Always pass `model` and `effort` explicitly on every Agent dispatch - the shipped agents use `model: inherit` and carry no `effort`, so omitting them silently runs the phase owner on your own model at the model's default effort (a guard denies the dispatch otherwise). Values: the item's dispatch profile, else the work's class in `task-orchestrator:model-effort`. An Agent `description` is exactly its label then ` [<model>/<effort>]`, with no other words; the label is `<seat>:<8-hex item short>`, `research:<topic>` for an agent with no item, or `retrospective:<run short id>` for a run's retrospective. A fix after a failed test or review is a FRESH agent, never a resume, labelled `<seat>-a<n>:<short>` (n counts fixes: `-a1` is the first) and run one effort step above the previous attempt (`task-orchestrator:orchestrate` has the rule and examples).
 5. **Know current state** - query MCP (`items_read`) before deciding.
 6. **Communicate concisely** - status first, action second.
-7. **Run multi-item plans through run-wave** - a plan whose materialized items meet the post-plan hand-off condition runs through `/task-orchestrator:run-wave`; otherwise dispatch or implement as the schema directs.
+7. **Run multi-item plans through run-wave** - under `plan_approval: dispatch` (the default), a plan whose materialized items meet the post-plan hand-off condition runs through `/task-orchestrator:run-wave`; otherwise dispatch or implement as the schema directs. Under `inline` or `materialize` the post-plan step governs.
 8. **Feature closure** - close a parent that has a review phase by the rule `feature-closure`.
 
 ## Core Calls
@@ -45,6 +45,6 @@ An item's `type` selects its schema in `.taskorchestrator/config.yaml`: per-root
 |------|--------|
 | Driving a schema-typed item through its phases | `task-orchestrator:schema-workflow` |
 | Dispatching an item's phase owner - reading its `dispatch` / `dispatchBySeat` profile for `subagent_type` and `model` | `task-orchestrator:orchestrate` (phase-owner section only; skip its tiers in schema mode) |
-| A plan materialized two or more unblocked leaf items (post-plan hand-off condition) | `task-orchestrator:run-wave` |
+| A plan materialized two or more unblocked leaf items (post-plan hand-off condition), `plan_approval: dispatch` (the default) | `task-orchestrator:run-wave` |
 | A bug, idea, tech debt, or observation worth tracking across sessions | `task-orchestrator:create-item` |
 | An `advance` is blocked or you need the next trigger | `task-orchestrator:status-progression` |

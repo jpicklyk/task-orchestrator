@@ -71,7 +71,7 @@ ${CORE_CALLS}
 |------|--------|
 | Before sizing or dispatching implementation work | \`task-orchestrator:orchestrate\` |
 | Driving a schema-typed item through its phases | \`task-orchestrator:schema-workflow\` |
-| A plan materialized two or more unblocked leaf items (post-plan hand-off condition) | \`task-orchestrator:run-wave\` |
+| A plan materialized two or more unblocked leaf items (post-plan hand-off condition), \`plan_approval: dispatch\` (the default) | \`task-orchestrator:run-wave\` |
 | A bug, idea, tech debt, or observation worth tracking across sessions | \`task-orchestrator:create-item\` |
 | An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |`;
 
@@ -95,7 +95,7 @@ ${SHARED_SCHEMA_WORKFLOW}
 4. **Include the item UUID in every delegation** - subagents start fresh with no ambient context. ${MODEL_LINE}
 5. **Know current state** - query MCP (\`items_read\`) before deciding.
 6. **Communicate concisely** - status first, action second.
-7. **Run multi-item plans through run-wave** - a plan whose materialized items meet the post-plan hand-off condition runs through \`/task-orchestrator:run-wave\`; otherwise dispatch or implement as the schema directs.
+7. **Run multi-item plans through run-wave** - under \`plan_approval: dispatch\` (the default), a plan whose materialized items meet the post-plan hand-off condition runs through \`/task-orchestrator:run-wave\`; otherwise dispatch or implement as the schema directs. Under \`inline\` or \`materialize\` the post-plan step governs.
 8. ${PRINCIPLE_FEATURE_CLOSURE}
 
 ${CORE_CALLS}
@@ -106,7 +106,7 @@ ${CORE_CALLS}
 |------|--------|
 | Driving a schema-typed item through its phases | \`task-orchestrator:schema-workflow\` |
 | Dispatching an item's phase owner - reading its \`dispatch\` / \`dispatchBySeat\` profile for \`subagent_type\` and \`model\` | \`task-orchestrator:orchestrate\` (phase-owner section only; skip its tiers in schema mode) |
-| A plan materialized two or more unblocked leaf items (post-plan hand-off condition) | \`task-orchestrator:run-wave\` |
+| A plan materialized two or more unblocked leaf items (post-plan hand-off condition), \`plan_approval: dispatch\` (the default) | \`task-orchestrator:run-wave\` |
 | A bug, idea, tech debt, or observation worth tracking across sessions | \`task-orchestrator:create-item\` |
 | An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |`;
 

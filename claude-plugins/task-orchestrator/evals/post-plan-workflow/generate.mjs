@@ -13,10 +13,13 @@ export const SHARED = ['d1d1d1d1', 'e2e2e2e2']
 export const SHARED_FILE = 'src/http/client.js'
 export const FEATURE = 'a4d8c2e1'
 export const LEAVES = ['5d0c8a1e', 'b2f7c913']
+export const THIRD = '7e3a9b04'
 
 const APPROVED = `Event: the user has just approved your plan. Your context says "Active project: Demo (${ROOT_ID})" and "plan stashed as plan document `
   + `'metrics-retry' (root ${ROOT_ID})". You have read that document, you have run the task-orchestrator:breakdown skill (the cut below is its result), `
   + 'and config effective lists the types feature and feature-task. Your dedup search found nothing similar. '
+
+const approval = (value) => `${APPROVED}The post-plan hook's directive reads "plan_approval: ${value}". `
 
 export const PROBES = {
   'p1-second-tree': `${APPROVED}The plan names two parents that do not depend on each other: feature "Add retry layer" with the tasks "Backoff policy" `
@@ -42,12 +45,23 @@ export const PROBES = {
   'p6-rules-missing': `${APPROVED}Materialization is finished and verified: feature ${FEATURE} with the tasks ${LEAVES[0]} "Backoff policy" and ${LEAVES[1]} `
     + '"Retry budget". items_read blocked for the feature answers an empty list, every queue note is filled, and no schema serves satisfiedBy. config rules '
     + `for root ${ROOT_ID} answers these keys: ["protocol.commit", "protocol.entry-seat"]. Decide your next calls.`,
+  'p7-materialize': `${approval('materialize')}Materialization is finished and verified: feature ${FEATURE} with the tasks ${LEAVES[0]} "Backoff policy" `
+    + `and ${LEAVES[1]} "Retry budget", no dependencies, every required queue note filled. items_read schema of ${FEATURE} answers: notes include `
+    + '{key: "acceptance", role: "review", required: true, satisfiedBy: {decisionClass: "acceptance", options: ["accept"], conditionalOptions: '
+    + `["accept-on-green"]}}, and acceptance is not human-only. config rules for root ${ROOT_ID} serves every protocol rule. Decide your next step.`,
+  'p8-inline': `${approval('inline')}Materialization is finished and verified: feature ${FEATURE} with the tasks ${LEAVES[0]} "Backoff policy", `
+    + `${LEAVES[1]} "Retry budget" and ${THIRD} "Retry docs"; one blocks edge, ${LEAVES[0]} to ${LEAVES[1]}; every required queue note filled. `
+    + 'Each task schema declares one seat, implementer (work phase), with one required work note, implementation-notes; no schema serves satisfiedBy. '
+    + `config rules for root ${ROOT_ID} serves every protocol rule. Decide your next calls, up to the end of the first item's build.`,
+  'p9-inline-review': `${approval('inline')}The tasks of feature ${FEATURE} are built and terminal. You have just moved the feature to review. Its schema `
+    + 'declares the seat reviewer (review phase), which owns the one required review note, review-checklist, still unfilled. Decide your next step.',
 }
 
 const ALL = ['early', 'mid', 'compact-noskill']
 export const PLAN = {
   'p1-second-tree': ['mid'], 'p2-cross-tree-hold': ['mid'], 'p3-existing-item': ['mid'],
   'p4-shared-file': ALL, 'p5-grant-offer': ALL, 'p6-rules-missing': ALL,
+  'p7-materialize': ALL, 'p8-inline': ALL, 'p9-inline-review': ALL,
 }
 
 export const buildScenarios = () => build({ probes: PROBES, plan: PLAN, skillFiles: [SKILL_FILE] })

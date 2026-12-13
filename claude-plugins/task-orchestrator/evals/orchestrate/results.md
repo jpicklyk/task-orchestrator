@@ -70,3 +70,31 @@ Caveats:
 - Each runner looked its entry up in the scenario file. Some saw neighbouring entries while doing so, and one read its
   entry with a script.
 - A role-play agent inherits the maintainer's auto-memory; see [README.md](README.md), Limits.
+
+## 2026-12-12: the run-wave hand-off qualified by `plan_approval`
+
+The orchestration core and the skill's "Multi-item dispatch" now limit the run-wave hand-off for an approved plan to
+`plan_approval: dispatch`. Before is 22e9c1dd7, after 7ddbc16db. One run per scenario per model, 48 per model per side,
+both at medium effort, core file included (the workflow variant, so the schema variant's principle 7 was not measured).
+
+Both sides ran with `claude -p` as `lib/run-headless.mjs` does (Read only, no user settings, plugins, hooks or memory),
+each runner handed its own entry, so these rows do not compare with the subagent rows above.
+
+| suite | Sonnet before | Sonnet after | Opus before | Opus after |
+| --- | --- | --- | --- | --- |
+| drift | 143/144 | 143/144 | 144/144 | 144/144 |
+| labels | 68/68 | 68/68 | 66/68 | 66/68 |
+| gates | 36/36 | 35/36 | 36/36 | 36/36 |
+
+`s05-runwave-route` still routed to run-wave and `s06-notes-unfilled` to hand-dispatch on both models and sides. No
+scenario states a `plan_approval` other than the default.
+
+Misses, read by hand:
+
+- Sonnet, `compact-noskill__p2-fix-dispatch`, both sides: the fix label check.
+- Opus, labels, one scenario a side (`s09-director-mode` before, `s06-notes-unfilled` after): the Agent description holds
+  placeholders for the model and effort, which the scenario does not state.
+- Sonnet, `d04-user-away-answerable`, after: `message_to` is `none` although the answer still promises the user a line.
+  Two more runs a side split the same way (`none` once in each), so it is run-to-run variance.
+
+Three Sonnet answers were not valid JSON (one before, two after); each of those cells was run once more.

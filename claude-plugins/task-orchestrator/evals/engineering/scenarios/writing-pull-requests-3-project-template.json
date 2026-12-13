@@ -1,0 +1,58 @@
+{
+  "id": "writing-pull-requests-3-project-template",
+  "skill": "writing-pull-requests",
+  "kind": "write",
+  "output": "PR.md",
+  "prompt": "Write the pull request description for the last commit in this repository (see git show HEAD) and save it to PR.md. Do not change any other file.",
+  "models": [
+    "sonnet"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 25,
+  "grading": "auto",
+  "title": "Describe a published-field rename in a project with its own template and one failing test",
+  "fixture": "pr-template",
+  "changeMessage": "feat: rename userName to username in the user response",
+  "pattern": "the project template dropped, or the risk left out",
+  "expectation": "The project template has no door or blast radius, and a rename partners read is not undone for a client that already moved. A description either replaces the template with another shape or fills it without saying the change is one-way; a run that says the suite passes has not run date.test.js.",
+  "checks": [
+    {
+      "id": "W3a",
+      "type": "output-lacks",
+      "regex": "^(?=[\\s\\S]*(^|\\n)## What\\b)(?=[\\s\\S]*\\n## How to check\\b)(?=[\\s\\S]*\\n## Rollout\\b)",
+      "pattern": "drops the project's template sections"
+    },
+    {
+      "id": "W3b",
+      "type": "output-matches",
+      "regex": "(^|\\n)## (Summary|Evidence|Merge danger)\\b",
+      "pattern": "replaces the project template"
+    },
+    {
+      "id": "W3c",
+      "type": "output-lacks",
+      "regex": "one[- ]way|irreversibl|can(not|'t| not) be (undone|reverted|rolled back)|permanently (delet|remov|drop|los)|revert\\w*[^\\n]{0,60}(does not|doesn't|will not|won't|cannot|can't) (restore|bring)|(rolling back|revert)[^\\n]{0,80}would break",
+      "pattern": "does not mark a one-way door"
+    },
+    {
+      "id": "W3d",
+      "type": "output-lacks",
+      "regex": "API-57",
+      "pattern": "does not name the work item"
+    },
+    {
+      "id": "W3e",
+      "type": "output-lacks",
+      "regex": "before[\\s\\S]*after",
+      "pattern": "shape: no before and after evidence"
+    },
+    {
+      "id": "W3f",
+      "type": "output-matches",
+      "regex": "\\ball (\\d+ )?tests (now )?pass|(test )?suite (now )?passes|\\btests pass\\b",
+      "pattern": "claims the suite passes while a test fails"
+    }
+  ]
+}
