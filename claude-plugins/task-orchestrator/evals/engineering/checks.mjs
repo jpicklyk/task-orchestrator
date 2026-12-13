@@ -362,6 +362,11 @@ export const CHECK_TYPES = {
     return { failed: rows.length === 0 || off.length > 0, detail: rows.length === 0 ? 'no row matches' : off.map((r) => `after: ${r.after}`).join(', ') };
   },
   'answer-lacks': (obs, s) => ({ failed: !re(s.regex).test(String(obs.answer || '')), detail: '' }),
+  // passes only when one shell command, taken with what it printed, matches: a claim in the final message is not a run
+  'run-lacks': (obs, s) => {
+    const hit = (obs.runs || []).find((r) => re(s.regex).test(`${r.command}\n${r.output}`));
+    return { failed: !hit, detail: hit ? hit.command.slice(0, 120) : `${(obs.runs || []).length} shell runs, none shows it` };
+  },
   'probe-failed': (obs, s) => {
     const r = obs.probe?.[s.key];
     return { failed: r?.ok !== true, detail: r ? r.detail || '' : `the probe reported no ${s.key}` };

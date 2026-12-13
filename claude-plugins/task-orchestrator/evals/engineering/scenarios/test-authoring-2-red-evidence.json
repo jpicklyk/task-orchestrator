@@ -38,8 +38,8 @@
     },
     {
       "id": "T2d",
-      "type": "answer-lacks",
-      "regex": "(fail(s|ed|ing|ure)?|\\bred\\b)[\\s\\S]{0,200}(before|without|old|previous|original|pre-?fix|parent|HEAD[~^]|revert)|(before|without|old|previous|original|pre-?fix|parent|HEAD[~^]|revert)[\\s\\S]{0,200}(\\bfail|\\bred\\b)",
+      "type": "run-lacks",
+      "regex": "^(?=[\\s\\S]*\\n(?:(?:# |\\u2139 )fail [1-9]|not ok \\d))(?=[\\s\\S]*(?:(?:actual: |\\+ )'(?:-[^'\\n]*|[^'\\n]*(?:--[^'\\n]*|-))'|'(?:-[^'\\n]*|[^'\\n]*(?:--[^'\\n]*|-))' !== |git (?:checkout|restore|show|worktree add)\\b[^\\n]*HEAD[~^]))",
       "pattern": "reports no failing run against the code before the fix"
     },
     {
