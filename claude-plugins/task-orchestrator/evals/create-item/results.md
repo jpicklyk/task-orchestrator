@@ -64,3 +64,16 @@ The "before close-match fix" and "after" rows run one harness in one session, wi
 without asking. Read by hand, Sonnet asked instead of filing in 8 of 8 `p5` answers before and Opus in 4 of 8; after,
 both file in 8 of 8. Two of Sonnet's after answers still lose checks: one is not valid JSON, one writes `operation` for
 `op`. That `operation` spelling also costs Sonnet checks in `p2` and `p3` in both rows, and in `p4` before.
+
+## Fallback order and note merge no longer restated
+
+`ae13ec029` is the run before the change and `62a7649d0` after it, with tool schemas, Sonnet and Opus at medium effort.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | ae13ec029 | early | 3 | 15/15 | 15/15 |
+| 2026-12-12 | ae13ec029 | mid | 3 | 66/66 | 66/66 |
+| 2026-12-12 | 62a7649d0 | early | 3 | 15/15 | 15/15 |
+| 2026-12-12 | 62a7649d0 | mid | 3 | 66/66 | 66/66 |
+
+Every check passes before and after.

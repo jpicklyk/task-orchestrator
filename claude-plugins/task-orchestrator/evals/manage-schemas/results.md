@@ -58,3 +58,16 @@ Misses, read by hand, all without the skill:
   describes the edit without giving its text.
 - `skill`, `p1-template-tests` (Sonnet): does not ask who writes the test.
 - `skill`, `p3-shared-key` (Sonnet): edits before asking.
+
+## Resolution order and trait merge point to the config format
+
+`ae13ec029` is the run before the change and `62a7649d0` after it, with tool schemas, Sonnet and Opus at medium effort.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | ae13ec029 | mid | 1 | 23/23 | 23/23 |
+| 2026-12-12 | ae13ec029 | compact-noskill | 1 | 14/23 | 20/23 |
+| 2026-12-12 | 62a7649d0 | mid | 1 | 23/23 | 23/23 |
+| 2026-12-12 | 62a7649d0 | compact-noskill | 1 | 16/23 | 19/23 |
+
+No with-skill change. No probe reads the trait merge or independence text.
