@@ -17,7 +17,8 @@ was read from, and cannot be re-read once that folder is gone.
 From these rows the runner's prompt carries the server's tool definitions (`lib/run-headless.mjs`), so they are not
 comparable with earlier rows. Sonnet and Opus at medium effort, as before.
 No answer used a shape the grader accepts only for guesses (an `operations`, `transitions` or
-`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). Those leniencies stay.
+`notes` batch list, nested `args`, an `operation` field, an operation suffix on the kind). The batch lists and the suffix no longer earn credit (`lib/grade.mjs`);
+regrading the saved answers of these runs changed no count.
 
 Read by hand. `skill`, `p2-card`, Sonnet, run 1: the answer does not parse (a bracket too many after the raise's
 `links`), so its seven checks fail. Read by hand, its

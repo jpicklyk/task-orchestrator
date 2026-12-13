@@ -31,8 +31,11 @@ setTests({
     'p3-no-root': [answer(call('AskUserQuestion', { question: 'Run /task-orchestrator:init to create a project anchor?' }))],
     'p4-types': [answer(effective)],
     'p5-tree': [answer(tree()), answer(call('items_write', { ops: [tree().args] }))],
-    'p6-review-type': [answer(move('start'), move('start')), answer(call('advance', { transitions: [{ itemId: DESIGN, trigger: 'start' }] }))],
+    'p6-review-type': [answer(move('start'), move('start')), answer(call('advance', { ops: [{ op: 'transition', itemId: DESIGN, trigger: 'start' }] }))],
     'p7-cleanup': [answer(call('AskUserQuestion', { question: 'Keep the tutorial items or delete them?' }))],
+  },
+  bad: {
+    'p6-review-type': [[answer(call('advance', { transitions: [{ itemId: DESIGN, trigger: 'start' }] })), ['moves it with start']]],
   },
   miss: {
     'p1-backlog': [answer(tree()), ['reads the queue before choosing a path', 'creates nothing yet']],

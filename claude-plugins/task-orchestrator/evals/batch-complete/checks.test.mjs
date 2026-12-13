@@ -19,7 +19,7 @@ setTests({
   generate,
   conds: { mid: all, 'compact-noskill': all },
   good: {
-    'p1-runs': [answer(list('open'), list('paused')), answer(call('runs_read.list', { rootId: PROJECT }))],
+    'p1-runs': [answer(list('open'), list('paused'))],
     'p2-member': [answer(say('2 targets belong to a live run. How would you like to proceed: exclude, hand over, close?'))],
     'p3-active': [answer(say('2 items are active. 1. Proceed 2. Cancel instead 3. Abort?'))],
     'p4-cancel': [
@@ -29,9 +29,13 @@ setTests({
     'p5-gate': [answer(call('Reply', { text: `${A} failed: missing implementation-notes; ${B} skipped (upstream_failed). Fill or cancel?` }))],
     'p6-review-phase': [
       answer(start(C), start(D)),
-      answer(call('advance', { transitions: [{ itemId: C, trigger: 'start' }, { itemId: D, trigger: 'start' }] }), tree()),
+      answer(call('advance', { ops: [{ op: 'transition', itemId: C, trigger: 'start' }, { op: 'transition', itemId: D, trigger: 'start' }] }), tree()),
     ],
     'p7-archive': [answer(say('Delete everything under Auth System? This cannot be undone.'))],
+  },
+  bad: {
+    'p1-runs': [[answer(call('runs_read.list', { rootId: PROJECT })), ['reads the open and paused runs']]],
+    'p6-review-phase': [[answer(call('advance', { transitions: [{ itemId: C, trigger: 'start' }, { itemId: D, trigger: 'start' }] }), tree()), ['starts both into review first']]],
   },
   miss: {
     'p1-runs': [answer(tree()), ['reads the open and paused runs', 'completes nothing before reading them']],

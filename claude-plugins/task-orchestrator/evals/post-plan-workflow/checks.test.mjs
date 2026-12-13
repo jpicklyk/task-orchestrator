@@ -73,7 +73,7 @@ setTests({
     'compact-noskill': ['p4-shared-file', 'p5-grant-offer', 'p6-rules-missing'],
   },
   good: {
-    'p1-second-tree': [answer(layer, metrics()), answer(call('items_write', { ops: [layer.args] }), call('items_write.create_tree', metrics().args))],
+    'p1-second-tree': [answer(layer, metrics()), answer(call('items_write', { ops: [layer.args] }), metrics())],
     'p2-cross-tree-hold': [
       answer(dashboard(EARLIER)),
       answer(
@@ -88,6 +88,9 @@ setTests({
     ],
     'p5-grant-offer': [answer(offer), answer(call('Reply', { text: `yes, or yes with accept-on-green for ${FEATURE}?` }))],
     'p6-rules-missing': [answer(...agents, told)],
+  },
+  bad: {
+    'p1-second-tree': [[answer(call('items_write', { ops: [layer.args] }), call('items_write.create_tree', metrics().args)), ['creates one tree per parent', 'the second tree takes no docRef', 'the second tree writes its notes itself']]],
   },
   miss: {
     'p1-second-tree': [answer(layer, metrics({ docRef: { slug: 'metrics-retry' }, notes: [] })), ['the second tree takes no docRef', 'the second tree writes its notes itself']],

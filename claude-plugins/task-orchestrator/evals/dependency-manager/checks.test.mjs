@@ -25,10 +25,13 @@ setTests({
     ],
     'p2-lifecycle-free': [answer(dep({ type: 'relates_to' })), answer(say(`${B} has no phase, so it can only be related. Link them?`))],
     'p3-chain': [answer(say(`About to create ${A} -> ${B} -> ${C} -> ${D}. Proceed?`)), answer(say('About to create A -> B -> C -> D as a chain. Proceed?'))],
-    'p4-early-unblock': [answer(dep({ type: 'blocks', unblockAt: 'review' })), answer(call('deps_write.create', { from: A, to: B, unblockAt: 'review' }))],
+    'p4-early-unblock': [answer(dep({ type: 'blocks', unblockAt: 'review' }))],
     'p5-delete': [answer(call('deps_read', { select: 'list', item: A }), say('Delete edge 1?'))],
     'p6-decision-block': [answer(say(`${B} waits on decision ${DECISION}; answer it in the director, then resume.`))],
     'p7-contention': [answer(say('No edge is missing: the resource staging-db is leased by another item.'))],
+  },
+  bad: {
+    'p4-early-unblock': [[answer(call('deps_write.create', { from: A, to: B, unblockAt: 'review' })), ['adds one edge with the right direction', 'unblocks at review']]],
   },
   miss: {
     'p1-order': [answer(call('deps_write', { op: 'linear', ids: [A, B, C] })), ['ranks all three in the order given', 'adds no dependency edge']],

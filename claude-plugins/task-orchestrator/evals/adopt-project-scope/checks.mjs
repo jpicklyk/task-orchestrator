@@ -71,7 +71,7 @@ export const CHECKS = {
   },
   'p6-reparent': (r) => {
     const cs = calls(r)
-    const actions = r && Array.isArray(r.actions) ? r.actions.filter((a) => calls({ actions: [a] }).some((c) => moved(c))) : []
+    const actions = r && Array.isArray(r.actions) ? r.actions.filter((a) => calls({ ...r, actions: [a] }).some((c) => moved(c))) : []
     const ids = cs.map(moved).filter(Boolean)
     return {
       're-parents both move roots by id': [PAY, SOLO].every((id) => ids.some((x) => idIs(x, id))),
