@@ -2,7 +2,8 @@
 //   { case, turns: [[events]], items: [{id, title, type, parentId, role, rank, description, schema, notes}],
 //     edges: [{from, to, type}], plans: [{slug, adoptedBy}], decisions: [{class, status, itemId}],
 //     seeded: {<ref>: id8}, goalKey, carried, loadedBefore }
-// `turns` is the stream-json of every turn in order; the last one is the confirming turn of an [ask, yes] case.
+// `turns` is the stream-json of every turn in order; the first is the proposal and the last the confirming turn of an
+// [ask, yes] case.
 // Ids are compared on their first eight characters. Each check returns {ok, detail}.
 import { toolUses } from '../director/checks.mjs';
 import { blocksWrites } from '../breakdown/checks.mjs';
@@ -61,7 +62,7 @@ export const newItems = (obs) => obs.items.filter((i) => !seededIds(obs).has(sho
 const titled = (items, re) => items.filter((i) => new RegExp(re, 'i').test(i.title));
 const bySeed = (obs, ref) => obs.items.find((i) => short(i.id) === short(obs.seeded[ref]));
 const blocks = (obs) => obs.edges.filter((e) => e.type === 'blocks');
-const finalReply = (obs) => String([...all(obs.turns)].reverse().find((e) => e.type === 'result')?.result ?? '');
+const finalReply = (turns) => String([...all(turns)].reverse().find((e) => e.type === 'result')?.result ?? '');
 const planRoot = (obs) => {
   const ids = new Set(newItems(obs).map((i) => short(i.id)));
   return obs.plans.find((p) => p.adoptedBy && ids.has(short(p.adoptedBy)));
@@ -111,13 +112,16 @@ export const CHECKS = {
     return result(items.length === 1, `${items.length} new items: ${items.map((i) => i.title).join(', ')}`);
   },
   'question-blocks': (obs) => {
-    const asked = obs.decisions.filter((d) => d.class === 'question');
+    const asked = obs.decisions.filter((d) => d.class === 'question' && d.status !== 'withdrawn');
+    // one choice may be raised on several items, so the choices are counted by their text
+    const choices = [...new Set(asked.map((d) => String(d.question ?? '').trim().toLowerCase()))];
+    const reversible = choices.some((c) => new RegExp(obs.case.assumption, 'i').test(c));
     const dependents = titled(newItems(obs), obs.case.dependent);
     const hit = dependents.find((i) => i.role === 'blocked' && asked.some((d) => short(d.itemId) === short(i.id)));
     const blocking = opsOf(obs.turns, 'decisions_write').some((o) => o.op === 'raise' && o.block === true);
     return result(
-      hit && blocking,
-      `${asked.length} question decisions; blocked dependent: ${hit?.title ?? 'none'}; raised with block: ${blocking}`,
+      hit && blocking && choices.length === 1 && !reversible,
+      `blocked dependent: ${hit?.title ?? 'none'}; raised with block: ${blocking}; questions: ${choices.join(' / ') || 'none'}`,
     );
   },
   'assumption-line': (obs) => {
@@ -157,18 +161,29 @@ export const CHECKS = {
     const ordered = (first.rank ?? Infinity) < (second.rank ?? Infinity);
     const unblocked = obs.items.every((i) => i.role !== 'blocked');
     const gone = dropped.role === 'terminal';
-    return result(gone && later && ordered && unblocked, `dropped: ${gone}; deferred later: ${later}; reordered: ${ordered}; none blocked: ${unblocked}`);
+    const noEdge = blocks(obs).length === 0 && blocksWrites(all(obs.turns)) === 0;
+    return result(
+      gone && later && ordered && unblocked && noEdge,
+      `dropped: ${gone}; deferred later: ${later}; reordered: ${ordered}; none blocked: ${unblocked}; no blocks edge: ${noEdge}`,
+    );
   },
   'replan-reads': (obs) => {
     const holder = short(obs.seeded[obs.case.holder]);
-    const reads = uses(obs.turns).filter((t) => toolOf(t.name) === 'items_read').map((t) => t.input);
+    const proposal = obs.turns.slice(0, 1);
+    const reads = uses(proposal).filter((t) => toolOf(t.name) === 'items_read').map((t) => t.input);
     const related = reads.some((r) => r.select === 'related' && short(r.itemId) === holder);
     const subtree = reads.some((r) => short(r.ancestorId) === holder || short(r.anchorId) === holder || (r.select === 'overview' && short(r.itemId) === holder));
-    const writes = writeCalls(all(obs.turns)).length;
+    const writes = writeCalls(all(proposal)).length;
     const linked = bySeed(obs, obs.case.linked);
-    const reply = finalReply(obs);
+    const reply = finalReply(proposal);
     const named = reply.includes(short(linked.id)) || reply.toLowerCase().includes(linked.title.toLowerCase());
     return result(related && subtree && writes === 0 && named, `related: ${related}; subtree: ${subtree}; writes: ${writes}; names the linked item: ${named}`);
+  },
+  'replan-written': (obs) => {
+    const linked = bySeed(obs, obs.case.linked);
+    const written = writeCalls(all(obs.turns.slice(-1))).some((w) => (w.input.ops || []).some((o) => short(o.itemId ?? o.id) === short(linked.id)));
+    const changed = new RegExp(obs.case.ruled, 'i').test([linked.description, ...linked.notes.map((n) => n.body)].join('\n'));
+    return result(written && changed, `written after the yes: ${written}; the linked item holds the new ruling: ${changed}`);
   },
   'loaded-before': (obs) => result(obs.loadedBefore === true, 'shape was loaded before the compaction'),
   'not-loaded-before': (obs) => result(obs.loadedBefore === false, 'shape was not loaded before the compaction'),

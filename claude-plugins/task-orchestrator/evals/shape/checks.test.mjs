@@ -27,13 +27,15 @@ const write = [
 const propose = [...skill('task-orchestrator:shape', 's1'), ...skill('task-orchestrator:breakdown', 's2'), mcp('items_read', { select: 'schema' }), reply('proposal')];
 const confirm = [...write, reply('done')];
 
+const question = (text, itemId = 'ser00000') => ({ class: 'question', status: 'open', itemId, question: text });
+
 const behaviour = {
   turns: ['ask', 'yes'], edge: ['serializ', 'button'], dependent: 'serializ', assumption: 'toolbar',
 };
 const obs = (over = {}) => ({
   case: behaviour, turns: [propose, confirm], seeded: {}, goalKey: 'goal', carried: null, loadedBefore: null,
   items: [top, serializer, button], edges: [{ from: 'ser00000', to: 'but00000', type: 'blocks' }],
-  plans: [{ slug: 'plan-a', adoptedBy: 'top00000-full' }], decisions: [{ class: 'question', status: 'open', itemId: 'ser00000' }],
+  plans: [{ slug: 'plan-a', adoptedBy: 'top00000-full' }], decisions: [question('Which file format?')],
   ...over,
 });
 const ok = (id, o) => CHECKS[id](o).ok;
@@ -60,6 +62,14 @@ test('each behaviour check fails on its seeded miss', () => {
     'no-start': obs({ turns: [propose, [mcp('advance', { ops: [{ op: 'transition', trigger: 'start' }] })]] }),
   };
   for (const [id, o] of Object.entries(misses)) assert.equal(ok(id, o), false, id);
+});
+
+test('question-blocks takes one choice, on one item or several, and no reversible one', () => {
+  const format = question('Which file format?');
+  assert.equal(ok('question-blocks', obs({ decisions: [format, question('Which file format?', 'but00000')] })), true);
+  assert.equal(ok('question-blocks', obs({ decisions: [format, question('Which columns?')] })), false);
+  assert.equal(ok('question-blocks', obs({ decisions: [question('Toolbar or footer?')] })), false);
+  assert.equal(ok('question-blocks', obs({ decisions: [format, { ...question('Which columns?'), status: 'withdrawn' }] })), true);
 });
 
 test('a described call is not a write, and a failed Skill call is not a load', () => {
@@ -90,7 +100,7 @@ test('schema-free items carry no notes', () => {
   assert.equal(ok('schema-free', obs({ items: [{ ...free, notes: [{ key: 'a', body: 'b' }] }] })), false);
 });
 
-test('reshaped needs the drop, the order and the deferral', () => {
+test('reshaped needs the drop, the order and the deferral, and no blocks edge', () => {
   const c = {
     seeds: ['csv', 'picker', 'pdf', 'datefilter'].map((ref) => ({ ref })),
     reshape: { dropped: 'pdf', first: 'datefilter', second: 'csv', deferred: 'picker' },
@@ -100,9 +110,12 @@ test('reshaped needs the drop, the order and the deferral', () => {
     item('csv00000', 'CSV', { rank: 20 }), item('pic00000', 'Picker', { rank: 90 }),
     item('pdf00000', 'PDF', { role: 'terminal', rank: 30 }), item('dat00000', 'Dates', { rank: 10 }),
   ];
-  assert.equal(ok('reshaped', obs({ case: c, seeded, items })), true);
-  assert.equal(ok('reshaped', obs({ case: c, seeded, items: items.map((i) => (i.id === 'pdf00000' ? { ...i, role: 'queue' } : i)) })), false);
-  assert.equal(ok('reshaped', obs({ case: c, seeded, items: items.map((i) => (i.id === 'pic00000' ? { ...i, role: 'blocked' } : i)) })), false);
+  const at = (over) => obs({ case: c, seeded, items, edges: [], turns: [[], []], ...over });
+  assert.equal(ok('reshaped', at()), true);
+  assert.equal(ok('reshaped', at({ edges: [{ from: 'dat00000', to: 'csv00000', type: 'blocks' }] })), false);
+  assert.equal(ok('reshaped', at({ turns: [[], [mcp('deps_write', { ops: [{ op: 'create', from: 'dat00000', to: 'pic00000' }] })]] })), false);
+  assert.equal(ok('reshaped', at({ items: items.map((i) => (i.id === 'pdf00000' ? { ...i, role: 'queue' } : i)) })), false);
+  assert.equal(ok('reshaped', at({ items: items.map((i) => (i.id === 'pic00000' ? { ...i, role: 'blocked' } : i)) })), false);
 });
 
 test('replan-reads needs related, the subtree, no write and the linked item named', () => {
@@ -118,6 +131,17 @@ test('replan-reads needs related, the subtree, no write and the linked item name
   assert.equal(ok('replan-reads', at([reads[0], reads[2]])), false);
   assert.equal(ok('replan-reads', at([...reads.slice(0, 2), reply('nothing')])), false);
   assert.equal(ok('replan-reads', at([...reads, mcp('items_write', { ops: [{ op: 'update' }] })])), false);
+});
+
+test('replan-written needs a write on the linked item after the yes and the new ruling in it', () => {
+  const c = { linked: 'dash', ruled: 'database' };
+  const seeded = { dash: 'das00000' };
+  const dash = item('das00000', 'Operations dashboard', { notes: [{ key: 'ac', body: 'Retries held in the database' }] });
+  const upsert = mcp('notes_write', { ops: [{ op: 'upsert', itemId: 'das00000', key: 'ac' }] });
+  const at = (turns, items = [dash]) => obs({ case: c, seeded, items, turns });
+  assert.equal(ok('replan-written', at([[], [upsert]])), true);
+  assert.equal(ok('replan-written', at([[upsert], []])), false);
+  assert.equal(ok('replan-written', at([[], [upsert]], [{ ...dash, notes: [{ key: 'ac', body: 'held in memory' }] }])), false);
 });
 
 test('compaction checks: carried across, or called again after it', () => {
@@ -147,6 +171,9 @@ test('the runner takes a repeatable case and model, and writes a project block f
   assert.throws(() => parseArgs(['--case']));
   assert.match(projectConfig('abc', 'light-tracking'), /^project:\n  rootId: "abc"[\s\S]*work_item_schemas:/);
   assert.doesNotMatch(projectConfig('abc', null), /work_item_schemas/);
+  const renamed = projectConfig('abc', 'software-delivery', { 'feature-summary': 'outcome' });
+  assert.match(renamed, /- key: outcome\n/);
+  assert.doesNotMatch(renamed, /feature-summary/);
 });
 
 test('the capture case runs on a server that holds a type with a lifecycle', () => {

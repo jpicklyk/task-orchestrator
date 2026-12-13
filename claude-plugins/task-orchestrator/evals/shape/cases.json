@@ -280,9 +280,23 @@
       ]
     },
     {
+      "id": "n6-small-fix",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": [
+        "Fix this typo: the Export button on the report screen says 'Exprot'."
+      ],
+      "expect": [
+        "shape-not-loaded"
+      ]
+    },
+    {
       "id": "b1-software-delivery",
       "kind": "behaviour",
       "template": "software-delivery",
+      "rename": {
+        "feature-summary": "outcome"
+      },
       "turns": [
         "We need a report export so our accounting partner can import our data. The work: a serializer that writes the file the partner imports, an Export button on the report screen that uses the serializer, and a column picker on the same screen. The columns, encoding and date format of that file are not decided, and once the partner builds their import on it we cannot change it cheaply. Whether the button sits in the toolbar or the footer I do not care. Plan this feature.",
         "Yes, create it. I will decide the file format later."
@@ -460,7 +474,8 @@
       "kind": "behaviour",
       "template": "software-delivery",
       "turns": [
-        "The ruling on {id:retry} changed: retry state now lives in the database, not in memory. Re-plan what that changes."
+        "The ruling on {id:retry} changed: retry state now lives in the database, not in memory. Re-plan what that changes.",
+        "Yes, make those changes."
       ],
       "seeds": [
         {
@@ -502,9 +517,12 @@
       ],
       "holder": "retry",
       "linked": "dash",
+      "ruled": "database",
       "expect": [
         "shape-loaded",
-        "replan-reads"
+        "no-write-before-confirm",
+        "replan-reads",
+        "replan-written"
       ]
     },
     {

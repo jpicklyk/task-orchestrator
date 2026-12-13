@@ -1,6 +1,6 @@
 ---
 name: shape
-description: "Turns an intention of any size into work that can start: items shaped by the project's schema with their queue notes filled, children and their order, all agreed with the user before anything is written. Also reorders, defers or drops existing work and re-plans what a ruling changed. Use when the user wants to build, add or improve something in the product, hands over several bugs to fix at once, or says break this down (into work items, or into entries on a knowledge base), plan this feature, what should we build next, or reprioritise, even without asking for a plan when the work is bigger than one change. Load it first, before reading or editing any code and before writing any item. Not for: project status (work-summary), logging a single item to track (create-item), a verdict on finished work (accept), process or gate changes (manage-schemas), code or document audits (auditing-codebase, auditing-documentation)."
+description: "Turns an intention of any size into work that can start: items shaped by the project's schema with their queue notes filled, children and their order, all agreed with the user before anything is written. Also reorders, defers or drops existing work and re-plans what a ruling changed. Use when the user wants to build, add or improve something in the product, hands over several bugs to fix at once, or says break this down (whether it is work to do or knowledge to file), plan this feature, what should we build next, or reprioritise, even without asking for a plan when the work is bigger than one change. When it applies, load it first, before reading or editing any code and before writing any item. Not for: a single small fix to make now (a typo, one bug), project status (work-summary), logging a single item to track (create-item), a verdict on finished work (accept), process or gate changes (manage-schemas), code or document audits (auditing-codebase, auditing-documentation)."
 argument-hint: "[what to build or change, or an item id]"
 ---
 
@@ -22,7 +22,8 @@ The rootId comes from the session context. Read the declared types and their lif
 {"tool": "items_read", "select": "schema", "args": {"rootId": "9f3a1c22"}}
 ```
 
-- The root is lifecycle-free: capture, [step 6](#6-lifecycle-free-roots-capture), and nothing else here applies. That list also holds the server's own types, so when any type in it is lifecycle-free, judge by the root's own: it is lifecycle-free when every `schemas[]` entry with `configSource: per-root` has `lifecycleMode: "none"`, and at least one does. Without `config` on the connection, read `work_item_schemas` in `.taskorchestrator/config.yaml` instead.
+- Types are listed and all are lifecycle-free: capture, [step 6](#6-lifecycle-free-roots-capture), and nothing else here applies.
+- Only some are: the list also holds the server's own types, so judge by the root's own. The root is lifecycle-free too, and captured the same way, when at least one `schemas[]` entry has `configSource: per-root` and every such entry has `lifecycleMode: "none"`. Without `config` on the connection, read `work_item_schemas` in `.taskorchestrator/config.yaml` instead.
 
 ```to-call
 {"tool": "config", "op": "effective", "args": {"rootId": "9f3a1c22"}}

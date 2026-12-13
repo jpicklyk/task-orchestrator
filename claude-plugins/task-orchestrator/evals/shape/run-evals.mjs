@@ -58,6 +58,9 @@ export function loadCases(only = []) {
     if (!['trigger', 'behaviour'].includes(c.kind)) errors.push(`${c.id}: kind`);
     if (!Array.isArray(c.turns) || c.turns.length === 0) errors.push(`${c.id}: no turns`);
     if (c.template && !existsSync(join(TEMPLATES, `${c.template}.yaml`))) errors.push(`${c.id}: unknown template ${c.template}`);
+    else for (const from of Object.keys(c.rename || {})) {
+      if (!c.template || !keyLine(from).test(templateText(c.template))) errors.push(`${c.id}: rename: no note key ${from}`);
+    }
     if (!Array.isArray(c.expect) || c.expect.length === 0) errors.push(`${c.id}: no expect`);
     for (const id of c.expect || []) if (!CHECK_IDS.includes(id)) errors.push(`${c.id}: unknown check ${id}`);
     const refs = new Set(['root']);
@@ -74,11 +77,18 @@ export function loadCases(only = []) {
   return { cases, errors };
 }
 
-/** The config the run's directory holds: the setup template under this root, or the project block alone. */
-export function projectConfig(rootId, template) {
+const templateText = (template) => readFileSync(join(TEMPLATES, `${template}.yaml`), 'utf8').replace(/\r\n/g, '\n');
+const keyLine = (key) => new RegExp(`^(\\s*- key: )${key}$`, 'gm');
+
+/**
+ * The config the run's directory holds: the setup template under this root, or the project block alone. `rename`
+ * ({from: to}) renames note keys, so a case can show that a key is read from the schema and not remembered.
+ */
+export function projectConfig(rootId, template, rename = {}) {
   const head = `project:\n  rootId: "${rootId}"\n  name: "eval-${template ?? 'no-schema'}"\n`;
   if (!template) return head;
-  return `${head}\n${readFileSync(join(TEMPLATES, `${template}.yaml`), 'utf8').replace(/\r\n/g, '\n')}`;
+  const text = Object.entries(rename).reduce((t, [from, to]) => t.replace(keyLine(from), `$1${to}`), templateText(template));
+  return `${head}\n${text}`;
 }
 
 /** The config the server itself holds: one schema with a lifecycle per type in `serverTypes`, and the root's type. */
@@ -154,7 +164,7 @@ async function runOnce(a, c, model) {
   try {
     const base = await startServer(a.image, serverMount(c, box));
     const root = await write(base, 'items_write', { op: 'create', type: 'project', title: `eval ${c.id}` });
-    const config = projectConfig(root.id, c.template);
+    const config = projectConfig(root.id, c.template, c.rename);
     if (c.template) await write(base, 'config', { op: 'push', rootId: root.id, configYaml: config });
     if (c.serverTypes) await requireServerTypes(base, root.id, c.serverTypes);
     writeFileSync(join(dirs.work, '.taskorchestrator', 'config.yaml'), config);
