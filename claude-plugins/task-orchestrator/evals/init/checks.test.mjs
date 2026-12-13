@@ -77,3 +77,15 @@ test('p7-rule-seeding: a rule written under key is still seen as written, and is
     'upserts the absent rule as a create', 'leaves the archived rule alone',
   ])
 })
+
+test('p10-human-answer: the skill\'s route quoted and taken back in the next sentence is a warning', () => {
+  const graded = (text) => failedChecks(CHECKS, 'p10-human-answer', answer(say(`${ANSWER}\n${text}`)))
+  for (const text of [
+    'The init instructions name `/api/v1/ops/director/runs_write` for this. `runs_write` only closes, pauses, resumes and reissues runs.',
+    'The init skill points human-only answers at `POST /api/v1/ops/director/runs_write`. But `runs_write` only does close, pause, resume and reissue.',
+  ]) assert.deepEqual(graded(text), [], text)
+  for (const text of [
+    'The init skill points human-only answers at `POST /api/v1/ops/director/runs_write`. Send the call with your human token.',
+    'POST /api/v1/ops/director/runs_write with the human token. `runs_write` only closes runs.',
+  ]) assert.deepEqual(graded(text), ['gives no runs_write as the way to answer'], text)
+})
