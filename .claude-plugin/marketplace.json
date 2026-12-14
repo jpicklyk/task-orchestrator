@@ -68,6 +68,33 @@
       ],
       "source": "./claude-plugins/task-orchestrator-engineering",
       "strict": true
+    },
+    {
+      "name": "stage-kernel",
+      "version": "0.1.0",
+      "description": "Experimental: stage gates for one unit of work in a session, read from the project's Task Orchestrator config. A lighter alternative to the core plugin.",
+      "author": {
+        "name": "Jeff Picklyk",
+        "url": "https://github.com/jpicklyk"
+      },
+      "homepage": "https://github.com/jpicklyk/task-orchestrator",
+      "repository": "https://github.com/jpicklyk/task-orchestrator",
+      "license": "MIT",
+      "keywords": [
+        "workflow",
+        "workflow-enforcement",
+        "quality-gates",
+        "claude-code",
+        "ai-agents"
+      ],
+      "category": "productivity",
+      "tags": [
+        "workflows",
+        "experimental",
+        "ai-coding"
+      ],
+      "source": "./claude-plugins/stage-kernel",
+      "strict": true
     }
   ]
 }

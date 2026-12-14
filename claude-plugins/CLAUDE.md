@@ -17,7 +17,7 @@ Two files must stay in sync for each plugin, and the release procedure bumps bot
 | `.claude-plugin/marketplace.json` | `plugins[name="<plugin>"].version` |
 | `claude-plugins/<plugin>/.claude-plugin/plugin.json` | `version` |
 
-The experimental `claude-plugins/stage-kernel/` is listed in no marketplace, so its `plugin.json` is its only version file.
+That includes `stage-kernel`, which is experimental and versioned like the others.
 
 ## Domain boundary for plugin text
 

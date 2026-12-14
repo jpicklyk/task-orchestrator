@@ -1,12 +1,21 @@
 # Stage kernel (experimental)
 
 Stages, gates and skill injection for one unit of work. Splitting and running the work is left to the
-agent. It is a Claude Code plugin with its own version, listed in no marketplace and loaded from a
-checkout.
+agent. It is a Claude Code plugin with its own version.
 
-## Load it
+## Install
 
-From the project folder:
+From the marketplace:
+
+```
+/plugin marketplace add jpicklyk/task-orchestrator#stable
+/plugin install stage-kernel@task-orchestrator-marketplace
+```
+
+Once enabled it runs in every project that has a `.taskorchestrator/config.yaml`; `/plugin disable
+stage-kernel@task-orchestrator-marketplace` turns it off.
+
+Or load it from a checkout for one session, from the project folder:
 
 ```powershell
 claude --plugin-dir <checkout>/claude-plugins/stage-kernel
@@ -117,9 +126,10 @@ A skill the project does not have (no folder in the project's or your `.claude/s
 reported at session start. Plugin and built-in names are not checked. To refuse evidence until a stage's
 skills are loaded, set `extensions.stage-kernel.enforceSkills: true` in the config.
 
-Only the project's own rule files are read. A project that relies on the core plugin's bundled rule text
-gets `rule text not found: <name>` in the converter's list of what it did not carry over, and the stage
-names the rule without its text.
+Only the project's own rule files are read. In a project that relies on the core plugin's bundled rule
+text, the stage names the rule without its text, and a session does not say so.
+`node <plugin>/tools/from-config.mjs <project folder> <out.json>` lists each as `rule text not found: <name>`,
+with everything else it did not carry over.
 
 One difference from Task Orchestrator to know about: no note asks for a test run, so no converted stage
 holds command evidence.
