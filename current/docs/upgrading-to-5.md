@@ -14,7 +14,7 @@ the order to do it in and how to go back.
   `5.0.0-rc.N`; add the marketplace at `#v5.0.0-rc.N` (see
   [Release channels](integration-guides/plugin-skills-hooks.md#release-channels)). Candidates never move `latest`,
   `5` or `5.0`.
-- **Check what now stops startup.** A numeric environment variable (a port, pool size, timeout or buffer size) that is
+- **Check settings that 5.0 reads more strictly.** These now stop startup: a numeric environment variable (a port, pool size, timeout or buffer size) that is
   set but empty or not a whole number (`API_JWKS_MAX_TOKEN_LIFETIME_SECONDS` may still be empty), and an API token file
   in which two entries share a `token_sha256`. A JWT whose `to_capabilities` claim is present but unusable is now
   rejected instead of read as read-only. Some log categories moved to new packages, so update log filters and alerts
@@ -82,13 +82,13 @@ the order to do it in and how to go back.
    - `runs.budgets.tokens` and `cost_usd` are refused on a push and in the server config file; a stored config that
      holds them loads with a warning. Delete them, and any `run-budget` entry under `decision_classes:`, which is now
      an ordinary declared class. `attempts_per_seat` and `max_active_seats` remain.
-   - `director` is a reserved seat name: a config that declares it is refused, and a stored version that carries it
-     cannot be read. Rename that seat before you upgrade.
+   - `director` is a reserved seat name: a config that declares it is refused (a server config file
+     stops startup), and a stored version that carries it cannot be read. Rename that seat before you upgrade.
    - Remove any declared `orchestrator` seat, which `assign` now refuses, and keep `seat: orchestrator` on the notes
      the orchestrator fills. A schema with no seats needs that label on those notes too.
    - `run-wave` plans only items whose type declares seats, and every seat needs a `model` and an `effort`, on the seat
-     or in a trait's dispatch. The plugin adds no skill or rule by a seat's name, so list each seat's
-     `skills` and `rules`.
+     or in a trait's dispatch. The plugin no longer gives `closure-notes` to the seat that owns a closure note: add it to
+     that seat's `rules`.
    - `create-item` infers a trait only from its `applies_when` text, so add one to each trait it should pick.
    - A review note that names a branch-wide skill such as `security-review` needs `skill_mode: method-on-diff` to keep
      only the findings in the item's own files.
