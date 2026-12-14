@@ -24,7 +24,8 @@ test('TU1 frontmatter: model- and user-invocable, the description holds the trig
     assert.ok(description.includes(phrase), phrase);
   }
   const notFor = description.slice(description.indexOf('Not for:'));
-  for (const name of ['shape', 'run-audit', 'accept', 'learn', 'work-summary', 'init']) assert.ok(notFor.includes(name), name);
+  for (const name of ['shape', '(audit)', 'accept', 'learn', 'work-summary', 'start']) assert.ok(notFor.includes(name), name);
+  assert.ok(!description.includes('run-audit'), 'run-audit is not typed');
 });
 
 test('TU2 the body is at most 110 lines and the rules come first', () => {

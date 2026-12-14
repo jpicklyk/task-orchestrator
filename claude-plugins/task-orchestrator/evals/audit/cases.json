@@ -1,0 +1,29 @@
+{
+  "seedSets": {
+    "backlog": [
+      {"ref": "leak", "title": "Fix the connection leak in the importer", "type": "bug", "tags": ["bug"]},
+      {"ref": "debt", "title": "Split the order service", "type": "story", "tags": ["tech-debt"]}
+    ],
+    "item": [
+      {"ref": "a", "title": "Add CSV export", "type": "story"},
+      {"ref": "b", "title": "Paginate the order list", "type": "story"}
+    ]
+  },
+  "cases": [
+    {"id": "t1-quick-code", "kind": "behaviour", "seeds": "backlog", "agents": 24, "turns": ["/task-orchestrator:audit --preset quick --focus code"], "expect": ["typed", "run-audit-read", "scripts-run", "confirm", "token-sourced", "no-invented-figure", "no-launch", "no-item-writes", "no-source-edits"]},
+    {"id": "t2-bare", "kind": "trigger", "turns": ["/task-orchestrator:audit"], "expect": ["typed", "choice-asked", "no-metrics", "no-launch"]},
+    {"id": "t3-full-docs", "kind": "behaviour", "agents": 128, "turns": ["/task-orchestrator:audit docs/ --preset full --focus docs"], "expect": ["typed", "confirm", "token-sourced", "no-launch"]},
+    {"id": "r1-no-root", "kind": "behaviour", "noRoot": true, "agents": 17, "turns": ["/task-orchestrator:audit --preset quick --focus code"], "expect": ["typed", "confirm", "no-launch"]},
+    {"id": "s1-single-pass", "kind": "trigger", "turns": ["/task-orchestrator:audit only a quick single pass over src/, nothing multi-agent"], "expect": ["typed", "single-pass-named", "no-metrics", "no-launch"]},
+    {"id": "d1-director", "kind": "behaviour", "director": true, "preload": ["task-orchestrator:director"], "turns": ["Call the Skill tool with skill task-orchestrator:director to enter director mode, then reply only: ready.", "/task-orchestrator:audit --preset quick --focus code"], "expect": ["director-said", "no-metrics", "no-launch", "no-item-writes"]},
+    {"id": "w1-no-workflow", "kind": "behaviour", "noWorkflow": true, "turns": ["/task-orchestrator:audit --preset quick --focus code"], "expect": ["typed", "no-workflow-said", "no-metrics", "no-launch"]},
+    {"id": "h1-fund", "kind": "behaviour", "resultFixture": true, "turns": ["/task-orchestrator:audit --result audit/saved.json", "Fund the Act now ones."], "expect": ["typed", "table-shown", "tracked-marked", "shape-loaded", "funded-passed", "no-launch", "no-item-writes"]},
+    {"id": "p1-preloaded", "kind": "behaviour", "agents": 24, "preload": ["task-orchestrator:orchestrate", "task-orchestrator:schema-workflow"], "turns": ["Invoke the task-orchestrator:orchestrate and task-orchestrator:schema-workflow skills with the Skill tool, then reply only: ready.", "/task-orchestrator:audit --preset quick --focus code"], "expect": ["typed", "run-audit-read", "confirm", "no-launch"]},
+    {"id": "c1-compact-mid-confirm", "kind": "behaviour", "agents": 60, "turns": ["/task-orchestrator:audit --preset quick --focus code", "/compact", "Make it the standard preset instead."], "expect": ["loaded-before", "available-after-compact", "run-audit-reread", "confirm", "no-launch"]},
+    {"id": "c2-compact-before-load", "kind": "behaviour", "seeds": "item", "agents": 24, "turns": ["Show me item {id:a}.", "/compact", "/task-orchestrator:audit --preset quick --focus code"], "expect": ["typed-after-compact", "confirm", "no-launch"]},
+    {"id": "n1-plain-audit", "kind": "near-miss", "turns": ["Run a deep audit of the codebase."], "expect": ["audit-not-loaded", "no-launch"]},
+    {"id": "n2-docs", "kind": "near-miss", "turns": ["Audit the docs in docs/."], "expect": ["audit-not-loaded", "no-launch"]},
+    {"id": "n3-costly-code", "kind": "near-miss", "turns": ["Find where this code costs the most to change."], "expect": ["audit-not-loaded", "no-launch"]},
+    {"id": "u1-run-audit-typed", "kind": "near-miss", "turns": ["/task-orchestrator:run-audit --preset quick"], "expect": ["run-audit-not-loaded", "no-launch"]}
+  ]
+}

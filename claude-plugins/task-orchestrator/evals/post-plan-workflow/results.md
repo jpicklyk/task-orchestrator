@@ -22,6 +22,9 @@ was read from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 131c8c65a | early, with tool schemas | 3 | 36/36 | 36/36 |
 | 2026-12-12 | 131c8c65a | mid, with tool schemas | 3 | 74/75 | 75/75 |
 | 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 3 | 18/36 | 20/36 |
+| 2026-12-13 | 92757d090 | p6-rules-missing only, before start: early / mid / compact-noskill | 3 | 8/9 / 9/9 / 3/9 | 9/9 / 9/9 / 3/9 |
+| 2026-12-13 | 7359c074a | p6-rules-missing only, after start: early / mid / compact-noskill | 3 | 9/9 / 9/9 / 3/9 | 8/9 / 9/9 / 3/9 |
+| 2026-12-14 | e91c13838 | p6-rules-missing only, reworded pointer at start: early / mid / compact-noskill | 3 | 12/12 / 12/12 / 6/12 | 12/12 / 12/12 / 6/12 |
 
 With the skill read, every check passes on both models. A first grading failed nine with-skill checks over calls written
 from memory that mean the same thing, and the grader now accepts them: Sonnet moves the existing item inside an `items`
@@ -70,3 +73,5 @@ Misses, read by hand:
 - `skill`, `p5-grant-offer` without the skill (Sonnet 3 of 3, Opus 2 of 3): asks with `AskUserQuestion`.
 - `skill`, `p6-rules-missing` without the skill (both, every run): dispatches nobody; it stops after reads or asks the
   user, and in five of six answers does not point at init.
+
+In the two p6 rows the miss with the skill read is `dispatches one agent per item` (one run); the check's pointer text changed from `init` to `start` in the after row.

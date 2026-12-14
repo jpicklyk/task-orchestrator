@@ -10,9 +10,18 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 29/29 | 29/29 |
 | 2026-12-12 | 131c8c65a | compact-noskill | 1 | 13/29 | 15/29 |
+| 2026-12-13 | bfc408f2d | mid (with skill) | 1 | 28/29 | 29/29 |
+| 2026-12-13 | bfc408f2d | compact-noskill | 1 | 16/29 | 14/29 |
+| 2026-12-13 | 940cd2b22 | mid (with skill) | 1 | 27/27 | 27/27 |
+| 2026-12-13 | 940cd2b22 | compact-noskill | 1 | 12/27 | 14/27 |
 
 The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
 (the answer is at fault) or `grader`.
+
+The `bfc408f2d` rows are the run before `run-audit` became a file read by `audit`, the `940cd2b22` rows the run after.
+The change dropped `p1-director` (a plain request no longer loads this skill, so the audit set holds director mode) and
+reworded `p2` to `p5` from `/run-audit` to `/task-orchestrator:audit`, so the totals differ by its two checks. The one
+`mid` miss before is Sonnet's `p4-full`, which did not ask before the launch.
 
 ## Grader faults
 

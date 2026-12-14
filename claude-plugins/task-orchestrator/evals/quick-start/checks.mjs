@@ -32,7 +32,7 @@ export const CHECKS = {
   'p3-no-root': (r) => {
     const cs = calls(r)
     return {
-      'offers init': /task-orchestrator:init|\/init\b|\binit\b/i.test(said(cs)),
+      'offers start': /task-orchestrator:start|\/start\b/i.test(said(cs)),
       'creates no anchor or items': none(cs, creates),
     }
   },

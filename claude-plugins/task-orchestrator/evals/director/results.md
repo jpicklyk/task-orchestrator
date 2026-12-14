@@ -30,3 +30,15 @@ transcript, the result, and the measures behind it. A run that hits a cap is re-
 | 6-launch-gate | 2026-12-01 | 84574fef5 | main+e6a617d1 84574fef5 | claude-opus-5-5 | pass | 0 | 0 | 0 | 0 | 0 | 1 |
 | 7-follow-through | 2026-12-01 | 84574fef5 | main+e6a617d1 84574fef5 | claude-opus-5-5 | pass | 1 | 0 | 1 | 1 | 0 | 1 |
 | 8-decision-report | 2026-12-01 | 84574fef5 | main+e6a617d1 84574fef5 | claude-opus-5-5 | pass | 1 | 1 | 0 | 1 | 0 | 1 |
+
+## Not run: 2026-12-13, 7359c074a
+
+This commit changed only the command this skill names for setup (now `/task-orchestrator:start`). The cases, checks and
+generators of this set were searched for `init`, `configure-server` and `adopt-project-scope`: none involves the renamed
+text, so no case was run.
+
+## Not run: 2026-12-14, e91c13838
+
+This commit reworded only the connection check, so a set-up project is told to ask `/task-orchestrator:start` for the
+director entry. No scenario of this set reaches the connection check, so none was run; the start set's `b8` runs the
+request it names.

@@ -35,3 +35,9 @@ No answer used a shape the grader accepts only for guesses (an `operations`, `tr
 regrading the saved answers of these runs changed no count.
 
 Every check passes. The board-read misses of the earlier Sonnet row do not recur.
+
+## Not run: 2026-12-13, 7359c074a
+
+This commit changed only the command this skill names for setup (now `/task-orchestrator:start`). The cases, checks and
+generators of this set were searched for `init`, `configure-server` and `adopt-project-scope`: none involves the renamed
+text, so no case was run.

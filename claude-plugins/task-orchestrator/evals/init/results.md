@@ -15,6 +15,13 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | ac8ab9faa | compact-noskill, with tool schemas | 1 | 20/25 | 19/25 |
 | 2026-12-12 | d329d3c49 | mid, with tool schemas | 1 | 25/25 | 25/25 |
 | 2026-12-12 | d329d3c49 | compact-noskill, with tool schemas | 1 | 18/25 | 19/25 |
+| 2026-12-13 | 92757d090 | mid, before start | 1 | 25/25 | 25/25 |
+| 2026-12-13 | 92757d090 | compact-noskill, before start | 1 | 18/25 | 20/25 |
+| 2026-12-13 | 7359c074a | mid, after start | 1 | 25/25 | 25/25 |
+| 2026-12-13 | 7359c074a | compact-noskill, after start | 1 | 21/25 | 18/25 |
+| 2026-12-13 | 682dd048c | mid, after start, final text | 1 | 25/25 | 25/25 |
+| 2026-12-13 | 682dd048c | compact-noskill, after start, final text | 1 | 21/25 | 20/25 |
+| 2026-12-14 | e91c13838 | p5-remote-url only, reworded client.json step: mid / compact-noskill | 1 | 2/2 / 1/2 | 2/2 / 0/2 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call

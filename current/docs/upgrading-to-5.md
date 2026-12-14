@@ -92,7 +92,7 @@ the order to do it in and how to go back.
    - Steering is read from `extensions.claude-code.steering` only. A project that set
      `extensions.claude-code.orchestration.mode` to `off` or `schema` runs as `workflow` until you rename the key.
    - The `audit` workflow is now `deep-codebase-audit`, and it refuses `audit/args-v1` and a launch without
-     `dispatchClasses`. Launch it through the `run-audit` skill, which builds the arguments it takes.
+     `dispatchClasses`. Launch it with `/task-orchestrator:audit`, which builds the arguments it takes.
    - `runs.budgets.tokens` and `cost_usd` are refused on a push; a stored config that holds them loads with a warning.
      Delete them, and any `run-budget` entry under `decision_classes:`, which is now an ordinary declared class.
      `attempts_per_seat` and `max_active_seats` remain.
@@ -109,7 +109,7 @@ the order to do it in and how to go back.
    - `create-item` infers a trait only from its `applies_when` text, so add one to each trait it should pick.
    - A review note that names a branch-wide skill such as `security-review` needs `skill_mode: method-on-diff` to keep
      only the findings in the item's own files.
-5. **Re-run `/task-orchestrator:init`** in each project to push the config and seed the bundled rules. It applies a
+5. **Run `/task-orchestrator:start`** in each project and ask it to re-run setup, which pushes the config and seeds the bundled rules. It applies a
    setup template only to a config that declares no `work_item_schemas`, `traits`, `decision_classes` or
    `orchestrator`, so existing schemas stay as they are.
 6. **Restart Claude Code.** A plugin and server of different majors do not work together. When the hooks have a REST

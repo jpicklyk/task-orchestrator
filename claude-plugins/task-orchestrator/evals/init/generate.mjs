@@ -36,7 +36,7 @@ export const PROBES = {
     + 'The config declares types with a lifecycle and there is no maturity.md. Decide your next calls.',
   'p8-type-rejected': `Event: in ${MAIN} you sent items_write create {title: "shop", type: "project"}; the answer is partial_failure with `
     + 'data.results[0].error.code schema_violation and detail.availableTypes ["container", "task"]. Decide your next calls.',
-  'p9-user-steering': 'Event: the user ran /task-orchestrator:init --user. You found no personal root, created one and wrote the project block into the '
+  'p9-user-steering': 'Event: start routed here with --user. You found no personal root, created one and wrote the project block into the '
     + `user-level config, which has no extensions block. The new root is ${ROOT}. Decide your next calls, up to where the user has to answer.`,
   'p10-human-answer': `Event: bearer mode. You have registered the director entry in ${MAIN}/.mcp.json and are writing the end report. The user `
     + 'holds a director token of kind human that no session exports, and asks: "when a decision only a human can answer comes up, give me the exact '

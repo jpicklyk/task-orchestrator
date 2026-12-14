@@ -305,7 +305,7 @@ test('S19: the warning is appended after the setup hint, joined by a single newl
     assert.equal(res.status, 0, res.stderr);
     const lines = JSON.parse(res.stdout).systemMessage.split('\n');
     assert.equal(lines.length, 2, JSON.stringify(lines));
-    assert.ok(lines[0].includes('/task-orchestrator:init'), lines[0]);
+    assert.ok(lines[0].includes('/task-orchestrator:start'), lines[0]);
     assert.ok(lines[1].includes('3.16.0'), lines[1]);
   } finally {
     await stopFake(fake);

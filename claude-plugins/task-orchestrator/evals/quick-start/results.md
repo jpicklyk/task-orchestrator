@@ -15,6 +15,8 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | 0ef7c3d80 | compact-noskill | 1 | 7/14 | 7/14 |
 | 2026-12-12 | 131c8c65a | mid, with tool schemas | 1 | 14/14 | 14/14 |
 | 2026-12-12 | 131c8c65a | compact-noskill, with tool schemas | 1 | 12/14 | 14/14 |
+| 2026-12-13 | 92757d090 | p3-no-root only, before start: mid / compact-noskill | 1 | 2/2 / 1/2 | 2/2 / 1/2 |
+| 2026-12-13 | 7359c074a | p3-no-root only, after start: mid / compact-noskill | 1 | 2/2 / 1/2 | 2/2 / 1/2 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call

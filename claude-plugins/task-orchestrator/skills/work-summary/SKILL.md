@@ -349,8 +349,8 @@ One condensed section per project anchor, for workspaces where several project r
 {"tool": "items_read", "select": "list", "args": {"type": "project", "depth": 0}}
 ```
 
-1. These are the anchors created by `/task-orchestrator:init`, `/adopt-project-scope` or by hand. An anchor tagged `personal-root` is the personal root; label it `(personal)`.
-2. If none are found, say so and stop: "No project anchors found - run `/task-orchestrator:init` to bootstrap one, or use `/work-summary` (no arguments) for the whole-DB view."
+1. These are the anchors created by `/task-orchestrator:start` or by hand. An anchor tagged `personal-root` is the personal root; label it `(personal)`.
+2. If none are found, say so and stop: "No project anchors found - run `/task-orchestrator:start` to bootstrap one, or use `/work-summary` (no arguments) for the whole-DB view."
 3. For each anchor, in parallel: the anchored overview (`anchorId`, `excludeTerminal: true`), health with `ancestorId`, and `next` with `limit: 3` and `ancestorId`.
 
 ```

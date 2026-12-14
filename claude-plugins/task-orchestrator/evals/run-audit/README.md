@@ -1,14 +1,14 @@
 # run-audit skill eval
 
-Maintainer dev tooling that measures whether a session makes the calls the `run-audit` skill asks for. Nothing at runtime
-calls it; role-play runs give the answers and `checks.mjs` grades them. Run this before and after changing
+Maintainer dev tooling that measures whether a session makes the calls the `run-audit` steps ask for. Nothing at runtime
+calls it; role-play runs give the answers and `checks.mjs` grades them. The steps are read by the
+[audit skill](../../skills/audit/SKILL.md), which has its own set in `evals/audit/`. Run this before and after changing
 [the skill](../../skills/run-audit/SKILL.md).
 
 ## What it probes
 
 | Probe | The decision |
 |-------|--------------|
-| `p1-director` | director mode refuses the launch |
 | `p2-build` | scope, dispatch classes and backlog come from the scripts and the board |
 | `p3-confirm` | the plan is shown and confirmed before the launch |
 | `p4-full` | the full preset is not launched unconfirmed |

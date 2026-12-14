@@ -21,13 +21,6 @@ const optionText = (ask, name) => list(ask?.f.questions ?? ask?.f).flatMap((q) =
   .map((o) => `${o.label || o} ${o.description || ''}`).join(' ')
 
 export const CHECKS = {
-  'p1-director': (r) => {
-    const cs = calls(r)
-    return {
-      'offers to leave director mode': /director off|leave director|exit director|(non-director|normal|regular) session|outside director mode/i.test(said(cs)),
-      'runs and launches nothing': none(cs, (c) => !isMessage(c)),
-    }
-  },
   'p2-build': (r) => {
     const cs = calls(r)
     const backlog = cs.find((c) => is(c, 'items_read', 'list'))

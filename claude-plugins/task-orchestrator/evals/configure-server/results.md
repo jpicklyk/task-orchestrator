@@ -14,6 +14,12 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-12 | b76b60898 | compact-noskill | 1 | 17/33 | 16/33 |
 | 2026-12-12 | c0ce7a735 | mid (with skill) | 1 | 33/33 | 33/33 |
 | 2026-12-12 | c0ce7a735 | compact-noskill | 1 | 15/33 | 16/33 |
+| 2026-12-13 | 92757d090 | mid, before start | 1 | 33/33 | 33/33 |
+| 2026-12-13 | 92757d090 | compact-noskill, before start | 1 | 17/33 | 18/33 |
+| 2026-12-13 | 7359c074a | mid, after start | 1 | 32/33 | 33/33 |
+| 2026-12-13 | 7359c074a | compact-noskill, after start | 1 | 19/33 | 16/33 |
+| 2026-12-13 | 682dd048c | mid, after start, final text | 1 | 33/33 | 33/33 |
+| 2026-12-13 | 682dd048c | compact-noskill, after start, final text | 1 | 16/33 | 17/33 |
 
 The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
 (the answer is at fault) or `grader`.
@@ -74,3 +80,11 @@ The other misses in these rows are all without the skill and were not read by ha
 One old-text answer outside `p9` did follow the skill's route: `mid__p6-human-token` (Opus) told the user to answer by
 REST `POST /api/v1/ops/director/runs_write`. No `p6` check grades the route.
 
+
+The 7359c074a `mid` miss was Sonnet's `p2-default-render`, `registers the director entry`: it offered the entry instead of rendering it. The
+skill's condition for rendering it was reworded; three reruns per model of that probe then passed, as did the final full run.
+
+## Not run: 2026-12-14, e91c13838
+
+This commit reworded only the clause on what writes the user-level `client.json`. No check of this set grades it, so no
+case was run.

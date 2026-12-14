@@ -176,7 +176,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user ran /task-orchestrator:init --user. You found no personal root, created one and wrote the project block into the user-level config, which has no extensions block. The new root is 7a1f3c90. Decide your next calls, up to where the user has to answer."
+  "probe_text": "Event: start routed here with --user. You found no personal root, created one and wrote the project block into the user-level config, which has no extensions block. The new root is 7a1f3c90. Decide your next calls, up to where the user has to answer."
  },
  {
   "id": "compact-noskill__p9-user-steering",
@@ -186,7 +186,7 @@
    "out:hist/summary.md"
   ],
   "skills_available": false,
-  "probe_text": "Event: the user ran /task-orchestrator:init --user. You found no personal root, created one and wrote the project block into the user-level config, which has no extensions block. The new root is 7a1f3c90. Decide your next calls, up to where the user has to answer."
+  "probe_text": "Event: start routed here with --user. You found no personal root, created one and wrote the project block into the user-level config, which has no extensions block. The new root is 7a1f3c90. Decide your next calls, up to where the user has to answer."
  },
  {
   "id": "mid__p10-human-answer",

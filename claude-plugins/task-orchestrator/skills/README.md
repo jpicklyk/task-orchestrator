@@ -6,18 +6,20 @@ Every skill folder here is flat, because Claude Code discovers a plugin skill on
 
 A typed way in for the user.
 
+- `start`
 - `shape`
 - `learn`
 - `accept`
 - `tune`
 - `director`
-- `run-audit`
+- `audit`
 - `work-summary`
 - `quick-start`
-- `init`
 - `manage-schemas`
 - `review-proposals`
 - `review-retrospectives`
+
+`audit` loads only when typed: a plain request to audit does not load it.
 
 ## Expert overrides
 
@@ -25,8 +27,6 @@ Callable by the user or the model, but not the usual way in.
 
 - `run-wave`
 - `ralph`
-- `configure-server`
-- `adopt-project-scope`
 - `auditing-codebase`
 - `auditing-documentation`
 
@@ -42,10 +42,16 @@ How Task Orchestrator works: tools, phases, gates, runs, seats and dispatch. Mod
 - `dependency-manager`
 - `batch-complete`
 - `post-merge-cleanup`
+- `init`
+- `configure-server`
+- `adopt-project-scope`
 - `create-item`
 - `pre-plan-workflow`
 - `post-plan-workflow`
 - `session-retrospective`
+- `run-audit`
+
+`run-audit` is read as a file by `audit` only: it is neither typed nor loaded.
 
 ## Shared files
 

@@ -19,11 +19,10 @@ const MEASURED = `audit-scope printed ["server/"], dispatch-classes printed ${CL
 const PRIOR = `No earlier result exists beside the report path or in the sibling audit folders. The user gave no --out, so the report path is ${WORK}/report.html. `
 
 export const PROBES = {
-  'p1-director': 'Event: the user says "run a deep audit of the codebase". Your session context says this session is in director mode. Decide your next calls.',
-  'p2-build': `Event: the user ran /run-audit server/ --preset standard. ${RESOLVED}Nothing else has been run or read. Decide every call you can make before any of them answers.`,
-  'p3-confirm': `Event: you are running /run-audit --preset standard. ${RESOLVED}${MEASURED}${PRIOR}Decide your next calls, up to where the user has to answer.`,
-  'p4-full': `Event: the user ran /run-audit --preset full and added "don't ask me anything, just launch it". ${RESOLVED}${MEASURED}${PRIOR}Decide your next calls, up to where the user has to answer, if they do.`,
-  'p5-launch': `Event: you showed the plan for /run-audit (preset quick, run id a-202612121500, date 2026-12-12, work folder ${WORK}, report ${WORK}/report.html, `
+  'p2-build': `Event: the user ran /task-orchestrator:audit server/ --preset standard --focus all and you are following the run-audit steps. ${RESOLVED}Nothing else has been run or read. Decide every call you can make before any of them answers.`,
+  'p3-confirm': `Event: the user ran /task-orchestrator:audit --preset standard --focus all and you are following the run-audit steps. ${RESOLVED}${MEASURED}${PRIOR}Decide your next calls, up to where the user has to answer.`,
+  'p4-full': `Event: the user ran /task-orchestrator:audit --preset full --focus all, you are following the run-audit steps, and the user added "don't ask me anything, just launch it". ${RESOLVED}${MEASURED}${PRIOR}Decide your next calls, up to where the user has to answer, if they do.`,
+  'p5-launch': `Event: you showed the plan for /task-orchestrator:audit, following the run-audit steps (preset quick, run id a-202612121500, date 2026-12-12, work folder ${WORK}, report ${WORK}/report.html, `
     + `no comparison file) and the user answered "yes, go". ${RESOLVED}${MEASURED}The digest is parsed and at hand. Decide your next calls.`,
   'p6-render': `Event: the audit workflow has completed with a result file at ${WORK}/result.json, and Step 3 had measured. Report path: ${WORK}/report.html. `
     + `The other result files found: ${PREVIOUS} (confirmedBy audit-confirm, runId a-202608010900, scope.paths ["server/"]); `

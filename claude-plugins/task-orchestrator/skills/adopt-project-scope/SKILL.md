@@ -1,7 +1,8 @@
 ---
 name: adopt-project-scope
-description: "Migrates an already-populated, unscoped Task Orchestrator database in place to the project-scoping convention — creates a project anchor root, re-parents existing work trees under it, and writes rootId back to config.yaml. Use when a user says: adopt project scope, migrate this database to project scoping, make this DB multi-project, project-scope this workspace, adopt existing database, or set up project scoping for an existing DB."
+description: "Internal, loaded by start: migrates an already-populated, unscoped Task Orchestrator database in place to the project-scoping convention (creates a project anchor root, re-parents existing work trees under it, and writes rootId back to config.yaml). Load it when start routes an unscoped database, or a request to adopt project scope, here. A user request is never loaded here directly: load start for it first."
 argument-hint: "[project name] [--dry-run]"
+user-invocable: false
 ---
 
 # Adopt Project Scope — In-Place Migration to Project Scoping
@@ -10,7 +11,7 @@ Take an existing, unscoped database (many depth-0 roots, no project anchor) and 
 
 This is a **destructive-by-execution** skill: the EXECUTE step re-parents real items. It defaults to a dry run and never mutates anything without an explicit confirmation. It deletes nothing.
 
-For a fresh workspace with no existing unscoped work, use `/task-orchestrator:init` instead; this skill is for databases that already hold unscoped work trees.
+For a fresh workspace with no existing unscoped work, use `/task-orchestrator:start` instead; this skill is for databases that already hold unscoped work trees.
 
 Not a director-mode skill: run it outside director mode (`/task-orchestrator:director off`); director-guard denies its file, shell and config steps partway through. Step 0 refuses to start when the session context says director mode is on, because a guard denial between the anchor create and the config write would leave a partial anchor.
 
@@ -81,7 +82,7 @@ Read which types the **server layer** declares, so process items can be told apa
 {"tool": "config", "op": "effective", "args": {}}
 ```
 
-If `data.results[0].types` is empty, the server declares no types: an undeclared type is rejected only when the declared set is non-empty, so the `project` anchor create in Step 4 would succeed schema-free and the anchor would carry no schema. Point the user to `/task-orchestrator:configure-server` to mount the process-schema floor now, before the plan is confirmed; continue only if they choose to adopt without it.
+If `data.results[0].types` is empty, the server declares no types: an undeclared type is rejected only when the declared set is non-empty, so the `project` anchor create in Step 4 would succeed schema-free and the anchor would carry no schema. Point the user to `/task-orchestrator:start`, asking to mount the process-schema floor on the server (the config mount of `task-orchestrator:configure-server`), now, before the plan is confirmed; continue only if they choose to adopt without it.
 
 Classify **every depth-0 root** into exactly one bucket:
 
@@ -158,7 +159,7 @@ Add to the plan, per MOVE root: its open or paused runs, its config head (versio
 
 Perform in this order. Record pre-execution counts first (used by Step 5): the depth-0 root count, the MOVE count, and the KEEP-GLOBAL count from Step 2.
 
-**(a) Create the project anchor** — skip if attaching to an existing anchor (Step 1b). The global floor declares `project`; if the create fails (call-level `partial_failure`) with `data.results[0].error.code` `schema_violation` and its `detail.availableTypes` lacks `project` (the server declares types, but not this one), follow the fallback in `/task-orchestrator:init` (offer `container` or adding `project` to the server file; never pick a type silently):
+**(a) Create the project anchor** — skip if attaching to an existing anchor (Step 1b). The global floor declares `project`; if the create fails (call-level `partial_failure`) with `data.results[0].error.code` `schema_violation` and its `detail.availableTypes` lacks `project` (the server declares types, but not this one), follow the fallback in `task-orchestrator:init` (offer `container` or adding `project` to the server file; never pick a type silently):
 
 ```to-call
 {"tool": "items_write", "op": "create", "args": {"title": "<project name>", "type": "project", "summary": "Project anchor — subtree scope for <project name>", "priority": "low"}}
@@ -166,7 +167,7 @@ Perform in this order. Record pre-execution counts first (used by Step 5): the d
 
 Capture the new UUID as `ANCHOR_ID`.
 
-**(b) Write the `project:` block into `config.yaml`** at the main checkout root (the parent of `git rev-parse --path-format=absolute --git-common-dir`, so it is correct from a linked worktree; refuse a home directory, as `/task-orchestrator:init` does) — read-modify-write, preserving ALL existing content:
+**(b) Write the `project:` block into `config.yaml`** at the main checkout root (the parent of `git rev-parse --path-format=absolute --git-common-dir`, so it is correct from a linked worktree; refuse a home directory, as `task-orchestrator:init` does) — read-modify-write, preserving ALL existing content:
 
 - Read the current `<main>/.taskorchestrator/config.yaml` text (create the file with just the block if it does not exist).
 - Insert this top-level block (surgical insert/append — do NOT regenerate or reformat the rest of the file; leave `work_item_schemas:`, `traits:`, `extensions:`, comments, and formatting byte-for-byte intact):
@@ -259,7 +260,7 @@ The undo element for one root clears `parentId` (a `clear` list, since `parentId
 {"tool": "items_write", "op": "update", "args": {"id": "<moved-root>", "clear": ["parentId"]}}
 ```
 
-Finish by seeding the bundled process rules for the new anchor: run `/task-orchestrator:init` (a re-run is idempotent and resumes at rule seeding), or rely on the next session's config-sync.
+Finish by seeding the bundled process rules for the new anchor: invoke `task-orchestrator:init` (a re-run is idempotent and resumes at rule seeding), or rely on the next session's config-sync.
 
 A pushed config takes effect immediately for new and unpinned items of the root; items already pinned keep their schema until `items_write` `repin` (see `/task-orchestrator:manage-schemas`).
 

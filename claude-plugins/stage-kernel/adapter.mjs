@@ -8,7 +8,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +43,12 @@ export function gitFacts(cwd) {
   try {
     const env = { GIT_INDEX_FILE: index };
     const real = resolve(top, git(top, ['rev-parse', '--git-path', 'index']));
-    if (existsSync(real)) copyFileSync(real, index); // only changed files get hashed again
+    if (existsSync(real)) {
+      copyFileSync(real, index); // only changed files get hashed again
+      // Keep the index's own time: git rehashes a file only when it is not older than the index.
+      const { atime, mtime } = statSync(real);
+      utimesSync(index, atime, mtime);
+    }
     git(top, ['add', '-A'], env);
     git(top, ['rm', '-r', '--cached', '-q', '--ignore-unmatch', KERNEL_DIR], env);
     const revision = git(top, ['write-tree'], env);

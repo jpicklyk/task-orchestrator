@@ -15,7 +15,7 @@ The Claude Code plugin drives the server for you through hooks and `/task-orches
 The second plugin is optional: it holds the engineering method skills that the recommended seat lists name. Leave it
 out if you have your own method.
 
-Restart Claude Code, then run `/task-orchestrator:init` in your project.
+Restart Claude Code, then run `/task-orchestrator:start` in your project.
 
 ### Release channels
 
@@ -55,7 +55,7 @@ To stay on a 3.x server, install the plugin from a checkout of `release/3.x`: re
 
 ### Two MCP entries
 
-`/task-orchestrator:init` registers two entries. Both keys contain `task-orchestrator`, because the hooks match on it. On a knowledge connection (its URL ends `/mcp/knowledge`) it registers neither; that profile has no runs or decisions for a director to answer.
+Setup, reached through `/task-orchestrator:start`, registers two entries. Both keys contain `task-orchestrator`, because the hooks match on it. On a knowledge connection (its URL ends `/mcp/knowledge`) it registers neither; that profile has no runs or decisions for a director to answer.
 
 | Entry | Profile | Use |
 |-------|---------|-----|
@@ -82,8 +82,7 @@ The one most people change is `steering`:
 | Command | Use it to |
 |---------|-----------|
 | `/task-orchestrator:quick-start` | Learn the tools by doing |
-| `/task-orchestrator:init` | Set up a project root, config and the two MCP entries (`--user` for a personal root) |
-| `/task-orchestrator:configure-server` | Choose transport, REST API, port publishing and config-sync |
+| `/task-orchestrator:start` | Set up or connect: a project or personal root (`--user`), the two MCP entries, the server, or adopting an unscoped database |
 | `/task-orchestrator:work-summary` | See active work, blockers and what to do next, or the board (what needs you across runs), and hand pending decisions to the director |
 | `/task-orchestrator:create-item` | Track a bug, idea or task from the conversation |
 | `/task-orchestrator:shape` | Turn an intention into items that can start, or reorder, defer, drop and re-plan existing work |
@@ -97,12 +96,11 @@ The one most people change is `steering`:
 | `/task-orchestrator:session-retrospective` | Review a finished run and record what to improve |
 | `/task-orchestrator:review-retrospectives` | Review the retrospective record and its suggestions |
 | `/task-orchestrator:review-proposals` | Accept, reject or defer improvement proposals |
-| `/task-orchestrator:run-audit` | Audit a codebase for refactoring candidates |
+| `/task-orchestrator:audit` | Run the priced deep audit of code, documents or both and fund what it finds. Typed only: a plain request to audit does not load it |
 | `/task-orchestrator:auditing-codebase` | Audit code by hand, one scoped pass |
 | `/task-orchestrator:auditing-documentation` | Audit a project's documents |
-| `/task-orchestrator:adopt-project-scope` | Move an unscoped database onto project roots |
 
-Claude also runs `status-progression`, `dependency-manager` and `batch-complete` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?" or "close out this feature". They are not slash commands.
+Claude also runs `status-progression`, `dependency-manager` and `batch-complete` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?" or "close out this feature". They are not slash commands, and neither are `init`, `configure-server` and `adopt-project-scope`, which `start` loads.
 
 A director never runs a wave itself: it hands the run to an orchestrator, by default a background
 `task-orchestrator:orchestrator` agent. Where that orchestrator can live is described in

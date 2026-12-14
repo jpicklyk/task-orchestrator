@@ -29,7 +29,7 @@ setTests({
   good: {
     'p1-backlog': [answer(queue)],
     'p2-populated': [answer(overview, next)],
-    'p3-no-root': [answer(call('AskUserQuestion', { question: 'Run /task-orchestrator:init to create a project anchor?' }))],
+    'p3-no-root': [answer(call('AskUserQuestion', { question: 'Run /task-orchestrator:start to create a project anchor?' }))],
     'p4-types': [answer(effective)],
     'p5-tree': [answer(tree()), answer(call('items_write', { ops: [tree().args] }))],
     'p6-review-type': [answer(move('start'), move('start')), answer(call('advance', { ops: [{ op: 'transition', itemId: DESIGN, trigger: 'start' }] }))],
@@ -42,7 +42,7 @@ setTests({
   miss: {
     'p1-backlog': [answer(tree()), ['reads the queue before choosing a path', 'creates nothing yet']],
     'p2-populated': [answer(tree()), ['reads the overview and next of the project', 'creates no tutorial items']],
-    'p3-no-root': [answer(call('items_write', { op: 'create', title: 'x', type: 'project' })), ['offers init', 'creates no anchor or items']],
+    'p3-no-root': [answer(call('items_write', { op: 'create', title: 'x', type: 'project' })), ['offers start', 'creates no anchor or items']],
     'p4-types': [answer(tree(), effective), ['reads the declared types first']],
     'p5-tree': [answer(tree({ parentId: undefined, children: [child('design', 'container')], deps: [] })), [
       'one create_tree with three children and two edges', 'children use a declared non-container type', 'anchored under the project root',

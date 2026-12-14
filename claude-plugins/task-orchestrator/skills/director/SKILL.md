@@ -79,7 +79,7 @@ seat is still active, and a close leaves open decisions open (its snapshot's `op
 
 ## Connection check
 
-`/task-orchestrator:init` registers a second MCP entry, `mcp-task-orchestrator-director`, next to
+Setup registers a second MCP entry, `mcp-task-orchestrator-director`, next to
 the orchestration one. Its tools appear as `mcp__mcp-task-orchestrator-director__runs_read` and so
 on. Confirm they are in your tool list; do not edit `.mcp.json` from here.
 
@@ -87,9 +87,10 @@ That connection uses the server's director profile (`/mcp/director` over HTTP, o
 `MCP_TOOL_PROFILE=director` on stdio), which has no body read, so the server enforces the rule there.
 On the orchestration connection the guard enforces the same read rule (the altitude rule above).
 
-If the director profile's tools are missing, say so and name `/task-orchestrator:init` as the fix. Until
-then the director-only members are unavailable on the orchestration connection (`hooks/lib/tool-catalog.json`
-lists each tool's profiles). Decisions cannot be answered until init runs.
+If the director profile's tools are missing, say so and name the fix: `/task-orchestrator:director off`, then
+`/task-orchestrator:start`, asking it to register the director entry. Until that entry is registered the
+director-only members are unavailable on the orchestration connection (`hooks/lib/tool-catalog.json` lists each
+tool's profiles), so decisions cannot be answered.
 
 ## Dashboard
 

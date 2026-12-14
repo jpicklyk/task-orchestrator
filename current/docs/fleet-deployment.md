@@ -2,7 +2,7 @@
 
 For operators running the server over HTTP for several agents, hosts or projects: authentication, environment
 variables, health, retention, claims, resource leases and the 3.x upgrade. A single developer running it locally
-can skip it; `/task-orchestrator:configure-server` sets up a local HTTP server without it.
+can skip it: run `/task-orchestrator:start` and ask for a local HTTP server.
 
 ---
 
@@ -219,7 +219,7 @@ can push config without a token. Publish the port on loopback only (see the trap
 
 The plugin's `config-sync` hook pushes each project's `.taskorchestrator/config.yaml` and rule files to the server
 over the REST API, so per-project config applies without a mount or a restart. It needs the REST API enabled and finds
-the server through `TASK_ORCHESTRATOR_API_URL` (or the `client.json` that `/task-orchestrator:init` writes). Against a
+the server through `TASK_ORCHESTRATOR_API_URL` (or the `client.json` that project setup writes). Against a
 bearer or JWKS server it also needs `TASK_ORCHESTRATOR_API_TOKEN`, scoped to the project's root with `read`,
 `write-config` and `write-docs`. Without a reachable API it does nothing. Its behaviour is in the plugin's
 [hooks README](https://github.com/jpicklyk/task-orchestrator/blob/main/claude-plugins/task-orchestrator/hooks/README.md).

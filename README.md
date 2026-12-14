@@ -112,7 +112,7 @@ The server works without the plugin. See [Bare MCP](current/docs/integration-gui
 
 ## Turn on gates
 
-Without a config file there are no note gates. With the plugin, run `/task-orchestrator:init` in your project and pick a template; `/task-orchestrator:manage-schemas` changes the rules later. Without the plugin, see [Note Schemas](current/docs/integration-guides/note-schemas.md).
+Without a config file there are no note gates. With the plugin, run `/task-orchestrator:start` in your project and pick a template (in a project set up without one, ask it to apply one); `/task-orchestrator:manage-schemas` changes the rules later. Without the plugin, see [Note Schemas](current/docs/integration-guides/note-schemas.md).
 
 ## Upgrading from 4.x
 
