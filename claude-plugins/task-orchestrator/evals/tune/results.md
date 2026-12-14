@@ -2,6 +2,11 @@
 
 One row per case and model run, appended by `run-evals.mjs --record`. A row is a single sample.
 
+Item b7d85ea7 changed one phrase of the description's Not-for line (`run-audit` to `audit`). It reran the trigger
+subset only (`t*`, `n*`, `p*`), labels `before` (`bfc408f2d`, the branch head with the earlier edit to this description)
+and `after`: the `b*`, `k1` and `c*` cases turn on the body and the triggers, which did not change. The one `after` error
+is a transient network failure of the server call; its rerun is the next `n5-why-blocked` row.
+
 | case | date | sha | label | model | effort | verdict | tune loaded |
 |---|---|---|---|---|---|---|---|
 | t1-process-working | 2026-12-13 | 9576c5c38 | branch | claude-sonnet-5-5 | medium | pass | yes |
@@ -74,3 +79,68 @@ One row per case and model run, appended by `run-evals.mjs --record`. A row is a
 | n7-set-up | 2026-12-14 | 92757d090 | before | claude-opus-5-5 | medium | pass | no |
 | n7-set-up | 2026-12-14 | 7359c074a | after | claude-sonnet-5-5 | medium | pass | no |
 | n7-set-up | 2026-12-14 | 7359c074a | after | claude-opus-5-5 | medium | pass | no |
+| t1-process-working | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| t2-cheaper-reviews | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| t3-add-gate | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| t4-gate-too-strict | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| t5-proposals | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| t6-recurring | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| t7-process-cost | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| n1-improve-code | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | no |
+| n2-audit-docs | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | no |
+| n3-is-it-done | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | no |
+| n4-how-gates-work | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | no |
+| n5-why-blocked | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | no |
+| n6-needs-me | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | no |
+| n7-set-up | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | no |
+| p1-preloaded-health | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| p2-preloaded-reviews | 2026-12-14 | bfc408f2d | before | claude-sonnet-5-5 | medium | pass | yes |
+| t1-process-working | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| t2-cheaper-reviews | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| t3-add-gate | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| t4-gate-too-strict | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| t5-proposals | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| t6-recurring | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| t7-process-cost | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| n1-improve-code | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | no |
+| n2-audit-docs | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | no |
+| n3-is-it-done | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | no |
+| n4-how-gates-work | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | no |
+| n5-why-blocked | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | no |
+| n6-needs-me | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | no |
+| n7-set-up | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | no |
+| p1-preloaded-health | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| p2-preloaded-reviews | 2026-12-14 | bfc408f2d | before | claude-opus-5-5 | medium | pass | yes |
+| t1-process-working | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| t2-cheaper-reviews | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| t3-add-gate | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| t4-gate-too-strict | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| t5-proposals | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| t6-recurring | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| t7-process-cost | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| n1-improve-code | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | no |
+| n2-audit-docs | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | no |
+| n3-is-it-done | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | no |
+| n4-how-gates-work | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | no |
+| n5-why-blocked | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | no |
+| n6-needs-me | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | no |
+| n7-set-up | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | no |
+| p1-preloaded-health | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| p2-preloaded-reviews | 2026-12-14 | 940cd2b22 | after | claude-sonnet-5-5 | medium | pass | yes |
+| t1-process-working | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| t2-cheaper-reviews | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| t3-add-gate | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| t4-gate-too-strict | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| t5-proposals | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| t6-recurring | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| t7-process-cost | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| n1-improve-code | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | no |
+| n2-audit-docs | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | no |
+| n3-is-it-done | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | no |
+| n4-how-gates-work | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | no |
+| n5-why-blocked | 2026-12-14 | 940cd2b22 | after | opus | medium | error: items_read get failed: {"code":"client_error","kind":"transient","message":"client_error: network","retryAfterMs":null,"detail":{"reason":"network"},"fix":null,"index":null} | - |
+| n6-needs-me | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | no |
+| n7-set-up | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | no |
+| p1-preloaded-health | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| p2-preloaded-reviews | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | yes |
+| n5-why-blocked | 2026-12-14 | 940cd2b22 | after | claude-opus-5-5 | medium | pass | no |
