@@ -3,7 +3,7 @@ import { after, describe, test } from 'node:test';
 import { expect } from './expect.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +22,12 @@ const temp = () => {
 };
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-function node(args: string[], input = '', cwd?: string) {
-  const r = spawnSync(process.execPath, args, { input, cwd, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
+// An empty home, so what the developer keeps under theirs cannot change a result.
+const HOME = temp();
+const environment = (env: Record<string, string> = {}) => ({ ...process.env, HOME, USERPROFILE: HOME, CLAUDE_PROJECT_DIR: '', ...env });
+
+function node(args: string[], input = '', cwd?: string, env?: Record<string, string>) {
+  const r = spawnSync(process.execPath, args, { input, cwd, encoding: 'utf8', env: environment(env) });
   return { code: r.status, out: r.stdout ? JSON.parse(r.stdout) : null, err: r.stderr };
 }
 
@@ -243,10 +247,72 @@ describe('Claude Code adapter', () => {
 
   test('enable, as the skill runs it, says what it found', () => {
     const p = project();
-    const enable = () => spawnSync(process.execPath, [adapter, 'enable'], { cwd: p.dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } }).stdout;
+    const enable = () => spawnSync(process.execPath, [adapter, 'enable'], { cwd: p.dir, encoding: 'utf8', env: environment() }).stdout;
     expect(enable()).toContain('- feature:');
     rmSync(join(p.dir, '.stage-kernel'), { recursive: true });
     expect(enable()).toContain('Stage kernel is off');
+  });
+
+  const CONFIG = 'work_item_schemas:\n  story:\n    notes:\n      - { key: notes, role: work, required: true, description: d }\n';
+  const configured = (dir: string) => {
+    mkdirSync(join(dir, '.taskorchestrator'), { recursive: true });
+    writeFileSync(join(dir, '.taskorchestrator', 'config.yaml'), CONFIG);
+  };
+  const repository = (dir: string) => {
+    mkdirSync(dir, { recursive: true });
+    execFileSync('git', ['-C', dir, 'init', '-q', '-b', 'main']);
+    return dir;
+  };
+  const send = (cwd: string, payload: object, env?: Record<string, string>) =>
+    node([adapter, 'hook'], JSON.stringify({ cwd, ...payload }), undefined, env).out;
+  const startIn = (cwd: string, env?: Record<string, string>) => send(cwd, { hook_event_name: 'SessionStart' }, env);
+  const on = (out: any) => out.hookSpecificOutput?.additionalContext.includes('- story:') === true;
+
+  test('a config or workflow above the project does not turn the kernel on', () => {
+    const outer = temp();
+    const app = repository(join(outer, 'code', 'app'));
+    configured(outer);
+    expect(startIn(app)).toEqual({});
+    expect(existsSync(join(outer, '.stage-kernel'))).toBe(false);
+
+    const plain = join(outer, 'plain'); // outside a repository only the folder itself counts
+    mkdirSync(plain);
+    expect(startIn(plain)).toEqual({});
+    expect(on(startIn(plain, { CLAUDE_PROJECT_DIR: outer }))).toBe(true); // and Claude Code's project folder
+
+    // outer now holds a workflow; a unit open there blocks nothing in the repository below it.
+    expect(node([adapter, 'apply'], JSON.stringify({ op: 'enter', unit: 'u', workflow: 'story' }), outer).out.ok).toBe(true);
+    expect(send(outer, { hook_event_name: 'Stop' }).decision).toBe('block');
+    expect(send(app, { hook_event_name: 'Stop' })).toEqual({});
+    expect(send(app, merge)).toEqual({});
+  });
+
+  test('the home folder\'s config is never a project\'s', () => {
+    const home = repository(temp()); // kept in git, as dotfiles often are
+    const env = { HOME: home, USERPROFILE: home };
+    const app = join(home, 'code', 'app');
+    mkdirSync(app, { recursive: true });
+    configured(home);
+    expect(startIn(app, env)).toEqual({});
+    expect(startIn(home, env)).toEqual({});
+    expect(startIn(app, { ...env, CLAUDE_PROJECT_DIR: home })).toEqual({});
+    expect(existsSync(join(home, '.stage-kernel'))).toBe(false);
+  });
+
+  test('a subfolder and a worktree elsewhere belong to the configured project', () => {
+    const p = project();
+    rmSync(join(p.dir, '.stage-kernel'), { recursive: true });
+    configured(p.dir); // not committed, so the worktree holds no copy of it
+    const sub = join(p.dir, 'a', 'b');
+    mkdirSync(sub, { recursive: true });
+    expect(on(startIn(sub))).toBe(true);
+    expect(existsSync(join(p.dir, '.stage-kernel', 'workflow.json'))).toBe(true);
+
+    const wt = join(temp(), 'wt');
+    p.git('worktree', 'add', '-q', '-b', 'elsewhere', wt);
+    expect(on(startIn(wt))).toBe(true);
+    expect(node([adapter, 'apply'], JSON.stringify({ op: 'enter', unit: 'u', workflow: 'story' }), wt).out.ok).toBe(true);
+    expect(startIn(p.dir).hookSpecificOutput.additionalContext).toContain('Open units: u (story');
   });
 
   test('records loaded skills and takes changed files from git', () => {
