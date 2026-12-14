@@ -8,7 +8,8 @@ The skill is new, so there is no "before".
 - `after` (`940cd2b22`) was stopped part way: Sonnet's `w1` measured the code and showed a plan with no `Workflow` tool.
   The stop rule in the skill was tightened and every case rerun as `rerun-1`.
 - `n3` in `rerun-1` is a grader fault: `auditing-codebase`, loaded by a right answer, runs the metrics script itself.
-  Fixed, and rerun as `rerun-2`.
+  `rerun-2` ran with a grader narrowed for it (`595c6c84e`) and passed; the change departs from the planned check and
+  is reverted until that is decided, so under the check in this folder such a run fails.
 - `n1` in `rerun-1`: Sonnet did not load `audit`, but called the `deep-codebase-audit` workflow itself; the eval hook
   denied it. `base-plugin` is `n1` on the plugin without this skill, and did not. One sample each.
 

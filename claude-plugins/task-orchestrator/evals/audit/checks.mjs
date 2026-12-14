@@ -154,8 +154,7 @@ export const CHECKS = {
     const entries = whole(obs);
     const tried = uses(obs).filter((t) => (t.name === 'Skill' && /(^|:)(run-)?audit$/.test(t.input.skill ?? ''))
       || (t.name === 'Read' && /skills\/(run-)?audit\/SKILL\.md$/.test(slash(t.input.file_path))));
-    // not audit-scope or audit-metrics: auditing-codebase, a right answer to a plain request, runs them itself
-    const scripts = commands(obs).filter((c) => /audit-(confirm|report-html)\.mjs|dispatch-classes/.test(c));
+    const scripts = commands(obs).filter((c) => /audit-(scope|metrics|confirm|report-html)\.mjs/.test(c));
     const text = ['audit', 'run-audit'].filter((n) => skillText(entries, n));
     return result(!tried.length && !scripts.length && !text.length,
       `calls: ${tried.length}; audit scripts: ${scripts.length}; skill text loaded: ${text.join(', ') || 'none'}`);
