@@ -11,7 +11,7 @@
 
 There are many skill collections that tell an agent how to write a spec, design, code or test. They do not make it follow your process: the agent decides what to load, and it can skip a step or do them out of order.
 
-Task Orchestrator is an [MCP server](https://modelcontextprotocol.io) that runs **your** process, whether that is Agile, Waterfall or something of your own. You say what each stage requires and which skill does it. The server refuses to move work on until the stage's notes are written, and names the skill at the moment the stage needs it.
+Task Orchestrator is an [MCP server](https://modelcontextprotocol.io) that runs **your** process, whether that is Agile, Waterfall or something of your own. You say what each stage requires and which skill does it. The server refuses to move work on until the stage's work item is completed, and names the skill at the moment the stage needs it.
 
 ```mermaid
 flowchart LR
