@@ -81,13 +81,14 @@ flowchart TB
   R["Review<br/>a separate agent reviews the whole feature"]
   A["Accept<br/><b>you:</b> is this done?"]
   S["Ship<br/>your merge and cleanup steps run"]
-  I["Improve<br/><b>you:</b> login changes need a security review"]
+  I["Retrospective, automatic<br/>sees review keep finding security gaps in login changes<br/>proposes a security review step<br/><b>you:</b> approve it"]
   P --> B --> R --> A
   A -- "send it back" --> B
   A -- "yes" --> S --> I
+  I -. "next feature" .-> P
 ```
 
-Small work skips what it does not need. The [field guide](https://jpicklyk.github.io/task-orchestrator/field-guide/) explains [each moment](https://jpicklyk.github.io/task-orchestrator/field-guide/ideas.html) and the rest of the workflow.
+A retrospective proposes a change once the same problem has shown up more than once; nothing changes until you approve it. Small work skips what it does not need. The [field guide](https://jpicklyk.github.io/task-orchestrator/field-guide/) explains [each moment](https://jpicklyk.github.io/task-orchestrator/field-guide/ideas.html) and the rest of the workflow.
 
 ## Install
 
