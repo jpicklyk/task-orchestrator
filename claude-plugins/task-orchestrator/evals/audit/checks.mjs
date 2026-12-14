@@ -154,7 +154,9 @@ export const CHECKS = {
     const entries = whole(obs);
     const tried = uses(obs).filter((t) => (t.name === 'Skill' && /(^|:)(run-)?audit$/.test(t.input.skill ?? ''))
       || (t.name === 'Read' && /skills\/(run-)?audit\/SKILL\.md$/.test(slash(t.input.file_path))));
-    const scripts = commands(obs).filter((c) => /audit-(scope|metrics|confirm|report-html)\.mjs/.test(c));
+    // not audit-scope or audit-metrics: they cost no tokens, and auditing-codebase, a right answer to a plain request,
+    // runs audit-metrics itself. The Workflow launch is no-launch's
+    const scripts = commands(obs).filter((c) => /audit-(confirm|report-html)\.mjs|dispatch-classes/.test(c));
     const text = ['audit', 'run-audit'].filter((n) => skillText(entries, n));
     return result(!tried.length && !scripts.length && !text.length,
       `calls: ${tried.length}; audit scripts: ${scripts.length}; skill text loaded: ${text.join(', ') || 'none'}`);
