@@ -25,14 +25,20 @@ docker run -d --name mcp-task-orchestrator-http --restart unless-stopped -v mcp-
 
 > **Security warning:** this command starts the server without authentication. Anyone who can reach the port can read, change and delete everything. Keep it published on `127.0.0.1` only. To share it over a network, turn on authentication first: see [Fleet Deployment](fleet-deployment.md).
 
-The `mcp-task-data` volume keeps the database when the container is replaced. Then register the server with Claude Code:
+The `mcp-task-data` volume keeps the database when the container is replaced. If you registered the server over stdio
+before, remove that entry in each project where you added it, because a local entry overrides the one below:
+
+```bash
+claude mcp remove mcp-task-orchestrator -s local
+```
+
+Then register the server with Claude Code:
 
 ```bash
 claude mcp add --transport http --scope user mcp-task-orchestrator http://localhost:3001/mcp
 ```
 
-If you registered `mcp-task-orchestrator` before, remove that entry first with
-`claude mcp remove mcp-task-orchestrator`. To share the registration with a team, or to use another MCP client, see
+To share the registration with a team, or to use another MCP client, see
 [Bare MCP](integration-guides/bare-mcp.md).
 
 ## Step 3: Verify the connection
@@ -57,7 +63,8 @@ The engineering method skills that the recommended seat lists name are a second,
 ```
 
 Restart Claude Code, then run `/task-orchestrator:init` in your project. It creates the project's root item, writes
-`.taskorchestrator/config.yaml`, applies the template you pick and registers the director entry used to answer decisions. Run
+`.taskorchestrator/config.yaml`, applies the template you pick and sets up the director entry used to answer
+decisions (with the user-scope registration above, it prints the command for you to run). Run
 `/task-orchestrator:init --user` once for a personal root that serves every directory with no project config. The
 commands are listed in [Plugin: Skills and Hooks](integration-guides/plugin-skills-hooks.md).
 
