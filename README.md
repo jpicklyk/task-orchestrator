@@ -22,6 +22,7 @@ flowchart LR
 
 ### Your process is config
 Note: The project's skills will help the AI be able to make these for you automatically.  You do not need to know how to build the schemas yourself.
+
 This is a complete workflow for one kind of work. The skill names are yours: use your own skills or any collection's.
 
 ```yaml
@@ -71,18 +72,22 @@ A skill is named only when its stage comes up, so the agent does not carry the w
 
 ### Where you steer
 
-With the Claude Code plugin, the agent does the work and you step in at five moments. Say, for example:
+Here is one feature, from idea to release, with the Claude Code plugin and the software delivery template. The agent does the work; the lines marked **you** are where you step in.
 
 ```mermaid
 flowchart TB
-  I["Intend<br/>I want password reset by email"] --> D["Decide<br/>what needs me?"]
-  D --> E["Evaluate<br/>is this done?"]
-  E --> A["Adapt<br/>this gate is too strict"]
-  E --> S["Ship<br/>follows your acceptance"]
-  A --> I
+  P["Plan<br/><b>you:</b> I want password reset by email<br/>agent proposes stories, you agree"]
+  B["Build<br/>agent builds and tests each story<br/><b>you:</b> decide how long a reset link lasts"]
+  R["Review<br/>a separate agent reviews the whole feature"]
+  A["Accept<br/><b>you:</b> is this done?"]
+  S["Ship<br/>your merge and cleanup steps run"]
+  I["Improve<br/><b>you:</b> login changes need a security review"]
+  P --> B --> R --> A
+  A -- "send it back" --> B
+  A -- "yes" --> S --> I
 ```
 
-It is not a fixed order: use the ones the work needs. The [field guide](https://jpicklyk.github.io/task-orchestrator/field-guide/) explains [each moment](https://jpicklyk.github.io/task-orchestrator/field-guide/ideas.html) and the rest of the workflow.
+Small work skips what it does not need. The [field guide](https://jpicklyk.github.io/task-orchestrator/field-guide/) explains [each moment](https://jpicklyk.github.io/task-orchestrator/field-guide/ideas.html) and the rest of the workflow.
 
 ## Install
 
