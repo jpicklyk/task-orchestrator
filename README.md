@@ -30,7 +30,7 @@ flowchart TB
 
 ### A gate
 
-A gate is a note your config requires before an item moves on. Here, one item needs a plan before work starts:
+A gate is a check your config sets: an item cannot move on until its required notes are written ([turn on gates](#turn-on-gates)). Here, one item needs a plan note, then a work note:
 
 ```mermaid
 %%{init: {"sequence": {"width": 90}}}%%
@@ -43,6 +43,11 @@ sequenceDiagram
   A->>S: writes the plan
   A->>S: start
   S-->>A: now in work
+  A->>S: start
+  S--xA: refused: no work note
+  A->>S: writes what it did
+  A->>S: start
+  S-->>A: moves on
 ```
 
 ### Where you steer
