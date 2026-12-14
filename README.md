@@ -59,8 +59,8 @@ flowchart TB
   I["Intend<br/>I want password reset by email"] --> D["Decide<br/>what needs me?"]
   D --> E["Evaluate<br/>is this done?"]
   E --> A["Adapt<br/>this gate is too strict"]
-  A --> S["Ship<br/>follows your acceptance"]
-  S --> I
+  E --> S["Ship<br/>follows your acceptance"]
+  A --> I
 ```
 
 It is not a fixed order: use the ones the work needs. The [field guide](https://jpicklyk.github.io/task-orchestrator/field-guide/) explains [each moment](https://jpicklyk.github.io/task-orchestrator/field-guide/ideas.html) and the rest of the workflow.
