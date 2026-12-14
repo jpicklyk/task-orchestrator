@@ -1,0 +1,86 @@
+{
+  "name": "software-delivery",
+  "version": 1,
+  "rules": {
+    "closure-notes": "Record only what the diff, git log and CI do not already hold.",
+    "review-scoping": "Review the diff against the plan's criteria. Every finding cites a location.",
+    "zero-warnings": "A warning is a failure: fix it, or silence it at its site with a one-line reason."
+  },
+  "workflows": {
+    "feature": {
+      "stages": [
+        {
+          "id": "plan",
+          "enter": {
+            "skills": ["task-orchestrator-engineering:planning-standards"],
+            "guidance": "Plan before touching code."
+          },
+          "evidence": [
+            { "key": "acceptance-criteria", "kind": "note", "description": "Numbered, testable criteria.", "minLength": 40, "maxLength": 3000 }
+          ]
+        },
+        {
+          "id": "build",
+          "enter": {
+            "skills": ["task-orchestrator-engineering:implementation-standards", "task-orchestrator-engineering:self-review"],
+            "rules": ["closure-notes", "zero-warnings"]
+          },
+          "evidence": [
+            { "key": "tests", "kind": "command", "description": "The test run, at the current revision.", "bindsRevision": true },
+            { "key": "handoff", "kind": "note", "description": "Which test shows each criterion, and any deviation.", "minLength": 40, "maxLength": 4000 }
+          ]
+        },
+        {
+          "id": "review",
+          "enter": {
+            "skills": ["task-orchestrator-engineering:review-method"],
+            "rules": ["review-scoping"],
+            "guidance": "Use an agent that did not build this."
+          },
+          "evidence": [
+            { "key": "verdict", "kind": "verdict", "description": "Pass, or fail with findings.", "independentOf": "build", "onFail": "build", "bindsRevision": true }
+          ]
+        },
+        {
+          "id": "accept",
+          "evidence": [
+            { "key": "acceptance", "kind": "approval", "description": "The user's decision." }
+          ]
+        }
+      ]
+    },
+    "quick-fix": {
+      "stages": [
+        {
+          "id": "build",
+          "evidence": [{ "key": "tests", "kind": "command", "description": "The test run.", "bindsRevision": true }]
+        }
+      ]
+    }
+  },
+  "traits": {
+    "needs-migration-review": {
+      "appliesWhen": "a database schema change",
+      "when": { "anyPath": ["**/migration/**", "**/*.sql"] },
+      "stages": {
+        "plan": {
+          "evidence": [{ "key": "migration-assessment", "kind": "note", "description": "Data migration and rollback plan.", "minLength": 40 }]
+        }
+      }
+    },
+    "needs-security-review": {
+      "appliesWhen": "authentication, input validation, access control or external data",
+      "addStages": [
+        {
+          "id": "security",
+          "after": "review",
+          "evidence": [{ "key": "security-verdict", "kind": "verdict", "description": "Security lens on the diff.", "independentOf": "build", "onFail": "build", "bindsRevision": true }]
+        }
+      ]
+    }
+  },
+  "checkpoints": {
+    "before-finish": { "require": { "through": "review" } },
+    "before-merge": { "require": { "through": "review" } }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "stage-kernel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --no-warnings tools/build.mjs",
+    "check": "node --no-warnings tools/build.mjs --check",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --no-warnings --experimental-strip-types --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=22.15"
+  }
+}
