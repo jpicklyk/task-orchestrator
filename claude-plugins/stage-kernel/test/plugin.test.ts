@@ -17,6 +17,9 @@ const temp = () => {
 };
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
+// An empty home, so what the developer keeps under theirs cannot change a result.
+const HOME = temp();
+
 // Every file of the plugin that is its own: not vendored, not installed.
 function own(dir = root): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -37,7 +40,7 @@ function copy(parts?: string[]) {
 }
 
 function run(args: string[], input = '', cwd?: string) {
-  return spawnSync(process.execPath, args, { input, cwd, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
+  return spawnSync(process.execPath, args, { input, cwd, encoding: 'utf8', env: { ...process.env, HOME, USERPROFILE: HOME, CLAUDE_PROJECT_DIR: '' } });
 }
 
 describe('self-contained', () => {

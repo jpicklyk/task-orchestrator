@@ -2,13 +2,19 @@
 import { after, describe, test } from 'node:test';
 import { expect } from './expect.ts';
 import { fixtureProject } from './project.ts';
-import { rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { convert, convertProject, skillFinder } from '../tools/from-config.mjs';
 import { apply, emptyState } from '../src/engine.ts';
 import { validateDefinition } from '../src/definition.ts';
 
+// An empty home, so the developer's own skills cannot change a result. This file runs in its own process.
+const home = mkdtempSync(join(tmpdir(), 'sk-home-'));
+process.env.HOME = process.env.USERPROFILE = home;
+
 const project = fixtureProject();
-after(() => rmSync(project, { recursive: true, force: true }));
+after(() => [project, home].forEach((d) => rmSync(d, { recursive: true, force: true })));
 const { definition, dropped } = convertProject(project);
 const def = definition as any;
 const LONG = 'AC 1: a posted entry always balances to zero across its lines.';
