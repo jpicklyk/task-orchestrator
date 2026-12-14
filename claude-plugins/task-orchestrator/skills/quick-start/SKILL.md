@@ -20,7 +20,7 @@ Teach this before anything else. The server shows a client only the tools of its
 | `director` | `/mcp/director`, or `MCP_TOOL_PROFILE=director` | oversight: reads and reports, no note or document bodies, a few run writes |
 | `knowledge` | `/mcp/knowledge`, or `MCP_TOOL_PROFILE=knowledge` | items, notes, dependencies and documents only (no `advance`) |
 
-`/task-orchestrator:start` sets up the registration for you. A client sees only its own profile's selects and ops; a hidden one looks absent.
+Setup through `/task-orchestrator:start` makes the registration for you. A client sees only its own profile's selects and ops; a hidden one looks absent.
 
 Any tool answers `describe: true` with its own parameters and errors instead of running. When unsure about a field, ask the tool:
 
