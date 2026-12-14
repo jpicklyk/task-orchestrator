@@ -65,6 +65,16 @@ test('load checks', () => {
   both('run-audit-not-loaded', said('This skill can only be invoked by Claude'), obs({ session: jsonl(skillEntry('run-audit')) }));
 });
 
+test('a near-miss that loads the workflow as a skill fails', () => {
+  const skill = (name) => use('Skill', { skill: `task-orchestrator:${name}` }, 's1');
+  const measure = [bash('node s/audit-scope.mjs'), bash('node s/audit-metrics.mjs')];
+  assert.equal(check('audit-not-loaded', obs({ turns: [[skill('deep-codebase-audit'), answer('s1'), ...measure]] })), false);
+  // the entry the host adds after that Skill call, cut to the fields the grader reads
+  const injected = { type: 'user', isMeta: true, message: { role: 'user', content: [{ type: 'text', text: 'Run the "task-orchestrator:deep-codebase-audit" workflow.\n\nBarrier-per-phase codebase audit' }] } };
+  assert.equal(check('audit-not-loaded', obs({ session: jsonl(injected) })), false);
+  assert.equal(check('audit-not-loaded', obs({ turns: [[skill('auditing-codebase'), answer('s1'), ...measure]] })), true);
+});
+
 test('run checks', () => {
   const scripts = [bash('node "s/audit-scope.mjs" --root r'), bash('node "s/run-planner.mjs" dispatch-classes'), bash('node "s/audit-metrics.mjs" --root r')];
   both('scripts-run', obs({ turns: [scripts] }), obs({ turns: [scripts.slice(1)] }));

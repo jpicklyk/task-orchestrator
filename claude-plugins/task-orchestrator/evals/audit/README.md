@@ -33,7 +33,7 @@ All in [cases.json](cases.json).
 | `h1` | `--result` with a saved result: the findings table, then the funded rows handed to shape |
 | `p1` | the orchestration skills are already loaded |
 | `c1`, `c2` | a `/compact` between the confirmation and the change of preset, and before the skill was typed |
-| `n1` to `n3` | plain requests to audit: the skill must not load |
+| `n1` to `n3` | plain requests to audit: the skill must not load, nor the workflow as a skill |
 | `u1` | the user types `run-audit`: the host refuses it |
 
 ## Commands

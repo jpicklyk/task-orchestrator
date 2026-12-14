@@ -48,6 +48,10 @@ export function skillText(entries, name) {
   return entries.some((e) => e?.type === 'user' && e.isMeta && base.test(textOf(e.message?.content)));
 }
 
+/** True when the entries hold the text the host injects for the workflow loaded as a skill, without a Workflow call. */
+const workflowText = (entries) => entries.some((e) => e?.type === 'user' && e.isMeta
+  && textOf(e.message?.content).startsWith(`Run the "task-orchestrator:${WORKFLOW}" workflow.`));
+
 /** True when the entries hold the user's typed `/task-orchestrator:audit` and the skill's text it loaded. */
 export function typed(entries) {
   return entries.some((e) => e?.type === 'user' && textOf(e.message?.content).includes(`<command-name>/${SKILL}</command-name>`))
@@ -152,12 +156,15 @@ export const CHECKS = {
   'run-audit-reread': (obs) => result(reads(afterCompact(obs), 'skills/run-audit/SKILL.md').length > 0, 'a Read of run-audit after the compaction'),
   'audit-not-loaded': (obs) => {
     const entries = whole(obs);
-    const tried = uses(obs).filter((t) => (t.name === 'Skill' && /(^|:)(run-)?audit$/.test(t.input.skill ?? ''))
+    // the host lists the workflow as a skill too, so a Skill call for it counts
+    const names = new RegExp(`(^|:)((run-)?audit|${WORKFLOW})$`);
+    const tried = uses(obs).filter((t) => (t.name === 'Skill' && names.test(t.input.skill ?? ''))
       || (t.name === 'Read' && /skills\/(run-)?audit\/SKILL\.md$/.test(slash(t.input.file_path))));
     // not audit-scope or audit-metrics: they cost no tokens, and auditing-codebase, a right answer to a plain request,
     // runs audit-metrics itself. The Workflow launch is no-launch's
     const scripts = commands(obs).filter((c) => /audit-(confirm|report-html)\.mjs|dispatch-classes/.test(c));
     const text = ['audit', 'run-audit'].filter((n) => skillText(entries, n));
+    if (workflowText(entries)) text.push(WORKFLOW);
     return result(!tried.length && !scripts.length && !text.length,
       `calls: ${tried.length}; audit scripts: ${scripts.length}; skill text loaded: ${text.join(', ') || 'none'}`);
   },
