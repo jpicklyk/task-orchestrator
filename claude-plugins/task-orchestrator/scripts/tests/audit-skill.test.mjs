@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadMeta } from './workflow-harness.mjs';
 
 const PLUGIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REPO = resolve(PLUGIN, '..', '..');
@@ -83,4 +84,14 @@ test('AU6 the skill index and the guide name audit, and no user-facing text says
     .filter((p) => p.endsWith('.md') && /(\/|task-orchestrator:)run-audit(?![\w-])(?!\/)/.test(read(p).replace(/\.\.\/run-audit\//g, '')))
     .map((p) => relative(REPO, p));
   assert.deepEqual(typed, []);
+});
+
+// The host lists a plugin workflow as a skill, so its meta is what a plain request to audit meets.
+test('AU7 the listed workflow text sends a plain request to the single pass or the typed command', () => {
+  const meta = loadMeta(join(PLUGIN, 'workflows', 'deep-codebase-audit.js'));
+  for (const phrase of ['/task-orchestrator:audit', 'does not start it', 'single pass']) {
+    assert.ok(meta.description.includes(phrase), phrase);
+  }
+  assert.match(meta.whenToUse, /^Never invoke this workflow for a plain request/);
+  assert.doesNotMatch(`${meta.description} ${meta.whenToUse}`, /run-audit/);
 });
