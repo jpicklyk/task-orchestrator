@@ -58,6 +58,8 @@ test('ST5 the fronted skills are model-only and still loadable by the model', ()
     const head = read(join(PLUGIN, 'skills', name, 'SKILL.md')).split('\n---')[0];
     assert.equal(field(head, 'user-invocable'), 'false', name);
     assert.equal(field(head, 'disable-model-invocation'), undefined, name);
+    const description = JSON.parse(field(head, 'description'));
+    assert.ok(description.startsWith('Internal, loaded by start:') && !description.includes('Use when'), name);
   }
 });
 

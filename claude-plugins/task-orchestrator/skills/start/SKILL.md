@@ -34,6 +34,8 @@ A read that fails to connect also means no server: say so and go to [Route](#3-r
 
 ## 2. State
 
+Read it before you route, also when the request already names the target (a personal root, a server change). Only a missing, unreachable or 3.x server skips it.
+
 The session context comes first: a `## Setup Status` section means not set up; `## Project Scope` or `## Personal Scope` names the config and the rootId. With neither, read `project.rootId` from `.taskorchestrator/config.yaml` in the checkout; none means not set up.
 
 **Set up:** read the root.

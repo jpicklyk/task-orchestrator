@@ -1,6 +1,6 @@
 ---
 name: configure-server
-description: "Internal, loaded by start: configures how the Task Orchestrator server runs and is reached (transport HTTP or STDIO, REST API, port publishing, config mounts, config-sync; API_AUTH_MODE none and bearer are rendered, jwks is linked to the deployment docs). Load it when start routes a missing, unreachable or 3.x server, or a request to run, reconnect or upgrade it or change its transport or REST API here."
+description: "Internal, loaded by start: configures how the Task Orchestrator server runs and is reached (transport HTTP or STDIO, REST API, port publishing, config mounts, config-sync; API_AUTH_MODE none and bearer are rendered, jwks is linked to the deployment docs). Load it when start routes a missing, unreachable or 3.x server, or a request to run, reconnect or upgrade it or change its transport or REST API here. A user request is never loaded here directly: load start for it first."
 argument-hint: "[optional: 'recommended', 'http', 'stdio', 'bearer', or a change request e.g. 'enable REST']"
 user-invocable: false
 ---
@@ -86,7 +86,7 @@ AskUserQuestion(questions: [{
 **STDIO ⊥ REST — hard constraint:** if the user picks STDIO, skip Steps 3-4 entirely (REST mode and
 port are incoherent for a `--rm -i` per-session process) and go straight to Step 5 (Render — STDIO).
 Tell the user plainly: *"STDIO has no REST API and no config-sync — those require a persistent HTTP
-daemon. If you want config-sync later, re-run this skill and choose HTTP."*
+daemon. If you want config-sync later, run `/task-orchestrator:start` and ask to change to HTTP."*
 
 HTTP → Step 3.
 
@@ -226,7 +226,8 @@ No REST, no port, no config-sync — say so. When asked, or when this skill runs
    in that case always render it, never treat it as optional polish.
 
 4. **The director entry.** `task-orchestrator:init` registers it by default; render it here
-   when the user asks for it or runs this skill alone. A second entry, `mcp-task-orchestrator-director`
+   when the user asks for it, or when
+   this skill was loaded on its own rather than from `task-orchestrator:init`. A second entry, `mcp-task-orchestrator-director`
    (its key must contain `task-orchestrator`), whose `url` is `http://localhost:3001/mcp/director`. In
    bearer mode its header is a separate placeholder, with no nested fallback to the agents' token:
 

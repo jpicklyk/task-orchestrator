@@ -1,6 +1,6 @@
 ---
 name: init
-description: "Internal, loaded by start: sets up Task Orchestrator for a project or the user (registers the MCP entries, finds or creates the anchor root, writes the project block of .taskorchestrator/config.yaml, applies a setup template (software delivery, light tracking or knowledge base), pushes the config and seeds the bundled rules; --user sets up a personal root). Load it when start routes a project or personal root that is not set up, a wanted knowledge base, or a setup to finish, repair or re-run here."
+description: "Internal, loaded by start: sets up Task Orchestrator for a project or the user (registers the MCP entries, finds or creates the anchor root, writes the project block of .taskorchestrator/config.yaml, applies a setup template (software delivery, light tracking or knowledge base), pushes the config and seeds the bundled rules; --user sets up a personal root). Load it when start routes a project or personal root that is not set up, a wanted knowledge base, or a setup to finish, repair or re-run here. A user request is never loaded here directly: load start for it first."
 argument-hint: "[--user] [--no-director] [project name]"
 user-invocable: false
 ---

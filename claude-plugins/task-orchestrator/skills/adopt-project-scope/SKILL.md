@@ -1,6 +1,6 @@
 ---
 name: adopt-project-scope
-description: "Internal, loaded by start: migrates an already-populated, unscoped Task Orchestrator database in place to the project-scoping convention (creates a project anchor root, re-parents existing work trees under it, and writes rootId back to config.yaml). Load it when start routes an unscoped database, or a request to adopt project scope, here."
+description: "Internal, loaded by start: migrates an already-populated, unscoped Task Orchestrator database in place to the project-scoping convention (creates a project anchor root, re-parents existing work trees under it, and writes rootId back to config.yaml). Load it when start routes an unscoped database, or a request to adopt project scope, here. A user request is never loaded here directly: load start for it first."
 argument-hint: "[project name] [--dry-run]"
 user-invocable: false
 ---
