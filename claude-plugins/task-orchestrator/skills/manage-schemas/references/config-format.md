@@ -193,7 +193,7 @@ operating-rule TEXT, not just a skill invocation. This is a second, independent 
   that regained a lifecycle type. `replaced customised grammar copy: <keys>` names the server grammar
   copies overwritten with the plugin's text. `bundled rules skipped (unusable rules
   listing)` means the server's rule listing could not be read. `root <id> not found on this server`
-  means the root was never created there. `closure-note guidance still asks for file lists or test counts: run /manage-schemas edit to adopt the current standard.` is appended to the SessionStart line when a `session-tracking` or `implementation-notes` guidance in the config still asks for a file list, test results or pass/fail counts; the hook never edits the file.
+  means the root was never created there. `closure-note guidance still asks for file lists or test counts: run /task-orchestrator:tune to adopt the current standard.` is appended to the SessionStart line when a `session-tracking` or `implementation-notes` guidance in the config still asks for a file list, test results or pass/fail counts; the hook never edits the file.
 
 ### Note purpose and `satisfied_by`
 

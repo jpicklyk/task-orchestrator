@@ -87,4 +87,4 @@ Name each blocker by id and title and say what clears it. With nothing blocking 
 
 **Walk through one moment** (accepting a feature, filling a gate, a run): take one real item, read its schema and gate, and tell what happens next, step by step, once. Change nothing, then stop.
 
-Point to the skill that does the next thing: `work-summary` (status, what needs me), `shape` (plan or build), `accept` (is it done), `manage-schemas` (the process), `start` (set up), `quick-start` (a hands-on tutorial), each as `/task-orchestrator:<name>`.
+Point to the skill that does the next thing: `work-summary` (status, what needs me), `shape` (plan or build), `accept` (is it done), `tune` (the process), `start` (set up), `quick-start` (a hands-on tutorial), each as `/task-orchestrator:<name>`.

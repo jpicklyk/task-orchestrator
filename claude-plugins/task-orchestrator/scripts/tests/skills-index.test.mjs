@@ -50,8 +50,8 @@ for (const [plugin, { dir }] of Object.entries(PLUGINS)) {
 }
 
 // Mechanics skills the entry-skills design makes model-only once their replacement lands:
-// create-item when shape exists, session-retrospective when its hook nudge stops addressing the user.
-const MODEL_ONLY_PENDING = new Set(['create-item', 'session-retrospective']);
+// session-retrospective when its hook nudge stops addressing the user.
+const MODEL_ONLY_PENDING = new Set(['session-retrospective']);
 
 test('mechanics and engineering skills are model-only', () => {
   for (const [plugin, { dir, modelOnlyGroup }] of Object.entries(PLUGINS)) {
@@ -67,5 +67,15 @@ test('mechanics and engineering skills are model-only', () => {
 test('the pending model-only list names only skills that are still user-invocable', () => {
   for (const name of MODEL_ONLY_PENDING) {
     assert.doesNotMatch(frontmatter(PLUGINS['task-orchestrator'].dir, name), /^user-invocable: false$/m, `${name} is model-only now: drop it from MODEL_ONLY_PENDING`);
+  }
+});
+
+test('a skill read only as a file is closed to the Skill tool, and a skill the model loads is open to it', () => {
+  const { dir } = PLUGINS['task-orchestrator'];
+  for (const name of ['review-proposals', 'review-retrospectives']) {
+    assert.match(frontmatter(dir, name), /^disable-model-invocation: true$/m, `${name} is read as a file only`);
+  }
+  for (const name of ['manage-schemas', 'create-item']) {
+    assert.doesNotMatch(frontmatter(dir, name), /^disable-model-invocation:/m, `${name} stays model-invocable`);
   }
 });

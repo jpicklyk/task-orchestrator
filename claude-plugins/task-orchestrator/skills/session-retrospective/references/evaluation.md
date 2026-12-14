@@ -33,7 +33,7 @@ Item count and outcome distribution: success, partial, failed, skipped, and `imp
 Run only with 3 or more prior retrospectives. Read proposal state from the container (an anchored `overview`; `includeChildren` is not allowed with `anchorId`, and each child entry carries its `role`), and with a project root also the project-scoped proposals, which anchor outside the global container.
 
 1. **Trend durability.** Find trends whose summary carries `GRADUATED -> proposal <id>` (`items_read` `search` with `query: "GRADUATED"`, `kinds: ["item"]`, `tags: ["retrospective-trend"]`) and check whether each proposal is terminal.
-2. **Proposal staleness.** Proposals created 3 or more retrospectives ago and still in queue, or stuck in `work` (usually a stalled adoption). With stale queue proposals the report names `review-proposals`. A `cancelled` proposal is resolved-rejected, not stale: read its `adoption-decision` note before proposing anything similar again.
+2. **Proposal staleness.** Proposals created 3 or more retrospectives ago and still in queue, or stuck in `work` (usually a stalled adoption). With stale queue proposals the report points at `/task-orchestrator:tune`. A `cancelled` proposal is resolved-rejected, not stale: read its `adoption-decision` note before proposing anything similar again.
 3. **Self-quality.** Are notes converging on useful patterns or repeating observations; too verbose (over 800 tokens) or too shallow (under 100)?
 
 If meta-findings warrant it, re-upsert the current retrospective's `improvement-signals` note with the meta-evaluation appended.

@@ -2,6 +2,7 @@
 name: manage-schemas
 description: "Creates, views, edits, deletes, validates and audits the note schemas in .taskorchestrator/config.yaml, the templates that say which notes agents fill at each phase, and recommends schema designs from workflow patterns (coding loops, spec-driven teams, research pipelines, support triage, incident response, document review). Use whenever the user describes a workflow to track or gate, even without the word schema: what schema should I use, help me design schemas, recommend gates for X, create, show, edit, delete or validate schema, audit schemas, is my schema current, stale guidance, what schemas exist, add a note to a schema, roll back or undo a schema change, configure gates, run budget, decision class, human-only approval, stall."
 argument-hint: "[optional: action + schema name or workflow description, e.g. 'view bug-fix', 'create research-spike', 'recommend schemas for support triage', 'validate', 'audit']"
+user-invocable: false
 ---
 
 # Manage Schemas — Note Schema Lifecycle

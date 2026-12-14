@@ -31,7 +31,7 @@ A connection that serves `docs_read` and no `advance` is a **knowledge connectio
 | the process changed (cheaper, stricter, looser, a new gate) | [A change](#a-change) |
 | process work too big to do now | Invoke `task-orchestrator:shape` with the Skill tool, to file it as work items |
 
-Those two review skills are started only by the user, so read their files; the Skill tool refuses them. When the user only asked a question, stop after their summary and offer the next step.
+Those two review skills are never typed or loaded, so read their files; the Skill tool refuses them. When the user only asked a question, stop after their summary and offer the next step.
 
 ## Health
 

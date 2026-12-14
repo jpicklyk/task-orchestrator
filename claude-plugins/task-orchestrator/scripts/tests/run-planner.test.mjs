@@ -886,10 +886,10 @@ test("S16: CLI plan succeeds (exit 0) on a valid snapshot and emits a valid plan
 
 // ═══════════════════════════════════════════════════════════════════════════
 // S17 — schema-free (not-found): single implicit implementer stage, schemaFree,
-// fingerprint null, warning naming /manage-schemas. [§4.3 S2]
+// fingerprint null, warning naming /task-orchestrator:tune. [§4.3 S2]
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("S17 (0024): deriveStages on a not-found schema derives no stage: excluded with no declared seats, schemaFree, and a /manage-schemas warning", () => {
+test("S17 (0024): deriveStages on a not-found schema derives no stage: excluded with no declared seats, schemaFree, and a /task-orchestrator:tune warning", () => {
     const snap = loadFixture("schema-free.json");
     const candidate = snap.candidates[0];
     const schemaEntry = snap.schemas[candidate.id];
@@ -898,7 +898,7 @@ test("S17 (0024): deriveStages on a not-found schema derives no stage: excluded 
     assert.equal(result.schemaFree, true);
     assert.deepEqual(result.stages, []);
     assert.equal(result.exclude, "no declared seats");
-    assert.ok(result.warnings.some((w) => w.includes("/manage-schemas")));
+    assert.ok(result.warnings.some((w) => w.includes("/task-orchestrator:tune")));
 });
 
 test("S17 (integration, 0024): a schema-free item alone admits nothing and is excluded with no declared seats", () => {

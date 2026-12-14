@@ -12,7 +12,7 @@ An item's `type` selects its schema in `.taskorchestrator/config.yaml`: per-root
 
 - **No Direct/Delegated/Parallel tiers and no model table.** Do not size work into tiers or vary process by file count; advance each item through exactly the phases its schema defines.
 - **Reviews come from the schema.** If a schema declares review-phase notes, do that review; otherwise work advances straight to terminal - detect via `newRole` after `advance`.
-- **A schema that seems wrong for the work is a schema-design issue** - surface it (`/manage-schemas`) rather than working around it. Whether you implement inline or dispatch a subagent is your call; the schema governs what must be recorded and gated, not who types.
+- **A schema that seems wrong for the work is a schema-design issue** - surface it (`/task-orchestrator:tune`) rather than working around it. Whether you implement inline or dispatch a subagent is your call; the schema governs what must be recorded and gated, not who types.
 
 ## Workflow Principles
 
