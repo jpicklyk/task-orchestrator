@@ -20,7 +20,7 @@ node docs/field-guide/src/build.mjs
 
 - `src/plates/NN-name.html`: one page each, holding a `<title>`, page CSS and the body.
 - `src/shared.css`: design tokens and diagram classes, inlined into every page.
-- `src/defs.html`: the SVG arrowhead marker diagrams reference.
+- `src/defs.html`: the SVG arrowhead marker that diagrams reference.
 
 The build needs only Node. To preview at `http://localhost:4173/`:
 
