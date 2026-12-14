@@ -14,11 +14,18 @@ the order to do it in and how to go back.
   `5.0.0-rc.N`; add the marketplace at `#v5.0.0-rc.N` (see
   [Release channels](integration-guides/plugin-skills-hooks.md#release-channels)). Candidates never move `latest`,
   `5` or `5.0`.
-- **Check settings that 5.0 reads more strictly.** These now stop startup: a numeric environment variable (a port, pool size, timeout or buffer size) that is
-  set but empty or not a whole number (`API_JWKS_MAX_TOKEN_LIFETIME_SECONDS` may still be empty), and an API token file
-  in which two entries share a `token_sha256`. A JWT whose `to_capabilities` claim is present but unusable is now
-  rejected instead of read as read-only. Some log categories moved to new packages, so update log filters and alerts
-  that name them.
+- **Check what 5.0 reads more strictly.** Any numeric environment variable that is set but empty or not a whole
+  number now stops startup (`API_JWKS_MAX_TOKEN_LIFETIME_SECONDS` may still be empty), and so does an API token file
+  in which two entries share a `token_sha256`. A JWT is rejected when its `to_capabilities` claim is present but
+  unusable (it was read as read-only), and one with no `kid` verifies only when exactly one key of the set fits it. A
+  bound MCP session refuses a token that keeps its id but changes scope, capabilities or kind. Some log categories
+  moved to new packages, so update log filters and alerts that name them.
+- **Fix config that 5.0 refuses.** `director` is now a reserved seat name: rename such a seat, and push the config,
+  before you upgrade. A stored version that carries it cannot be read, and a server config file that declares it stops
+  startup. So does a server config file with `runs.budgets.tokens`, `runs.budgets.cost_usd` (delete them) or
+  `note_schemas:` (see step 1).
+- **Migrate an old trend file.** The session retrospective no longer migrates `memory/retrospectives.md`. If yours
+  still holds the trends, run a retrospective on 4.x first.
 
 ## Upgrade
 
@@ -60,7 +67,11 @@ the order to do it in and how to go back.
    - `items_read` `next` and `advance` `claim` by selector return only leaf items in queue, and skip types that set
      `builds: false`. A fleet that claims parents passes `includeParents: true`.
    - `advance` `resume` is refused while the decision that blocked the item is pending.
-   - A `blocks` edge between an item and its own ancestor or descendant, directly or through a chain, is refused.
+   - A `blocks` edge between an item and its own ancestor or descendant, directly or through a chain, is refused, and
+     so is an `items_write` reparent that would create one.
+   - A move to another root is refused when that root does not declare the type or traits of the item or a descendant.
+   - Raising a decision again under a `dedupeKey` answered before the item last left terminal is
+     `idempotency_mismatch`: use a new key.
 3. **Move the plugins to 5.x.** The `orchestration-mode` plugin is gone: uninstall it if you have it. Then remove the
    marketplace and add the stable channel:
 
@@ -74,21 +85,28 @@ the order to do it in and how to go back.
 
    The second plugin holds the engineering method skills, which the recommended seat lists name. Leave it out if you
    use your own.
+
+   `status-progression`, `dependency-manager` and `batch-complete` are no longer slash commands: ask in words.
+   `scripts/resolve-changelog.mjs` is gone, so anything that calls it needs its own merge step.
 4. **Check your config and open items.**
 
    - Steering is read from `extensions.claude-code.steering` only. A project that set
      `extensions.claude-code.orchestration.mode` to `off` or `schema` runs as `workflow` until you rename the key.
-   - The `audit` workflow is now `deep-codebase-audit`.
-   - `runs.budgets.tokens` and `cost_usd` are refused on a push and in the server config file; a stored config that
-     holds them loads with a warning. Delete them, and any `run-budget` entry under `decision_classes:`, which is now
-     an ordinary declared class. `attempts_per_seat` and `max_active_seats` remain.
-   - `director` is a reserved seat name: a config that declares it is refused (a server config file
-     stops startup), and a stored version that carries it cannot be read. Rename that seat before you upgrade.
+   - The `audit` workflow is now `deep-codebase-audit`. It refuses `audit/args-v1` and a launch without
+     `dispatchClasses`; the `run-audit` skill builds both.
+   - `runs.budgets.tokens` and `cost_usd` are refused on a push; a stored config that holds them loads with a warning.
+     Delete them, and any `run-budget` entry under `decision_classes:`, which is now an ordinary declared class.
+     `attempts_per_seat` and `max_active_seats` remain.
    - Remove any declared `orchestrator` seat, which `assign` now refuses, and keep `seat: orchestrator` on the notes
      the orchestrator fills. A schema with no seats needs that label on those notes too.
    - `run-wave` plans only items whose type declares seats, and every seat needs a `model` and an `effort`, on the seat
-     or in a trait's dispatch. The plugin no longer gives `closure-notes` to the seat that owns a closure note: add it to
-     that seat's `rules`.
+     or in a trait's dispatch.
+   - The plugin adds no skill or rule by a seat's name. Beyond its protocol rules, a seat gets its own `skills` and
+     `rules` lists and the served rules its notes' `skill` names. Declare `review-scoping` on reviewing seats,
+     `commit-message` on writing seats (it replaces `commit-discipline`) and `closure-notes` on seats that own closure
+     notes.
+   - A subagent's note write is now refused until it has invoked the note's `skill`, so a name it cannot load blocks
+     the write. Check that every `skill` names an installed skill or a served rule.
    - `create-item` infers a trait only from its `applies_when` text, so add one to each trait it should pick.
    - A review note that names a branch-wide skill such as `security-review` needs `skill_mode: method-on-diff` to keep
      only the findings in the item's own files.
