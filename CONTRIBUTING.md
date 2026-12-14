@@ -49,6 +49,20 @@ This project is governed by our [Code of Conduct](CODE_OF_CONDUCT.md). By partic
    ./scripts/docker-build.sh
    ```
 
+### Technical Stack
+
+- **Kotlin** with Coroutines
+- **SQLite + Exposed ORM** with FTS5 full-text search
+- **Flyway** versioned schema migrations
+- **MCP Kotlin SDK** with STDIO and Streamable HTTP transports
+- **Ktor** for the REST API and SSE
+- **JUnit 5** tests
+- **Docker** images for deployment
+
+### Running Without Docker
+
+`./gradlew :current:jar` builds a fat JAR, `current/build/libs/mcp-task-orchestrator-current-*.jar`. Run it with `java -jar`; the [Dockerfile](Dockerfile) `CMD` shows the JVM flags the image uses.
+
 ### Claude Code Setup
 
 When you clone this repository, plugin discovery is pre-configured for development, and you add your own dev MCP server entry:

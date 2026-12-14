@@ -33,6 +33,8 @@ before it leaves work. Every key is described in the [config reference](../confi
 How the server gets the file (a read-only mount, or `config-sync` pushing it on save) is set up by
 `/task-orchestrator:configure-server`; without the plugin, mount the folder as `/project/.taskorchestrator` and set
 `AGENT_CONFIG_DIR=/project`. A mounted file is read at boot, so restart the server after editing it.
+Mount with an absolute host path: editor placeholders such as `${workspaceFolder}` are not substituted.
+When containers share one data volume but mount different folders, the last one to boot wins.
 
 ## Guidance
 
