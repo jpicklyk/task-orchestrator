@@ -1,12 +1,8 @@
 # Quick Start
 
-This guide installs the server over stdio, adds the Claude Code plugin and creates a first work item. Over stdio the
-server runs on demand, one process per client, with no ports to manage.
-
-If you work across several projects, one long-running HTTP server with the REST API is the better setup: each
-project's `.taskorchestrator/config.yaml` then reaches it through `config-sync`. After step 4,
-`/task-orchestrator:configure-server` sets that up and writes the commands for you; the settings themselves are in
-[Fleet Deployment](fleet-deployment.md).
+This guide runs the server, adds the Claude Code plugin and creates a first work item. The server is one long-running
+HTTP container that serves all your projects. `/task-orchestrator:configure-server` changes how it runs, and
+[Fleet Deployment](fleet-deployment.md) lists the settings.
 
 ## Prerequisites
 
@@ -19,32 +15,30 @@ project's `.taskorchestrator/config.yaml` then reaches it through `config-sync`.
 docker pull ghcr.io/jpicklyk/task-orchestrator:latest
 ```
 
-## Step 2: Register the server
+## Step 2: Start and register the server
 
-In Claude Code, run this once in a terminal:
+Start the server once from a terminal:
 
 ```bash
-claude mcp add-json mcp-task-orchestrator '{
-  "command": "docker",
-  "args": [
-    "run", "--rm", "-i",
-    "-v", "mcp-task-data:/app/data",
-    "ghcr.io/jpicklyk/task-orchestrator:latest"
-  ]
-}'
+docker run -d --name mcp-task-orchestrator-http --restart unless-stopped -v mcp-task-data:/app/data -e MCP_TRANSPORT=http -e API_ENABLED=true -e API_AUTH_MODE=none -e API_ALLOW_UNAUTHENTICATED=true -p 127.0.0.1:3001:3001 ghcr.io/jpicklyk/task-orchestrator:latest
 ```
 
-To share the registration with a team, put the same `mcpServers` entry in the project's `.mcp.json`; other MCP
-clients take the same JSON (see [Bare MCP](integration-guides/bare-mcp.md)). The `mcp-task-data` volume keeps the
-database across restarts.
+> **Security warning:** this command starts the server without authentication. Anyone who can reach the port can read, change and delete everything. Keep it published on `127.0.0.1` only. To share it over a network, turn on authentication first: see [Fleet Deployment](fleet-deployment.md).
 
-Run directly in a terminal, the container appears to hang: `-i` makes it wait for JSON-RPC on stdin, which only an
-MCP client sends.
+The `mcp-task-data` volume keeps the database when the container is replaced. Then register the server with Claude Code:
+
+```bash
+claude mcp add --transport http --scope user mcp-task-orchestrator http://localhost:3001/mcp
+```
+
+If you registered `mcp-task-orchestrator` before, remove that entry first with
+`claude mcp remove mcp-task-orchestrator`. To share the registration with a team, or to use another MCP client, see
+[Bare MCP](integration-guides/bare-mcp.md).
 
 ## Step 3: Verify the connection
 
 Restart Claude Code and run `/mcp`. `mcp-task-orchestrator` should be listed as connected. If it is not, check that
-Docker is running and that `docker images ghcr.io/jpicklyk/task-orchestrator` lists the image.
+`docker ps` shows `mcp-task-orchestrator-http` as healthy, and read `docker logs mcp-task-orchestrator-http`.
 
 ## Step 4: Install the plugin
 

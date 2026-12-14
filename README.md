@@ -23,10 +23,18 @@ You need [Docker](https://docs.docker.com/get-docker/), running.
 
 ### Claude Code
 
-Register the server from a terminal:
+Start the server once from a terminal. It keeps running and serves all your projects:
 
 ```bash
-claude mcp add-json mcp-task-orchestrator '{"command":"docker","args":["run","--rm","-i","-v","mcp-task-data:/app/data","ghcr.io/jpicklyk/task-orchestrator:latest"]}'
+docker run -d --name mcp-task-orchestrator-http --restart unless-stopped -v mcp-task-data:/app/data -e MCP_TRANSPORT=http -e API_ENABLED=true -e API_AUTH_MODE=none -e API_ALLOW_UNAUTHENTICATED=true -p 127.0.0.1:3001:3001 ghcr.io/jpicklyk/task-orchestrator:latest
+```
+
+> **Security warning:** this command starts the server without authentication. Anyone who can reach the port can read, change and delete everything. Keep it published on `127.0.0.1` only. To share it over a network, turn on authentication first: see [Fleet Deployment](current/docs/fleet-deployment.md).
+
+Then register it with Claude Code:
+
+```bash
+claude mcp add --transport http --scope user mcp-task-orchestrator http://localhost:3001/mcp
 ```
 
 Then add the plugin inside Claude Code:
@@ -53,18 +61,6 @@ The server works without the plugin. See [Bare MCP](current/docs/integration-gui
 ## Turn on gates
 
 Without a config file there are no note gates. With the plugin, run `/task-orchestrator:init` in your project and pick a template; `/task-orchestrator:manage-schemas` changes the rules later. Without the plugin, see [Note Schemas](current/docs/integration-guides/note-schemas.md).
-
-## Several projects
-
-Run one shared HTTP server instead of a container per session:
-
-```bash
-docker run -d --name mcp-task-orchestrator-http --restart unless-stopped -v mcp-task-data:/app/data -e MCP_TRANSPORT=http -e API_ENABLED=true -e API_AUTH_MODE=none -e API_ALLOW_UNAUTHENTICATED=true -p 127.0.0.1:3001:3001 ghcr.io/jpicklyk/task-orchestrator:latest
-```
-
-> **Security warning:** this command starts the server without authentication. Anyone who can reach the port can read, change and delete everything. Keep it published on `127.0.0.1` only. To share it over a network, turn on authentication first: see [Fleet Deployment](current/docs/fleet-deployment.md).
-
-Then point your client at `http://localhost:3001/mcp`. In Claude Code, `/task-orchestrator:configure-server` walks you through this setup.
 
 ## Upgrading from 4.x
 
