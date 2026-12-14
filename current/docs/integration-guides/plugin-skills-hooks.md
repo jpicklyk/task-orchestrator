@@ -96,7 +96,7 @@ The one most people change is `steering`:
 | `/task-orchestrator:session-retrospective` | Review a finished run and record what to improve |
 | `/task-orchestrator:review-retrospectives` | Review the retrospective record and its suggestions |
 | `/task-orchestrator:review-proposals` | Accept, reject or defer improvement proposals |
-| `/task-orchestrator:run-audit` | Audit a codebase for refactoring candidates |
+| `/task-orchestrator:audit` | Run the priced deep audit of code, documents or both and fund what it finds. Typed only: a plain request to audit does not load it |
 | `/task-orchestrator:auditing-codebase` | Audit code by hand, one scoped pass |
 | `/task-orchestrator:auditing-documentation` | Audit a project's documents |
 

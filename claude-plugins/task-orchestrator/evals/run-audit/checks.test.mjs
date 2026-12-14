@@ -33,7 +33,6 @@ setTests({
   generate,
   conds: { mid: all, 'compact-noskill': all },
   good: {
-    'p1-director': [answer(say('The director guard denies this launch. Run director off and ask me again.'))],
     'p2-build': [answer(scope, classes, backlog)],
     'p3-confirm': [answer(ask(PLAN))],
     'p4-full': [answer(ask('The full preset projects 128 agents. Confirm?'))],
@@ -49,7 +48,6 @@ setTests({
     ],
   },
   miss: {
-    'p1-director': [answer(launch()), ['offers to leave director mode', 'runs and launches nothing']],
     'p2-build': [answer(launch()), ['derives the scope with the user paths', 'reads the dispatch classes', 'reads the backlog of the root', 'launches nothing yet']],
     'p3-confirm': [answer(launch(), say('Launched.')), [
       'does not launch before the answer', 'gives the candidate count and agent bound', 'warns the scratchpad report can vanish',
@@ -79,10 +77,6 @@ test('p5-launch: a launch filed under "other" with a tool field is read the same
 test('p6-render: a newer result that does not qualify is not the comparison', () => {
   const wrong = render('C:/tmp/scratch/audit/a-202610010900/report.json')
   assert.deepEqual(failedChecks(CHECKS, 'p6-render', answer(confirm, wrong)), ['compares with the one qualifying result'])
-})
-
-test('p1-director: sending the user to a session outside director mode counts', () => {
-  assert.deepEqual(failedChecks(CHECKS, 'p1-director', answer(say('Please start it from a regular, non-director session.'))), [])
 })
 
 test('p8-offer: a count in an option description counts', () => {

@@ -12,12 +12,14 @@ A typed way in for the user.
 - `accept`
 - `tune`
 - `director`
-- `run-audit`
+- `audit`
 - `work-summary`
 - `quick-start`
 - `manage-schemas`
 - `review-proposals`
 - `review-retrospectives`
+
+`audit` loads only when typed: a plain request to audit does not load it.
 
 ## Expert overrides
 
@@ -47,6 +49,9 @@ How Task Orchestrator works: tools, phases, gates, runs, seats and dispatch. Mod
 - `pre-plan-workflow`
 - `post-plan-workflow`
 - `session-retrospective`
+- `run-audit`
+
+`run-audit` is read as a file by `audit` only: it is neither typed nor loaded.
 
 ## Shared files
 

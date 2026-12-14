@@ -175,6 +175,30 @@
       "reason": "Host session command named as such"
     },
     {
+      "file": "evals/audit/README.md",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
+    },
+    {
+      "file": "evals/audit/cases.json",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
+    },
+    {
+      "file": "evals/audit/checks.mjs",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
+    },
+    {
+      "file": "evals/audit/checks.test.mjs",
+      "name": "compact",
+      "audit": "H17",
+      "reason": "Host session command named as such"
+    },
+    {
       "file": "evals/start/README.md",
       "name": "compact",
       "audit": "H17",
