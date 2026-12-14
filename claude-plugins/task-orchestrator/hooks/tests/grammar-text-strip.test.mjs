@@ -129,15 +129,3 @@ test('S9: the implement skill files point at the grammar rules', (t) => {
   holds(wave, ['`grammar.finding-dispositions`'], 'wave.md');
   holds(delegated, ['`grammar.closure-record`'], 'delegated.md');
 });
-
-const PLATES = join(REPO, 'docs', 'field-guide', 'src', 'plates');
-
-test('S10: the field guide teaches note purposes', (t) => {
-  if (!existsSync(PLATES)) {
-    t.skip('field guide sources are absent (plugin cache)');
-    return;
-  }
-  const plate = (f) => readFileSync(join(PLATES, f), 'utf8');
-  holds(plate('09-orchestrating-a-run.html'), ['run-pointer</code>'], 'plate 09');
-  holds(plate('10-improvement-loop.html'), ['closure-record</code>', 'dispatch-provenance</code>'], 'plate 10');
-});

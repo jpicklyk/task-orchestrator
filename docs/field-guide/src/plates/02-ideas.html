@@ -1,0 +1,76 @@
+<title>Five Moments You Steer</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<style>
+.moment{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:8px 20px;padding-block:16px;border-top:1px solid var(--line)}
+.moment h3{font:600 28px/1 var(--display);text-transform:uppercase;color:var(--accent)}
+.moment div{display:grid;gap:8px;min-width:0}
+.entry{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+@media (max-width:640px){.moment{grid-template-columns:minmax(0,1fr)}}
+</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 1 of 1</span></p>
+  <h1>Five moments you steer</h1>
+  <p class="lede">Intend, Decide, Evaluate, Adapt, Ship: I.D.E.A.S. The agent handles what lies between.</p>
+</header>
+
+<section>
+  <p>The agent does the work in between. These are the points where you direct it. They are not a fixed order and not the phases of an item: use the ones the work needs, on something as small as one fix or as large as a whole feature.</p>
+  <article class="moment">
+    <h3>Intend</h3>
+    <div>
+      <p><strong>Set the goal and its bounds.</strong></p>
+      <p class="entry"><code>/task-orchestrator:shape</code> &middot; &ldquo;I want password reset by email&rdquo;</p>
+      <p>The agent proposes the items, their notes and their order. Nothing is written until you agree. Planning in Claude Code's plan mode works too.</p>
+    </div>
+  </article>
+  <article class="moment">
+    <h3>Decide</h3>
+    <div>
+      <p><strong>Make the calls the work raises.</strong></p>
+      <p class="entry">No command needed &middot; &ldquo;what needs me?&rdquo;</p>
+      <p>When work reaches a choice it should not make alone, it raises a decision: a question, the options and usually a recommendation. Your answer and your reason are kept with the work.</p>
+      <p>If you run a lot at once, <code>/task-orchestrator:director</code> turns your session into one that watches the runs, answers the decisions it is allowed to and passes the rest to you. Some decisions can be set so that only a person may answer them.</p>
+    </div>
+  </article>
+  <article class="moment">
+    <h3>Evaluate</h3>
+    <div>
+      <p><strong>Judge the result, then accept it or send it back.</strong></p>
+      <p class="entry"><code>/task-orchestrator:accept</code> &middot; &ldquo;is this done?&rdquo;</p>
+      <p>You get one card: the review, its findings, the build and any open decisions. Say yes, or send it back with your reason. An agent's review comes first and does not replace your verdict.</p>
+      <p>Where the item type allows it, you can also say ahead of time &ldquo;yes, and accept on green&rdquo;.</p>
+    </div>
+  </article>
+  <article class="moment">
+    <h3>Adapt</h3>
+    <div>
+      <p><strong>Change the process.</strong></p>
+      <p class="entry"><code>/task-orchestrator:tune</code> &middot; &ldquo;this gate is too strict&rdquo;</p>
+      <p>Ask whether the process is working, what keeps going wrong or what it costs, or ask for a change to gates, reviewers or rules. You see the proposed change first and it is made only if you agree.</p>
+    </div>
+  </article>
+  <article class="moment">
+    <h3>Ship</h3>
+    <div>
+      <p><strong>Release what you accepted.</strong></p>
+      <p class="entry">Follows your acceptance</p>
+      <p>The agent runs the steps your project declares around the merge, such as updating a spec before it or cleaning up branches after it. See <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md#run-steps-run_steps">run steps</a>.</p>
+    </div>
+  </article>
+</section>
+
+<section>
+  <h2>Outside the loop</h2>
+  <div class="tscroll"><table>
+    <tr><th>You want</th><th>Command</th></tr>
+    <tr><td>To look: what is in flight, blocked or waiting on you</td><td><code>/task-orchestrator:work-summary</code></td></tr>
+    <tr><td>To learn: how it works, or why an item is blocked</td><td><code>/task-orchestrator:learn</code></td></tr>
+    <tr><td>To set up a project</td><td><code>/task-orchestrator:init</code></td></tr>
+  </table></div>
+</section>
+
+<!--NAV-->
+</div>

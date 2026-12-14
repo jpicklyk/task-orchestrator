@@ -1,0 +1,53 @@
+<title>Journeys</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<style>
+.steps{margin:0;padding-left:1.4rem;display:grid;gap:8px;max-width:68ch}
+</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 1 of 1</span></p>
+  <h1>Journeys</h1>
+  <p class="lede">The same ideas, at different weights.</p>
+</header>
+
+<section>
+  <p>Each journey starts from a setup template that <code>/task-orchestrator:init</code> offers. A template is ordinary config in your project, so you can change any part of it.</p>
+</section>
+
+<section>
+  <h2>Software delivery</h2>
+  <p class="sub">A product repository where you want criteria, review and a say at the end. Items are features, stories and bugs.</p>
+  <ol class="steps">
+    <li>You say &ldquo;add password reset by email&rdquo;. The agent proposes a feature, its stories with their acceptance criteria, and their order. You adjust and agree.</li>
+    <li>You ask for it to be built. Each story goes to an implementer agent; stories that do not depend on each other can run together.</li>
+    <li>A question comes up: how long should a reset link live? You answer the decision.</li>
+    <li>When the stories are done, a separate reviewer reviews the feature as a whole.</li>
+    <li>You read the acceptance card and say yes, or send it back.</li>
+  </ol>
+  <p>A bug is shorter: it is diagnosed, a failing test is written, and it is fixed.</p>
+</section>
+
+<section>
+  <h2>Light tracking</h2>
+  <p class="sub">A small project where you want nothing lost and little ceremony. There is one item type, the task.</p>
+  <ol class="steps">
+    <li>You say &ldquo;the sync job should retry&rdquo;. The task gets two lines: what changes, and how you will know it is done.</li>
+    <li>Your session does the work itself. No extra agents, no review.</li>
+    <li>Next week you ask what is still open, and it is there.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Knowledge base</h2>
+  <p class="sub">Reading notes, ideas and references rather than work. Items are topics, entries and sources. Nothing has phases, so nothing waits on a gate.</p>
+  <ol class="steps">
+    <li>You say &ldquo;file this: retries need a budget&rdquo;. It becomes one entry, in your words, linked to what it relates to. Filing needs no approval step.</li>
+    <li>You add the article it came from as a source.</li>
+    <li>Later you ask what you have on retries, and search finds the entries, sources and pages.</li>
+  </ol>
+</section>
+
+<!--NAV-->
+</div>
