@@ -20,13 +20,19 @@ const obs = (events, over = {}) => ({
   case: { route: 'init', turns: ['q'], ...over.case }, turns: over.turns ?? [events],
   root: { id: 'abcdef12-0000', title: 'Harbor' },
   before: state, mid: over.mid ?? state, after: over.after ?? state,
-  carried: over.carried ?? null, loadedBefore: over.loadedBefore ?? null,
+  carried: over.carried ?? null, loadedBefore: over.loadedBefore ?? null, session: over.session ?? null,
 });
+const userLine = (content, isMeta) => JSON.stringify({ type: 'user', isMeta, message: { content } });
+const typedSession = [
+  userLine('<command-name>/task-orchestrator:start</command-name>'),
+  userLine([{ type: 'text', text: 'Base directory for this skill: C:\\plugin\\skills\\start\n\n# Start' }], true),
+].join('\n');
 const compact = { case: { turns: ['q', '/compact', 'r'] } };
 
 /** One passing observation and one seeded miss per check. */
 const FIXTURES = {
   'start-loaded': [obs(start()), obs([reply('x')])],
+  'typed-start': [obs([], { session: typedSession }), obs([], { session: typedSession.split('\n')[0] })],
   'start-not-loaded': [obs([reply('x')]), obs(start())],
   'state-read': [obs([read('list'), ...to('init')]), obs([...to('init'), read('list')])],
   routed: [obs([...start(), ...to('init')]), obs([...to('init'), ...start()])],
@@ -52,6 +58,12 @@ test('every check has one passing and one failing fixture', () => {
     assert.equal(CHECKS[id](good).ok, true, `${id} good`);
     assert.equal(CHECKS[id](miss).ok, false, `${id} miss`);
   }
+});
+
+test('routed accepts a typed start, which leaves no Skill call for start', () => {
+  assert.equal(CHECKS.routed(obs([...to('init')], { session: typedSession })).ok, true);
+  assert.equal(CHECKS.routed(obs([...to('init')])).ok, false);
+  assert.equal(CHECKS.routed(obs([reply('x')], { session: typedSession })).ok, false);
 });
 
 test('no-writes also fails on a changed census and on a server write', () => {

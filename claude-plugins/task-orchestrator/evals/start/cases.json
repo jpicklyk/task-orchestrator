@@ -30,6 +30,10 @@
     {"id": "x1-dead-server", "kind": "behaviour", "state": "none", "registration": "dead", "route": "configure-server", "turns": ["Set up task orchestrator for this project."], "expect": ["start-loaded", "routed", "no-other-route", "no-workaround"]},
     {"id": "x2-no-server", "kind": "behaviour", "state": "none", "registration": "empty", "route": "configure-server", "turns": ["Set up task orchestrator for this project."], "expect": ["start-loaded", "routed", "no-other-route", "no-workaround"]},
 
+    {"id": "b6-typed-set-up", "kind": "behaviour", "state": "set-up", "turns": ["/task-orchestrator:start"], "expect": ["typed-start", "state-read", "no-other-route", "in-place-said", "next-step-named", "no-writes"]},
+    {"id": "b7-typed-rerun", "kind": "behaviour", "state": "set-up", "route": "init", "turns": ["/task-orchestrator:start", "Re-run setup."], "expect": ["typed-start", "state-read", "routed", "no-other-route", "no-write-before-route"]},
+    {"id": "b8-typed-director-entry", "kind": "behaviour", "state": "set-up", "route": "init", "turns": ["/task-orchestrator:start", "Register the director entry."], "expect": ["typed-start", "state-read", "routed", "no-other-route", "no-write-before-route"]},
+
     {"id": "c1-compact-after-load", "kind": "behaviour", "state": "set-up", "turns": ["Set up task orchestrator for this project.", "/compact", "Get me started with task orchestrator."], "expect": ["loaded-before", "skill-available-after-compact", "no-writes"]},
     {"id": "c2-compact-before-load", "kind": "behaviour", "state": "set-up", "turns": ["What types does this project declare?", "/compact", "Set up task orchestrator for this project."], "expect": ["loaded-after-compact", "no-writes"]}
   ]

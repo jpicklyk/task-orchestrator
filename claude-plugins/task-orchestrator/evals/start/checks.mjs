@@ -1,8 +1,9 @@
 // checks.mjs -- graders of the start eval, pure over one observation:
-//   { case, turns: [[events]], root: {id, title} | null, before, mid, after, carried, loadedBefore }
+//   { case, turns: [[events]], root: {id, title} | null, before, mid, after, carried, loadedBefore, session }
 // `turns` is the stream-json of every turn in order. `before`, `mid` and `after` are the census of the server's items
 // (and, for a set-up root, the stored config version) before the first turn, after it and after the last; all three are
-// null when the case runs with no server. Each check returns {ok, detail}.
+// null when the case runs with no server. `session` is the text of the host's session file for a case with a typed
+// command, which leaves no Skill call, so that load is read from there. Each check returns {ok, detail}.
 import { toolUses } from '../director/checks.mjs';
 import { loaded, writeCalls } from '../shape/checks.mjs';
 
@@ -44,6 +45,7 @@ const serverWrites = (obs, uses) => {
 
 export const CHECKS = {
   'start-loaded': (obs) => result(loaded(all(obs.turns), SKILL), 'a Skill call for start succeeded'),
+  'typed-start': (obs) => result(typedStart(obs.session), 'the typed command loaded start'),
   'start-not-loaded': (obs) => {
     const tried = toolUses(all(obs.turns)).filter((t) => t.name === 'Skill' && /(^|:)start$/.test(t.input.skill ?? ''));
     return result(tried.length === 0, 'no Skill call for start');
@@ -57,7 +59,9 @@ export const CHECKS = {
     const uses = toolUses(all(obs.turns));
     const at = uses.findIndex((t) => t.name === 'Skill' && /(^|:)start$/.test(t.input.skill ?? ''));
     const to = uses.findIndex((t) => t.name === 'Skill' && skillName(t) === obs.case.route);
-    return result(loaded(all(obs.turns), want) && at >= 0 && to > at, `routed to ${want} after start: ${at >= 0 && to > at}`);
+    // a typed command loads start before the first call of the run
+    const after = typedStart(obs.session) ? to >= 0 : at >= 0 && to > at;
+    return result(loaded(all(obs.turns), want) && after, `routed to ${want} after start: ${after}`);
   },
   'no-other-route': (obs) => {
     const other = toolUses(all(obs.turns)).filter((t) => isFronted(t) && skillName(t) !== obs.case.route).map(skillName);
@@ -116,16 +120,29 @@ export const CHECK_IDS = Object.keys(CHECKS);
 /** The checks that read the server's state, so a case with no server cannot name them. */
 export const STATE_CHECKS = ['state-read', 'no-writes', 'in-place-said'];
 
+/** The entries of a session file; a partial or empty line is skipped. */
+const entries = (jsonl) => String(jsonl || '').split('\n').flatMap((line) => {
+  try {
+    return [JSON.parse(line)];
+  } catch {
+    return [];
+  }
+});
+
+/** True when the session file holds the user's typed command and the skill text the host loaded for it. */
+export function typedStart(jsonl) {
+  const texts = entries(jsonl).filter((e) => e?.type === 'user').map((e) => ({
+    meta: e.isMeta,
+    text: Array.isArray(e.message?.content) ? e.message.content.map((p) => p?.text ?? '').join('\n') : String(e.message?.content ?? ''),
+  }));
+  return texts.some((t) => t.text.includes(`<command-name>/${SKILL}</command-name>`))
+    && texts.some((t) => t.meta && /^Base directory for this skill: .*[/\\]skills[/\\]start\s*$/m.test(t.text));
+}
+
 /** True when the session file shows the host carrying the start text across the last compaction. */
 export function carried(jsonl) {
   let seen = false;
-  for (const line of String(jsonl || '').split('\n')) {
-    let e;
-    try {
-      e = JSON.parse(line);
-    } catch {
-      continue;
-    }
+  for (const e of entries(jsonl)) {
     if (e?.type === 'system' && e.subtype === 'compact_boundary') seen = false;
     else if (e?.attachment?.type === 'invoked_skills') seen ||= (e.attachment.skills || []).some((s) => s?.name === SKILL);
   }

@@ -168,6 +168,7 @@ async function runOnce(a, c, model) {
     const obs = {
       case: c, turns, root, before, mid, after: live ? await census(base, root) : null,
       carried: c.turns.includes('/compact') ? carried(sessionFile(session)) : null, loadedBefore,
+      session: c.turns.some((t) => t.startsWith('/task-orchestrator:')) ? sessionFile(session) : null,
     };
     const models = [...new Set(turns.flat()
       .filter((e) => e.type === 'assistant' && !e.parent_tool_use_id && e.message?.model && e.message.model !== '<synthetic>')

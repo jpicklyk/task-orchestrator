@@ -17,7 +17,7 @@ const field = (text, key) => text.match(new RegExp(`^${key}: (.*)$`, 'm'))?.[1];
 
 test('ST1 frontmatter: model- and user-invocable, the description holds the triggers, the load-first clause and the near-misses', () => {
   assert.equal(field(front, 'name'), 'start');
-  assert.ok(field(front, 'argument-hint'));
+  assert.equal(field(front, 'argument-hint'), '"[--user] [--no-director] [project name] [--dry-run]"');
   for (const key of ['user-invocable', 'disable-model-invocation', 'allowed-tools']) assert.equal(field(front, key), undefined, key);
   const description = JSON.parse(field(front, 'description'));
   assert.ok(description.length <= 1024, `${description.length}`);
@@ -86,8 +86,18 @@ const USER_FACING = [
   join(REPO, 'current', 'docs'), join(REPO, '.claude', 'commands'),
 ];
 
+const typed = /\/task-orchestrator:(init|configure-server|adopt-project-scope)\b|(?<![\w/-])\/(configure-server|adopt-project-scope)(?![\w/-])/;
+
 test('ST8 no user-facing text tells the user to type a fronted skill', () => {
-  const typed = /\/task-orchestrator:(init|configure-server|adopt-project-scope)\b|(?<![\w/-])\/(configure-server|adopt-project-scope)(?![\w/-])/;
+  // seeded lines first: a pattern that matched nothing would pass the sweep
+  for (const line of ['run `/task-orchestrator:init` in your project', '(per /configure-server)',
+    'type /task-orchestrator:configure-server', '`/task-orchestrator:adopt-project-scope --dry-run`', 'run /adopt-project-scope.']) {
+    assert.ok(typed.test(line), line);
+  }
+  for (const line of ['invoke `task-orchestrator:init`', 'see skills/configure-server/SKILL.md',
+    '[`configure-server`](../configure-server/SKILL.md)', 'run `/task-orchestrator:start`', "Claude Code's own /init"]) {
+    assert.ok(!typed.test(line), line);
+  }
   const hits = USER_FACING.flatMap(walk)
     .filter((path) => /\.(mjs|md|json|yml|yaml)$/.test(path) && !/\.test\.mjs$/.test(path) && !/[\\/]fixtures[\\/]/.test(path))
     .flatMap((path) => read(path).split('\n')
