@@ -78,3 +78,8 @@ No with-skill change. No probe reads the trait merge or independence text.
 This commit changed only the command this skill names for setup (now `/task-orchestrator:start`). The cases, checks and
 generators of this set were searched for `init`, `configure-server` and `adopt-project-scope`: none involves the renamed
 text, so no case was run.
+
+## Not run: 2026-12-14, e91c13838
+
+This commit rewrote only the sentence on who writes the `project:` block, which the command rename had doubled. No case
+or check of this set reads it, so none was run.

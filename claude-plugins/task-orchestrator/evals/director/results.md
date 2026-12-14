@@ -36,3 +36,9 @@ transcript, the result, and the measures behind it. A run that hits a cap is re-
 This commit changed only the command this skill names for setup (now `/task-orchestrator:start`). The cases, checks and
 generators of this set were searched for `init`, `configure-server` and `adopt-project-scope`: none involves the renamed
 text, so no case was run.
+
+## Not run: 2026-12-14, e91c13838
+
+This commit reworded only the connection check, so a set-up project is told to ask `/task-orchestrator:start` for the
+director entry. No scenario of this set reaches the connection check, so none was run; the start set's `b8` runs the
+request it names.

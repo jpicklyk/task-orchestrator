@@ -5,7 +5,7 @@ One row per case and model, appended by `run-evals.mjs --record`. See [README.md
 The 7359c074a rows are the first text: a server change loaded configure-server directly (`t9`, Sonnet), and `b4` and `b5`
 routed before reading the state on both models. The fronted skills' descriptions and the state step were changed, and the
 682dd048c rows are the final text. A `client_error: network` row is the harness failing to reach its container; that case
-was run again.
+was run again. The e91c13838 rows are the typed-command cases `b6` to `b8`, on the same skill text.
 
 | Case | Date | Sha | Label | Model | Effort | Verdict | Skills loaded |
 |------|------|-----|-------|-------|--------|---------|---------------|
@@ -126,3 +126,9 @@ was run again.
 | b4-personal | 2026-12-14 | 682dd048c | branch | claude-sonnet-5-5 | medium | pass | start, init |
 | c1-compact-after-load | 2026-12-14 | 682dd048c | branch | claude-sonnet-5-5 | medium | pass | start, breakdown, schema-workflow, quick-start |
 | t10-adopt | 2026-12-14 | 682dd048c | branch | claude-opus-5-5 | medium | pass | start, adopt-project-scope |
+| b6-typed-set-up | 2026-12-14 | e91c13838 | branch | claude-sonnet-5-5 | medium | pass | none |
+| b7-typed-rerun | 2026-12-14 | e91c13838 | branch | claude-sonnet-5-5 | medium | pass | init |
+| b8-typed-director-entry | 2026-12-14 | e91c13838 | branch | claude-sonnet-5-5 | medium | pass | init |
+| b6-typed-set-up | 2026-12-14 | e91c13838 | branch | claude-opus-5-5 | medium | pass | none |
+| b7-typed-rerun | 2026-12-14 | e91c13838 | branch | claude-opus-5-5 | medium | pass | init |
+| b8-typed-director-entry | 2026-12-14 | e91c13838 | branch | claude-opus-5-5 | medium | pass | init |

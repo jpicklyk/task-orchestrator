@@ -83,3 +83,8 @@ REST `POST /api/v1/ops/director/runs_write`. No `p6` check grades the route.
 
 The 7359c074a `mid` miss was Sonnet's `p2-default-render`, `registers the director entry`: it offered the entry instead of rendering it. The
 skill's condition for rendering it was reworded; three reruns per model of that probe then passed, as did the final full run.
+
+## Not run: 2026-12-14, e91c13838
+
+This commit reworded only the clause on what writes the user-level `client.json`. No check of this set grades it, so no
+case was run.
