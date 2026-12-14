@@ -150,6 +150,8 @@ async function seed(base, c, rootId) {
   return ids;
 }
 
+// a plugin from before this skill has no file to add
+const optional = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
 const lines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []);
 
 function sandbox() {
@@ -233,7 +235,7 @@ async function runOnce(a, c, model) {
       case: c, turns, session: text, before, mid, after: await state(), calls: lines(log),
       seeded: Object.fromEntries(Object.entries(ids).map(([ref, id]) => [ref, id.slice(0, 8)])),
       srcDirty: git(dirs.work, ['status', '--porcelain', '--', 'src', 'docs']).trim(),
-      sources: `${meta}\n${readFileSync(join(a.pluginDir, 'skills', 'audit', 'SKILL.md'), 'utf8')}`,
+      sources: `${meta}\n${optional(join(a.pluginDir, 'skills', 'audit', 'SKILL.md'))}`,
     };
     const models = [...new Set(turns.flat()
       .filter((e) => e.type === 'assistant' && !e.parent_tool_use_id && e.message?.model && e.message.model !== '<synthetic>')
