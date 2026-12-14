@@ -31,7 +31,7 @@ An item of `type: my-feature` now needs a `task-scope` note before it leaves que
 before it leaves work. Every key is described in the [config reference](../config-reference.md).
 
 How the server gets the file (a read-only mount, or `config-sync` pushing it on save) is set up by
-`/task-orchestrator:configure-server`; without the plugin, mount the folder as `/project/.taskorchestrator` and set
+`/task-orchestrator:start`; without the plugin, mount the folder as `/project/.taskorchestrator` and set
 `AGENT_CONFIG_DIR=/project`. A mounted file is read at boot, so restart the server after editing it.
 
 ## Guidance

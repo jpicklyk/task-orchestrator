@@ -61,3 +61,5 @@ One row per case, model and run. How to run: [README.md](README.md).
 | t1-what-is-a-seat | 2026-12-13 | f8d9f7671 | branch, image learn-597f0744 (base 904863bd5), rerun after a network error | claude-opus-5-5 | medium | pass | yes |
 | t5-how-do-i-use-this | 2026-12-13 | f8d9f7671 | branch, image learn-597f0744 (base 904863bd5), rerun after a network error | claude-opus-5-5 | medium | pass | yes |
 | n4-plan-feature | 2026-12-13 | f8d9f7671 | branch, image learn-597f0744 (base 904863bd5), rerun after a network error | claude-opus-5-5 | medium | pass | no |
+| n2-set-up | 2026-12-14 | 92757d090 | before | claude-sonnet-5-5 | medium | pass | no |
+| n2-set-up | 2026-12-14 | 92757d090 | before | claude-opus-5-5 | medium | pass | no |

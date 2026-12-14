@@ -20,7 +20,7 @@ Teach this before anything else. The server shows a client only the tools of its
 | `director` | `/mcp/director`, or `MCP_TOOL_PROFILE=director` | oversight: reads and reports, no note or document bodies, a few run writes |
 | `knowledge` | `/mcp/knowledge`, or `MCP_TOOL_PROFILE=knowledge` | items, notes, dependencies and documents only (no `advance`) |
 
-`/task-orchestrator:init` sets up the registration for you. A client sees only its own profile's selects and ops; a hidden one looks absent.
+`/task-orchestrator:start` sets up the registration for you. A client sees only its own profile's selects and ops; a hidden one looks absent.
 
 Any tool answers `describe: true` with its own parameters and errors instead of running. When unsure about a field, ask the tool:
 
@@ -64,11 +64,11 @@ The health view lists `work` and `review` items as `active` and never lists `que
 
 ---
 
-## Step 1.5: Project Setup (delegated to init)
+## Step 1.5: Project Setup (delegated to start)
 
 Check whether this workspace has a project anchor yet: if either kind of root (project or personal) is known from Step 1, it is set up.
 
-If no root is known, offer via `AskUserQuestion` to run `/task-orchestrator:init` (`--user` for a personal root that serves every unconfigured directory). All setup is its job. If the user declines, proceed unscoped; nothing else here requires an anchor.
+If no root is known, offer via `AskUserQuestion` to run `/task-orchestrator:start` (`--user` for a personal root that serves every unconfigured directory). All setup is its job. If the user declines, proceed unscoped; nothing else here requires an anchor.
 
 ---
 
@@ -91,7 +91,7 @@ With a rootId known, show what is already there:
 {"tool": "docs_read", "select": "list", "profile": "knowledge", "args": {"rootId": "<rootId>", "kind": "page"}}
 ```
 
-End by offering one next step: capture an idea with `/create-item`, or, with no root yet, set one up with `/task-orchestrator:init`.
+End by offering one next step: capture an idea with `/create-item`, or, with no root yet, set one up with `/task-orchestrator:start`.
 
 ---
 
@@ -253,7 +253,7 @@ MCP items can have **required notes** that act as documentation gates:
 | Build custom workflow schemas | `/manage-schemas` | Create, view, edit, delete, validate, and audit note schemas |
 | See project health dashboard | `/work-summary` | Active work, blockers, next actions at a glance |
 | Advance an item through gates | Ask in words: "advance this item" (runs `status-progression`) | Shows current role, gate status, correct trigger |
-| Change how the server runs (HTTP, REST API, config-sync) | `/configure-server` | Transport, REST API mode, port publishing, config mount |
+| Change how the server runs (HTTP, REST API, config-sync) | `/task-orchestrator:start` | Transport, REST API mode, port publishing, config mount |
 
 **Offer cleanup.** Ask via `AskUserQuestion` whether to keep the tutorial items or delete them. To delete, use the container id from `create_tree`:
 

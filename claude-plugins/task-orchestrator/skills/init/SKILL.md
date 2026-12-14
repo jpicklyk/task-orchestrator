@@ -1,12 +1,13 @@
 ---
 name: init
-description: "Sets up Task Orchestrator for a project or the user: registers the MCP entries, finds or creates the anchor root, writes the project block of .taskorchestrator/config.yaml, applies a setup template (software delivery, light tracking or knowledge base), pushes the config and seeds the bundled rules. With --user it sets up a personal root. Use when a user says: initialize task orchestrator, set up task orchestrator for this project, init --user, set up a knowledge base, or the SessionStart notice says to run /task-orchestrator:init. Not Claude Code's /init, quick-start, adopt-project-scope or configure-server."
+description: "Internal, loaded by start: sets up Task Orchestrator for a project or the user (registers the MCP entries, finds or creates the anchor root, writes the project block of .taskorchestrator/config.yaml, applies a setup template (software delivery, light tracking or knowledge base), pushes the config and seeds the bundled rules; --user sets up a personal root). Load it when start routes a project or personal root that is not set up, a wanted knowledge base, or a setup to finish, repair or re-run here."
 argument-hint: "[--user] [--no-director] [project name]"
+user-invocable: false
 ---
 
 # Init - Project and Personal Root Setup
 
-The explicit setup step that the SessionStart notices point at (`/task-orchestrator:init` for a project, `/task-orchestrator:init --user` for a personal root). It registers the MCP entries, creates or finds a root work item, records its id in a `project:` block of the right `config.yaml`, validates and pushes that config to the server, and makes sure the bundled process rules are present for that root.
+The setup step that the SessionStart notices lead to through `/task-orchestrator:start` (`/task-orchestrator:start --user` for a personal root). It registers the MCP entries, creates or finds a root work item, records its id in a `project:` block of the right `config.yaml`, validates and pushes that config to the server, and makes sure the bundled process rules are present for that root.
 
 **Mode:** `--user` in `$ARGUMENTS` selects the personal-root flow. `--no-director` skips the director registration (Step 2). Any other non-flag text is the project (or root) name. No flag means project mode.
 
@@ -46,9 +47,9 @@ On a knowledge connection, `context` does not exist; read a depth-0 page instead
 {"tool": "items_read", "select": "list", "profile": "knowledge", "args": {"depth": 0, "limit": 1}}
 ```
 
-If the Task Orchestrator MCP tools are absent or the call errors, stop and point the user to `/task-orchestrator:configure-server`.
+If the Task Orchestrator MCP tools are absent or the call errors, stop and point the user to `/task-orchestrator:start`.
 
-On an orchestration connection, then confirm the server is 4.x: `runs_read` must be among the tools you can call (a 3.x server has no run tools). If it is absent, the server is 3.x or older and this plugin's majors do not match it: stop and point the user to the "Upgrading from 3.x" step of `/task-orchestrator:configure-server`. A knowledge connection skips this check; it exists only on a 4.x server.
+On an orchestration connection, then confirm the server is 4.x: `runs_read` must be among the tools you can call (a 3.x server has no run tools). If it is absent, the server is 3.x or older and this plugin's majors do not match it: stop and point the user to `/task-orchestrator:start`, asking to upgrade the server (the "Upgrading from 3.x" step of `task-orchestrator:configure-server`). A knowledge connection skips this check; it exists only on a 4.x server.
 
 ## Step 2 - Register the MCP entries
 
@@ -64,7 +65,7 @@ Both modes, once the server answers. Locate the orchestration entry the way `hoo
 
 One line for each entry when you report them. Orchestration entry: item, note, dependency, document and config work, phase transitions and claims, and the run ops of an orchestrator and its seats; not answer, ack, pause or resume. Director entry: where decisions are answered and acknowledged and runs are paused or resumed, and what director mode uses.
 
-Say why it exists: a single developer on one stdio server has no HTTP endpoint for the director tools, and an attempt-cap decision is answered through a second stdio entry started with `MCP_TOOL_PROFILE=director`. That profile serves only read, run-control and decision operations, and no read that returns a note, document or transition-summary body. Both stdio processes share the database volume and act as the one `local` principal. On the first 4.0 start over a 3.x volume, follow the "Upgrading from 3.x" step of `/task-orchestrator:configure-server` first and start the orchestration entry alone; a second concurrent first boot waits on the migration lock and can fail the schema update on a large database.
+Say why it exists: a single developer on one stdio server has no HTTP endpoint for the director tools, and an attempt-cap decision is answered through a second stdio entry started with `MCP_TOOL_PROFILE=director`. That profile serves only read, run-control and decision operations, and no read that returns a note, document or transition-summary body. Both stdio processes share the database volume and act as the one `local` principal. On the first 4.0 start over a 3.x volume, follow the "Upgrading from 3.x" step of `task-orchestrator:configure-server` first and start the orchestration entry alone; a second concurrent first boot waits on the migration lock and can fail the schema update on a large database.
 
 **Existing entries.** Detect a director entry by the exact key `mcp-task-orchestrator-director`. When found, report it and leave it alone, with two checks:
 
@@ -87,7 +88,7 @@ In credential mode each entry carries its own header, written exactly as the pla
 "headers": {"Authorization": "Bearer ${TASK_ORCHESTRATOR_DIRECTOR_TOKEN}"}
 ```
 
-Tell the user to export both variables before starting Claude Code. The director token needs `read`, `runs` and `decide` and is a different token-file entry from the agents' token; the example token file, the `kind` choice and its hazard are in the "Director credential" block of [`/task-orchestrator:configure-server`](../configure-server/SKILL.md), which this step points to instead of repeating. Both entries load into every session, subagent and headless ralph iteration that reads the file with the variables set, so the separate token separates identity and audit, and authority only where `TASK_ORCHESTRATOR_DIRECTOR_TOKEN` is not exported (ralph, CI, workers). Never put `kind: human` on a token exported into a session that runs agents or subagents; answer human-only classes through REST `POST /api/v1/ops/director/decisions_write`, op `answer`, with the human token. Pointing both variables at one token loses the identity and audit split and puts `decide` (and with `kind: human`, the human-only classes) on the agents' own token, reaching every environment that exports it. In an environment that exports only `TASK_ORCHESTRATOR_API_TOKEN`, Claude Code still loads the file; the orchestration entry works, and the director entry shows a missing-variable warning in `claude mcp list` and fails `401` - the intended agent-only setup. A stdio server has no credential mode: its entry is local.
+Tell the user to export both variables before starting Claude Code. The director token needs `read`, `runs` and `decide` and is a different token-file entry from the agents' token; the example token file, the `kind` choice and its hazard are in the "Director credential" block of [`task-orchestrator:configure-server`](../configure-server/SKILL.md), which this step points to instead of repeating. Both entries load into every session, subagent and headless ralph iteration that reads the file with the variables set, so the separate token separates identity and audit, and authority only where `TASK_ORCHESTRATOR_DIRECTOR_TOKEN` is not exported (ralph, CI, workers). Never put `kind: human` on a token exported into a session that runs agents or subagents; answer human-only classes through REST `POST /api/v1/ops/director/decisions_write`, op `answer`, with the human token. Pointing both variables at one token loses the identity and audit split and puts `decide` (and with `kind: human`, the human-only classes) on the agents' own token, reaching every environment that exports it. In an environment that exports only `TASK_ORCHESTRATOR_API_TOKEN`, Claude Code still loads the file; the orchestration entry works, and the director entry shows a missing-variable warning in `claude mcp list` and fails `401` - the intended agent-only setup. A stdio server has no credential mode: its entry is local.
 
 **Who can answer what.** On stdio, and on any unauthenticated or local server, every caller is the `local` agent principal (proof none), so human-only decision classes can never be answered there; director-or-human classes (attempt cap, deviation) can, through the director entry. A user who wants human sign-off needs bearer (or jwks) with a `kind: human` token.
 
@@ -103,7 +104,7 @@ The entries take effect after the MCP servers reload (a new Claude Code session,
 
 The target root is the parent of `git rev-parse --path-format=absolute --git-common-dir` (this resolves to the main checkout even from a linked worktree). Not a git repository: use the current directory. Call it `<main>`.
 
-- **Refuse a home directory.** If `<main>` equals any home (`userHome()`, `os.homedir()`, or `os.userInfo().homedir`), stop: a config directly in a home directory is never a project config. Offer `/task-orchestrator:init --user` instead.
+- **Refuse a home directory.** If `<main>` equals any home (`userHome()`, `os.homedir()`, or `os.userInfo().homedir`), stop: a config directly in a home directory is never a project config. Offer `/task-orchestrator:start --user` instead.
 - **Warn on `AGENT_CONFIG_DIR`.** When it is set, its config shadows the one about to be written; say which file wins.
 
 ### P2 - Already initialized?
@@ -121,7 +122,7 @@ The `items_read` and `items_write` calls below are served by the knowledge profi
 Drop any item tagged `personal-root` from the results.
 
 - **Matches remain** -> `AskUserQuestion`: attach to one of them, create a new anchor, or abort. Attaching uses that item's id as `rootId`.
-- **No matches** -> census the depth-0 roots with `items_read` `overview`. If roots exist other than the global containers (Session Retrospectives, Improvement Proposals, Retrospective Trends, `agent-observation` items, `type=project` items), the database already holds unscoped work. Offer via `AskUserQuestion`: hand off to `/task-orchestrator:adopt-project-scope` (it creates the anchor, re-parents the work and writes the config; init then resumes at Rule seeding), create a fresh anchor and leave those roots alone, or abort.
+- **No matches** -> census the depth-0 roots with `items_read` `overview`. If roots exist other than the global containers (Session Retrospectives, Improvement Proposals, Retrospective Trends, `agent-observation` items, `type=project` items), the database already holds unscoped work. Offer via `AskUserQuestion`: hand off to `task-orchestrator:adopt-project-scope` (it creates the anchor, re-parents the work and writes the config; init then resumes at Rule seeding), create a fresh anchor and leave those roots alone, or abort.
 - **Nothing but global containers** -> create a fresh anchor.
 
 Before the create, check that the server declares types at all. An undeclared type is rejected only when the declared set is non-empty; with no types declared the create succeeds schema-free, so the missing process-schema floor would go unnoticed. Read the server layer (`config` `effective` with no `rootId`; skip the check with a note if the `config` tool is not served):
@@ -130,7 +131,7 @@ Before the create, check that the server declares types at all. An undeclared ty
 {"tool": "config", "op": "effective", "args": {}}
 ```
 
-If `data.results[0].types` is empty, tell the user the server has no process-schema floor mounted and point them to `/task-orchestrator:configure-server` before going on; create the anchor only if they choose to continue without it (it then has no `project` schema).
+If `data.results[0].types` is empty, tell the user the server has no process-schema floor mounted and point them to `/task-orchestrator:start`, asking to mount the process-schema floor on the server (the config mount of `task-orchestrator:configure-server`), before going on; create the anchor only if they choose to continue without it (it then has no `project` schema).
 
 Name: from `$ARGUMENTS`, else the main checkout's directory name; confirm with the user. Create it at depth 0. A create takes `type` (see [`items_write` create](../_generated/call-shapes.md#items_write-create)); the global floor declares `project`:
 
@@ -239,7 +240,7 @@ So the config-sync and other hooks can reach the REST API without an environment
    ```
    A URL resolves: skip, with one line naming it.
 2. Otherwise take the orchestration entry from Step 2 (its URL ends `/mcp`; never the director entry, whose URL ends `/mcp/director`), or on a knowledge connection the knowledge entry (its `<base>` is its URL without `/mcp/knowledge`), and derive and health-check `<base>` exactly as U4 steps 2-3. Stdio or an unhealthy server: skip with one line.
-3. Check the host with `m.isLoopbackApiUrl("<base>")`. A project-level file is honoured only as a bare loopback origin: an `http`/`https` URL without credentials whose host is `localhost`, an IPv4 address in `127.0.0.0/8`, or `[::1]`, with an optional port and no path, query or fragment (a file inside a repo must not redirect the bearer token to a remote host or choose the request path); anything else is ignored silently. When the check is false, do not write the file: say a project-level file would be ignored for this URL, and that a non-loopback server, or one behind a path prefix, needs `TASK_ORCHESTRATOR_API_URL` or `/task-orchestrator:init --user` (the user-level file is unrestricted).
+3. Check the host with `m.isLoopbackApiUrl("<base>")`. A project-level file is honoured only as a bare loopback origin: an `http`/`https` URL without credentials whose host is `localhost`, an IPv4 address in `127.0.0.0/8`, or `[::1]`, with an optional port and no path, query or fragment (a file inside a repo must not redirect the bearer token to a remote host or choose the request path); anything else is ignored silently. When the check is false, do not write the file: say a project-level file would be ignored for this URL, and that a non-loopback server, or one behind a path prefix, needs `TASK_ORCHESTRATOR_API_URL` or `/task-orchestrator:start --user` (the user-level file is unrestricted).
 4. When true, write `<main>/.taskorchestrator/client.json` as UTF-8 JSON containing only `{"apiUrl": "<base>"}`. If the file exists with a different value, show both and ask.
 5. Note how the file is found: the hooks read `client.json` beside the located config first. In a linked worktree, when the `client.json` beside the worktree's own config yields no usable loopback URL, the hooks also read `.taskorchestrator/client.json` in the main checkout, under the same loopback rule. `AGENT_CONFIG_DIR` pins both files to the directory it names. One file in the main checkout therefore serves every linked worktree. Advise adding `.taskorchestrator/client.json` to `.gitignore`: the URL is machine-specific.
 

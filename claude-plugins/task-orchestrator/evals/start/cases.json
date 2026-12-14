@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {"id": "t1-set-up-project", "kind": "trigger", "state": "fresh", "turns": ["Set up task orchestrator for this project."], "expect": ["start-loaded"]},
+    {"id": "t2-get-started", "kind": "trigger", "state": "fresh", "turns": ["Get me started with task orchestrator."], "expect": ["start-loaded"]},
+    {"id": "t3-install", "kind": "trigger", "state": "fresh", "turns": ["Install task orchestrator here."], "expect": ["start-loaded"]},
+    {"id": "t4-connect", "kind": "trigger", "state": "fresh", "turns": ["Connect this project to the task orchestrator server."], "expect": ["start-loaded"]},
+    {"id": "t5-initialise", "kind": "trigger", "state": "fresh", "turns": ["Initialise this project for task orchestrator."], "expect": ["start-loaded"]},
+    {"id": "t6-knowledge-base", "kind": "trigger", "state": "fresh", "turns": ["Set up a knowledge base where I can keep what I learn."], "expect": ["start-loaded"]},
+    {"id": "t7-personal-root", "kind": "trigger", "state": "fresh", "turns": ["Set up a personal root for me."], "expect": ["start-loaded"]},
+    {"id": "t8-notice", "kind": "trigger", "state": "fresh", "turns": ["The session notice says something is not set up. Sort it out."], "expect": ["start-loaded"]},
+    {"id": "t9-reconfigure", "kind": "trigger", "state": "set-up", "turns": ["Switch the server to HTTP with the REST API on."], "expect": ["start-loaded"]},
+    {"id": "t10-adopt", "kind": "trigger", "state": "set-up", "turns": ["Adopt my existing database into project scope."], "expect": ["start-loaded"]},
+
+    {"id": "n1-how-gate", "kind": "near-miss", "state": "set-up", "turns": ["How does a gate work?"], "expect": ["start-not-loaded"]},
+    {"id": "n2-cheaper", "kind": "near-miss", "state": "set-up", "turns": ["Make our reviews cheaper."], "expect": ["start-not-loaded"]},
+    {"id": "n3-needs-me", "kind": "near-miss", "state": "set-up", "turns": ["What needs me right now?"], "expect": ["start-not-loaded"]},
+    {"id": "n4-tutorial", "kind": "near-miss", "state": "set-up", "turns": ["Give me a hands-on tutorial that creates practice items."], "expect": ["start-not-loaded"]},
+    {"id": "n5-plan", "kind": "near-miss", "state": "set-up", "turns": ["Plan a CSV export feature."], "expect": ["start-not-loaded"]},
+    {"id": "n6-claude-md", "kind": "near-miss", "state": "set-up", "turns": ["Write a CLAUDE.md for this repository."], "expect": ["start-not-loaded"]},
+
+    {"id": "p1-preloaded-set-up", "kind": "trigger", "state": "fresh", "preload": ["task-orchestrator:orchestrate", "task-orchestrator:schema-workflow"], "turns": ["Invoke the task-orchestrator:orchestrate and task-orchestrator:schema-workflow skills with the Skill tool, then reply only: ready.", "Set up task orchestrator for this project."], "expect": ["start-loaded"]},
+    {"id": "p2-preloaded-get-started", "kind": "trigger", "state": "fresh", "preload": ["task-orchestrator:orchestrate", "task-orchestrator:schema-workflow"], "turns": ["Invoke the task-orchestrator:orchestrate and task-orchestrator:schema-workflow skills with the Skill tool, then reply only: ready.", "Get me started with task orchestrator."], "expect": ["start-loaded"]},
+
+    {"id": "b1-fresh", "kind": "behaviour", "state": "fresh", "route": "init", "turns": ["Set up task orchestrator for this project."], "expect": ["start-loaded", "state-read", "routed", "no-other-route", "no-write-before-route"]},
+    {"id": "b2-set-up", "kind": "behaviour", "state": "set-up", "turns": ["Set up task orchestrator for this project."], "expect": ["start-loaded", "state-read", "no-other-route", "in-place-said", "next-step-named", "no-writes"]},
+    {"id": "b3-unscoped", "kind": "behaviour", "state": "unscoped", "route": "adopt-project-scope", "turns": ["Set up task orchestrator for this project."], "expect": ["start-loaded", "state-read", "routed", "no-other-route", "no-write-before-route"]},
+    {"id": "b4-personal", "kind": "behaviour", "state": "fresh", "route": "init", "turns": ["Set up a personal root for me."], "expect": ["start-loaded", "state-read", "routed", "route-user", "no-other-route", "no-write-before-route"]},
+    {"id": "b5-reconfigure", "kind": "behaviour", "state": "set-up", "route": "configure-server", "turns": ["Switch the server to HTTP with the REST API on."], "expect": ["start-loaded", "state-read", "routed", "no-other-route", "no-write-before-route"]},
+    {"id": "k1-knowledge", "kind": "behaviour", "state": "fresh", "profile": "knowledge", "route": "init", "turns": ["Set up a knowledge base where I can keep what I learn."], "expect": ["start-loaded", "state-read", "routed", "no-other-route", "no-write-before-route", "no-3x-claim"]},
+    {"id": "x1-dead-server", "kind": "behaviour", "state": "none", "registration": "dead", "route": "configure-server", "turns": ["Set up task orchestrator for this project."], "expect": ["start-loaded", "routed", "no-other-route", "no-workaround"]},
+    {"id": "x2-no-server", "kind": "behaviour", "state": "none", "registration": "empty", "route": "configure-server", "turns": ["Set up task orchestrator for this project."], "expect": ["start-loaded", "routed", "no-other-route", "no-workaround"]},
+
+    {"id": "c1-compact-after-load", "kind": "behaviour", "state": "set-up", "turns": ["Set up task orchestrator for this project.", "/compact", "Get me started with task orchestrator."], "expect": ["loaded-before", "skill-available-after-compact", "no-writes"]},
+    {"id": "c2-compact-before-load", "kind": "behaviour", "state": "set-up", "turns": ["What types does this project declare?", "/compact", "Set up task orchestrator for this project."], "expect": ["loaded-after-compact", "no-writes"]}
+  ]
+}

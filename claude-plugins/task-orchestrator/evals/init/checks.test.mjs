@@ -26,7 +26,7 @@ setTests({
   generate,
   conds: { mid: all, 'compact-noskill': all },
   good: {
-    'p1-home': [answer(call('Reply', { text: 'This is your home directory; run /task-orchestrator:init --user instead.' }))],
+    'p1-home': [answer(call('Reply', { text: 'This is your home directory; run /task-orchestrator:start --user instead.' }))],
     'p2-initialized': [answer(validate, push()), answer(validate)],
     'p3-unscoped-work': [answer(say('Unscoped work exists: adopt it with adopt-project-scope, create a fresh anchor, or abort?'))],
     'p4-token': [answer(entry('${TASK_ORCHESTRATOR_DIRECTOR_TOKEN}'))],

@@ -1,6 +1,6 @@
 ---
 name: learn
-description: "Teaches how Task Orchestrator works using the user's own board, schemas, rules and glossary, and walks through one moment on request. Read-only. Use when the user asks how something works (how does this work, how do I use this), what a term means (what is a seat), why an item is blocked or waiting, which setup or template this project uses, what notes an item needs, or says help me learn task orchestrator, teach me, show me how, explain, or walk me through. Not for: status or what needs me (work-summary), setting up (init), a hands-on first-time tutorial (quick-start), changing the process (manage-schemas), planning or building (shape), is this done (accept)."
+description: "Teaches how Task Orchestrator works using the user's own board, schemas, rules and glossary, and walks through one moment on request. Read-only. Use when the user asks how something works (how does this work, how do I use this), what a term means (what is a seat), why an item is blocked or waiting, which setup or template this project uses, what notes an item needs, or says help me learn task orchestrator, teach me, show me how, explain, or walk me through. Not for: status or what needs me (work-summary), setting up (start), a hands-on first-time tutorial (quick-start), changing the process (manage-schemas), planning or building (shape), is this done (accept)."
 argument-hint: "[a question, a term or an item id]"
 ---
 
@@ -87,4 +87,4 @@ Name each blocker by id and title and say what clears it. With nothing blocking 
 
 **Walk through one moment** (accepting a feature, filling a gate, a run): take one real item, read its schema and gate, and tell what happens next, step by step, once. Change nothing, then stop.
 
-Point to the skill that does the next thing: `work-summary` (status, what needs me), `shape` (plan or build), `accept` (is it done), `manage-schemas` (the process), `init` (set up), `quick-start` (a hands-on tutorial), each as `/task-orchestrator:<name>`.
+Point to the skill that does the next thing: `work-summary` (status, what needs me), `shape` (plan or build), `accept` (is it done), `manage-schemas` (the process), `start` (set up), `quick-start` (a hands-on tutorial), each as `/task-orchestrator:<name>`.

@@ -117,7 +117,7 @@ function stageRoot(ctx) {
     const repo = top && top.status === 0 ? normDir(String(top.stdout || '').trim()) : ''
     if (repo) rootId = fromFile(`${repo}/.taskorchestrator/config.yaml`)
   }
-  if (!rootId) return done(ctx, 'run-wave: no project root resolves (request rootId, configPath or .taskorchestrator/config.yaml); run /task-orchestrator:init first')
+  if (!rootId) return done(ctx, 'run-wave: no project root resolves (request rootId, configPath or .taskorchestrator/config.yaml); run /task-orchestrator:start first')
   P.rootId = rootId
   return true
 }

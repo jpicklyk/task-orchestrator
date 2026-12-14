@@ -99,7 +99,7 @@ export function teardown() {
   for (const d of owned.dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 }
 
-const freePort = () =>
+export const freePort = () =>
   new Promise((res, rej) => {
     const s = createServer();
     s.on('error', rej);

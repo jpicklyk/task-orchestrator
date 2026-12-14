@@ -5,7 +5,7 @@ server runs on demand, one process per client, with no ports to manage.
 
 If you work across several projects, one long-running HTTP server with the REST API is the better setup: each
 project's `.taskorchestrator/config.yaml` then reaches it through `config-sync`. After step 4,
-`/task-orchestrator:configure-server` sets that up and writes the commands for you; the settings themselves are in
+`/task-orchestrator:start` sets that up and writes the commands for you; the settings themselves are in
 [Fleet Deployment](fleet-deployment.md).
 
 ## Prerequisites
@@ -62,9 +62,9 @@ The engineering method skills that the recommended seat lists name are a second,
 /plugin install task-orchestrator-engineering@task-orchestrator-marketplace
 ```
 
-Restart Claude Code, then run `/task-orchestrator:init` in your project. It creates the project's root item, writes
+Restart Claude Code, then run `/task-orchestrator:start` in your project. It creates the project's root item, writes
 `.taskorchestrator/config.yaml`, applies the template you pick and registers the director entry used to answer decisions. Run
-`/task-orchestrator:init --user` once for a personal root that serves every directory with no project config. The
+`/task-orchestrator:start --user` once for a personal root that serves every directory with no project config. The
 commands are listed in [Plugin: Skills and Hooks](integration-guides/plugin-skills-hooks.md).
 
 ## Step 5: Your first work item

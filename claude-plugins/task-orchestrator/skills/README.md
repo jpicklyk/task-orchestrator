@@ -6,6 +6,7 @@ Every skill folder here is flat, because Claude Code discovers a plugin skill on
 
 A typed way in for the user.
 
+- `start`
 - `shape`
 - `learn`
 - `accept`
@@ -14,7 +15,6 @@ A typed way in for the user.
 - `run-audit`
 - `work-summary`
 - `quick-start`
-- `init`
 - `manage-schemas`
 - `review-proposals`
 - `review-retrospectives`
@@ -25,8 +25,6 @@ Callable by the user or the model, but not the usual way in.
 
 - `run-wave`
 - `ralph`
-- `configure-server`
-- `adopt-project-scope`
 - `auditing-codebase`
 - `auditing-documentation`
 
@@ -42,6 +40,9 @@ How Task Orchestrator works: tools, phases, gates, runs, seats and dispatch. Mod
 - `dependency-manager`
 - `batch-complete`
 - `post-merge-cleanup`
+- `init`
+- `configure-server`
+- `adopt-project-scope`
 - `create-item`
 - `pre-plan-workflow`
 - `post-plan-workflow`

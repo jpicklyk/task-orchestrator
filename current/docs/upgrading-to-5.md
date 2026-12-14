@@ -63,7 +63,7 @@ the order to do it in and how to go back.
    that says they were removed and names the remaining ceilings, `attempts_per_seat` and `max_active_seats`; a stored
    config that still holds them loads with the same message as a warning. Delete them. A `run-budget` entry under
    `decision_classes:` is now an ordinary declared class: delete it too.
-4. **Re-run `/task-orchestrator:init`** in each project. It offers the setup templates that 5.0 ships.
+4. **Re-run `/task-orchestrator:start`** in each project. It offers the setup templates that 5.0 ships.
 5. **Restart Claude Code**, then confirm the plugin warns about nothing at session start. A plugin and server of
    different majors do not work together, and the plugin says so there.
 

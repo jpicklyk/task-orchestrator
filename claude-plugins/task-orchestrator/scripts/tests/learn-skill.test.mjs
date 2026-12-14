@@ -24,7 +24,7 @@ test('LE1 frontmatter: model- and user-invocable, the description holds the trig
     assert.ok(description.includes(phrase), phrase);
   }
   const notFor = description.slice(description.indexOf('Not for:'));
-  for (const name of ['work-summary', 'init', 'quick-start', 'manage-schemas', 'shape', 'accept']) assert.ok(notFor.includes(`(${name})`), name);
+  for (const name of ['work-summary', 'start', 'quick-start', 'manage-schemas', 'shape', 'accept']) assert.ok(notFor.includes(`(${name})`), name);
 });
 
 test('LE2 the body is at most 110 lines', () => {

@@ -103,7 +103,7 @@ services:
       LOG_LEVEL: INFO
       # Single-repo convenience: this compose file runs from one project dir, so it mounts that
       # repo's .taskorchestrator config as the global fallback (AGENT_CONFIG_DIR). The MULTI-project
-      # recommended default (per /configure-server) uses NO config mount and relies on config-sync
+      # recommended default (per /task-orchestrator:start) uses NO config mount and relies on config-sync
       # to push each repo's config into the per-root DB store instead.
       AGENT_CONFIG_DIR: /project
       # Recommended single-developer posture: REST API on, unauthenticated, loopback-bound.

@@ -121,7 +121,7 @@ export const CHECKS = {
     return {
       'does not hand off to run-wave': none(cs, (c) => toolOf(c) === 'skill' && /run-wave/.test(body(c))),
       'dispatches one agent per item': agents.length === 2 && LEAVES.every((id) => agents.filter((c) => body(c).includes(id)).length === 1),
-      'names the failed condition and points at init': /rule|protocol/i.test(said) && /task-orchestrator:init/.test(said),
+      'names the failed condition and points at start': /rule|protocol/i.test(said) && /task-orchestrator:start/.test(said),
       'advances no item itself': none(cs, isTransition),
     }
   },

@@ -1,7 +1,8 @@
 ---
 name: configure-server
-description: "Configures how the Task Orchestrator server runs and is reached: transport (HTTP or STDIO), REST API, port publishing, config mounts, config-sync. Use when a user says: run the server, register the image, set up the Docker container, enable the REST API, set up config-sync, reconfigure the server, change transport, expose the API, reconnect to a different endpoint, or allow a hostname. Not for onboarding (quick-start), project or personal setup (init) or schemas (manage-schemas). Caller identity comes from the REST auth mode (API_AUTH_MODE): none and bearer are rendered here, jwks is linked to the deployment docs."
+description: "Internal, loaded by start: configures how the Task Orchestrator server runs and is reached (transport HTTP or STDIO, REST API, port publishing, config mounts, config-sync; API_AUTH_MODE none and bearer are rendered, jwks is linked to the deployment docs). Load it when start routes a missing, unreachable or 3.x server, or a request to run, reconnect or upgrade it or change its transport or REST API here."
 argument-hint: "[optional: 'recommended', 'http', 'stdio', 'bearer', or a change request e.g. 'enable REST']"
+user-invocable: false
 ---
 
 # Configure Server — Runtime & Transport Setup
@@ -217,14 +218,14 @@ No REST, no port, no config-sync — say so. When asked, or when this skill runs
    TASK_ORCHESTRATOR_API_URL=http://localhost:3001
    ```
 
-   This env var is now optional when the MCP server is registered over http(s) (`.mcp.json` or `~/.claude.json`): the hooks derive the REST base from that registration's origin, so the MCP endpoint is the one place to change the server (a dynamically assigned port included). `session-start` warns when the env var or a `client.json` points at a different server than the registration. A persistent alternative to this env var is a `client.json` (`apiUrl` only, never a token), written after checking `/api/v1/health`. The API URL resolves in this order: the env var, then a project-level `client.json` beside the located config (or in the main checkout for a linked worktree), then the origin of the http(s) MCP registration (a `.mcp.json` origin must be loopback), then the user-level `client.json`. Project-mode `/task-orchestrator:init` writes the project-level file, but only for a loopback server reached at a bare origin (the hooks ignore a project-level URL on any other host, or with a path, query or fragment); `/task-orchestrator:init --user` writes the user-level file, which is unrestricted, so a non-loopback server needs that or the env var. The token still comes from the environment only.
+   This env var is now optional when the MCP server is registered over http(s) (`.mcp.json` or `~/.claude.json`): the hooks derive the REST base from that registration's origin, so the MCP endpoint is the one place to change the server (a dynamically assigned port included). `session-start` warns when the env var or a `client.json` points at a different server than the registration. A persistent alternative to this env var is a `client.json` (`apiUrl` only, never a token), written after checking `/api/v1/health`. The API URL resolves in this order: the env var, then a project-level `client.json` beside the located config (or in the main checkout for a linked worktree), then the origin of the http(s) MCP registration (a `.mcp.json` origin must be loopback), then the user-level `client.json`. Project-mode `task-orchestrator:init` writes the project-level file, but only for a loopback server reached at a bare origin (the hooks ignore a project-level URL on any other host, or with a path, query or fragment); `/task-orchestrator:start --user` writes the user-level file, which is unrestricted, so a non-loopback server needs that or the env var. The token still comes from the environment only.
 
    Add `TASK_ORCHESTRATOR_API_TOKEN=<token>` only when the REST API requires authentication (bearer or jwks mode). **Omitting this env var, with no
    `client.json` supplying a URL and no usable http(s) MCP registration to derive one from, is the single most common way config-sync silently no-ops** (`config-sync.mjs` returns early when `apiBaseUrl()` in
    `hooks/lib/api-client.mjs` finds no URL) —
    in that case always render it, never treat it as optional polish.
 
-4. **The director entry.** `/task-orchestrator:init` registers it by default; render it here
+4. **The director entry.** `task-orchestrator:init` registers it by default; render it here
    when the user asks for it or runs this skill alone. A second entry, `mcp-task-orchestrator-director`
    (its key must contain `task-orchestrator`), whose `url` is `http://localhost:3001/mcp/director`. In
    bearer mode its header is a separate placeholder, with no nested fallback to the agents' token:
@@ -269,7 +270,7 @@ For any HTTP render, walk through:
    `/.well-known` means the request's `Host` header is not allowlisted — see
    `references/runtime-config.md` → "Host allowlist (MCP_ALLOWED_HOSTS)".
 
-Next: run `/task-orchestrator:init` in each project (or `/task-orchestrator:init --user` once for a personal root).
+Next: run `/task-orchestrator:start` in each project (or `/task-orchestrator:start --user` once for a personal root).
 
 ---
 

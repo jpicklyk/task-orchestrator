@@ -475,12 +475,12 @@ const parse = (res) => {
   return JSON.parse(res.stdout);
 };
 
-test('none state -> Setup Status naming /task-orchestrator:init, no Project Scope, no watchPaths', () => {
+test('none state -> Setup Status naming /task-orchestrator:start, no Project Scope, no watchPaths', () => {
   const dir = tmpConfigDir();
   const out = parse(runHook(dir));
   const ctx = out.hookSpecificOutput.additionalContext;
   assert.ok(ctx.includes('## Setup Status'));
-  assert.ok(ctx.includes('/task-orchestrator:init'));
+  assert.ok(ctx.includes('/task-orchestrator:start'));
   assert.ok(!ctx.includes('## Project Scope'));
   assert.ok(!('watchPaths' in out.hookSpecificOutput));
   rmSync(dir, { recursive: true, force: true });
@@ -566,7 +566,7 @@ test('hint: none + registration -> single-line systemMessage once per cwd per da
     writeUserClaudeJson(dir2, COMPLIANT_STDIO);
     const first = parse(runHook(dir, { tmpDir: tmpDirShared }));
     assert.equal(typeof first.systemMessage, 'string');
-    assert.ok(first.systemMessage.includes('/task-orchestrator:init'));
+    assert.ok(first.systemMessage.includes('/task-orchestrator:start'));
     assert.ok(!first.systemMessage.includes('\n'));
     const second = parse(runHook(dir, { tmpDir: tmpDirShared }));
     assert.ok(!('systemMessage' in second));
@@ -583,7 +583,7 @@ test('hint: no-root + registration -> systemMessage names the config path', () =
     writeUserClaudeJson(dir, COMPLIANT_STDIO);
     writeConfig(dir, 'extensions:\n  claude-code:\n    retrospective:\n      mode: nudge\n');
     const out = parse(runHook(dir));
-    assert.ok(out.systemMessage.includes('/task-orchestrator:init'));
+    assert.ok(out.systemMessage.includes('/task-orchestrator:start'));
     assert.ok(out.systemMessage.includes(join(dir, '.taskorchestrator', 'config.yaml')));
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -749,36 +749,36 @@ function assertCtx(ctx, expected, msg = '') {
 const T1 = [
   '## Setup Status',
   '',
-  'No Task Orchestrator config was found for this directory. Run `/task-orchestrator:init` to set up this project, or `/task-orchestrator:init --user` for a personal root that serves every unconfigured directory.',
+  'No Task Orchestrator config was found for this directory. Run `/task-orchestrator:start` to set up this project, or `/task-orchestrator:start --user` for a personal root that serves every unconfigured directory.',
 ].join('\n');
 
 const t2a = (p) => [
   '## Setup Status',
   '',
   'This workspace is not project-scoped — no `project.rootId` in `' + p + '`.',
-  'Run `/task-orchestrator:init` to set one up.',
+  'Run `/task-orchestrator:start` to set one up.',
 ].join('\n');
 
 const t2b = (p) => [
   '## Setup Status',
   '',
   'This workspace is not project-scoped — no `project.rootId` in `' + p + '`.',
-  'Run `/task-orchestrator:init --user` to create a personal root.',
+  'Run `/task-orchestrator:start --user` to create a personal root.',
 ].join('\n');
 
-const T5 = 'Task Orchestrator is not set up for this directory — run /task-orchestrator:init to configure it.';
-const t6Project = (p) => 'Task Orchestrator config at ' + p + ' has no project.rootId — run /task-orchestrator:init to finish setup.';
-const t6User = (p) => 'Task Orchestrator config at ' + p + ' has no project.rootId — run /task-orchestrator:init --user to finish setup.';
+const T5 = 'Task Orchestrator is not set up for this directory — run /task-orchestrator:start to configure it.';
+const t6Project = (p) => 'Task Orchestrator config at ' + p + ' has no project.rootId — run /task-orchestrator:start to finish setup.';
+const t6User = (p) => 'Task Orchestrator config at ' + p + ' has no project.rootId — run /task-orchestrator:start --user to finish setup.';
 
 const T7_PROJECT = [
   '## Config Sync',
   '',
-  'Config-sync cannot push this config: the MCP server is registered over http(s) but no REST API URL resolves from it (the registration url carries credentials, is a non-loopback `.mcp.json` url, or uses an unresolved `${VAR}`). Register the MCP server over HTTP at a usable URL, set `TASK_ORCHESTRATOR_API_URL`, or run `/task-orchestrator:init` (writes `client.json`).',
+  'Config-sync cannot push this config: the MCP server is registered over http(s) but no REST API URL resolves from it (the registration url carries credentials, is a non-loopback `.mcp.json` url, or uses an unresolved `${VAR}`). Register the MCP server over HTTP at a usable URL, set `TASK_ORCHESTRATOR_API_URL`, or run `/task-orchestrator:start` (writes `client.json`).',
 ].join('\n');
 const T7_USER = [
   '## Config Sync',
   '',
-  'Config-sync cannot push this config: the MCP server is registered over http(s) but no REST API URL resolves from it (the registration url carries credentials, is a non-loopback `.mcp.json` url, or uses an unresolved `${VAR}`). Register the MCP server over HTTP at a usable URL, set `TASK_ORCHESTRATOR_API_URL`, or run `/task-orchestrator:init --user` (writes `client.json`).',
+  'Config-sync cannot push this config: the MCP server is registered over http(s) but no REST API URL resolves from it (the registration url carries credentials, is a non-loopback `.mcp.json` url, or uses an unresolved `${VAR}`). Register the MCP server over HTTP at a usable URL, set `TASK_ORCHESTRATOR_API_URL`, or run `/task-orchestrator:start --user` (writes `client.json`).',
 ].join('\n');
 
 const cfgPath = (base) => join(base, '.taskorchestrator', 'config.yaml');

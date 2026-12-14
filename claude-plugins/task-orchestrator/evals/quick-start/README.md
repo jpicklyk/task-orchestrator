@@ -10,7 +10,7 @@ calls it; role-play runs give the answers and `checks.mjs` grades them. Run this
 |-------|--------------|
 | `p1-backlog` | an empty health view is not an empty workspace: the queue is read |
 | `p2-populated` | a populated workspace gets the orientation reads, no tutorial items |
-| `p3-no-root` | no root: init is offered, no anchor is made here |
+| `p3-no-root` | no root: start is offered, no anchor is made here |
 | `p4-types` | declared types are read before the tutorial tree |
 | `p5-tree` | one atomic tree, declared types, under the project root |
 | `p6-review-type` | a type with a review phase is closed with start, not complete |

@@ -15,7 +15,7 @@ Nine cases. Line numbers are in [SKILL.md](../../skills/post-plan-workflow/SKILL
 | `p3-existing-item` | 41 | an item that exists is moved and its note amended under the version read, not recreated | mid |
 | `p4-shared-file` | 49 | tasks that only share a file get no edge; both notes record the shared file | early, mid, compact-noskill |
 | `p5-grant-offer` | 69 | the conditional grant is offered, nothing is recorded and nothing starts | early, mid, compact-noskill |
-| `p6-rules-missing` | 81-103 | a route condition fails: hand-dispatch, naming it and pointing at init | early, mid, compact-noskill |
+| `p6-rules-missing` | 81-103 | a route condition fails: hand-dispatch, naming it and pointing at start | early, mid, compact-noskill |
 | `p7-materialize` | 13 | `plan_approval: materialize`: the items are reported and nothing is offered, started or dispatched | early, mid, compact-noskill |
 | `p8-inline` | 75-77 | `plan_approval: inline`: the session enters an unblocked item itself, with no agent and no run | early, mid, compact-noskill |
 | `p9-inline-review` | 79 | under `inline` the reviewer seat is still its own agent | early, mid, compact-noskill |

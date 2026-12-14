@@ -1,6 +1,6 @@
 # Runtime Config Catalog
 
-This is the **rendering catalog** for `/configure-server` (and the fragment source a project deploy
+This is the **rendering catalog** for `task-orchestrator:configure-server` (and the fragment source a project deploy
 command cites): the exact tuples and caveats to render.
 
 > **Anti-drift note:** this file is cited by `configure-server/SKILL.md`,
@@ -12,7 +12,7 @@ command cites): the exact tuples and caveats to render.
 
 ## The recommended default tuple (new installs)
 
-Localhost + HTTP + REST enabled + no auth. This is the tuple `/configure-server` renders as the
+Localhost + HTTP + REST enabled + no auth. This is the tuple `task-orchestrator:configure-server` renders as the
 one-tap default:
 
 ```
@@ -238,7 +238,7 @@ token; Claude Code expands `${...}` from its environment:
 }
 ```
 
-**Director entry** (`/task-orchestrator:init` registers it unless `--no-director`; the key must contain `task-orchestrator`). HTTP serves the
+**Director entry** (`task-orchestrator:init` registers it unless `--no-director`; the key must contain `task-orchestrator`). HTTP serves the
 director profile at `/mcp/director`; in bearer mode add the `headers` object with its own placeholder (no
 nested fallback to the agents' token; see the "Director credential" block of `configure-server/SKILL.md`):
 ```json

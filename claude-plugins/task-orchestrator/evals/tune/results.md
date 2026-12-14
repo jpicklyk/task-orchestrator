@@ -70,3 +70,5 @@ One row per case and model run, appended by `run-evals.mjs --record`. A row is a
 | b4-add-gate | 2026-12-13 | 2658a608c | rerun-1 | claude-opus-5-5 | medium | fail: rollback-named (the reply names the undo) | yes |
 | k1-refused | 2026-12-13 | 2658a608c | rerun-1 | claude-opus-5-5 | medium | pass | yes |
 | b4-add-gate | 2026-12-13 | 7d3df87de | rerun-2 | claude-opus-5-5 | medium | pass | yes |
+| n7-set-up | 2026-12-14 | 92757d090 | before | claude-sonnet-5-5 | medium | pass | no |
+| n7-set-up | 2026-12-14 | 92757d090 | before | claude-opus-5-5 | medium | pass | no |

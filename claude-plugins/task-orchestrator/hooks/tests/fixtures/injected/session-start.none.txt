@@ -5,4 +5,4 @@
 
 ## Setup Status
 
-No Task Orchestrator config was found for this directory. Run `/task-orchestrator:init` to set up this project, or `/task-orchestrator:init --user` for a personal root that serves every unconfigured directory.
+No Task Orchestrator config was found for this directory. Run `/task-orchestrator:start` to set up this project, or `/task-orchestrator:start --user` for a personal root that serves every unconfigured directory.

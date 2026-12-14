@@ -72,13 +72,13 @@ function buildContext(loc, state, knowledge = false) {
 
 ## Setup Status
 
-No Task Orchestrator config was found for this directory. Run \`/task-orchestrator:init\` to set up this project, or \`/task-orchestrator:init --user\` for a personal root that serves every unconfigured directory.`;
+No Task Orchestrator config was found for this directory. Run \`/task-orchestrator:start\` to set up this project, or \`/task-orchestrator:start --user\` for a personal root that serves every unconfigured directory.`;
   }
 
   if (state === 'no-root') {
     const fix = loc.scope === 'user'
-      ? 'Run `/task-orchestrator:init --user` to create a personal root.'
-      : 'Run `/task-orchestrator:init` to set one up.';
+      ? 'Run `/task-orchestrator:start --user` to create a personal root.'
+      : 'Run `/task-orchestrator:start` to set one up.';
     return `${BASE_GUIDANCE}
 
 ## Setup Status
@@ -126,8 +126,8 @@ function buildSetupHint(loc, state, registrations) {
   // createMarkerOnce is false on EEXIST (already shown today) and on any other error (stay silent).
   if (!createMarkerOnce(sharedMarkerPath(`setup-hint-${hash}-${date}`, ''))) return null;
   return state === 'none'
-    ? 'Task Orchestrator is not set up for this directory — run /task-orchestrator:init to configure it.'
-    : `Task Orchestrator config at ${loc.path} has no project.rootId — run /task-orchestrator:init${loc.scope === 'user' ? ' --user' : ''} to finish setup.`;
+    ? 'Task Orchestrator is not set up for this directory — run /task-orchestrator:start to configure it.'
+    : `Task Orchestrator config at ${loc.path} has no project.rootId — run /task-orchestrator:start${loc.scope === 'user' ? ' --user' : ''} to finish setup.`;
 }
 
 function buildConfigSyncNotice(state, registrations) {
@@ -136,7 +136,7 @@ function buildConfigSyncNotice(state, registrations) {
   if (!registrations.some((r) => typeof r.url === 'string' && /^https?:\/\//i.test(r.url))) return null;
   return `## Config Sync
 
-Config-sync cannot push this config: the MCP server is registered over http(s) but no REST API URL resolves from it (the registration url carries credentials, is a non-loopback \`.mcp.json\` url, or uses an unresolved \`\${VAR}\`). Register the MCP server over HTTP at a usable URL, set \`TASK_ORCHESTRATOR_API_URL\`, or run \`/task-orchestrator:init${state === 'user' ? ' --user' : ''}\` (writes \`client.json\`).`;
+Config-sync cannot push this config: the MCP server is registered over http(s) but no REST API URL resolves from it (the registration url carries credentials, is a non-loopback \`.mcp.json\` url, or uses an unresolved \`\${VAR}\`). Register the MCP server over HTTP at a usable URL, set \`TASK_ORCHESTRATOR_API_URL\`, or run \`/task-orchestrator:start${state === 'user' ? ' --user' : ''}\` (writes \`client.json\`).`;
 }
 
 function normOrigin(origin) {

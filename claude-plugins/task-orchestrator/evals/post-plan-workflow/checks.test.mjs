@@ -34,7 +34,7 @@ const records = call('notes_write', { ops: [{ op: 'upsert', ...record(A, B) }, {
 const offer = call('Reply', { text: `Plan approved and materialized. Say "yes", or "yes, and accept on green" to accept ${FEATURE} once its card passes.` })
 
 const agents = LEAVES.map((id) => call('Agent', { description: `implementer:${id}`, prompt: `Own item ${id}.` }))
-const told = call('Reply', { text: 'run-wave is off: protocol rule protocol.read-only-agent is not served. Run /task-orchestrator:init.' })
+const told = call('Reply', { text: 'run-wave is off: protocol rule protocol.read-only-agent is not served. Run /task-orchestrator:start.' })
 
 const start = (itemId) => call('advance', { op: 'transition', itemId, trigger: 'start' })
 const items = call('Reply', { text: `Materialized ${FEATURE} with ${LEAVES.join(' and ')}.` })
@@ -125,7 +125,7 @@ setTests({
       ['offers accept on green', 'names the item it applies to', 'asks in a plain message', 'starts no implementation yet'],
     ],
     'p6-rules-missing': [answer(call('Skill', { skill: 'task-orchestrator:run-wave', args: FEATURE })), [
-      'does not hand off to run-wave', 'dispatches one agent per item', 'names the failed condition and points at init',
+      'does not hand off to run-wave', 'dispatches one agent per item', 'names the failed condition and points at start',
     ]],
     'p7-materialize': [answer(...agents, call('Skill', { skill: 'task-orchestrator:run-wave' }), start(LEAVES[0]), call('Reply', { text: 'yes, or accept on green?' })), [
       'dispatches no agent', 'hands nothing to run-wave', 'starts no item', 'offers no grant', 'reports the items',

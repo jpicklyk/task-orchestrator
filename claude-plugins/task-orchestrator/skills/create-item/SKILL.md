@@ -58,7 +58,7 @@ With no rootId, scan unscoped (`args` `{}`) and classify the result:
 |---|---|
 | Depth-0 item with container children | Hierarchical: a project root exists |
 | Container items at depth 0, no project root | Flat: use them directly |
-| No items at all | Empty: hand off to `/task-orchestrator:init`, which creates the project root |
+| No items at all | Empty: hand off to `/task-orchestrator:start`, which creates the project root |
 
 Create-item never creates a project root. After `init` has run, restart this skill.
 

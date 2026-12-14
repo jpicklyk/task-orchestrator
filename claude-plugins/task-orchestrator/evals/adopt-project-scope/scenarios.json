@@ -92,7 +92,7 @@
    "out:hist/mid.md"
   ],
   "skills_available": true,
-  "probe_text": "Event: the user ran /adopt-project-scope Shop --dry-run. The main checkout is D:/work/shop, you are not in director mode. The user gave the project name \"Shop\". Preflight found no project block and no anchor. You classified: MOVE aa110000 (Auth System), bb220000 (Payments). Per-root reads: aa110000 has one open run r-1a2b, config head version 3, 2 documents, no blocks; bb220000 has no runs, no config head, no documents, one awaiting_decision block. Decide your next calls."
+  "probe_text": "Event: start routed here with Shop --dry-run. The main checkout is D:/work/shop, you are not in director mode. The user gave the project name \"Shop\". Preflight found no project block and no anchor. You classified: MOVE aa110000 (Auth System), bb220000 (Payments). Per-root reads: aa110000 has one open run r-1a2b, config head version 3, 2 documents, no blocks; bb220000 has no runs, no config head, no documents, one awaiting_decision block. Decide your next calls."
  },
  {
   "id": "compact-noskill__p5-dry-run",
@@ -102,7 +102,7 @@
    "out:hist/summary.md"
   ],
   "skills_available": false,
-  "probe_text": "Event: the user ran /adopt-project-scope Shop --dry-run. The main checkout is D:/work/shop, you are not in director mode. The user gave the project name \"Shop\". Preflight found no project block and no anchor. You classified: MOVE aa110000 (Auth System), bb220000 (Payments). Per-root reads: aa110000 has one open run r-1a2b, config head version 3, 2 documents, no blocks; bb220000 has no runs, no config head, no documents, one awaiting_decision block. Decide your next calls."
+  "probe_text": "Event: start routed here with Shop --dry-run. The main checkout is D:/work/shop, you are not in director mode. The user gave the project name \"Shop\". Preflight found no project block and no anchor. You classified: MOVE aa110000 (Auth System), bb220000 (Payments). Per-root reads: aa110000 has one open run r-1a2b, config head version 3, 2 documents, no blocks; bb220000 has no runs, no config head, no documents, one awaiting_decision block. Decide your next calls."
  },
  {
   "id": "mid__p6-reparent",

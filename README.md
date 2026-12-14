@@ -105,7 +105,7 @@ Use an absolute host path. Claude Code's `.mcp.json` expands only environment va
 
 ### 3. Multi-project setup (HTTP + config-sync)
 
-If you work across several repositories, run one persistent server with the REST API enabled. Each project's `.taskorchestrator/config.yaml` then syncs into it automatically through the plugin's `config-sync` hook: no per-project container, no manual mount, and config changes hot-reload without a restart. The plugin's `/task-orchestrator:configure-server` skill renders this setup interactively; the manual equivalent is:
+If you work across several repositories, run one persistent server with the REST API enabled. Each project's `.taskorchestrator/config.yaml` then syncs into it automatically through the plugin's `config-sync` hook: no per-project container, no manual mount, and config changes hot-reload without a restart. The plugin's `/task-orchestrator:start` skill renders this setup interactively; the manual equivalent is:
 
 ```bash
 docker pull ghcr.io/jpicklyk/task-orchestrator:latest
@@ -136,7 +136,7 @@ And, optionally, export the client-side variable that tells `config-sync` where 
 export TASK_ORCHESTRATOR_API_URL=http://localhost:3001
 ```
 
-Alternatively, a `client.json` (`apiUrl` only, no token) supplies the URL. Project-mode `/task-orchestrator:init` writes it beside the project config, only for a loopback server and only as a bare origin with no path, query or fragment (add `.taskorchestrator/client.json` to `.gitignore`, the URL is machine-specific); `/task-orchestrator:init --user` writes the user-level file, which works for any host. The order is the environment variable, then the project-level file, then the origin of the orchestrator's http(s) MCP registration (local, then project, then user scope; a project `.mcp.json` origin must be loopback), then the user-level file. `/task-orchestrator:init` sets up a project root for the current directory, and `/task-orchestrator:init --user` creates a personal root that serves every directory without its own config.
+Alternatively, a `client.json` (`apiUrl` only, no token) supplies the URL. Project-mode `/task-orchestrator:start` writes it beside the project config, only for a loopback server and only as a bare origin with no path, query or fragment (add `.taskorchestrator/client.json` to `.gitignore`, the URL is machine-specific); `/task-orchestrator:start --user` writes the user-level file, which works for any host. The order is the environment variable, then the project-level file, then the origin of the orchestrator's http(s) MCP registration (local, then project, then user scope; a project `.mcp.json` origin must be loopback), then the user-level file. `/task-orchestrator:start` sets up a project root for the current directory, and `/task-orchestrator:start --user` creates a personal root that serves every directory without its own config.
 
 > **SECURITY:** unauthenticated mode (REST and `/mcp` alike) means anyone who can reach the port has full
 > read/write/delete access, as the single `local` principal. This is only safe because the port is published **loopback-only** (`-p 127.0.0.1:3001:3001`).
