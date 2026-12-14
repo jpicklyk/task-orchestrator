@@ -279,7 +279,7 @@ jobs:
       if: ${{ !cancelled() }}
       run: |
         set -o pipefail
-        node claude-plugins/stage-kernel/tools/build.mjs --check
+        node --no-warnings claude-plugins/stage-kernel/tools/build.mjs --check
         node --no-warnings --experimental-strip-types --test "claude-plugins/stage-kernel/test/*.test.ts" | tee /tmp/kernel-test-output.txt
         test_count=$(grep '^# tests ' /tmp/kernel-test-output.txt | awk '{print $3}')
         if [ -z "$test_count" ] || [ "$test_count" -lt 1 ]; then
