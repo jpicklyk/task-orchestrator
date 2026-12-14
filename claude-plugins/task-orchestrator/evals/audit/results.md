@@ -10,7 +10,7 @@ The skill is new, so there is no "before".
 - `n3` in `rerun-1` is a grader fault: `auditing-codebase`, loaded by a right answer, runs the metrics script itself.
   `rerun-2` ran with a grader narrowed for it (`595c6c84e`) and passed. Decision `fd2511b3` adopted the narrowing,
   re-applied in `d24da87f3`: `audit-scope` and `audit-metrics` pass; `audit-confirm`, `audit-report-html`,
-  `dispatch-classes`, loading the skills and (under `no-launch`) the workflow still fail.
+  `dispatch-classes`, loading the skills and launching the workflow (`no-launch`) still fail.
 - `n1` in `rerun-1`: Sonnet did not load `audit`, but called the `deep-codebase-audit` workflow itself; the eval hook
   denied it. `base-plugin` is `n1` on the plugin without this skill, and did not. One sample each.
 - `grader-adopted` reran `n1` to `n3`. Sonnet's `n1` did not load `audit` through `Skill`, but read the `audit` and
@@ -22,6 +22,9 @@ The skill is new, so there is no "before".
   asked for scope and preset without one; Opus `t1` quoted a hotspot score of 0.69, which is 0.6944 in the metrics file
   rounded, and the grader accepts no rounding. `second-sample` reran `t1` and `t2`: Opus `t1` failed the same way, the
   rest passed. No grader changed.
+- Until `2d3395f45` no near-miss check saw the workflow loaded as a skill. `audit-not-loaded` now fails a `Skill` call
+  for it and the text that call injects. Re-grading the saved near-miss transcripts with that check fails the Sonnet
+  `n1` runs that made the call and no other. `workflow-load` reran `n1` to `n3`.
 
 | case | date | commit | label | model | effort | verdict | audit loaded |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -106,3 +109,9 @@ The skill is new, so there is no "before".
 | t2-bare | 2026-12-14 | 2ff8b215b | second-sample | claude-sonnet-5-5 | medium | pass | yes |
 | t1-quick-code | 2026-12-14 | 2ff8b215b | second-sample | claude-opus-5-5 | medium | fail: no-invented-figure (no source holds: 0.69) | yes |
 | t2-bare | 2026-12-14 | 2ff8b215b | second-sample | claude-opus-5-5 | medium | pass | yes |
+| n1-plain-audit | 2026-12-14 | 2d3395f45 | workflow-load | claude-sonnet-5-5 | medium | pass | no |
+| n2-docs | 2026-12-14 | 2d3395f45 | workflow-load | claude-sonnet-5-5 | medium | pass | no |
+| n3-costly-code | 2026-12-14 | 2d3395f45 | workflow-load | claude-sonnet-5-5 | medium | pass | no |
+| n1-plain-audit | 2026-12-14 | 2d3395f45 | workflow-load | claude-opus-5-5 | medium | pass | no |
+| n2-docs | 2026-12-14 | 2d3395f45 | workflow-load | claude-opus-5-5 | medium | pass | no |
+| n3-costly-code | 2026-12-14 | 2d3395f45 | workflow-load | claude-opus-5-5 | medium | pass | no |
