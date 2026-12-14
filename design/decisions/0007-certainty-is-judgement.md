@@ -1,6 +1,6 @@
 # 0007 The certainty dial is judgement held in conversation, not config
 
-**Status:** Accepted | **Date:** 2026-11-24 | **Source:** [journey-config-fit.html](../journey-config-fit.html) (R32); [user-journey-map.html](../user-journey-map.html) dials
+**Status:** Accepted | **Date:** 2026-11-24 | **Source:** journey-config-fit.html (removed; in git history) (R32); [user-journey-map.html](../user-journey-map.html) dials
 
 ## Decision
 

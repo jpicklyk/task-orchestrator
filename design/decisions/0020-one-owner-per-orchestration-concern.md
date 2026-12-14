@@ -1,6 +1,6 @@
 # 0020 One owner per orchestration concern: the run helper's `step`, `protocol.orchestrator` and the orchestrator agent
 
-**Status:** Accepted | **Date:** 2026-11-30 | **Source:** [orchestrator-design.md](../orchestrator-design.md) (item `a2d8f6bd`), rulings D1-D9 by the owner on 2026-11-28; built under feature `d1488cc8` (items `003298a6`, `ffb4fb7d`, `4d338a11`, `ec1143e7`, `c820f5af`, `2f3c0002`; PRs #832 and #836-#838); the measurement dropped by the user on 2026-11-30
+**Status:** Accepted | **Date:** 2026-11-30 | **Source:** orchestrator-design.md (removed; in git history) (item `a2d8f6bd`), rulings D1-D9 by the owner on 2026-11-28; built under feature `d1488cc8` (items `003298a6`, `ffb4fb7d`, `4d338a11`, `ec1143e7`, `c820f5af`, `2f3c0002`; PRs #832 and #836-#838); the measurement dropped by the user on 2026-11-30
 
 **Amended 2026-12-11:** the agent body also carries a one-line-per-rule core of `protocol.orchestrator`, so the must-dos survive the agent's own compaction, when no hook fires. The rule stays the owner and its text governs when both are in context; a test holds the number of core lines equal to the rule's numbered rules.
 
@@ -10,7 +10,7 @@ Each part of orchestration has one owner: the run helper's `step` subcommand own
 
 ## Context
 
-Orchestration was a program written mostly in prose, with no module boundaries. Three places in two files stated the run order (the run-wave Steps table, and the turn-boundary protocol and Resume matrix, both in run-wave's `SKILL.md`, and the Code Mode recipes), and `post-run.md` stated the post-run order a fourth time. Five conduct rules were each stated three to six times across the files one orchestrator loads. `state.json` had two writers, the helper and the model. About twenty decision points were prose the model reread on every run. No hook could tell an orchestrator from any other subagent. The forces and the evidence are in [orchestrator-design.md](../orchestrator-design.md), "The problem" and "Forces".
+Orchestration was a program written mostly in prose, with no module boundaries. Three places in two files stated the run order (the run-wave Steps table, and the turn-boundary protocol and Resume matrix, both in run-wave's `SKILL.md`, and the Code Mode recipes), and `post-run.md` stated the post-run order a fourth time. Five conduct rules were each stated three to six times across the files one orchestrator loads. `state.json` had two writers, the helper and the model. About twenty decision points were prose the model reread on every run. No hook could tell an orchestrator from any other subagent. The forces and the evidence are in orchestrator-design.md, "The problem" and "Forces".
 
 The design planned a measurement before this record (ruling D7): baselines R0 and R0b on a fixture, then R1-R3 after each build step, read by token meter. The baselines were started and stopped. The user dropped the measurement for good on 2026-11-30: the runs took too long and wasted tokens, and the user followed Anthropic's recommendations and built the orchestrator agent directly. So this record rests on the design's reasoning and the owner's rulings, not on measured token savings.
 
@@ -39,7 +39,7 @@ The design planned a measurement before this record (ruling D7): baselines R0 an
 - The orchestrator's conduct is overridden only through the orchestrator binding ([0017](0017-orchestrator-binding.md)). The plugin's mechanics in `step` are not overridable.
 - No token figure backs the design's targets (a few KB always loaded instead of about 236 KB). Its token targets stay unverified unless a later run happens to meter them.
 - The remaining duplicated prose is cut by its own item (`7fe1ba71`). Until then some skill prose still restates what `step` owns.
-- The design's measurement plan is kept as a record of what was dropped; [orchestrator-design.md](../orchestrator-design.md) keeps the reasons and rulings, and the design documents above describe what was built.
+- The design's measurement plan is kept as a record of what was dropped; orchestrator-design.md keeps the reasons and rulings, and the design documents above describe what was built.
 
 ## Reopen when
 

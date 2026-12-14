@@ -1,6 +1,6 @@
 # 0024 Seats are explicit: bindings and dispatch declared on the seat; no defaults by seat name, no add form
 
-**Status:** Accepted | **Date:** 2026-12-01 | **Source:** [Schema tradeoff analysis](../schema-tradeoff/analysis.md) (couplings U2 and S1 in [coupling-matrix.md](../schema-tradeoff/coupling-matrix.md), scenarios B2, E3 and G2); owner discussion 2026-12-01. Amends [0016](0016-seat-capability-and-orchestrator-notes.md), [0017](0017-orchestrator-binding.md), [0018](0018-content-placement.md) and [0021](0021-parsed-formats.md); withdraws [0022](0022-additive-binding-lists.md). None of them has shipped in a release.
+**Status:** Accepted | **Date:** 2026-12-01 | **Source:** Schema tradeoff analysis (removed; in git history) (couplings U2 and S1 in coupling-matrix.md (removed; in git history), scenarios B2, E3 and G2); owner discussion 2026-12-01. Amends [0016](0016-seat-capability-and-orchestrator-notes.md), [0017](0017-orchestrator-binding.md), [0018](0018-content-placement.md) and [0021](0021-parsed-formats.md); withdraws [0022](0022-additive-binding-lists.md). None of them has shipped in a release.
 
 **Amended 2026-12-01:** the run tooling recognises an independent author from its note's `independent_of`, not from the seat name `test-author`. Why: that name was the one seat-name meaning the first draft left in place.
 

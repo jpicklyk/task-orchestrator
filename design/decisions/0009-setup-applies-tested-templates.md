@@ -1,6 +1,6 @@
 # 0009 Setup applies one pre-built, tested template from a reference library
 
-**Status:** Accepted | **Date:** 2026-11-24 | **Source:** [journey-config-fit.html](../journey-config-fit.html) "How setup chooses a config"; [evidence/journey-config-sketches.md](../evidence/journey-config-sketches.md)
+**Status:** Accepted | **Date:** 2026-11-24 | **Source:** journey-config-fit.html (removed; in git history) "How setup chooses a config"; evidence/journey-config-sketches.md (removed; in git history)
 
 **Amended 2026-12-08:** setup lists the templates with a recommendation instead of interviewing the user, and the skill stays named `init` (item 1b1037c6).
 

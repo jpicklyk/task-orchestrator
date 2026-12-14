@@ -1,6 +1,6 @@
 # 0010 Two domains: software development and keeping a knowledge base
 
-**Status:** Accepted | **Date:** 2026-11-24 | **Source:** [user-journey-map.html](../user-journey-map.html) journey 8; [evidence/journey-knowledge-base.md](../evidence/journey-knowledge-base.md)
+**Status:** Accepted | **Date:** 2026-11-24 | **Source:** [user-journey-map.html](../user-journey-map.html) journey 8; evidence/journey-knowledge-base.md (removed; in git history)
 
 ## Decision
 
@@ -18,6 +18,6 @@ The hooks, seat defaults, sizing tiers and setup were all written for software. 
 
 ## Consequences
 
-- The development design must keep the 14 guard rails on the [Journey Config Fit](../journey-config-fit.html) page, for example: a knowledge session gets no sizing tiers or dispatch rules from any hook, and no lifecycle-free item is counted as backlog.
+- The development design must keep the 14 guard rails on the Journey Config Fit (removed; in git history) page, for example: a knowledge session gets no sizing tiers or dispatch rules from any hook, and no lifecycle-free item is counted as backlog.
 - Knowledge entries are lifecycle-free items, the only coherent base on an endpoint with no `advance`.
 - No new phase, gate, seat, decision class or detector is added to serve the knowledge base.

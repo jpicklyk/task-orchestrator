@@ -5,7 +5,7 @@
 // BLIND test author (this header covers only the 003298a6 scenarios above the 4d338a11 banner: S1-S17, the probes,
 // FC1-FC7 and O12; commits 7e3b08a7e and 172364ea2): no production source (scripts/run-planner.mjs,
 // scripts/lib/run-step.mjs, scripts/run-exec-lib.mjs, scripts/run-planner-lib.mjs) was opened by any tool. Oracles are
-// design/orchestrator-design.md "The `step` contract" (D), post-run.md at 276871f31 (P), the task-scope
+// design/orchestrator-design.md (removed; in git history) "The `step` contract" (D), post-run.md at 276871f31 (P), the task-scope
 // items (T) and the existing tests/fixtures named in the test-manifest. Every expected value is a literal
 // derived from those, never from running the code under test.
 //

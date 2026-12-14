@@ -4,7 +4,7 @@
 
 This document turns the settled design into work packages: what each one changes, which layer it lands in, what it depends on and in what order the packages can run. It is the bridge between the design documents in this folder and the work items that will carry the work. It is not an implementation plan: once the owner approves a package, it becomes a parent item, which the orchestrator plans with the owner ([0025](decisions/0025-feature-review-and-self-reviewed-stories.md)).
 
-Inputs: the [decision records](decisions/README.md), the server change table and shared gaps in [entry-skills.html](entry-skills.html), the real gaps and guard rails in [journey-config-fit.html](journey-config-fit.html), and the leaks in [evidence/journey-knowledge-base.md](evidence/journey-knowledge-base.md). Since 2026-11-26 also [target-architecture.md](target-architecture.md), which the packages move the code towards, and [journey-overlay.md](journey-overlay.md), which grades the journeys against it and names, per package, the journey steps it turns into fits.
+Inputs: the [decision records](decisions/README.md) and the server change table and shared gaps in [entry-skills.html](entry-skills.html). Since 2026-11-26 also [target-architecture.md](target-architecture.md), which the packages move the code towards.
 
 ## Principles every package keeps
 
@@ -15,7 +15,7 @@ Inputs: the [decision records](decisions/README.md), the server change table and
 - **Method-neutral.** No package adds a method word to the tool ([0006](decisions/0006-method-words-are-schema-vocabulary.md)).
 - **4.x stays additive.** Renames keep deprecated aliases until 5.0 ([0005](decisions/0005-renames-with-deprecated-aliases.md)).
 - **No enforcement machinery without data.** A package instructs and reports first; it adds a gate only where a decision record says so.
-- **The knowledge base keeps working.** Every package respects the 14 guard rails on the [Journey Config Fit](journey-config-fit.html) page ([0010](decisions/0010-two-domains.md)).
+- **The knowledge base keeps working.** Every package respects the 14 knowledge-base guard rails ([0010](decisions/0010-two-domains.md)).
 
 ## Packages
 
@@ -192,7 +192,7 @@ The records carry the scope; the work landed in these PRs:
 - [0025](decisions/0025-feature-review-and-self-reviewed-stories.md): config #860, #871; server #867; plugin #872, #873, #874.
 - The [0018](decisions/0018-content-placement.md) cleanup the analysis found (theme T3): #864, #865.
 
-Still open: feature-review meters (theme T4 of the [schema tradeoff analysis](schema-tradeoff/analysis.md)), test-first order ([seat-model.md](seat-model.md)), and ralph's fixed `implementer` seat.
+Still open: feature-review meters, test-first order ([seat-model.md](seat-model.md)), and ralph's fixed `implementer` seat.
 
 ### Held until evidence asks
 
@@ -239,7 +239,6 @@ flowchart LR
 - **Beside P0:** P1 phase 1, P5 and P8. None touches P0's files, and each removes a workaround or a leak on its own.
 - **After P0 (done 2026-11-26):** P2, then P3 and P4; beside them P9 and P10, then P11, P14 and P12 (P14 first: they share the plugin resolvers), then P13.
 - **Then:** P6, and last P7, which consumes everything else.
-- After each package lands, the [journey overlay](journey-overlay.md) is re-run for the steps it names.
 
 ## Decisions settled for this breakdown (2026-11-24)
 

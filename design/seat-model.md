@@ -97,5 +97,3 @@ Today the plugin resolves the root binding (`PLUG/hooks/lib/orchestrator-binding
 
 - [target-architecture.md](target-architecture.md): zones and the matrix rows this model closes (M11-M19); the packages that carry it are P9, P11 and P12 in [architecture-breakdown.md](architecture-breakdown.md).
 - [seams.md](seams.md): the seat seams (seat facts, `writes`, rule and skill tables, served owner, effective transitions) with their writers and readers.
-- [journey-overlay.md](journey-overlay.md): the journey steps that cross the seat model.
-- [glossary-alignment.md](glossary-alignment.md): the earlier ruling to keep the orchestrator seat, superseded by 0016.
