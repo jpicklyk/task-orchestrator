@@ -21,7 +21,7 @@ flowchart LR
 ```
 
 ### Your process is config
-
+Note: The project's skills will help the AI be able to make these for you automatically.  You do not need to know how to build the schemas yourself.
 This is a complete workflow for one kind of work. The skill names are yours: use your own skills or any collection's.
 
 ```yaml
