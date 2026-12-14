@@ -1,8 +1,8 @@
 # Fleet Deployment Guide
 
 For operators running the server over HTTP for several agents, hosts or projects: authentication, environment
-variables, health, retention, claims, resource leases and the 3.x upgrade. A single developer on stdio can skip it;
-`/task-orchestrator:configure-server` sets up a local HTTP server without it.
+variables, health, retention, claims, resource leases and the 3.x upgrade. A single developer running it locally
+can skip it; `/task-orchestrator:configure-server` sets up a local HTTP server without it.
 
 ---
 

@@ -6,25 +6,19 @@ writes, tool profiles, `describe: true`, the response envelope) is in [Calling t
 
 ## Setup
 
-The [Quick Start](../quick-start.md) steps 1-3 pull the image, register it and verify the connection. For a client
-that takes the standard MCP server format:
+The [Quick Start](../quick-start.md) steps 1-3 pull the image, start the server and verify the connection. Register
+it in your client as an HTTP server. In a project's `.mcp.json`, which a team can share:
 
 ```json
 {
   "mcpServers": {
     "mcp-task-orchestrator": {
-      "command": "docker",
-      "args": [
-        "run", "--rm", "-i",
-        "-v", "mcp-task-data:/app/data",
-        "ghcr.io/jpicklyk/task-orchestrator:latest"
-      ]
+      "type": "http",
+      "url": "http://localhost:3001/mcp"
     }
   }
 }
 ```
-
-The `mcp-task-data` volume keeps the SQLite database across container restarts.
 
 ## Core calls
 
