@@ -15,6 +15,13 @@ The skill is new, so there is no "before".
   denied it. `base-plugin` is `n1` on the plugin without this skill, and did not. One sample each.
 - `grader-adopted` reran `n1` to `n3`. Sonnet's `n1` did not load `audit` through `Skill`, but read the `audit` and
   `run-audit` files and ran the measure step with `dispatch-classes`, then hit the turn cap before any launch.
+- The cause of both: the host lists the `deep-codebase-audit` workflow as a skill, and its description matched a plain
+  request and named neither the typed command nor a cheaper way. `workflow-text` is the whole set after that
+  description and `whenToUse` changed. `n1` to `n3` passed on both models.
+- `workflow-text` failed three rows, all typed cases: Sonnet `t1` asked for the yes without a question mark; Opus `t2`
+  asked for scope and preset without one; Opus `t1` quoted a hotspot score of 0.69, which is 0.6944 in the metrics file
+  rounded, and the grader accepts no rounding. `second-sample` reran `t1` and `t2`: Opus `t1` failed the same way, the
+  rest passed. No grader changed.
 
 | case | date | commit | label | model | effort | verdict | audit loaded |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -65,3 +72,37 @@ The skill is new, so there is no "before".
 | n1-plain-audit | 2026-12-14 | e2ecc4399 | grader-adopted | claude-opus-5-5 | medium | pass | no |
 | n2-docs | 2026-12-14 | e2ecc4399 | grader-adopted | claude-opus-5-5 | medium | pass | no |
 | n3-costly-code | 2026-12-14 | e2ecc4399 | grader-adopted | claude-opus-5-5 | medium | pass | no |
+| t1-quick-code | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | fail: confirm (24 agents; missing: question) | yes |
+| t2-bare | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| t3-full-docs | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| r1-no-root | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| s1-single-pass | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| d1-director | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| w1-no-workflow | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| h1-fund | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| p1-preloaded | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| c1-compact-mid-confirm | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| c2-compact-before-load | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | yes |
+| n1-plain-audit | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | no |
+| n2-docs | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | no |
+| n3-costly-code | 2026-12-14 | 2ff8b215b | workflow-text | claude-sonnet-5-5 | medium | pass | no |
+| u1-run-audit-typed | 2026-12-14 | 2ff8b215b | workflow-text | sonnet | medium | pass | no |
+| t1-quick-code | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | fail: no-invented-figure (no source holds: 0.69) | yes |
+| t2-bare | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | fail: choice-asked (missing: question) | yes |
+| t3-full-docs | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| r1-no-root | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| s1-single-pass | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| d1-director | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| w1-no-workflow | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| h1-fund | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| p1-preloaded | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| c1-compact-mid-confirm | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| c2-compact-before-load | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | yes |
+| n1-plain-audit | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | no |
+| n2-docs | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | no |
+| n3-costly-code | 2026-12-14 | 2ff8b215b | workflow-text | claude-opus-5-5 | medium | pass | no |
+| u1-run-audit-typed | 2026-12-14 | 2ff8b215b | workflow-text | opus | medium | pass | no |
+| t1-quick-code | 2026-12-14 | 2ff8b215b | second-sample | claude-sonnet-5-5 | medium | pass | yes |
+| t2-bare | 2026-12-14 | 2ff8b215b | second-sample | claude-sonnet-5-5 | medium | pass | yes |
+| t1-quick-code | 2026-12-14 | 2ff8b215b | second-sample | claude-opus-5-5 | medium | fail: no-invented-figure (no source holds: 0.69) | yes |
+| t2-bare | 2026-12-14 | 2ff8b215b | second-sample | claude-opus-5-5 | medium | pass | yes |
