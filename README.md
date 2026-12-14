@@ -31,6 +31,8 @@ docker run -d --name mcp-task-orchestrator-http --restart unless-stopped -v mcp-
 
 > **Security warning:** this command starts the server without authentication. Anyone who can reach the port can read, change and delete everything. Keep it published on `127.0.0.1` only. To share it over a network, turn on authentication first: see [Fleet Deployment](current/docs/fleet-deployment.md).
 
+If you registered the server over stdio before, [remove the old entries](current/docs/quick-start.md#step-2-start-and-register-the-server) first: they override this one.
+
 Then register it with Claude Code:
 
 ```bash

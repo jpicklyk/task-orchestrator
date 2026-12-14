@@ -26,11 +26,16 @@ docker run -d --name mcp-task-orchestrator-http --restart unless-stopped -v mcp-
 > **Security warning:** this command starts the server without authentication. Anyone who can reach the port can read, change and delete everything. Keep it published on `127.0.0.1` only. To share it over a network, turn on authentication first: see [Fleet Deployment](fleet-deployment.md).
 
 The `mcp-task-data` volume keeps the database when the container is replaced. If you registered the server over stdio
-before, remove that entry in each project where you added it, because a local entry overrides the one below:
+before, remove that entry in each project where you added it, because a local entry, or one in the project's
+`.mcp.json`, overrides the one below. Run whichever applies:
 
 ```bash
 claude mcp remove mcp-task-orchestrator -s local
+claude mcp remove mcp-task-orchestrator -s project
 ```
+
+Remove a stdio director entry too (`claude mcp remove mcp-task-orchestrator-director`);
+`/task-orchestrator:init` leaves an existing one in place.
 
 Then register the server with Claude Code:
 
