@@ -156,7 +156,8 @@ boundaries: which agent may touch which item, how many attempts it gets, and whe
 ```
 
 Decisions are answered, and runs paused or resumed, on the **director** profile (`/mcp/director`, or a stdio entry with
-`MCP_TOOL_PROFILE=director`), which `/task-orchestrator:start` registers next to the orchestration entry. On a
+`MCP_TOOL_PROFILE=director`), which setup registers next to the orchestration entry (run `/task-orchestrator:start`;
+in a project already set up, ask it to register the director entry). On a
 single-developer stdio setup without it, a run paused for a limit can only be closed. A run ends with `close`;
 `report` `rollup` with its `runId` ([Reporting](reporting.md)) summarizes it afterwards.
 

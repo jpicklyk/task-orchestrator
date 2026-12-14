@@ -100,7 +100,7 @@ Hand off to `/task-orchestrator:run-wave` only when ALL four conditions hold. Ea
 
 If all four hold, invoke `/task-orchestrator:run-wave <materialized root id>` and follow it. Plan approval counts as run-wave's Checkpoint 1. When a degradation forces a human look (`meta.excluded` or `meta.degradations` non-empty, or an empty run), show the `explain` table and end the turn; never use `AskUserQuestion`. A Method A launch ending the turn is expected. run-wave's post-run replaces Phase 3, which then applies only to the hand-dispatch path.
 
-If any condition fails, hand-dispatch and add one line naming the failed condition(s); for conditions 2 and 4 point at `/task-orchestrator:start`.
+If any condition fails, hand-dispatch and add one line naming the failed condition(s); for conditions 2 and 4 point at `/task-orchestrator:start` (for 4, asking it to seed the bundled rules).
 
 ### Hand-dispatch
 

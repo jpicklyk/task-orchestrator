@@ -1,8 +1,8 @@
 # Quick Start
 
 This guide runs the server, adds the Claude Code plugin and creates a first work item. The server is one long-running
-HTTP container that serves all your projects. `/task-orchestrator:start` changes how it runs, and
-[Fleet Deployment](fleet-deployment.md) lists the settings.
+HTTP container that serves all your projects. To change how it runs, run `/task-orchestrator:start` and say what to
+change; [Fleet Deployment](fleet-deployment.md) lists the settings.
 
 ## Prerequisites
 
@@ -35,7 +35,7 @@ claude mcp remove mcp-task-orchestrator -s project
 ```
 
 Remove a stdio director entry too (`claude mcp remove mcp-task-orchestrator-director`);
-`/task-orchestrator:start` leaves an existing one in place.
+setup leaves an existing one in place.
 
 Then register the server with Claude Code:
 
@@ -67,8 +67,8 @@ The engineering method skills that the recommended seat lists name are a second,
 /plugin install task-orchestrator-engineering@task-orchestrator-marketplace
 ```
 
-Restart Claude Code, then run `/task-orchestrator:start` in your project. It creates the project's root item, writes
-`.taskorchestrator/config.yaml`, applies the template you pick and sets up the director entry used to answer
+Restart Claude Code, then run `/task-orchestrator:start` in your project. It hands over to setup, which creates the
+project's root item, writes `.taskorchestrator/config.yaml`, applies the template you pick and sets up the director entry used to answer
 decisions (with the user-scope registration above, it prints the command for you to run). Run
 `/task-orchestrator:start --user` once for a personal root that serves every directory with no project config. The
 commands are listed in [Plugin: Skills and Hooks](integration-guides/plugin-skills-hooks.md).

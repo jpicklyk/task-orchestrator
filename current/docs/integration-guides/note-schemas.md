@@ -30,8 +30,8 @@ work_item_schemas:
 An item of `type: my-feature` now needs a `task-scope` note before it leaves queue, and an `implementation-notes` note
 before it leaves work. Every key is described in the [config reference](../config-reference.md).
 
-How the server gets the file (a read-only mount, or `config-sync` pushing it on save) is set up by
-`/task-orchestrator:start`; without the plugin, mount the folder as `/project/.taskorchestrator` and set
+To set how the server gets the file (a read-only mount, or `config-sync` pushing it on save), run
+`/task-orchestrator:start` and say which you want; without the plugin, mount the folder as `/project/.taskorchestrator` and set
 `AGENT_CONFIG_DIR=/project`. A mounted file is read at boot, so restart the server after editing it.
 Mount with an absolute host path: editor placeholders such as `${workspaceFolder}` are not substituted.
 When containers share one data volume but mount different folders, the last one to boot wins.
