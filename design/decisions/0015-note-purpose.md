@@ -29,7 +29,7 @@ The field name `role` is taken: it is the note's phase. `skill` and `skill_mode`
 - **Reading.** Consumers resolve keys once per root and type from the served schema (`items_read` `schema`, `config` `effective`), never per note read.
 - **Server change.** The config JSON Schema, the key catalog, the parser and model, the served shapes and a server feature flag the plugin falls back on. No migration, no tool parameter, so no `@Doc` or tool golden change; the served-schema response-shape tests change.
 - **Documentation.** `current/docs/config-reference.md` publishes the values; `config-format.md` says what reads each value and what happens without it. Public guides that teach `session-tracking` as the contract change in the same set. "Note purpose" becomes a glossary entry when the field lands.
-- **Settles R24.** The config-fit requirement for the note that plays a part a method-neutral skill needs (R24 in [journey-config-fit.html](../journey-config-fit.html)) is met by the three journey values, in place of part skills.
+- **Settles R24.** The config-fit requirement for the note that plays a part a method-neutral skill needs (R24 in journey-config-fit.html (removed; in git history)) is met by the three journey values, in place of part skills.
 
 ## Reopen when
 

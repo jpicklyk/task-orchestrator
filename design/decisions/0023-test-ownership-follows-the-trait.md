@@ -1,6 +1,6 @@
 # 0023 Test ownership follows the trait: blind where `needs-test-author` applies, the implementer's elsewhere
 
-**Status:** Accepted | **Date:** 2026-12-01 | **Source:** [Schema tradeoff analysis](../schema-tradeoff/analysis.md) risk theme T2, coupling U1 ([coupling-matrix.md](../schema-tradeoff/coupling-matrix.md)); item `21b8064f` (test ownership in run-wave when no test-author seat runs), which this record answers
+**Status:** Accepted | **Date:** 2026-12-01 | **Source:** Schema tradeoff analysis (removed; in git history) risk theme T2, coupling U1 (coupling-matrix.md (removed; in git history)); item `21b8064f` (test ownership in run-wave when no test-author seat runs), which this record answers
 
 **Amended 2026-12-02:** the implementer owns the test files the item's plan names, whoever wrote the plan; the tests of an item without its own review are read by the feature review; the owner's two open questions are recorded as settled. Why: under [0025](0025-feature-review-and-self-reviewed-stories.md) a default story has neither a planner nor a reviewer.
 
@@ -16,7 +16,7 @@ Today three places decide who owns an item's tests, and they disagree:
 - **Plugin code, seat-aware item without the trait:** the planner's existing-test edits go to the implementer with "TESTS ARE YOURS" (`claude-plugins/task-orchestrator/workflows/implement-wave.js:1670-1679`), against the rule. A planned *new* test file stops the item (`no-test-owner`, `implement-wave.js:1136-1141`) unless a seat named exactly `test-author` exists (`run-planner-lib.mjs:1026`).
 - **Plugin code, seat-less item:** the implementer owns both new and existing test files (`implicitOwner`), against the rule, which records the exemption as an open question.
 
-The effect is that the heaviest path, a blind test author with an extractor pass and a larger planner (about 0.4-0.5M tokens and one more seat per item, [value-stream-map.md](../schema-tradeoff/value-stream-map.md)), is triggered by the plan's file layout rather than by the risk of the change, and the trigger is declared nowhere in the schema. Two side effects follow: a `bug-fix`, which never carries the trait, cannot add a new test file and goes to the user instead (`diagnosis` guidance; rule `red-first` point 1); and the orchestrator, the rule's owner of non-blind tests, is bypassed in a run, where the plugin hands existing-test edits to the implementer.
+The effect is that the heaviest path, a blind test author with an extractor pass and a larger planner (about 0.4-0.5M tokens and one more seat per item, value-stream-map.md (removed; in git history)), is triggered by the plan's file layout rather than by the risk of the change, and the trigger is declared nowhere in the schema. Two side effects follow: a `bug-fix`, which never carries the trait, cannot add a new test file and goes to the user instead (`diagnosis` guidance; rule `red-first` point 1); and the orchestrator, the rule's owner of non-blind tests, is bypassed in a run, where the plugin hands existing-test edits to the implementer.
 
 The blind guarantee itself is not in question. Where the trait applies it holds by structure: `test-plan` is a queue note frozen before work, and `test-independence-audit` attests it ([0018](0018-content-placement.md)'s worked example). The question is only what happens where it does not apply.
 
@@ -44,4 +44,4 @@ The blind guarantee itself is not in question. Where the trait applies it holds 
 
 ## Reopen when
 
-Items without the trait show review failures that blind tests would have caught, at a rate that outweighs the trait's cost per item; the first-review failure rates in [value-stream-map.md](../schema-tradeoff/value-stream-map.md) (19% with the trait, 36% without, small sample) are the baseline to compare against.
+Items without the trait show review failures that blind tests would have caught, at a rate that outweighs the trait's cost per item; the first-review failure rates in value-stream-map.md (19% with the trait, 36% without, small sample) are the baseline to compare against.

@@ -1,6 +1,6 @@
 # 0005 Renames use canonical names now, with deprecated aliases removed in 5.0
 
-**Status:** Accepted, amended 2026-12-09 | **Date:** 2026-11-23, amended 2026-12-09 | **Source:** [glossary-alignment.md](../glossary-alignment.md) section C (C1 revised); Entry Skills Design review
+**Status:** Accepted, amended 2026-12-09 | **Date:** 2026-11-23, amended 2026-12-09 | **Source:** glossary-alignment.md (removed; in git history) section C (C1 revised); Entry Skills Design review
 
 **Amended 2026-12-09:** the server's aliases are removed for 5.0: the `runs_*` decision ops and selects and the `coordinator*` wire keys are gone (item a5b315fd), and the plugin raises and reads decisions only through `decisions_read` and `decisions_write` and no longer reads the hook config key `orchestration.mode`. The run token's stored seat value `coordinator` becomes `orchestrator` in 5.0, rewritten by migration V42 (item 18adfa9e), and a seat named `coordinator` is an ordinary seat name. Why: this is the removal the record scheduled, and the record had not yet shipped in a release.
 

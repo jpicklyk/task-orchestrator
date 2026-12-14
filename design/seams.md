@@ -1,6 +1,6 @@
 # Seams
 
-The seam catalogue: every place a project, an operator or a user varies Task Orchestrator without editing it, with its contract, who writes it, who reads it, where the default comes from, what enforces it, and whether it exists today. It is for contributors adding or changing a seam and for reviewers checking that a change reaches the platform through one. It describes the state of 2026-12-02. This file is kept current as seams land: when a package builds, retires or repairs a seam, the same change updates its row here. The zones, actors and the responsibility matrix that cite these ids are in [target-architecture.md](target-architecture.md); the edges between zones are drawn in [system-context.md](system-context.md).
+The seam catalogue: every place a project, an operator or a user varies Task Orchestrator without editing it, with its contract, who writes it, who reads it, where the default comes from, what enforces it, and whether it exists today. It is for contributors adding or changing a seam and for reviewers checking that a change reaches the platform through one. It describes the state of 2026-12-02. This file is kept current as seams land: when a package builds, retires or repairs a seam, the same change updates its row here. The zones, actors and the responsibility matrix that cite these ids are in [target-architecture.md](target-architecture.md).
 
 ## How to read it
 

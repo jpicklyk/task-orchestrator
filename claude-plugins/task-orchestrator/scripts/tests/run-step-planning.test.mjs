@@ -3,7 +3,7 @@
 //
 // BLIND test author: no production source (scripts/run-planner.mjs, scripts/lib/run-step*.mjs,
 // scripts/run-exec-lib.mjs, scripts/run-planner-lib.mjs) was opened by any tool. Oracles are the task-scope
-// items (TS), design/orchestrator-design.md "The `step` contract", run-wave SKILL.md at 7b46f1124 (SKILL@),
+// items (TS), design/orchestrator-design.md (removed; in git history) "The `step` contract", run-wave SKILL.md at 7b46f1124 (SKILL@),
 // method-b.md at 7b46f1124, post-run.md "Carrying out a batch" (the public executor protocol) and the existing
 // fixtures. Every expected value is a literal derived from those, never from running the code under test.
 // The action shapes (kind names, saveAs, tokenOut, accept lists, redactTokenFiles, sendTo) are read from the

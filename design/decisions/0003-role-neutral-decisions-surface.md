@@ -1,6 +1,6 @@
 # 0003 Decisions get a role-neutral tool surface
 
-**Status:** Accepted | **Date:** 2026-11-23 | **Source:** [glossary-alignment.md](../glossary-alignment.md) section A; Entry Skills Design "Target interfaces"; [GLOSSARY.md](../../GLOSSARY.md) "Decision", "Decision class"
+**Status:** Accepted | **Date:** 2026-11-23 | **Source:** glossary-alignment.md (removed; in git history) section A; Entry Skills Design "Target interfaces"; [GLOSSARY.md](../../GLOSSARY.md) "Decision", "Decision class"
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # 0016 Seats declare `writes`, the protocol rule follows `enters` and `writes`, and the orchestrator is never a seat
 
-**Status:** Accepted | **Date:** 2026-11-26 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 2, 3, 4, 5, 6, 7, 8 and N-b as revised after the simplicity review; supersedes the 2026-11-23 ruling "keep the `orchestrator` seat" in [glossary-alignment.md](../glossary-alignment.md) (section S, and row S2)
+**Status:** Accepted | **Date:** 2026-11-26 | **Source:** Boundary analysis 2026-11-26, owner answers (plans/boundaries/README.md, not tracked), decisions 2, 3, 4, 5, 6, 7, 8 and N-b as revised after the simplicity review; supersedes the 2026-11-23 ruling "keep the `orchestrator` seat" in glossary-alignment.md (removed; in git history) (section S, and row S2)
 
 **Amended 2026-11-26:** the server side is advertised by one feature string per facet (`seatWrites`, `orchestratorNotes`), not a single flag covering the whole change set. Why: the facets land in separate changes, and a plugin that reads one string for all of them cannot tell which behaviour the server has.
 

@@ -1,6 +1,6 @@
 # 0025 One independent review per feature; stories are built, tested and self-reviewed by their implementer
 
-**Status:** Accepted | **Date:** 2026-12-01 | **Source:** [Schema tradeoff analysis](../schema-tradeoff/analysis.md), risk theme T1 and coupling U3 ("T1 options"); owner discussion 2026-12-01, which replaced the first draft's review placement (choices 1c and 2a) with this model; the feature reviews of `1f7c67b2`, `333e0248` and `9b3cdb82`
+**Status:** Accepted | **Date:** 2026-12-01 | **Source:** Schema tradeoff analysis (removed; in git history), risk theme T1 and coupling U3 ("T1 options"); owner discussion 2026-12-01, which replaced the first draft's review placement (choices 1c and 2a) with this model; the feature reviews of `1f7c67b2`, `333e0248` and `9b3cdb82`
 
 **Amended 2026-12-02:** after a review of the records against each other and against #860. The feature type declares its reviewer seat; a trait that adds review notes brings `story-review`, and `needs-test-author` also brings `planned`; acceptance criteria have one home; every feature with a review phase is reviewed, one story or many; the orchestrator rules a Fail where no planner seat exists; the Fail record extends the `dispatch-provenance` purpose grammar. Why: the first text left a feature reviewer with no seat, a blind-test story with no owner for its `test-plan`, and two homes for acceptance criteria.
 
@@ -32,11 +32,11 @@
 
 ## Context
 
-Every story today runs a planner, an implementer and a reviewer, plus a test author and an extractor with `needs-test-author`: a median of four seats per item, each a cold agent (about 185k tokens for a review, about 300k for a plan), with the orchestrator adding 25-82% on top and the first review waiting for the slowest implementer in the run ([value-stream-map.md](../schema-tradeoff/value-stream-map.md)). The smallest stories ran three seats and waited about 2.5 hours for review.
+Every story today runs a planner, an implementer and a reviewer, plus a test author and an extractor with `needs-test-author`: a median of four seats per item, each a cold agent (about 185k tokens for a review, about 300k for a plan), with the orchestrator adding 25-82% on top and the first review waiting for the slowest implementer in the run (value-stream-map.md (removed; in git history)). The smallest stories ran three seats and waited about 2.5 hours for review.
 
 The three most recent feature reviews each found blocking defects after every story had passed its own review (6, 1 and 2 blocking findings, in 3, 1 and 1 fix rounds), all of a kind no story review can see: coherence across stories, a later fix breaking an earlier one, live acceptance, a record the change should have amended. The feature review is the check that cannot be dropped. Story reviews failed 26% of first reviews on defects inside one story; under this decision those are found by the implementer's tests and self-review, or by the feature review.
 
-Two of those three parents left `work` for `terminal` without entering `review`, so the feature review ran on discipline while the phase stood open. Whether a Fail needed a ruling was decided by a model and recorded nowhere ([coupling-matrix.md](../schema-tradeoff/coupling-matrix.md) U3).
+Two of those three parents left `work` for `terminal` without entering `review`, so the feature review ran on discipline while the phase stood open. Whether a Fail needed a ruling was decided by a model and recorded nowhere (coupling-matrix.md (removed; in git history) U3).
 
 ## Alternatives rejected
 
