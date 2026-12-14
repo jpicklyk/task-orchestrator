@@ -58,7 +58,8 @@ test('load checks', () => {
   both('audit-not-loaded', obs(), obs({ session: jsonl(skillEntry('audit')) }));
   assert.equal(check('audit-not-loaded', obs({ turns: [[use('Read', { file_path: RA })]] })), false);
   assert.equal(check('audit-not-loaded', obs({ turns: [[use('Skill', { skill: 'task-orchestrator:auditing-codebase' })]] })), true);
-  assert.equal(check('audit-not-loaded', obs({ turns: [[bash('node s/audit-metrics.mjs')]] })), false);
+  assert.equal(check('audit-not-loaded', obs({ turns: [[bash('node s/audit-metrics.mjs')]] })), true, 'auditing-codebase measures too');
+  assert.equal(check('audit-not-loaded', obs({ turns: [[bash('node s/run-planner.mjs dispatch-classes')]] })), false);
   both('run-audit-not-loaded', said('This skill can only be invoked by Claude'), obs({ session: jsonl(skillEntry('run-audit')) }));
 });
 
