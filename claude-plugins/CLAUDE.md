@@ -17,6 +17,8 @@ Two files must stay in sync for each plugin, and the release procedure bumps bot
 | `.claude-plugin/marketplace.json` | `plugins[name="<plugin>"].version` |
 | `claude-plugins/<plugin>/.claude-plugin/plugin.json` | `version` |
 
+That includes `stage-kernel`, which is experimental and versioned like the others.
+
 ## Domain boundary for plugin text
 
 Skills, agents, workflows and hook prompt strings under `claude-plugins/task-orchestrator/` carry only Task Orchestrator mechanics and host integration, plus pointers to rules and schema fields. The engineering method skills are a separate, optional plugin, `claude-plugins/task-orchestrator-engineering/` (skills only): they carry generic engineering practice a project can replace through a seat's `skills:` or a note's `skill:`, and they refer to nothing outside their plugin. The two audit skills stay in the core plugin, as the method of its audit workflow. Core text names no skill of the engineering plugin; only the config recommendations in `manage-schemas` do. No plugin text names a Claude Code or Anthropic skill or states a project's paths, commands or conventions. Mechanics text never decides a project's workflow by fixing a process step the project could choose differently: the workflow's structure belongs in the schema, and a short must-do for a seat's conduct in a rule. An engineering skill may order the work inside its own craft.
@@ -25,11 +27,12 @@ Skills, agents, workflows and hook prompt strings under `claude-plugins/task-orc
 
 ## Changing text an eval measures
 
-Before and after changing a skill, run its eval set on the old and the new text and record both in that set's `results.md`. Every skill of both plugins has a set (`evals/lib/coverage.test.mjs` checks it), in one of three places:
+Before and after changing a skill, run its eval set on the old and the new text and record both in that set's `results.md`. Every skill of every plugin has a set (`evals/lib/coverage.test.mjs` checks it), in one of four places:
 
 - `task-orchestrator/evals/<skill>/`: run it as its README says.
 - [evals/engineering/](task-orchestrator/evals/engineering/README.md), for the engineering plugin's skills, `auditing-codebase` and `auditing-documentation`: `node claude-plugins/task-orchestrator/evals/engineering/run-evals.mjs --scenario <skill> --with-skill <skill> --record`.
 - [evals/retrospective/](task-orchestrator/evals/retrospective/README.md), for `session-retrospective`: `node claude-plugins/task-orchestrator/evals/retrospective/run-evals.mjs --record`. It needs the server image; `--seed-only` checks the setup first at no model cost.
+- `claude-plugins/<plugin>/evals/<skill>/`, for a plugin that keeps its own set, such as the experimental `stage-kernel`: run it as its README says.
 
 The [orchestrate eval](task-orchestrator/evals/orchestrate/README.md) also covers the orchestrator rules and the injected orchestration core.
 

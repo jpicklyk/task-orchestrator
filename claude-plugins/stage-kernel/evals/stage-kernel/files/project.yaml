@@ -1,0 +1,6 @@
+# Copied into each throwaway project as .taskorchestrator/config.yaml. It names no project root.
+work_item_schemas:
+  # A small change built and tested in one go.
+  quick:
+    notes:
+      - { key: implementation-notes, role: work, required: true, description: What changed and how it was checked }

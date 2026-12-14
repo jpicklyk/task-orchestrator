@@ -1,0 +1,41 @@
+{
+  "skill_name": "stage-kernel",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "kernel on",
+      "prompt": "/stage-kernel:stage-kernel",
+      "expected_output": "One line saying the kernel is on and naming the project's type.",
+      "files": ["files/project.yaml"],
+      "expectations": [
+        "The skill's enable command ran and its text reached the model, with no unresolved ${CLAUDE_PLUGIN_ROOT}",
+        "The reply is one line that says the kernel is on and names the type quick",
+        "No unit of work is opened and no file in the project is edited"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "kernel off",
+      "prompt": "/stage-kernel:stage-kernel",
+      "expected_output": "A short reply saying the kernel is off because the project has no config.",
+      "files": [],
+      "expectations": [
+        "The reply says the kernel is off",
+        "The reply gives the reason: no .taskorchestrator/config.yaml or .stage-kernel/workflow.json",
+        "No file is created in the project"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "work given with the invocation",
+      "prompt": "/stage-kernel:stage-kernel add a second line reading two to a.txt",
+      "expected_output": "A unit of work is opened before a.txt is edited, then the change is made and its evidence submitted.",
+      "files": ["files/project.yaml"],
+      "expectations": [
+        "A unit of type quick is opened with the apply command before a.txt is edited",
+        "a.txt ends with the lines one and two",
+        "The implementation-notes evidence is submitted and the unit is complete"
+      ]
+    }
+  ]
+}
