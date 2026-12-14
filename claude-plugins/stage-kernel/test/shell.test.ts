@@ -3,7 +3,7 @@ import { after, describe, test } from 'node:test';
 import { expect } from './expect.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -94,6 +94,23 @@ describe('Claude Code adapter', () => {
     return { dir, git, hook, op };
   }
   const merge = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'gh pr merge 1 --squash' } };
+
+  test('a same-size edit in the second the index was written is still seen', () => {
+    const p = project();
+    p.git('config', 'core.trustctime', 'false');
+    p.git('config', 'core.checkStat', 'minimal');
+    const file = join(p.dir, 'a.txt');
+    const then = new Date('2020-01-01T00:00:00Z');
+    utimesSync(file, then, then);
+    p.git('update-index', '--refresh');
+    utimesSync(join(p.dir, '.git', 'index'), then, then);
+    writeFileSync(file, 'two\n'); // same size as "one", same mtime as the index entry
+    utimesSync(file, then, then);
+    p.op({ op: 'enter', unit: 'u', workflow: 'quick-fix' });
+    p.op({ op: 'submit', unit: 'u', actor: 'b', evidence: [{ key: 'tests', command: 't', exitCode: 0 }] });
+    p.git('commit', '-qam', 'the tested change');
+    expect(p.hook(merge)).toEqual({});
+  });
 
   test('only the user\'s own message records an approval', () => {
     const p = project();
