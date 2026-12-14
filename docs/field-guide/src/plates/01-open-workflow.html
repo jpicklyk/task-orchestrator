@@ -1,0 +1,62 @@
+<title>Task Orchestrator Field Guide</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 1 of 1</span></p>
+  <h1>An open workflow</h1>
+  <p class="lede">Task Orchestrator remembers your agents' work across sessions and holds it to the gates you set. How the work gets done stays up to you.</p>
+</header>
+
+<figure class="panel">
+  <svg class="d flow" viewBox="0 0 360 250" role="img" aria-label="Several sessions and agents read and write one store kept by Task Orchestrator. Your project's configuration tells it what to require.">
+    <rect x="2" y="14" width="108" height="44" rx="4" class="bx"/><text x="56" y="41" text-anchor="middle">Today</text>
+    <rect x="126" y="14" width="108" height="44" rx="4" class="bx"/><text x="180" y="41" text-anchor="middle">A subagent</text>
+    <rect x="250" y="14" width="108" height="44" rx="4" class="bx"/><text x="304" y="41" text-anchor="middle">Next week</text>
+    <line x1="56" y1="58" x2="110" y2="102" class="l" marker-end="url(#ah)"/>
+    <line x1="180" y1="58" x2="180" y2="102" class="l" marker-end="url(#ah)"/>
+    <line x1="304" y1="58" x2="250" y2="102" class="l" marker-end="url(#ah)"/>
+    <rect x="10" y="106" width="340" height="58" rx="4" class="core"/>
+    <text x="180" y="131" text-anchor="middle" class="b">Task Orchestrator keeps the state</text>
+    <text x="180" y="150" text-anchor="middle" class="s mu">items &middot; notes &middot; decisions &middot; documents &middot; history</text>
+    <line x1="180" y1="194" x2="180" y2="168" class="l" marker-end="url(#ah)"/>
+    <rect x="10" y="196" width="340" height="44" rx="4" class="yours"/>
+    <text x="180" y="223" text-anchor="middle" class="s">Your process: item types, gates, skills, rules</text>
+  </svg>
+  <figcaption>The conversation can end or be compacted. The work stays where the next agent can read it.</figcaption>
+</figure>
+
+<div class="grid2">
+<section>
+  <h2>What it keeps</h2>
+  <ul>
+    <li>Work items, in a tree, with what depends on what.</li>
+    <li>The notes written about each item: the goal, the plan, what happened.</li>
+    <li>Where each item stands, and a history of how it got there.</li>
+    <li>Questions that needed a decision, and the answers.</li>
+    <li>Longer documents: plans, rules and pages.</li>
+  </ul>
+  <p>A new session asks what is in flight and carries on. You do not have to explain it again.</p>
+</section>
+<section>
+  <h2>What stays yours</h2>
+  <ul>
+    <li>What kinds of work you have.</li>
+    <li>What must be written down before an item moves on, and whether it is reviewed.</li>
+    <li>Which skills and rules the agents follow.</li>
+    <li>How you plan, build, test and release.</li>
+  </ul>
+  <p>You set these in your project's config. You can start from a setup template and change it later.</p>
+</section>
+</div>
+
+<section>
+  <h2>What it enforces</h2>
+  <p>An item does not move on while a note its type requires is missing, or while work it depends on is unfinished. The server refuses the change. It is not an instruction an agent can forget.</p>
+  <p>A gate checks that a note is there, not that it is right. Review and your own acceptance are for that.</p>
+  <p class="sub">The server works with any MCP client. The Claude Code plugin adds the commands and hooks this guide describes. Details are in the <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/workflow-guide.md">workflow guide</a>.</p>
+</section>
+
+<!--NAV-->
+</div>

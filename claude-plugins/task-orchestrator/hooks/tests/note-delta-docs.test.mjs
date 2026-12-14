@@ -1,9 +1,9 @@
 // Doc-needle checks for the closure-notes delta change (retrospective scoring, run-wave post-run
-// wording, field guide plate 10). Node 22, node:test, no dependencies.
+// wording). Node 22, node:test, no dependencies.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,7 +12,6 @@ const read = (...p) => readFileSync(join(PLUGIN, ...p), 'utf8');
 
 const RETRO = read('skills', 'session-retrospective', 'SKILL.md');
 const POST_RUN = read('skills', 'run-wave', 'references', 'post-run.md');
-const PLATE_10 = join(PLUGIN, '..', '..', 'docs', 'field-guide', 'src', 'plates', '10-improvement-loop.html');
 
 test('retrospective SKILL drops the files list, token bands and context-loss clause', () => {
   for (const needle of ['combined deduplicated files list', '50 tokens', 'context loss']) {
@@ -50,13 +49,4 @@ test('run-wave closure-lines method file returns run-level friction once', () =>
 test('manage-schemas edit-workflow no longer teaches a change-log description', () => {
   const edit = read('skills', 'manage-schemas', 'references', 'edit-workflow.md');
   assert.ok(!edit.includes('What changed;'), 'edit-workflow.md must not contain "What changed;"');
-});
-
-test('field guide plate 10 no longer states the token-band sparse rule', (t) => {
-  if (!existsSync(PLATE_10)) {
-    t.skip('field guide sources are absent (plugin cache)');
-    return;
-  }
-  const plate = readFileSync(PLATE_10, 'utf8');
-  assert.ok(!plate.includes('50 tokens'), 'plate 10 must not contain "50 tokens"');
 });

@@ -1,0 +1,48 @@
+<title>Bring Your Own Method</title>
+<!--FONTS-->
+<style>/*SHARED*/</style>
+<!--DEFS-->
+<div class="wrap">
+<header class="plate-head">
+  <p class="series"><span>MCP Task Orchestrator &middot; Field guide</span><span>Page 1 of 1</span></p>
+  <h1>Bring your own method</h1>
+  <p class="lede">Task Orchestrator does not tell you how to write software. Keep the method you have.</p>
+</header>
+
+<section>
+  <h2>Three layers</h2>
+  <div class="grid3">
+    <div class="rule"><h3>The core</h3><p>Items, gates, dependencies, decisions and the commands for the moments you steer. It works on its own.</p></div>
+    <div class="rule"><h3>Engineering skills</h3><p>A second, optional plugin with method for planning, building, testing, reviewing and documenting code.</p></div>
+    <div class="rule"><h3>Your own</h3><p>Your project's skills and rules, or open-source skills you have installed.</p></div>
+  </div>
+  <p>If you have your own way of working, leave the engineering plugin out.</p>
+</section>
+
+<section>
+  <h2>Plugging yours in</h2>
+  <p>A <em>seat</em> is one agent's position on an item, such as implementer or reviewer. In your config, each seat lists the skills and rules it works by. With the plugin, an agent in a seat loads those skills before it starts.</p>
+  <pre># .taskorchestrator/config.yaml (excerpt)
+work_item_schemas:
+  story:
+    seats:
+      - name: implementer
+        phase: work
+        skills: [my-tdd-skill]
+        rules: [our-style]</pre>
+  <p>A rule is a short file you write, here <code>.taskorchestrator/rules/our-style.md</code>. A note can also name a skill to use when it is written.</p>
+  <p>You do not have to edit this by hand. Tell <code>/task-orchestrator:tune</code> what you want, or use <code>/task-orchestrator:manage-schemas</code>.</p>
+</section>
+
+<section>
+  <h2>Spec frameworks</h2>
+  <p>No spec framework is built in or required. To use one, such as OpenSpec, bring it in through your own rules and skills: for example a step that runs before the merge and folds the accepted change back into the spec. The <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/config-reference.md#run-steps-run_steps">config reference</a> shows that step.</p>
+</section>
+
+<section>
+  <h2>Without Claude Code</h2>
+  <p>Any MCP client can use the server's tools and gates, without the plugin. See <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/integration-guides/bare-mcp.md">bare MCP</a>.</p>
+</section>
+
+<!--NAV-->
+</div>

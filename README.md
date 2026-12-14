@@ -172,7 +172,7 @@ The engineering method skills that the recommended seat lists name are a second,
 
 The MCP server works without the plugin. The plugin makes it seamless with Claude Code.
 
-Illustrated: [Runs and Decisions](https://jpicklyk.github.io/task-orchestrator/field-guide/runs-and-decisions.html) steps through a server run, its seat tokens, run limits and decisions. [Orchestrating a Run](https://jpicklyk.github.io/task-orchestrator/field-guide/orchestrating-a-run.html) follows one feature from request to finished items. [Improvement Loop](https://jpicklyk.github.io/task-orchestrator/field-guide/improvement-loop.html) shows how friction noticed during work becomes a reviewed config change.
+The [Workflow Guide](https://github.com/jpicklyk/task-orchestrator/wiki/workflow-guide) covers server runs, seat tokens and decisions. In the field guide, [Journeys](https://jpicklyk.github.io/task-orchestrator/field-guide/journeys.html) follows a feature from request to acceptance, and [Five Moments You Steer](https://jpicklyk.github.io/task-orchestrator/field-guide/ideas.html) covers how to change the process.
 
 ---
 
