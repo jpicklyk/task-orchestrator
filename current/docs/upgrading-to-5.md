@@ -51,8 +51,7 @@ the order to do it in and how to go back.
    `note_schemas:` section into `work_item_schemas:`, so items pinned to such a version stay readable. Each type's list
    becomes that type's `notes:` with the lifecycle `auto`, as before. The stored YAML text and fingerprint do not
    change. The 5.0 server no longer reads `note_schemas:`: a push or a server config file that carries it is refused
-   with the fix (move each type's list under that type's `notes:` key in `work_item_schemas:`), and a server config file
-   in that form stops the startup until you change it.
+   with the fix (move each type's list under that type's `notes:` key in `work_item_schemas:`).
    Upgrade a volume a 3.x server wrote to 4.0.x first: the 5.0 start does not read the 3.x form when it pins items.
 2. **Update clients and scripts** that call the server:
 
@@ -92,8 +91,8 @@ the order to do it in and how to go back.
 
    - Steering is read from `extensions.claude-code.steering` only. A project that set
      `extensions.claude-code.orchestration.mode` to `off` or `schema` runs as `workflow` until you rename the key.
-   - The `audit` workflow is now `deep-codebase-audit`. It refuses `audit/args-v1` and a launch without
-     `dispatchClasses`; the `run-audit` skill builds both.
+   - The `audit` workflow is now `deep-codebase-audit`, and it refuses `audit/args-v1` and a launch without
+     `dispatchClasses`. Launch it through the `run-audit` skill, which builds the arguments it takes.
    - `runs.budgets.tokens` and `cost_usd` are refused on a push; a stored config that holds them loads with a warning.
      Delete them, and any `run-budget` entry under `decision_classes:`, which is now an ordinary declared class.
      `attempts_per_seat` and `max_active_seats` remain.
