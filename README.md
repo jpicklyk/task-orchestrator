@@ -9,46 +9,65 @@
 
 ## What it is for
 
-An agent's plan lives in its conversation: when the session ends or the context fills up, what was decided and what is left can be lost. And "write a plan first" in a prompt is only a request, which the agent can skip.
+There are many skill collections that tell an agent how to write a spec, design, code or test. They do not make it follow your process: the agent decides what to load, and it can skip a step or do them out of order.
 
-Task Orchestrator is an [MCP server](https://modelcontextprotocol.io) that keeps work items, their notes and their order outside the conversation, and can refuse to move an item forward until the notes you require are written.
-
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 25, "nodeSpacing": 25, "padding": 8}}}%%
-flowchart TB
-  subgraph without["Without it"]
-    direction LR
-    a1["Session 1<br/>has the plan"] -- "ends" --> a2["Session 2<br/>starts blank"]
-  end
-  subgraph with["With Task Orchestrator"]
-    direction TB
-    b1["Session 1"] -- "writes" --> s[("Server keeps items,<br/>notes and order,<br/>enforces your gates")]
-    s -- "reads" --> b2["Session 2<br/>carries on"]
-  end
-  without ~~~ with
-```
-
-### A gate
-
-A gate is a check your config sets: an item cannot move on until its required notes are written ([turn on gates](#turn-on-gates)). Here, one item needs a plan note, then a work note:
+Task Orchestrator is an [MCP server](https://modelcontextprotocol.io) that runs **your** process, whether that is Agile, Waterfall or something of your own. You say what each stage requires and which skill does it. The server refuses to move work on until the stage's notes are written, and names the skill at the moment the stage needs it.
 
 ```mermaid
-%%{init: {"sequence": {"width": 90}}}%%
-sequenceDiagram
-  participant A as Agent
-  participant S as Server
-  Note over A,S: item in queue
-  A->>S: start
-  S--xA: refused: no plan note
-  A->>S: writes the plan
-  A->>S: start
-  S-->>A: now in work
-  A->>S: start
-  S--xA: refused: no work note
-  A->>S: writes what it did
-  A->>S: start
-  S-->>A: moves on
+flowchart LR
+  Q["queue<br/>skill: requirements<br/>needs: requirements note"] -- "gate" --> W["work<br/>skill: implementation<br/>needs: implementation note"]
+  W -- "gate" --> R["review<br/>skill: code review<br/>needs: findings note"]
+  R -- "gate" --> D["done"]
 ```
+
+### Your process is config
+
+This is a complete workflow for one kind of work. The skill names are yours: use your own skills or any collection's.
+
+```yaml
+work_item_schemas:
+  feature:
+    lifecycle: auto
+    notes:
+      - key: requirements
+        role: queue
+        required: true
+        description: "What to build and how we know it works."
+        skill: "my-requirements-skill"
+      - key: implementation
+        role: work
+        required: true
+        description: "What was built and how it was checked."
+        skill: "my-tdd-skill"
+      - key: findings
+        role: review
+        required: true
+        description: "What the review found."
+        skill: "my-review-skill"
+```
+
+Each item moves through queue, work, review (when you require one) and done. The rest is yours to set:
+
+| You want | You set |
+|---|---|
+| Waterfall: each phase finished before the next starts | One item per phase (requirements, design, build, test), each blocking the next |
+| Agile: small stories, done one at a time or in parallel | A feature with story items under it, with acceptance criteria required before work starts |
+| Different rigor for bugs, features and docs | A schema for each item type |
+| Extra checks on risky work | A trait that adds notes, such as a security assessment |
+
+The software delivery, light tracking and knowledge base templates give you a starting point. A gate checks that the note is there, not that it is good: that is what a review stage is for.
+
+### The right skill at the right time
+
+A skill is named only when its stage comes up, so the agent does not carry the whole process in its context. With the Claude Code plugin, you can also give each role its own skills, model and effort, and a subagent in that role is held back until it has loaded its skills.
+
+| | A skill collection alone | With Task Orchestrator |
+|---|---|---|
+| How to do a step | The skill | The same skill, named by the stage |
+| When it is loaded | When the agent thinks of it | When the work reaches the stage |
+| Skipping a step | Possible | Refused by the server |
+| Order between pieces of work | A suggestion | Dependencies |
+| A new session | Starts from the conversation | Reads where each item stands |
 
 ### Where you steer
 
