@@ -2,7 +2,7 @@
 
 MCP Task Orchestrator is an open-source MCP server that gives AI agents persistent, structured task tracking across sessions: a graph of work items with notes and dependency edges, a role-based workflow, and note schemas that gate each phase.
 
-Start with the [Field Guide](https://jpicklyk.github.io/task-orchestrator/field-guide/), an illustrated walkthrough of the core ideas, then the [Quick Start](quick-start.md) to install it.
+Start with the [Field Guide](https://jpicklyk.github.io/task-orchestrator/field-guide/), a short guide to how the workflow works, then the [Quick Start](quick-start.md) to install it.
 
 ## Documentation
 
