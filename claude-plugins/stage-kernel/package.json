@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node --no-warnings tools/build.mjs",
-    "check": "node --no-warnings tools/build.mjs --check",
+    "build": "node --disable-warning=ExperimentalWarning tools/build.mjs",
+    "check": "node --disable-warning=ExperimentalWarning tools/build.mjs --check",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --no-warnings --experimental-strip-types --test \"test/*.test.ts\""
+    "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test \"test/*.test.ts\""
   },
   "devDependencies": {
     "typescript": "7.0.2"

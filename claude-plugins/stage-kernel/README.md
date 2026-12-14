@@ -5,15 +5,23 @@ agent. It is a Claude Code plugin with its own version.
 
 ## Install
 
-From the marketplace:
+From the marketplace. This works from the next release: until that release moves `stable`, the branch does
+not carry this plugin.
 
 ```
 /plugin marketplace add jpicklyk/task-orchestrator#stable
 /plugin install stage-kernel@task-orchestrator-marketplace
 ```
 
-Once enabled it runs in every project that has a `.taskorchestrator/config.yaml`; `/plugin disable
-stage-kernel@task-orchestrator-marketplace` turns it off.
+Installing and enabling it is the opt-in: it then runs in every project that has its own
+`.taskorchestrator/config.yaml`. To limit it to one project, install it at project scope, from that
+project's folder:
+
+```
+claude plugin install stage-kernel@task-orchestrator-marketplace --scope project
+```
+
+`/plugin disable stage-kernel@task-orchestrator-marketplace` turns it off.
 
 Or load it from a checkout for one session, from the project folder:
 
@@ -24,6 +32,11 @@ claude --plugin-dir <checkout>/claude-plugins/stage-kernel
 At session start, if the project has `.taskorchestrator/config.yaml`, it builds
 `.stage-kernel/workflow.json` from it and tells the agent how to open and drive a unit. A hand-written
 `workflow.json` is never overwritten, and `.stage-kernel/` ignores itself in git.
+
+A config or `workflow.json` is the project's own when it is in the current folder or one above it up to the
+git repository root, in the main checkout of a linked worktree, or in Claude Code's project folder.
+Outside a git repository only the current folder and the project folder count. Nothing above the
+repository counts, and nothing in your home folder does.
 
 `/stage-kernel:stage-kernel` shows those instructions again and re-reads the config, for use after the
 config changes. Only you can invoke it.
@@ -50,8 +63,12 @@ this folder:
 ```powershell
 node tools/build.mjs          # writes dist/stage-kernel.js
 node tools/build.mjs --check  # fails when the committed file is stale
-node --no-warnings --experimental-strip-types --test "test/*.test.ts"
+# Type stripping is experimental in Node; only that warning is silenced.
+node --disable-warning=ExperimentalWarning --experimental-strip-types --test "test/*.test.ts"
 ```
+
+The scripts in `package.json` pass the same `--disable-warning=ExperimentalWarning`, for the same reason:
+it silences the warning for Node's experimental type stripping and no other.
 
 `npm run typecheck` checks the types in `src/` after `npm install`; TypeScript is the one dev dependency.
 
@@ -148,8 +165,14 @@ holds command evidence.
 - `PreToolUse`: denies `gh pr merge`, and `git merge` into the main branch (`origin/HEAD`'s, `main` or
   `master`), until `before-merge` passes. A `git merge` is judged by the committed tree of the branch coming
   in, so what was reviewed must be what is committed. Merging main or its remote into a branch is not
-  watched. Fails closed.
+  watched.
 - `PostToolUse` on `Skill`: records the skill.
+- What fails closed: only the merge check. An error while it runs, such as state or a definition it cannot
+  read or a ref git does not know, denies the merge. A hook that cannot get that far does not: a payload that
+  is not JSON, a built file that does not load or a missing `node` lets the command run. `Stop`,
+  `SubagentStop` and the other events never fail closed.
+- With no unit open, `Stop`, `SubagentStop` and a skill load leave the working copy unhashed, so a finished
+  unit's verdict that has gone stale shows at the merge check, not at `Stop`.
 
 ## What it does not enforce
 

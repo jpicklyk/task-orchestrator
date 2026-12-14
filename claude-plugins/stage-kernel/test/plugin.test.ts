@@ -104,7 +104,8 @@ describe('self-contained', () => {
 describe('the built file', () => {
   test('is current, and a changed one is reported as stale', () => {
     const plugin = copy(['src', 'tools', 'dist']);
-    const check = () => run(['--no-warnings', join(plugin, 'tools', 'build.mjs'), '--check']);
+    // Type stripping is experimental in Node; only that warning is silenced.
+    const check = () => run(['--disable-warning=ExperimentalWarning', join(plugin, 'tools', 'build.mjs'), '--check']);
     assert.equal(check().status, 0, check().stderr);
     appendFileSync(join(plugin, 'dist', 'stage-kernel.js'), ' ');
     assert.equal(check().status, 1);

@@ -279,8 +279,9 @@ jobs:
       if: ${{ !cancelled() }}
       run: |
         set -o pipefail
-        node --no-warnings claude-plugins/stage-kernel/tools/build.mjs --check
-        node --no-warnings --experimental-strip-types --test "claude-plugins/stage-kernel/test/*.test.ts" | tee /tmp/kernel-test-output.txt
+        # Only the warning for the experimental type stripping the build and tests run on is silenced.
+        node --disable-warning=ExperimentalWarning claude-plugins/stage-kernel/tools/build.mjs --check
+        node --disable-warning=ExperimentalWarning --experimental-strip-types --test "claude-plugins/stage-kernel/test/*.test.ts" | tee /tmp/kernel-test-output.txt
         test_count=$(grep '^# tests ' /tmp/kernel-test-output.txt | awk '{print $3}')
         if [ -z "$test_count" ] || [ "$test_count" -lt 1 ]; then
           echo "::error::No stage kernel tests ran (test_count=${test_count:-0}) - the test glob matched nothing. Failing so an empty glob can't go silently green."

@@ -8,9 +8,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 await import('./dist/stage-kernel.js');
@@ -154,15 +154,57 @@ function refFacts({ dir, ref, main }) {
   return { revision, changedFiles: changed ? changed.split('\n') : [] };
 }
 
-// The nearest folder above cwd that has a workflow, so a subfolder or a worktree inside the project
-// shares its state. A worktree elsewhere falls back to Claude Code's project folder.
-export function kernelRoot(cwd) {
-  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
-    if (existsSync(paths(dir).definition)) return dir;
-    if (dirname(dir) === dir) break;
+// Links and drive-letter case are resolved, so one folder has one name when folders are compared.
+function realDir(dir) {
+  try {
+    return realpathSync.native(dir);
+  } catch {
+    return resolve(dir);
   }
-  const project = process.env.CLAUDE_PROJECT_DIR;
-  return project && existsSync(paths(project).definition) ? project : null;
+}
+
+// A linked worktree's .git is a file naming its git folder, whose commondir names the shared one.
+function mainCheckout(top) {
+  try {
+    const gitDir = resolve(top, /^gitdir: (.*)$/m.exec(readFileSync(join(top, '.git'), 'utf8'))[1].trim());
+    const common = resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf8').trim());
+    return basename(common) === '.git' ? dirname(common) : null;
+  } catch {
+    return null; // .git is a folder, or a submodule's, which shares nothing
+  }
+}
+
+// The folders that can hold cwd's project, nearest first: cwd up to its repository's root, then the main
+// checkout of a linked worktree, then Claude Code's project folder. Outside a repository nothing above cwd
+// counts. The home folder never does: what is there is the user's own, not a project's.
+// Read from disk, not asked of git, because this runs on every hook call.
+function projectFolders(cwd) {
+  const start = realDir(cwd);
+  let folders = [];
+  let main = null;
+  for (let dir = start; ; dir = dirname(dir)) {
+    folders.push(dir);
+    if (existsSync(join(dir, '.git'))) {
+      main = mainCheckout(dir);
+      break;
+    }
+    if (dirname(dir) === dir) {
+      folders = [start];
+      break;
+    }
+  }
+  const home = realDir(homedir());
+  return [...folders, main, process.env.CLAUDE_PROJECT_DIR]
+    .filter(Boolean).map(realDir).filter((dir) => dir !== home);
+}
+
+function projectFolder(cwd, file) {
+  return projectFolders(cwd).find((dir) => existsSync(join(dir, file))) ?? null;
+}
+
+// The project's folder with a workflow, so its subfolders and worktrees share one state.
+export function kernelRoot(cwd) {
+  return projectFolder(cwd, join(KERNEL_DIR, 'workflow.json'));
 }
 
 function paths(root) {
@@ -178,6 +220,15 @@ function applyOps(root, cwd, ops, facts = gitFacts(cwd)) {
   const p = paths(root);
   const stamped = ops.map((op) => ({ ...op, facts: { ...op.facts, ...facts } }));
   return kernel.applyToFile(load(p.definition), p.state, stamped);
+}
+
+// The units not abandoned, or null when the definition or state is refused. Hooks ask this first, because
+// taking the facts from git writes objects into the repository.
+function liveUnits(root) {
+  const p = paths(root);
+  const state = existsSync(p.state) ? load(p.state) : undefined;
+  const status = kernel.apply(load(p.definition), state, { op: 'status' });
+  return status.ok ? status.result.units.filter((u) => !u.abandoned) : null;
 }
 
 function describe(missing) {
@@ -278,17 +329,10 @@ function denyMerge(why) {
   };
 }
 
-function findUp(cwd, relative) {
-  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
-    if (existsSync(join(dir, relative))) return dir;
-    if (dirname(dir) === dir) return null;
-  }
-}
-
 // Rebuilds workflow.json from the project's config.yaml. A hand-written workflow.json is left alone.
 // Returns a warning to show, or null.
 function loadFromConfig(cwd) {
-  const project = findUp(cwd, join('.taskorchestrator', 'config.yaml'));
+  const project = projectFolder(cwd, join('.taskorchestrator', 'config.yaml'));
   if (project === null) return null;
   const target = paths(project).definition;
   if (existsSync(target) && !load(target).generatedFrom) return null;
@@ -396,7 +440,8 @@ export function handleHook(input) {
   }
 
   if (event === 'PostToolUse' && input.tool_name === 'Skill' && typeof input.tool_input?.skill === 'string') {
-    applyOps(root, cwd, [{ op: 'loaded', skills: [input.tool_input.skill] }]); // refused quietly with no active unit
+    // Refused quietly with no active unit. It reads no facts, so none are taken.
+    applyOps(root, cwd, [{ op: 'loaded', skills: [input.tool_input.skill] }], {});
     return {};
   }
 
@@ -406,8 +451,9 @@ export function handleHook(input) {
       // null stands for "the working copy here", which is what gh pr merge is judged by.
       const targets = [...(MERGE_COMMAND.test(line) ? [null] : []), ...mergesIntoMain(cwd, line)];
       for (const target of targets) {
-        const [response] = applyOps(root, cwd, [{ op: 'check', checkpoint: 'before-merge' }],
-          target === null ? undefined : refFacts(target));
+        // A finished unit still vouches for the working copy, so only no unit at all makes its facts idle.
+        const facts = target !== null ? refFacts(target) : liveUnits(root)?.length === 0 ? {} : gitFacts(cwd);
+        const [response] = applyOps(root, cwd, [{ op: 'check', checkpoint: 'before-merge' }], facts);
         if (response.ok && response.result.allow) continue;
         return denyMerge(response.ok
           ? describe(response.result.missing)
@@ -426,6 +472,7 @@ export function handleHook(input) {
     // An agent type that is no seat cannot be told apart, so it is let go; the session's own stop still checks.
     const definition = load(paths(root).definition);
     if (event === 'SubagentStop' && !allSpecs(definition).some((s) => s.owner === owner)) return {};
+    if (liveUnits(root)?.every((u) => u.complete)) return {}; // no unit open
     // A subagent answers for the unit in hand; the session's own stop answers for every unit.
     let check = { op: 'check', checkpoint: 'before-finish' };
     if (event === 'SubagentStop') {
@@ -450,7 +497,7 @@ const mode = process.argv[2];
 if (mode === 'enable') {
   const warning = loadFromConfig(process.cwd());
   const root = kernelRoot(process.cwd());
-  const text = root ? instructions(root) : 'Stage kernel is off: no .taskorchestrator/config.yaml or .stage-kernel/workflow.json here.';
+  const text = root ? instructions(root) : 'Stage kernel is off: this project has no .taskorchestrator/config.yaml or .stage-kernel/workflow.json.';
   process.stdout.write([warning, text].filter(Boolean).join('\n') + '\n');
 }
 if (mode === 'hook' || mode === 'apply') {
@@ -461,7 +508,7 @@ if (mode === 'hook' || mode === 'apply') {
       process.stdout.write(JSON.stringify(handleHook(input)));
     } else {
       const root = kernelRoot(process.cwd());
-      if (root === null) throw new Error(`no ${KERNEL_DIR}/workflow.json here or above`);
+      if (root === null) throw new Error(`no ${KERNEL_DIR}/workflow.json in this project`);
       const list = Array.isArray(input);
       if ((list ? input : [input]).some((op) => op?.actor === 'user')) {
         throw new Error('actor "user" is not yours to use: ask the user to reply "accept <unit>"');

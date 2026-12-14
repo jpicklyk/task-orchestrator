@@ -315,6 +315,23 @@ describe('Claude Code adapter', () => {
     expect(startIn(p.dir).hookSpecificOutput.additionalContext).toContain('Open units: u (story');
   });
 
+  test('with no unit open, a stop or a skill load does not hash the working copy', () => {
+    const p = project();
+    writeFileSync(join(p.dir, 'big.txt'), 'untracked\n');
+    const blob = execFileSync('git', ['-C', p.dir, 'hash-object', 'big.txt'], { encoding: 'utf8' }).trim();
+    const stored = () => spawnSync('git', ['-C', p.dir, 'cat-file', '-e', blob]).status === 0;
+    const fire = () => {
+      p.hook({ hook_event_name: 'Stop' });
+      p.hook({ hook_event_name: 'PostToolUse', tool_name: 'Skill', tool_input: { skill: 'x:y' } });
+    };
+    fire();
+    expect(p.hook(merge)).toEqual({});
+    expect(stored()).toBe(false);
+
+    p.op({ op: 'enter', unit: 'u', workflow: 'quick-fix' });
+    expect(stored()).toBe(true); // the agent's own ops still take the facts, so the probe sees a hash
+  });
+
   test('records loaded skills and takes changed files from git', () => {
     const p = project();
     p.op({ op: 'enter', unit: 'u', workflow: 'feature' });
