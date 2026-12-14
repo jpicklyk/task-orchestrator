@@ -262,7 +262,7 @@ The undo element for one root clears `parentId` (a `clear` list, since `parentId
 
 Finish by seeding the bundled process rules for the new anchor: invoke `task-orchestrator:init` (a re-run is idempotent and resumes at rule seeding), or rely on the next session's config-sync.
 
-A pushed config takes effect immediately for new and unpinned items of the root; items already pinned keep their schema until `items_write` `repin` (see `/task-orchestrator:manage-schemas`).
+A pushed config takes effect immediately for new and unpinned items of the root; items already pinned keep their schema until `items_write` `repin` (see `/task-orchestrator:tune`).
 
 ---
 

@@ -15,9 +15,6 @@ A typed way in for the user.
 - `audit`
 - `work-summary`
 - `quick-start`
-- `manage-schemas`
-- `review-proposals`
-- `review-retrospectives`
 
 `audit` loads only when typed: a plain request to audit does not load it.
 
@@ -46,12 +43,15 @@ How Task Orchestrator works: tools, phases, gates, runs, seats and dispatch. Mod
 - `configure-server`
 - `adopt-project-scope`
 - `create-item`
+- `manage-schemas`
+- `review-proposals`
+- `review-retrospectives`
 - `pre-plan-workflow`
 - `post-plan-workflow`
 - `session-retrospective`
 - `run-audit`
 
-`run-audit` is read as a file by `audit` only: it is neither typed nor loaded.
+`run-audit` is read as a file by `audit` only, and `review-proposals` and `review-retrospectives` by `tune` only: they are neither typed nor loaded.
 
 ## Shared files
 

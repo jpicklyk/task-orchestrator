@@ -84,23 +84,19 @@ The one most people change is `steering`:
 | `/task-orchestrator:quick-start` | Learn the tools by doing |
 | `/task-orchestrator:start` | Set up or connect: a project or personal root (`--user`), the two MCP entries, the server, or adopting an unscoped database |
 | `/task-orchestrator:work-summary` | See active work, blockers and what to do next, or the board (what needs you across runs), and hand pending decisions to the director |
-| `/task-orchestrator:create-item` | Track a bug, idea or task from the conversation |
 | `/task-orchestrator:shape` | Turn an intention into items that can start, or reorder, defer, drop and re-plan existing work |
 | `/task-orchestrator:learn` | Ask how something works, what a term means or why an item is blocked; reads its documents from the public repository |
 | `/task-orchestrator:accept` | Give the verdict on a finished item: accept it or send it back |
-| `/task-orchestrator:tune` | Ask how the process is doing or change it: cost and quality, proposals, gates, reviewers and rules |
-| `/task-orchestrator:manage-schemas` | Write, validate and audit note schemas |
+| `/task-orchestrator:tune` | Ask how the process is doing or change it: cost and quality, the retrospective record, proposals, gates, note schemas, reviewers and rules |
 | `/task-orchestrator:run-wave` | Run several ready items as one server run, with a seat agent per phase |
 | `/task-orchestrator:ralph` | Drain a queue headlessly, one `claude -p` per item |
 | `/task-orchestrator:director` | Watch runs and answer decisions from a lean session; `off` leaves |
 | `/task-orchestrator:session-retrospective` | Review a finished run and record what to improve |
-| `/task-orchestrator:review-retrospectives` | Review the retrospective record and its suggestions |
-| `/task-orchestrator:review-proposals` | Accept, reject or defer improvement proposals |
 | `/task-orchestrator:audit` | Run the priced deep audit of code, documents or both and fund what it finds. Typed only: a plain request to audit does not load it |
 | `/task-orchestrator:auditing-codebase` | Audit code by hand, one scoped pass |
 | `/task-orchestrator:auditing-documentation` | Audit a project's documents |
 
-Claude also runs `status-progression`, `dependency-manager` and `batch-complete` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?" or "close out this feature". They are not slash commands, and neither are `init`, `configure-server` and `adopt-project-scope`, which `start` loads.
+Claude also runs `status-progression`, `dependency-manager`, `batch-complete` and `create-item` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?", "close out this feature" or "track this". They are not slash commands, and neither are `init`, `configure-server` and `adopt-project-scope`, which `start` loads, or `manage-schemas`, `review-retrospectives` and `review-proposals`, which `tune` uses.
 
 A director never runs a wave itself: it hands the run to an orchestrator, by default a background
 `task-orchestrator:orchestrator` agent. Where that orchestrator can live is described in

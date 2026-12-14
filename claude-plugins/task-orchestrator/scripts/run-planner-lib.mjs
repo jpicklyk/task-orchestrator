@@ -871,7 +871,7 @@ export function deriveStages(candidate, schemaEntry, ctx = {}) {
   if (declaredSeats.length === 0) {
     // Decision 0024: a type that runs agents in a run declares its seats; one that declares none (a schema-free item
     // included) is worked by the orchestrator directly, never dispatched with seats it cannot bind or route.
-    if (schemaFree) warnings.push('/manage-schemas suggestion');
+    if (schemaFree) warnings.push('/task-orchestrator:tune suggestion');
     return {
       stages: [],
       orchestratorNotes: [],

@@ -3,11 +3,12 @@ name: review-retrospectives
 description: "Reviews the retrospective record the user already has: summarises recent retrospectives, trends, bug observations and improvement proposals as one dashboard, suggests ranked actions grouped by product, global-process and project, writes the trend changes the user confirms, and hands pending proposals to review-proposals. Optional flags add the audit sweep and deep matching. Use when the user wants to look over retrospective results and decide what to do next."
 argument-hint: "[--last <N>] [--audit] [--deep]"
 disable-model-invocation: true
+user-invocable: false
 ---
 
 # Review Retrospectives
 
-The user-run front door to the retrospective record: Summarise, Suggest, Decide. It reads what `session-retrospective` runs left behind, asks the user what to change, and writes only what the user confirms. It never analyses a run; that is `session-retrospective`'s job.
+The front door to the retrospective record: Summarise, Suggest, Decide. It reads what `session-retrospective` runs left behind, asks the user what to change, and writes only what the user confirms. It never analyses a run; that is `session-retrospective`'s job.
 
 Call shapes: [`../_generated/call-shapes.md`](../_generated/call-shapes.md); every write answers `data.results[i]` (`ok`, `error.code`).
 
@@ -116,7 +117,7 @@ Only `create`, `update`, note upserts and `cancel` touch a trend, never `start` 
 
 With pending proposals (queue, no `adoption-decision`, or stalled), ask once with `AskUserQuestion`: `Triage now (Recommended)` or `Later`.
 
-- **Triage now:** read `../review-proposals/SKILL.md` and follow it from its Step 0, so its config defaults (`github_feedback`, the personal-scope rule) apply. The Skill tool cannot start `review-proposals`, which only the user invokes.
-- **Later:** print `/task-orchestrator:review-proposals`.
+- **Triage now:** read `../review-proposals/SKILL.md` and follow it from its Step 0, so its config defaults (`github_feedback`, the personal-scope rule) apply. It is read as a file only: the Skill tool cannot start `review-proposals`.
+- **Later:** print `/task-orchestrator:tune`, which takes the proposals up.
 
 With none pending, print only the count of proposals awaiting verification and stop.

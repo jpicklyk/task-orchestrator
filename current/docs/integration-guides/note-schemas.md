@@ -42,4 +42,4 @@ A note entry may carry a `guidance` string: instructions from the schema author 
 Responses name the next note by key only (`guidanceKey`); the text is read once with `items_read` `select: "schema"`
 and `fields: ["guidance"]`. The protocol is in the [Workflow Guide](../workflow-guide.md#filling-notes).
 
-With the plugin installed, `/task-orchestrator:manage-schemas` writes, validates and audits schemas for you.
+With the plugin installed, `/task-orchestrator:tune` writes, validates and audits schemas for you.

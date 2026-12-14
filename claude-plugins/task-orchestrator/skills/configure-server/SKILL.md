@@ -12,13 +12,13 @@ port publishing, config mount, and config-sync. This is a runtime/deployment con
 `quick-start` (first-time onboarding narrative) and `manage-schemas` (workflow gates/traits/
 `resources:` content inside `.taskorchestrator/config.yaml`). Who a caller is comes from `API_AUTH_MODE`
 and its credentials; this skill renders `none` and `bearer`, not `jwks`; no config key sets it. If the user wants
-schema or gate changes — including resource-lease declarations — redirect to `/manage-schemas` instead
+schema or gate changes — including resource-lease declarations — redirect to `/task-orchestrator:tune` instead
 of proceeding here.
 
 One operator escape hatch worth knowing when launching the container: `RESOURCE_LEASES_ENFORCED=false`
 (env, default true) disables resource-lease gate enforcement server-wide — a kill switch for lease
 contention incidents. Configuring which resources
-exist and which traits declare them stays in `/manage-schemas`; this skill only knows the switch.
+exist and which traits declare them stays in `/task-orchestrator:tune`; this skill only knows the switch.
 
 Not a director-mode skill: run it outside director mode (`/task-orchestrator:director off`); director-guard denies its file, shell and config steps partway through.
 

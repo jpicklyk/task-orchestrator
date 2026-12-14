@@ -211,7 +211,7 @@ A lint finding that the root's `project` shadows the server's `project` and diff
 {"tool": "config", "op": "get", "args": {"rootId": "<anchor-uuid>"}}
 ```
 
-2. Validate (nothing is written). A problem comes back as `valid: false` with `errors[{path, reason}]`, not as a failure; show each `path: reason` and stop, since the local write is saved and the user can fix the file and re-run (or use `/task-orchestrator:manage-schemas`). Relay `warnings`.
+2. Validate (nothing is written). A problem comes back as `valid: false` with `errors[{path, reason}]`, not as a failure; show each `path: reason` and stop, since the local write is saved and the user can fix the file and re-run (or use `/task-orchestrator:tune`). Relay `warnings`.
 
 ```to-call
 {"tool": "config", "op": "validate", "args": {"rootId": "<anchor-uuid>", "configYaml": "<file text, LF>"}}

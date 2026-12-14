@@ -1891,7 +1891,7 @@ test('AC8: an unreachable API -> reason plus the base URL, no status', async () 
 
 // ---- closure-note legacy guidance nudge (a20be83b) -----------------------------------------------------------------
 
-const NUDGE = ' closure-note guidance still asks for file lists or test counts: run /manage-schemas edit to adopt the current standard.';
+const NUDGE = ' closure-note guidance still asks for file lists or test counts: run /task-orchestrator:tune to adopt the current standard.';
 const { legacyClosureGuidance } = configSyncModule;
 
 const schemaWith = (key, guidanceLines, { indent = '        ' } = {}) =>

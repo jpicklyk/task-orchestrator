@@ -2,6 +2,7 @@
 name: create-item
 description: "Creates an MCP work item from conversation context, anchored under the container the project or the user names (an observation is a standalone root) with a declared type and its queue notes pre-filled; use when the conversation surfaces a bug, feature idea, tech debt or observation worth tracking, or the user says: track this, log this bug, create a task for, or add this to the backlog."
 argument-hint: "[optional: brief description of what to create]"
+user-invocable: false
 ---
 
 # create-item - Container-Anchored Work Item Creation

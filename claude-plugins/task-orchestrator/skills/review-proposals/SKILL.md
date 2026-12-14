@@ -3,6 +3,7 @@ name: review-proposals
 description: "Triages pending improvement-proposal MCP items: presents each with its scope and evidence, collects an accept, reject or defer decision per proposal, and carries out the disposition (project changes applied and pushed per-root, global changes tracked on GitHub, rejections recorded, deferrals left in queue). Use when the user wants to review or act on open improvement proposals."
 argument-hint: "[optional: proposal UUID | --scope global|project]"
 disable-model-invocation: true
+user-invocable: false
 ---
 
 # Review Proposals

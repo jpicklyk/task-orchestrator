@@ -91,7 +91,7 @@ With a rootId known, show what is already there:
 {"tool": "docs_read", "select": "list", "profile": "knowledge", "args": {"rootId": "<rootId>", "kind": "page"}}
 ```
 
-End by offering one next step: capture an idea with `/create-item`, or, with no root yet, set one up with `/task-orchestrator:start`.
+End by offering one next step: capture an idea by saying "track this", or, with no root yet, set one up with `/task-orchestrator:start`.
 
 ---
 
@@ -240,7 +240,7 @@ MCP items can have **required notes** that act as documentation gates:
 - Each schema sets a **lifecycle**: `auto`, `manual`, `permanent` or `none` (lifecycle-free: no roles, no transitions).
 - Notes can carry `guidance` (authoring hints) and `skill` (a skill to invoke, or a served rule to fetch, before filling).
 - **Composable traits** add note requirements per item. `traits` is always an array: `"traits": ["needs-security-review"]` adds a `security-assessment` note at the review phase.
-- Run `/manage-schemas` to set one up interactively.
+- Run `/task-orchestrator:tune` to set one up interactively.
 
 ---
 
@@ -248,9 +248,9 @@ MCP items can have **required notes** that act as documentation gates:
 
 | Want to... | Skill | What it does |
 |---|---|---|
-| Track a feature with documentation gates | `/manage-schemas` | Create schemas with lifecycle gates, then use companion skills |
-| Create items from conversation context | `/create-item` | Infers type, priority, and container placement |
-| Build custom workflow schemas | `/manage-schemas` | Create, view, edit, delete, validate, and audit note schemas |
+| Track a feature with documentation gates | `/task-orchestrator:tune` | Create schemas with lifecycle gates, then use companion skills |
+| Create items from conversation context | Ask in words: "track this" (runs `create-item`) | Infers type, priority, and container placement |
+| Build custom workflow schemas | `/task-orchestrator:tune` | Create, view, edit, delete, validate, and audit note schemas |
 | See project health dashboard | `/work-summary` | Active work, blockers, next actions at a glance |
 | Advance an item through gates | Ask in words: "advance this item" (runs `status-progression`) | Shows current role, gate status, correct trigger |
 | Change how the server runs (HTTP, REST API, config-sync) | `/task-orchestrator:start` | Transport, REST API mode, port publishing, config mount |
@@ -320,6 +320,6 @@ Recommend one concrete action:
 | Dependency-blocked item (`blockType: "dependency"`) | Finish its blocker; the item is actionable once the dependency is satisfied |
 | No active work, queue items exist | Start the highest-priority queue item |
 | Empty workspace | Switch to the Fresh-Start path (Step 2) |
-| Everything terminal | Suggest creating new work with `/create-item` |
+| Everything terminal | Suggest creating new work: the user can say "track this" |
 
 End with: *"Run `/work-summary` anytime to see this dashboard. When you are ready to build something, just describe it: Claude will enter plan mode, write a plan file, and create MCP items to track the work automatically."*

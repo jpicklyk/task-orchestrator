@@ -51,7 +51,7 @@ hold the duty.
 The built-in classes are `deviation` and `question`; `attempt-cap` is raised by the server only.
 A custom class must be declared under
 `decision_classes:` in config, or the raise fails `invalid_request /class`. See
-`/task-orchestrator:manage-schemas` (Decision classes). A class with `answerers: human-only` cannot
+`/task-orchestrator:tune` (decision classes). A class with `answerers: human-only` cannot
 be answered over stdio: the answer needs a credential of kind `human`.
 
 ## 4. Resume only when answered
