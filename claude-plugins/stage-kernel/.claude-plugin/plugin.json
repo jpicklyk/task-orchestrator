@@ -1,0 +1,5 @@
+{
+  "name": "stage-kernel",
+  "version": "0.1.0",
+  "description": "Experimental: stage gates for a session, read from the project's Task Orchestrator config."
+}

@@ -1,0 +1,42 @@
+# A hand-written Task Orchestrator config for the converter and plugin tests. Tests write it into a
+# throwaway project as .taskorchestrator/config.yaml.
+work_item_schemas:
+  feature-task:
+    # A story is built and reviewed on its own.
+    default_traits: []
+    seats:
+      - { name: implementer, phase: work, skills: [task-orchestrator-engineering:implementation-standards, house-style], rules: [closure-notes, zero-warnings] }
+    notes:
+      - { key: acceptance-criteria, role: queue, required: true, seat: orchestrator, maxLength: 3000, description: What done means, guidance: "Number each criterion as AC n." }
+      - { key: implementation-notes, role: work, required: true, seat: implementer, description: What the diff does not show }
+      - { key: session-tracking, role: work, required: true, seat: orchestrator, description: How the run went }
+  bug-fix:
+    # A defect with a known symptom.
+    notes:
+      - { key: diagnosis, role: queue, required: true, seat: orchestrator, description: The cause }
+      - { key: implementation-notes, role: work, required: true, seat: implementer, description: What the diff does not show }
+      - { key: session-tracking, role: work, required: true, seat: orchestrator, description: How the run went }
+  default:
+    notes:
+      - { key: notes, role: work, required: true, description: What was done }
+
+traits:
+  planned:
+    applies_when: The work needs a written plan first.
+    notes:
+      - { key: task-scope, role: queue, required: true, seat: planner, description: The plan }
+  story-review:
+    applies_when: The change is large or risky.
+    notes:
+      - { key: review-checklist, role: review, required: true, seat: reviewer, purpose: findings-register, description: Findings and verdict }
+  needs-test-author:
+    applies_when: Tests should be written blind to the implementation.
+    notes:
+      - { key: test-plan, role: queue, required: true, seat: planner, description: The scenarios }
+      - { key: test-manifest, role: work, required: true, seat: test-author, independent_of: [implementer], description: The tests written }
+  needs-security-review:
+    applies_when: The change touches authentication or secrets.
+    notes:
+      - { key: security-assessment, role: queue, required: true, description: The risks }
+  high-stakes:
+    description: Picks a stronger model and nothing else.
