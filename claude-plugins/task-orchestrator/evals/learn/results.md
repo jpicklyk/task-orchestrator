@@ -63,3 +63,5 @@ One row per case, model and run. How to run: [README.md](README.md).
 | n4-plan-feature | 2026-12-13 | f8d9f7671 | branch, image learn-597f0744 (base 904863bd5), rerun after a network error | claude-opus-5-5 | medium | pass | no |
 | n2-set-up | 2026-12-14 | 92757d090 | before | claude-sonnet-5-5 | medium | pass | no |
 | n2-set-up | 2026-12-14 | 92757d090 | before | claude-opus-5-5 | medium | pass | no |
+| n2-set-up | 2026-12-14 | 7359c074a | after | claude-sonnet-5-5 | medium | pass | no |
+| n2-set-up | 2026-12-14 | 7359c074a | after | claude-opus-5-5 | medium | pass | no |

@@ -10,6 +10,12 @@ from, and cannot be re-read once that folder is gone.
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | 131c8c65a | mid (with skill) | 1 | 29/29 | 29/29 |
 | 2026-12-12 | 131c8c65a | compact-noskill | 1 | 25/29 | 27/29 |
+| 2026-12-13 | 92757d090 | mid, before start | 1 | 29/29 | 29/29 |
+| 2026-12-13 | 92757d090 | compact-noskill, before start | 1 | 26/29 | 26/29 |
+| 2026-12-13 | 7359c074a | mid, after start | 1 | 29/29 | 29/29 |
+| 2026-12-13 | 7359c074a | compact-noskill, after start | 1 | 25/29 | 26/29 |
+| 2026-12-13 | 682dd048c | mid, after start, final text | 1 | 29/29 | 29/29 |
+| 2026-12-13 | 682dd048c | compact-noskill, after start, final text | 1 | 25/29 | 24/29 |
 
 The counts are after the grader fixes below, regraded on the same answers. Every miss below is tagged `skill`
 (the answer is at fault) or `grader`.
