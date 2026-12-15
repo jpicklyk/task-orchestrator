@@ -85,8 +85,8 @@ Misses in these rows are all without the skill. Two probes miss here and not in 
 
 ## P2 recreate, before and after (targeted, Sonnet only)
 
-`c8b1c1f4` holds the old P2, which reads the recorded root and stops on `found`; the new text recreates a `not_found`
-root under its recorded id, after the user agrees. Only the probes the change touches were run, Sonnet at medium effort,
+`c8b1c1f4` holds the old P2, which reads no root and goes on to P4b whenever a `rootId` is recorded; the new text reads
+the root and recreates a `not_found` one under its recorded id, after the user agrees. Only the probes the change touches were run, Sonnet at medium effort,
 one run each, to limit spend: `p2-initialized` and the new `p11-root-missing`. Opus and the other probes were not run.
 
 | Probe | Condition | Old text | New text |
