@@ -1,6 +1,7 @@
 ---
 name: auditing-codebase
 description: "One broad pass over code that already exists: finds where the codebase costs the most to change by measuring churn, complexity and coupling to pick the places to look, then applies design signals, the slop catalog, an architecture pass and a glossary-drift check there, and ranks the candidates Act now, Plan it or Watch. Use when asked to audit, assess the health of or find refactoring candidates in a codebase, a package or a path, and as the method for an auditor reviewing one scoped area. Covers source, tests and the comments in them; document files go to auditing-documentation."
+user-invocable: false
 argument-hint: "[path or area to audit; default: the whole repository]"
 ---
 

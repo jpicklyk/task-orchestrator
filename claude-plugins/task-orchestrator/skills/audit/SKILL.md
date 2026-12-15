@@ -12,7 +12,7 @@ The way in to a multi-agent audit: the user sees what it will run before paying,
 ## Stop first
 
 - **Director mode** (the session context says so): the director guard denies the launch. Say so, offer `/task-orchestrator:director off`, and stop.
-- **The user wants only a cheap single pass** (nothing multi-agent): name `/task-orchestrator:auditing-codebase` for code or `/task-orchestrator:auditing-documentation` for documents, and stop. Read nothing and run nothing.
+- **The user wants only a cheap single pass** (nothing multi-agent): tell the user to ask for it in words (the `auditing-codebase` skill for code, the `auditing-documentation` skill for documents), which loads that skill, and stop. Read nothing and run nothing.
 - **No `--result`:** before you read or run anything, check that you can call a `Workflow` tool: it is in your tool list, or deferred, and then load it with `ToolSearch`. Without it, say that there is no `Workflow` tool here so the audit cannot launch, name the two single-pass skills, and stop. Measuring is pointless when nothing can launch.
 
 With `--result <saved.json>`, skip to [Findings](#findings): an earlier audit is funded without running one.

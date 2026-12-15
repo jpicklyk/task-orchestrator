@@ -164,7 +164,7 @@ Follow rule protocol.orchestrator from the start: the root's served copy (config
 
 ### Ralph as a tier-3 orchestrator
 
-A background agent starts `node scripts/ralph-loop.mjs` with Bash `run_in_background: true` and
+The ralph skill is typed by the user and never loaded by the model; read its recipe (`skills/ralph/SKILL.md`) as a file, and answer a plain "drain the backlog" request by naming `/task-orchestrator:ralph` for the user to type. A background agent starts `node scripts/ralph-loop.mjs` with Bash `run_in_background: true` and
 relays each `TO report:` block it prints per the rules above (Monitor on its output for a mid-run
 pause; otherwise on exit). Ralph prints a `paused` block when it starts waiting on a paused run and a
 `closed` block after its final summary. Ralph cannot SendMessage, never raises or answers a decision,

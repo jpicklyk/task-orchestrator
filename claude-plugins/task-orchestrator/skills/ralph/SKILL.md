@@ -1,6 +1,7 @@
 ---
 name: ralph
-description: "Launcher for the Ralph-style queue drain script - emits the right `node ralph-loop.mjs` invocation based on the user's filter and bounds. The actual loop runs as a Node script that opens one server run and spawns one `claude -p --worktree` per iteration under its own seat; this skill is the configurator, not the loop. Use when a user says: drain the backlog, ralph the queue, run Ralph loop, work the queue, batch through queue items, autonomous queue worker."
+description: "Launcher for the Ralph-style queue drain script, loaded only when the user types /task-orchestrator:ralph - emits the right `node ralph-loop.mjs` invocation based on the user's filter and bounds. The actual loop runs as a Node script that opens one server run and spawns one `claude -p --worktree` per iteration under its own seat; this skill is the configurator, not the loop. Use when the user types it to drain the backlog, ralph the queue, run the Ralph loop, work the queue or batch through queue items."
+disable-model-invocation: true
 argument-hint: "[optional: filter expression like 'tag=bug-fix' or 'type=quick-fix priority=high']"
 ---
 

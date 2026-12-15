@@ -1,6 +1,7 @@
 ---
 name: auditing-documentation
 description: "One broad pass over the documents a project already has: judges each against the reader it serves, finds where it restates the code, drifts from it or leaves a real gap, and ranks the candidates Act now, Plan it or Watch. Reports candidates and edits no file. Use when asked to audit or assess the documents a project has: READMEs, guides, user docs or agent instruction files such as CLAUDE.md or AGENTS.md, and as the method for an auditor reviewing one scoped set of document files."
+user-invocable: false
 argument-hint: "[path or documents to audit; default: every document file in the repository]"
 ---
 

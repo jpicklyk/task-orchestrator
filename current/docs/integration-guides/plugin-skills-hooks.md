@@ -89,12 +89,10 @@ The one most people change is `steering`:
 | `/task-orchestrator:accept` | Give the verdict on a finished item: accept it or send it back |
 | `/task-orchestrator:tune` | Ask how the process is doing or change it: cost and quality, the retrospective record, proposals, gates, note schemas, reviewers and rules |
 | `/task-orchestrator:run-wave` | Run several ready items as one server run, with a seat agent per phase |
-| `/task-orchestrator:ralph` | Drain a queue headlessly, one `claude -p` per item |
+| `/task-orchestrator:ralph` | Drain a queue headlessly, one `claude -p` per item. Typed only: a plain request to drain the backlog does not load it |
 | `/task-orchestrator:director` | Watch runs and answer decisions from a lean session; `off` leaves |
 | `/task-orchestrator:session-retrospective` | Review a finished run and record what to improve |
 | `/task-orchestrator:audit` | Run the priced deep audit of code, documents or both and fund what it finds. Typed only: a plain request to audit does not load it |
-| `/task-orchestrator:auditing-codebase` | Audit code by hand, one scoped pass |
-| `/task-orchestrator:auditing-documentation` | Audit a project's documents |
 
 Claude also runs `status-progression`, `dependency-manager`, `batch-complete` and `create-item` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?", "close out this feature" or "track this". They are not slash commands, and neither are `init`, `configure-server` and `adopt-project-scope`, which `start` loads, or `manage-schemas`, `review-retrospectives` and `review-proposals`, which `tune` uses.
 

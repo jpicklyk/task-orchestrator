@@ -1,6 +1,6 @@
 # Plugin skills
 
-Every skill folder here is flat, because Claude Code discovers a plugin skill only at `skills/<name>/SKILL.md`. This index groups them by class. The class decides the frontmatter: an entry skill or expert override is typed by the user, a mechanics skill is model-only (`user-invocable: false`). The engineering method skills are in the optional `task-orchestrator-engineering` plugin. Where each class's text belongs: [0018](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0018-content-placement.md); the entry skills and their fates: [entry-skills.html](https://github.com/jpicklyk/task-orchestrator/blob/main/design/entry-skills.html). `scripts/tests/skills-index.test.mjs` fails when a skill folder is missing here or sits in two groups.
+Every skill folder here is flat, because Claude Code discovers a plugin skill only at `skills/<name>/SKILL.md`. This index groups them by class. The class decides the frontmatter: an entry skill is typed by the user, a mechanics skill is model-only (`user-invocable: false`), and an expert override is set apart by its own frontmatter, listed below. The engineering method skills are in the optional `task-orchestrator-engineering` plugin. Where each class's text belongs: [0018](https://github.com/jpicklyk/task-orchestrator/blob/main/design/decisions/0018-content-placement.md); the entry skills and their fates: [entry-skills.html](https://github.com/jpicklyk/task-orchestrator/blob/main/design/entry-skills.html). `scripts/tests/skills-index.test.mjs` fails when a skill folder is missing here or sits in two groups.
 
 ## Entry skills
 
@@ -20,12 +20,14 @@ A typed way in for the user.
 
 ## Expert overrides
 
-Callable by the user or the model, but not the usual way in.
+Not the usual way in. Each carries its own frontmatter, not its class's.
 
-- `run-wave`
 - `ralph`
+- `run-wave`
 - `auditing-codebase`
 - `auditing-documentation`
+
+`ralph` is typed only (`disable-model-invocation: true`): a plain request to drain the queue does not load it. `auditing-codebase` and `auditing-documentation` are model-only (`user-invocable: false`): `audit` or a plain request to audit loads them. `run-wave` is both typed and model-loaded.
 
 ## Mechanics skills
 
