@@ -670,7 +670,7 @@ async function main() {
   } else if (got.code === 'not_found' && got.error?.detail?.kind === 'config') {
     rootConfirmed = true; // the root exists, it just has no config yet: the first push is a create
   } else if (got.code === 'not_found' && got.error?.detail?.kind === 'root') {
-    emit(`Task Orchestrator: root ${rootId} not found on this server.`, isFileChanged);
+    emit(`Task Orchestrator: root ${rootId} not found on this server. Run /task-orchestrator:start to recreate it here under the same id.`, isFileChanged);
     return;
   } else {
     emit(`Task Orchestrator: config sync skipped - ${skipReason(got, getRes, 'read')}.`, isFileChanged);

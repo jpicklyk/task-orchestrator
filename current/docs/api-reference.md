@@ -139,6 +139,13 @@ and writes nothing. A `reparent`
 (the item or any descendant moving with it), `trait_change` or `reopen` whose new pin would change an item's lifecycle
 class fails the same way with that `trigger`.
 
+**Root id.** A root `create` (no `parentId`) may name its own `id`, a full UUID: a project's config records its
+`project.rootId`, and a new database recreates that root under the same id, so one committed config serves every
+machine. Each database keeps its own items. Errors, all before any write: `invalid_request` at `/id` (`id` with a
+`parentId`, or a hex prefix); `duplicate` (`detail.existingId`) when an item holds the id; `invalid_request` at `/id`
+when the event log records an item created or deleted under it on this server, since its history would join the new
+root's. An id whose events retention has pruned is no longer known.
+
 **Repin.** `repin` moves the item's pin to the current heads and the base schema its type resolves to now. When the
 recomputed pin equals the stored one nothing is written and no event is recorded (`repinned: false`, `version`
 unchanged); otherwise the item's `version` goes up by one and one `item.pinned` event (reason `repin`) is recorded
@@ -294,7 +301,7 @@ failures; resend with a new key to retry the failed items.
 <!-- generated:tool items_write -->
 Create, update and delete work items or whole trees, one ops[] element each.
 
-**`items_write` op `create`** (knowledge and orchestration profiles; capability `write-items`): Create an item. It starts in queue, or lifecycle-free (no role) when its type's schema has lifecycle: none.
+**`items_write` op `create`** (knowledge and orchestration profiles; capability `write-items`): Create an item. It starts in queue, or lifecycle-free (no role) when its type's schema has lifecycle: none. id recreates a root recorded elsewhere under that id; never an id an item holds or held here.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -315,14 +322,15 @@ Create, update and delete work items or whole trees, one ops[] element each.
 | `links` | array of object | no | Sources this item derives from. |
 | `links[].to` | string | yes | item:<id>#<note key>, or [kind:]slug[#heading]. |
 | `links[].relation` | string: derived_from | no | derived_from (default). |
+| `id` | string | no | Item UUID or 8+ hex prefix; create: a root's full UUID. |
 
-Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `invalid_transition`, `not_found`, `partial_failure`, `schema_violation`, `unavailable`, `unknown_parameter`
+Errors: `ambiguous_id`, `duplicate`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `invalid_transition`, `not_found`, `partial_failure`, `schema_violation`, `unavailable`, `unknown_parameter`
 
 **`items_write` op `update`** (knowledge and orchestration profiles; capability `write-items`): Update an item; absent or null keeps a value, clear nulls optional fields.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | string | yes | Item UUID or 8+ hex prefix. |
+| `id` | string | yes | Item UUID or 8+ hex prefix; create: a root's full UUID. |
 | `expectedVersion` | integer | no | Fails version_conflict if the item is at another version. |
 | `title` | string | no | Item title, max 500 chars. |
 | `type` | string | no | Declared item type; required on create. |
@@ -346,7 +354,7 @@ Errors: `ambiguous_id`, `cycle_detected`, `forbidden`, `idempotency_mismatch`, `
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | string | yes | Item UUID or 8+ hex prefix. |
+| `id` | string | yes | Item UUID or 8+ hex prefix; create: a root's full UUID. |
 | `recursive` | boolean | no | Delete the subtree; required when the item has children. |
 | `expectedVersion` | integer | no | Fails version_conflict if the item is at another version. |
 
@@ -432,7 +440,7 @@ Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invali
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | string | yes | Item UUID or 8+ hex prefix. |
+| `id` | string | yes | Item UUID or 8+ hex prefix; create: a root's full UUID. |
 | `expectedVersion` | integer | no | Fails version_conflict if the item is at another version. |
 
 Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `invalid_transition`, `not_found`, `partial_failure`, `unavailable`, `unknown_parameter`, `version_conflict`

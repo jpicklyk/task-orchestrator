@@ -109,7 +109,21 @@ The target root is the parent of `git rev-parse --path-format=absolute --git-com
 
 ### P2 - Already initialized?
 
-If `<main>/.taskorchestrator/config.yaml` exists with a non-empty `project.rootId`, the project is initialized. Skip to P4b (template), then P5 (push), then the P5b `client.json` step, then Rule seeding, so an already-initialized project still gets its `client.json`. Re-running is idempotent.
+If `<main>/.taskorchestrator/config.yaml` exists with a non-empty `project.rootId`, the project is initialized. Read that root:
+
+```to-call
+{"tool": "items_read", "select": "get", "args": {"itemId": "9f3a1c22"}}
+```
+
+Found: skip to P4b (template), then P5 (push), then the P5b `client.json` step, then Rule seeding, so an already-initialized project still gets its `client.json`. Re-running is idempotent.
+
+`not_found`: the server holds no root with the recorded id, as on a new database or another machine's server. The committed config stays as it is: offer, via `AskUserQuestion`, to recreate the root here under the recorded id (recommended), or abort. Before the create, run the process-schema floor check of P3. The title is `project.name`, else the main checkout's directory name; the `schema_violation` fallback of P3 applies:
+
+```to-call
+{"tool": "items_write", "op": "create", "args": {"id": "ce064d2c-7c03-4eac-ae7d-89a14c2ba273", "title": "<name>", "type": "project", "priority": "low"}}
+```
+
+Then go on as for a found root. Read a refusal from `data.results[0].error`: `invalid_request` at `id` means this server once held an item with that id and never reuses it. Say so, and offer P3 (a new anchor, whose id P4 writes into the committed `project.rootId`) or abort.
 
 ### P3 - Find or create the anchor
 

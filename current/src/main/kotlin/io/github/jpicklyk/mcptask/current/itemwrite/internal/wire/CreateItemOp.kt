@@ -11,6 +11,7 @@ import io.github.jpicklyk.mcptask.current.itemwrite.ItemWriteToolServices
 import io.github.jpicklyk.mcptask.current.knowledge.LinkService
 import io.github.jpicklyk.mcptask.current.knowledge.ResolvedItemDerivedFrom
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
+import io.github.jpicklyk.mcptask.current.model.error.FieldViolation
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.CallContext
@@ -43,7 +44,8 @@ data class CreateItemRequest(
     @Doc(ItemDocs.TAGS) val tags: List<String> = emptyList(),
     @Doc(ItemDocs.TRAITS) val traits: List<String> = emptyList(),
     @Doc(ItemDocs.PROPERTIES) val properties: JsonObject? = null,
-    @Doc(ItemLinkDocs.LINKS) val links: List<ItemLinkSpec> = emptyList()
+    @Doc(ItemLinkDocs.LINKS) val links: List<ItemLinkSpec> = emptyList(),
+    @Doc(ItemDocs.ID) val id: IdRef? = null
 )
 
 /** The wire name of the $(Create create[1]) op. */
@@ -54,7 +56,9 @@ internal object CreateItemOp {
 internal fun createItemOp(): OpSpec<ItemWriteToolServices, CreateItemRequest, ItemWriteResult, ItemWriteStoreProvider> =
     OpSpec(
         name = CreateItemOp.NAME,
-        doc = "Create an item. It starts in queue, or lifecycle-free (no role) when its type's schema has lifecycle: none.",
+        doc =
+            "Create an item. It starts in queue, or lifecycle-free (no role) when its type's schema has lifecycle: none. " +
+                "id recreates a root recorded elsewhere under that id; never an id an item holds or held here.",
         capability = ApiCapability.WRITE_ITEMS,
         profiles = knowledge(),
         services = ItemWriteToolServices::class,
@@ -66,6 +70,7 @@ internal fun createItemOp(): OpSpec<ItemWriteToolServices, CreateItemRequest, It
                 ErrorCode.AMBIGUOUS_ID,
                 ErrorCode.SCHEMA_VIOLATION,
                 ErrorCode.INVALID_TRANSITION,
+                ErrorCode.DUPLICATE,
                 ErrorCode.FORBIDDEN,
                 ErrorCode.UNAVAILABLE
             ),
@@ -77,6 +82,11 @@ private suspend fun WriteScope<ItemWriteStoreProvider>.createItem(
     ctx: CallContext,
     req: CreateItemRequest
 ): Outcome<ItemWriteResult> {
+    val chosenId =
+        when (val r = chosenRootId(req)) {
+            is Outcome.Err -> return r
+            is Outcome.Ok -> r.value
+        }
     // Every scope rejection precedes any write.
     val parentId: UUID? =
         when (val ref = req.parentId) {
@@ -100,7 +110,7 @@ private suspend fun WriteScope<ItemWriteStoreProvider>.createItem(
     (ScopeGuard.checkTagWrite(ctx.scope, null, joinTags(req.tags)) as? Outcome.Err)?.let { return it }
 
     // Declared sources: parsed, their note items scope-checked, then resolved in the new item's root, before any write.
-    val id = UUID.randomUUID()
+    val id = chosenId ?: UUID.randomUUID()
     var linkRootId = id
     var resolvedLinks = emptyList<ResolvedItemDerivedFrom>()
     if (req.links.isNotEmpty()) {
@@ -129,6 +139,7 @@ private suspend fun WriteScope<ItemWriteStoreProvider>.createItem(
     val command =
         ItemCreateCommand(
             id = id,
+            idChosen = chosenId != null,
             parentId = parentId,
             title = req.title,
             description = req.description,
@@ -151,4 +162,16 @@ private suspend fun WriteScope<ItemWriteStoreProvider>.createItem(
             Outcome.Ok(ItemWriteResult(id = created.value.id, version = created.value.version))
         }
     }
+}
+
+/** The UUID a root create asks for, or null when it names none. Only a root create takes one, and only in full. */
+private fun chosenRootId(req: CreateItemRequest): Outcome<UUID?> {
+    val ref = req.id ?: return Outcome.Ok(null)
+    if (req.parentId != null) {
+        return Outcome.Err(invalidFields(listOf(FieldViolation("/id", "only a root create takes id; omit parentId", ref.raw))))
+    }
+    if (!IdRef.isFullUuid(ref.raw)) {
+        return Outcome.Err(invalidFields(listOf(FieldViolation("/id", "must be a full UUID on create", ref.raw))))
+    }
+    return Outcome.Ok(UUID.fromString(ref.raw))
 }
