@@ -1,6 +1,6 @@
 ---
 name: run-wave
-description: "Front door for running a multi-item wave of work items through a generated run plan: resolves the ready frontier, derives each item's seat stages, opens a server run and executes the plan (Workflow tool, or direct Agent dispatch when it is unavailable). Use when a user says: run the wave, launch the wave, run a wave over <feature>, run these ready items as a wave, run-wave, resume run r-..., or when a task notification arrives from task-orchestrator:implement-wave. Not for a single Direct-tier fix (status-progression or a direct dispatch) or headless queue draining (ralph)."
+description: "Front door for running a multi-item wave of work items through a generated run plan: resolves the ready frontier, derives each item's seat stages, opens a server run and executes the plan (Workflow tool, or direct Agent dispatch when it is unavailable). Use when a user says: run the wave, launch the wave, run a wave over <feature>, run these ready items as a wave, run-wave, resume run r-..., or when a task notification arrives from task-orchestrator:implement-wave. Not for a single Direct-tier fix (status-progression or a direct dispatch) or headless queue draining (the user types `/task-orchestrator:ralph` for that; the model never loads it)."
 argument-hint: "[ancestorId | itemIds] [--method A|B] [--mode shared|per-item] [--worktree <path> --branch <name>] [--resume <runId>] [--altitude-safe]"
 ---
 
@@ -228,7 +228,7 @@ pointer line in `run-pointers` (or `session-tracking`) pointing at a closed run 
 - `references/method-b.md` — the direct-Agent-dispatch loop `step` runs when `Workflow` is unavailable or the plan picks Method B, and the degradations Method B declares relative to Method A.
 - `references/code-mode.md` - the step loop script for a Code Mode session.
 - `/status-progression` — for a single item's own advance/gate state outside a run plan.
-- `/ralph` — for headless, unattended queue draining instead of an interactive run plan.
+- Headless, unattended queue draining instead of an interactive run plan is `/task-orchestrator:ralph`, which only the user types: name the command, never load the skill.
 - `/session-retrospective --run <runId>` — the retrospective scoped to this run's members (pass the
   server run id).
 - The project's own workflow skill that hands a wave to this one, for Parallel-tier and
