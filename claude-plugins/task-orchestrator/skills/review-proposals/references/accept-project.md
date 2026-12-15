@@ -40,7 +40,7 @@ The project-scoped Accept path of review-proposals Step 5. The `proposal` note i
 
 ## Troubleshooting
 
-**`version_conflict` on a config push.** The head moved since this workspace last read it (another session, `manage-schemas` or `quick-start` pushed). `get` the head, diff, show the user exactly what differs, and after explicit confirmation re-push with the new head version as `expectedVersion`. `force: true` bypasses only the superseded-content guard (local text equal to an older version), never the compare-and-set.
+**`version_conflict` on a config push.** The head moved since this workspace last read it (another session or `manage-schemas` pushed). `get` the head, diff, show the user exactly what differs, and after explicit confirmation re-push with the new head version as `expectedVersion`. `force: true` bypasses only the superseded-content guard (local text equal to an older version), never the compare-and-set.
 
 **`config_invalid` on push.** The element error carries `error.detail.errors`; `validate` reports the same problems as `valid: false` with `errors`. The usual cause is a section written at the top level that belongs under `extensions.claude-code` (`retrospective`, `orchestration`, `actor_attribution`).
 

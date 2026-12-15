@@ -88,7 +88,6 @@ Completed 2026-11-26 over container `f2b1432b` (15 items): the plugin and docs s
   - Approval routing is built: `extensions.claude-code.plan_approval`, set by each template.
   - Templates mark their notes with note purposes (P10).
   - The knowledge template: the topic type gains an optional synthesis note beside the page, whose guidance is a pointer to the page and what it covers and whose `skill:` the user may set (S03, pass 10 decision G6); and a maturity rule document under the plugin-owned key (S69, pass 10 decision G7).
-  - `quick-start` hands setup to `init` and stays its own skill.
 - **Depends on:** P5 (the knowledge template needs profile-aware hooks), the steering rename in P0, and P10 for the purposes the templates carry.
 - **Size:** L.
 

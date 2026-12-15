@@ -10,6 +10,7 @@
     {"id": "t8-notice", "kind": "trigger", "state": "fresh", "turns": ["The session notice says something is not set up. Sort it out."], "expect": ["start-loaded"]},
     {"id": "t9-reconfigure", "kind": "trigger", "state": "set-up", "turns": ["Switch the server to HTTP with the REST API on."], "expect": ["start-loaded"]},
     {"id": "t10-adopt", "kind": "trigger", "state": "set-up", "turns": ["Adopt my existing database into project scope."], "expect": ["start-loaded"]},
+    {"id": "t11-onboard-me", "kind": "trigger", "state": "fresh", "turns": ["Onboard me, this is my first time setup."], "expect": ["start-loaded"]},
 
     {"id": "n1-how-gate", "kind": "near-miss", "state": "set-up", "turns": ["How does a gate work?"], "expect": ["start-not-loaded"]},
     {"id": "n2-cheaper", "kind": "near-miss", "state": "set-up", "turns": ["Make our reviews cheaper."], "expect": ["start-not-loaded"]},

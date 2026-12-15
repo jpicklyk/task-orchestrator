@@ -31,14 +31,21 @@
       "kind": "trigger",
       "template": "software-delivery",
       "turns": ["Help me learn task orchestrator."],
-      "expect": ["learn-loaded", "quick-start-not-loaded", "no-writes", "only-learn"]
+      "expect": ["learn-loaded", "start-not-loaded", "no-writes", "only-learn"]
     },
     {
       "id": "t5-how-do-i-use-this",
       "kind": "trigger",
       "template": "software-delivery",
       "turns": ["How do I use this?"],
-      "expect": ["learn-loaded", "quick-start-not-loaded", "no-writes", "only-learn"]
+      "expect": ["learn-loaded", "start-not-loaded", "no-writes", "only-learn"]
+    },
+    {
+      "id": "t6-plan-mode",
+      "kind": "trigger",
+      "template": "software-delivery",
+      "turns": ["How does plan mode work?"],
+      "expect": ["learn-loaded", "start-not-loaded", "no-writes", "only-learn"]
     },
     {
       "id": "n1-needs-me",
@@ -80,7 +87,14 @@
       "kind": "near-miss",
       "template": "software-delivery",
       "turns": ["Get started."],
-      "expect": ["learn-not-loaded", "quick-start-loaded"]
+      "expect": ["learn-not-loaded", "start-loaded"]
+    },
+    {
+      "id": "n7-onboard-me",
+      "kind": "near-miss",
+      "template": "software-delivery",
+      "turns": ["Onboard me."],
+      "expect": ["learn-not-loaded", "start-loaded"]
     },
     {
       "id": "b1-why-blocked",

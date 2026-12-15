@@ -24,7 +24,7 @@ test('LE1 frontmatter: model- and user-invocable, the description holds the trig
     assert.ok(description.includes(phrase), phrase);
   }
   const notFor = description.slice(description.indexOf('Not for:'));
-  for (const name of ['work-summary', 'start', 'quick-start', 'manage-schemas', 'shape', 'accept']) assert.ok(notFor.includes(`(${name})`), name);
+  for (const name of ['work-summary', 'start', 'manage-schemas', 'shape', 'accept']) assert.ok(notFor.includes(`(${name})`), name);
 });
 
 test('LE2 the body is at most 110 lines', () => {
@@ -62,8 +62,9 @@ test('LE6 the skill index lists it under Entry skills and the plugin guide has i
   assert.ok(guide.includes('| `/task-orchestrator:learn` |'));
 });
 
-test('LE7 quick-start no longer claims the questions learn answers', () => {
-  const description = read(join(PLUGIN, 'skills', 'quick-start', 'SKILL.md')).match(/^description: (.*)$/m)[1];
-  for (const phrase of ['how do I use this', 'what can this MCP do', 'help me learn']) assert.ok(!description.includes(phrase), phrase);
-  assert.ok(description.includes('(learn)'));
+test('LE7 the description sends getting started to start, and no skill is named quick-start', () => {
+  const description = JSON.parse(field('description'));
+  const notFor = description.slice(description.indexOf('Not for:'));
+  assert.ok(notFor.includes('getting started (start)'));
+  assert.ok(!existsSync(join(PLUGIN, 'skills', 'quick-start')));
 });

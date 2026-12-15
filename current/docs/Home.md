@@ -11,6 +11,7 @@ Start with the [Field Guide](https://jpicklyk.github.io/task-orchestrator/field-
 | [Quick Start](quick-start.md) | Install the server and the plugin, and create a first item |
 | [Bare MCP](integration-guides/bare-mcp.md) | Use the tools from any MCP client, without the plugin |
 | [Workflow Guide](workflow-guide.md) | Learn how the calls fit together: roles, notes, dependencies, runs and decisions |
+| [Plan Mode and Tracking](plan-mode-and-tracking.md) | See how an approved plan becomes items on the board, and what `plan_approval` does next |
 | [Note Schemas](integration-guides/note-schemas.md) | Gate each phase on the notes an agent must write |
 | [Reporting](reporting.md) | Pick the `report` select that answers your question |
 | [Plugin: Skills and Hooks](integration-guides/plugin-skills-hooks.md) | Install the Claude Code plugin and find its commands |
