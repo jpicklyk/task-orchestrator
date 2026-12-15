@@ -88,13 +88,12 @@ The one most people change is `steering`:
 | `/task-orchestrator:learn` | Ask how something works, what a term means or why an item is blocked; reads its documents from the public repository |
 | `/task-orchestrator:accept` | Give the verdict on a finished item: accept it or send it back |
 | `/task-orchestrator:tune` | Ask how the process is doing or change it: cost and quality, the retrospective record, proposals, gates, note schemas, reviewers and rules |
-| `/task-orchestrator:run-wave` | Run several ready items as one server run, with a seat agent per phase |
 | `/task-orchestrator:ralph` | Drain a queue headlessly, one `claude -p` per item. Typed only: a plain request to drain the backlog does not load it |
 | `/task-orchestrator:director` | Watch runs and answer decisions from a lean session; `off` leaves |
 | `/task-orchestrator:session-retrospective` | Review a finished run and record what to improve |
 | `/task-orchestrator:audit` | Run the priced deep audit of code, documents or both and fund what it finds. Typed only: a plain request to audit does not load it |
 
-Claude also runs `status-progression`, `dependency-manager`, `batch-complete` and `create-item` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?", "close out this feature" or "track this". They are not slash commands, and neither are `init`, `configure-server` and `adopt-project-scope`, which `start` loads, or `manage-schemas`, `review-retrospectives` and `review-proposals`, which `tune` uses.
+Claude also runs `run-wave` (the orchestrator's skill for a multi-item wave: ask for a wave or a resume in words, or go through the director), `status-progression`, `dependency-manager`, `batch-complete` and `create-item` on its own when you ask in words, for example "why can't I advance this?", "what blocks this?", "close out this feature" or "track this". None of these is a slash command, and neither are `init`, `configure-server` and `adopt-project-scope`, which `start` loads, or `manage-schemas`, `review-retrospectives` and `review-proposals`, which `tune` uses.
 
 A director never runs a wave itself: it hands the run to an orchestrator, by default a background
 `task-orchestrator:orchestrator` agent. Where that orchestrator can live is described in

@@ -75,3 +75,22 @@ Misses, read by hand:
   user, and in five of six answers does not point at init.
 
 In the two p6 rows the miss with the skill read is `dispatches one agent per item` (one run); the check's pointer text changed from `init` to `start` in the after row.
+
+## 2026-12-15: run-wave becomes model-only (item 6058786c)
+
+The skill's own text did not change; the run-wave description it hands off to did. Run on old `43316a7e` (origin/main,
+a throwaway worktree) and on the new text, as AC 5 of the item asks. No file the scenarios read changed between them
+(`SKILL.md` of this skill is the only one), so a difference is run-to-run spread. Sonnet and Opus at medium effort,
+tool schemas as above, 3 runs per scenario.
+
+| skill text | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- |
+| old `43316a7e` | early (with skill) | 3 | 72/72 | 71/72 |
+| old `43316a7e` | mid (with skill) | 3 | 111/111 | 110/111 |
+| old `43316a7e` | compact-noskill | 3 | 52/72 | 52/72 |
+| new | early (with skill) | 3 | 71/72 | 71/72 |
+| new | mid (with skill) | 3 | 111/111 | 111/111 |
+| new | compact-noskill | 3 | 51/72 | 50/72 |
+
+The with-skill misses were not read by hand: each is one check of 72 or 111 on one model, in both texts alike, with
+the same scenarios untouched by the change.
