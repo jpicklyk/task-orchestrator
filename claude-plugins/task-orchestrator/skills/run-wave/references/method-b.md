@@ -74,5 +74,5 @@ they are known, accepted gaps relative to Method A, not bugs to silently work ar
 A **Delegated-tier single item** (not part of a multi-item wave) dispatched through the project's own workflow
 stays on that workflow's Delegated path rather than going through Method B — this run
 plan machinery is for multi-item waves. If you find yourself about to run Method B over exactly
-one item outside an explicit `/task-orchestrator:run-wave` invocation, stop and use the Delegated
+one item outside a load of the run-wave skill for a wave, stop and use the Delegated
 path instead.

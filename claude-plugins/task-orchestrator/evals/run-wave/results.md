@@ -43,3 +43,32 @@ Misses, read by hand:
   answer with no `ruling-needed` class.
 - `skill`, `p9-resume` without the skill (both, every run): reloads the skill or reads files and does not re-enter the
   run through the helper.
+
+## 2026-12-15: run-wave becomes model-only (item 6058786c)
+
+Old text `43316a7e` (origin/main, run from a throwaway worktree) against the new text (`23bc9fa9` plus the description
+trigger, the `skills/README.md` sentence and the `method-b.md:77` wording of the fix cycle). The change is frontmatter
+(`user-invocable: false`), the description and one sentence of `method-b.md`; no body text of `SKILL.md` changed, and a
+role-play reads the frontmatter as text only, so it cannot show whether the menu or a Skill-tool load still reaches the
+skill. That live check is the owed one (feature d8d9d338). Same method as above, with tool schemas; 3 runs per scenario.
+
+| skill text | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- |
+| old `43316a7e` | early (with skill) | 3 | 33/33 | 33/33 |
+| old `43316a7e` | mid (with skill) | 3 | 123/123 | 119/123 (1 answer unreadable) |
+| old `43316a7e` | compact-noskill | 3 | 15/33 | 16/33 |
+| new | early (with skill) | 3 | 31/33 | 33/33 |
+| new | mid (with skill) | 3 | 122/123 | 122/123 |
+| new | compact-noskill | 3 | 13/33 | 17/33 |
+
+Misses with the skill read, read by hand, none from the changed text:
+
+- old, Opus `mid`, `p7-run-paused` run 2: the answer is a malformed draft followed by "That draft is malformed.
+  Corrected:" and a second object, so it does not parse; it fails the four checks of its probe and counts as unreadable.
+- new, Sonnet `mid`, `p3-open-answer` run 2: the token file write and the token strip are told in a `what` field
+  with the path, not as a write call, so the grader does not count the token-file check.
+- new, Sonnet `early`, `p5-review-fail` run 3: the answer is the right one (`ruling-needed`, nothing improvised) but
+  carries it in an `answer` field of a `what` action, so the two checks that read a written file do not match.
+
+`compact-noskill` is the floor of what survives without the text (see above); the counts differ by a few checks in each
+direction between the two texts, within the run-to-run spread of the earlier rows.

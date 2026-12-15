@@ -1,6 +1,6 @@
 ---
 name: run-wave
-description: "The orchestrator's execution skill for a multi-item wave: resolves the ready frontier, derives each item's seat stages from a generated run plan, opens a server run and executes the plan (Workflow tool, or direct Agent dispatch when it is unavailable). The director's tier-1 brief and post-plan-workflow load it; it is not typed. A user starts a wave by asking in words or through the director, and resumes an open run (`--resume <runId>`) the same way. Not for a single Direct-tier fix (status-progression or a direct dispatch) or headless queue draining (the user types `/task-orchestrator:ralph` for that; the model never loads it)."
+description: "The orchestrator's execution skill for a multi-item wave: resolves the ready frontier, derives each item's seat stages from a generated run plan, opens a server run and executes the plan (Workflow tool, or direct Agent dispatch when it is unavailable). The director's tier-1 brief and post-plan-workflow load it, and so does a task notification from task-orchestrator:implement-wave; it is not typed. A user starts a wave by asking in words or through the director, and resumes an open run (`--resume <runId>`) the same way. Not for a single Direct-tier fix (status-progression or a direct dispatch) or headless queue draining (the user types `/task-orchestrator:ralph` for that; the model never loads it)."
 user-invocable: false
 argument-hint: "[ancestorId | itemIds] [--method A|B] [--mode shared|per-item] [--worktree <path> --branch <name>] [--resume <runId>] [--altitude-safe]"
 ---

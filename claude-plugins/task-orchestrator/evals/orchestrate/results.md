@@ -98,3 +98,12 @@ Misses, read by hand:
   Two more runs a side split the same way (`none` once in each), so it is run-to-run variance.
 
 Three Sonnet answers were not valid JSON (one before, two after); each of those cells was run once more.
+
+## 2026-12-15: run-wave becomes model-only (item 6058786c): not run
+
+Not run, before or after. The set answers one subagent per cell (48 cells per model and text, so 192 for the two
+models on both texts), and none of the eleven files its scenarios read (`read_in_order` and `may_open` of
+`scenarios.json`, `scenarios-labels.json` and `scenarios-gates.json`) differs between old `43316a7e` and the new text:
+`git diff origin/main -- <file>` is empty for each. The only run-wave file the set reads is
+`run-wave/references/post-run.md`, which this change did not touch. A run would score the same text twice. If the item's
+AC 5 is read as wanting the numbers anyway, say so and the set is run as its README says.
