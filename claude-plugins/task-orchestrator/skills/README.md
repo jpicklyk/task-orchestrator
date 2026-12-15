@@ -27,7 +27,7 @@ Not the usual way in. Each carries its own frontmatter, not its class's.
 - `auditing-codebase`
 - `auditing-documentation`
 
-`ralph` is typed only (`disable-model-invocation: true`): a plain request to drain the queue does not load it. `run-wave`, `auditing-codebase` and `auditing-documentation` are model-only (`user-invocable: false`): a session that runs a wave loads `run-wave`, and `audit` or a plain request to audit loads the auditing skills.
+`ralph` is typed only (`disable-model-invocation: true`): a plain request to drain the queue does not load it. `auditing-codebase` and `auditing-documentation` are model-only (`user-invocable: false`): `audit` or a plain request to audit loads them. `run-wave` is both typed and model-loaded.
 
 ## Mechanics skills
 
