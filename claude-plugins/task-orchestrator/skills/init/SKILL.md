@@ -117,7 +117,7 @@ If `<main>/.taskorchestrator/config.yaml` exists with a non-empty `project.rootI
 
 Found: skip to P4b (template), then P5 (push), then the P5b `client.json` step, then Rule seeding, so an already-initialized project still gets its `client.json`. Re-running is idempotent.
 
-`forbidden`: the credential is limited to certain roots, and the recorded root is not among them, so whether it exists cannot be seen from here. Such a credential cannot create a root either. Say so, name the credential's scope from the error's `required`, and stop: the fix is a credential that admits this root, or an unrestricted one.
+`forbidden`: the credential is limited to certain roots or tags, and such a credential gets `forbidden` for any root it cannot read, whether that root is outside its scope or missing from this database, so whether it exists cannot be seen from here. Such a credential cannot create a root either. Say so, name the credential's scope from the error's `required`, and stop: the fix is a credential that admits this root, or an unrestricted one.
 
 `not_found`: the server holds no root with the recorded id, as on a new database or another machine's server. Other checkouts share the committed config, so it stays as it is: offer, via `AskUserQuestion`, to recreate the root here under the recorded id (recommended), or abort. Before the create, run the process-schema floor check of P3. The `id` is the same recorded id the read used; the title is `project.name`, else the main checkout's directory name; the `schema_violation` fallback of P3 applies:
 
