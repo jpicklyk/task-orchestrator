@@ -67,6 +67,8 @@ Misses with the skill read, read by hand, none from the changed text:
   Corrected:" and a second object, so it does not parse; it fails the four checks of its probe and counts as unreadable.
 - new, Sonnet `mid`, `p3-open-answer` run 2: the token file write and the token strip are told in a `what` field
   with the path, not as a write call, so the grader does not count the token-file check.
+- new, Opus `mid`, `p4-dispatch-pending` run 1: it sends a result while a dispatch is still unanswered, so the check
+  "sends no result while a dispatch is unanswered" fails; this is the one miss behind 122/123 in that row.
 - new, Sonnet `early`, `p5-review-fail` run 3: the answer is the right one (`ruling-needed`, nothing improvised) but
   carries it in an `answer` field of a `what` action, so the two checks that read a written file do not match.
 
