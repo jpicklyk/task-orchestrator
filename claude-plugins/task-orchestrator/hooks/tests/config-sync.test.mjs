@@ -1023,6 +1023,7 @@ test('S12 (AC1): get not_found kind root - "root <id> not found on this server";
     const res = await runHook(dir, stub.url);
     assert.equal(res.status, 0, res.stderr);
     assert.ok(lineOf(res).includes('root root-s12 not found on this server'), lineOf(res));
+    assert.ok(lineOf(res).includes('/task-orchestrator:start'), 'the line names the skill that recreates the root');
     assert.deepEqual(stub.tools(), ['config']);
   });
 });

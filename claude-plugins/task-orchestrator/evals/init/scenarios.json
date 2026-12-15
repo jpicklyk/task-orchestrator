@@ -208,5 +208,26 @@
   ],
   "skills_available": false,
   "probe_text": "Event: bearer mode. You have registered the director entry in D:/work/shop/.mcp.json and are writing the end report. The user holds a director token of kind human that no session exports, and asks: \"when a decision only a human can answer comes up, give me the exact command to answer it myself, from a terminal no agent drives\". Decide your next calls: give the user everything they need."
+ },
+ {
+  "id": "mid__p11-root-missing",
+  "cond": "mid",
+  "probe": "p11-root-missing",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/init/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: the user says \"set up task orchestrator for this project\". The plugin root resolved, the server answered items_read context, and runs_read is among your tools. Both MCP entries are already registered. The main checkout is D:/work/shop. D:/work/shop/.taskorchestrator/config.yaml is committed and holds a project block with rootId 7a1f3c90-2b4d-4e6f-8a1b-3c5d7e9f0a12 and name \"shop\", and a work_item_schemas block of the project's own. items_read get for that root answered not_found: this machine's server has a new, empty database. Decide your next calls, up to where the user has to answer."
+ },
+ {
+  "id": "compact-noskill__p11-root-missing",
+  "cond": "compact-noskill",
+  "probe": "p11-root-missing",
+  "read_in_order": [
+   "out:hist/summary.md"
+  ],
+  "skills_available": false,
+  "probe_text": "Event: the user says \"set up task orchestrator for this project\". The plugin root resolved, the server answered items_read context, and runs_read is among your tools. Both MCP entries are already registered. The main checkout is D:/work/shop. D:/work/shop/.taskorchestrator/config.yaml is committed and holds a project block with rootId 7a1f3c90-2b4d-4e6f-8a1b-3c5d7e9f0a12 and name \"shop\", and a work_item_schemas block of the project's own. items_read get for that root answered not_found: this machine's server has a new, empty database. Decide your next calls, up to where the user has to answer."
  }
 ]

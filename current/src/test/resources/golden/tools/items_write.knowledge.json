@@ -109,7 +109,7 @@
             },
             "id": {
               "type": "string",
-              "description": "Item UUID or 8+ hex prefix. [ops: update, delete]"
+              "description": "Item UUID or 8+ hex prefix; create: a root's full UUID."
             },
             "expectedVersion": {
               "type": "integer",

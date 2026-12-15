@@ -33,8 +33,6 @@ import java.util.UUID
 /** The most ids `decisionIds` takes. */
 private const val MAX_DECISION_IDS = 50
 
-private val FULL_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-
 /** `decisions_read list`: the decision inbox, newest first, with the decision classes in force on the roots it shows. */
 internal val decisionsListSelect =
     SelectSpec.PagedWith<RunToolServices, DecisionsListRequest, JsonObject>(
@@ -196,7 +194,7 @@ private fun decisionIds(raw: List<String>?): Outcome<List<UUID>?> {
     val faults = ArrayList<FieldViolation>()
     val out = ArrayList<UUID>(raw.size)
     raw.forEachIndexed { i, text ->
-        if (FULL_UUID.matches(text)) {
+        if (IdRef.isFullUuid(text)) {
             out += UUID.fromString(text)
         } else {
             faults += FieldViolation("/decisionIds/$i", "must be a full UUID", text)

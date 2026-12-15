@@ -621,7 +621,7 @@ Profiles: knowledge, orchestration.
 await tools['mcp__mcp-task-orchestrator__items_write']({ops: [{op: 'create', title, type}]});
 ```
 
-Optional: `parentId`, `description`, `summary`, `statusLabel`, `priority`, `complexity`, `rank`, `requiresVerification`, `metadata`, `tags`, `traits`, `properties`, `links`, `idempotencyKey`.
+Optional: `parentId`, `description`, `summary`, `statusLabel`, `priority`, `complexity`, `rank`, `requiresVerification`, `metadata`, `tags`, `traits`, `properties`, `links`, `id`, `idempotencyKey`.
 
 Required nested: `links[].to`.
 

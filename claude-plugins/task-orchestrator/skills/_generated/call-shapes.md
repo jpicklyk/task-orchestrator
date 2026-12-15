@@ -772,8 +772,9 @@ Profiles: knowledge, orchestration; capability `write-items`.
 | `links` | array of object | no |
 | `links[].to` | string | yes |
 | `links[].relation` | string: derived_from | no |
+| `id` | string | no |
 
-Errors: `ambiguous_id`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `invalid_transition`, `not_found`, `partial_failure`, `schema_violation`, `unavailable`, `unknown_parameter`
+Errors: `ambiguous_id`, `duplicate`, `forbidden`, `idempotency_mismatch`, `internal`, `invalid_request`, `invalid_transition`, `not_found`, `partial_failure`, `schema_violation`, `unavailable`, `unknown_parameter`
 
 <a id="items_write-update"></a>
 ### `items_write` op `update`

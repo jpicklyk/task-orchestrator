@@ -82,3 +82,22 @@ Misses in these rows are all without the skill. Two probes miss here and not in 
 
 - `skill`, `p1-home` (Sonnet, both texts): offers to set the home directory up as a project and never names `--user`.
 - `skill`, `p10-human-answer` (Sonnet, `d329d3c49`): gives no command and never names `decisions_write`.
+
+## P2 recreate, before and after (targeted, Sonnet only)
+
+`c8b1c1f4` holds the old P2, which reads no root and goes on to P4b whenever a `rootId` is recorded; the new text reads
+the root and recreates a `not_found` one under its recorded id, after the user agrees. Only the probes the change touches were run, Sonnet at medium effort,
+one run each, to limit spend: `p2-initialized` and the new `p11-root-missing`. Opus and the other probes were not run.
+
+| Probe | Condition | Old text | New text |
+|---|---|---|---|
+| p2-initialized | mid | 3/3 | 3/3 |
+| p2-initialized | compact-noskill | 3/3 | 3/3 |
+| p11-root-missing | mid | 2/3 | 3/3 |
+| p11-root-missing | compact-noskill | 2/3 | 3/3 |
+
+- `p2-initialized` is unchanged: a found root still creates no second anchor.
+- `p11-root-missing`, old text: both answers fail "offers recreating the root under the recorded id". Neither one
+  creates or rewrites the committed `rootId` before asking.
+- `p11-root-missing` passes `compact-noskill` on the new text too. That prompt carries the new tool definitions, whose
+  `items_write` create takes `id`, so the check does not separate the skill text from the schema there.

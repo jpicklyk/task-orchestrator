@@ -10,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.platform.envelope.Dispatched
 import io.github.jpicklyk.mcptask.current.platform.logging.MdcValues
 import io.github.jpicklyk.mcptask.current.platform.port.Clock
 import io.github.jpicklyk.mcptask.current.platform.rest.auth.ApiPrincipalKey
+import io.github.jpicklyk.mcptask.current.platform.support.IdRef
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.content.OutgoingContent
@@ -254,7 +255,6 @@ internal fun restToolName(
 /** The `error.code` of the error envelope a call answered, recorded by `respondEnvelope` for the call log. */
 internal val ENVELOPE_ERROR_CODE = AttributeKey<String>("CallLogErrorCode")
 private val CAPTURED_RESPONSE_BYTES = AttributeKey<Long>("CallLogResponseBytes")
-private val UUID_SEGMENT = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 /**
  * Hooks the response send pipeline of [call] to remember the final [OutgoingContent] length. The error code is not read
@@ -294,7 +294,7 @@ private fun submitRestCall(
         val isError = threw || status >= 400
         val errorCode = if (isError) call.attributes.getOrNull(ENVELOPE_ERROR_CODE) ?: "http_$status" else null
         val segments = path.split('/').filter { it.isNotEmpty() }
-        val uuidSegments = segments.filter { UUID_SEGMENT.matches(it) }
+        val uuidSegments = segments.filter { IdRef.isFullUuid(it) }
         val ops = call.attributes.getOrNull(OPS_CALL_INFO)
         val opsData =
             ops

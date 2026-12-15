@@ -42,7 +42,7 @@ enum class ClearField {
 
 /** Field documentation shared by the ops: a field in two ops must carry the same text (one generated schema). */
 internal object ItemDocs {
-    const val ID = "Item UUID or 8+ hex prefix."
+    const val ID = "Item UUID or 8+ hex prefix; create: a root's full UUID."
     const val TITLE = "Item title, max 500 chars."
     const val TYPE = "Declared item type; required on create."
     const val PARENT_ID = "Parent id; omit for a root. Update moves the item."

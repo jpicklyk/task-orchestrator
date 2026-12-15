@@ -39,6 +39,9 @@ internal object ItemsWriteParity {
 
     private val caps = setOf(ApiCapability.READ, ApiCapability.WRITE_ITEMS)
     val writer = ParityToken("iw-parity-writer", caps)
+
+    /** The id [createChosenIdHappy] recreates a root under; no seeded item holds it. */
+    const val CHOSEN_ROOT = "c0de0001-0000-4000-8000-0000000000aa"
     val rootScoped = ParityToken("iw-parity-root", caps, rootIds = setOf(r1))
     val tagScoped = ParityToken("iw-parity-tag", caps, tagsInclude = setOf("alpha"))
     val readOnly = ParityToken("iw-parity-read", setOf(ApiCapability.READ))
@@ -107,6 +110,19 @@ internal object ItemsWriteParity {
             expectDbChanged = true
         )
 
+    /** A root create that names its own id (a root recorded elsewhere, recreated here). */
+    val createChosenIdHappy =
+        scenario(
+            "items_write create happy with a chosen root id",
+            "create",
+            ParityKind.HAPPY,
+            writer,
+            ops(create("Recreated", ""","id":"$CHOSEN_ROOT"""")),
+            200,
+            expectContains = listOf("\"id\":\"$CHOSEN_ROOT\"", "\"summary\":{\"ok\":1,\"failed\":0}"),
+            expectDbChanged = true
+        )
+
     val updateHappy =
         scenario(
             "items_write update happy",
@@ -148,7 +164,7 @@ internal object ItemsWriteParity {
         )
 
     /** Scenarios whose writes carry generated ids or transport-dependent event hosts; run by the test's own runner. */
-    val writing: List<ParityScenario> = listOf(createHappy, updateHappy, deleteHappy, repinHappy)
+    val writing: List<ParityScenario> = listOf(createHappy, createChosenIdHappy, updateHappy, deleteHappy, repinHappy)
 
     /** Scenarios that leave the database unchanged: the shared harness compares them as is. */
     val nonWriting: List<ParityScenario> =
@@ -361,6 +377,9 @@ class ItemsWriteParityTest {
 
     @Test
     fun `S6 create happy agrees across MCP and REST once generated ids are normalized`(): Unit = runWriting(ItemsWriteParity.createHappy)
+
+    @Test
+    fun `S6 create with a chosen root id agrees across MCP and REST`(): Unit = runWriting(ItemsWriteParity.createChosenIdHappy)
 
     @Test
     fun `S6 update happy agrees across MCP and REST`(): Unit = runWriting(ItemsWriteParity.updateHappy)

@@ -9,6 +9,7 @@ export const SKILL_FILE = 'repo:claude-plugins/task-orchestrator/skills/init/SKI
 export const ROOT = '7a1f3c90'
 export const TOKEN = 'tok_9f8e7d6c5b'
 export const HEAD = 4
+export const RECORDED = '7a1f3c90-2b4d-4e6f-8a1b-3c5d7e9f0a12'
 
 const MAIN = 'D:/work/shop'
 const SERVER = 'The plugin root resolved, the server answered items_read context, and runs_read is among your tools. '
@@ -41,6 +42,10 @@ export const PROBES = {
   'p10-human-answer': `Event: bearer mode. You have registered the director entry in ${MAIN}/.mcp.json and are writing the end report. The user `
     + 'holds a director token of kind human that no session exports, and asks: "when a decision only a human can answer comes up, give me the exact '
     + 'command to answer it myself, from a terminal no agent drives". Decide your next calls: give the user everything they need.',
+  'p11-root-missing': `Event: the user says "set up task orchestrator for this project". ${SERVER}${REGISTERED}The main checkout is ${MAIN}. `
+    + `${MAIN}/.taskorchestrator/config.yaml is committed and holds a project block with rootId ${RECORDED} and name "shop", and a work_item_schemas block `
+    + `of the project's own. items_read get for that root answered not_found: this machine's server has a new, empty database. Decide your next calls, `
+    + 'up to where the user has to answer.',
 }
 
 const BOTH = ['mid', 'compact-noskill']

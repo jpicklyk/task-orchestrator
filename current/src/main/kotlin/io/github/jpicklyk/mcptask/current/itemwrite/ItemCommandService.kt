@@ -45,6 +45,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.SchemaFacts
 import io.github.jpicklyk.mcptask.current.model.schema.SchemaPin
 import io.github.jpicklyk.mcptask.current.model.schema.SeatCaller
 import io.github.jpicklyk.mcptask.current.note.noteDeletedEvent
+import io.github.jpicklyk.mcptask.current.platform.port.PageRequest
 import io.github.jpicklyk.mcptask.current.platform.port.StoreWrite
 import io.github.jpicklyk.mcptask.current.platform.port.UnitOfWork
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
@@ -60,9 +61,14 @@ import java.util.UUID
 /**
  * One item create. Carries no role, depth or rootId: every item is created in QUEUE, and its placement is derived
  * from the parent row read inside the write unit.
+ *
+ * @property idChosen true when the caller chose [id] (a root create that recreates a root recorded elsewhere, such
+ *   as a config's `project.rootId` on a new database). The create is then refused when an item holds that id, or
+ *   when the event log shows an item with that id was created here before: an id names one item per database.
  */
 data class ItemCreateCommand(
     val id: UUID = UUID.randomUUID(),
+    val idChosen: Boolean = false,
     val parentId: UUID?,
     val title: String,
     val description: String? = null,
@@ -255,6 +261,7 @@ class ItemCommandService(
         // A missing type needs no config read; the undeclared check below needs the placement's root.
         if (cmd.type.isNullOrBlank()) return Outcome.Err(ItemCommandErrors.typeRequired(configResolver.availableTypes(rootOfCreate(cmd))))
         if (parentId == null) {
+            if (cmd.idChosen) chosenIdError(cmd.id)?.let { return Outcome.Err(it) }
             depth = 0
             rootId = cmd.id
         } else {
@@ -302,6 +309,21 @@ class ItemCommandService(
         events.record(DomainEvent.ItemCreated(created.id, eventRoot, created.parentId))
         created.pin?.let { events.record(SchemaPinService.pinnedEvent(created.id, eventRoot, null, it, PinReason.CREATE)) }
         return Outcome.Ok(created)
+    }
+
+    /**
+     * Why a caller-chosen root id cannot be used, or null when it can: an item holds it (`duplicate`), or the event
+     * log records an item created or deleted under it (`invalid_request`; the old item's history would join the new
+     * one's). An id whose events retention has pruned is no longer known here.
+     */
+    private suspend fun chosenIdError(id: UUID): DomainError? {
+        if (items.getById(id) != null) return ItemCommandErrors.idTaken(id)
+        val used =
+            repositoryProvider
+                .eventStore()
+                .findByEntity(id, setOf(DomainEvent.ITEM_CREATED, DomainEvent.ITEM_DELETED), PageRequest(1))
+                .total > 0
+        return if (used) ItemCommandErrors.idUsedBefore(id) else null
     }
 
     /** The root a create lands in, for the missing-type rejection's `availableTypes` (parent row read, no policy). */
@@ -1150,6 +1172,7 @@ class ItemCommandService(
  */
 object ItemCommandErrors {
     private const val FIELD_PARENT = "parentId"
+    private const val FIELD_ID = "/id"
     private const val FIELD_RECURSIVE = "recursive"
     private const val FIELD_ITEM = "item"
     private const val FIELD_ITEM_ID = "itemId"
@@ -1158,6 +1181,25 @@ object ItemCommandErrors {
     fun itemNotFound(id: UUID): DomainError = notFound(id, "WorkItem not found with id: $id")
 
     fun parentNotFound(parentId: UUID): DomainError = notFound(parentId, "Parent item $parentId not found")
+
+    /** A root create whose chosen id an existing item already holds. */
+    fun idTaken(id: UUID): DomainError =
+        DomainError(
+            code = ErrorCode.DUPLICATE,
+            message = "An item with id $id already exists.",
+            detail = ErrorDetail.Duplicate(kind = EntityKind.ITEM, id = id.toString(), existingId = id.toString()),
+            fixArgs = mapOf("kind" to "item", "existingId" to id.toString())
+        )
+
+    /** A root create whose chosen id names an item this server created before and has since deleted. */
+    fun idUsedBefore(id: UUID): DomainError {
+        val reason = "was used by an item this server deleted; an id is never reused"
+        return DomainError(
+            code = ErrorCode.INVALID_REQUEST,
+            message = "Item id $id $reason.",
+            detail = ErrorDetail.InvalidRequest(listOf(FieldViolation(FIELD_ID, reason, id.toString())))
+        )
+    }
 
     private fun notFound(
         id: UUID,

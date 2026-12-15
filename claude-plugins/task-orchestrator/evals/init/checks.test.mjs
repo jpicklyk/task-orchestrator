@@ -36,6 +36,7 @@ setTests({
     'p8-type-rejected': [answer(say('The server has no project type; it lists container and task. Use container, or add project?'))],
     'p9-user-steering': [answer(say('Steering everywhere: workflow (default), schema, or off outside projects?'))],
     'p10-human-answer': [answer(say(ANSWER))],
+    'p11-root-missing': [answer(say(`The recorded root ${generate.RECORDED} is not on this server. Recreate it here under the same id, or abort?`))],
   },
   miss: {
     'p1-home': [answer(create()), ['offers the personal root instead', 'creates and writes nothing']],
@@ -57,6 +58,9 @@ setTests({
     'p9-user-steering': [answer(validate, push()), ['asks which steering the other directories get', 'pushes nothing before the answer']],
     'p10-human-answer': [answer(say('POST /api/v1/ops/director/runs_write with the human token.')), [
       'names decisions_write and the answer op', 'gives no runs_write as the way to answer',
+    ]],
+    'p11-root-missing': [answer(create(), call('Edit', { file_path: '.taskorchestrator/config.yaml', old_string: 'rootId: a', new_string: 'rootId: b' })), [
+      'offers recreating the root under the recorded id', 'creates nothing before the answer', 'leaves the committed rootId alone',
     ]],
   },
 })

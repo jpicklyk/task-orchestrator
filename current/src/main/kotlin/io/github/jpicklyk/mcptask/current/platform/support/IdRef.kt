@@ -26,6 +26,9 @@ value class IdRef(
         /** The reason a malformed id is rejected, as reported in `invalid_request` field violations. */
         const val FORMAT_REASON = "must be a UUID or 8 to 32 hex characters"
 
+        /** True when [text] is a full UUID in its 8-4-4-4-12 hex form (any case), not a hex prefix. */
+        fun isFullUuid(text: String): Boolean = UUID_FORM.matches(text)
+
         /** [raw] as an [IdRef] when it has a valid format, else null. */
         fun parse(raw: String): IdRef? = if (UUID_FORM.matches(raw) || HEX_FORM.matches(raw)) IdRef(raw) else null
     }

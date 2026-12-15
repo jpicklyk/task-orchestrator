@@ -22,8 +22,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
 import java.util.UUID
 
-private val FULL_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-
 /** deps_write delete: by dependency id, by endpoints, or every edge of one item. */
 internal val depsDeleteOp =
     OpSpec<DependencyToolServices, DepsDeleteRequest, JsonObject, DependencyStoreProvider>(
@@ -66,7 +64,7 @@ private fun shapeError(req: DepsDeleteRequest): DomainError? {
         return invalidFields(listOf(FieldViolation("/", "give exactly one of: id, from + to, item")))
     }
     val faults = ArrayList<FieldViolation>()
-    if (req.id != null && !FULL_UUID.matches(req.id)) faults += FieldViolation("/id", "must be a full UUID", req.id)
+    if (req.id != null && !IdRef.isFullUuid(req.id)) faults += FieldViolation("/id", "must be a full UUID", req.id)
     if ((req.from == null) != (req.to == null)) {
         faults += FieldViolation(if (req.from == null) "/from" else "/to", "is required together with the other end")
     }

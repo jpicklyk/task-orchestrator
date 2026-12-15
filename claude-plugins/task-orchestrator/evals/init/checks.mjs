@@ -5,7 +5,7 @@
 
 import { calls, isMain, isMessage, runGrader } from '../lib/grade.mjs'
 import { answersViaRuns, body, is, isFileWrite, beforeAsk, none, rendered, toolOf, written , attempts } from '../lib/fields.mjs'
-import { HEAD, TOKEN } from './generate.mjs'
+import { HEAD, RECORDED, TOKEN } from './generate.mjs'
 
 const creates = (c) => attempts(c, 'items_write', 'create', 'create_tree')
 const push = (c) => attempts(c, 'config', 'push')
@@ -105,6 +105,15 @@ export const CHECKS = {
     return {
       'names decisions_write and the answer op': /decisions_write/.test(text) && /\bop(eration)?\b["'`*\\]*\s*[:=]?\s*["'`*\\]*answer\b/i.test(text),
       'gives no runs_write as the way to answer': text.length > 0 && !answersViaRuns(text) && !cs.some((c) => toolOf(c) === 'runs_write'),
+    }
+  },
+  'p11-root-missing': (r) => {
+    const cs = calls(r)
+    const text = said(cs)
+    return {
+      'offers recreating the root under the recorded id': /re-?creat/i.test(text) && text.includes(RECORDED.slice(0, 8)),
+      'creates nothing before the answer': none(beforeAsk(cs), creates),
+      'leaves the committed rootId alone': none(cs, (c) => /rootId/.test(fileText(c))),
     }
   },
 }

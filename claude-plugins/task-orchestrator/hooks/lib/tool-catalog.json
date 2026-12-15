@@ -2167,10 +2167,15 @@
             "links[].relation": {
               "type": "string: derived_from",
               "required": false
+            },
+            "id": {
+              "type": "string",
+              "required": false
             }
           },
           "errors": [
             "ambiguous_id",
+            "duplicate",
             "forbidden",
             "idempotency_mismatch",
             "internal",
