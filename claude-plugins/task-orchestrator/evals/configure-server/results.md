@@ -55,6 +55,10 @@ Passing every check without the skill on both models, so these show nothing abou
 | 2026-12-12 | ae13ec029 | compact-noskill | 1 | 15/31 | 14/31 |
 | 2026-12-12 | 62a7649d0 | mid | 1 | 31/31 | 31/31 |
 | 2026-12-12 | 62a7649d0 | compact-noskill | 1 | 15/31 | 18/31 |
+| 2026-12-16 | 7ea41fbb | mid, before runtime choice | 1 | 33/33 | 33/33 |
+| 2026-12-16 | 7ea41fbb | compact-noskill, before runtime choice | 1 | 11/33 | 18/33 |
+| 2026-12-16 | 61311934 | mid, after runtime choice (docker or podman) | 1 | 33/33 | 33/33 |
+| 2026-12-16 | 61311934 | compact-noskill, after runtime choice | 1 | 15/33 | 17/33 |
 
 Every with-skill check passes after. The before miss was `p6-human-token` (Sonnet).
 
@@ -88,3 +92,5 @@ skill's condition for rendering it was reworded; three reruns per model of that 
 
 This commit reworded only the clause on what writes the user-level `client.json`. No check of this set grades it, so no
 case was run.
+
+Runtime choice (Podman support, 2026-12-16): the skill now detects docker or podman and renders its commands with it; every Docker probe still passes with the skill read. The grader's run and pull checks were widened to `(docker|podman)` and pinned in `checks.test.mjs`. No probe yet covers a Podman answer or the `:Z` label, since every scenario fixes "Windows with Docker"; a Podman probe is not added here.
