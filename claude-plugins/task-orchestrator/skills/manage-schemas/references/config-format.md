@@ -295,6 +295,8 @@ any combination, or none.
 
 ### Declaration form
 
+The model and effort values in the examples below only show the syntax; `task-orchestrator:model-effort` owns the values the plugin's classes use.
+
 ```yaml
 traits:
   delegated:
@@ -322,8 +324,8 @@ first, then the schema's `default_traits`, deduplicated), the same order notes, 
 
 The **first trait in that order that has a profile for the requested phase wins outright - the
 whole profile, never merged field-by-field across traits.** If a per-item trait A declares
-`work: {agent: X}` and a `default_traits` trait B declares `work: {agent: Y, effort: high}`, the
-resolved profile is exactly `{agent: X}` - B's `effort: high` is never folded in. "First trait wins" is
+`work: {agent: X}` and a `default_traits` trait B declares `work: {agent: Y, effort: <effort>}`, the
+resolved profile is exactly `{agent: X}` - B's `effort` is never folded in. "First trait wins" is
 a statement about **phase-level** profiles only.
 
 Per-seat overrides follow their own rule: for a `(phase, seat)` pair a model-selecting override from a
