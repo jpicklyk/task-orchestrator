@@ -46,7 +46,7 @@ ORDER BY applied_at;
 
 **Step 2:** Run via Docker with mounted SQL file:
 ```bash
-powershell.exe -Command "docker run --rm -v {{VOLUME_NAME}}:/data -v '${PWD}:/work' alpine sh -c 'apk add --no-cache sqlite >/dev/null 2>&1 && sqlite3 /data/current-tasks.db < /work/.tmp_check_schema.sql'"
+powershell.exe -Command "docker run --rm -v {{VOLUME_NAME}}:/data -v '${PWD}:/work' docker.io/library/alpine sh -c 'apk add --no-cache sqlite >/dev/null 2>&1 && sqlite3 /data/current-tasks.db < /work/.tmp_check_schema.sql'"
 ```
 
 **Step 3:** Clean up:
@@ -79,7 +79,7 @@ After showing the results, offer these follow-up options:
 3. **Show all tables:** Create SQL file with `.tables`
 4. **Check database file:**
    ```bash
-   docker run --rm -v {{VOLUME_NAME}}:/data alpine ls -lh /data/
+   docker run --rm -v {{VOLUME_NAME}}:/data docker.io/library/alpine ls -lh /data/
    ```
 
 # Usage Examples

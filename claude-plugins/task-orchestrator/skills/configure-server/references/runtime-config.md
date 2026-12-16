@@ -34,20 +34,23 @@ mounts of a host path, never to a named volume, and only when SELinux is enforci
 
 ### Podman
 
-Only two things were tested, on Podman 6.2.1 rootless on Linux: a named volume is writable by the image user (uid
-1001), and a `:ro` bind mount of a world-readable host directory (the config floor) is readable by it. Everything else
-below is not tested here; it follows Podman's documented behaviour, so say so to the user rather than present it as
+Four things were tested, on Podman 6.2.1 rootless on Linux: a named volume is writable by the image user (uid 1001); a
+`:ro` bind mount of a world-readable host directory (the config floor) is readable by it; a writable bind mount is
+refused without `:U` and works with it; and the image runs over HTTP and stdio and keeps its data across a container
+restart. Everything else below is not tested here; it follows Podman's documented behaviour, so say so to the user rather than present it as
 checked.
 
 - **Rootless is the shape that was tested.** A named volume (`-v mcp-task-data:/app/data`) needs no `--user` or
-  `chown`. A writable bind mount is not tested: rootless Podman maps the host user to root inside the container, so
-  the image user is expected not to be able to write to it. Use a named volume for data.
+  `chown`. A writable bind mount is refused as the image user (permission denied, tested); add `:U` to the mount
+  (`-v <host path>:<container path>:U`) and Podman changes the host directory to the image user (tested). Prefer a
+  named volume for data.
 - **Reaching the host from a container (not tested):** Podman documents `host.containers.internal` in place of
   `host.docker.internal`. Add it to `MCP_ALLOWED_HOSTS` (see "Host allowlist") when a client container reaches the
   server through it.
-- **Restart policy (not tested).** Podman applies `--restart unless-stopped` when the container exits while Podman is
-  running. Surviving a reboot needs systemd: the `podman-restart.service` unit restarts the containers that have a
-  restart policy at boot, or run the server as a systemd user service (a Quadlet `.container` file, or
+- **Restart policy.** Podman applies `--restart unless-stopped` when the container exits while Podman is
+  running (the policy is stored on the container; tested). The `podman-restart.service` user unit exists and is disabled
+  by default, so surviving a reboot needs `systemctl --user enable --now podman-restart.service` (the enable step is
+  not tested across a real reboot), which restarts the containers that have a restart policy at boot, or run the server as a systemd user service (a Quadlet `.container` file, or
   `podman generate systemd`) with lingering (`loginctl enable-linger`) so it starts without a login.
 - **Compose (not tested).** `podman compose` (a wrapper over an installed compose provider) and `podman-compose` are
   expected to read the same compose file. Resource limits (`mem_limit`, `cpus`) are expected to apply rootless only
@@ -55,6 +58,9 @@ checked.
 - **Windows and macOS (not tested).** Podman documents that it runs containers in a VM (`podman machine init`, then
   `podman machine start`); that VM mounts host paths differently from Linux, so a bind mount may need a path the
   machine shares.
+- **Short image names.** Podman refuses a short image name such as `alpine` unless the host has a `registries.conf` that
+  lists a search registry (the build failed on a stock install for that reason). Write images registry-qualified,
+  `docker.io/library/alpine`; the Dockerfile and the commands here do.
 - **No `HEALTHCHECK`.** The image declares none, because Podman drops it from images it builds in the default OCI
   format; readiness is the `exec test -f` check in "Readiness wait".
 
@@ -333,7 +339,7 @@ database. The order is the "Step 0 - Upgrading from 3.x" flow of `configure-serv
 Back up off-volume (on PowerShell write `${PWD}` for `"$(pwd)"`):
 
 ```bash
-<runtime> run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine tar czf /backup/<name>.tgz -C /app/data .
+<runtime> run --rm -v <volume>:/app/data -v "$(pwd)":/backup docker.io/library/alpine tar czf /backup/<name>.tgz -C /app/data .
 ```
 
 Check after the first boot: the log names the `.bak` (`Pre-upgrade backup written: ...`); a global config with 3.x
@@ -346,9 +352,9 @@ Roll back (discards everything 4.0 wrote), then start the exact 3.x tag that ran
 ```bash
 <runtime> stop <container> && <runtime> rm <container>
 # from the server's copy:
-<runtime> run --rm -v <volume>:/app/data alpine sh -c "cd /app/data && rm -f current-tasks.db-wal current-tasks.db-shm && cp <db>.pre-4.0.<stamp>.bak current-tasks.db && chown 1001:1001 current-tasks.db"
+<runtime> run --rm -v <volume>:/app/data docker.io/library/alpine sh -c "cd /app/data && rm -f current-tasks.db-wal current-tasks.db-shm && cp <db>.pre-4.0.<stamp>.bak current-tasks.db && chown 1001:1001 current-tasks.db"
 # or from the archive:
-<runtime> run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine sh -c "find /app/data -mindepth 1 -delete && tar xzf /backup/<name>.tgz -C /app/data"
+<runtime> run --rm -v <volume>:/app/data -v "$(pwd)":/backup docker.io/library/alpine sh -c "find /app/data -mindepth 1 -delete && tar xzf /backup/<name>.tgz -C /app/data"
 ```
 
 ---
