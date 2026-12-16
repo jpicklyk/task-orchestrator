@@ -262,11 +262,11 @@ test('S3: test-author-a1 with --declarations text replaces the extractor declara
   assert.ok(out.prompt.includes('harnessPointers: ptr-kept'), 'other declarations-v1 fields are kept')
   assert.ok(out.prompt.includes('--trailer "Seat: test-author-a1"'))
   assert.ok(out.prompt.includes('FIX CYCLE A1'))
-  // parity with the in-run test-author prompt: only the seat name and the fix-cycle line differ
+  // parity with the in-run test-author prompt: only the seat name, the fix-cycle line and the ceiling stop line differ
   const inRun = inRunTestAuthorPrompt(core, doc, text)
   const normalized = out.prompt
     .split('\n')
-    .filter((l) => !l.startsWith('FIX CYCLE A1'))
+    .filter((l) => !l.startsWith('FIX CYCLE A1') && !l.startsWith('When the checks pass, stop and report'))
     .join('\n')
     .split('test-author-a1').join('test-author')
   assert.equal(normalized, inRun)

@@ -4,8 +4,8 @@ description: "Analyzes a closed implementation run (schema, delegation, notes, p
 argument-hint: "[optional: root item UUID] [--run <runId>]... (repeatable) [--session-dir <dir>] [--dry-run to preview without creating items]"
 context: fork
 agent: general-purpose
-model: sonnet
-effort: medium
+model: opus
+effort: low
 ---
 
 # Session Retrospective

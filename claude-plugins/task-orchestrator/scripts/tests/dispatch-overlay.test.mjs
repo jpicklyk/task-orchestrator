@@ -117,7 +117,7 @@ describe('S4 mergeClassOverlay field-wise merge', () => {
     const ovBefore = clone(ov);
     const out = mergeClassOverlay(pol, ov);
     assert.equal(out.review.model, 'sonnet');
-    assert.equal(out.review.effort, 'high');
+    assert.equal(out.review.effort, 'medium');
     assert.equal(out.review.use, pol.classes.review.use);
     for (const k of Object.keys(pol.classes)) {
       if (k !== 'review') assert.deepEqual(out[k], pol.classes[k], k);

@@ -19,7 +19,7 @@ test('default policy loads with the fourteen classes', () => {
 
 test('forClass returns model and effort', () => {
   assert.deepEqual(forClass('implementation'), { model: 'sonnet', effort: 'medium' });
-  assert.deepEqual(forClass('review'), { model: 'opus', effort: 'high' });
+  assert.deepEqual(forClass('review'), { model: 'opus', effort: 'medium' });
 });
 
 test('forClass throws on an unknown class naming the known ones', () => {
@@ -34,8 +34,8 @@ test('escalate: cycle 0 or absent returns effort', () => {
 
 test('escalate: one level per cycle, capped at the ceiling', () => {
   assert.equal(escalate('medium', 1), 'high');
-  assert.equal(escalate('medium', 2), 'xhigh');
-  assert.equal(escalate('medium', 5), 'xhigh');
+  assert.equal(escalate('medium', 2), 'high');
+  assert.equal(escalate('medium', 5), 'high');
   assert.equal(escalate('low', 1), 'medium');
 });
 
@@ -49,18 +49,19 @@ test('escalate throws on an unknown effort', () => {
 });
 
 test('ceilingReached', () => {
-  assert.equal(ceilingReached('medium', 1), false);
-  assert.equal(ceilingReached('medium', 2), true);
+  assert.equal(ceilingReached('low', 1), false);
+  assert.equal(ceilingReached('low', 2), true);
+  assert.equal(ceilingReached('medium', 1), true);
   assert.equal(ceilingReached('high', 1), true);
   assert.equal(ceilingReached('medium', 0), false);
 });
 
-test('policy passed by path is honoured (ceiling lowered to high)', () => {
+test('policy passed by path is honoured (ceiling raised to xhigh)', () => {
   const p = base();
-  p.escalation.ceiling = 'high';
+  p.escalation.ceiling = 'xhigh';
   const path = tmpPolicy(p);
-  assert.equal(escalate('medium', 5, path), 'high');
-  assert.equal(escalate('medium', 5), 'xhigh');
+  assert.equal(escalate('medium', 5, path), 'xhigh');
+  assert.equal(escalate('medium', 5), 'high');
 });
 
 test('malformed policies are rejected on load', () => {
