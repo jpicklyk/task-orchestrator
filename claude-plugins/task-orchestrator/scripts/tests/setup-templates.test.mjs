@@ -115,3 +115,24 @@ test("init adds only a template's absent extensions keys, so a user's own value 
   const init = readFileSync(join(PLUGIN, 'skills', 'init', 'SKILL.md'), 'utf8')
   assert.match(init, /add under its `claude-code:` only the template's keys that are absent, in block form, and keep the user's values/)
 })
+
+test('every seat pin in this repo\'s config mirrors its dispatch class, unless its line says it differs on purpose', () => {
+  const { classes } = JSON.parse(readFileSync(join(PLUGIN, 'dispatch-policy.json'), 'utf8'))
+  const classOf = { planner: 'planning', reviewer: 'review', implementer: 'implementation', 'test-author': 'test-authoring' }
+  const config = readFileSync(join(PLUGIN, '..', '..', '.taskorchestrator', 'config.yaml'), 'utf8').split(/\r?\n/)
+  const pins = []
+  config.forEach((line, i) => {
+    const m = line.match(/^\s*- \{ name: (planner|reviewer|implementer|test-author),.*?\bmodel: (\S+?),\s*effort: (\w+)/)
+    if (m) pins.push({ at: i + 1, name: m[1], model: m[2], effort: m[3], deliberate: /#.*\bdeliberate/i.test(line) })
+  })
+  assert.ok(pins.length >= 4, 'the repo config pins the four seats')
+  assert.deepEqual([...new Set(pins.map((p) => p.name))].sort(), Object.keys(classOf).sort())
+  const drifted = pins
+    .filter((p) => !p.deliberate)
+    .filter((p) => {
+      const expected = classes[classOf[p.name]]
+      return p.model !== expected.model || p.effort !== expected.effort
+    })
+    .map((p) => `.taskorchestrator/config.yaml:${p.at} seat ${p.name} pins ${p.model}/${p.effort}, class ${classOf[p.name]} is ${classes[classOf[p.name]].model}/${classes[classOf[p.name]].effort} (change the pin, or add a "# deliberate: <why>" comment)`)
+  assert.deepEqual(drifted, [])
+})
