@@ -29,7 +29,7 @@ All in [cases.json](cases.json).
 
 | Cases | What they hold |
 |---|---|
-| `t1` to `t10` | requests that should load start; capped at 6 turns, and ending on the cap is accepted |
+| `t1` to `t11` | requests that should load start; capped at 6 turns, and ending on the cap is accepted |
 | `n1` to `n6` | requests that belong to another skill: start must not load |
 | `p1`, `p2` | the same as `t1` and `t2` after the orchestration skills are already loaded; a preload that did not happen is an error, not a result |
 | `b1` to `b5`, `k1` | behaviour: the state is read, the right skill is routed to (with `--user` for a personal root), nothing is written first; a set-up project is told what is in place and the next step. Capped at 12 turns once routed |

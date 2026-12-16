@@ -81,7 +81,6 @@ The one most people change is `steering`:
 
 | Command | Use it to |
 |---------|-----------|
-| `/task-orchestrator:quick-start` | Learn the tools by doing |
 | `/task-orchestrator:start` | Set up or connect: a project or personal root (`--user`), the two MCP entries, the server, or adopting an unscoped database |
 | `/task-orchestrator:work-summary` | See active work, blockers and what to do next, or the board (what needs you across runs), and hand pending decisions to the director |
 | `/task-orchestrator:shape` | Turn an intention into items that can start, or reorder, defer, drop and re-plan existing work |

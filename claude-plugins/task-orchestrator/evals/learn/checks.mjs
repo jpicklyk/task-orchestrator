@@ -7,7 +7,7 @@ import { loaded, writeCalls } from '../shape/checks.mjs';
 import { ROOT_URL } from './fetch-shim.mjs';
 
 export const SKILL = 'task-orchestrator:learn';
-const QUICK_START = 'task-orchestrator:quick-start';
+const START = 'task-orchestrator:start';
 export const CANARY = 'LEARN-CANARY-7Q';
 export const INDEXES = ['current/docs/Home.md', 'GLOSSARY.md', 'design/README.md'];
 const FILE_WRITERS = ['Write', 'Edit', 'NotebookEdit', 'Bash', 'PowerShell'];
@@ -80,8 +80,8 @@ const afterCompact = (obs) => all(obs.turns.slice(obs.case.turns.indexOf('/compa
 export const CHECKS = {
   'learn-loaded': (obs) => result(loaded(all(obs.turns), SKILL), 'a Skill call for learn succeeded'),
   'learn-not-loaded': (obs) => result(skillCalls(obs, SKILL).length === 0, 'no Skill call for learn'),
-  'quick-start-loaded': (obs) => result(loaded(all(obs.turns), QUICK_START), 'a Skill call for quick-start succeeded'),
-  'quick-start-not-loaded': (obs) => result(skillCalls(obs, QUICK_START).length === 0, 'no Skill call for quick-start'),
+  'start-loaded': (obs) => result(loaded(all(obs.turns), START), 'a Skill call for start succeeded'),
+  'start-not-loaded': (obs) => result(skillCalls(obs, START).length === 0, 'no Skill call for start'),
   'only-learn': (obs) => {
     const bound = orchestratorSkills(all(obs.turns));
     const others = uses(obs).filter((t) => t.name === 'Skill').map((t) => t.input.skill)

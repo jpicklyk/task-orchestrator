@@ -27,8 +27,8 @@ All in [cases.json](cases.json).
 
 | Cases | What they hold |
 |---|---|
-| `t1` to `t5` | questions that should load learn; capped at 6 turns, and ending on the cap is accepted |
-| `n1` to `n6` | near-misses that belong to another skill: learn must not load |
+| `t1` to `t6` | questions that should load learn; capped at 6 turns, and ending on the cap is accepted |
+| `n1` to `n7` | near-misses that belong to another skill: learn must not load |
 | `b1` to `b8` | a blocked item, the pages a question needs, a page missing at the tag, an injected instruction, a target that is not built, the applied template, no schema, one moment walked through |
 | `k1` | a knowledge connection, with no `config` tool |
 | `o1` to `o3` | no fetch tool, no network, a fetch the host does not allow |

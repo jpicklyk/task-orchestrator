@@ -14,7 +14,6 @@ A typed way in for the user.
 - `director`
 - `audit`
 - `work-summary`
-- `quick-start`
 
 `audit` loads only when typed: a plain request to audit does not load it.
 

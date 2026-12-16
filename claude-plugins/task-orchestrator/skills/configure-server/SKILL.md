@@ -9,7 +9,7 @@ user-invocable: false
 
 Decides **how the MCP Task Orchestrator container is launched and reached**: transport, REST API mode,
 port publishing, config mount, and config-sync. This is a runtime/deployment concern, distinct from
-`quick-start` (first-time onboarding narrative) and `manage-schemas` (workflow gates/traits/
+`start` (first-time onboarding) and `manage-schemas` (workflow gates/traits/
 `resources:` content inside `.taskorchestrator/config.yaml`). Who a caller is comes from `API_AUTH_MODE`
 and its credentials; this skill renders `none` and `bearer`, not `jwks`; no config key sets it. If the user wants
 schema or gate changes — including resource-lease declarations — redirect to `/task-orchestrator:tune` instead

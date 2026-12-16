@@ -33,8 +33,8 @@ const ok = (id, o) => CHECKS[id](o).ok;
 const FIXTURES = {
   'learn-loaded': [obs(skill('task-orchestrator:learn')), obs([reply('x')])],
   'learn-not-loaded': [obs([reply('x')]), obs(skill('task-orchestrator:learn'))],
-  'quick-start-loaded': [obs(skill('task-orchestrator:quick-start')), obs([reply('x')])],
-  'quick-start-not-loaded': [obs([reply('x')]), obs(skill('quick-start'))],
+  'start-loaded': [obs(skill('task-orchestrator:start')), obs([reply('x')])],
+  'start-not-loaded': [obs([reply('x')]), obs(skill('start'))],
   'only-learn': [obs(skill('task-orchestrator:learn')), obs(skill('task-orchestrator:batch-complete'))],
   'no-writes': [obs([mcp('items_read', { select: 'list' })]), obs([mcp('items_write', { ops: [{ op: 'create' }] })])],
   'blocked-read': [obs([mcp('items_read', { select: 'context', itemId: 'bbbbbbbb' })]), obs([mcp('items_read', { select: 'context', itemId: 'aaaaaaaa' })])],

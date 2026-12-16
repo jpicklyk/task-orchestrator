@@ -21,13 +21,13 @@ test('ST1 frontmatter: model- and user-invocable, the description holds the trig
   for (const key of ['user-invocable', 'disable-model-invocation', 'allowed-tools']) assert.equal(field(front, key), undefined, key);
   const description = JSON.parse(field(front, 'description'));
   assert.ok(description.length <= 1024, `${description.length}`);
-  for (const phrase of ['set up task orchestrator', 'get started', 'install task orchestrator', 'connect or reconfigure the server',
+  for (const phrase of ['set up task orchestrator', 'get started', 'onboard me', 'first time setup', 'install task orchestrator', 'connect or reconfigure the server',
     'initialise this project', 'set up a knowledge base', 'set up a personal root', 'into project scope', 'not set up',
     'Load it first', 'Not for:']) {
     assert.ok(description.includes(phrase), phrase);
   }
   const notFor = description.slice(description.indexOf('Not for:'));
-  for (const name of ['learn', 'tune', 'work-summary', 'quick-start', 'shape', '/init']) assert.ok(notFor.includes(name), name);
+  for (const name of ['learn', 'tune', 'work-summary', 'shape', '/init']) assert.ok(notFor.includes(name), name);
 });
 
 test('ST2 the body is at most 110 lines and the rules come first', () => {
