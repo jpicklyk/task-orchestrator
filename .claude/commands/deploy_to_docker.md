@@ -161,11 +161,13 @@ Verify running:
 docker ps --filter name=mcp-task-orchestrator-http --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 docker logs --since 20s mcp-task-orchestrator-http 2>&1 | tail -8
 # Wait for the readiness marker (the image has no HEALTHCHECK), at most 3 minutes, stopping early if the container is not running
+ready=0
 for _ in $(seq 60); do
-  docker exec mcp-task-orchestrator-http test -f /tmp/mcp-task-orchestrator.ready 2>/dev/null && { echo ready; break; }
+  docker exec mcp-task-orchestrator-http test -f /tmp/mcp-task-orchestrator.ready 2>/dev/null && { ready=1; echo ready; break; }
   [ "$(docker inspect --format '{{.State.Running}}' mcp-task-orchestrator-http)" = true ] || { echo "container is not running"; docker logs mcp-task-orchestrator-http 2>&1 | tail -20; break; }
   sleep 3
 done
+[ "$ready" = 1 ] || echo "NOT READY: see the logs above or docker logs mcp-task-orchestrator-http"
 ```
 `.mcp.json` should already hold the HTTP entry (do NOT rename the `mcp-task-orchestrator` key or add a duplicate):
 ```json

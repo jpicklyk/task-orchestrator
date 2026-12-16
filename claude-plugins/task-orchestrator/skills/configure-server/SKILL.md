@@ -193,7 +193,7 @@ No REST, no port, no config-sync — say so. When asked, or when this skill runs
    ```
 
    (Substitute the REST-off or bearer fragment per the user's Step 3 answer, drop the config-mount
-   line (`-v "<FLOOR_DIR>..."` and `-e AGENT_CONFIG_DIR`) when the user chose None in Step 4, add the debug fragment when they chose it, and write the host-path mount as `...:ro,Z` when SELinux is enforcing.) On Windows, run this via **PowerShell** with `${PWD}` for volume paths —
+   line (`-v "<FLOOR_DIR>..."` and `-e AGENT_CONFIG_DIR`) when the user chose None in Step 4, add the debug fragment when they chose it, and write each host-path mount (the floor config and, in bearer mode, the token file) as `...:ro,Z` when SELinux is enforcing.) On Windows, run this via **PowerShell** with `${PWD}` for volume paths —
    see "Windows / MSYS path caveat" in the reference doc.
 
 2. **The `.mcp.json` HTTP entry** (NOT an args array):
