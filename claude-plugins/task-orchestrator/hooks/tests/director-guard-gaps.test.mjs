@@ -86,7 +86,7 @@ test('S13: a second operand after --merged, or an operand after a plain listing 
 })
 
 test('S13: the existing allow-list entries and denials around the new rules are unchanged', () => {
-  for (const c of ['git status', 'gh pr view 1', 'gh pr list', 'docker ps']) assert.equal(bashAllowed(c), true, c)
+  for (const c of ['git status', 'gh pr view 1', 'gh pr list', 'docker ps', 'podman ps']) assert.equal(bashAllowed(c), true, c)
   for (const c of ['git push', 'git commit -m x', 'cat f', 'git log `x`', 'git log > f', 'git log $(x)']) assert.equal(bashAllowed(c), false, c)
 })
 
@@ -119,7 +119,7 @@ test('S13 (R5): git branch with quoted or brace-built mutating flags is denied',
 })
 
 test('S13 (R1): $, braces, globs, brackets and backslashes are denied in any allowed command', () => {
-  deny(['git status $X', 'git status {a,b}', 'git status *', 'git status ?', 'git status [a]', 'git status \\n', 'gh pr view $N', 'gh pr list *', 'docker ps {a}', 'git branch \\-D'])
+  deny(['git status $X', 'git status {a,b}', 'git status *', 'git status ?', 'git status [a]', 'git status \\n', 'gh pr view $N', 'gh pr list *', 'docker ps {a}', 'podman ps {a}', 'podman run x', 'podman ps && podman rm c', 'git branch \\-D'])
 })
 
 test('S13 (R6): git show, git diff and gh pr diff stay denied whole', () => {

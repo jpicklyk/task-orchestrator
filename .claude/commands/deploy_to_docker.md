@@ -160,6 +160,7 @@ Verify running:
 ```bash
 docker ps --filter name=mcp-task-orchestrator-http --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 docker logs --since 20s mcp-task-orchestrator-http 2>&1 | tail -8
+until docker exec mcp-task-orchestrator-http test -f /tmp/mcp-task-orchestrator.ready 2>/dev/null; do sleep 3; done   # readiness marker; the image has no HEALTHCHECK
 ```
 `.mcp.json` should already hold the HTTP entry (do NOT rename the `mcp-task-orchestrator` key or add a duplicate):
 ```json

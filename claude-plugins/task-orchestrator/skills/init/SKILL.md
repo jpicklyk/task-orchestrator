@@ -59,7 +59,7 @@ Both modes, once the server answers. Locate the orchestration entry the way `hoo
 
 **The director entry.** Unless `--no-director` was given, make sure a second entry exists next to the orchestration one. Its key must contain `task-orchestrator` (the plugin's hook matchers key on it), so use the exact key `mcp-task-orchestrator-director` (`claude --agent task-orchestrator:director` looks for that key).
 
-- **stdio, `docker run` entry:** the orchestration entry's `command` and `args`, with `-e MCP_TOOL_PROFILE=director` inserted before the image name.
+- **stdio, container entry (`docker` or `podman`):** the orchestration entry's `command` (the container runtime already in it, never switched) and `args`, with `-e MCP_TOOL_PROFILE=director` inserted before the image name.
 - **stdio, any other command (JAR, local binary):** copy the entry and set `env: {"MCP_TOOL_PROFILE": "director"}`.
 - **HTTP:** the orchestration entry with `url` set to `<base>/mcp/director` (`<base>` is the orchestration URL without its trailing `/mcp`).
 

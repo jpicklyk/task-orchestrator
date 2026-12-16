@@ -4,7 +4,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * Writes and clears a plain marker file used as the container HEALTHCHECK's readiness probe.
+ * Writes and clears a plain marker file used as the container's readiness signal, checked with
+ * `<runtime> exec <container> test -f <READINESS_FILE>`.
  *
  * A marker file — not an HTTP probe — is the default readiness signal because the runtime image
  * (`amazoncorretto:*-al2023-headless`) ships no `curl`/`wget`, and `/api/v1/health` only exists

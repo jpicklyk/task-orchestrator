@@ -10,6 +10,50 @@ command cites): the exact tuples and caveats to render.
 
 ---
 
+## Container runtime (Docker or Podman)
+
+Commands in this catalog write `<runtime>` for the container runtime in use, `docker`
+or `podman`: Podman's CLI takes the same arguments for every command here, so only the program name changes.
+
+**Choose once and record it** (in the setup notes you report back; do not ask again on a re-run that finds the
+choice recorded):
+
+1. Only one of `docker`, `podman` is on `PATH` (`command -v docker podman`; on PowerShell `Get-Command`): use it.
+2. Both are present: use `docker`, unless the user asks for Podman.
+3. Neither: say so and stop; the image needs a runtime to run in.
+
+Use the chosen runtime for every `run`, `ps`, `logs`, `stop`, `rm`, `exec`, `inspect` and `volume` command, and as the
+`"command"` of a stdio `.mcp.json` entry (`"command": "<runtime>"`).
+
+**SELinux.** On a host where SELinux is enforcing (`getenforce` prints `Enforcing`, Fedora and RHEL by default), a
+bind mount (`-v <host path>:<container path>`) is unreadable inside a Podman container until it is relabelled: end
+the mount spec with `:Z` (private to this container; `:z` when several containers share the path), for example
+`-v "<FLOOR_DIR>:/project/.taskorchestrator:ro,Z"` (options are comma-separated after the mode). Add it only to bind
+mounts of a host path, never to a named volume, and only when SELinux is enforcing; elsewhere it does nothing useful.
+
+### Podman
+
+- **Rootless is the supported shape.** A named volume (`-v mcp-task-data:/app/data`) works rootless
+  with the image user (uid 1001), with no `--user` or `chown`. A `:ro` bind mount of a world-readable host
+  directory (the config floor) is readable too. Both were verified on Podman 6.2.1. A writable bind mount is owned by
+  the host user, whom rootless Podman maps to root inside the container, so the image user cannot write to it: use a
+  named volume for data.
+- **Reaching the host from a container:** the name is `host.containers.internal`, not `host.docker.internal`. Add it
+  to `MCP_ALLOWED_HOSTS` (see "Host allowlist") when a client container reaches the server through it.
+- **Restart policy.** `--restart unless-stopped` is honoured only while the `podman-restart.service` systemd unit
+  is enabled; it does not restart a container after a reboot by itself. For a container that must survive reboots,
+  run it as a systemd user service (a Quadlet `.container` file, or `podman generate systemd`) and enable lingering
+  (`loginctl enable-linger`) so it starts without a login.
+- **Compose.** `podman compose` (a wrapper over an installed compose provider) and `podman-compose` read the same
+  compose file. Not verified for this image. Resource limits (`mem_limit`, `cpus`) are applied rootless only when
+  cgroup v2 delegation is set up for the user; without it they are ignored or refused.
+- **Windows and macOS.** Podman runs containers in a VM: start it with `podman machine init` and
+  `podman machine start`. Published ports and bind mounts then cross the VM boundary; use a path the machine shares.
+- **No `HEALTHCHECK`.** The image declares none, because Podman drops it from OCI-format builds; readiness is the
+  `exec test -f` check in "Readiness wait".
+
+---
+
 ## The recommended default tuple (new installs)
 
 Localhost + HTTP + REST enabled + no auth. This is the tuple `task-orchestrator:configure-server` renders as the
@@ -112,13 +156,13 @@ printf '%s' "$TOKEN" | openssl dgst -sha256 | awk '{print $NF}'
 > access to every item, note, and per-root config — identical to the existing `/mcp` exposure. This
 > is only safe when the port is **published loopback-only**.
 
-**The safety mechanism is the Docker port-publish mapping, not the server bind:**
+**The safety mechanism is the container runtime's port-publish mapping, not the server bind:**
 
 - Render `-p 127.0.0.1:3001:3001` — this is what makes the port unreachable from outside the host.
 - **Leave `MCP_HTTP_HOST=0.0.0.0` alone.** The container must bind all interfaces *inside* its own
-  network namespace for Docker's port-publish mechanism to reach it at all — that bind is internal to
+  network namespace for the runtime's port-publish mechanism to reach it at all — that bind is internal to
   the container and is not the same thing as host-network exposure. Setting `MCP_HTTP_HOST=127.0.0.1`
-  binds loopback *inside the container's own namespace*, which breaks the docker-proxy path from the
+  binds loopback *inside the container's own namespace*, which breaks the port-forwarding path from the
   host and makes the server unreachable even via `127.0.0.1:3001` on the host. This has bitten people
   who "hardened" the wrong knob — don't repeat it.
 - Never publish with `-p 3001:3001` (all interfaces) when REST is unauthenticated.
@@ -143,7 +187,7 @@ never render `*`.
 
 1. **docker-compose:** an agent container reaching the server at `http://task-orchestrator:3001`
    needs `-e MCP_ALLOWED_HOSTS=task-orchestrator`. A devcontainer reaching the host needs
-   `-e MCP_ALLOWED_HOSTS=host.docker.internal`.
+   `-e MCP_ALLOWED_HOSTS=host.docker.internal` (`host.containers.internal` under Podman).
 2. **LAN:** `-e MCP_ALLOWED_HOSTS=tohost.lan`, with the port published beyond loopback. This is ONLY
    safe with bearer or jwks auth — see the loopback footgun above; a non-loopback publish with
    unauthenticated REST is never safe regardless of the Host allowlist.
@@ -180,7 +224,7 @@ TASK_ORCHESTRATOR_API_TOKEN=<token>   # bearer mode only; omit entirely for unau
 
 Verified in `config-sync.mjs` (the `TASK_ORCHESTRATOR_API_URL` guard in `main()`): the hook no-ops, with no error and no log, when no API URL resolves. The order is `TASK_ORCHESTRATOR_API_URL`, then `apiUrl` in a project-level `client.json` beside the located config, or in the main checkout for a linked worktree (honoured only as a bare loopback origin: host `localhost`, `127.0.0.0/8` or `[::1]`, with no path, query or fragment), then the origin of the orchestrator's http(s) MCP registration (local `~/.claude.json` project entry, then `.mcp.json` - loopback only - then user `~/.claude.json`), then `apiUrl` in the user-level `client.json` (unrestricted). The env var is therefore optional when the MCP server is registered over http(s). There is no visible symptom other than
 per-project config never showing up server-side. **Render this env var alongside the HTTP+REST
-docker run command unless the MCP server is registered over http(s) at a loopback URL in `.mcp.json` (or at any URL in `~/.claude.json`), in which case the hooks derive it** - it is easy to forget because it's set outside the container, not inside it.
+`<runtime> run` command unless the MCP server is registered over http(s) at a loopback URL in `.mcp.json` (or at any URL in `~/.claude.json`), in which case the hooks derive it** - it is easy to forget because it's set outside the container, not inside it.
 
 config-sync also requires the located config (project-level or user-level `.taskorchestrator/config.yaml`) to carry a `project.rootId` (project-scoping) — without it, the hook has no root to push to and no-ops even with
 the API URL set. See `manage-schemas/references/config-format.md` → "Project Scoping" (owned by
@@ -190,10 +234,10 @@ the API URL set. See `manage-schemas/references/config-format.md` → "Project S
 
 ## Windows / MSYS path caveat
 
-Run the `docker run` command (HTTP or STDIO) via **PowerShell**, using `${PWD}` for volume paths — not
+Run the `<runtime> run` command (HTTP or STDIO) via **PowerShell**, using `${PWD}` for volume paths — not
 the Bash tool / Git Bash. MSYS rewrites a leading slash in arguments like `-e AGENT_CONFIG_DIR=/project`
 and in mount specs (`:/app/data`, `:/project/...`), silently breaking the container's env/mounts. This
-does not affect `docker build`, `docker inspect`, `docker logs`, or `docker stop`/`rm` — only `docker run`
+does not affect `<runtime> build`, `inspect`, `logs`, or `stop`/`rm` — only `<runtime> run`
 invocations that pass `/`-rooted values as `-e`/`-v` arguments.
 
 ---
@@ -205,7 +249,7 @@ invocations that pass `/`-rooted values as `-e`/`-v` arguments.
 {
   "mcpServers": {
     "mcp-task-orchestrator": {
-      "command": "docker",
+      "command": "<runtime>",
       "args": ["run", "--rm", "-i", "-v", "mcp-task-data:/app/data", "ghcr.io/jpicklyk/task-orchestrator:latest"]
     }
   }
@@ -258,13 +302,13 @@ Over stdio the director profile is a second entry with `MCP_TOOL_PROFILE=directo
 {
   "mcpServers": {
     "mcp-task-orchestrator-director": {
-      "command": "docker",
+      "command": "<runtime>",
       "args": ["run", "--rm", "-i", "-v", "mcp-task-data:/app/data", "-e", "MCP_TOOL_PROFILE=director", "ghcr.io/jpicklyk/task-orchestrator:latest"]
     }
   }
 }
 ```
-For a non-Docker command (JAR, local binary), copy the entry and set `"env": {"MCP_TOOL_PROFILE": "director"}` instead. Both stdio processes share the volume and act as the one `local` principal. On the first 4.0 start over a 3.x volume, run one process only (start the orchestration entry alone, then add the director): a second concurrent first boot waits on the migration lock for up to its timeout and can fail the schema update on a large database.
+For a non-container command (JAR, local binary), copy the entry and set `"env": {"MCP_TOOL_PROFILE": "director"}` instead. Both stdio processes share the volume and act as the one `local` principal. On the first 4.0 start over a 3.x volume, run one process only (start the orchestration entry alone, then add the director): a second concurrent first boot waits on the migration lock for up to its timeout and can fail the schema update on a large database.
 
 ---
 
@@ -278,12 +322,12 @@ The first 4.0 boot of a 3.x volume (schema version 17 or lower) first copies the
 migrates. Start exactly ONE container for that first boot: the copy runs under the migration lock, so a second
 concurrent boot does not race it, but it waits up to the lock timeout and can fail the schema update on a large
 database. The order is the "Step 0 - Upgrading from 3.x" flow of `configure-server/SKILL.md`; the commands follow.
-`<volume>` is the Docker volume, `<name>` a backup name.
+`<volume>` is the volume, `<name>` a backup name.
 
 Back up off-volume (on PowerShell write `${PWD}` for `"$(pwd)"`):
 
 ```bash
-docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine tar czf /backup/<name>.tgz -C /app/data .
+<runtime> run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine tar czf /backup/<name>.tgz -C /app/data .
 ```
 
 Check after the first boot: the log names the `.bak` (`Pre-upgrade backup written: ...`); a global config with 3.x
@@ -294,23 +338,28 @@ anything changes. Delete the `.bak` once the 4.0 volume is accepted: it holds th
 Roll back (discards everything 4.0 wrote), then start the exact 3.x tag that ran before, never `latest`:
 
 ```bash
-docker stop <container> && docker rm <container>
+<runtime> stop <container> && <runtime> rm <container>
 # from the server's copy:
-docker run --rm -v <volume>:/app/data alpine sh -c "cd /app/data && rm -f current-tasks.db-wal current-tasks.db-shm && cp <db>.pre-4.0.<stamp>.bak current-tasks.db && chown 1001:1001 current-tasks.db"
+<runtime> run --rm -v <volume>:/app/data alpine sh -c "cd /app/data && rm -f current-tasks.db-wal current-tasks.db-shm && cp <db>.pre-4.0.<stamp>.bak current-tasks.db && chown 1001:1001 current-tasks.db"
 # or from the archive:
-docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine sh -c "find /app/data -mindepth 1 -delete && tar xzf /backup/<name>.tgz -C /app/data"
+<runtime> run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine sh -c "find /app/data -mindepth 1 -delete && tar xzf /backup/<name>.tgz -C /app/data"
 ```
 
 ---
 
-## Health wait
+## Readiness wait
 
-Wait until the container is healthy instead of reading the last seconds of the log; a first boot over an old
-database is slow (raise `--start-period` for a large one):
+Wait until the server is ready instead of reading the last seconds of the log. The server writes a marker file
+once the database is ready and the transport is serving, on stdio and HTTP alike, and removes it on every
+shutdown path; the image has no `HEALTHCHECK`, so test the file. A first boot over an old database is slow, so give
+the loop as long as the database needs (minutes for a large one):
 
 ```bash
-until [ "$(docker inspect --format '{{.State.Health.Status}}' <container>)" = healthy ]; do
-  [ "$(docker inspect --format '{{.State.Running}}' <container>)" = true ] || { docker logs <container>; break; }
+until <runtime> exec <container> test -f /tmp/mcp-task-orchestrator.ready 2>/dev/null; do
+  [ "$(<runtime> inspect --format '{{.State.Running}}' <container>)" = true ] || { <runtime> logs <container>; break; }
   sleep 5
 done
 ```
+
+The path is the `READINESS_FILE` default; use the container's own value if it was changed. A stdio
+container (`--rm -i`) has no name to exec into; a failed start shows in the client, so there is nothing to wait for.

@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
  *
  * Oracle source: the item's frozen `test-plan` note (queue phase), not this implementation. Scope
  * per the test-plan's file split: S1, S3-S9 here; S2/S10 in `ReadinessMarkerTest`; S11 in
- * `DockerHealthcheckTest`.
+ * `DockerfileReadinessTest`.
  *
  * ## Scenario coverage and deliberate scope limits
  * - T1/T2 (item 3df042a7, F-008): a stale readiness marker left by an earlier SIGKILLed process is

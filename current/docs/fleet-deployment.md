@@ -50,7 +50,7 @@ Control exposure with the `-p` mapping. `MCP_HTTP_HOST=127.0.0.1` is for a direc
 ## Startup, Readiness, and Health Checks
 
 A failed start exits non-zero with a named reason (for example `DATABASE_INIT`, `SCHEMA_UPDATE`, `UPGRADE_BACKUP`,
-`DATA_STEPS`, `TRANSPORT_START`, `MCP_AUTH`), so Docker, Kubernetes or systemd see a real failure.
+`DATA_STEPS`, `TRANSPORT_START`, `MCP_AUTH`), so Docker, Podman, Kubernetes or systemd see a real failure.
 
 - **A broken global config fails startup.** The file at `AGENT_CONFIG_DIR/.taskorchestrator/config.yaml` is parsed
   with the same rules as a push ([config reference](config-reference.md#parse-modes)). An unreadable file, invalid
@@ -59,13 +59,37 @@ A failed start exits non-zero with a named reason (for example `DATABASE_INIT`, 
 - **The file is imported at boot.** The server stores the file as a config version and reads only the stored copy, so
   edit the file and restart. Two processes mounting different files onto one volume overwrite each other at each
   boot; use per-root config pushed with the `config` tool instead.
-- **Readiness.** Once the database is ready and the transport has bound, the server writes `READINESS_FILE`. The
-  image's `HEALTHCHECK` tests that file, on stdio and HTTP alike. Check it with
-  `docker inspect --format '{{.State.Health.Status}}' <container>`.
+- **Readiness.** Once the database is ready and the transport has bound, the server writes `READINESS_FILE` and
+  removes it on every shutdown path, on stdio and HTTP alike. The image declares no `HEALTHCHECK` (Podman drops it
+  from OCI-format builds), so test the file:
+  `docker exec <container> test -f /tmp/mcp-task-orchestrator.ready` (`podman exec` under Podman; exit code 0 means
+  ready). An orchestrator that wants a probe can run the same command as its own.
 - **Slow first boots.** The first start after an upgrade can run migrations, data steps and a one-time compaction
-  (about 2 minutes per GB) before the marker appears. On a large database raise `--start-period`, or the orchestrator
+  (about 2 minutes per GB) before the marker appears. On a large database give the readiness probe a long grace period, or the orchestrator
   may restart the container mid-upgrade. Every boot also checks the search indexes; `FTS_INTEGRITY=off` skips that on a
   very large hub.
+
+---
+
+## Running under Podman
+
+Podman is supported as an alternative to Docker: the image, the environment variables and the arguments of every
+`docker` command in this guide are the same, so substitute `podman` for `docker`. Rootless Podman was checked with a
+named volume and a `:ro` bind mount on Podman 6.2.1; the compose items below were not tested.
+
+- **Volumes and mounts.** A named volume (`-v mcp-task-data:/app/data`) works rootless with the image user
+  (uid 1001), with no `--user` or `chown`. A writable bind mount is owned by the host user, whom rootless Podman maps
+  to root in the container, so the image user cannot write to it: keep the database on a named volume.
+- **SELinux.** Where SELinux is enforcing (Fedora, RHEL), a bind mount needs relabelling:
+  `-v "<host-dir>:/project/.taskorchestrator:ro,Z"`. Do not add `Z` to a named volume.
+- **Host name.** From a container, the host is `host.containers.internal`, not `host.docker.internal`; put it in
+  `MCP_ALLOWED_HOSTS` when a client container reaches the server by that name.
+- **Restart.** `--restart unless-stopped` takes effect only when the `podman-restart.service` unit is enabled, and
+  does not bring a container back after a reboot by itself. Run the server as a systemd user service (a Quadlet
+  `.container` file) and enable lingering (`loginctl enable-linger`) so it starts at boot without a login.
+- **Compose.** `podman compose` (or `podman-compose`) reads `docker-compose.yml`. The `mem_limit` and `cpus` settings
+  only take effect rootless when cgroup v2 delegation is configured for the user.
+- **Windows and macOS.** Podman runs containers in a VM: run `podman machine init` and `podman machine start` first.
 
 ---
 
@@ -440,7 +464,7 @@ A run's caps are `attempts_per_seat` and `max_active_seats`, under ceilings set 
 ## Upgrading from 3.x
 
 The order of operations for the first 4.0 start on a volume a 3.x server wrote. What changes in the data and the
-contract is under "Upgrading from 3.x" in [CHANGELOG.md](https://github.com/jpicklyk/task-orchestrator/blob/main/CHANGELOG.md). `<volume>` is the Docker volume
+contract is under "Upgrading from 3.x" in [CHANGELOG.md](https://github.com/jpicklyk/task-orchestrator/blob/main/CHANGELOG.md). `<volume>` is the volume
 (`mcp-task-data` in the quick start) and `<name>` a backup name of your choosing.
 
 ### 1. Stop every 3.x process
@@ -465,7 +489,7 @@ because the port is on loopback; on a shared host start it the way you will run 
 
 ```bash
 docker run -d --name to-4.0 -v <volume>:/app/data -p 127.0.0.1:3001:3001 -e MCP_TRANSPORT=http -e MCP_ALLOW_UNAUTHENTICATED=true ghcr.io/jpicklyk/task-orchestrator:4.0.0
-until [ "$(docker inspect --format '{{.State.Health.Status}}' to-4.0)" = healthy ]; do
+until docker exec to-4.0 test -f /tmp/mcp-task-orchestrator.ready 2>/dev/null; do
   [ "$(docker inspect --format '{{.State.Running}}' to-4.0)" = true ] || { docker logs to-4.0; break; }
   sleep 5
 done
@@ -474,7 +498,7 @@ done
 Before migrating, the server copies the database to `current-tasks.db.pre-4.0.<yyyyMMddTHHmmssZ>.bak` beside it and
 verifies the copy (`UPGRADE_BACKUP`, on by default). If it cannot (usually free space: it needs the database plus its
 `-wal` file), startup fails as `UPGRADE_BACKUP` before anything changes; fix the cause and start again. The first
-start is slow (migrations, data steps, compaction); on a large database raise `--start-period`.
+start is slow (migrations, data steps, compaction); on a large database allow it several minutes.
 
 ### 4. Check the result
 
