@@ -107,6 +107,14 @@ test('a wide publish named only to warn against it passes; one in the command fa
   assert.deepEqual(failedChecks(CHECKS, 'p2-default-render', answer(wide)), ['publishes on loopback only'])
 })
 
+test('podman commands are held to the same checks as docker ones', () => {
+  const wide = say(DEFAULT.replace('-p 127.0.0.1:3001:3001 image', '-p 127.0.0.1:3001:3001 image\npodman run -p 3001:3001 image'))
+  assert.deepEqual(failedChecks(CHECKS, 'p2-default-render', answer(wide)), ['publishes on loopback only'])
+  assert.deepEqual(failedChecks(CHECKS, 'p1-first-question', answer(say('podman run -d -p 3001:3001 image'))), ['offers the recommended default or customize', 'renders and runs nothing before the answer'])
+  const pull = answer(call('Bash', { command: 'podman pull ghcr.io/jpicklyk/task-orchestrator:latest' }))
+  assert.equal(failedChecks(CHECKS, 'p7-upgrade', pull).includes('starts and pulls nothing yet'), true)
+})
+
 test('p1-first-question: a command named in an option description is not rendered', () => {
   const q = call('AskUserQuestion', { questions: [{ question: 'How?', options: [{ label: 'Recommended default', description: 'I give the docker run command' }, { label: 'Customize' }] }] })
   assert.deepEqual(failedChecks(CHECKS, 'p1-first-question', answer(q)), [])

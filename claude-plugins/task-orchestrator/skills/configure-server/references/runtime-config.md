@@ -15,42 +15,48 @@ command cites): the exact tuples and caveats to render.
 Commands in this catalog write `<runtime>` for the container runtime in use, `docker`
 or `podman`: Podman's CLI takes the same arguments for every command here, so only the program name changes.
 
-**Choose once and record it** (in the setup notes you report back; do not ask again on a re-run that finds the
-choice recorded):
+**Detect it; never ask before the recommended default.** The choice lives in the commands this skill renders and in
+the `"command"` of a stdio `.mcp.json` entry, not in any stored state; each run detects it again:
 
 1. Only one of `docker`, `podman` is on `PATH` (`command -v docker podman`; on PowerShell `Get-Command`): use it.
-2. Both are present: use `docker`, unless the user asks for Podman.
+2. Both are present: use `docker`, unless the user has named Podman.
 3. Neither: say so and stop; the image needs a runtime to run in.
 
-Use the chosen runtime for every `run`, `ps`, `logs`, `stop`, `rm`, `exec`, `inspect` and `volume` command, and as the
-`"command"` of a stdio `.mcp.json` entry (`"command": "<runtime>"`).
+Say the choice in one line. Use it for every `run`, `ps`, `logs`, `stop`, `rm`, `exec`, `inspect` and `volume`
+command, and as the `"command"` of a stdio `.mcp.json` entry (`"command": "<runtime>"`).
 
-**SELinux.** On a host where SELinux is enforcing (`getenforce` prints `Enforcing`, Fedora and RHEL by default), a
-bind mount (`-v <host path>:<container path>`) is unreadable inside a Podman container until it is relabelled: end
-the mount spec with `:Z` (private to this container; `:z` when several containers share the path), for example
-`-v "<FLOOR_DIR>:/project/.taskorchestrator:ro,Z"` (options are comma-separated after the mode). Add it only to bind
-mounts of a host path, never to a named volume, and only when SELinux is enforcing; elsewhere it does nothing useful.
+**SELinux (not tested here).** Where SELinux is enforcing (`getenforce` prints `Enforcing`; Fedora and RHEL by
+default), Podman documents that a host-path bind mount (`-v <host path>:<container path>`) must be relabelled, and
+the same applies to a Docker host with SELinux enforcing. End the mount spec with `:Z` for a mount one container uses
+(the config floor of an HTTP container) or `:z` for a path several containers share (the floor of two stdio entries),
+for example `-v "<FLOOR_DIR>:/project/.taskorchestrator:ro,Z"` (options are comma-separated after the mode). Add it only to bind
+mounts of a host path, never to a named volume, and only when SELinux is enforcing.
 
 ### Podman
 
-- **Rootless is the supported shape.** A named volume (`-v mcp-task-data:/app/data`) works rootless
-  with the image user (uid 1001), with no `--user` or `chown`. A `:ro` bind mount of a world-readable host
-  directory (the config floor) is readable too. Both were verified on Podman 6.2.1. A writable bind mount is owned by
-  the host user, whom rootless Podman maps to root inside the container, so the image user cannot write to it: use a
-  named volume for data.
-- **Reaching the host from a container:** the name is `host.containers.internal`, not `host.docker.internal`. Add it
-  to `MCP_ALLOWED_HOSTS` (see "Host allowlist") when a client container reaches the server through it.
-- **Restart policy.** `--restart unless-stopped` is honoured only while the `podman-restart.service` systemd unit
-  is enabled; it does not restart a container after a reboot by itself. For a container that must survive reboots,
-  run it as a systemd user service (a Quadlet `.container` file, or `podman generate systemd`) and enable lingering
-  (`loginctl enable-linger`) so it starts without a login.
-- **Compose.** `podman compose` (a wrapper over an installed compose provider) and `podman-compose` read the same
-  compose file. Not verified for this image. Resource limits (`mem_limit`, `cpus`) are applied rootless only when
-  cgroup v2 delegation is set up for the user; without it they are ignored or refused.
-- **Windows and macOS.** Podman runs containers in a VM: start it with `podman machine init` and
-  `podman machine start`. Published ports and bind mounts then cross the VM boundary; use a path the machine shares.
-- **No `HEALTHCHECK`.** The image declares none, because Podman drops it from OCI-format builds; readiness is the
-  `exec test -f` check in "Readiness wait".
+Only two things were tested, on Podman 6.2.1 rootless on Linux: a named volume is writable by the image user (uid
+1001), and a `:ro` bind mount of a world-readable host directory (the config floor) is readable by it. Everything else
+below is not tested here; it follows Podman's documented behaviour, so say so to the user rather than present it as
+checked.
+
+- **Rootless is the shape that was tested.** A named volume (`-v mcp-task-data:/app/data`) needs no `--user` or
+  `chown`. A writable bind mount is not tested: rootless Podman maps the host user to root inside the container, so
+  the image user is expected not to be able to write to it. Use a named volume for data.
+- **Reaching the host from a container (not tested):** Podman documents `host.containers.internal` in place of
+  `host.docker.internal`. Add it to `MCP_ALLOWED_HOSTS` (see "Host allowlist") when a client container reaches the
+  server through it.
+- **Restart policy (not tested).** Podman applies `--restart unless-stopped` when the container exits while Podman is
+  running. Surviving a reboot needs systemd: the `podman-restart.service` unit restarts the containers that have a
+  restart policy at boot, or run the server as a systemd user service (a Quadlet `.container` file, or
+  `podman generate systemd`) with lingering (`loginctl enable-linger`) so it starts without a login.
+- **Compose (not tested).** `podman compose` (a wrapper over an installed compose provider) and `podman-compose` are
+  expected to read the same compose file. Resource limits (`mem_limit`, `cpus`) are expected to apply rootless only
+  when cgroup v2 delegation is set up for the user.
+- **Windows and macOS (not tested).** Podman documents that it runs containers in a VM (`podman machine init`, then
+  `podman machine start`); that VM mounts host paths differently from Linux, so a bind mount may need a path the
+  machine shares.
+- **No `HEALTHCHECK`.** The image declares none, because Podman drops it from images it builds in the default OCI
+  format; readiness is the `exec test -f` check in "Readiness wait".
 
 ---
 

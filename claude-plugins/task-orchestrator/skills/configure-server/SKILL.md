@@ -47,11 +47,11 @@ Commands and rollback: `references/runtime-config.md` → "Upgrading a 3.x volum
 
 ## Step 1 — Choose the container runtime, then offer the recommended default
 
-**Runtime first, without a question when it is decided:** follow "Container runtime (Docker or Podman)" in
-`references/runtime-config.md`: Podman when only `podman` is on `PATH`, Docker when only `docker` is or when both
-are (unless the user asks for Podman). Record the choice once and say it in one line; every `<runtime>` below is
-that program. On Podman, also check SELinux (`getenforce`) and add `:Z` to each host-path bind mount as that section
-says. Do not ask which runtime unless both are present and the user has named a preference.
+**Detect the runtime first; it is never a question before the default** (the one-tap choice below stays the first thing the user sees). Follow "Container runtime (Docker or Podman)"
+in `references/runtime-config.md`: Podman when only `podman` is on `PATH`, otherwise Docker, unless the user has named
+a preference. Say the choice in one line; every `<runtime>` below is that program, and it lives in the rendered
+commands and the `.mcp.json` `command` themselves (nothing is stored or re-read). On a host with SELinux enforcing
+(`getenforce`), add `:Z` or `:z` to each host-path bind mount as that section says.
 
 Before walking the full decision tree, offer the one-tap recommended path via `AskUserQuestion`:
 
@@ -175,7 +175,7 @@ Render the `.mcp.json` **args array** shape (see reference doc, "`.mcp.json` sha
 }
 ```
 
-Add the floor config-mount fragment (as `args` entries, not env flags: `"-v", "<FLOOR_DIR>:/project/.taskorchestrator:ro", "-e", "AGENT_CONFIG_DIR=/project"`) (`:ro,Z` on Podman with SELinux enforcing) by default (Step 4's config-mount question is HTTP only and is not asked here); leave it out only if the user asks for no mount.
+Add the floor config-mount fragment (as `args` entries, not env flags: `"-v", "<FLOOR_DIR>:/project/.taskorchestrator:ro", "-e", "AGENT_CONFIG_DIR=/project"`) (with SELinux enforcing, `:ro,z` here: both stdio entries share this path; see "Container runtime" in the reference) by default (Step 4's config-mount question is HTTP only and is not asked here); leave it out only if the user asks for no mount.
 No REST, no port, no config-sync — say so. When asked, or when this skill runs standalone, also render the stdio director entry from `references/runtime-config.md` (`.mcp.json` shapes): the same `<runtime> run` args with `-e MCP_TOOL_PROFILE=director` before the image, under the key `mcp-task-orchestrator-director`. A stdio server has no credentials, so the entry carries no header; the caller is the local agent principal.
 
 ### HTTP — three coordinated pieces (all required, this is the default path now)
@@ -193,7 +193,7 @@ No REST, no port, no config-sync — say so. When asked, or when this skill runs
    ```
 
    (Substitute the REST-off or bearer fragment per the user's Step 3 answer, drop the config-mount
-   line (`-v "<FLOOR_DIR>..."` and `-e AGENT_CONFIG_DIR`) when the user chose None in Step 4, add the debug fragment when they chose it, and write each host-path mount as `...:ro,Z` on Podman with SELinux enforcing.) On Windows, run this via **PowerShell** with `${PWD}` for volume paths —
+   line (`-v "<FLOOR_DIR>..."` and `-e AGENT_CONFIG_DIR`) when the user chose None in Step 4, add the debug fragment when they chose it, and write the host-path mount as `...:ro,Z` when SELinux is enforcing.) On Windows, run this via **PowerShell** with `${PWD}` for volume paths —
    see "Windows / MSYS path caveat" in the reference doc.
 
 2. **The `.mcp.json` HTTP entry** (NOT an args array):

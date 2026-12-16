@@ -60,8 +60,8 @@ A failed start exits non-zero with a named reason (for example `DATABASE_INIT`, 
   edit the file and restart. Two processes mounting different files onto one volume overwrite each other at each
   boot; use per-root config pushed with the `config` tool instead.
 - **Readiness.** Once the database is ready and the transport has bound, the server writes `READINESS_FILE` and
-  removes it on every shutdown path, on stdio and HTTP alike. The image declares no `HEALTHCHECK` (Podman drops it
-  from OCI-format builds), so test the file:
+  removes it on every shutdown path, on stdio and HTTP alike. The image declares no `HEALTHCHECK` (Podman drops one
+  from images it builds in the default OCI format), so test the file:
   `docker exec <container> test -f /tmp/mcp-task-orchestrator.ready` (`podman exec` under Podman; exit code 0 means
   ready). An orchestrator that wants a probe can run the same command as its own.
 - **Slow first boots.** The first start after an upgrade can run migrations, data steps and a one-time compaction
@@ -74,22 +74,32 @@ A failed start exits non-zero with a named reason (for example `DATABASE_INIT`, 
 ## Running under Podman
 
 Podman is supported as an alternative to Docker: the image, the environment variables and the arguments of every
-`docker` command in this guide are the same, so substitute `podman` for `docker`. Rootless Podman was checked with a
-named volume and a `:ro` bind mount on Podman 6.2.1; the compose items below were not tested.
+`docker` command in this guide are the same, so substitute `podman` for `docker`. Only two things were tested, on
+Podman 6.2.1 rootless on Linux: a named volume is writable by the image user (uid 1001), and a `:ro` bind mount of a
+world-readable directory is readable by it. Every other item in this section is not tested here; it follows Podman's
+documented behaviour, so check it on your host.
 
-- **Volumes and mounts.** A named volume (`-v mcp-task-data:/app/data`) works rootless with the image user
-  (uid 1001), with no `--user` or `chown`. A writable bind mount is owned by the host user, whom rootless Podman maps
-  to root in the container, so the image user cannot write to it: keep the database on a named volume.
-- **SELinux.** Where SELinux is enforcing (Fedora, RHEL), a bind mount needs relabelling:
-  `-v "<host-dir>:/project/.taskorchestrator:ro,Z"`. Do not add `Z` to a named volume.
-- **Host name.** From a container, the host is `host.containers.internal`, not `host.docker.internal`; put it in
-  `MCP_ALLOWED_HOSTS` when a client container reaches the server by that name.
-- **Restart.** `--restart unless-stopped` takes effect only when the `podman-restart.service` unit is enabled, and
-  does not bring a container back after a reboot by itself. Run the server as a systemd user service (a Quadlet
-  `.container` file) and enable lingering (`loginctl enable-linger`) so it starts at boot without a login.
-- **Compose.** `podman compose` (or `podman-compose`) reads `docker-compose.yml`. The `mem_limit` and `cpus` settings
-  only take effect rootless when cgroup v2 delegation is configured for the user.
-- **Windows and macOS.** Podman runs containers in a VM: run `podman machine init` and `podman machine start` first.
+- **Volumes and mounts.** A named volume (`-v mcp-task-data:/app/data`) works rootless with the image user, with no
+  `--user` or `chown` (tested). A writable bind mount is not tested: rootless Podman maps the host user to root inside
+  the container, so the image user is expected not to be able to write to a host directory. Keep the database on a
+  named volume.
+- **SELinux.** Not tested. Where SELinux is enforcing (Fedora, RHEL), Podman documents that a bind mount needs
+  relabelling, and the same applies to a Docker host with SELinux enforcing. Use `:Z` for a mount one container uses
+  (`-v "<host-dir>:/project/.taskorchestrator:ro,Z"`) and `:z` for a path several containers share. Do not add either to
+  a named volume.
+- **Host name.** Not tested. Podman documents `host.containers.internal` as the name a container uses for the host,
+  in place of `host.docker.internal`; put it in `MCP_ALLOWED_HOSTS` when a client container reaches the server by that
+  name.
+- **Restart.** Not tested. Podman documents that it applies `--restart` (for example `--restart unless-stopped`)
+  when a container exits while Podman is running. Surviving a reboot needs systemd: the `podman-restart.service`
+  unit restarts the containers that have a restart policy at boot, or run the server as a systemd user service (a
+  Quadlet `.container` file), with `loginctl enable-linger` so it starts without a login.
+- **Compose.** Not tested. `podman compose` (or `podman-compose`) is expected to read `docker-compose.yml`. The
+  `mem_limit` and `cpus` settings are expected to take effect rootless only when cgroup v2 delegation is configured for
+  the user.
+- **Windows and macOS.** Not tested. Podman documents that it runs containers in a VM (`podman machine init`, then
+  `podman machine start`); that VM mounts host paths differently from Linux, so a bind mount may need a path the
+  machine shares.
 
 ---
 

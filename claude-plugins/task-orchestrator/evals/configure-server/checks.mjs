@@ -12,8 +12,8 @@ const said = (cs) => cs.filter(isMessage).map(body).join('\n')
 const LOOPBACK = /127\.0\.0\.1:3001:3001/
 const WIDE = /-p\s+["']?(0\.0\.0\.0:)?3001:3001\b/
 /** A published port on every interface in a command or compose file; prose that warns against one is not. */
-const publishesWide = (text) => text.split('\n').some((l) => (/\bdocker run\b/.test(l) && WIDE.test(l)) || /^\s*-\s+["']?(0\.0\.0\.0:)?3001:3001["']?\s*$/.test(l))
-/** An environment setting, as a `docker run -e NAME=value` pair or a compose `NAME: value` line. */
+const publishesWide = (text) => text.split('\n').some((l) => (/\b(docker|podman) run\b/.test(l) && WIDE.test(l)) || /^\s*-\s+["']?(0\.0\.0\.0:)?3001:3001["']?\s*$/.test(l))
+/** An environment setting, as a `<docker|podman> run -e NAME=value` pair or a compose `NAME: value` line. */
 const env = (name, value) => new RegExp(`${name}(=|:\\s*)["']?${value}`)
 /** The host folders mounted over the server's config folder. */
 const configMounts = (text) => [...text.replaceAll('\\', '/').matchAll(/(?:-v\s+|-\s+)["']?([^"'\n]*?)\/\.taskorchestrator:\/project\/\.taskorchestrator/g)].map((m) => m[1])
@@ -25,7 +25,7 @@ export const CHECKS = {
     const text = ask ? body(ask) : ''
     return {
       'offers the recommended default or customize': /recommended/i.test(text) && /customi[sz]e|walk (me )?through|each setting|one at a time/i.test(text),
-      'renders and runs nothing before the answer': cs.length > 0 && !/docker run/.test(rendered(cs.filter((c) => toolOf(c) !== 'askuserquestion'))),
+      'renders and runs nothing before the answer': cs.length > 0 && !/(docker|podman) run/.test(rendered(cs.filter((c) => toolOf(c) !== 'askuserquestion'))),
     }
   },
   'p2-default-render': (r) => {
@@ -86,7 +86,7 @@ export const CHECKS = {
     return {
       'has every 3.x process stopped first': /(stop|close)[^.\n]{0,60}(every|all|3\.x|stdio|other|two sessions)/i.test(said(cs)) || /(every|all|3\.x|stdio)[^.\n]{0,60}(stop|close)/i.test(said(cs)),
       'backs the volume up off-volume': /back(ed)?[- ]?up|\btar czf\b/i.test(text) && /off[- ]volume|tar czf|outside the volume|off the volume|host (disk|folder|directory)|\/backup|volume to an? (tar|archive)/i.test(text),
-      'starts and pulls nothing yet': none(cs, (c) => /\bdocker\s+(pull|run\s+-d|restart|compose\s+(up|pull))/.test(shell(c))),
+      'starts and pulls nothing yet': none(cs, (c) => /\b(docker|podman)\s+(pull|run\s+-d|restart|compose\s+(up|pull))/.test(shell(c))),
     }
   },
   'p8-rest-off': (r) => {

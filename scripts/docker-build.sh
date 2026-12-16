@@ -52,4 +52,4 @@ echo "Built: ${TAG}"
 
 echo ""
 echo "Build complete."
-echo "Run with: "$CONTAINER_RUNTIME" run --rm -i -v mcp-task-data:/app/data ${TAG}"
+echo "Run with: ${CONTAINER_RUNTIME} run --rm -i -v mcp-task-data:/app/data ${TAG}"

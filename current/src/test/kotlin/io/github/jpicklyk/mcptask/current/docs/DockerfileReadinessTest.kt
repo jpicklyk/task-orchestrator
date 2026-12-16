@@ -32,7 +32,7 @@ class DockerfileReadinessTest {
 
     @Test
     fun `Dockerfile declares no HEALTHCHECK instruction`() {
-        val match = Regex("(?m)^\\s*HEALTHCHECK\\b.*").find(dockerfileLogicalText())
+        val match = Regex("(?im)^\\s*HEALTHCHECK\\b.*").find(dockerfileLogicalText())
         assertTrue(match == null, "Dockerfile must not declare a HEALTHCHECK (Podman drops it): ${match?.value}")
     }
 
