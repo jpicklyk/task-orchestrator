@@ -81,7 +81,7 @@ work_item_schemas:
       - name: reviewer
         phase: review
         model: opus
-        effort: high
+        effort: medium
         skills: []
         rules: [review-scoping, review-cited-claims, seat-conduct]
     notes:

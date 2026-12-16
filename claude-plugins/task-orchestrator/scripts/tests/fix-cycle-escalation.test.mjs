@@ -89,10 +89,10 @@ test('AC1: reseat without a cause, or with an unknown one, throws invalid args',
   }
 })
 
-test('AC1: a review or test cause escalates an implementer one level per cycle, capped at xhigh', () => {
+test('AC1: a review or test cause escalates an implementer one level per cycle, capped at high', () => {
   const doc = makeDoc({ implEffort: 'medium' })
   for (const cause of ['review', 'test']) {
-    const rows = [[1, 'high', false], [2, 'xhigh', true], [3, 'xhigh', true], [7, 'xhigh', true]]
+    const rows = [[1, 'high', true], [2, 'high', true], [3, 'high', true], [7, 'high', true]]
     for (const [n, effort, ceiling] of rows) {
       // fact 10: the n-th failure of the seat is step n; the n-1 earlier rows are the same cause
       const out = callWith(doc, earlier(n, cause), `implementer-a${n}`, { cause })
@@ -143,13 +143,13 @@ test('AC1: an effort above the ceiling is never lowered; a base stage without an
 })
 
 test('AC1: the stop-and-report line is added only when an escalated cycle runs at the escalation ceiling', () => {
-  const doc = makeDoc({ implEffort: 'medium' })
+  const doc = makeDoc({ implEffort: 'low' })
   const line = execLib.CEILING_STOP_LINE
   assert.equal(line, 'When the checks pass, stop and report; do not start further review rounds.')
   assert.equal(call(doc, 'implementer-a1', { cause: 'review' }).prompt.includes(line), false)
   assert.equal(callWith(doc, earlier(2, 'review'), 'implementer-a2', { cause: 'review' }).prompt.includes(line), true)
-  const xhighBase = makeDoc({ implEffort: 'xhigh' })
-  assert.equal(call(xhighBase, 'implementer-a1', { cause: 'carry-in' }).prompt.includes(line), false, 'not escalated')
+  const highBase = makeDoc({ implEffort: 'high' })
+  assert.equal(call(highBase, 'implementer-a1', { cause: 'carry-in' }).prompt.includes(line), false, 'not escalated')
 })
 
 test('AC1: a replay keeps the first recorded effort and cause; an older row gains them', () => {
@@ -169,7 +169,7 @@ test('AC1: a replay keeps the first recorded effort and cause; an older row gain
 
 test('AC1: the stop-and-report line follows the policy ceiling, not a literal level', () => {
   const policy = JSON.parse(readFileSync(join(HERE, '..', '..', 'dispatch-policy.json'), 'utf8'))
-  policy.escalation.ceiling = 'high'
+  policy.escalation.ceiling = 'xhigh'
   const dir = mkdtempSync(join(tmpdir(), 'fix-ceiling-'))
   const policyPath = join(dir, 'policy.json')
   writeFileSync(policyPath, JSON.stringify(policy))
@@ -177,9 +177,9 @@ test('AC1: the stop-and-report line follows the policy ceiling, not a literal le
   const doc = makeDoc({ implEffort: 'medium' })
   const a1 = call(doc, 'implementer-a1', { cause: 'review', policyPath })
   assert.equal(a1.effort, 'high')
-  assert.equal(a1.prompt.includes(line), true, 'high is the lowered ceiling')
-  const a2 = call(doc, 'implementer-a2', { cause: 'review', policyPath })
-  assert.equal(a2.effort, 'high')
+  assert.equal(a1.prompt.includes(line), false, 'high is below the raised ceiling')
+  const a2 = callWith(doc, earlier(2, 'review'), 'implementer-a2', { cause: 'review', policyPath })
+  assert.equal(a2.effort, 'xhigh')
   assert.equal(a2.prompt.includes(line), true)
 })
 
@@ -203,7 +203,7 @@ test('AC1 (CLI): --cause is required, unknown values exit 2, and the output carr
   const ok = cli([...base, '--cause', 'review'])
   assert.equal(ok.status, 0, ok.stderr)
   const out = JSON.parse(ok.stdout)
-  assert.equal(out.effort, 'xhigh')
+  assert.equal(out.effort, 'high')
   assert.equal(out.cause, 'review')
   assert.equal(out.ceilingReached, true)
 })
@@ -311,34 +311,34 @@ test('AC3: sumUsage treats a missing meter as zero', () => {
 // ---- Fact 10 (item 46b7aadb): the step counts earlier review or test failures of the same base -----
 // Oracle: 416134d6 interface-contract fact 10 and task-scope D4. step = 1 + earlier rows (lower cycle,
 // another seat id, same base seat) whose cause is review, test or absent; effort = escalate(base, step).
-// Levels from dispatch-policy.json: implementer base medium -> step 1 high, step 2 xhigh (ceiling).
+// Levels from dispatch-policy.json: implementer base medium -> step 1 high (ceiling), step 2 stays high.
 
-test('S1: the first failure of a seat is step 1: high, ceiling not reached, step recorded', () => {
+test('S1: the first failure of a seat is step 1: high, ceiling reached, step recorded', () => {
   const doc = makeDoc({ implEffort: 'medium' })
   const out = callWith(doc, [], 'implementer-a1', { cause: 'review' })
   assert.equal(out.ok, true, JSON.stringify(out))
   assert.equal(out.effort, 'high')
-  assert.equal(out.ceilingReached, false)
+  assert.equal(out.ceilingReached, true)
   assert.equal(out.step, 1)
   assert.equal(rowOf(out, 'implementer-a1').step, 1)
 })
 
-test('S2: an a2 review after an a1 review is step 2: xhigh, ceiling reached, stop line', () => {
+test('S2: an a2 review after an a1 review is step 2: stays at high, ceiling reached, stop line', () => {
   const doc = makeDoc({ implEffort: 'medium' })
   const out = callWith(doc, [ledgerRow('implementer-a1', 'review')], 'implementer-a2', { cause: 'review' })
-  assert.equal(out.effort, 'xhigh')
+  assert.equal(out.effort, 'high')
   assert.equal(out.ceilingReached, true)
   assert.equal(out.step, 2)
   assert.equal(out.prompt.includes(execLib.CEILING_STOP_LINE), true)
 })
 
-test('S3: an a2 review after an a1 carry-in does not count the carry-in: step 1, high, no stop line', () => {
+test('S3: an a2 review after an a1 carry-in does not count the carry-in: step 1, high, ceiling stop line', () => {
   const doc = makeDoc({ implEffort: 'medium' })
   const out = callWith(doc, [ledgerRow('implementer-a1', 'carry-in')], 'implementer-a2', { cause: 'review' })
   assert.equal(out.effort, 'high')
-  assert.equal(out.ceilingReached, false)
+  assert.equal(out.ceilingReached, true)
   assert.equal(out.step, 1)
-  assert.equal(out.prompt.includes(execLib.CEILING_STOP_LINE), false)
+  assert.equal(out.prompt.includes(execLib.CEILING_STOP_LINE), true)
   const afterBreach = callWith(doc, [ledgerRow('implementer-a1', 'breach')], 'implementer-a2', { cause: 'review' })
   assert.equal(afterBreach.effort, 'high', 'a breach row does not count either')
   assert.equal(afterBreach.step, 1)
@@ -348,7 +348,7 @@ test('S4: an earlier row with no cause (absent or null) counts as a failure', ()
   const doc = makeDoc({ implEffort: 'medium' })
   for (const cause of [undefined, null]) {
     const out = callWith(doc, [ledgerRow('implementer-a1', cause)], 'implementer-a2', { cause: 'review' })
-    assert.equal(out.effort, 'xhigh', String(cause))
+    assert.equal(out.effort, 'high', String(cause))
     assert.equal(out.ceilingReached, true, String(cause))
     assert.equal(out.step, 2, String(cause))
   }
@@ -394,10 +394,10 @@ test('S7: a later cycle is not an earlier failure, whatever the ledger order', (
 test('S8: an a3 test after an a1 test and an a2 breach counts only the test', () => {
   const rows = (base) => [ledgerRow(`${base}-a1`, 'test'), ledgerRow(`${base}-a2`, 'breach')]
   const impl = callWith(makeDoc({ implEffort: 'medium' }), rows('implementer'), 'implementer-a3', { cause: 'test' })
-  assert.equal(impl.effort, 'xhigh')
+  assert.equal(impl.effort, 'high')
   assert.equal(impl.ceilingReached, true)
   const author = callWith(makeDoc({ authorEffort: 'low' }), rows('test-author'), 'test-author-a3', { cause: 'test', declarations: DECL })
-  assert.equal(author.effort, 'high', 'step 2 from low; counting the breach would give xhigh')
+  assert.equal(author.effort, 'high', 'step 2 from low; counting the breach would give the ceiling, high')
   assert.equal(author.step, 2)
 })
 
@@ -435,7 +435,7 @@ test('S11: the ledger row keeps cycle as the seat suffix, gains step, and has no
   assert.equal(out.result.items[0].reseats.length, 3)
 })
 
-test('S12 (CLI): implementer-a2 review after an a1 review exits 0 with xhigh and ceilingReached', () => {
+test('S12 (CLI): implementer-a2 review after an a1 review exits 0 with high and ceilingReached', () => {
   const doc = makeDoc()
   const dir = mkdtempSync(join(tmpdir(), 'fix-step-'))
   const planPath = join(dir, 'plan.json')
@@ -445,7 +445,7 @@ test('S12 (CLI): implementer-a2 review after an a1 review exits 0 with xhigh and
   const res = cli(['reseat', '--plan', planPath, '--run', RUN_ID, '--result', resultPath, '--item', SHORT, '--seat', 'implementer-a2', '--pre', PRE, '--cause', 'review'])
   assert.equal(res.status, 0, res.stderr)
   const out = JSON.parse(res.stdout)
-  assert.equal(out.effort, 'xhigh')
+  assert.equal(out.effort, 'high')
   assert.equal(out.ceilingReached, true)
 })
 
@@ -635,7 +635,7 @@ test('S22: several findings join with a comma and a space; the row records the i
 test('S22b: a findings cycle escalates by the step rule like any review cycle', () => {
   const doc = makeDoc({ implEffort: 'medium' })
   const out = callWith(doc, [ledgerRow('implementer-a1', 'review')], 'implementer-a2', { cause: 'review', findings: ['B2'] })
-  assert.equal(out.effort, 'xhigh')
+  assert.equal(out.effort, 'high')
   assert.equal(out.step, 2)
 })
 

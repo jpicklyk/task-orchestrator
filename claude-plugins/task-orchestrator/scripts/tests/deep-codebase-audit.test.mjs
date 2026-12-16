@@ -3224,12 +3224,22 @@ test('S36 / probe (order): the inline fable check of models runs before the chec
   assert.equal(normalizeReason({ dispatchClasses: classes }), fableReason('review'))
 })
 
+// The shipped policy's resolved dispatch table; D3_DEFAULTS above is the fixture's.
+const POLICY_DISPATCH = {
+  scope: { model: 'opus', effort: 'low' },
+  review: { model: 'sonnet', effort: 'medium' },
+  'review-architecture': { model: 'opus', effort: 'medium' },
+  critic: { model: 'opus', effort: 'low' },
+  'review-candidate': { model: 'sonnet', effort: 'medium' },
+  'verify-group': { model: 'opus', effort: 'low' },
+}
+
 test('S37: the classes of dispatch-policy.json give the D3 table, and none resolves to fable', () => {
   const { classes } = loadPolicy()
   for (const contract of ['audit/args-v2']) {
     const { ok, plan, reason } = CORE.normalizeArgs(baseArgs({ contract, dispatchClasses: classes }))
     assert.equal(ok, true, `${contract}: ${reason}`)
-    assert.deepEqual(JSON.parse(JSON.stringify(plan.dispatch)), D3_DEFAULTS, contract)
+    assert.deepEqual(JSON.parse(JSON.stringify(plan.dispatch)), { ...D3_DEFAULTS, ...POLICY_DISPATCH }, contract)
     for (const [key, d] of Object.entries(plan.dispatch)) assert.equal(/fable/i.test(d.model), false, `${key} must not resolve to fable`)
   }
 })
@@ -3237,11 +3247,11 @@ test('S37: the classes of dispatch-policy.json give the D3 table, and none resol
 test('S37 / S41: the three audit classes exist in the policy at the A1 values, audit-measure is gone, and the reused classes carry the D3 values', () => {
   const { classes } = loadPolicy()
   const want = {
-    'audit-review': { model: 'sonnet', effort: 'high' },
+    'audit-review': { model: 'sonnet', effort: 'medium' },
     'audit-verify-high': { model: 'opus', effort: 'medium' },
     'audit-synthesis': { model: 'opus', effort: 'medium' },
-    research: { model: 'sonnet', effort: 'medium' },
-    review: { model: 'opus', effort: 'high' },
+    research: { model: 'opus', effort: 'low' },
+    review: { model: 'opus', effort: 'medium' },
     extraction: { model: 'sonnet', effort: 'low' },
   }
   for (const [cls, v] of Object.entries(want)) {

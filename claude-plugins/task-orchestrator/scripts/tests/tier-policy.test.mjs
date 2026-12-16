@@ -613,7 +613,7 @@ describe('S13 policy without tiers', () => {
     assert.doesNotThrow(() => loadPolicy());
     assert.equal(classNames().length, 14);
     assert.deepEqual(loadPolicy().models, ['opus', 'sonnet', 'haiku', 'fable']);
-    assert.deepEqual(forClass('review'), { model: 'opus', effort: 'high' });
+    assert.deepEqual(forClass('review'), { model: 'opus', effort: 'medium' });
     assert.deepEqual(forClass('implementation'), { model: 'sonnet', effort: 'medium' });
   });
 });
