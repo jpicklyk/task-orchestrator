@@ -295,14 +295,14 @@ any combination, or none.
 
 ### Declaration form
 
-In these examples `<model>` and `<effort>` stand for a value from the project's policy class for that work: `task-orchestrator:model-effort` owns the class table, so the examples repeat no value.
+The model and effort values in the examples below only show the syntax; `task-orchestrator:model-effort` owns the values the plugin's classes use.
 
 ```yaml
 traits:
   delegated:
     dispatch:
       work:   { agent: task-orchestrator:implementer }
-      review: { agent: task-orchestrator:reviewer, effort: <effort> }
+      review: { agent: task-orchestrator:reviewer, effort: high }
 ```
 
 | Field | Required | Notes |
@@ -362,7 +362,7 @@ this plugin.
 `.taskorchestrator/dispatch-policy.json` changes the model and effort of a whole class of work, and the tier-classification data, for one project. It is a client file: the plugin's scripts read it from beside the located PROJECT-scope config (a user-level config is ignored), and `config-sync` never pushes it, so the server never sees it.
 
 ```json
-{ "classes": { "review": { "model": "<model>" } }, "tiers": { "thresholds": { "directMaxFiles": 3, "delegatedMaxFiles": 12 } } }
+{ "classes": { "review": { "model": "sonnet" } }, "tiers": { "thresholds": { "directMaxFiles": 3, "delegatedMaxFiles": 12 } } }
 ```
 
 - **`classes`**: class name to `{model, effort}`, at least one of the two. A field replaces the plugin class's field; `use` stays the plugin's. The model must be one of the policy's `models` and the effort one of its `escalation.levels`. An unknown class, an unknown field, an empty entry or a bad value is an error naming the file and `classes.<key>[.<field>]`.
@@ -412,8 +412,8 @@ traits:
       work:
         agent: task-orchestrator:implementer  # phase-level profile
         seats:                                # per-seat overrides
-          test-author: { agent: task-orchestrator:test-author, model: <model> }
-          extractor:   { agent: null, model: <model>, effort: <effort> }   # agent: null CLEARS the phase agent for this seat
+          test-author: { agent: task-orchestrator:test-author, model: sonnet }
+          extractor:   { agent: null, model: sonnet, effort: low }   # agent: null CLEARS the phase agent for this seat
 ```
 
 ### Seat-entry fields (`seats[]`, schema-level or trait-level)
@@ -457,8 +457,8 @@ traits:
       work:
         agent: task-orchestrator:implementer
         seats:
-          test-author: { agent: task-orchestrator:test-author, model: <model> }
-          extractor:   { agent: null, model: <model>, effort: <effort> }
+          test-author: { agent: task-orchestrator:test-author, model: sonnet }
+          extractor:   { agent: null, model: sonnet, effort: low }
 ```
 
 | Field | Required | Notes |
