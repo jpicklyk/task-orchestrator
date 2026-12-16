@@ -6,7 +6,7 @@
 # Runs on the build host's platform ($BUILDPLATFORM), not the target's: the JAR is platform-independent
 # bytecode (sqlite-jdbc bundles its natives for every architecture), so a multi-arch build compiles once,
 # natively, instead of running Gradle under QEMU emulation for arm64. The runtime stages stay per-target.
-FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS builder
+FROM --platform=$BUILDPLATFORM docker.io/library/eclipse-temurin:21-jdk AS builder
 
 WORKDIR /app
 
@@ -27,9 +27,10 @@ COPY current/src current/src
 RUN ./gradlew :current:jar --no-daemon -x test
 
 # --- Runtime base stage (shared configuration for all runtime targets) ---
-FROM amazoncorretto:25-al2023-headless AS runtime-base
+FROM docker.io/library/amazoncorretto:25-al2023-headless AS runtime-base
 
-# Bases: the builder stage is eclipse-temurin:21-jdk; the runtime is Amazon Corretto 25 on AL2023 (headless),
+# Bases are fully qualified (docker.io/library/...) because Podman refuses a short image name unless the host has a
+# registries.conf that lists a search registry. The builder stage is eclipse-temurin:21-jdk; the runtime is Amazon Corretto 25 on AL2023 (headless),
 # which addresses high severity CVEs seen in earlier Temurin runtime images.
 # Using headless variant (runtime-only, no GUI libraries) for optimal production container size
 

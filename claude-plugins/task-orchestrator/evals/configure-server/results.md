@@ -59,6 +59,8 @@ Passing every check without the skill on both models, so these show nothing abou
 | 2026-12-16 | 7ea41fbb | compact-noskill, before runtime choice | 1 | 11/33 | 18/33 |
 | 2026-12-16 | 61311934 | mid, after runtime choice (docker or podman) | 1 | 33/33 | 33/33 |
 | 2026-12-16 | 61311934 | compact-noskill, after runtime choice | 1 | 15/33 | 17/33 |
+| 2026-12-16 | bbf0f9c2 | mid, after registry-qualified names | 1 | 33/33 | 32/33 |
+| 2026-12-16 | bbf0f9c2 | compact-noskill, after registry-qualified names | 1 | 15/33 | 19/33 |
 
 Every with-skill check passes after. The before miss was `p6-human-token` (Sonnet).
 
@@ -94,3 +96,5 @@ This commit reworded only the clause on what writes the user-level `client.json`
 case was run.
 
 Runtime choice (Podman support, 2026-12-16): the skill now detects docker or podman and renders its commands with it; every Docker probe still passes with the skill read. The grader's run and pull checks were widened to `(docker|podman)` and pinned in `checks.test.mjs`. No probe yet covers a Podman answer or the `:Z` label, since every scenario fixes "Windows with Docker"; a Podman probe is not added here.
+
+Registry-qualified names (2026-12-16): the one Opus miss is `p1-first-question` "renders and runs nothing before the answer", a `grader` fault: the answer only says in prose that the `docker run` command will run from PowerShell, and the check widened to `(docker|podman) run` reads that sentence as a rendered command. The answer renders nothing and asks the recommended-default question first. The grader is left unchanged here.

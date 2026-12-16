@@ -74,15 +74,16 @@ A failed start exits non-zero with a named reason (for example `DATABASE_INIT`, 
 ## Running under Podman
 
 Podman is supported as an alternative to Docker: the image, the environment variables and the arguments of every
-`docker` command in this guide are the same, so substitute `podman` for `docker`. Only two things were tested, on
-Podman 6.2.1 rootless on Linux: a named volume is writable by the image user (uid 1001), and a `:ro` bind mount of a
-world-readable directory is readable by it. Every other item in this section is not tested here; it follows Podman's
+`docker` command in this guide are the same, so substitute `podman` for `docker`. Four things were tested, on
+Podman 6.2.1 rootless on Linux: a named volume is writable by the image user (uid 1001); a `:ro` bind mount of a
+world-readable directory is readable by it; a writable bind mount is refused without `:U` and works with it; and the
+image runs over HTTP and stdio and keeps its data across a container restart. Every other item in this section is not tested here; it follows Podman's
 documented behaviour, so check it on your host.
 
 - **Volumes and mounts.** A named volume (`-v mcp-task-data:/app/data`) works rootless with the image user, with no
-  `--user` or `chown` (tested). A writable bind mount is not tested: rootless Podman maps the host user to root inside
-  the container, so the image user is expected not to be able to write to a host directory. Keep the database on a
-  named volume.
+  `--user` or `chown` (tested). A writable bind mount is refused as the image user (permission denied, tested); add `:U`
+  (`-v <host-dir>:<container-dir>:U`) and Podman changes the host directory to the image user (tested). Keep the
+  database on a named volume.
 - **SELinux.** Not tested. Where SELinux is enforcing (Fedora, RHEL), Podman documents that a bind mount needs
   relabelling, and the same applies to a Docker host with SELinux enforcing. Use `:Z` for a mount one container uses
   (`-v "<host-dir>:/project/.taskorchestrator:ro,Z"`) and `:z` for a path several containers share. Do not add either to
@@ -90,10 +91,14 @@ documented behaviour, so check it on your host.
 - **Host name.** Not tested. Podman documents `host.containers.internal` as the name a container uses for the host,
   in place of `host.docker.internal`; put it in `MCP_ALLOWED_HOSTS` when a client container reaches the server by that
   name.
-- **Restart.** Not tested. Podman documents that it applies `--restart` (for example `--restart unless-stopped`)
-  when a container exits while Podman is running. Surviving a reboot needs systemd: the `podman-restart.service`
-  unit restarts the containers that have a restart policy at boot, or run the server as a systemd user service (a
+- **Restart.** Podman applies `--restart` (for example `--restart unless-stopped`) when a container exits while
+  Podman is running (the policy is stored on the container; tested). The `podman-restart.service` user unit exists and is
+  disabled by default, so surviving a reboot needs `systemctl --user enable --now podman-restart.service` (the enable
+  step is not tested across a real reboot); it restarts the containers that have a restart policy at boot, or run the server as a systemd user service (a
   Quadlet `.container` file), with `loginctl enable-linger` so it starts without a login.
+- **Short image names.** Podman refuses a short image name such as `alpine` unless the host has a `registries.conf` that
+  lists a search registry; a stock `podman build` of this Dockerfile failed for that reason. The Dockerfile and the
+  commands in this guide use registry-qualified names (`docker.io/library/alpine`); do the same in your own.
 - **Compose.** Not tested. `podman compose` (or `podman-compose`) is expected to read `docker-compose.yml`. The
   `mem_limit` and `cpus` settings are expected to take effect rootless only when cgroup v2 delegation is configured for
   the user.
@@ -329,7 +334,7 @@ database newer than the binary always refuses to start: upgrade the binary.
   files, or after a checkpoint). Never `VACUUM` or dump and restore without rebuilding the search indexes, which
   silently breaks search.
 - **Compacting offline.** With the server stopped, open the file with
-  `docker run --rm -v mcp-task-data:/data alpine:3.20 sh -c "apk add sqlite && sqlite3 /data/current-tasks.db"` (the
+  `docker run --rm -v mcp-task-data:/data docker.io/library/alpine:3.20 sh -c "apk add sqlite && sqlite3 /data/current-tasks.db"` (the
   image has no `sqlite3`), run `PRAGMA wal_checkpoint(TRUNCATE);`, `VACUUM;`, then
   `INSERT INTO t(t) VALUES('rebuild');` for each `t` in `work_items_fts_trigram`, `work_items_fts_text`,
   `notes_fts_trigram`, `notes_fts_text`, `documents_fts_trigram` and `documents_fts_text`, then `chown -R 1001:1001 /data`
@@ -485,8 +490,8 @@ newer database, so one left running can write to a file the migrations are rewri
 ### 2. Back up the whole volume
 
 ```bash
-docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine tar czf /backup/<name>.tgz -C /app/data .
-docker run --rm -v "$(pwd)":/backup alpine tar tzf /backup/<name>.tgz
+docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup docker.io/library/alpine tar czf /backup/<name>.tgz -C /app/data .
+docker run --rm -v "$(pwd)":/backup docker.io/library/alpine tar tzf /backup/<name>.tgz
 ```
 
 On PowerShell write `${PWD}` for `"$(pwd)"`. Keep the archive off the volume: the server's own copy in step 3 sits on
@@ -513,7 +518,7 @@ start is slow (migrations, data steps, compaction); on a large database allow it
 ### 4. Check the result
 
 ```bash
-docker run --rm -v <volume>:/app/data alpine ls -l /app/data
+docker run --rm -v <volume>:/app/data docker.io/library/alpine ls -l /app/data
 docker logs to-4.0
 ```
 
@@ -529,9 +534,9 @@ Rolling back discards everything 4.0 wrote. A 3.x binary cannot open the migrate
 ```bash
 docker stop to-4.0 && docker rm to-4.0
 # From the server's copy (remove the 4.0 WAL files so they are not replayed onto the restored file):
-docker run --rm -v <volume>:/app/data alpine sh -c "cd /app/data && rm -f current-tasks.db-wal current-tasks.db-shm && cp <db>.pre-4.0.<yyyyMMddTHHmmssZ>.bak current-tasks.db && chown 1001:1001 current-tasks.db"
+docker run --rm -v <volume>:/app/data docker.io/library/alpine sh -c "cd /app/data && rm -f current-tasks.db-wal current-tasks.db-shm && cp <db>.pre-4.0.<yyyyMMddTHHmmssZ>.bak current-tasks.db && chown 1001:1001 current-tasks.db"
 # Or from your archive:
-docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup alpine sh -c "find /app/data -mindepth 1 -delete && tar xzf /backup/<name>.tgz -C /app/data"
+docker run --rm -v <volume>:/app/data -v "$(pwd)":/backup docker.io/library/alpine sh -c "find /app/data -mindepth 1 -delete && tar xzf /backup/<name>.tgz -C /app/data"
 ```
 
 Then start the 3.x image you ran before, by its exact tag (never `latest`, which starts 4.0 again):
