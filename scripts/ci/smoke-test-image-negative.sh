@@ -10,7 +10,7 @@
 # If the positive smoke ever passes on an empty seed, its assertions have gone vacuous.
 #
 # Usage: scripts/ci/smoke-test-image-negative.sh <image-tag>
-# Needs the same tools as smoke-test-image.sh (docker, host sqlite3, node). Linux CI only.
+# Needs the same tools as smoke-test-image.sh (a container runtime named by CONTAINER_RUNTIME, default docker; host sqlite3; node). Linux CI only.
 # Exit codes: 0 = the smoke failed the way it must; 1 = it did not; 2 = usage or setup error.
 
 set -uo pipefail

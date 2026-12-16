@@ -46,7 +46,7 @@ import { directorMarkerPath, codeModeMarkerPath, isDirectorSession, isCodeModeSe
 export const DIRECTOR_SKILL_NAMES = Object.freeze(['director', 'task-orchestrator:director']);
 
 /** Read-only commands a director session may run in Bash. Each command segment must start with one. */
-export const DIRECTOR_BASH_ALLOW = Object.freeze(['git status', 'git log', 'git branch', 'gh pr view', 'gh pr list', 'docker ps']);
+export const DIRECTOR_BASH_ALLOW = Object.freeze(['git status', 'git log', 'git branch', 'gh pr view', 'gh pr list', 'docker ps', 'podman ps']);
 
 /** Every deny reason starts with this. */
 export const REASON_PREFIX = 'Director altitude rule:';

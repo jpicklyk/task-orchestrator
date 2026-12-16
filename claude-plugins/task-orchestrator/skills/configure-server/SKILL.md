@@ -30,14 +30,14 @@ not re-deriving that catalog. Read it before rendering any command.
 
 ## Step 0 - Upgrading from 3.x (only when it applies)
 
-Enter this step when the user mentions upgrading, or an existing `mcp-task-data` volume or container is in play. Ask; `docker ps -a` and `docker volume ls` are allowed to look (outside director mode). A new install skips to Step 1. The image tag `:latest` moves to 4.x, so a 3.x install that pulls `latest` upgrades whether or not anyone planned it: run this step first. The plugin and the server majors must match: a 4.x plugin needs a 4.x server that advertises `seats`.
+Enter this step when the user mentions upgrading, or an existing `mcp-task-data` volume or container is in play. Ask; `<runtime> ps -a` and `<runtime> volume ls` are allowed to look (outside director mode). A new install skips to Step 1. The image tag `:latest` moves to 4.x, so a 3.x install that pulls `latest` upgrades whether or not anyone planned it: run this step first. The plugin and the server majors must match: a 4.x plugin needs a 4.x server that advertises `seats`.
 
 In order:
 
 1. **Stop every 3.x process** that uses the volume, stdio sessions included.
 2. **Back up the whole volume off-volume.** The automatic `.pre-4.0.*.bak` copy sits on the same volume, so it is not a backup.
 3. **Clear the settings that fail startup:** remove a leftover `actor_authentication:` or `auditing:` key and any repeated key from the mounted global config, delete `scope: null`, `scope: {}`, `root_ids: null`, `root_ids: []`, `tags_include: null` and `tags_include: []` from the API token file, and unset `DEGRADED_MODE_POLICY`. The legacy `schema_resolution`, `orchestration`, `retrospective` and `actor_attribution` keys only warn; `USE_FLYWAY` is ignored.
-4. **Start ONE detached 4.0 container and wait until it is healthy** (`references/runtime-config.md` → "Health wait"). The once-only data steps, including the irreversible `type-backfill`, run at this first boot.
+4. **Start ONE detached 4.0 container and wait until it is ready** (`references/runtime-config.md` → "Readiness wait"). The once-only data steps, including the irreversible `type-backfill`, run at this first boot.
 5. **When REST is on, read `/api/v1/info`** and check `configWarnings`.
 6. **Then register the clients** (Steps 1-6).
 
@@ -45,7 +45,13 @@ Commands and rollback: `references/runtime-config.md` → "Upgrading a 3.x volum
 
 ---
 
-## Step 1 — Offer the recommended default first
+## Step 1 — Choose the container runtime, then offer the recommended default
+
+**Detect the runtime first; it is never a question before the default** (the one-tap choice below stays the first thing the user sees). Follow "Container runtime (Docker or Podman)"
+in `references/runtime-config.md`: Podman when only `podman` is on `PATH`, otherwise Docker, unless the user has named
+a preference. Say the choice in one line; every `<runtime>` below is that program, and it lives in the rendered
+commands and the `.mcp.json` `command` themselves (nothing is stored or re-read). On a host with SELinux enforcing
+(`getenforce`), add `:Z` or `:z` to each host-path bind mount as that section says.
 
 Before walking the full decision tree, offer the one-tap recommended path via `AskUserQuestion`:
 
@@ -162,23 +168,23 @@ Render the `.mcp.json` **args array** shape (see reference doc, "`.mcp.json` sha
 {
   "mcpServers": {
     "mcp-task-orchestrator": {
-      "command": "docker",
+      "command": "<runtime>",
       "args": ["run", "--rm", "-i", "-v", "mcp-task-data:/app/data", "ghcr.io/jpicklyk/task-orchestrator:latest"]
     }
   }
 }
 ```
 
-Add the floor config-mount fragment (as `args` entries, not env flags: `"-v", "<FLOOR_DIR>:/project/.taskorchestrator:ro", "-e", "AGENT_CONFIG_DIR=/project"`) by default (Step 4's config-mount question is HTTP only and is not asked here); leave it out only if the user asks for no mount.
-No REST, no port, no config-sync — say so. When asked, or when this skill runs standalone, also render the stdio director entry from `references/runtime-config.md` (`.mcp.json` shapes): the same `docker run` args with `-e MCP_TOOL_PROFILE=director` before the image, under the key `mcp-task-orchestrator-director`. A stdio server has no credentials, so the entry carries no header; the caller is the local agent principal.
+Add the floor config-mount fragment (as `args` entries, not env flags: `"-v", "<FLOOR_DIR>:/project/.taskorchestrator:ro", "-e", "AGENT_CONFIG_DIR=/project"`) (with SELinux enforcing, `:ro,z` here: both stdio entries share this path; see "Container runtime" in the reference) by default (Step 4's config-mount question is HTTP only and is not asked here); leave it out only if the user asks for no mount.
+No REST, no port, no config-sync — say so. When asked, or when this skill runs standalone, also render the stdio director entry from `references/runtime-config.md` (`.mcp.json` shapes): the same `<runtime> run` args with `-e MCP_TOOL_PROFILE=director` before the image, under the key `mcp-task-orchestrator-director`. A stdio server has no credentials, so the entry carries no header; the caller is the local agent principal.
 
 ### HTTP — three coordinated pieces (all required, this is the default path now)
 
-1. **The detached docker run command** — compose the recommended-default tuple (or the customized
+1. **The detached `<runtime> run` command** — compose the recommended-default tuple (or the customized
    equivalent) from `references/runtime-config.md`:
 
    ```
-   docker run -d --name mcp-task-orchestrator-http --restart unless-stopped \
+   <runtime> run -d --name mcp-task-orchestrator-http --restart unless-stopped \
      -v mcp-task-data:/app/data \
      -v "<FLOOR_DIR>:/project/.taskorchestrator:ro" -e AGENT_CONFIG_DIR=/project \
      -e MCP_TRANSPORT=http -e API_ENABLED=true -e API_AUTH_MODE=none -e API_ALLOW_UNAUTHENTICATED=true \
@@ -187,7 +193,7 @@ No REST, no port, no config-sync — say so. When asked, or when this skill runs
    ```
 
    (Substitute the REST-off or bearer fragment per the user's Step 3 answer, drop the config-mount
-   line (`-v "<FLOOR_DIR>..."` and `-e AGENT_CONFIG_DIR`) when the user chose None in Step 4, and add the debug fragment when they chose it.) On Windows, run this via **PowerShell** with `${PWD}` for volume paths —
+   line (`-v "<FLOOR_DIR>..."` and `-e AGENT_CONFIG_DIR`) when the user chose None in Step 4, add the debug fragment when they chose it, and write each host-path mount (the floor config and, in bearer mode, the token file) as `...:ro,Z` when SELinux is enforcing.) On Windows, run this via **PowerShell** with `${PWD}` for volume paths —
    see "Windows / MSYS path caveat" in the reference doc.
 
 2. **The `.mcp.json` HTTP entry** (NOT an args array):
@@ -239,13 +245,13 @@ No REST, no port, no config-sync — say so. When asked, or when this skill runs
    behind the placeholder is described in "Director credential" below.
 
 If REST mode is **unauthenticated**, always print the SECURITY caveat (verbatim from
-`references/runtime-config.md` → "Loopback footgun") immediately before or after the docker run block.
+`references/runtime-config.md` → "Loopback footgun") immediately before or after the `<runtime> run` block.
 
 **Non-loopback Host:** if the user will reach the server by any name other than
 `localhost`/`127.0.0.1`/`[::1]` — this includes a `TASK_ORCHESTRATOR_API_URL` or a `.mcp.json` `url`
-using a compose service name, `host.docker.internal`, a LAN name, or a reverse-proxy hostname — add
+using a compose service name, `host.docker.internal` (`host.containers.internal` under Podman), a LAN name, or a reverse-proxy hostname — add
 the `MCP_ALLOWED_HOSTS` fragment from `references/runtime-config.md` → "Host allowlist
-(MCP_ALLOWED_HOSTS)" to the docker run command, and point the user at that section for the format and
+(MCP_ALLOWED_HOSTS)" to the run command, and point the user at that section for the format and
 examples. Do not add a new `AskUserQuestion` step for this — infer it from the URL/hostname already in
 play.
 
@@ -255,12 +261,12 @@ play.
 
 For any HTTP render, walk through:
 
-1. **Run** the docker command from Step 5.
-2. **Wait until the container is healthy** (`references/runtime-config.md` → "Health wait"), then look at the
+1. **Run** the `<runtime>` command from Step 5.
+2. **Wait until the server is ready** (`references/runtime-config.md` → "Readiness wait"), then look at the
    state and the log:
    ```bash
-   docker ps --filter name=mcp-task-orchestrator-http --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
-   docker logs mcp-task-orchestrator-http
+   <runtime> ps --filter name=mcp-task-orchestrator-http --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+   <runtime> logs mcp-task-orchestrator-http
    ```
 3. **Reconnect the client:** update `.mcp.json` (Step 5, piece 2) if not already in place, then run
    `/mcp` in Claude Code — confirm `mcp-task-orchestrator` shows connected with all tools listed, then confirm the server is 4.x:
@@ -326,6 +332,6 @@ The user exports `TASK_ORCHESTRATOR_API_TOKEN` (agents) and `TASK_ORCHESTRATOR_D
 
 Re-running this skill is safe — it always renders a fresh command from the current answers; it does
 not read or depend on any previously-rendered state. To change an existing container's settings,
-stop/remove it first (`docker stop mcp-task-orchestrator-http && docker rm mcp-task-orchestrator-http`),
+stop/remove it first (`<runtime> stop mcp-task-orchestrator-http && <runtime> rm mcp-task-orchestrator-http`),
 then re-render and run the new command. When a `mcp-task-orchestrator-director` entry already exists in the client config, re-render it alongside the orchestration entry on any transport change (stdio to HTTP or back): its URL or its `MCP_TOOL_PROFILE=director` args change with the transport. (Maintainers building the image from source have a dedicated
 detect-and-reuse flow in the project's own deploy command, not needed for the published-image path this skill covers.)

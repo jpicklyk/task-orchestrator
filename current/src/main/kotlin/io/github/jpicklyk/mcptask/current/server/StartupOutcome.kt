@@ -19,7 +19,7 @@ data object Started : StartupOutcome
  * outcome, not a [Failed] one, because a repair-then-exit run completing as intended is not a
  * startup failure (see `FLYWAY_REPAIR` in `current/docs/fleet-deployment.md`).
  * [CurrentMcpServer.run] returns this before [ServerComposition] is built and before the readiness
- * marker is written, so the Docker `HEALTHCHECK` never reports healthy for a repair-only run.
+ * marker is written, so the readiness check never passes for a repair-only run.
  */
 data object RepairCompleted : StartupOutcome
 

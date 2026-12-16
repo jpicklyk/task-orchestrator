@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke-tests a built task-orchestrator Docker image before it is trusted enough to push/publish.
+# Smoke-tests a built task-orchestrator container image before it is trusted enough to push/publish.
 #
 # Two independent checks, both against a container started FROM the image under test (never a
 # pulled tag), each cleaned up before the other starts:
@@ -10,7 +10,7 @@
 #      with the container's logs dumped for diagnosis.
 #
 #   2. MCP stdio handshake: pipe a minimal initialize -> notifications/initialized -> tools/list
-#      JSON-RPC sequence into a fresh `docker run --rm -i` of the same image and assert the
+#      JSON-RPC sequence into a fresh `<runtime> run --rm -i` of the same image and assert the
 #      tools/list response (id=2) carries a non-empty `result.tools` array and a `result.serverInfo`.
 #      This proves the actual runtime JVM (Corretto 25 in runtime-current) can load the jar, open
 #      SQLite via JNI, and answer the protocol — not just that the process started. stdout and
@@ -38,14 +38,17 @@
 #           (once-steps are skipped when already applied) and that the volume still holds exactly
 #           that one backup, so a later boot never takes a second copy.
 #
-# Usage: scripts/ci/smoke-test-image.sh [--seed <sqlite>] <image-tag>
+# Usage: [CONTAINER_RUNTIME=docker|podman] scripts/ci/smoke-test-image.sh [--seed <sqlite>] <image-tag>
+#   CONTAINER_RUNTIME selects the container runtime (default docker).
 #   Without --seed the behaviour is the fresh-volume smoke (Parts 1 and 2) only.
 #
 # Windows/Git Bash note: if running this manually from Git Bash (not the CI runner), set
 # MSYS_NO_PATHCONV=1 or run from PowerShell instead — MSYS rewrites leading "/tmp/..." style
-# paths passed to `docker exec`/`docker run`, which breaks the readiness-file path comparison.
+# paths passed to `<runtime> exec`/`<runtime> run`, which breaks the readiness-file path comparison.
 
 set -euo pipefail
+
+CONTAINER_RUNTIME="${CONTAINER_RUNTIME:-docker}"
 
 SEED=""
 while [ "$#" -gt 0 ]; do
@@ -82,10 +85,10 @@ STDERR_FILE=""
 EXTRACT_DIR=""
 
 cleanup() {
-  docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
-  docker rm -f "$STDIO_CONTAINER_NAME" >/dev/null 2>&1 || true
-  docker rm -f "$EXTRACT_CONTAINER_NAME" >/dev/null 2>&1 || true
-  docker volume rm "$VOLUME_NAME" >/dev/null 2>&1 || true
+  "$CONTAINER_RUNTIME" rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+  "$CONTAINER_RUNTIME" rm -f "$STDIO_CONTAINER_NAME" >/dev/null 2>&1 || true
+  "$CONTAINER_RUNTIME" rm -f "$EXTRACT_CONTAINER_NAME" >/dev/null 2>&1 || true
+  "$CONTAINER_RUNTIME" volume rm "$VOLUME_NAME" >/dev/null 2>&1 || true
   [ -n "$REQ_FILE" ] && rm -f "$REQ_FILE"
   [ -n "$OUTPUT_FILE" ] && rm -f "$OUTPUT_FILE"
   [ -n "$STDERR_FILE" ] && rm -f "$STDERR_FILE"
@@ -97,7 +100,7 @@ trap cleanup EXIT
 echo "== smoke-test-image: $IMAGE =="
 
 echo "-- Part 1: readiness probe (\$READINESS_FILE=$READINESS_FILE, timeout=${READY_TIMEOUT_SECS}s) --"
-docker volume create "$VOLUME_NAME" >/dev/null
+"$CONTAINER_RUNTIME" volume create "$VOLUME_NAME" >/dev/null
 
 if [ -n "$SEED" ]; then
   if ! command -v sqlite3 >/dev/null 2>&1; then
@@ -107,15 +110,15 @@ if [ -n "$SEED" ]; then
   SEED_ABS="$(cd "$(dirname "$SEED")" && pwd)/$(basename "$SEED")"
   echo "Seeding volume $VOLUME_NAME from $SEED_ABS"
   # The server runs as uid 1001; a root-owned database file would open read-only and fail startup.
-  docker run --rm --user 0 -v "${VOLUME_NAME}:/app/data" -v "${SEED_ABS}:/seed.sqlite:ro" "$IMAGE" \
+  "$CONTAINER_RUNTIME" run --rm --user 0 -v "${VOLUME_NAME}:/app/data" -v "${SEED_ABS}:/seed.sqlite:ro" "$IMAGE" \
     sh -c 'cp /seed.sqlite /app/data/current-tasks.db && chown 1001:1001 /app/data/current-tasks.db'
 fi
 
-docker run -d -i --name "$CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >/dev/null
+"$CONTAINER_RUNTIME" run -d -i --name "$CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >/dev/null
 
 READY=0
 for _ in $(seq 1 "$READY_TIMEOUT_SECS"); do
-  if docker exec "$CONTAINER_NAME" test -f "$READINESS_FILE" 2>/dev/null; then
+  if "$CONTAINER_RUNTIME" exec "$CONTAINER_NAME" test -f "$READINESS_FILE" 2>/dev/null; then
     READY=1
     break
   fi
@@ -124,17 +127,17 @@ done
 
 if [ "$READY" -ne 1 ]; then
   echo "ERROR: readiness marker $READINESS_FILE not present after ${READY_TIMEOUT_SECS}s" >&2
-  echo "---- docker logs $CONTAINER_NAME ----" >&2
-  docker logs "$CONTAINER_NAME" >&2 || true
+  echo "---- $CONTAINER_RUNTIME logs $CONTAINER_NAME ----" >&2
+  "$CONTAINER_RUNTIME" logs "$CONTAINER_NAME" >&2 || true
   exit 1
 fi
 echo "Readiness marker found."
 
 if [ -n "$SEED" ]; then
   # Graceful stop (SIGTERM) so SQLite closes and checkpoints the WAL before the volume is read.
-  docker stop "$CONTAINER_NAME" >/dev/null
+  "$CONTAINER_RUNTIME" stop "$CONTAINER_NAME" >/dev/null
 fi
-docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+"$CONTAINER_RUNTIME" rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
 
 echo "-- Part 2: MCP stdio JSON-RPC handshake --"
 REQ_FILE="$(mktemp)"
@@ -149,9 +152,9 @@ EOF
 
 set +e
 if command -v timeout >/dev/null 2>&1; then
-  (cat "$REQ_FILE"; sleep 3) | timeout 30 docker run --rm -i --name "$STDIO_CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >"$OUTPUT_FILE" 2>"$STDERR_FILE"
+  (cat "$REQ_FILE"; sleep 3) | timeout 30 "$CONTAINER_RUNTIME" run --rm -i --name "$STDIO_CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >"$OUTPUT_FILE" 2>"$STDERR_FILE"
 else
-  (cat "$REQ_FILE"; sleep 3) | docker run --rm -i --name "$STDIO_CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >"$OUTPUT_FILE" 2>"$STDERR_FILE"
+  (cat "$REQ_FILE"; sleep 3) | "$CONTAINER_RUNTIME" run --rm -i --name "$STDIO_CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >"$OUTPUT_FILE" 2>"$STDERR_FILE"
 fi
 set -e
 
@@ -222,9 +225,9 @@ extract_volume() {
   local dir
   dir="$(mktemp -d)"
   # The runtime image has no tar, so copy out of a created (never started) container instead.
-  docker create --name "$EXTRACT_CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >/dev/null
-  docker cp "${EXTRACT_CONTAINER_NAME}:/app/data/." "$dir"
-  docker rm -f "$EXTRACT_CONTAINER_NAME" >/dev/null 2>&1 || true
+  "$CONTAINER_RUNTIME" create --name "$EXTRACT_CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >/dev/null
+  "$CONTAINER_RUNTIME" cp "${EXTRACT_CONTAINER_NAME}:/app/data/." "$dir"
+  "$CONTAINER_RUNTIME" rm -f "$EXTRACT_CONTAINER_NAME" >/dev/null 2>&1 || true
   echo "$dir"
 }
 
@@ -306,10 +309,10 @@ echo "data_steps recorded, flyway at V${ACTUAL_VERSION}, golden row counts prese
 echo "-- Part 4: second boot is idempotent (applied_at unchanged) --"
 rm -rf "$EXTRACT_DIR"
 EXTRACT_DIR=""
-docker run -d -i --name "$CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >/dev/null
+"$CONTAINER_RUNTIME" run -d -i --name "$CONTAINER_NAME" -v "${VOLUME_NAME}:/app/data" "$IMAGE" >/dev/null
 READY=0
 for _ in $(seq 1 "$READY_TIMEOUT_SECS"); do
-  if docker exec "$CONTAINER_NAME" test -f "$READINESS_FILE" 2>/dev/null; then
+  if "$CONTAINER_RUNTIME" exec "$CONTAINER_NAME" test -f "$READINESS_FILE" 2>/dev/null; then
     READY=1
     break
   fi
@@ -317,11 +320,11 @@ for _ in $(seq 1 "$READY_TIMEOUT_SECS"); do
 done
 if [ "$READY" -ne 1 ]; then
   echo "ERROR: second boot never became ready after ${READY_TIMEOUT_SECS}s" >&2
-  docker logs "$CONTAINER_NAME" >&2 || true
+  "$CONTAINER_RUNTIME" logs "$CONTAINER_NAME" >&2 || true
   exit 1
 fi
-docker stop "$CONTAINER_NAME" >/dev/null
-docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+"$CONTAINER_RUNTIME" stop "$CONTAINER_NAME" >/dev/null
+"$CONTAINER_RUNTIME" rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
 EXTRACT_DIR="$(extract_volume)"
 SECOND_STEPS="$(sqlite3 "${EXTRACT_DIR}/current-tasks.db" "SELECT name || '=' || applied_at FROM data_steps ORDER BY name")"
 if [ "$FIRST_STEPS" != "$SECOND_STEPS" ]; then

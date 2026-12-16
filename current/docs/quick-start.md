@@ -6,7 +6,7 @@ change; [Fleet Deployment](fleet-deployment.md) lists the settings.
 
 ## Prerequisites
 
-- [Docker](https://docs.docker.com/get-docker/), running
+- [Docker](https://docs.docker.com/get-docker/), running (or [Podman](https://podman.io/docs/installation): use `podman` in place of `docker` in every command below; see [Running under Podman](fleet-deployment.md#running-under-podman))
 - [Claude Code](https://claude.ai/code) or another MCP client
 
 ## Step 1: Pull the image
@@ -49,7 +49,7 @@ To share the registration with a team, or to use another MCP client, see
 ## Step 3: Verify the connection
 
 Restart Claude Code and run `/mcp`. `mcp-task-orchestrator` should be listed as connected. If it is not, check that
-`docker ps` shows `mcp-task-orchestrator-http` as healthy, and read `docker logs mcp-task-orchestrator-http`.
+`docker ps` lists `mcp-task-orchestrator-http` as up, that `docker exec mcp-task-orchestrator-http test -f /tmp/mcp-task-orchestrator.ready` succeeds, and read `docker logs mcp-task-orchestrator-http`.
 
 ## Step 4: Install the plugin
 

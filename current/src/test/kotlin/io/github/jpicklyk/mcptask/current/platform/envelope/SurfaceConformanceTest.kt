@@ -523,7 +523,7 @@ class SurfaceConformanceTest {
         /** The envelope rule's exemptions: exactly these six, each with its reason (task-scope E). */
         val EXEMPTIONS: List<Exemption> =
             listOf(
-                Exemption("GET /api/v1/health", "the unauthenticated probe DTO for load balancers and the Docker HEALTHCHECK"),
+                Exemption("GET /api/v1/health", "the unauthenticated probe DTO for load balancers"),
                 Exemption(
                     "GET /.well-known/mcp-task-orchestrator.json",
                     "the discovery document, a published fixed shape fetched before any session"

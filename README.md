@@ -94,7 +94,7 @@ A retrospective proposes a change once the same problem has shown up more than o
 
 This page describes Task Orchestrator 5.0; the released install may still be 4.x, where some of what is described here is missing.
 
-You need [Docker](https://docs.docker.com/get-docker/), running.
+You need [Docker](https://docs.docker.com/get-docker/), running. Podman works too: use `podman` in place of `docker` (see [Running under Podman](current/docs/fleet-deployment.md#running-under-podman)).
 
 ### Claude Code
 

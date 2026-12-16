@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Independent test-author suite for item 56ac1690's [ReadinessMarker] — the Docker HEALTHCHECK's
+ * Independent test-author suite for item 56ac1690's [ReadinessMarker] — the container's
  * readiness probe. Oracle source: [ReadinessMarker]'s own KDoc (a NEW file the test-plan names
  * verbatim) plus the item's frozen `test-plan` note. Covers S2, S10, and the marker-lifecycle
  * probe list (missing parent dir, stale pre-existing file, double markReady, clear when absent).
@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  * directly, never a live [io.github.jpicklyk.mcptask.current.server.CurrentMcpServer].
  */
 class ReadinessMarkerTest {
-    // ---- S2: clean shutdown clears the marker (HEALTHCHECK semantics: non-serving != healthy) ----
+    // ---- S2: clean shutdown clears the marker (readiness semantics: non-serving != ready) ----
 
     @Test
     fun `S2 clear removes a marker written by markReady`(

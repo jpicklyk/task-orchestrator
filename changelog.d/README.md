@@ -17,5 +17,5 @@ several items has one fragment per item.
 - **`advance` `resume` names the pending decision.** One paragraph on the behaviour.
 ```
 
-The headings in use are `### Added`, `### Changed`, `### Removed`, `### Fixed`, `### Security` and
-`### Plugin`. A bullet describes behaviour, not the diff, and carries no volatile counts.
+The headings in use are `### Added`, `### Changed`, `### Removed`, `### Fixed`, `### Security`,
+`### Breaking Changes` and `### Plugin`. A bullet describes behaviour, not the diff, and carries no volatile counts.

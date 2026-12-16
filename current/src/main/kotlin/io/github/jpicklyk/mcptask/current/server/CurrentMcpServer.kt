@@ -161,14 +161,14 @@ class CurrentMcpServer(
 
             // Readiness marker: written only once the server is actually serving (inside the
             // transport runners below, after the transport confirms it started), and cleared on
-            // every shutdown path. This is the Docker HEALTHCHECK's readiness signal -- see
+            // every shutdown path. This is the container's readiness signal (checked with exec test -f) -- see
             // ReadinessMarker's kdoc for why a marker file, not an HTTP probe.
             //
             // Cleared FIRST, before DB init: after SIGKILL/OOM the previous process never ran its
             // shutdown clear, and the container's writable layer keeps the stale file across a
-            // restart, so the HEALTHCHECK would report healthy during DB init/migration or after a
+            // restart, so the readiness check would pass during DB init/migration or after a
             // failed start. Fail closed if the stale marker cannot be removed -- swallowing the
-            // error would leave exactly that false-healthy signal in place.
+            // error would leave exactly that false-ready signal in place.
             val readinessMarker = ReadinessMarker(Paths.get(appConfig.readinessFile))
             try {
                 readinessMarker.clear()
@@ -217,7 +217,7 @@ class CurrentMcpServer(
             // FLYWAY_REPAIR=true: the schema manager already ran repair (not migrate) inside
             // updateSchema() above and it succeeded. Exit here — before ServerComposition is built
             // and before the readiness marker is written — so a repair-only run never serves and
-            // the Docker HEALTHCHECK never reports healthy for it.
+            // the readiness check never passes for it.
             if (appConfig.flywayRepair) {
                 logger.info("FLYWAY_REPAIR=true: repair completed successfully; exiting without serving.")
                 return@runBlocking RepairCompleted

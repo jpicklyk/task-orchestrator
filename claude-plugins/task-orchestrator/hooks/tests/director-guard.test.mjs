@@ -85,7 +85,7 @@ function reasonOf(out) {
 
 test('exports: frozen constants', () => {
   assert.deepEqual([...DIRECTOR_SKILL_NAMES], ['director', 'task-orchestrator:director']);
-  assert.deepEqual([...DIRECTOR_BASH_ALLOW], ['git status', 'git log', 'git branch', 'gh pr view', 'gh pr list', 'docker ps']);
+  assert.deepEqual([...DIRECTOR_BASH_ALLOW], ['git status', 'git log', 'git branch', 'gh pr view', 'gh pr list', 'docker ps', 'podman ps']);
   assert.equal(REASON_PREFIX, 'Director altitude rule:');
   assert.ok(Object.isFrozen(DIRECTOR_SKILL_NAMES) && Object.isFrozen(DIRECTOR_BASH_ALLOW));
 });
@@ -164,7 +164,7 @@ test('S4: Bash and Agent denials also name their tool', () => {
 test('S5: marker -> allow-listed Bash commands pass', () => {
   const fx = fixture();
   plant(fx, 's');
-  for (const cmd of ['git status', 'git log --oneline -5', '  git branch', 'gh pr view 12', 'gh pr list', 'docker ps']) {
+  for (const cmd of ['git status', 'git log --oneline -5', '  git branch', 'gh pr view 12', 'gh pr list', 'docker ps', 'podman ps']) {
     assert.deepEqual(exec(fx, bash(cmd)), {}, cmd);
   }
 });
@@ -174,7 +174,7 @@ test('S6: marker -> non-allow-listed, chained, substituted, redirected Bash deni
   const fx = fixture();
   plant(fx, 's');
   const bad = ['cat a.kt', 'git diff', 'git status && cat f', 'git status; cat f', 'git status || cat f', 'git log | head', 'git status\ncat f',
-    '$(cat f)', 'git status `cat f`', 'git status $(cat f)', 'git status > f', 'git status < f', 'GIT_PAGER=cat git log', 'git statusx', 'GIT STATUS'];
+    '$(cat f)', 'git status `cat f`', 'git status $(cat f)', 'git status > f', 'git status < f', 'GIT_PAGER=cat git log', 'git statusx', 'GIT STATUS', 'podman run alpine', 'podman exec c sh', 'podman rm c'];
   for (const cmd of bad) assert.ok(reasonOf(exec(fx, bash(cmd))).startsWith(REASON_PREFIX), cmd);
   for (const c of [call('Bash', {}), call('Bash', { command: 5 }), call('Bash', { command: null })]) {
     assert.ok(reasonOf(exec(fx, c)).startsWith(REASON_PREFIX));

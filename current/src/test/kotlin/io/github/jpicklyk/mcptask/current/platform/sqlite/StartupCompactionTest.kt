@@ -909,7 +909,7 @@ class StartupCompactionTest {
 
     // ────────────────────────────────────────────────────────────────────────
     // S13 — a >=100 MB database compacts within the acceptance bound of 30 seconds. [A, amended
-    // by user 2026-09-25: 10s->30s after 12.5s measured]; Dockerfile HEALTHCHECK start-period=20s.
+    // by user 2026-09-25: 10s->30s after 12.5s measured]; the image's readiness marker is checked by hand, not on a timer.
     // ────────────────────────────────────────────────────────────────────────
 
     @Test

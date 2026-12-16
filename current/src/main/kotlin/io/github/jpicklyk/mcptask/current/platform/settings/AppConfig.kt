@@ -120,7 +120,7 @@ data class AppConfig(
     val corsAllowedHeaders: List<String>,
     val corsExposeHeaders: List<String>,
     val corsMaxAgeSeconds: Long,
-    // ---- Readiness (ReadinessMarker / Docker HEALTHCHECK) ----
+    // ---- Readiness (ReadinessMarker, checked with `<runtime> exec <container> test -f`) ----
     val readinessFile: String,
     // ---- Raw env resolver (for validated loaders that parse env themselves) ----
     val envResolver: (String) -> String?,

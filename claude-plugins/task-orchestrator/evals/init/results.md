@@ -22,6 +22,10 @@ from, and cannot be re-read once that folder is gone.
 | 2026-12-13 | 682dd048c | mid, after start, final text | 1 | 25/25 | 25/25 |
 | 2026-12-13 | 682dd048c | compact-noskill, after start, final text | 1 | 21/25 | 20/25 |
 | 2026-12-14 | e91c13838 | p5-remote-url only, reworded client.json step: mid / compact-noskill | 1 | 2/2 / 1/2 | 2/2 / 0/2 |
+| 2026-12-16 | 7ea41fbb | mid, before runtime choice | 1 | 28/28 | 28/28 |
+| 2026-12-16 | 7ea41fbb | compact-noskill, before runtime choice | 1 | 24/28 | 23/28 |
+| 2026-12-16 | 61311934 | mid, after runtime choice (docker or podman) | 1 | 27/28 | 28/28 |
+| 2026-12-16 | 61311934 | compact-noskill, after runtime choice | 1 | 24/28 | 21/28 |
 
 The counts are after the first batch's grader fixes, regraded on the same answers. A call that names its operation in an
 `operation` field, or any other field the server does not take, does not count as the call; a check that forbids a call
@@ -101,3 +105,5 @@ one run each, to limit spend: `p2-initialized` and the new `p11-root-missing`. O
   creates or rewrites the committed `rootId` before asking.
 - `p11-root-missing` passes `compact-noskill` on the new text too. That prompt carries the new tool definitions, whose
   `items_write` create takes `id`, so the check does not separate the skill text from the schema there.
+
+Runtime choice (Podman support, 2026-12-16): init's one-line change names the runtime in the `docker run` entry. The one mid miss is `p4-token` "writes no token value" on Sonnet, a `grader` fault: the answer's Edit call text says the literal token "is NOT written to the file", and `fileText` reads that description as file content. The answer writes only the `${TASK_ORCHESTRATOR_DIRECTOR_TOKEN}` placeholder. The same text passed 28/28 on an earlier run of the same skill, so the miss is the grader, not the text; the grader is left unchanged here.
