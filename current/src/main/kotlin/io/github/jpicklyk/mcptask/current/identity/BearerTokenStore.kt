@@ -195,12 +195,25 @@ class BearerTokenStore(
         return result
     }
 
-    /** Parses and validates [expires_at] from the token map.  Returns null if absent. */
+    /**
+     * Parses and validates [expires_at] from the token map.  Returns null only if absent or an explicit YAML null.
+     * An unquoted YAML timestamp loads as a [java.util.Date]; it is honoured, never dropped. Any other type fails
+     * startup, so an expiry that cannot be read never leaves the token unexpiring.
+     */
     private fun parseExpiresAt(
         tokenId: String,
         tokenMap: Map<*, *>,
     ): Instant? {
-        val raw = tokenMap["expires_at"] as? String ?: return null
+        val raw =
+            when (val value = tokenMap["expires_at"]) {
+                null -> return null
+                is String -> value
+                is java.util.Date -> return value.toInstant()
+                else -> throw IllegalArgumentException(
+                    "API token file: token '$tokenId' has expires_at of unsupported type " +
+                        "${value::class.simpleName} (expected an ISO-8601 UTC instant, e.g. '2026-12-31T23:59:59Z').",
+                )
+            }
         return try {
             Instant.parse(raw)
         } catch (e: DateTimeParseException) {
