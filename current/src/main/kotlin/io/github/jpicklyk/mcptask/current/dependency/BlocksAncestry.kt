@@ -83,7 +83,7 @@ class BlocksAncestryCheck(
     /**
      * The walk over stored BLOCKS edges (blocker to blocked) from [starts], where an item also reaches its ancestors (an
      * ancestor's completion waits on it), one batch of ancestor chains and edges per level, in insertion order. [exclude]
-     * ids are never entered; a reached id in [stopAt] ends the walk at once as the [Walked.hit], and is not expanded. A
+     * ids are never entered from an edge or a hop (a start in [exclude] is still expanded); a reached id in [stopAt] ends the walk at once as the [Walked.hit], and is not expanded. A
      * chain truncated by a `parent_id` cycle or a missing row fails closed as [Walked.truncated]. With both sets empty the
      * walk reads every row reachable downstream. [treeAncestry] adds ancestors of items not stored yet (a work tree).
      */
