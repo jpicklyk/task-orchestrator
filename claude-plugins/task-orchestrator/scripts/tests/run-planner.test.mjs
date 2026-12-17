@@ -11,7 +11,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { planFixture, itemFixture } from "./workflow-harness.mjs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { forClass } from "../lib/dispatch-policy.mjs";
@@ -2266,4 +2268,91 @@ test("T5: buildPlanDoc keeps the rank-10 item under a size cap of 1, not the low
     const result = buildPlanDoc(snap, { now: NOW, maxItems: 1 });
     assert.equal(result.ok, true, JSON.stringify(result.errors));
     assert.deepEqual(result.doc.args.items.map((it) => it.short), ["aaaaaaaa"]);
+});
+
+// Exit-code classification (item 9e1f5cde): 2 only for a bad argument, 1 for an internal crash.
+test("R1: a filesystem crash while writing --out exits 1 internal error, not 2", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "rp-r1-"));
+    // --out names an existing directory: the write guard passes, writeFileSync throws EISDIR.
+    const res = runCli(["plan", "--out", dir], { input: loadFixture("independent-two.json") });
+    assert.equal(res.status, 1, res.stderr);
+    assert.equal(JSON.parse(res.stderr.trim().split("\n").pop()).error, "internal error");
+    assert.equal(res.stdout, "");
+});
+
+test("R2: an unreadable --in path is a bad argument (exit 2, names --in)", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "rp-r2-"));
+    const res = runCli(["plan", "--in", path.join(dir, "missing.json")]);
+    assert.equal(res.status, 2, res.stderr);
+    const err = JSON.parse(res.stderr.trim().split("\n").pop());
+    assert.equal(err.error, "invalid args");
+    assert.match(err.detail, /^invalid args: --in /);
+});
+
+test("R3: provenance --extra-seats without --item is a bad argument (exit 2, prefixed detail)", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "rp-r3-"));
+    const a = itemFixture({
+        short: "aaaaaaaa",
+        stages: [{ seat: "implementer", phase: "work", enters: true, writes: true, notes: [], dispatch: { model: "sonnet" }, output: "implementer-v1" }],
+        worktree: "/repo/.claude/worktrees/x-aaaaaaaa",
+    });
+    const doc = { contract: "run-wave/plan-doc-v1", args: planFixture({ items: [a], runId: "r-test-r3" }), meta: { inRunEdges: [] } };
+    const result = {
+        contract: "implement-wave/result-v1", started: true, runId: "r-test-r3", planDocSlug: "run/r-test-r3",
+        items: [{ id: a.id, short: a.short, status: "done", reason: "ok", outputs: {}, stages: [{ seat: "implementer", status: "done", reason: "ok", modelReported: "sonnet", notes: [], commits: { pre: "", post: "" }, files: [] }] }],
+        refused: [], deferred: [],
+    };
+    const planPath = path.join(dir, "plan.json");
+    const resultPath = path.join(dir, "result.json");
+    writeFileSync(planPath, JSON.stringify(doc));
+    writeFileSync(resultPath, JSON.stringify(result));
+    const res = runCli(["provenance", "--plan", planPath, "--result", resultPath, "--method", "A", "--turns", "1", "--extra-seats", "x"]);
+    assert.equal(res.status, 2, res.stderr);
+    const err = JSON.parse(res.stderr.trim().split("\n").pop());
+    assert.equal(err.error, "invalid args");
+    assert.match(err.detail, /^invalid args: provenance: --extra-seats requires --item/);
+    assert.doesNotMatch(err.detail, /invalid args: invalid args/);
+});
+
+// A --result that cannot be read is a bad argument on verify and provenance (review finding B1), not a crash on null.
+function writeResultFixturePlan(tag) {
+    const dir = mkdtempSync(path.join(tmpdir(), `rp-${tag}-`));
+    const a = itemFixture({
+        short: "aaaaaaaa",
+        stages: [{ seat: "implementer", phase: "work", enters: true, writes: true, notes: [], dispatch: { model: "sonnet" }, output: "implementer-v1" }],
+        worktree: "/repo/.claude/worktrees/x-aaaaaaaa",
+    });
+    const doc = { contract: "run-wave/plan-doc-v1", args: planFixture({ items: [a], runId: `r-test-${tag}` }), meta: { inRunEdges: [] } };
+    const planPath = path.join(dir, "plan.json");
+    writeFileSync(planPath, JSON.stringify(doc));
+    return { dir, planPath };
+}
+
+function assertBadResultArg(res, resultPath) {
+    assert.equal(res.status, 2, res.stderr);
+    assert.equal(res.stdout, "");
+    const err = JSON.parse(res.stderr.trim().split("\n").pop());
+    assert.equal(err.error, "invalid args");
+    assert.match(err.detail, /^invalid args: --result .* could not be read as JSON/);
+    assert.ok(err.detail.includes(resultPath), err.detail);
+    assert.doesNotMatch(err.detail, /invalid args: invalid args/);
+}
+
+test("R4: verify with a missing --result file is a bad argument (exit 2, names --result)", () => {
+    const { dir, planPath } = writeResultFixturePlan("r4");
+    const resultPath = path.join(dir, "missing.json");
+    assertBadResultArg(runCli(["verify", "--plan", planPath, "--result", resultPath]), resultPath);
+});
+
+test("R5: verify with a --result file that is not JSON is a bad argument (exit 2, names --result)", () => {
+    const { dir, planPath } = writeResultFixturePlan("r5");
+    const resultPath = path.join(dir, "result.json");
+    writeFileSync(resultPath, "this is not json");
+    assertBadResultArg(runCli(["verify", "--plan", planPath, "--result", resultPath]), resultPath);
+});
+
+test("R6: provenance with a missing --result file is a bad argument (exit 2, names --result)", () => {
+    const { dir, planPath } = writeResultFixturePlan("r6");
+    const resultPath = path.join(dir, "missing.json");
+    assertBadResultArg(runCli(["provenance", "--plan", planPath, "--result", resultPath, "--method", "A", "--turns", "1"]), resultPath);
 });
