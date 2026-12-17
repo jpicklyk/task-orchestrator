@@ -673,6 +673,13 @@ test('S10: usage errors exit 2 with a stderr message and write no --out (R14)', 
   writeFileSync(badPattern, JSON.stringify({ languages: [{ name: 'Quirk', extensions: ['.qk'], functionPatterns: ['('] }] }));
   const badLiteral = path.join(workRoot, 'usage-bad-literal.json');
   writeFileSync(badLiteral, JSON.stringify({ languages: [{ name: 'Quirk', extensions: ['.qk'], literals: [{ open: '' }] }] }));
+  // A table whose one language carries `keys`; the reason line must name the language.
+  const badTable = (label, keys) => {
+    const p = path.join(workRoot, `usage-bad-${label}.json`);
+    writeFileSync(p, JSON.stringify({ languages: [{ name: 'Quirk', extensions: ['.qk'], ...keys }] }));
+    return ['--lang-table', p];
+  };
+  const q = { open: "'", close: "'" };
   const cases = [
     // [label, one change from the valid call, the flag the reason line must name]
     ['missing --root', { root: null }, /--root/],
@@ -695,6 +702,14 @@ test('S10: usage errors exit 2 with a stderr message and write no --out (R14)', 
     ['root that does not exist', { root: path.join(workRoot, 'does-not-exist') }, /--root/],
     ['--lang-table with an invalid pattern', { extra: ['--lang-table', badPattern] }, /--lang-table[\s\S]*Quirk/],
     ['--lang-table with a malformed literal descriptor', { extra: ['--lang-table', badLiteral] }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with literals that are not an array', { extra: badTable('lit-array', { literals: q }) }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with a literal that is not an object', { extra: badTable('lit-object', { literals: ['"'] }) }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with an empty literal close', { extra: badTable('lit-close', { literals: [{ ...q, close: '' }] }) }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with a two-character escape', { extra: badTable('lit-escape', { literals: [{ ...q, escape: '\\\\' }] }) }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with a non-boolean multiline', { extra: badTable('lit-multiline', { literals: [{ ...q, multiline: 'yes' }] }) }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with an empty interpolation', { extra: badTable('lit-interp', { literals: [{ ...q, interpolation: '' }] }) }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with a non-boolean char', { extra: badTable('lit-char', { literals: [{ ...q, char: 'yes' }] }) }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with a non-boolean regexLiterals', { extra: badTable('regex', { regexLiterals: 'yes' }) }, /--lang-table[\s\S]*Quirk/],
     ['--lang-table naming a missing file', { extra: ['--lang-table', path.join(workRoot, 'no-such-table.json')] }, /--lang-table/],
   ];
   cases.forEach(([label, change, flag], i) => {
@@ -1467,6 +1482,27 @@ function buildLiterals() {
         ),
         'lit/m.rb': lines('def m(x)', '  puts "the end #{x}"', '  x # do it', 'end'),
         'lit/unterminated.js': lines("const q = 'it", 'function z() {', '  return 1;', '}'),
+        'lit/chars.rs': lines(
+          'fn a(c: char) -> bool {',
+          `    c == '"'`,
+          '}',
+          "fn b<'a>(x: &'a str) -> char {",
+          String.raw`    let _q = '\''; '{'`,
+          '}',
+          'fn c() -> char {',
+          String.raw`    let _n = '\n'; let _x = '\x7F'; '\u{7B}'`,
+          '}',
+        ),
+        'lit/list.jsx': lines(
+          'function A(items) {',
+          '  return (',
+          '    <ul>{items.map((i) => <li>{i}</li>)}</ul>',
+          '  );',
+          '}',
+          'function B() {',
+          '  return 1;',
+          '}',
+        ),
       },
     },
   ]);
@@ -1522,4 +1558,40 @@ test('L10: an unterminated single-line string does not swallow the next line', (
   const f = lit('unterminated.js');
   assert.equal(f.loc, 4);
   assert.deepEqual(fnRows(f), [['z', 2, 3, 0]]);
+});
+
+test('L11: Rust char literals are masked and lifetimes stay code', () => {
+  assert.deepEqual(fnRows(lit('chars.rs')), [['a', 1, 3, 0], ['b', 4, 3, 0], ['c', 7, 3, 0]]);
+});
+
+test('L12: a JSX closing tag is not a regex', () => {
+  assert.deepEqual(fnRows(lit('list.jsx')), [['A', 1, 5, 0], ['B', 6, 3, 0]]);
+});
+
+test('L13: maskSource keeps the length and every line break of a CRLF file', async () => {
+  const { maskSource } = await import('../lib/audit-metrics/mask.mjs');
+  const { compileLang } = await import('../lib/audit-metrics/languages.mjs');
+  const js = JSON.parse(readFileSync(SHIPPED_TABLE, 'utf8')).languages.find((l) => l.name === 'javascript');
+  const text = [
+    'const a = "x{"; // c {',
+    '/* b',
+    ' } */ const t = `',
+    "${ y ? '}' : \"{\" } {",
+    '`;',
+    'const r = /}\\//g;',
+    '',
+  ].join('\r\n');
+  const { code, withLiterals } = maskSource(text, compileLang(js));
+  assert.equal(code.length, text.length);
+  assert.equal(withLiterals.length, text.length);
+  for (let i = 0; i < text.length; i++) {
+    const br = text[i] === '\r' || text[i] === '\n';
+    assert.equal(code[i] === text[i] && br, br, `code break at ${i}`);
+    assert.equal(withLiterals[i] === text[i] && br, br, `withLiterals break at ${i}`);
+    if (!br) {
+      assert.ok(code[i] !== '\r' && code[i] !== '\n', `code adds a break at ${i}`);
+      assert.ok(withLiterals[i] !== '\r' && withLiterals[i] !== '\n', `withLiterals adds a break at ${i}`);
+    }
+  }
+  assert.ok(!code.includes('{') && !code.includes('}'), JSON.stringify(code));
 });
