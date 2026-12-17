@@ -11,7 +11,7 @@ the order to do it in and how to go back.
   than itself, so a 4.x server cannot reopen a volume a 5.x server has migrated. See "Backups" under
   [Database](fleet-deployment.md#database) in the fleet deployment guide.
 - **Try a release candidate first if you can.** A candidate is tagged `v5.0.0-rc.N` and published as the image tag
-  `5.0.0-rc.N`; add the marketplace at `#v5.0.0-rc.N` (see
+  `v5.0.0-rc.N` (the `v` stays, unlike the stable image tags); add the marketplace at `#v5.0.0-rc.N` (see
   [Release channels](integration-guides/plugin-skills-hooks.md#release-channels)). Candidates never move `latest`,
   `5` or `5.0`.
 - **Check what 5.0 reads more strictly.** Any numeric environment variable that is set but empty or not a whole
