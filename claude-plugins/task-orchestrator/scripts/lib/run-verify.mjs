@@ -228,7 +228,7 @@ export function parseGitLog(text) {
  *       independent scan - a commit whose trailer names a stage that structurally falls
  *       earlier or later than its neighbours is still attributed by the trailer text, which
  *       is exactly what lets the pre-existing "test-author commit <sha7> precedes
- *       implementer" check (verify(), below) fire instead of a false ownership finding: the
+ *       implementer" check (checkCommitOrder, below) fire instead of a false ownership finding: the
  *       trailer still says which seat wrote it, so ownership is correct even when the ORDER
  *       is wrong.
  *   (2) POSITIONAL (only for commits rule 1 did not already claim for ANY seat): every commit
@@ -240,7 +240,7 @@ export function parseGitLog(text) {
  *       writing stage before its own `pre` (the wave's baseSha, excluded from a `baseSha..HEAD`
  *       log) into that stage, rather than attributing only its final `post` commit.
  *   (3) The stage's returned `commits` is the union of (1) and (2), sorted by position;
- *       ownership/trailer-presence checks in verify() run over that union.
+ *       ownership/trailer-presence checks in checkCommitOwnership run over that union.
  */
 function attributeCommits(itemCommits, writingStages) {
   const seatSet = new Set(writingStages.map((s) => s.seat))
@@ -356,6 +356,310 @@ export function scanTextEncoding(path, bytes) {
   return hits
 }
 
+/** Groups the run's commits by the `[short]` tag in their subject; an untagged commit is a warning. */
+function groupCommitsByShort(gitFacts, warnings) {
+  const commitsByShort = new Map()
+  for (const c of (gitFacts && gitFacts.commits) || []) {
+    const short = subjectTag(c.subject)
+    if (!short) {
+      warnings.push(`untagged commit ${c.sha.slice(0, 7)}`)
+      continue
+    }
+    if (!commitsByShort.has(short)) commitsByShort.set(short, [])
+    commitsByShort.get(short).push(c)
+  }
+  return commitsByShort
+}
+
+/** The roots an item's paths are relativized against: the worktree's git roots, else the worktree itself. */
+function rootsFor(gitFacts, argItem) {
+  const r = gitFacts && gitFacts.roots && gitFacts.roots[argItem.worktree]
+  return Array.isArray(r) && r.length > 0 ? r : [argItem.worktree]
+}
+
+/** The planner output of an item and the file sets it declares. */
+function declaredBy(argItem, resultByItemId, priorResult) {
+  const resItem = resultByItemId.get(argItem.id) || { stages: [], outputs: {} }
+  const out = plannerOutputFor(resItem, argItem, priorResult)
+  return {
+    plannerOut: out,
+    main: (out && out.mainFiles) || [],
+    docs: (out && out.docFiles) || [],
+    tests: (out && out.testFiles) || [],
+    edits: ((out && out.existingTestEdits) || []).map((e) => e.file),
+  }
+}
+
+/**
+ * Cross-item declarations: exact (non-glob) paths by every item with planner output (precedence), and each
+ * item's full declared set for pattern-vs-pattern (directory/glob) coverage (D6).
+ */
+function collectDeclarations(doc, gitFacts, resultByItemId, priorResult) {
+  const exactDeclarers = new Map() // normalized path -> [{id, short}]
+  const patternOwners = [] // [{id, short, owner}]
+  for (const other of doc.args.items) {
+    const d = declaredBy(other, resultByItemId, priorResult)
+    if (!d.plannerOut) continue
+    const roots = rootsFor(gitFacts, other)
+    patternOwners.push({ id: other.id, short: other.short, owner: makeOwner([...d.main, ...d.docs, ...d.tests, ...d.edits], roots) })
+    for (const raw of [...d.main, ...d.docs, ...d.tests, ...d.edits]) {
+      const e = relativizePath(raw, roots)
+      if (!e || isGlob(e)) continue
+      if (!exactDeclarers.has(e)) exactDeclarers.set(e, [])
+      exactDeclarers.get(e).push({ id: other.id, short: other.short })
+    }
+  }
+  return { exactDeclarers, patternOwners }
+}
+
+/**
+ * Missing-sha check first (independent of attribution) over every declared stage. Symbolic refs are replaced
+ * by their resolved SHA (gitFacts.resolved) and recorded in resolvedRefs. Returns the writing stages with
+ * their resolved pre/post.
+ */
+function checkStageRefs(ctx, gitFacts) {
+  const { argItem, resItem, itemCommits, findings, resolvedRefs } = ctx
+  const resolvedMap = (gitFacts && gitFacts.resolved && gitFacts.resolved[argItem.worktree]) || {}
+  const writingStages = []
+  for (const stage of argItem.stages) {
+    const stageRes = (resItem.stages || []).find((s) => s.seat === stage.seat)
+    if (!stageRes) continue
+    const commits = stageRes.commits || {}
+    const resolvedStage = {}
+    for (const field of ['pre', 'post']) {
+      const ref = commits[field]
+      if (!ref) {
+        resolvedStage[field] = ref
+        continue
+      }
+      if (HEX_SHA_RE.test(ref)) {
+        resolvedStage[field] = ref
+        if (!gitFacts.exists || gitFacts.exists[ref] !== true) findings.push(`missing sha ${ref}`)
+        continue
+      }
+      const sha = typeof resolvedMap[ref] === 'string' ? resolvedMap[ref] : null
+      if (!sha) {
+        findings.push(`unresolved ref ${ref} (${stage.seat} ${field})`)
+        resolvedStage[field] = undefined
+        continue
+      }
+      resolvedStage[field] = sha
+      resolvedRefs.push({ seat: stage.seat, field, ref, sha })
+      if (field === 'post' && stage.writes && !itemCommits.some((c) => c.sha === sha)) {
+        findings.push(`ref ${ref} resolved to ${sha.slice(0, 7)}, not a commit of this item`)
+      }
+    }
+    if (stage.writes) writingStages.push({ seat: stage.seat, output: stage.output, pre: resolvedStage.pre, post: resolvedStage.post })
+  }
+  return writingStages
+}
+
+/** Seat trailers and file ownership of every commit attributed to a writing stage. */
+function checkCommitOwnership(ctx, decls, writingStages, rangeByStageSeat) {
+  const { argItem, declared, roots, findings, ownershipUnchecked } = ctx
+  // D5: with no independent-author-v1 stage on this item, the implementer's owned set widens to
+  // include the planner's testFiles/existingTestEdits - those tests are "unowned" by anyone
+  // else, so the implementer writing them is not a foreign-file finding.
+  const hasIndependentAuthorStage = argItem.stages.some((s) => s.output === 'independent-author-v1')
+  const implOwner = makeOwner(
+    [...declared.main, ...declared.docs, ...(hasIndependentAuthorStage ? [] : [...declared.tests, ...declared.edits])],
+    roots
+  )
+  const authorOwner = makeOwner([...declared.tests, ...declared.edits], roots)
+  const foreignOwner = (f, ownExactOwner) => {
+    if (ownExactOwner.ownsExact(f)) return null
+    const hit = (decls.exactDeclarers.get(f) || []).find((o) => o.id !== argItem.id)
+    return hit ? hit.short : null
+  }
+  // D6: the writer covers f only through a directory or glob, and another item's directory or
+  // glob covers it too (two items' exact declarations of one file are serialized by locks instead).
+  const patternCoOwner = (f, owner) => {
+    if (owner.ownsExact(f) || !owner.owns(f)) return null
+    const hit = decls.patternOwners.find((o) => o.id !== argItem.id && !o.owner.ownsExact(f) && o.owner.owns(f))
+    return hit ? hit.short : null
+  }
+  for (const stage of writingStages) {
+    const range = rangeByStageSeat.get(stage.seat)
+    for (const commit of range.commits) {
+      if (!hasSeatLine(commit.body, stage.seat)) {
+        findings.push(`missing Seat trailer ${commit.sha.slice(0, 7)}`)
+      }
+      const files = (commit.files || []).map((f) => relativizePath(f, roots))
+      const who = stage.seat
+      const owner = stage.output === 'implementer-v1' ? implOwner
+        : stage.output === 'independent-author-v1' ? authorOwner : null
+      if (!owner) continue
+      for (const f of files) {
+        const foreign = foreignOwner(f, owner)
+        if (foreign) findings.push(`${who} wrote ${f} owned by item ${foreign}`)
+        else if (!owner.owns(f)) {
+          if (!ownershipUnchecked) findings.push(`${who} wrote unowned ${f}`)
+        }
+        else {
+          const co = patternCoOwner(f, owner)
+          if (co) findings.push(`${who} wrote ${f} also covered by item ${co}`)
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Fix-cycle boundary and commit order. The boundary is the earliest reseat ledger `pre` position in the
+ * run's log: order is judged only over item commits at or before it (pre == baseSha -> before every commit).
+ * Then every ordered pair of writing stages (earlier, later) in plan order: the later seat's first commit
+ * must come after the earlier seat's last (a seat that runs after another commits after it).
+ */
+function checkCommitOrder(ctx, doc, gitFacts, rangeByStageSeat) {
+  const { argItem, resItem, itemCommits, findings } = ctx
+  let boundary = Infinity
+  const fullLog = (gitFacts && gitFacts.commits) || []
+  for (const r of resItem.reseats || []) {
+    let pos
+    if (r.pre && r.pre === doc.args.baseSha) pos = -1
+    else {
+      const idx = r.pre ? fullLog.findIndex((c) => c.sha === r.pre) : -1
+      pos = idx === -1 ? undefined : idx
+    }
+    if (pos === undefined) findings.push(`reseat ${r.seat} pre ${String(r.pre || '').slice(0, 7)} not in run history`)
+    else if (pos < boundary) boundary = pos
+  }
+  const inBoundary = (c) => boundary === Infinity || fullLog.findIndex((x) => x.sha === c.sha) <= boundary
+
+  const orderedWriters = argItem.stages.filter((s) => s.writes && rangeByStageSeat.get(s.seat))
+  for (let a = 0; a < orderedWriters.length; a++) {
+    for (let b = a + 1; b < orderedWriters.length; b++) {
+      const earlier = orderedWriters[a]
+      const later = orderedWriters[b]
+      const earlierIdx = rangeByStageSeat.get(earlier.seat).indices.filter((i) => inBoundary(itemCommits[i]))
+      const laterIdx = rangeByStageSeat.get(later.seat).indices.filter((i) => inBoundary(itemCommits[i]))
+      if (earlierIdx.length > 0 && laterIdx.length > 0 && laterIdx[0] <= earlierIdx[earlierIdx.length - 1]) {
+        findings.push(`${later.seat} commit ${itemCommits[laterIdx[0]].sha.slice(0, 7)} precedes ${earlier.seat}`)
+      }
+    }
+  }
+}
+
+/**
+ * The orchestrator-seat verify commands for an item. An entry with appliesTo is kept only when a file of
+ * this item's tagged commits matches it.
+ */
+function orchestratorVerifyCommands(ctx, project) {
+  const { itemCommits, roots } = ctx
+  const changedFiles = [...new Set(itemCommits.flatMap((c) => c.files || []).map((f) => relativizePath(f, roots)).filter(Boolean))]
+  return (project.verify || [])
+    .filter((v) => Array.isArray(v.seats) && v.seats.includes('orchestrator'))
+    .filter((v) => !Array.isArray(v.appliesTo) || v.appliesTo.length === 0 || changedFiles.some((f) => appliesToMatch(f, v.appliesTo)))
+    .map((v) => (Array.isArray(v.appliesTo) ? { name: v.name, command: v.command, appliesTo: v.appliesTo } : { name: v.name, command: v.command }))
+}
+
+/** One finding per text-encoding hit over the files of the item's tagged commits (absent blobs: no check). */
+function checkTextEncoding(ctx, gitFacts) {
+  const { argItem, itemCommits, roots, findings } = ctx
+  const blobs = gitFacts && gitFacts.blobs && gitFacts.blobs[argItem.worktree]
+  if (!blobs) return
+  const seenFiles = new Set()
+  for (const c of itemCommits) {
+    for (const f of c.files || []) {
+      if (seenFiles.has(f)) continue
+      seenFiles.add(f)
+      for (const hit of scanTextEncoding(f, blobs[f])) {
+        findings.push(`${relativizePath(f, roots)}:${hit.line} non-UTF-8 or double-encoded text`)
+      }
+    }
+  }
+}
+
+/** Planner sweep disposal and docs-sweep ownership; only on an item with planner output. */
+function checkPlannerSweep(ctx, warnings) {
+  const { argItem, plannerOut, findings } = ctx
+  if (!Array.isArray(plannerOut.sweep)) {
+    warnings.push(`${argItem.short} planner sweep not reported`)
+    return
+  }
+  for (const entry of plannerOut.sweep) {
+    if (!entry || typeof entry !== 'object') continue
+    if (entry.disposed < entry.hits) {
+      const grep = String(entry.grep ?? '').slice(0, 60)
+      findings.push(`planner sweep ${entry.kind} "${grep}" disposed ${entry.disposed} of ${entry.hits}`)
+    }
+    for (const file of Array.isArray(entry.unowned) ? entry.unowned : []) {
+      if (typeof file === 'string') warnings.push(`${argItem.short} docs sweep unowned ${file}`)
+    }
+  }
+}
+
+/** Each plan scenario id absent from the independent author's manifest; only on an item with planner output. */
+function checkScenarioCoverage(ctx) {
+  const { argItem, resItem, plannerOut, findings } = ctx
+  const planIds = plannerOut.testPlanScenarios
+  const authorOut = outputForStageId(resItem, argItem, 'independent-author-v1')
+  const manifestIds = authorOut ? authorOut.manifestScenarios : undefined
+  if (!Array.isArray(planIds) || !Array.isArray(manifestIds)) return
+  const inManifest = new Set(manifestIds)
+  const reported = new Set()
+  for (const id of planIds) {
+    if (inManifest.has(id) || reported.has(id)) continue
+    reported.add(id)
+    findings.push(`test-manifest misses plan scenario ${id}`)
+  }
+}
+
+/**
+ * An item whose run did not finish (a stopped or deferred stage) is not advanced: post-run Step 4 leaves out
+ * every item that fails Step 1, and notes-audit skips unfinished stages by design (S12), so the finding is here.
+ */
+function checkItemFinished(ctx, resultByItemId) {
+  const { argItem, resItem, findings } = ctx
+  if (resultByItemId.has(argItem.id) && resItem.status && resItem.status !== 'done') {
+    findings.push(`item ${resItem.status}: ${resItem.reason || 'no reason given'}`)
+  }
+}
+
+/** Runs every check against one plan item and returns its verdict entry. */
+function verifyItem(argItem, doc, resultByItemId, gitFacts, priorResult, commitsByShort, decls, project, warnings) {
+  const resItem = resultByItemId.get(argItem.id) || { stages: [], outputs: {} }
+  const declared = declaredBy(argItem, resultByItemId, priorResult)
+  const plannerOut = declared.plannerOut
+  const ctx = {
+    argItem,
+    resItem,
+    itemCommits: commitsByShort.get(argItem.short) || [],
+    roots: rootsFor(gitFacts, argItem),
+    declared,
+    plannerOut,
+    findings: [],
+    resolvedRefs: [],
+    // No planner seat in the type means no declaration to hold a write against; a stage merely absent from this
+    // plan (a resumed or retried item) still fails closed.
+    ownershipUnchecked: !plannerOut && argItem.noPlannerSeat === true,
+  }
+  if (ctx.ownershipUnchecked && ctx.itemCommits.length > 0) warnings.push(`${argItem.short} no planner seat: file ownership not checked`)
+
+  const writingStages = checkStageRefs(ctx, gitFacts)
+  const rangeByStageSeat = attributeCommits(ctx.itemCommits, writingStages)
+  checkCommitOwnership(ctx, decls, writingStages, rangeByStageSeat)
+  checkCommitOrder(ctx, doc, gitFacts, rangeByStageSeat)
+  const verifyCommands = orchestratorVerifyCommands(ctx, project)
+  checkTextEncoding(ctx, gitFacts)
+  if (plannerOut) {
+    checkPlannerSweep(ctx, warnings)
+    checkScenarioCoverage(ctx)
+  }
+  checkItemFinished(ctx, resultByItemId)
+
+  const status = plannerOut || ctx.ownershipUnchecked ? resItem.status || 'unknown' : 'skipped: no planner output'
+  return {
+    id: argItem.id,
+    short: argItem.short,
+    status,
+    ok: ctx.findings.length === 0,
+    findings: ctx.findings,
+    resolvedRefs: ctx.resolvedRefs,
+    redProof: redProofBudget((plannerOut && plannerOut.redProofShape) || null, verifyCommands, project),
+  }
+}
+
 /**
  * verify(doc, result, gitFacts) -> {ok, items:[{id, short, status, ok, findings, redProof}], warnings}.
  * gitFacts = {exists:{[sha]:bool}, commits:[{sha, subject, body, files[]}], roots?:{[worktree]:string[]},
@@ -392,249 +696,11 @@ export function scanTextEncoding(path, bytes) {
 export function verify(doc, result, gitFacts, priorResult) {
   const project = (doc.args && doc.args.project) || {}
   const warnings = []
-  const commitsByShort = new Map()
-
-  for (const c of (gitFacts && gitFacts.commits) || []) {
-    const short = subjectTag(c.subject)
-    if (!short) {
-      warnings.push(`untagged commit ${c.sha.slice(0, 7)}`)
-      continue
-    }
-    if (!commitsByShort.has(short)) commitsByShort.set(short, [])
-    commitsByShort.get(short).push(c)
-  }
-
+  const commitsByShort = groupCommitsByShort(gitFacts, warnings)
   const resultByItemId = new Map((result.items || []).map((r) => [r.id, r]))
-  const rootsFor = (argItem) => {
-    const r = gitFacts && gitFacts.roots && gitFacts.roots[argItem.worktree]
-    return Array.isArray(r) && r.length > 0 ? r : [argItem.worktree]
-  }
-  const declaredBy = (argItem) => {
-    const resItem = resultByItemId.get(argItem.id) || { stages: [], outputs: {} }
-    const out = plannerOutputFor(resItem, argItem, priorResult)
-    return {
-      plannerOut: out,
-      main: (out && out.mainFiles) || [],
-      docs: (out && out.docFiles) || [],
-      tests: (out && out.testFiles) || [],
-      edits: ((out && out.existingTestEdits) || []).map((e) => e.file),
-    }
-  }
-  // Cross-item precedence: exact (non-glob) declarations by every item with planner output.
-  const exactDeclarers = new Map() // normalized path -> [{id, short}]
-  // D6: every item's full declared set, for pattern-vs-pattern (directory/glob) coverage.
-  const patternOwners = [] // [{id, short, owner}]
-  for (const other of doc.args.items) {
-    const d = declaredBy(other)
-    if (!d.plannerOut) continue
-    const roots = rootsFor(other)
-    patternOwners.push({ id: other.id, short: other.short, owner: makeOwner([...d.main, ...d.docs, ...d.tests, ...d.edits], roots) })
-    for (const raw of [...d.main, ...d.docs, ...d.tests, ...d.edits]) {
-      const e = relativizePath(raw, roots)
-      if (!e || isGlob(e)) continue
-      if (!exactDeclarers.has(e)) exactDeclarers.set(e, [])
-      exactDeclarers.get(e).push({ id: other.id, short: other.short })
-    }
-  }
-  const items = doc.args.items.map((argItem) => {
-    const resItem = resultByItemId.get(argItem.id) || { stages: [], outputs: {} }
-    const findings = []
-    const itemCommits = commitsByShort.get(argItem.short) || []
-    const roots = rootsFor(argItem)
-
-    const declared = declaredBy(argItem)
-    const plannerOut = declared.plannerOut
-    // No planner seat in the type means no declaration to hold a write against; a stage merely absent from this
-    // plan (a resumed or retried item) still fails closed.
-    const ownershipUnchecked = !plannerOut && argItem.noPlannerSeat === true
-    if (ownershipUnchecked && itemCommits.length > 0) warnings.push(`${argItem.short} no planner seat: file ownership not checked`)
-
-    // D5: with no independent-author-v1 stage on this item, the implementer's owned set widens to
-    // include the planner's testFiles/existingTestEdits - those tests are "unowned" by anyone
-    // else, so the implementer writing them is not a foreign-file finding.
-    const hasIndependentAuthorStage = argItem.stages.some((s) => s.output === 'independent-author-v1')
-    const implOwner = makeOwner(
-      [...declared.main, ...declared.docs, ...(hasIndependentAuthorStage ? [] : [...declared.tests, ...declared.edits])],
-      roots
-    )
-    const authorOwner = makeOwner([...declared.tests, ...declared.edits], roots)
-    const foreignOwner = (f, ownExactOwner) => {
-      if (ownExactOwner.ownsExact(f)) return null
-      const hit = (exactDeclarers.get(f) || []).find((o) => o.id !== argItem.id)
-      return hit ? hit.short : null
-    }
-    // D6: the writer covers f only through a directory or glob, and another item's directory or
-    // glob covers it too (two items' exact declarations of one file are serialized by locks instead).
-    const patternCoOwner = (f, owner) => {
-      if (owner.ownsExact(f) || !owner.owns(f)) return null
-      const hit = patternOwners.find((o) => o.id !== argItem.id && !o.owner.ownsExact(f) && o.owner.owns(f))
-      return hit ? hit.short : null
-    }
-
-    // Missing-sha check first (independent of attribution) over every declared stage. Symbolic
-    // refs are replaced by their resolved SHA (gitFacts.resolved) and recorded in resolvedRefs.
-    const resolvedRefs = []
-    const resolvedMap = (gitFacts && gitFacts.resolved && gitFacts.resolved[argItem.worktree]) || {}
-    const writingStages = []
-    for (const stage of argItem.stages) {
-      const stageRes = (resItem.stages || []).find((s) => s.seat === stage.seat)
-      if (!stageRes) continue
-      const commits = stageRes.commits || {}
-      const resolvedStage = {}
-      for (const field of ['pre', 'post']) {
-        const ref = commits[field]
-        if (!ref) {
-          resolvedStage[field] = ref
-          continue
-        }
-        if (HEX_SHA_RE.test(ref)) {
-          resolvedStage[field] = ref
-          if (!gitFacts.exists || gitFacts.exists[ref] !== true) findings.push(`missing sha ${ref}`)
-          continue
-        }
-        const sha = typeof resolvedMap[ref] === 'string' ? resolvedMap[ref] : null
-        if (!sha) {
-          findings.push(`unresolved ref ${ref} (${stage.seat} ${field})`)
-          resolvedStage[field] = undefined
-          continue
-        }
-        resolvedStage[field] = sha
-        resolvedRefs.push({ seat: stage.seat, field, ref, sha })
-        if (field === 'post' && stage.writes && !itemCommits.some((c) => c.sha === sha)) {
-          findings.push(`ref ${ref} resolved to ${sha.slice(0, 7)}, not a commit of this item`)
-        }
-      }
-      if (stage.writes) writingStages.push({ seat: stage.seat, output: stage.output, pre: resolvedStage.pre, post: resolvedStage.post })
-    }
-
-    const rangeByStageSeat = attributeCommits(itemCommits, writingStages)
-    for (const stage of writingStages) {
-      const range = rangeByStageSeat.get(stage.seat)
-      for (const commit of range.commits) {
-        if (!hasSeatLine(commit.body, stage.seat)) {
-          findings.push(`missing Seat trailer ${commit.sha.slice(0, 7)}`)
-        }
-        const files = (commit.files || []).map((f) => relativizePath(f, roots))
-        const who = stage.seat
-        const owner = stage.output === 'implementer-v1' ? implOwner
-          : stage.output === 'independent-author-v1' ? authorOwner : null
-        if (owner) {
-          for (const f of files) {
-            const foreign = foreignOwner(f, owner)
-            if (foreign) findings.push(`${who} wrote ${f} owned by item ${foreign}`)
-            else if (!owner.owns(f)) {
-              if (!ownershipUnchecked) findings.push(`${who} wrote unowned ${f}`)
-            }
-            else {
-              const co = patternCoOwner(f, owner)
-              if (co) findings.push(`${who} wrote ${f} also covered by item ${co}`)
-            }
-          }
-        }
-      }
-    }
-
-    // Fix-cycle boundary: the earliest reseat ledger `pre` position in the run's log. Order is
-    // judged only over item commits at or before it (pre == baseSha -> before every commit).
-    let boundary = Infinity
-    const fullLog = (gitFacts && gitFacts.commits) || []
-    for (const r of resItem.reseats || []) {
-      let pos
-      if (r.pre && r.pre === doc.args.baseSha) pos = -1
-      else {
-        const idx = r.pre ? fullLog.findIndex((c) => c.sha === r.pre) : -1
-        pos = idx === -1 ? undefined : idx
-      }
-      if (pos === undefined) findings.push(`reseat ${r.seat} pre ${String(r.pre || '').slice(0, 7)} not in run history`)
-      else if (pos < boundary) boundary = pos
-    }
-    const inBoundary = (c) => boundary === Infinity || fullLog.findIndex((x) => x.sha === c.sha) <= boundary
-
-    // Order: every ordered pair of writing stages (earlier, later) in plan order; the later seat's first commit
-    // must come after the earlier seat's last (a seat that runs after another commits after it).
-    const orderedWriters = argItem.stages.filter((s) => s.writes && rangeByStageSeat.get(s.seat))
-    for (let a = 0; a < orderedWriters.length; a++) {
-      for (let b = a + 1; b < orderedWriters.length; b++) {
-        const earlier = orderedWriters[a]
-        const later = orderedWriters[b]
-        const earlierIdx = rangeByStageSeat.get(earlier.seat).indices.filter((i) => inBoundary(itemCommits[i]))
-        const laterIdx = rangeByStageSeat.get(later.seat).indices.filter((i) => inBoundary(itemCommits[i]))
-        if (earlierIdx.length > 0 && laterIdx.length > 0 && laterIdx[0] <= earlierIdx[earlierIdx.length - 1]) {
-          findings.push(`${later.seat} commit ${itemCommits[laterIdx[0]].sha.slice(0, 7)} precedes ${earlier.seat}`)
-        }
-      }
-    }
-
-    // An orchestrator entry with appliesTo is kept only when a file of this item's tagged commits matches it.
-    const changedFiles = [...new Set(itemCommits.flatMap((c) => c.files || []).map((f) => relativizePath(f, roots)).filter(Boolean))]
-    const verifyCommands = (project.verify || [])
-      .filter((v) => Array.isArray(v.seats) && v.seats.includes('orchestrator'))
-      .filter((v) => !Array.isArray(v.appliesTo) || v.appliesTo.length === 0 || changedFiles.some((f) => appliesToMatch(f, v.appliesTo)))
-      .map((v) => (Array.isArray(v.appliesTo) ? { name: v.name, command: v.command, appliesTo: v.appliesTo } : { name: v.name, command: v.command }))
-
-    const blobs = gitFacts && gitFacts.blobs && gitFacts.blobs[argItem.worktree]
-    if (blobs) {
-      const seenFiles = new Set()
-      for (const c of itemCommits) {
-        for (const f of c.files || []) {
-          if (seenFiles.has(f)) continue
-          seenFiles.add(f)
-          for (const hit of scanTextEncoding(f, blobs[f])) {
-            findings.push(`${relativizePath(f, roots)}:${hit.line} non-UTF-8 or double-encoded text`)
-          }
-        }
-      }
-    }
-
-    // Planner sweep and test-plan scenario coverage: only on an item with planner output.
-    if (plannerOut) {
-      if (!Array.isArray(plannerOut.sweep)) {
-        warnings.push(`${argItem.short} planner sweep not reported`)
-      } else {
-        for (const entry of plannerOut.sweep) {
-          if (!entry || typeof entry !== 'object') continue
-          if (entry.disposed < entry.hits) {
-            const grep = String(entry.grep ?? '').slice(0, 60)
-            findings.push(`planner sweep ${entry.kind} "${grep}" disposed ${entry.disposed} of ${entry.hits}`)
-          }
-          for (const file of Array.isArray(entry.unowned) ? entry.unowned : []) {
-            if (typeof file === 'string') warnings.push(`${argItem.short} docs sweep unowned ${file}`)
-          }
-        }
-      }
-      const planIds = plannerOut.testPlanScenarios
-      const authorOut = outputForStageId(resItem, argItem, 'independent-author-v1')
-      const manifestIds = authorOut ? authorOut.manifestScenarios : undefined
-      if (Array.isArray(planIds) && Array.isArray(manifestIds)) {
-        const inManifest = new Set(manifestIds)
-        const reported = new Set()
-        for (const id of planIds) {
-          if (inManifest.has(id) || reported.has(id)) continue
-          reported.add(id)
-          findings.push(`test-manifest misses plan scenario ${id}`)
-        }
-      }
-    }
-
-    // An item whose run did not finish (a stopped or deferred stage) is not advanced: post-run Step 4 leaves out
-    // every item that fails Step 1, and notes-audit skips unfinished stages by design (S12), so the finding is here.
-    if (resultByItemId.has(argItem.id) && resItem.status && resItem.status !== 'done') {
-      findings.push(`item ${resItem.status}: ${resItem.reason || 'no reason given'}`)
-    }
-
-    const status = plannerOut || ownershipUnchecked ? resItem.status || 'unknown' : 'skipped: no planner output'
-
-    return {
-      id: argItem.id,
-      short: argItem.short,
-      status,
-      ok: findings.length === 0,
-      findings,
-      resolvedRefs,
-      redProof: redProofBudget((plannerOut && plannerOut.redProofShape) || null, verifyCommands, project),
-    }
-  })
-
+  const decls = collectDeclarations(doc, gitFacts, resultByItemId, priorResult)
+  const items = doc.args.items.map((argItem) =>
+    verifyItem(argItem, doc, resultByItemId, gitFacts, priorResult, commitsByShort, decls, project, warnings))
   return { ok: items.every((it) => it.ok), items, warnings, knownRed: Array.isArray(project.knownRed) ? project.knownRed : [] }
 }
 
