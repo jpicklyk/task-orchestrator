@@ -57,6 +57,8 @@ class DependencyCommandService(
     private val repositoryProvider: DependencyStoreProvider,
     private val unitOfWork: UnitOfWork<DependencyStoreProvider>
 ) {
+    private val ancestry = BlocksAncestryCheck(repositoryProvider)
+
     /** Applies the write policy to [deps] and stores them in one write unit, returning the stored rows in request order. */
     suspend fun create(
         deps: List<Dependency>,
@@ -166,8 +168,10 @@ class DependencyCommandService(
         if (blockingCandidates.isNotEmpty()) {
             // The walk also starts from each blocked end: a new tree item's stored ancestors lead to edges no stored start reaches.
             val starts = downstreamStarts + blockingCandidates.map { it.toItemId }
-            val downstream = loadDownstream(starts, treeAncestry)
-            downstream.fault?.let { return it }
+            val downstream = ancestry.walk(starts, treeAncestry)
+            downstream.truncated?.let {
+                return DomainError(ErrorCode.INTERNAL, "failed to verify hierarchy for item '${it.itemId}': ${it.reason}")
+            }
             val existingEdges = DependencyEdges.normalize(downstream.rows).blocking.toMutableList()
             val candidates = ArrayList<BlockingEdge>()
             for (dep in blockingCandidates) {
@@ -341,26 +345,17 @@ class DependencyCommandService(
         normalized: List<Dependency>,
         ancestorsOf: (UUID) -> Set<UUID>
     ): DomainError? {
-        for (dep in normalized) {
-            if (dep.type != DependencyType.BLOCKS) continue
-            val (ancestor, descendant) =
-                when {
-                    dep.fromItemId in ancestorsOf(dep.toItemId) -> dep.fromItemId to dep.toItemId
-                    dep.toItemId in ancestorsOf(dep.fromItemId) -> dep.toItemId to dep.fromItemId
-                    else -> continue
-                }
-            return DomainError(
-                code = ErrorCode.INVALID_REQUEST,
-                message =
-                    "Item $ancestor is an ancestor of item $descendant: a BLOCKS dependency cannot join an item and its own " +
-                        "ancestor or descendant, because it ties the item to its own subtree; use RELATES_TO",
-                detail =
-                    ErrorDetail.InvalidRequest(
-                        listOf(FieldViolation(FIELD_TO, Dependency.ANCESTOR_DESCENDANT_REASON, dep.toItemId.toString()))
-                    )
-            )
-        }
-        return null
+        val pair = ancestorDescendantPair(normalized, ancestorsOf) ?: return null
+        return DomainError(
+            code = ErrorCode.INVALID_REQUEST,
+            message =
+                "Item ${pair.ancestor} is an ancestor of item ${pair.descendant}: a BLOCKS dependency cannot join an item and its own " +
+                    "ancestor or descendant, because it ties the item to its own subtree; use RELATES_TO",
+            detail =
+                ErrorDetail.InvalidRequest(
+                    listOf(FieldViolation(FIELD_TO, Dependency.ANCESTOR_DESCENDANT_REASON, pair.edge.toItemId.toString()))
+                )
+        )
     }
 
     /**
@@ -377,10 +372,7 @@ class DependencyCommandService(
     ): DomainError? {
         val (candidate, closed) = CycleDetector.cycleThroughHierarchy(edges, candidates, ancestorsOf) ?: return null
         // A step from an item to one of its ancestors is the completion rule, not a dependency.
-        val path =
-            closed.zipWithNext().joinToString(" ", prefix = "${closed.first()}") { (from, to) ->
-                if (to in ancestorsOf(from)) "-(child -> parent)-> $to" else "-> $to"
-            }
+        val path = cycleText(closed) { from, to -> to in ancestorsOf(from) }
         return DomainError(
             code = ErrorCode.INVALID_REQUEST,
             message =
@@ -417,58 +409,6 @@ class DependencyCommandService(
         }
         return Outcome.Ok(normalized)
     }
-
-    /**
-     * The stored blocking rows reachable downstream (blocker to blocked) of [starts], where an item also reaches its
-     * ancestors (an ancestor's completion waits on it), with the ancestor ids of every item reached. The walk keeps a
-     * visited set and reads one batch of ancestor chains per level. An ancestor chain truncated by a `parent_id` cycle or a
-     * missing row cannot be judged, so the result carries an `internal` [Downstream.fault] (fail closed, as for an end).
-     */
-    private suspend fun loadDownstream(
-        starts: Set<UUID>,
-        treeAncestry: Map<UUID, Set<UUID>>
-    ): Downstream {
-        val depRepo = repositoryProvider.dependencyRepository()
-        val itemRepo = repositoryProvider.workItemRepository()
-        val seen = HashSet<UUID>()
-        val rows = LinkedHashMap<UUID, Dependency>()
-        val ancestors = HashMap<UUID, Set<UUID>>()
-        var frontier: Set<UUID> = starts
-        while (frontier.isNotEmpty()) {
-            seen += frontier
-            val chains = itemRepo.findAncestorChainsDetailed(frontier)
-            for ((id, chain) in chains) {
-                if (chain.truncated) {
-                    val reason = "its ancestor chain is truncated (${chain.truncationReason})"
-                    val fault = DomainError(ErrorCode.INTERNAL, "failed to verify hierarchy for item '$id': $reason")
-                    return Downstream(emptyList(), emptyMap(), fault)
-                }
-            }
-            val next = LinkedHashSet<UUID>()
-            for (node in frontier) {
-                val above = treeAncestry[node].orEmpty() + chains[node]?.ancestors.orEmpty().map { it.id }
-                ancestors[node] = above
-                for (ancestor in above) if (ancestor !in seen) next += ancestor
-            }
-            for ((node, deps) in depRepo.findByItemIds(frontier)) {
-                for (dep in deps) {
-                    val n = dep.normalized()
-                    if (n.type != DependencyType.BLOCKS || n.fromItemId != node) continue
-                    rows[dep.id] = dep
-                    if (n.toItemId !in seen) next += n.toItemId
-                }
-            }
-            frontier = next
-        }
-        return Downstream(rows.values.toList(), ancestors, null)
-    }
-
-    /** What [loadDownstream] read: the blocking [rows], the ancestor ids of each item reached, or a [fault]. */
-    private class Downstream(
-        val rows: List<Dependency>,
-        val ancestors: Map<UUID, Set<UUID>>,
-        val fault: DomainError?
-    )
 
     private fun duplicate(
         message: String,
