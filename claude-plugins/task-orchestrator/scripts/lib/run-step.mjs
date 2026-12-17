@@ -488,7 +488,7 @@ export function step(argv, io) {
   }
 }
 
-/** The one shape of a batch's return: the step output over `actions`, the state to save, and what the batch writes or removes. */
+/** The one builder of postRunStep's batch return (its three return sites): the step output over `actions`, the state to save, and what the batch writes or removes. shipSourceStep and the planned half build their own. */
 function batchReturn(runDir, st, actions, { result = null, files = [], removeDirs = [] } = {}) {
   return { out: { contract: STEP_CONTRACT, run: runDir, actions }, stateDir: runDir, state: st, result, files, removeDirs }
 }
