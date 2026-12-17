@@ -36,7 +36,7 @@ internal class ConfigLinter(
     // trait of that name, and a server schema's only when it does not declare that key: a per-root entry replaces
     // the server one whole.
     private val visibleSeats: List<SeatDefinition> =
-        document.traitSeats.values.flatten() +
+        document.traits.values.flatMap { it.seats } +
             mergedAll.values.flatMap { it.seats } +
             serverDocument
                 ?.workItemSchemas
@@ -45,11 +45,11 @@ internal class ConfigLinter(
                 .values
                 .flatMap { it.seats } +
             serverDocument
-                ?.traitSeats
+                ?.traits
                 .orEmpty()
                 .filterKeys { it !in document.traits }
                 .values
-                .flatten()
+                .flatMap { it.seats }
     private val hereTraitScope = "which no schema or trait here or in the server config declares"
 
     /** What one schema or one trait lends the shared seat and note checks (L1, L2, L7, L8, L9). */
@@ -312,8 +312,9 @@ internal class ConfigLinter(
 
     // L1, L2, L7, L8, L9 over traits, then L6.
     private fun traitSeatAndNoteChecks() {
-        traits.forEach { (name, notes) ->
-            val seats = document.traitSeats[name].orEmpty()
+        traits.forEach { (name, trait) ->
+            val notes = trait.notes
+            val seats = trait.seats
             val listing = schemas.filter { name in it.value.defaultTraits }.map { mergedAll.getValue(it.key) }
             val rawTrait = rawTraits?.get(name) as? Map<*, *>
             subjectChecks(
@@ -341,7 +342,7 @@ internal class ConfigLinter(
                     },
                 ),
             )
-            if (document.traitDescriptors[name]?.appliesWhen.isNullOrBlank()) {
+            if (trait.descriptor?.appliesWhen.isNullOrBlank()) {
                 out.add(ConfigViolation(pointer("traits", name), "trait '$name' has no applies_when; say when the trait should be applied"))
             }
         }
@@ -350,9 +351,8 @@ internal class ConfigLinter(
     // Trait dispatch seat overrides: phase-strict, no orchestrator exception (TraitResolver applies one only to a seat
     // declared for that phase).
     private fun traitDispatchOverrides() {
-        document.traitDispatchBySeat.forEach { (trait, byPhase) ->
-            if (rawTraits?.containsKey(trait) != true) return@forEach
-            byPhase.forEach { (phase, bySeat) ->
+        traits.forEach { (trait, definition) ->
+            definition.dispatchBySeat.forEach { (phase, bySeat) ->
                 bySeat.keys.forEach { seat ->
                     if (visibleSeats.none { it.name == seat && it.phase == phase }) {
                         val phaseName = phase.name.lowercase()
@@ -392,7 +392,7 @@ internal class ConfigLinter(
             }
         }
         schemas.forEach { (name, schema) -> collect("work_item_schemas", name, schema.notes) }
-        traits.forEach { (name, notes) -> collect("traits", name, notes) }
+        traits.forEach { (name, trait) -> collect("traits", name, trait.notes) }
         occurrences.groupBy { it.guidance }.values.filter { it.size > 1 }.forEach { group ->
             val first = group.first()
             val others = group.drop(1).joinToString(", ") { "${it.owner}/${it.key}" }
@@ -430,24 +430,11 @@ internal class ConfigLinter(
     }
 
     private fun shadowedTraits(server: ConfigDocument) {
-        traits.forEach { (name, notes) ->
-            if (name !in server.traits) return@forEach
-            val differs = mutableListOf<String>()
-            noteDiff(notes, server.traits[name].orEmpty())?.let { differs.add(it) }
-            if (document.traitSeats[name].orEmpty() != server.traitSeats[name].orEmpty()) differs.add("seats")
-            if (document.traitDispatch[name].orEmpty() != server.traitDispatch[name].orEmpty() ||
-                document.traitDispatchBySeat[name].orEmpty() != server.traitDispatchBySeat[name].orEmpty()
-            ) {
-                differs.add("dispatch")
-            }
-            if (document.traitResources[name].orEmpty() != server.traitResources[name].orEmpty()) differs.add("resources")
-            val mine = document.traitDescriptors[name]
-            val theirs = server.traitDescriptors[name]
-            if (mine?.description != theirs?.description) differs.add("description")
-            if (mine?.appliesWhen != theirs?.appliesWhen) differs.add("applies_when")
-            if (document.traitBuilds[name] != server.traitBuilds[name]) differs.add("builds")
-            if (document.traitOrchestrator[name] != server.traitOrchestrator[name]) differs.add("orchestrator")
-            if (document.traitSeatRules[name].orEmpty() != server.traitSeatRules[name].orEmpty()) differs.add("seat_rules")
+        traits.forEach { (name, mine) ->
+            val theirs = server.traits[name] ?: return@forEach
+            val differs =
+                listOfNotNull(noteDiff(mine.notes, theirs.notes)) +
+                    TraitDefinition.SHADOW_DIMENSIONS.filter { it.differs(mine, theirs) }.map { it.label }
             out.add(
                 ConfigViolation(
                     pointer("traits", name),

@@ -1,18 +1,12 @@
 package io.github.jpicklyk.mcptask.current.config
 
 import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
-import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceDefinition
-import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
-import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.run.DecisionAutonomy
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestAnswerers
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestSeverity
 import io.github.jpicklyk.mcptask.current.model.run.RunBudget
-import io.github.jpicklyk.mcptask.current.model.run.SeatDispatchOverride
-import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.IndependencePolicy
-import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 
 /**
@@ -36,10 +30,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  *   Pointer path; always empty for a document parsed in [ParseMode.MIGRATION].
  * @property warningViolations the warnings with their JSON Pointer paths: every finding in [ParseMode.MIGRATION],
  *   only the advisory ones in [ParseMode.STRICT].
- * @property traitResources per-trait resource requirements; a trait with no `resources:` key is
- *   absent from the map entirely (not mapped to an empty list).
- * @property traitDispatch per-trait, per-phase dispatch routing profiles; a trait with no
- *   `dispatch:` key, or none of whose phase entries parsed, is absent from the map entirely.
+ * @property traits the `traits:` entries by name; a trait the document names is present even when it declares nothing.
  * @property noteLimitsMode the resolved `note_limits.mode` string ("warn"/"reject") when the
  *   top-level `note_limits` key is present in the document (even if its own `mode` sub-key was
  *   itself absent, empty, or invalid — in which case this still holds the resolved default);
@@ -50,22 +41,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  *   another layer.
  * @property presentSections the top-level keys of the document, in document order (a
  *   `LinkedHashSet`), untransformed.
- * @property traitSeats per-trait `seats:` lists (A1a); a trait with no `seats:` key at all is
- *   absent from the map entirely — mirroring [traitResources]/[traitDispatch] — NOT mapped to an
- *   empty list. `LayeredConfig.traitSeats` uses presence in [traits] (not this map) to decide
- *   whether a per-root document's declaration of a trait shadows the global one wholesale.
- * @property traitDispatchBySeat per-trait, per-phase, per-seat dispatch override maps (A1a),
- *   parsed from `traits.<name>.dispatch.<phase>.seats:`. A SIBLING map to [traitDispatch] — never
- *   folded into it — so every existing `traitDispatch` reference (main and test) is unaffected by
- *   this addition. A trait with no phase carrying a `seats:` sub-key is absent from this map
- *   entirely.
- * @property traitDescriptors per-trait `description` and `applies_when` text; a trait with neither is
- *   absent from the map. Descriptive only: the server never evaluates it.
- * @property traitBuilds per-trait `builds` value; a trait that does not set it is absent from the map.
- * @property traitSeatRules per-trait `seat_rules:` mapping, a seat name to the rule keys the trait adds to that seat; a trait
- *   that declares none is absent from the map.
  * @property orchestrator the top-level `orchestrator:` binding, or `null` when the document declares none.
- * @property traitOrchestrator per-trait `orchestrator:` binding; a trait that does not declare one is absent from the map.
  * @property independence the resolved top-level `independence:` block (A2), or `null` when the
  *   document has no `independence` key at all — a layering caller uses that `null` to fall through
  *   to another layer (mirrors [noteLimitsMode]'s null-means-absent contract), applying
@@ -75,9 +51,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
  */
 data class ConfigDocument(
     val workItemSchemas: Map<String, WorkItemSchema>,
-    val traits: Map<String, List<NoteSchemaEntry>>,
-    val traitResources: Map<String, List<ResourceRequirement>> = emptyMap(),
-    val traitDispatch: Map<String, Map<Role, DispatchProfile>> = emptyMap(),
+    val traits: Map<String, TraitDefinition>,
     val resourceRegistry: Map<String, ResourceDefinition> = emptyMap(),
     val noteLimitsMode: String? = null,
     val independence: IndependencePolicy? = null,
@@ -86,15 +60,9 @@ data class ConfigDocument(
     val warnings: List<String> = emptyList(),
     val errors: List<ConfigViolation> = emptyList(),
     val warningViolations: List<ConfigViolation> = emptyList(),
-    val traitSeats: Map<String, List<SeatDefinition>> = emptyMap(),
-    val traitDispatchBySeat: Map<String, Map<Role, Map<String, SeatDispatchOverride>>> = emptyMap(),
     val runs: RunsConfig? = null,
     val decisionClasses: Map<String, DecisionClassConfig>? = null,
-    val traitDescriptors: Map<String, TraitDescriptor> = emptyMap(),
-    val traitBuilds: Map<String, Boolean> = emptyMap(),
-    val traitSeatRules: Map<String, Map<String, List<String>>> = emptyMap(),
     val orchestrator: OrchestratorBinding? = null,
-    val traitOrchestrator: Map<String, OrchestratorBinding> = emptyMap(),
     val runSteps: List<RunStep>? = null,
 ) {
     companion object {

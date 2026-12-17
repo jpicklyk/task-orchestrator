@@ -3,6 +3,7 @@ package io.github.jpicklyk.mcptask.current.config
 import io.github.jpicklyk.mcptask.current.config.internal.wire.NetworkntConfigStructuralValidator
 import io.github.jpicklyk.mcptask.current.config.internal.wire.YamlConfigDocumentParser
 import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
+import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.test.withoutSeatsExplicitAdvisories
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -146,6 +147,51 @@ class TraitDefinitionTest {
         val document = assertIs<ConfigDocumentParser.Outcome.Parsed>(outcome).document
 
         assertEquals(EXPECTED_S6_WARNINGS, document.warnings)
+    }
+
+    @Test
+    fun `S1 a trait setting every key parses into one definition holding each value`() {
+        val doc = (parsed(registry + Fixture().render()).document)
+        val trait = doc.traits.getValue("t")
+
+        assertEquals(listOf("n"), trait.notes.map { it.key })
+        assertEquals("g", trait.notes.single().guidance)
+        assertEquals(listOf("s"), trait.seats.map { it.name })
+        assertEquals("a", trait.dispatch.getValue(Role.WORK).agent)
+        assertEquals(
+            "high",
+            trait.dispatchBySeat
+                .getValue(Role.WORK)
+                .getValue("s")
+                .effort
+        )
+        assertEquals(listOf("db-cred"), trait.resources.map { it.key })
+        assertEquals(TraitDescriptor(description = "d", appliesWhen = "w"), trait.descriptor)
+        assertEquals(false, trait.builds)
+        assertEquals(OrchestratorBinding(rules = listOf("o")), trait.orchestrator)
+        assertEquals(mapOf("s" to listOf("r")), trait.seatRules)
+    }
+
+    @Test
+    fun `S1 a trait named with no value is present with every dimension at its default`() {
+        val doc = parsed(yaml("traits:", "  t:")).document
+
+        assertEquals(mapOf("t" to TraitDefinition()), doc.traits)
+    }
+
+    @Test
+    fun `S4 every TraitDefinition field other than notes is covered by a shadow dimension`() {
+        val declared =
+            TraitDefinition::class.java.declaredFields
+                .filter {
+                    !java.lang.reflect.Modifier
+                        .isStatic(it.modifiers) &&
+                        !it.isSynthetic
+                }.map { it.name }
+                .toSet()
+        val covered = TraitDefinition.SHADOW_DIMENSIONS.flatMap { it.fields }.toSet() + "notes"
+
+        assertEquals(declared, covered)
     }
 
     companion object {

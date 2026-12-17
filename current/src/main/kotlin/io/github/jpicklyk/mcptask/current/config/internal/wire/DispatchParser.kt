@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
-import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.run.SeatDispatchOverride
@@ -29,9 +28,8 @@ internal object DispatchParser {
      * Parses per-trait `dispatch:` maps into BOTH the by-role profile map (unchanged behavior) and
      * the new by-seat override map (A1a, `dispatch.<phase>.seats:`), sharing one pass over the
      * phase entries so both shapes see identical phase/role validation. A trait with no `dispatch:`
-     * key is absent from BOTH result maps entirely, mirroring [ResourceParser.parseTraitResources]. See
-     * [ConfigDocument.traitDispatch] / [ConfigDocument.traitDispatchBySeat] for the "absent, not
-     * empty" convention this preserves.
+     * key is absent from BOTH result maps entirely, mirroring [ResourceParser.parseTraitResources]; the caller
+     * reads an absent trait as the empty default of [TraitDefinition.dispatch] and [TraitDefinition.dispatchBySeat].
      */
     @Suppress("UNCHECKED_CAST")
     internal fun parseTraitDispatchAndBySeat(

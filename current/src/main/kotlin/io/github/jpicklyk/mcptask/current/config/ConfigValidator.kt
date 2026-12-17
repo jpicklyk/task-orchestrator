@@ -237,7 +237,7 @@ class ConfigValidator(
             document.workItemSchemas.map { (name, schema) ->
                 Triple("work_item_schemas", name, resolver.mergeSchema(schema, emptyList(), name).notes)
             }
-        val traits = document.traits.map { (name, notes) -> Triple("traits", name, notes) }
+        val traits = document.traits.map { (name, trait) -> Triple("traits", name, trait.notes) }
         return (schemas + traits).mapNotNull { (section, name, notes) ->
             val keys = notes.filter { it.satisfiedBy != null }.map { it.key }
             if (keys.size < 2) return@mapNotNull null
@@ -281,8 +281,8 @@ class ConfigValidator(
             )
         }
 
-        val traitNotes = document.traits.values.flatten()
-        val fromTraits = document.traits.flatMap { (name, notes) -> notes.mapNotNull { warning("traits", name, it) } }
+        val traitNotes = document.traits.values.flatMap { it.notes }
+        val fromTraits = document.traits.flatMap { (name, trait) -> trait.notes.mapNotNull { warning("traits", name, it) } }
         val fromSchemas =
             document.workItemSchemas.flatMap { (name, schema) ->
                 resolver
@@ -326,9 +326,9 @@ class ConfigValidator(
             val warned = HashSet<Pair<Role, String>>()
             for ((index, trait) in entries) {
                 val source = sourceFor(trait) ?: continue
-                val bySeat = source.traitDispatchBySeat[trait].orEmpty()
+                val bySeat = source.traits[trait]?.dispatchBySeat.orEmpty()
                 if (bySeat.isEmpty()) continue
-                val seatOnly = source.traitDispatch[trait].isNullOrEmpty()
+                val seatOnly = source.traits[trait]?.dispatch.isNullOrEmpty()
                 for ((role, seatMap) in bySeat) {
                     for ((seat, override) in seatMap) {
                         val key = role to seat

@@ -30,26 +30,26 @@ class LayerBackedGlobalLookup(
 
     override fun schemaKeys(): Set<String> = document.workItemSchemas.keys
 
-    override fun traitNotes(name: String): List<NoteSchemaEntry>? = document.traits[name]
+    override fun traitNotes(name: String): List<NoteSchemaEntry>? = document.traits[name]?.notes
 
-    override fun traitResources(name: String): List<ResourceRequirement> = document.traitResources[name] ?: emptyList()
+    override fun traitResources(name: String): List<ResourceRequirement> = document.traits[name]?.resources.orEmpty()
 
-    override fun traitDispatch(name: String): Map<Role, DispatchProfile> = document.traitDispatch[name] ?: emptyMap()
+    override fun traitDispatch(name: String): Map<Role, DispatchProfile> = document.traits[name]?.dispatch.orEmpty()
 
-    override fun traitSeats(name: String): List<SeatDefinition> = document.traitSeats[name] ?: emptyList()
+    override fun traitSeats(name: String): List<SeatDefinition> = document.traits[name]?.seats.orEmpty()
 
-    override fun traitSeatRules(name: String): Map<String, List<String>> = document.traitSeatRules[name] ?: emptyMap()
+    override fun traitSeatRules(name: String): Map<String, List<String>> = document.traits[name]?.seatRules.orEmpty()
 
     override fun traitDispatchBySeat(name: String): Map<Role, Map<String, SeatDispatchOverride>> =
-        document.traitDispatchBySeat[name] ?: emptyMap()
+        document.traits[name]?.dispatchBySeat.orEmpty()
 
-    override fun traitDescriptor(name: String): TraitDescriptor? = document.traitDescriptors[name]
+    override fun traitDescriptor(name: String): TraitDescriptor? = document.traits[name]?.descriptor
 
-    override fun traitBuilds(name: String): Boolean? = document.traitBuilds[name]
+    override fun traitBuilds(name: String): Boolean? = document.traits[name]?.builds
 
     override fun orchestratorBinding(): OrchestratorBinding? = document.orchestrator
 
-    override fun traitOrchestratorBinding(name: String): OrchestratorBinding? = document.traitOrchestrator[name]
+    override fun traitOrchestratorBinding(name: String): OrchestratorBinding? = document.traits[name]?.orchestrator
 
     override fun resourceRegistry(): Map<String, ResourceDefinition> = document.resourceRegistry
 
