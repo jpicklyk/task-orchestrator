@@ -3,7 +3,10 @@
 // language table (comment tokens, `literals`, `regexLiterals`); it holds no syntax of its own.
 // Pure: text in, two strings of the same length out.
 
-const REGEX_PREV_CHARS = '(,=:[!&|?{};+-*%<>~^';
+// No `<`: in JSX `</li>` is a closing tag, not a regex. `>` stays for `=> /re/`.
+const REGEX_PREV_CHARS = '(,=:[!&|?{};+-*%>~^';
+// After a char literal's escape character: `\u{...}`, `\xHH`, or any one character.
+const CHAR_ESCAPE = /^(?:u\{[0-9A-Fa-f]{1,6}\}|x[0-9A-Fa-f]{2}|[^\r\n])/;
 const REGEX_PREV_WORDS = new Set([
   'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await',
 ]);
@@ -61,7 +64,26 @@ export function maskSource(text, cl) {
     return end < n && text[end] === '/' ? end + 1 : end;
   }
 
+  // A `char` literal: its body is one character or one escape, then the close. Returns the index of
+  // the close, or -1 when the text after the opener is not such a body (the opener is then code).
+  function charBodyEnd(d, start) {
+    if (start >= n || isNewline(text[start]) || text.startsWith(d.close, start)) return -1;
+    let j;
+    if (d.escape && text[start] === d.escape) {
+      const m = CHAR_ESCAPE.exec(text.slice(start + 1, start + 12));
+      if (!m) return -1;
+      j = start + 1 + m[0].length;
+    } else j = start + (text.codePointAt(start) > 0xffff ? 2 : 1);
+    return text.startsWith(d.close, j) ? j : -1;
+  }
+
   function lexLiteral(d, i) {
+    if (d.char) {
+      const start = i + d.open.length;
+      const end = charBodyEnd(d, start);
+      blank(code, start, end);
+      return end + d.close.length;
+    }
     const start = i + d.open.length;
     let j = start;
     let end = n;
@@ -118,7 +140,7 @@ export function maskSource(text, cl) {
         i = end;
         continue;
       }
-      const lit = cl.literals.find((d) => text.startsWith(d.open, i));
+      const lit = cl.literals.find((d) => text.startsWith(d.open, i) && (!d.char || charBodyEnd(d, i + d.open.length) >= 0));
       if (lit) {
         i = lexLiteral(lit, i);
         continue;

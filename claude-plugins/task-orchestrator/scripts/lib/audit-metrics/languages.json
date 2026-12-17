@@ -111,7 +111,8 @@
       },
       "blockStyle": "brace",
       "literals": [
-        { "open": "\"", "close": "\"", "escape": "\\", "multiline": true }
+        { "open": "\"", "close": "\"", "escape": "\\", "multiline": true },
+        { "open": "'", "close": "'", "escape": "\\", "char": true }
       ],
       "branchTokens": ["if", "for", "while", "match", "&&", "||"],
       "functionPatterns": [

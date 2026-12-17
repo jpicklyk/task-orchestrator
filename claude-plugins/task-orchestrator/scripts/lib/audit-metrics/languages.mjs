@@ -51,9 +51,11 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const compiled = new WeakMap();
 
 /**
- * Literal descriptors of one language, longest `open` first. Each is `{open, close, escape?, multiline?, interpolation?}`:
+ * Literal descriptors of one language, longest `open` first. Each is `{open, close, escape?, multiline?, interpolation?, char?}`:
  * `escape` is one character that skips the next one, `multiline: false` (the default) ends the literal at the end of
  * the line, `interpolation` is the token that opens an embedded code expression closed by its matching `}`.
+ * `char: true` makes it a character literal: its body is exactly one character or one escape (`\n`, `\'`, `\\`,
+ * `\x7F`, `\u{...}`) before `close`; an opener not followed by such a body is code (a Rust lifetime `'a`).
  */
 function compileLiterals(lang) {
   const raw = lang.literals;
@@ -67,7 +69,15 @@ function compileLiterals(lang) {
     if (d.escape !== undefined && (typeof d.escape !== 'string' || d.escape.length !== 1)) throw new Error(`${at}.escape must be one character`);
     if (d.multiline !== undefined && typeof d.multiline !== 'boolean') throw new Error(`${at}.multiline must be a boolean`);
     if (d.interpolation !== undefined && (typeof d.interpolation !== 'string' || d.interpolation === '')) throw new Error(`${at}.interpolation must be a non-empty string`);
-    return { open: d.open, close: d.close, escape: d.escape || null, multiline: d.multiline === true, interpolation: d.interpolation || null };
+    if (d.char !== undefined && typeof d.char !== 'boolean') throw new Error(`${at}.char must be a boolean`);
+    return {
+      open: d.open,
+      close: d.close,
+      escape: d.escape || null,
+      multiline: d.multiline === true,
+      interpolation: d.interpolation || null,
+      char: d.char === true,
+    };
   });
   return out.sort((a, b) => b.open.length - a.open.length);
 }
