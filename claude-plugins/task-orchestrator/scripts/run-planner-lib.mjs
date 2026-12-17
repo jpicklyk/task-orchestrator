@@ -1778,34 +1778,8 @@ function buildWorktreesToCreate(snap, args, mode) {
   return list;
 }
 
-/**
- * buildPlanDoc(snap, opts) -> {ok:true, doc} | {ok:false, refused:boolean, errors, doc?}
- * opts = {now, maxItems=5, mode='auto', entry='auto', method?, scratchpad, altitudeSafe?}
- * opts.altitudeSafe === true sets args.altitudeSafe true (implement-wave then returns the scrubbed
- * altitude-safe result); otherwise args carries no altitudeSafe key.
- * Runs the whole pipeline: validateSnapshot -> crossRunDeferrals -> chooseMode/chooseEntry ->
- * deriveStages -> frontier -> resourceDeferrals -> orderItems -> applyCap -> lockSourceDeferrals ->
- * assembleArgs -> worktreeConflicts -> size check.
- */
-export function buildPlanDoc(snap, opts = {}) {
-  const { now, maxItems = 5, mode: modeReq = 'auto', entry: entryReq = 'auto', method: methodReq, scratchpad, worktree, branch, altitudeSafe } = opts;
-
-  const snapCheck = validateSnapshot(snap);
-  if (!snapCheck.ok) {
-    return { ok: false, refused: false, errors: snapCheck.errors };
-  }
-
-  snap = resolveSnapshotRefs(snap);
-  // Cross-run: a candidate another open run holds, or whose files a member of one claims, leaves the pipeline.
-  const crossRun = crossRunDeferrals(snap);
-  snap = crossRun.snap;
-  // Missing orchestrator note: a queue candidate lacking a required note only the orchestrator writes waits for it.
-  const missingNote = missingNoteDeferrals(snap);
-  snap = missingNote.snap;
-  const probe = snap.probe || {};
-  const profile = snap.profile || {};
-  const candidatesById = new Map((snap.candidates || []).map((c) => [c.id, c]));
-
+// The derived stages of every candidate, keyed by candidate id.
+function deriveStagesById(snap) {
   const derivedById = {};
   for (const c of snap.candidates || []) {
     const schemaEntry = (snap.schemas || {})[c.id];
@@ -1815,11 +1789,11 @@ export function buildPlanDoc(snap, opts = {}) {
       features: snap.features || []
     });
   }
+  return derivedById;
+}
 
-  const mode = chooseMode(snap, modeReq);
-  const entryMode = chooseEntry(probe, entryReq);
-  const sharedFileWarnings = sharedFileEdgeWarnings(snap, mode);
-
+// The refusals that stop a plan before any item is admitted, in report order.
+function planGuardErrors(probe, profile, { entryReq, methodReq, missingFeats, mode, scratchpad, worktree, branch }) {
   const guardErrors = [];
   // D8: a server the plugin cannot drive (not 4.x, or without seats) stops the run in both methods.
   if (typeof probe.serverCompat === 'string' && probe.serverCompat !== '') {
@@ -1828,15 +1802,12 @@ export function buildPlanDoc(snap, opts = {}) {
   if (entryReq === 'seat' && !probe.phase0Hooks) {
     guardErrors.push('seat entry requires phase0Hooks');
   }
-  const feats = new Set(snap.features || []);
-  const requiredFeats = REQUIRED_FEATURES;
-  const missingFeats = requiredFeats.filter((f) => !feats.has(f));
   if (methodReq === 'A' && missingFeats.length) {
     guardErrors.push(`server lacks ${missingFeats[0]}; front door must use its fallback`);
   }
 
   // E1 (blocker B1): the project profile's verify commands / searchScope may carry a literal
-  // '<scratchpad>' placeholder (design §3.4) that only --scratchpad substitutes; refuse rather
+  // '<scratchpad>' placeholder (design 3.4) that only --scratchpad substitutes; refuse rather
   // than silently shipping the un-substituted literal into args.
   const verifyList = Array.isArray(profile.verify) ? profile.verify : [];
   const searchScopeList = Array.isArray(profile.searchScope) ? profile.searchScope : [];
@@ -1854,18 +1825,23 @@ export function buildPlanDoc(snap, opts = {}) {
   } else if ((worktree !== undefined || branch !== undefined) && mode !== 'shared') {
     guardErrors.push('plan: --worktree/--branch apply to --mode shared only');
   }
+  return guardErrors;
+}
 
-  if (guardErrors.length) {
-    return { ok: false, refused: true, errors: guardErrors };
-  }
-
+// The method the run uses when none was requested: A when the server has every required feature, else B.
+function chooseMethod(methodReq, missingFeats) {
   const degradations = [];
   let method = methodReq;
   if (!method) {
     method = missingFeats.length === 0 ? 'A' : 'B';
     if (method === 'B') degradations.push(`method B: server lacks ${missingFeats.join(', ')}`);
   }
+  return { method, degradations };
+}
 
+// frontier -> resource deferrals -> topological order -> cap -> lock-source admission.
+// -> {ids, waitsFor, excluded, advisory, deferred}; waitsFor is the frontier's, not yet narrowed to ids.
+function admitFrontier(snap, derivedById, candidatesById, { mode, entryMode, maxItems }) {
   const fr = frontier(snap, derivedById, { mode, entryMode });
 
   const priorityOrdered = [...fr.admitted].sort((a, b) => compareNextOrder(candidatesById.get(a), candidatesById.get(b)));
@@ -1879,7 +1855,19 @@ export function buildPlanDoc(snap, opts = {}) {
   const topoOrdered = orderItems(resourceResult.kept, byIdForOrder, fr.waitsFor);
 
   const capResult = applyCap(topoOrdered, maxItems, fr.waitsFor);
-  const lockResult = lockSourceDeferrals(capResult.kept, derivedById, mode);
+  const lock = lockSourceAdmit(capResult.kept, derivedById, mode, fr.waitsFor);
+  return {
+    ids: lock.ids,
+    waitsFor: fr.waitsFor,
+    excluded: fr.excluded,
+    advisory: resourceResult.advisory,
+    deferred: [...fr.deferred, ...resourceResult.deferred, ...capResult.dropped, ...lock.deferred]
+  };
+}
+
+// lockSourceDeferrals plus its cascade -> {ids, deferred}; ids keeps capKept's order.
+function lockSourceAdmit(capKept, derivedById, mode, waitsFor) {
+  const lockResult = lockSourceDeferrals(capKept, derivedById, mode);
 
   // Cascade: an item waitsFor-ing something lockSourceDeferrals dropped can no longer be
   // scheduled either (a dangling waitsFor target is refused by the B1 core), so it defers too.
@@ -1889,7 +1877,7 @@ export function buildPlanDoc(snap, opts = {}) {
   while (cascadeChanged) {
     cascadeChanged = false;
     for (const id of [...lockKeptSet]) {
-      const waits = fr.waitsFor[id] || [];
+      const waits = waitsFor[id] || [];
       if (waits.some((w) => !lockKeptSet.has(w.item))) {
         lockKeptSet.delete(id);
         cascadeDropped.push({ id, reason: 'no planning stage for lock keys' });
@@ -1897,106 +1885,47 @@ export function buildPlanDoc(snap, opts = {}) {
       }
     }
   }
-  const finalIds = capResult.kept.filter((id) => lockKeptSet.has(id));
+  return { ids: capKept.filter((id) => lockKeptSet.has(id)), deferred: [...lockResult.deferred, ...cascadeDropped] };
+}
 
-  // Decision 0024: a seat that will run must resolve a model and an effort; only admitted items are checked, and the
-  // scope parent's review seat too when the run can end in its feature review (snapshot ancestorSchema).
-  const dispatchErrors = finalIds.flatMap((id) => (derivedById[id] && derivedById[id].dispatchErrors) || []);
-  if (finalIds.length) dispatchErrors.push(...featureReviewDispatchErrors(snap));
-  if (dispatchErrors.length) {
-    return { ok: false, refused: true, errors: dispatchErrors };
-  }
+// Decision 0024: a seat that will run must resolve a model and an effort; only admitted items are checked, and the
+// scope parent's review seat too when the run can end in its feature review (snapshot ancestorSchema).
+function planDispatchErrors(snap, ids, derivedById) {
+  const dispatchErrors = ids.flatMap((id) => (derivedById[id] && derivedById[id].dispatchErrors) || []);
+  if (ids.length) dispatchErrors.push(...featureReviewDispatchErrors(snap));
+  return dispatchErrors;
+}
 
-  const allDeferred = [
-    ...crossRun.deferred,
-    ...missingNote.deferred,
-    ...fr.deferred,
-    ...resourceResult.deferred,
-    ...capResult.dropped,
-    ...lockResult.deferred,
-    ...cascadeDropped
-  ];
-  const excluded = fr.excluded;
+// Method A pre-assigns every non-inserted seat of the admitted items in one call, so the run's
+// maxActiveSeats (honoured only when a number > 0, like the open op) must cover them all.
+// -> null when the budget holds, else {method, degradation, error}: error set refuses, otherwise the run falls to B.
+function applySeatBudget(method, methodReq, profile, ids, derivedById) {
+  if (method !== 'A') return null;
+  const seatCount = ids.reduce(
+    (sum, id) => sum + ((derivedById[id].stages || []).filter((s) => !(s && s.inserted === true)).length),
+    0
+  );
+  const rb = profile && profile.runBudget;
+  const maxSeats = rb && typeof rb === 'object' && typeof rb.maxActiveSeats === 'number' ? rb.maxActiveSeats : undefined;
+  if (maxSeats === undefined || !(maxSeats > 0) || !(maxSeats < seatCount)) return null;
+  const text = `runBudget.maxActiveSeats ${maxSeats} < ${seatCount} schema seats`;
+  if (methodReq === 'A') return { method, degradation: null, error: `${text}: Method A pre-assigns every seat; use --method B` };
+  return { method: 'B', degradation: `method B: ${text}`, error: null };
+}
 
-  if (finalIds.length === 0) {
-    // args is null (no items admitted), so this is the only place the deferral reasons survive -
-    // meta carries them here even though the non-empty-run meta shape leaves `deferred` to args.
-    const zeroRunWarnings = [];
-    for (const ex of excluded) {
-      const w = (derivedById[ex.id] && derivedById[ex.id].warnings) || [];
-      zeroRunWarnings.push(...w);
-    }
-    const doc = {
-      contract: PLAN_DOC_CONTRACT,
-      args: null,
-      meta: {
-        method,
-        featureBaseSha: (snap.git && snap.git.originMain) || null,
-        worktreesToCreate: [],
-        excluded,
-        deferred: allDeferred,
-        warnings: [...zeroRunWarnings, ...sharedFileWarnings],
-        estAgents: 0,
-        sizeGuideline: probe.workflowSizeGuideline ?? null,
-        degradations,
-        inRunEdges: [],
-        advisoryResources: resourceResult.advisory
-      }
-    };
-    return { ok: false, refused: true, errors: ['no items admitted'], doc };
-  }
-
-  // Method A pre-assigns every non-inserted seat of the admitted items in one call, so the run's
-  // maxActiveSeats (honoured only when a number > 0, like the open op) must cover them all.
-  if (method === 'A') {
-    const seatCount = finalIds.reduce(
-      (sum, id) => sum + ((derivedById[id].stages || []).filter((s) => !(s && s.inserted === true)).length),
-      0
-    );
-    const rb = profile && profile.runBudget;
-    const maxSeats = rb && typeof rb === 'object' && typeof rb.maxActiveSeats === 'number' ? rb.maxActiveSeats : undefined;
-    if (maxSeats !== undefined && maxSeats > 0 && maxSeats < seatCount) {
-      const text = `runBudget.maxActiveSeats ${maxSeats} < ${seatCount} schema seats`;
-      if (methodReq === 'A') {
-        return { ok: false, refused: true, errors: [`${text}: Method A pre-assigns every seat; use --method B`] };
-      }
-      method = 'B';
-      degradations.push(`method B: ${text}`);
-    }
-  }
-
-  const filteredWaitsFor = {};
-  for (const id of finalIds) filteredWaitsFor[id] = fr.waitsFor[id] || [];
-
-  const planned = { ids: finalIds, waitsFor: filteredWaitsFor, derivedById, deferred: allDeferred };
-  const args = assembleArgs(snap, planned, {
-    now,
-    runId: buildRunId(now, candidatesById.get(finalIds[0])),
-    mode,
-    entryMode,
-    probe,
-    profile,
-    scratchpad,
-    worktree,
-    branch
-  });
-  if (altitudeSafe === true) args.altitudeSafe = true;
-  const inUse = worktreeConflicts(args.items, snap.otherRuns);
-  if (inUse.length) return { ok: false, refused: true, errors: inUse };
-
+// Excluded items (e.g. a resumed item with zero derived stages) still carry a warning worth
+// surfacing even though they never reach items[].
+function excludedWarnings(excluded, derivedById) {
   const warnings = [];
-  for (const id of finalIds) {
-    warnings.push(...(derivedById[id].warnings || []));
-    degradations.push(...(derivedById[id].degradations || []));
-  }
-  // Excluded items (e.g. a resumed item with zero derived stages) still carry a warning worth
-  // surfacing even though they never reach items[].
   for (const ex of excluded) {
     const w = (derivedById[ex.id] && derivedById[ex.id].warnings) || [];
     warnings.push(...w);
   }
+  return warnings;
+}
 
-  warnings.push(...sharedFileWarnings);
+function profileWarnings(profile, now) {
+  const warnings = [];
   if (profile && typeof profile === 'object' && 'defaultModels' in profile) {
     warnings.push("profile.defaultModels is ignored: stage model and effort come from the seat's declared dispatch");
   }
@@ -2011,70 +1940,172 @@ export function buildPlanDoc(snap, opts = {}) {
   if (profile && typeof profile === 'object' && 'postRun' in profile) {
     warnings.push('profile.postRun is ignored: declare the steps as run_steps in config.yaml (removed in 5.0)');
   }
+  return warnings;
+}
 
-  const estAgents = finalIds.reduce((sum, id) => sum + ((derivedById[id].stages || []).length), 0);
-  const worktreesToCreate = buildWorktreesToCreate(snap, args, mode);
-
-  const inRunEdges = [];
-  for (const id of finalIds) {
-    for (const w of filteredWaitsFor[id] || []) inRunEdges.push({ from: w.item, to: id, milestone: w.milestone });
-  }
-
-  const scopeSchema = snap.ancestorSchema && snap.ancestorSchema.status === 'ok' ? snap.ancestorSchema : null;
+// One fallback line per distinct note-purpose fallback of the admitted items' types and the scope parent's.
+function purposeFallbackLines(snap, items, scopeSchema) {
   const purposeFallbacks = [];
   const fallbackSeen = new Set();
   const noteFallbacks = (type, notes) => {
     const line = fallbackLine(type, resolveNotePurposes(notes).fallbacks);
     if (line && !fallbackSeen.has(line)) { fallbackSeen.add(line); purposeFallbacks.push(line); }
   };
-  for (const it of args.items) {
+  for (const it of items) {
     const sch = (snap.schemas && snap.schemas[it.id]) || {};
     noteFallbacks(it.type, sch.notes);
   }
   if (scopeSchema) noteFallbacks(scopeSchema.type || 'scope', scopeSchema.notes);
+  return purposeFallbacks;
+}
 
-  const doc = {
-    contract: PLAN_DOC_CONTRACT,
-    args,
-    meta: {
-      method,
-      featureBaseSha: (snap.git && snap.git.originMain) || null,
-      worktreesToCreate,
-      excluded,
-      warnings,
-      estAgents,
-      sizeGuideline: probe.workflowSizeGuideline ?? null,
-      degradations,
-      inRunEdges,
-      advisoryResources: resourceResult.advisory,
-      lateCarryIns: args.items.flatMap((it) => (it.lateCarryIns || []).map((key) => ({ id: it.id, short: it.short, key }))),
-      // The profile's review handoff target and Fail policy, and the declared steps, frozen here for the run.
-      review: normalizeReview(profile.review),
-      postRun: normalizePostRun(selectRunSteps(snap)),
-      // runs_write open inputs: the snapshot's target scope and the profile's opt-in run budget.
-      scopeId: snap.ancestorId || null,
-      // Note purposes (0015) of the scope parent, and one fallback line per type read under its legacy keys.
-      ...(scopeSchema ? { scopeNotePurposes: resolveNotePurposes(scopeSchema.notes).keys } : {}),
-      purposeFallbacks,
-      runBudget: profile && profile.runBudget && typeof profile.runBudget === 'object' && !Array.isArray(profile.runBudget)
-        ? profile.runBudget
-        : null,
-      // The probe's allow-rule findings, read by the planned launch report's needs line.
-      ...(probe.allow && typeof probe.allow === 'object' && !Array.isArray(probe.allow) ? { allow: { ...probe.allow } } : {})
-    }
+// The meta keys both plan docs carry. deferred is passed only for a zero-item plan: with items admitted the
+// deferrals live in args, and the key is absent from meta.
+function planMeta({ method, snap, probe, worktreesToCreate, excluded, deferred, warnings, estAgents, degradations, inRunEdges, advisoryResources }) {
+  return {
+    method,
+    featureBaseSha: (snap.git && snap.git.originMain) || null,
+    worktreesToCreate,
+    excluded,
+    ...(deferred !== undefined ? { deferred } : {}),
+    warnings,
+    estAgents,
+    sizeGuideline: probe.workflowSizeGuideline ?? null,
+    degradations,
+    inRunEdges,
+    advisoryResources
   };
+}
 
-  const size = Buffer.byteLength(JSON.stringify(doc), 'utf8');
-  if (size > PLAN_DOC_MAX_BYTES) {
-    return {
-      ok: false,
-      refused: true,
-      errors: [`plan exceeds size cap (${size} > ${PLAN_DOC_MAX_BYTES}); use a smaller --max-items`],
-      doc
-    };
+// The meta keys only a plan with admitted items carries.
+function runMetaTail(snap, profile, probe, args, scopeSchema, purposeFallbacks) {
+  return {
+    lateCarryIns: args.items.flatMap((it) => (it.lateCarryIns || []).map((key) => ({ id: it.id, short: it.short, key }))),
+    // The profile's review handoff target and Fail policy, and the declared steps, frozen here for the run.
+    review: normalizeReview(profile.review),
+    postRun: normalizePostRun(selectRunSteps(snap)),
+    // runs_write open inputs: the snapshot's target scope and the profile's opt-in run budget.
+    scopeId: snap.ancestorId || null,
+    // Note purposes (0015) of the scope parent, and one fallback line per type read under its legacy keys.
+    ...(scopeSchema ? { scopeNotePurposes: resolveNotePurposes(scopeSchema.notes).keys } : {}),
+    purposeFallbacks,
+    runBudget: profile && profile.runBudget && typeof profile.runBudget === 'object' && !Array.isArray(profile.runBudget)
+      ? profile.runBudget
+      : null,
+    // The probe's allow-rule findings, read by the planned launch report's needs line.
+    ...(probe.allow && typeof probe.allow === 'object' && !Array.isArray(probe.allow) ? { allow: { ...probe.allow } } : {})
+  };
+}
+
+/**
+ * buildPlanDoc(snap, opts) -> {ok:true, doc} | {ok:false, refused:boolean, errors, doc?}
+ * opts = {now, maxItems=5, mode='auto', entry='auto', method?, scratchpad, altitudeSafe?}
+ * opts.altitudeSafe === true sets args.altitudeSafe true (implement-wave then returns the scrubbed
+ * altitude-safe result); otherwise args carries no altitudeSafe key.
+ * Runs the whole pipeline, one private helper per phase: validateSnapshot -> crossRunDeferrals ->
+ * missingNoteDeferrals -> deriveStagesById -> chooseMode/chooseEntry -> planGuardErrors -> chooseMethod ->
+ * admitFrontier (frontier, resourceDeferrals, orderItems, applyCap, lockSourceAdmit) -> planDispatchErrors ->
+ * applySeatBudget -> assembleArgs -> worktreeConflicts -> planMeta/runMetaTail -> size check.
+ */
+export function buildPlanDoc(snap, opts = {}) {
+  const { now, maxItems = 5, mode: modeReq = 'auto', entry: entryReq = 'auto', method: methodReq, scratchpad, worktree, branch, altitudeSafe } = opts;
+  const snapCheck = validateSnapshot(snap);
+  if (!snapCheck.ok) return { ok: false, refused: false, errors: snapCheck.errors };
+
+  snap = resolveSnapshotRefs(snap);
+  // Cross-run: a candidate another open run holds, or whose files a member of one claims, leaves the pipeline.
+  const crossRun = crossRunDeferrals(snap);
+  snap = crossRun.snap;
+  // Missing orchestrator note: a queue candidate lacking a required note only the orchestrator writes waits for it.
+  const missingNote = missingNoteDeferrals(snap);
+  snap = missingNote.snap;
+  const probe = snap.probe || {};
+  const profile = snap.profile || {};
+  const candidatesById = new Map((snap.candidates || []).map((c) => [c.id, c]));
+  const derivedById = deriveStagesById(snap);
+
+  const mode = chooseMode(snap, modeReq);
+  const entryMode = chooseEntry(probe, entryReq);
+  const sharedFileWarnings = sharedFileEdgeWarnings(snap, mode);
+  const feats = new Set(snap.features || []);
+  const missingFeats = REQUIRED_FEATURES.filter((f) => !feats.has(f));
+  const guardErrors = planGuardErrors(probe, profile, { entryReq, methodReq, missingFeats, mode, scratchpad, worktree, branch });
+  if (guardErrors.length) return { ok: false, refused: true, errors: guardErrors };
+  const chosen = chooseMethod(methodReq, missingFeats);
+  let method = chosen.method;
+  const degradations = chosen.degradations;
+  const admit = admitFrontier(snap, derivedById, candidatesById, { mode, entryMode, maxItems });
+  const finalIds = admit.ids;
+  const dispatchErrors = planDispatchErrors(snap, finalIds, derivedById);
+  if (dispatchErrors.length) return { ok: false, refused: true, errors: dispatchErrors };
+  const deferred = [...crossRun.deferred, ...missingNote.deferred, ...admit.deferred];
+  const excluded = admit.excluded;
+  const metaArgs = { snap, probe, excluded, degradations, advisoryResources: admit.advisory };
+  if (finalIds.length === 0) {
+    // args is null (no items admitted), so this is the only place the deferral reasons survive -
+    // meta carries them here even though the non-empty-run meta shape leaves `deferred` to args.
+    const warnings = [...excludedWarnings(excluded, derivedById), ...sharedFileWarnings];
+    const meta = planMeta({ ...metaArgs, method, worktreesToCreate: [], deferred, warnings, estAgents: 0, inRunEdges: [] });
+    return { ok: false, refused: true, errors: ['no items admitted'], doc: { contract: PLAN_DOC_CONTRACT, args: null, meta } };
   }
 
-  return { ok: true, doc };
+  const seatBudget = applySeatBudget(method, methodReq, profile, finalIds, derivedById);
+  if (seatBudget && seatBudget.error) return { ok: false, refused: true, errors: [seatBudget.error] };
+  if (seatBudget) {
+    method = seatBudget.method;
+    degradations.push(seatBudget.degradation);
+  }
+
+  const waitsFor = {};
+  for (const id of finalIds) waitsFor[id] = admit.waitsFor[id] || [];
+  const planned = { ids: finalIds, waitsFor, derivedById, deferred };
+  const runId = buildRunId(now, candidatesById.get(finalIds[0]));
+  const args = assembleArgs(snap, planned, { now, runId, mode, entryMode, probe, profile, scratchpad, worktree, branch });
+  if (altitudeSafe === true) args.altitudeSafe = true;
+  const inUse = worktreeConflicts(args.items, snap.otherRuns);
+  if (inUse.length) return { ok: false, refused: true, errors: inUse };
+  const warnings = [];
+  for (const id of finalIds) {
+    warnings.push(...(derivedById[id].warnings || []));
+    degradations.push(...(derivedById[id].degradations || []));
+  }
+  warnings.push(...excludedWarnings(excluded, derivedById), ...sharedFileWarnings, ...profileWarnings(profile, now));
+
+  const scopeSchema = snap.ancestorSchema && snap.ancestorSchema.status === 'ok' ? snap.ancestorSchema : null;
+  const meta = {
+    ...planMeta({
+      ...metaArgs,
+      method,
+      worktreesToCreate: buildWorktreesToCreate(snap, args, mode),
+      warnings,
+      estAgents: finalIds.reduce((sum, id) => sum + ((derivedById[id].stages || []).length), 0),
+      inRunEdges: inRunEdgesOf(finalIds, waitsFor)
+    }),
+    ...runMetaTail(snap, profile, probe, args, scopeSchema, purposeFallbackLines(snap, args.items, scopeSchema))
+  };
+  const doc = { contract: PLAN_DOC_CONTRACT, args, meta };
+  return sizeCapRefusal(doc) || { ok: true, doc };
+}
+
+// The in-run waitsFor edges of the admitted items, as plan edges.
+function inRunEdgesOf(ids, waitsFor) {
+  const inRunEdges = [];
+  for (const id of ids) {
+    for (const w of waitsFor[id] || []) inRunEdges.push({ from: w.item, to: id, milestone: w.milestone });
+  }
+  return inRunEdges;
+}
+
+// The refusal for a plan doc over the size cap, or null.
+function sizeCapRefusal(doc) {
+  const size = Buffer.byteLength(JSON.stringify(doc), 'utf8');
+  if (size <= PLAN_DOC_MAX_BYTES) return null;
+  return {
+    ok: false,
+    refused: true,
+    errors: [`plan exceeds size cap (${size} > ${PLAN_DOC_MAX_BYTES}); use a smaller --max-items`],
+    doc
+  };
 }
 
 /**
