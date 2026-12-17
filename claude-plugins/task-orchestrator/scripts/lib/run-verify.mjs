@@ -228,7 +228,7 @@ export function parseGitLog(text) {
  *       independent scan - a commit whose trailer names a stage that structurally falls
  *       earlier or later than its neighbours is still attributed by the trailer text, which
  *       is exactly what lets the pre-existing "test-author commit <sha7> precedes
- *       implementer" check (verify(), below) fire instead of a false ownership finding: the
+ *       implementer" check (checkCommitOrder, below) fire instead of a false ownership finding: the
  *       trailer still says which seat wrote it, so ownership is correct even when the ORDER
  *       is wrong.
  *   (2) POSITIONAL (only for commits rule 1 did not already claim for ANY seat): every commit
@@ -240,7 +240,7 @@ export function parseGitLog(text) {
  *       writing stage before its own `pre` (the wave's baseSha, excluded from a `baseSha..HEAD`
  *       log) into that stage, rather than attributing only its final `post` commit.
  *   (3) The stage's returned `commits` is the union of (1) and (2), sorted by position;
- *       ownership/trailer-presence checks in verify() run over that union.
+ *       ownership/trailer-presence checks in checkCommitOwnership run over that union.
  */
 function attributeCommits(itemCommits, writingStages) {
   const seatSet = new Set(writingStages.map((s) => s.seat))
