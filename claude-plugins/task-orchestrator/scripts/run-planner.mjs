@@ -254,7 +254,7 @@ function runPlan(args) {
   const scratchpad = flagValue(args, '--scratchpad', undefined);
   // E3: --worktree/--branch (shared mode only, both-or-neither) reuse an already-created
   // feature worktree/branch instead of the planner deriving a second one. Validation (pairing,
-  // shared-mode-only) lives in run-planner-lib.mjs's buildPlanDoc guardErrors, not here.
+  // shared-mode-only) lives in run-planner-lib.mjs's planGuardErrors, not here.
   const worktree = flagValue(args, '--worktree', undefined);
   const branch = flagValue(args, '--branch', undefined);
   // --altitude-safe: the run returns the scrubbed altitude-safe result (counts and pointers only),
