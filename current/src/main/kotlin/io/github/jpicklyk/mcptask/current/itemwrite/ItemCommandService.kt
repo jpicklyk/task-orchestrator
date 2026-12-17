@@ -6,6 +6,8 @@ import io.github.jpicklyk.mcptask.current.claim.ClaimService
 import io.github.jpicklyk.mcptask.current.claim.FenceGuard
 import io.github.jpicklyk.mcptask.current.config.EffectiveConfigResolver
 import io.github.jpicklyk.mcptask.current.config.SchemaPinService
+import io.github.jpicklyk.mcptask.current.dependency.BlocksAncestryCheck
+import io.github.jpicklyk.mcptask.current.dependency.MoveFinding
 import io.github.jpicklyk.mcptask.current.dependency.dependencyRemovedEvent
 import io.github.jpicklyk.mcptask.current.itemwrite.internal.app.itemChangedFields
 import io.github.jpicklyk.mcptask.current.knowledge.DocumentService
@@ -201,6 +203,7 @@ class ItemCommandService(
     private val hierarchy get() = repositoryProvider.workItemRepository()
     private val links = LinkService(repositoryProvider, unitOfWork)
     private val documents = DocumentService(repositoryProvider, unitOfWork)
+    private val ancestry = BlocksAncestryCheck(repositoryProvider)
 
     /** Creates one item in its own write unit (joining an ambient one). */
     suspend fun create(cmd: ItemCreateCommand): Outcome<WorkItem> = guarded(CREATE_OP) { createBody(cmd) }
@@ -360,106 +363,29 @@ class ItemCommandService(
     }
 
     /**
-     * The `invalid_request` for a reparent of [movedId] under [newParentId] when a stored BLOCKS dependency joins an item
-     * of the moved subtree ([movedId] and its descendants) to one of [newAncestors] (the new parent and its ancestors): the
-     * move would turn that edge into one between an item and its own ancestor, the class [Dependency.ANCESTOR_DESCENDANT_REASON]
-     * refuses. Null when none does. RELATES_TO edges are not judged.
+     * The `invalid_request` for a reparent of [movedId] under [newParentId] when [BlocksAncestryCheck.forMove] finds that
+     * the new ancestry [newAncestors] (the new parent and its ancestors) would turn stored BLOCKS edges into a wait cycle
+     * through the hierarchy, or the `internal` error when a chain it must read is truncated. Null when it finds nothing.
      */
     private suspend fun blocksAcrossNewAncestry(
         movedId: UUID,
         newParentId: UUID,
         newAncestors: Set<UUID>
-    ): DomainError? {
-        val moved = hierarchy.descendantIds(movedId) + movedId
-        val edges = repositoryProvider.dependencyRepository().findByItemIds(moved)
-        for (dep in edges.values.flatten()) {
-            if (dep.type == DependencyType.RELATES_TO) continue
-            when {
-                dep.fromItemId in newAncestors && dep.toItemId in moved ->
-                    return ItemCommandErrors.blocksAcrossNewAncestry(movedId, newParentId, dep.fromItemId, dep.toItemId)
-                dep.toItemId in newAncestors && dep.fromItemId in moved ->
-                    return ItemCommandErrors.blocksAcrossNewAncestry(movedId, newParentId, dep.toItemId, dep.fromItemId)
-            }
+    ): DomainError? =
+        when (val finding = ancestry.forMove(movedId, newAncestors)) {
+            null -> null
+            is MoveFinding.AncestorEdge ->
+                ItemCommandErrors.blocksAcrossNewAncestry(movedId, newParentId, finding.ancestorId, finding.descendantId)
+            is MoveFinding.WaitCycle ->
+                ItemCommandErrors.blocksChainAcrossNewAncestry(
+                    movedId,
+                    newParentId,
+                    finding.reachedId,
+                    finding.cycle
+                )
+            // Fail CLOSED, as for the new parent's own chain: a chain that cannot be read cannot be judged.
+            is MoveFinding.UnreadableChain -> ItemCommandErrors.hierarchyLookupFailed(finding.itemId, finding.reason)
         }
-        // A chain from an ancestor the item keeps is not created by the move, so only the gained ancestors start the walk.
-        val kept = hierarchy.findAncestorChains(setOf(movedId))[movedId].orEmpty().mapTo(HashSet()) { it.id }
-        return blocksChainAcrossNewAncestry(movedId, newParentId, moved, newAncestors - kept, kept)
-    }
-
-    /**
-     * The `invalid_request` for a reparent of [movedId] under [newParentId] when the move closes a wait cycle that runs
-     * through stored BLOCKS edges and the rule that an item completes after its descendants: from one of [newAncestors] (the
-     * ancestors the moved item gains, [kept] being the ones it already had) a
-     * chain of BLOCKS edges, and child-to-parent hops, reaches an item of [moved] (the moved item and its descendants), and
-     * that item then completes before the ancestor it now has. The chain is the one `deps_write` refuses when it is created
-     * with the hierarchy already in place; here it is the move that creates it. Null when none exists. The walk starts at the
-     * new ancestors and stops at the first item of [moved]; the stored ancestry of every other item is unchanged by the
-     * move, and RELATES_TO edges are not followed.
-     */
-    private suspend fun blocksChainAcrossNewAncestry(
-        movedId: UUID,
-        newParentId: UUID,
-        moved: Set<UUID>,
-        newAncestors: Set<UUID>,
-        kept: Set<UUID>
-    ): DomainError? {
-        val depRepo = repositoryProvider.dependencyRepository()
-        val itemRepo = repositoryProvider.workItemRepository()
-        // A path through an ancestor the item keeps shows a cycle that its hop to that ancestor already closed: never entered.
-        val seen = HashSet(newAncestors + kept)
-        val cameFrom = HashMap<UUID, UUID>()
-        val ancestorsOf = HashMap<UUID, Set<UUID>>()
-        var frontier: Set<UUID> = newAncestors
-        while (frontier.isNotEmpty()) {
-            val chains = itemRepo.findAncestorChainsDetailed(frontier)
-            for ((id, chain) in chains) {
-                if (chain.truncated) {
-                    // Fail CLOSED, as for the new parent's own chain: a chain that cannot be read cannot be judged.
-                    val reason = "its ancestor chain is truncated (${chain.truncationReason})"
-                    return ItemCommandErrors.hierarchyLookupFailed(id, reason)
-                }
-            }
-            val steps = LinkedHashMap<UUID, MutableList<UUID>>()
-            for (node in frontier) {
-                val above = chains[node]?.ancestors.orEmpty().mapTo(HashSet()) { it.id }
-                ancestorsOf[node] = above
-                steps.getOrPut(node) { ArrayList() } += above
-            }
-            for ((node, deps) in depRepo.findByItemIds(frontier)) {
-                for (dep in deps) {
-                    val n = dep.normalized()
-                    if (n.type == DependencyType.BLOCKS && n.fromItemId == node) steps.getOrPut(node) { ArrayList() } += n.toItemId
-                }
-            }
-            val next = LinkedHashSet<UUID>()
-            for ((from, targets) in steps) {
-                for (to in targets) {
-                    if (to in moved) {
-                        val path = ArrayList<UUID>()
-                        var cursor: UUID? = from
-                        while (cursor != null) {
-                            path += cursor
-                            cursor = cameFrom[cursor]
-                        }
-                        path.reverse()
-                        path += to
-                        path += path.first()
-                        val text =
-                            path.zipWithNext().joinToString(" ", prefix = "${path.first()}") { (a, b) ->
-                                if (b in ancestorsOf[a].orEmpty() || a in moved) "-(child -> parent)-> $b" else "-> $b"
-                            }
-                        return ItemCommandErrors.blocksChainAcrossNewAncestry(movedId, newParentId, to, text)
-                    }
-                    if (seen.add(to)) {
-                        cameFrom[to] = from
-                        next += to
-                    }
-                }
-            }
-            frontier = next
-        }
-        return null
-    }
 
     /**
      * The undeclared-name rejection of a move to [rootId]: the item's final [type] (when non-blank) and every one of its
@@ -527,90 +453,142 @@ class ItemCommandService(
         if (expected != null && expected != existing.version) {
             return Outcome.Err(ItemCommandErrors.versionConflict(existing.id, expected, existing.version))
         }
+        // The order of these steps is the order of the checks: it decides which error a request that breaks several gets.
+        val plan =
+            when (val planned = planMove(existing, cmd.parent)) {
+                is Outcome.Err -> return planned
+                is Outcome.Ok -> planned.value
+            }
+        namesError(existing, cmd, plan)?.let { return Outcome.Err(it) }
+        val updated =
+            when (val built = patched(existing, cmd, plan)) {
+                is Outcome.Err -> return built
+                is Outcome.Ok -> built.value
+            }
+        val (toStore, pinReason) =
+            when (val pinned = pinnedPatch(existing, cmd, plan, updated)) {
+                is Outcome.Err -> return pinned
+                is Outcome.Ok -> pinned.value
+            }
+        if (!plan.reparented) return writePatch(existing, toStore, pinReason)
+        val subtree =
+            when (val found = movedDescendants(existing, plan)) {
+                is Outcome.Err -> return found
+                is Outcome.Ok -> found.value
+            }
+        return writeMove(existing, toStore, plan, subtree, pinReason, caller, seatCaller)
+    }
 
+    /** Where a patch puts the item: its final parent, depth and root, the cascades the move owes, and whether it moved. */
+    private data class MovePlan(
+        val parentId: UUID?,
+        val depth: Int,
+        val rootId: UUID?,
+        val followUps: List<FollowUp>,
+        val reparented: Boolean
+    )
+
+    /** The descendants a move re-stamps, and the pins taken for those that change root. */
+    private data class MovedSubtree(
+        val descendants: List<WorkItem>,
+        val pins: Map<UUID, SchemaPin>
+    )
+
+    /**
+     * Judges the parent change of a patch and places the item. Checks in order: parent found, not itself, ancestor lookup,
+     * cycle, open runs of a root, BLOCKS across the new ancestry, the structural policy, then the placement.
+     */
+    private suspend fun WriteScope<ItemWriteStoreProvider>.planMove(
+        existing: WorkItem,
+        parentChange: ParentChange
+    ): Outcome<MovePlan> {
         val change =
-            when (val p = cmd.parent) {
+            when (parentChange) {
                 ParentChange.Keep -> ParentChange.Keep
-                ParentChange.MoveToRoot -> if (existing.parentId == null) ParentChange.Keep else p
-                is ParentChange.MoveUnder -> if (p.parentId == existing.parentId) ParentChange.Keep else p
+                ParentChange.MoveToRoot -> if (existing.parentId == null) ParentChange.Keep else parentChange
+                is ParentChange.MoveUnder -> if (parentChange.parentId == existing.parentId) ParentChange.Keep else parentChange
             }
-
-        var newParentId = existing.parentId
-        var newDepth = existing.depth
-        var newRootId = existing.rootId
-        var followUps: List<FollowUp> = emptyList()
-        if (change != ParentChange.Keep) {
-            val target = (change as? ParentChange.MoveUnder)?.parentId
-            var facts: ParentFacts? = null
-            if (target != null) {
-                val parent = items.getById(target) ?: return Outcome.Err(ItemCommandErrors.parentNotFound(target))
-                if (target == existing.id) return Outcome.Err(ItemCommandErrors.selfParent(existing.id))
-                // Fail CLOSED: an ancestor lookup that cannot be read must not let a cycle through.
-                val chain =
-                    try {
-                        hierarchy.findAncestorChains(setOf(target))[target].orEmpty()
-                    } catch (e: Exception) {
-                        e.rethrowIfCancellation()
-                        return Outcome.Err(ItemCommandErrors.hierarchyLookupFailed(target, LegacyFaults.message(e)))
-                    }
-                if (chain.any { it.id == existing.id }) return Outcome.Err(ItemCommandErrors.cycle(existing.id, target))
-                // A root with an open or paused run cannot be re-parented: the run's rootId would name a non-root.
-                if (existing.parentId == null) {
-                    val openRuns = openRunsOnRoot(existing.id)
-                    if (openRuns > 0) return Outcome.Err(ItemCommandErrors.rootHasOpenRuns(existing.id, openRuns))
-                }
-                blocksAcrossNewAncestry(existing.id, target, chain.mapTo(HashSet()) { it.id } + target)?.let { return Outcome.Err(it) }
-                facts = parentFacts(parent)
-            }
-            val decision = policy.evaluate(snapshotOf(existing), Trigger.Structural.Reparent(facts))
-            when (decision) {
-                is Decision.Reject -> return Outcome.Err(decision.error)
-                is Decision.Allow -> followUps = decision.followUps
-                is Decision.NotApplicable -> Unit
-            }
-            if (target != null) {
-                val placement = hierarchy.resolveChildPlacement(target) ?: return Outcome.Err(ItemCommandErrors.parentNotFound(target))
-                newParentId = target
-                newDepth = placement.depth
-                newRootId = placement.rootId
-            } else {
-                newParentId = null
-                newDepth = 0
-                newRootId = existing.id
-            }
+        if (change == ParentChange.Keep) {
+            return Outcome.Ok(MovePlan(existing.parentId, existing.depth, existing.rootId, emptyList(), reparented = false))
         }
-        val reparented = change != ParentChange.Keep
+        val target = (change as? ParentChange.MoveUnder)?.parentId
+        var facts: ParentFacts? = null
+        if (target != null) {
+            val parent = items.getById(target) ?: return Outcome.Err(ItemCommandErrors.parentNotFound(target))
+            if (target == existing.id) return Outcome.Err(ItemCommandErrors.selfParent(existing.id))
+            // Fail CLOSED: an ancestor lookup that cannot be read must not let a cycle through.
+            val chain =
+                try {
+                    hierarchy.findAncestorChains(setOf(target))[target].orEmpty()
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    return Outcome.Err(ItemCommandErrors.hierarchyLookupFailed(target, LegacyFaults.message(e)))
+                }
+            if (chain.any { it.id == existing.id }) return Outcome.Err(ItemCommandErrors.cycle(existing.id, target))
+            // A root with an open or paused run cannot be re-parented: the run's rootId would name a non-root.
+            if (existing.parentId == null) {
+                val openRuns = openRunsOnRoot(existing.id)
+                if (openRuns > 0) return Outcome.Err(ItemCommandErrors.rootHasOpenRuns(existing.id, openRuns))
+            }
+            blocksAcrossNewAncestry(existing.id, target, chain.mapTo(HashSet()) { it.id } + target)?.let { return Outcome.Err(it) }
+            facts = parentFacts(parent)
+        }
+        var followUps: List<FollowUp> = emptyList()
+        when (val decision = policy.evaluate(snapshotOf(existing), Trigger.Structural.Reparent(facts))) {
+            is Decision.Reject -> return Outcome.Err(decision.error)
+            is Decision.Allow -> followUps = decision.followUps
+            is Decision.NotApplicable -> Unit
+        }
+        if (target == null) return Outcome.Ok(MovePlan(null, 0, existing.id, followUps, reparented = true))
+        val placement = hierarchy.resolveChildPlacement(target) ?: return Outcome.Err(ItemCommandErrors.parentNotFound(target))
+        return Outcome.Ok(MovePlan(target, placement.depth, placement.rootId, followUps, reparented = true))
+    }
 
-        // A patch that moves the item to another root re-checks its final type and traits against the destination root
-        // (bug 13); without a move the rules below apply only to what the patch changes.
-        val movesRoot = reparented && newRootId != existing.rootId
+    /**
+     * The undeclared-name and `properties` rejections of a patch. A patch that moves the item to another root re-checks its
+     * final type and traits against the destination root (bug 13); without a move the rules apply only to what it changes.
+     */
+    private suspend fun namesError(
+        existing: WorkItem,
+        cmd: ItemPatchCommand,
+        plan: MovePlan
+    ): DomainError? {
+        val movesRoot = plan.reparented && plan.rootId != existing.rootId
 
         // The type rule applies only when the patch changes or clears the type (D2): `untyped` and stale pre-4.0
         // values stay editable. Rejection precedes the write, so version and modifiedAt are untouched.
         if (cmd.type != existing.type) {
             if (cmd.type.isNullOrBlank()) {
-                return Outcome.Err(ItemCommandErrors.typeRequired(configResolver.availableTypes(newRootId ?: existing.id)))
+                return ItemCommandErrors.typeRequired(configResolver.availableTypes(plan.rootId ?: existing.id))
             }
-            if (!movesRoot) undeclaredTypeError(cmd.type, newRootId ?: existing.id)?.let { return Outcome.Err(it) }
+            if (!movesRoot) undeclaredTypeError(cmd.type, plan.rootId ?: existing.id)?.let { return it }
         }
 
         // A changed `properties` value holding a traits key is rejected (an unchanged legacy residue stays editable).
-        if (cmd.properties != existing.properties) propertiesCarryTraits(cmd.properties)?.let { return Outcome.Err(it) }
+        if (cmd.properties != existing.properties) propertiesCarryTraits(cmd.properties)?.let { return it }
         if (movesRoot) {
-            undeclaredOnMoveError(cmd.type, cmd.traits, newRootId ?: existing.id)?.let { return Outcome.Err(it) }
+            undeclaredOnMoveError(cmd.type, cmd.traits, plan.rootId ?: existing.id)?.let { return it }
         } else if (cmd.traits != existing.traits) {
             // Declared-set rule only when the patch changes the list (a stale trait name already on the item stays editable).
-            undeclaredTraitError(cmd.traits, newRootId ?: existing.id)?.let { return Outcome.Err(it) }
+            undeclaredTraitError(cmd.traits, plan.rootId ?: existing.id)?.let { return it }
         }
+        return null
+    }
 
-        val updated =
-            try {
+    /** The item with the patch applied and [plan]'s placement, validated. */
+    private fun patched(
+        existing: WorkItem,
+        cmd: ItemPatchCommand,
+        plan: MovePlan
+    ): Outcome<WorkItem> =
+        try {
+            Outcome.Ok(
                 existing
                     .update { item ->
                         item.copy(
-                            parentId = newParentId,
-                            rootId = newRootId,
-                            depth = newDepth,
+                            parentId = plan.parentId,
+                            rootId = plan.rootId,
+                            depth = plan.depth,
                             title = cmd.title,
                             description = cmd.description,
                             summary = cmd.summary,
@@ -626,59 +604,87 @@ class ItemCommandService(
                             traits = cmd.traits
                         )
                     }.also { it.validate() }
-            } catch (e: ValidationException) {
-                return Outcome.Err(ItemCommandErrors.invalid(e.message ?: "Validation failed"))
-            }
+            )
+        } catch (e: ValidationException) {
+            Outcome.Err(ItemCommandErrors.invalid(e.message ?: "Validation failed"))
+        }
 
+    /** [updated] with its pin applied, and the reason it was pinned (null: no pin point this patch). */
+    private suspend fun WriteScope<ItemWriteStoreProvider>.pinnedPatch(
+        existing: WorkItem,
+        cmd: ItemPatchCommand,
+        plan: MovePlan,
+        updated: WorkItem
+    ): Outcome<Pair<WorkItem, PinReason?>> {
         // One pin point per patch, by precedence: type change, then a move to another root, then a trait change.
         val pinReason =
             when {
                 !schemaPinService.enabled -> null
                 cmd.type != existing.type -> PinReason.TYPE_CHANGE
-                reparented && newRootId != existing.rootId -> PinReason.REPARENT
+                plan.reparented && plan.rootId != existing.rootId -> PinReason.REPARENT
                 cmd.traits != existing.traits -> PinReason.TRAIT_CHANGE
                 else -> null
             }
-        val toStore =
-            if (pinReason != null) {
-                when (val applied = applyPin(existing, updated, schemaPinService.pinFor(updated, newRootId, now), pinReason)) {
-                    is Outcome.Err -> return applied
-                    is Outcome.Ok -> applied.value
-                }
-            } else {
-                updated
-            }
-
-        // A move to another root re-pins every descendant that changes root. Their pins are taken, and checked for a
-        // lifecycle class crossing, BEFORE the first write: a rejection leaves nothing written.
-        val newRoot = newRootId ?: existing.id
-        var descendants: List<WorkItem> = emptyList()
-        var descendantPins: Map<UUID, SchemaPin> = emptyMap()
-        if (reparented) {
-            descendants = hierarchy.findDescendants(existing.id)
-            val moved = descendants.filter { it.rootId != newRoot }
-            // The declared-set check comes first: it needs no pin, and a descendant it names is a fault the caller fixes
-            // before the lifecycle crossing could matter.
-            undeclaredDescendantsError(moved, newRoot)?.let { return Outcome.Err(it) }
-            if (schemaPinService.enabled && moved.isNotEmpty()) {
-                descendantPins = schemaPinService.pinsFor(moved, newRoot, now)
-                moved
-                    .firstOrNull { LifecycleClass.crosses(it.role, descendantPins.getValue(it.id)) }
-                    ?.let { return Outcome.Err(LifecycleClass.crossing(it.id, it.role, PinReason.REPARENT)) }
-            }
+        if (pinReason == null) return Outcome.Ok(updated to null)
+        return when (val applied = applyPin(existing, updated, schemaPinService.pinFor(updated, plan.rootId, now), pinReason)) {
+            is Outcome.Err -> applied
+            is Outcome.Ok -> Outcome.Ok(applied.value to pinReason)
         }
+    }
 
-        val oldRoot = if (reparented) eventRootOf(existing, hierarchy) else existing.id
+    /**
+     * The descendants a move re-stamps. A move to another root re-pins every descendant that changes root. Their pins are
+     * taken, and checked for a lifecycle class crossing, BEFORE the first write: a rejection leaves nothing written.
+     */
+    private suspend fun WriteScope<ItemWriteStoreProvider>.movedDescendants(
+        existing: WorkItem,
+        plan: MovePlan
+    ): Outcome<MovedSubtree> {
+        val newRoot = plan.rootId ?: existing.id
+        val descendants = hierarchy.findDescendants(existing.id)
+        val moved = descendants.filter { it.rootId != newRoot }
+        // The declared-set check comes first: it needs no pin, and a descendant it names is a fault the caller fixes
+        // before the lifecycle crossing could matter.
+        undeclaredDescendantsError(moved, newRoot)?.let { return Outcome.Err(it) }
+        if (!schemaPinService.enabled || moved.isEmpty()) return Outcome.Ok(MovedSubtree(descendants, emptyMap()))
+        val pins = schemaPinService.pinsFor(moved, newRoot, now)
+        moved
+            .firstOrNull { LifecycleClass.crosses(it.role, pins.getValue(it.id)) }
+            ?.let { return Outcome.Err(LifecycleClass.crossing(it.id, it.role, PinReason.REPARENT)) }
+        return Outcome.Ok(MovedSubtree(descendants, pins))
+    }
+
+    /** Stores a patch that does not move the item and records its events. */
+    private suspend fun WriteScope<ItemWriteStoreProvider>.writePatch(
+        existing: WorkItem,
+        toStore: WorkItem,
+        pinReason: PinReason?
+    ): Outcome<ItemPatchResult> {
         val stored = items.update(toStore) ?: return Outcome.Err(ItemCommandErrors.itemNotFound(existing.id))
         afterFlip(existing, stored)?.let { return Outcome.Err(it) }
+        val changed = itemChangedFields(existing, stored)
+        val eventRoot = eventRootOf(stored, hierarchy)
+        if (changed.isNotEmpty()) events.record(DomainEvent.ItemUpdated(stored.id, eventRoot, changed))
+        recordPinned(existing, stored, eventRoot, pinReason)
+        return Outcome.Ok(ItemPatchResult(stored, reparented = false, descendantsRestamped = 0, cascadeEvents = emptyList()))
+    }
 
-        if (!reparented) {
-            val changed = itemChangedFields(existing, stored)
-            val eventRoot = eventRootOf(stored, hierarchy)
-            if (changed.isNotEmpty()) events.record(DomainEvent.ItemUpdated(stored.id, eventRoot, changed))
-            recordPinned(existing, stored, eventRoot, pinReason)
-            return Outcome.Ok(ItemPatchResult(stored, reparented = false, descendantsRestamped = 0, cascadeEvents = emptyList()))
-        }
+    /** Stores a patch that moves the item: events, the subtree re-stamp, link roots and the old parent's cascades. */
+    private suspend fun WriteScope<ItemWriteStoreProvider>.writeMove(
+        existing: WorkItem,
+        toStore: WorkItem,
+        plan: MovePlan,
+        subtree: MovedSubtree,
+        pinReason: PinReason?,
+        caller: ClaimHolder?,
+        seatCaller: SeatCaller
+    ): Outcome<ItemPatchResult> {
+        val newRoot = plan.rootId ?: existing.id
+        val descendants = subtree.descendants
+        // The old root is read BEFORE the update: after it the item already sits under its new parent.
+        val oldRoot = eventRootOf(existing, hierarchy)
+        val stored = items.update(toStore) ?: return Outcome.Err(ItemCommandErrors.itemNotFound(existing.id))
+        afterFlip(existing, stored)?.let { return Outcome.Err(it) }
 
         val enteredRoot = eventRootOf(stored, hierarchy)
         events.record(
@@ -697,7 +703,7 @@ class ItemCommandService(
         if (stored.role != existing.role) events.record(DomainEvent.ItemUpdated(stored.id, enteredRoot, listOf("role")))
         recordPinned(existing, stored, enteredRoot, pinReason)
 
-        val depthDelta = newDepth - existing.depth
+        val depthDelta = plan.depth - existing.depth
         var restamped = 0
         if (descendants.isNotEmpty() && (depthDelta != 0 || descendants.any { it.rootId != newRoot })) {
             restamped = hierarchy.restampSubtree(existing.id, depthDelta, newRoot)
@@ -711,11 +717,11 @@ class ItemCommandService(
                     if (changed.isEmpty()) null else DomainEvent.ItemUpdated(d.id, newRoot, changed)
                 }
             events.record(rows)
-            repinMovedDescendants(descendants, newRoot, descendantPins)
+            repinMovedDescendants(descendants, newRoot, subtree.pins)
         }
         if (newRoot != oldRoot) restampLinkRoots(listOf(stored.id) + descendants.map { it.id }, newRoot)
 
-        val cascades = cascade(existing.parentId, followUps, caller, seatCaller)
+        val cascades = cascade(existing.parentId, plan.followUps, caller, seatCaller)
         return Outcome.Ok(ItemPatchResult(stored, reparented = true, descendantsRestamped = restamped, cascadeEvents = cascades))
     }
 
