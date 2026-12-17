@@ -309,6 +309,67 @@ class BearerTokenStoreTest {
         assertEquals(2, BearerTokenStore(writeYaml(content = yaml)).loadWithEntries().size)
     }
 
+    private fun yamlWithExpiresLine(expiresLine: String): String =
+        """
+        version: 1
+        tokens:
+          - id: unquoted-expiry
+            token_sha256: "${sha256Hex("token")}"
+            capabilities:
+              - read
+            $expiresLine
+        """.trimIndent()
+
+    @Test
+    fun `an unquoted timestamp expires_at is honoured not dropped`() {
+        val entry =
+            BearerTokenStore(writeYaml(content = yamlWithExpiresLine("expires_at: 2027-01-01T00:00:00Z")))
+                .loadWithEntries()
+                .values
+                .single()
+        assertEquals(Instant.parse("2027-01-01T00:00:00Z"), entry.expiresAt)
+    }
+
+    @Test
+    fun `an unquoted past timestamp expires_at yields a past expiry`() {
+        val entry =
+            BearerTokenStore(writeYaml(content = yamlWithExpiresLine("expires_at: 2020-01-01T00:00:00Z")))
+                .loadWithEntries()
+                .values
+                .single()
+        assertEquals(Instant.parse("2020-01-01T00:00:00Z"), entry.expiresAt)
+    }
+
+    @Test
+    fun `an unquoted date-only expires_at is read as UTC midnight`() {
+        val entry =
+            BearerTokenStore(writeYaml(content = yamlWithExpiresLine("expires_at: 2027-01-01")))
+                .loadWithEntries()
+                .values
+                .single()
+        assertEquals(Instant.parse("2027-01-01T00:00:00Z"), entry.expiresAt)
+    }
+
+    @Test
+    fun `a non-string non-date expires_at fails startup naming the token and the key`() {
+        val ex =
+            assertThrows<IllegalArgumentException> {
+                BearerTokenStore(writeYaml(content = yamlWithExpiresLine("expires_at: 12345"))).loadWithEntries()
+            }
+        val message = ex.message!!
+        assertTrue(message.contains("unquoted-expiry") && message.contains("expires_at"), "Error: $message")
+    }
+
+    @Test
+    fun `an explicit null expires_at means no expiry`() {
+        val entry =
+            BearerTokenStore(writeYaml(content = yamlWithExpiresLine("expires_at: null")))
+                .loadWithEntries()
+                .values
+                .single()
+        assertNull(entry.expiresAt)
+    }
+
     @Test
     fun `unparseable expires_at throws`() {
         val hash = sha256Hex("token")
