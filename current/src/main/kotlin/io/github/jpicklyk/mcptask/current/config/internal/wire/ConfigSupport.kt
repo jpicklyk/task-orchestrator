@@ -38,9 +38,6 @@ internal object ConfigDocs {
 
 /** Helpers shared by the `config` ops: root resolution, error building and JSON shaping. */
 internal object ConfigSupport {
-    /** Retry hint of an `unavailable` raised by an unreadable config head. */
-    private const val CONFIG_RETRY_MS = 1000L
-
     /**
      * The service wired at composition, or one built over the context's own stores (tests), with the SAME production
      * validator the composition root builds.
@@ -83,13 +80,7 @@ internal object ConfigSupport {
             Outcome.Err(e.toDomainError())
         } catch (e: PerRootConfigUnavailableException) {
             e.rethrowIfCancellation()
-            Outcome.Err(
-                DomainError(
-                    code = ErrorCode.UNAVAILABLE,
-                    message = "The config could not be read; retry shortly.",
-                    detail = ErrorDetail.Unavailable(CONFIG_RETRY_MS)
-                )
-            )
+            Outcome.Err(e.toDomainError())
         }
 
     fun notFound(
