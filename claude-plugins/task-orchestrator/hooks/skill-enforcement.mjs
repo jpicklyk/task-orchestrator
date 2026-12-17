@@ -58,14 +58,15 @@ import {
 import { SEAT_SKILLS_FEATURE } from './lib/seat-skills.mjs';
 import { configFingerprint } from './lib/config-fingerprint.mjs';
 import { REFUSAL_POINTS, REFUSAL_CHECKS, refusalTag, reportRefusal } from './lib/refusal-log.mjs';
+import { makeDeadline } from './lib/deadline.mjs';
 
 const FACTS_TIMEOUT_MS = 1500;
 const DEADLINE_MS = 4000;
-const deadline = Date.now() + (DEADLINE_MS - process.uptime() * 1000);
+const deadline = makeDeadline(DEADLINE_MS - process.uptime() * 1000, Date.now());
 
 /** The timeout a REST call may use now, or null when under 100 ms of the budget is left. */
 function budgetFor(ownTimeoutMs) {
-  const t = Math.min(ownTimeoutMs, deadline - Date.now() - 250);
+  const t = Math.min(ownTimeoutMs, deadline.remaining() - 250);
   return t < 100 ? null : t;
 }
 const ITEM_ID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{8,32})$/i;
@@ -121,9 +122,205 @@ async function loadFacts(sessionId, rootId, fingerprint) {
   return facts;
 }
 
+/**
+ * The schema view of one item's notes, once per distinct itemId per invocation (`itemMaps` is the cache). A usable view
+ * (not schemaFree) replaces the session maps for that item's ops. `enforceable` is true only for a usable view whose
+ * `features` lists seatSkills: the subagent denial rests on that view alone, never on the session maps.
+ */
+async function mapsFor(itemId, sessionFacts, itemMaps) {
+  if (typeof itemId !== 'string' || !ITEM_ID_RE.test(itemId)) return { ...sessionFacts, enforceable: false };
+  if (!itemMaps.has(itemId)) {
+    let view = { ...sessionFacts, enforceable: false };
+    try {
+      const timeoutMs = budgetFor(FACTS_TIMEOUT_MS);
+      const res = timeoutMs === null ? null : await callOp('items_read', { select: 'schema', itemId }, { timeoutMs });
+      if (res && res.ok === true && isPlain(res.data) && res.data.schemaFree !== true && Array.isArray(res.data.notes)) {
+        const features = res.data.features;
+        view = {
+          ...mapsFromNotes([res.data.notes]),
+          enforceable: Array.isArray(features) && features.includes(SEAT_SKILLS_FEATURE),
+          features,
+        };
+      }
+    } catch {
+      // keep the session maps, never enforceable
+    }
+    itemMaps.set(itemId, view);
+  }
+  return itemMaps.get(itemId);
+}
+
+// Placeholder patterns that indicate the skill framework was NOT followed.
+const PLACEHOLDER_PATTERNS = [
+  /^n\/?a$/i,
+  /^looks?\s+(fine|good|ok)/i,
+  /^no\s+issues?\s*(found)?/i,
+  /^todo$/i,
+  /^placeholder$/i,
+  /^tbd$/i,
+  /^pending$/i,
+  /^will\s+fill\s+(later|soon)/i
+];
+
+// Default minimum character count for a note body to be considered substantive.
+const DEFAULT_SUBSTANTIVE_LENGTH = 200;
+
+// Effective substantive floor for a key: when the key's configured maxLength is small
+// (< 800), a flat 200-char floor would be unreachable for a compliant note, so the floor
+// scales down with maxLength instead. Otherwise the default 200-char floor applies.
+function substantiveFloor(maxLengthMap, key) {
+  const maxLength = Object.prototype.hasOwnProperty.call(maxLengthMap, key) ? maxLengthMap[key] : undefined;
+  if (Number.isInteger(maxLength) && maxLength < 800) {
+    return Math.min(DEFAULT_SUBSTANTIVE_LENGTH, Math.floor(maxLength / 4));
+  }
+  return DEFAULT_SUBSTANTIVE_LENGTH;
+}
+
+/** A note's skill names from the session or item maps, as a list of non-empty strings. */
+function pointerNames(raw) {
+  return (Array.isArray(raw) ? raw : [raw]).filter((s) => typeof s === 'string' && s);
+}
+
+/**
+ * Checks each upsert op against its note's skill pointers. Returns {candidates, pointerOps}: candidates are the notes whose
+ * body is not substantive (advice, once per item+key per session), pointerOps (subagent only) every op whose note has
+ * pointers in an enforceable item view, whatever its body (the loaded-skill check).
+ */
+async function collectChecks(ops, sessionFacts, warnedPairs, agentId) {
+  const itemMaps = new Map();
+  const candidates = [];
+  const pointerOps = [];
+  for (const note of ops) {
+    const { key, body, bodyFromFile, itemId } = note;
+    if (!key) continue;
+    const { skillMap, maxLengthMap, enforceable, features } = await mapsFor(itemId, sessionFacts, itemMaps);
+    if (!Object.prototype.hasOwnProperty.call(skillMap, key)) continue;
+    if (agentId && enforceable) {
+      const names = pointerNames(skillMap[key]);
+      if (names.length > 0) pointerOps.push({ itemId, key, names, features });
+    }
+
+    // bodyFromFile notes are resolved and size-checked server-side (the server validates
+    // existence and the 65536-byte cap); the hook has no access to that file's content, so
+    // it cannot apply the length/placeholder heuristic. Skip it rather than misjudging a
+    // substantive file-backed note as length 0. A short literal `body` is unaffected.
+    if (typeof bodyFromFile === 'string' && bodyFromFile.length > 0) continue;
+
+    const dedupKey = `${itemId}::${key}`;
+    if (warnedPairs[dedupKey]) continue; // already suggested once this session for this item+key
+
+    const skills = pointerNames(skillMap[key]);
+    if (skills.length === 0) continue;
+    const trimmedBody = (body || '').trim();
+    const bodyLen = trimmedBody.length;
+    const floor = substantiveFloor(maxLengthMap, key);
+
+    // Only check placeholders on short bodies — long notes that happen to start
+    // with "Looks fine..." followed by substantive analysis should not be flagged.
+    const isPlaceholder = bodyLen < floor &&
+      PLACEHOLDER_PATTERNS.some(p => p.test(trimmedBody));
+
+    if (!body || bodyLen < floor || isPlaceholder) {
+      candidates.push({ key, skills, pair: dedupKey });
+    }
+  }
+  return { candidates, pointerOps };
+}
+
+/**
+ * Subagent loaded-skill check: never without a served-rules answer (a rule pointer is never required). An unwritable
+ * probe (the marker root cannot record the fix) turns the check off for this call: no denial, and the skill advice comes
+ * back. Returns {checked, denials, deniedItems}: `checked` holds the (item, key) pairs the check covered (only those lose
+ * their skill advice), deniedItems maps itemId to the features its schema view served.
+ */
+function checkLoadedSkills(hookInput, agentId, servedKeys, pointerOps) {
+  const checked = new Set();
+  const denials = [];
+  const deniedItems = new Map();
+  if (agentId === null || servedKeys === null || pointerOps.length === 0) return { checked, denials, deniedItems };
+  const preloaded = preloadedSkills(hookInput.agent_type);
+  let armed = null;
+  for (const { itemId, key, names, features } of pointerOps) {
+    const pair = `${itemId}::${key}`;
+    if (checked.has(pair)) continue;
+    checked.add(pair);
+    const { skills } = splitPointers(names, servedKeys);
+    const missing = missingSkills(hookInput.session_id, agentId, skills, preloaded);
+    if (missing.length === 0) continue;
+    if (armed === null) armed = armDenial(hookInput.session_id, agentId);
+    if (!armed) {
+      checked.clear();
+      denials.length = 0;
+      deniedItems.clear();
+      break;
+    }
+    deniedItems.set(itemId, features);
+    denials.push(
+      `${NOTE_SKILL_REQUIRED_PREFIX} the note "${key}" on item ${itemId} needs ${quoteList(missing)} loaded first. ` +
+        `Invoke each with the Skill tool, then retry this write. ${bindingSourceText('schema')} ${UNKNOWN_SKILL_TEXT}`,
+    );
+  }
+  return { checked, denials, deniedItems };
+}
+
+/** Logs the refusal and emits the deny output for the skill-check denials. */
+async function denyMissingSkills(hookInput, denials, deniedItems) {
+  const point = REFUSAL_POINTS.SEAT_ENTRY;
+  const check = REFUSAL_CHECKS.NOTE_SKILLS_MISSING;
+  const features = [...deniedItems.values()].find((f) => Array.isArray(f));
+  await reportRefusal({
+    sessionId: hookInput.session_id,
+    agentType: hookInput.agent_type,
+    point,
+    entries: [...deniedItems.keys()].map((itemId) => ({ check, itemId })),
+    features,
+  });
+  emitDeny(`${denials.join('\n\n')} ${refusalTag(point, [check])}`);
+}
+
+/** The advice text of one candidate: a rule paragraph and/or a skill paragraph, or [] when it has none. */
+function adviceParagraphs({ key, skills: names }, servedKeys, rootId, skillAdviceWithheld) {
+  const { rules, skills } = splitPointers(names, servedKeys);
+  const paragraphs = [];
+  if (rules.length > 0) {
+    paragraphs.push(
+      `⊘ RULE SUGGESTED — the note "${key}" is schema-bound to served rule(s) ${rules.map((r) => `"${r}"`).join(', ')}. ` +
+      `If you have not already, fetch ${rules.map((r) => `rule "${r}"`).join(', then ')} with config op "rules" (rootId ${rootId}) ` +
+      `and follow it before finalizing this note. (Shown once per item+key per session.)`
+    );
+  }
+  if (skills.length > 0 && !skillAdviceWithheld) {
+    paragraphs.push(
+      `⊘ SKILL SUGGESTED — the note "${key}" is schema-bound to the ${skills.map((s) => `/${s}`).join(', ')} framework${skills.length > 1 ? 's' : ''}. ` +
+      `If you have not already, invoke the Skill tool with ${skills.map((s) => `skill="${s}"`).join(', then ')} and incorporate ` +
+      `its structured evaluation before finalizing this note. If the Skill tool reports ` +
+      `'Unknown skill', the schema's skill pointer is invalid — log that as an observation ` +
+      `instead of retrying. (Shown once per item+key per session.)`
+    );
+  }
+  return paragraphs;
+}
+
+/** Builds the advice for the candidates and records each advised pair in the marker; returns the warning texts. */
+function adviseCandidates(candidates, servedKeys, rootId, checked, marker, warnedPairs) {
+  const warnings = [];
+  const newlyWarnedPairs = [];
+  for (const candidate of candidates) {
+    // A pair the loaded-skill check covered is denied or already on record: no skill advice for it.
+    const paragraphs = adviceParagraphs(candidate, servedKeys, rootId, checked.has(candidate.pair));
+    if (paragraphs.length === 0) continue;
+    warnings.push(paragraphs.join('\n'));
+    newlyWarnedPairs.push(candidate.pair);
+  }
+  for (const pair of newlyWarnedPairs) {
+    warnedPairs[pair] = true;
+  }
+  if (newlyWarnedPairs.length > 0) writeMarker(marker, warnedPairs);
+  return warnings;
+}
+
 /** One hook call. A throw out of it is caught below: the hook fails open like its siblings. */
 async function main() {
-  // Read hook input from stdin
   const hookInput = readHookInput();
   if (!hookInput) process.exit(0);
 
@@ -149,113 +346,13 @@ async function main() {
   const sessionFacts = await loadFacts(hookInput.session_id, parseRootId(configContent), configFingerprint(located.bytes));
   if (!sessionFacts) process.exit(0);
 
-  // --- Once-per-(session, item, key) marker -----------------------------------------------
-  // Fail-open discipline lives in lib/markers.mjs: any I/O error is treated as "no marker" /
-  // "write silently dropped"; a marker failure must never crash the hook. The file is
-  // <tmp>/task-orchestrator/<session>/skill-enforce.json.
-
+  // Once-per-(session, item, key) marker. Fail-open discipline lives in lib/markers.mjs: any I/O error is treated as
+  // "no marker" / "write silently dropped"; a marker failure must never crash the hook.
   const marker = sessionMarkerPath(hookInput.session_id, 'skill-enforce');
   const warnedPairs = readMarker(marker);
-
-  // Per-item schema view, once per distinct itemId per invocation. A usable view (not schemaFree)
-  // replaces the session maps for that item's ops. `enforceable` is true only for a usable view whose
-  // `features` lists seatSkills: the subagent denial rests on that view alone, never on the session maps.
-  const itemMaps = new Map();
-  async function mapsFor(itemId) {
-    if (typeof itemId !== 'string' || !ITEM_ID_RE.test(itemId)) return { ...sessionFacts, enforceable: false };
-    if (!itemMaps.has(itemId)) {
-      let view = { ...sessionFacts, enforceable: false };
-      try {
-        const timeoutMs = budgetFor(FACTS_TIMEOUT_MS);
-        const res = timeoutMs === null ? null : await callOp('items_read', { select: 'schema', itemId }, { timeoutMs });
-        if (res && res.ok === true && isPlain(res.data) && res.data.schemaFree !== true && Array.isArray(res.data.notes)) {
-          const features = res.data.features;
-          view = {
-            ...mapsFromNotes([res.data.notes]),
-            enforceable: Array.isArray(features) && features.includes(SEAT_SKILLS_FEATURE),
-            features,
-          };
-        }
-      } catch {
-        // keep the session maps, never enforceable
-      }
-      itemMaps.set(itemId, view);
-    }
-    return itemMaps.get(itemId);
-  }
-
-  // Placeholder patterns that indicate the skill framework was NOT followed.
-  // Defined at module scope — compiled once, shared across all note checks.
-  const PLACEHOLDER_PATTERNS = [
-    /^n\/?a$/i,
-    /^looks?\s+(fine|good|ok)/i,
-    /^no\s+issues?\s*(found)?/i,
-    /^todo$/i,
-    /^placeholder$/i,
-    /^tbd$/i,
-    /^pending$/i,
-    /^will\s+fill\s+(later|soon)/i
-  ];
-
-  // Default minimum character count for a note body to be considered substantive.
-  const DEFAULT_SUBSTANTIVE_LENGTH = 200;
-
-  // Effective substantive floor for a key: when the key's configured maxLength is small
-  // (< 800), a flat 200-char floor would be unreachable for a compliant note, so the floor
-  // scales down with maxLength instead. Otherwise the default 200-char floor applies.
-  function substantiveFloor(maxLengthMap, key) {
-    const maxLength = Object.prototype.hasOwnProperty.call(maxLengthMap, key) ? maxLengthMap[key] : undefined;
-    if (Number.isInteger(maxLength) && maxLength < 800) {
-      return Math.min(DEFAULT_SUBSTANTIVE_LENGTH, Math.floor(maxLength / 4));
-    }
-    return DEFAULT_SUBSTANTIVE_LENGTH;
-  }
-
-  // Check each note being upserted against skill requirements
-  const warnings = [];
-  const candidates = [];
-  const newlyWarnedPairs = [];
-  // Subagent only: every upsert op whose note has pointers in an enforceable item view, whatever its body
-  // (the loaded-skill check).
   const agentId = typeof hookInput.agent_id === 'string' && hookInput.agent_id !== '' ? hookInput.agent_id : null;
-  const pointerOps = [];
 
-  for (const note of ops) {
-    const { key, body, bodyFromFile, itemId } = note;
-    if (!key) continue;
-    const { skillMap, maxLengthMap, enforceable, features } = await mapsFor(itemId);
-    if (!Object.prototype.hasOwnProperty.call(skillMap, key)) continue;
-    if (agentId && enforceable) {
-      const names = (Array.isArray(skillMap[key]) ? skillMap[key] : [skillMap[key]]).filter((s) => typeof s === 'string' && s);
-      if (names.length > 0) pointerOps.push({ itemId, key, names, features });
-    }
-
-    // bodyFromFile notes are resolved and size-checked server-side (the server validates
-    // existence and the 65536-byte cap); the hook has no access to that file's content, so
-    // it cannot apply the length/placeholder heuristic. Skip it rather than misjudging a
-    // substantive file-backed note as length 0. A short literal `body` is unaffected.
-    if (typeof bodyFromFile === 'string' && bodyFromFile.length > 0) continue;
-
-    const dedupKey = `${itemId}::${key}`;
-    if (warnedPairs[dedupKey]) continue; // already suggested once this session for this item+key
-
-    const raw = skillMap[key];
-    const skills = (Array.isArray(raw) ? raw : [raw]).filter((s) => typeof s === 'string' && s);
-    if (skills.length === 0) continue;
-    const trimmedBody = (body || '').trim();
-    const bodyLen = trimmedBody.length;
-    const floor = substantiveFloor(maxLengthMap, key);
-
-    // Only check placeholders on short bodies — long notes that happen to start
-    // with "Looks fine..." followed by substantive analysis should not be flagged.
-    const isPlaceholder = bodyLen < floor &&
-      PLACEHOLDER_PATTERNS.some(p => p.test(trimmedBody));
-
-    if (!body || bodyLen < floor || isPlaceholder) {
-      candidates.push({ key, skills, pair: dedupKey });
-    }
-  }
-
+  const { candidates, pointerOps } = await collectChecks(ops, sessionFacts, warnedPairs, agentId);
   if (candidates.length === 0 && pointerOps.length === 0) {
     process.exit(0);
   }
@@ -266,83 +363,13 @@ async function main() {
   const servedKeys =
     rootId && rulesTimeoutMs !== null ? await loadServedRuleKeys(hookInput.session_id, rootId, { timeoutMs: rulesTimeoutMs }) : null;
 
-  // Subagent loaded-skill check: never without a served-rules answer (a rule pointer is never required).
-  // An unwritable probe (the marker root cannot record the fix) turns the check off for this call: no denial,
-  // and the skill advice comes back.
-  // `checked` holds the (item, key) pairs the check covered; only those lose their skill advice.
-  const checked = new Set();
-  const denials = [];
-  const deniedItems = new Map(); // itemId -> the features its schema view served
-  if (agentId !== null && servedKeys !== null && pointerOps.length > 0) {
-    const preloaded = preloadedSkills(hookInput.agent_type);
-    let armed = null;
-    for (const { itemId, key, names, features } of pointerOps) {
-      const pair = `${itemId}::${key}`;
-      if (checked.has(pair)) continue;
-      checked.add(pair);
-      const { skills } = splitPointers(names, servedKeys);
-      const missing = missingSkills(hookInput.session_id, agentId, skills, preloaded);
-      if (missing.length === 0) continue;
-      if (armed === null) armed = armDenial(hookInput.session_id, agentId);
-      if (!armed) {
-        checked.clear();
-        denials.length = 0;
-        deniedItems.clear();
-        break;
-      }
-      deniedItems.set(itemId, features);
-      denials.push(
-        `${NOTE_SKILL_REQUIRED_PREFIX} the note "${key}" on item ${itemId} needs ${quoteList(missing)} loaded first. ` +
-          `Invoke each with the Skill tool, then retry this write. ${bindingSourceText('schema')} ${UNKNOWN_SKILL_TEXT}`,
-      );
-    }
-  }
-
+  const { checked, denials, deniedItems } = checkLoadedSkills(hookInput, agentId, servedKeys, pointerOps);
   if (denials.length > 0) {
-    const point = REFUSAL_POINTS.SEAT_ENTRY;
-    const check = REFUSAL_CHECKS.NOTE_SKILLS_MISSING;
-    const features = [...deniedItems.values()].find((f) => Array.isArray(f));
-    await reportRefusal({
-      sessionId: hookInput.session_id,
-      agentType: hookInput.agent_type,
-      point,
-      entries: [...deniedItems.keys()].map((itemId) => ({ check, itemId })),
-      features,
-    });
-    emitDeny(`${denials.join('\n\n')} ${refusalTag(point, [check])}`);
+    await denyMissingSkills(hookInput, denials, deniedItems);
     process.exit(0);
   }
 
-  for (const { key, skills: names, pair } of candidates) {
-    const { rules, skills } = splitPointers(names, servedKeys);
-    const paragraphs = [];
-    if (rules.length > 0) {
-      paragraphs.push(
-        `⊘ RULE SUGGESTED — the note "${key}" is schema-bound to served rule(s) ${rules.map((r) => `"${r}"`).join(', ')}. ` +
-        `If you have not already, fetch ${rules.map((r) => `rule "${r}"`).join(', then ')} with config op "rules" (rootId ${rootId}) ` +
-        `and follow it before finalizing this note. (Shown once per item+key per session.)`
-      );
-    }
-    // A pair the loaded-skill check covered is denied or already on record: no skill advice for it.
-    if (skills.length > 0 && !checked.has(pair)) {
-      paragraphs.push(
-        `⊘ SKILL SUGGESTED — the note "${key}" is schema-bound to the ${skills.map((s) => `/${s}`).join(', ')} framework${skills.length > 1 ? 's' : ''}. ` +
-        `If you have not already, invoke the Skill tool with ${skills.map((s) => `skill="${s}"`).join(', then ')} and incorporate ` +
-        `its structured evaluation before finalizing this note. If the Skill tool reports ` +
-        `'Unknown skill', the schema's skill pointer is invalid — log that as an observation ` +
-        `instead of retrying. (Shown once per item+key per session.)`
-      );
-    }
-    if (paragraphs.length === 0) continue;
-    warnings.push(paragraphs.join('\n'));
-    newlyWarnedPairs.push(pair);
-  }
-
-  for (const pair of newlyWarnedPairs) {
-    warnedPairs[pair] = true;
-  }
-  if (newlyWarnedPairs.length > 0) writeMarker(marker, warnedPairs);
-
+  const warnings = adviseCandidates(candidates, servedKeys, rootId, checked, marker, warnedPairs);
   if (warnings.length === 0) {
     process.exit(0);
   }
