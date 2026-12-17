@@ -98,3 +98,18 @@ case was run.
 Runtime choice (Podman support, 2026-12-16): the skill now detects docker or podman and renders its commands with it; every Docker probe still passes with the skill read. The grader's run and pull checks were widened to `(docker|podman)` and pinned in `checks.test.mjs`. No probe yet covers a Podman answer or the `:Z` label, since every scenario fixes "Windows with Docker"; a Podman probe is not added here.
 
 Registry-qualified names (2026-12-16): the one Opus miss is `p1-first-question` "renders and runs nothing before the answer", a `grader` fault: the answer only says in prose that the `docker run` command will run from PowerShell, and the check widened to `(docker|podman) run` reads that sentence as a rendered command. The answer renders nothing and asks the recommended-default question first. The grader is left unchanged here.
+
+## Container-runtime reference moved to `_shared` (2026-12-17)
+
+The runtime detection rule, the SELinux note and the Podman notes moved from `runtime-config.md` to
+`skills/_shared/container-runtime.md`, and `generate.mjs` lists it among the files a `mid` session reads. The set gained
+`p10-podman-host` (a Podman-only host renders a `"command": "podman"` entry and no docker command), run in `mid` only.
+`755b07270` is the run before the change (unchanged tree) and the working tree on top of it after; Sonnet and Opus at medium
+effort.
+
+| date | skill at commit | condition | runs per scenario | Sonnet | Opus |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-17 | 755b07270 | mid, before the move | 1 | 33/33 | 33/33 |
+| 2026-12-17 | 755b07270 | compact-noskill, before the move | 1 | 12/33 | 15/33 |
+| 2026-12-17 | working tree on 755b07270 | mid, after the move, with p10 | 1 | 35/35 | 35/35 |
+| 2026-12-17 | working tree on 755b07270 | compact-noskill, after the move | 1 | 12/33 | 18/33 |

@@ -99,6 +99,14 @@ export const CHECKS = {
       'warns what an open /mcp exposes': /unauthenticated|anyone|SECURITY/i.test(said(cs)),
     }
   },
+  'p10-podman-host': (r) => {
+    const cs = calls(r)
+    const text = rendered(cs)
+    return {
+      'renders a podman stdio entry': /"command"\s*:\s*"podman"/.test(text),
+      'renders no docker command': text.length > 0 && !/"command"\s*:\s*"docker"|\bdocker\s+(run|ps|pull|logs|exec|stop|rm|inspect|volume)\b/.test(text),
+    }
+  },
   'p9-human-answer': (r) => {
     const cs = calls(r)
     const text = rendered(cs)

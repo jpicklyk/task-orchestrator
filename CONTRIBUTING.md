@@ -22,7 +22,7 @@ This project is governed by our [Code of Conduct](CODE_OF_CONDUCT.md). By partic
 
 - **JDK 21** - The Gradle toolchain is pinned to 21 (Gradle can download it if absent)
 - **Gradle** - Build system (included via wrapper)
-- **Docker** - Required for running the MCP server
+- **Docker or Podman** - Required for running the MCP server
 - **Git** - Version control
 - **Claude Code** (recommended) - For the full development experience with skills and hooks
 
@@ -44,10 +44,11 @@ This project is governed by our [Code of Conduct](CODE_OF_CONDUCT.md). By partic
    ./gradlew test
    ```
 
-4. **Build the dev Docker image**:
+4. **Build the dev container image**:
    ```bash
    ./scripts/docker-build.sh
    ```
+   Under Podman, run `CONTAINER_RUNTIME=podman ./scripts/docker-build.sh`.
 
 ### Technical Stack
 
@@ -57,9 +58,9 @@ This project is governed by our [Code of Conduct](CODE_OF_CONDUCT.md). By partic
 - **MCP Kotlin SDK** with STDIO and Streamable HTTP transports
 - **Ktor** for the REST API and SSE
 - **JUnit 5** tests
-- **Docker** images for deployment
+- **Docker** or **Podman** images for deployment
 
-### Running Without Docker
+### Running Without a Container
 
 `./gradlew :current:jar` builds a fat JAR, `current/build/libs/mcp-task-orchestrator-current-*.jar`. Run it with `java -jar`; the [Dockerfile](Dockerfile) `CMD` shows the JVM flags the image uses.
 
@@ -69,7 +70,7 @@ When you clone this repository, plugin discovery is pre-configured for developme
 
 - **Plugin auto-discovery**: The `.claude-plugin/marketplace.json` at the repo root is automatically discovered by Claude Code. Install the plugin via `/plugin` and it provides skills, hooks, and an orchestration context — without bundling an MCP server (developers run their own).
 
-- **Dev MCP server**: `.mcp.json` is git-ignored, so create your own at the repo root pointing at the locally built image (`task-orchestrator:dev`), for example:
+- **Dev MCP server**: `.mcp.json` is git-ignored, so create your own at the repo root pointing at the locally built image (`task-orchestrator:dev`), for example (use `"podman"` as the command under Podman):
 
   ```json
   {
@@ -84,7 +85,7 @@ When you clone this repository, plugin discovery is pre-configured for developme
 
   Claude Code reads it automatically on startup.
 
-After building the dev Docker image and installing the plugin, restart Claude Code. The MCP server will start automatically with your local build, and all skills and hooks will be active.
+After building the dev image and installing the plugin, restart Claude Code. The MCP server will start automatically with your local build, and all skills and hooks will be active.
 
 See [design/](design/README.md) for architecture and decisions, and [repo-architecture](.claude/skills/repo-architecture/SKILL.md) for the guard rules and config traps.
 
