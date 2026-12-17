@@ -28,7 +28,7 @@
 // - state.json gains phase (launched, notified, post-run, review, closed), turns, and postRun
 //   {seq, pending, done, items:{<short>:{status, reason, cycle}}, retries, gaps} plus the step's caches;
 //   gaps (the closed report's needs, kept across entries) exists once a gap is named.
-// Exit 0 with the batch; 2 invalid input; 3 refused. Every exit 2 or 3 returns before any write.
+// Exit 0 with the batch; 1 internal error; 2 invalid input; 3 refused. Every exit 2 or 3 returns before any write.
 //
 // Contract deltas over the first step contract (item 4d338a11):
 // - --prior-result <file> (an implement-wave/result-v1 or run-wave/state-v1): given on the first entry,

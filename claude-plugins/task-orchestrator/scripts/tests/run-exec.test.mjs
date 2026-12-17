@@ -1501,7 +1501,7 @@ test('T-state: findItem resolves by full id or short; findStage resolves a known
   const stagePlanner = findStage(A, 'planner')
   assert.equal(stagePlanner.seat, 'planner')
   assert.throws(() => findStage(A, 'nope'), (err) => {
-    assert.equal(err.message, 'unknown seat nope for aaaaaaaa')
+    assert.equal(err.message, 'invalid args: unknown seat nope for aaaaaaaa')
     return true
   })
 })

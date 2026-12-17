@@ -21,6 +21,13 @@ function flagValue(argv, name, def) {
   return def
 }
 
+/** The plan document of a --plan flag; an absent or unparseable file is a bad argument, not a crash on null. */
+function readPlanDoc(path, io) {
+  const doc = io.readInput(path)
+  if (doc === null || doc === undefined) throw new Error(`invalid args: --plan ${path} could not be read as JSON`)
+  return doc
+}
+
 /**
  * readStateOrFail(doc, argv, io) -> state | undefined (calls io.fail and returns undefined
  * when the state file's runId/contract disagrees with doc.args.runId/STATE_CONTRACT).
@@ -43,7 +50,7 @@ function readStateOrFail(doc, argv, io) {
 }
 
 function execNext(argv, io) {
-  const doc = io.readInput(flagValue(argv, '--plan'))
+  const doc = readPlanDoc(flagValue(argv, '--plan'), io)
   const state = readStateOrFail(doc, argv, io)
   if (state === undefined) return
   const core = io.loadCore()
@@ -53,7 +60,7 @@ function execNext(argv, io) {
 }
 
 function execPrompt(argv, io) {
-  const doc = io.readInput(flagValue(argv, '--plan'))
+  const doc = readPlanDoc(flagValue(argv, '--plan'), io)
   const state = readStateOrFail(doc, argv, io)
   if (state === undefined) return
   const core = io.loadCore()
@@ -80,7 +87,7 @@ function readKnownTokens(doc, io) {
 }
 
 function execStageResult(argv, io) {
-  const doc = io.readInput(flagValue(argv, '--plan'))
+  const doc = readPlanDoc(flagValue(argv, '--plan'), io)
   const state = readStateOrFail(doc, argv, io)
   if (state === undefined) return
   const core = io.loadCore()
@@ -112,7 +119,7 @@ function resolveResultDoc(core, doc, resultDoc) {
 }
 
 function execVerify(argv, io) {
-  const doc = io.readInput(flagValue(argv, '--plan'))
+  const doc = readPlanDoc(flagValue(argv, '--plan'), io)
   const resultDoc = io.readInput(flagValue(argv, '--result'))
   const priorResult = readPriorResult(argv, io)
   const core = io.loadCore()
@@ -123,7 +130,7 @@ function execVerify(argv, io) {
 }
 
 function execNotesAudit(argv, io) {
-  const doc = io.readInput(flagValue(argv, '--plan'))
+  const doc = readPlanDoc(flagValue(argv, '--plan'), io)
   const notesPath = flagValue(argv, '--notes')
   if (!notesPath) {
     io.writeOut(JSON.stringify(expectedNotes(doc)))
@@ -295,7 +302,7 @@ function execProvenance(argv, io) {
   if (windowFlag && sessionTranscript === undefined) throw new Error('invalid args: provenance: --session-since/--session-until require --session-transcript')
   const since = parseWindowBound('--session-since', sinceFlag)
   const until = parseWindowBound('--session-until', untilFlag)
-  const doc = io.readInput(flagValue(argv, '--plan'))
+  const doc = readPlanDoc(flagValue(argv, '--plan'), io)
   const resultDoc = io.readInput(flagValue(argv, '--result'))
   const core = io.loadCore()
   const result = resolveResultDoc(core, doc, resultDoc)
@@ -326,7 +333,7 @@ function execProvenance(argv, io) {
   }
   const extraFlag = flagValue(argv, '--extra-seats')
   const itemFlag = flagValue(argv, '--item')
-  if (extraFlag !== undefined && !itemFlag) throw new Error('provenance: --extra-seats requires --item')
+  if (extraFlag !== undefined && !itemFlag) throw new Error('invalid args: provenance: --extra-seats requires --item')
   const extraSeats = extraFlag !== undefined ? parseExtraSeats(`x\nextra-seats=${extraFlag}`) : undefined
   const out = provenance({
     core, doc, result,
@@ -435,7 +442,7 @@ function execReseat(argv, io) {
 }
 
 function execReviewPrompt(argv, io) {
-  const doc = io.readInput(flagValue(argv, '--plan'))
+  const doc = readPlanDoc(flagValue(argv, '--plan'), io)
   const core = io.loadCore()
   const resultPath = flagValue(argv, '--result')
   const result = resultPath ? io.readInput(resultPath) : undefined

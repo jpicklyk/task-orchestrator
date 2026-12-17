@@ -122,12 +122,12 @@ export function resolvePlan(core, doc) {
 
 export function findItem(plan, idOrShort) {
   const found = plan.items.find((it) => it.id === idOrShort || it.short === idOrShort)
-  if (!found) throw new Error(`unknown item ${idOrShort}`)
+  if (!found) throw new Error(`invalid args: unknown item ${idOrShort}`)
   return found
 }
 
 export function findStage(item, seat) {
   const stage = item.stages.find((s) => s.seat === seat)
-  if (!stage) throw new Error(`unknown seat ${seat} for ${item.short}`)
+  if (!stage) throw new Error(`invalid args: unknown seat ${seat} for ${item.short}`)
   return stage
 }

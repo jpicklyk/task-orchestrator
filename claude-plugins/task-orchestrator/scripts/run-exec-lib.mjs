@@ -516,12 +516,7 @@ export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
   const baseSeat = m[1]
   const cycle = Number(m[2])
   const { plan } = resolvePlan(core, doc)
-  let item
-  try {
-    item = findItem(plan, idOrShort)
-  } catch (e) {
-    throw new Error(`invalid args: ${e.message}`)
-  }
+  const item = findItem(plan, idOrShort)
   // the record notes themselves (the item's resolved key and the legacy key) are never a carry-in key
   const recordKeys = [purposeKey(item.notePurposes, 'carry-in-dispositions'), purposeKey(undefined, 'carry-in-dispositions')]
   for (const k of givenCarryIns || []) {
