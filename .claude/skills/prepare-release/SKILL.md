@@ -252,6 +252,10 @@ For each plugin being bumped, update **both** files with the new version:
 
 The two files above are a plugin's only version fields.
 
+On a server major bump the core plugin shares the major (`scripts/ci/release-check.mjs` enforces it), and the plugin's
+server check follows it: set the major in `claude-plugins/task-orchestrator/hooks/lib/server-compat.mjs`, its tests
+(`hooks/tests/lib-server-compat.test.mjs`) and the "N.x server" lines in the `init` and `configure-server` skills.
+
 Stage every file you changed (in addition to version.properties), once per bumped plugin:
 ```bash
 git add claude-plugins/<plugin>/.claude-plugin/plugin.json .claude-plugin/marketplace.json
