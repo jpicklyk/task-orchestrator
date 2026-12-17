@@ -1,6 +1,8 @@
 // Per-file measures for audit-metrics: counted lines, indentation complexity, branch tokens, functions.
-// Pure: text in, numbers out. Branch numbers are approximate (no string or regex stripping).
+// Pure: text in, numbers out. Comment and literal content is masked from the language table (mask.mjs)
+// before any character scan, and the masking is heuristic, so the numbers stay approximate.
 import { compileLang, shippedLanguageTable } from './languages.mjs';
+import { maskSource } from './mask.mjs';
 
 function leadingColumns(s) {
   let c = 0;
@@ -23,46 +25,22 @@ function countBranches(text, cl) {
 }
 
 /**
- * Splits text into lines and keeps the counted ones (non-blank, non-comment).
- * @returns {{line: number, text: string, columns: number}[]} line is 1-based
+ * Splits text into lines and keeps the counted ones (non-blank, non-comment). With a language, comments and
+ * literals are masked over the whole file first: a line counts when something other than comments is left on it.
+ * `text` is the raw line, `code` the same line with comment and literal content blanked.
+ * @returns {{line: number, text: string, columns: number, code: string}[]} line is 1-based
  */
 export function countedLines(text, lang) {
   const cl = lang ? compileLang(lang) : null;
-  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\n/);
+  const src = text.replace(/^\uFEFF/, '');
+  const lines = src.split(/\r\n|\n/);
+  const masked = cl ? maskSource(src, cl) : null;
+  const codeLines = masked ? masked.code.split(/\r\n|\n/) : lines;
+  const keptLines = masked ? masked.withLiterals.split(/\r\n|\n/) : lines;
   const out = [];
-  let inBlock = false;
   for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i];
-    const trimmed = raw.trim();
-    if (trimmed === '') continue;
-    let code;
-    if (inBlock) {
-      const e = raw.indexOf(cl.blockEnd);
-      if (e < 0) code = false;
-      else {
-        inBlock = false;
-        code = raw.slice(e + cl.blockEnd.length).trim() !== '';
-      }
-    } else if (!cl) {
-      code = true;
-    } else if (cl.lineComments.some((t) => trimmed.startsWith(t))) {
-      code = false;
-    } else if (cl.blockStart && trimmed.startsWith(cl.blockStart)) {
-      const e = trimmed.indexOf(cl.blockEnd, cl.blockStart.length);
-      if (e < 0) {
-        inBlock = true;
-        code = false;
-      } else {
-        code = trimmed.slice(e + cl.blockEnd.length).trim() !== '';
-      }
-    } else {
-      code = true;
-      if (cl.blockStart) {
-        const s = raw.indexOf(cl.blockStart);
-        if (s >= 0 && raw.indexOf(cl.blockEnd, s + cl.blockStart.length) < 0) inBlock = true;
-      }
-    }
-    if (code) out.push({ line: i + 1, text: raw, columns: leadingColumns(raw) });
+    if (keptLines[i].trim() === '') continue;
+    out.push({ line: i + 1, text: lines[i], columns: leadingColumns(lines[i]), code: codeLines[i] });
   }
   return out;
 }
@@ -112,7 +90,7 @@ function braceEnd(cs, ci, matchEnd, matchText) {
   let started = false;
   let depth = 0;
   for (let j = ci; j < cs.length; j++) {
-    const text = cs[j].text;
+    const text = cs[j].code;
     if (j > ci && !started && paren <= 0 && cs[j].columns <= cs[ci].columns && text.trim()[0] !== '{') return indentEnd(cs, ci);
     for (let k = j === ci ? matchEnd : 0; k < text.length; k++) {
       const ch = text[k];
@@ -141,7 +119,7 @@ const END_OPENERS = new Set(['def', 'class', 'module', 'if', 'unless', 'while', 
 function endStyleEnd(cs, ci) {
   let depth = 0;
   for (let j = ci; j < cs.length; j++) {
-    const t = cs[j].text.trim();
+    const t = cs[j].code.trim();
     const first = /^\w+/.exec(t);
     const startsOpener = first && END_OPENERS.has(first[0]);
     const hasDo = /\bdo\b/.test(t);
@@ -158,7 +136,7 @@ function findFunctions(cs, cl, branchPrefix, lineToIndex) {
     let m = null;
     let name = null;
     for (const re of cl.functionRes) {
-      m = re.exec(cs[ci].text);
+      m = re.exec(cs[ci].code);
       if (m) {
         name = m[1];
         break;
@@ -186,7 +164,7 @@ function resolveLang(lang) {
 
 /**
  * Counted lines plus the measures of one file.
- * @returns {{counted: {line: number, text: string, columns: number}[], summary: {loc: number, indentComplexity: number, maxNesting: number, branchComplexity: (number|null), topFunctions: (object[]|null)}}}
+ * @returns {{counted: {line: number, text: string, columns: number, code: string}[], summary: {loc: number, indentComplexity: number, maxNesting: number, branchComplexity: (number|null), topFunctions: (object[]|null)}}}
  */
 export function analyzeText(text, langArg) {
   const lang = resolveLang(langArg);
@@ -204,7 +182,7 @@ export function analyzeText(text, langArg) {
   let topFunctions = null;
   if (cl) {
     const branchPrefix = [0];
-    for (const c of cs) branchPrefix.push(branchPrefix[branchPrefix.length - 1] + countBranches(c.text, cl));
+    for (const c of cs) branchPrefix.push(branchPrefix[branchPrefix.length - 1] + countBranches(c.code, cl));
     branchComplexity = branchPrefix[cs.length];
     const lineToIndex = new Map(cs.map((c, i) => [c.line, i]));
     topFunctions = cs.length ? findFunctions(cs, cl, branchPrefix, lineToIndex) : [];

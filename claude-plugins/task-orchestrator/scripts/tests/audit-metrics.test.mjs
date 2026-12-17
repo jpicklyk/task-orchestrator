@@ -671,6 +671,8 @@ test('S10: usage errors exit 2 with a stderr message and write no --out (R14)', 
   const valid = { root: repo.dir, paths: '.', since: '2026-01-01', recent: '2026-06-01' };
   const badPattern = path.join(workRoot, 'usage-bad-pattern.json');
   writeFileSync(badPattern, JSON.stringify({ languages: [{ name: 'Quirk', extensions: ['.qk'], functionPatterns: ['('] }] }));
+  const badLiteral = path.join(workRoot, 'usage-bad-literal.json');
+  writeFileSync(badLiteral, JSON.stringify({ languages: [{ name: 'Quirk', extensions: ['.qk'], literals: [{ open: '' }] }] }));
   const cases = [
     // [label, one change from the valid call, the flag the reason line must name]
     ['missing --root', { root: null }, /--root/],
@@ -692,6 +694,7 @@ test('S10: usage errors exit 2 with a stderr message and write no --out (R14)', 
     ['root that is not a git work tree', { root: plain }, /--root/],
     ['root that does not exist', { root: path.join(workRoot, 'does-not-exist') }, /--root/],
     ['--lang-table with an invalid pattern', { extra: ['--lang-table', badPattern] }, /--lang-table[\s\S]*Quirk/],
+    ['--lang-table with a malformed literal descriptor', { extra: ['--lang-table', badLiteral] }, /--lang-table[\s\S]*Quirk/],
     ['--lang-table naming a missing file', { extra: ['--lang-table', path.join(workRoot, 'no-such-table.json')] }, /--lang-table/],
   ];
   cases.forEach(([label, change, flag], i) => {
@@ -1390,3 +1393,133 @@ for (const mode of ['fail', 'empty', 'blank']) {
     assert.equal(existsSync(out), false);
   });
 }
+
+// ---------------------------------------------------------------- literals and comments (item 4d232575)
+// Braces, branch tokens, comment openers and function headers inside strings, templates, regexes
+// and comments are not code. One file per scenario; one metrics run. fn = [name, line, length, branches].
+
+const lines = (...ls) => `${ls.join('\n')}\n`;
+const fnRows = (f) => f.topFunctions.map((t) => [t.name, t.line, t.length, t.branches]);
+
+function buildLiterals() {
+  return makeRepo('literals', [
+    {
+      date: '2026-03-01',
+      files: {
+        'lit/brace.js': lines(
+          'function a() {',
+          '  const i = text.indexOf("{");',
+          '  return i;',
+          '}',
+          'function b() {',
+          '  return 1;',
+          '}',
+        ),
+        'lit/glob.js': lines(
+          'function c(lead) {',
+          "  if (lead.startsWith('/**')) return 1;",
+          '  return 0;',
+          '}',
+          'function d() {',
+          '  return 2;',
+          '}',
+        ),
+        'lit/template.js': lines(
+          'function e(x) {',
+          "  const s = `{ ${x ? `}` : '{'} {{`;",
+          '  return s;',
+          '}',
+          'function f() { return 0; }',
+        ),
+        'lit/regex.js': lines(
+          'function g(s, n) {',
+          '  const a = s.replace(/\\{+/g, "");',
+          '  const o = { v: n / 2 };',
+          '  if (/}/.test(s)) return o;',
+          "  return /[/}]/.test(s) ? a : '';",
+          '}',
+        ),
+        'lit/comment.js': lines(
+          'function h(t) {',
+          String.raw`  /* it's } here */ const s = "a\"{";`,
+          "  let y = 1; // don't { count",
+          String.raw`  if (t === '\\') {`,
+          '    y = 2;',
+          '  }',
+          '  return s + y;',
+          '}',
+        ),
+        'lit/fake.js': lines(
+          'const t = `',
+          'function fake() {',
+          '`;',
+          'function real() {',
+          '  return 1;',
+          '}',
+        ),
+        'lit/branches.js': lines("const s = 'if && ||'; // while", 'const n = 1;'),
+        'lit/K.kt': lines(
+          'fun j(x: Int): String {',
+          '    val a = """} ${x} "}" """',
+          "    val c = '{'",
+          '    return a + c',
+          '}',
+        ),
+        'lit/m.rb': lines('def m(x)', '  puts "the end #{x}"', '  x # do it', 'end'),
+        'lit/unterminated.js': lines("const q = 'it", 'function z() {', '  return 1;', '}'),
+      },
+    },
+  ]);
+}
+
+const lit = (name) => byPath(metrics(once('literals', buildLiterals), { paths: 'lit' }).json)[`lit/${name}`];
+
+test('L1: a brace in a string does not move a function end', () => {
+  assert.deepEqual(fnRows(lit('brace.js')), [['a', 1, 4, 0], ['b', 5, 3, 0]]);
+});
+
+test('L2: a comment opener in a string does not drop the lines after it', () => {
+  const f = lit('glob.js');
+  assert.equal(f.loc, 7);
+  assert.equal(f.branchComplexity, 1);
+  assert.deepEqual(fnRows(f), [['c', 1, 4, 1], ['d', 5, 3, 0]]);
+});
+
+test('L3: nested templates and interpolations keep their braces out of the count', () => {
+  assert.deepEqual(fnRows(lit('template.js')), [['e', 1, 4, 0], ['f', 5, 1, 0]]);
+});
+
+test('L4: braces in regex literals are not counted and division is not a regex', () => {
+  assert.deepEqual(fnRows(lit('regex.js')), [['g', 1, 6, 1]]);
+});
+
+test('L5: quotes and braces in comments, and comment openers after a block comment, are inert', () => {
+  const f = lit('comment.js');
+  assert.equal(f.loc, 8);
+  assert.deepEqual(fnRows(f), [['h', 1, 8, 1]]);
+});
+
+test('L6: a function header inside a template literal is not a function', () => {
+  const f = lit('fake.js');
+  assert.equal(f.loc, 6);
+  assert.deepEqual(fnRows(f), [['real', 4, 3, 0]]);
+});
+
+test('L7: branch tokens in strings and trailing comments are not branches', () => {
+  assert.equal(lit('branches.js').branchComplexity, 0);
+});
+
+test('L8: Kotlin raw strings, interpolations and char literals', () => {
+  assert.deepEqual(fnRows(lit('K.kt')), [['j', 1, 5, 0]]);
+});
+
+test('L9: Ruby end and do in strings and comments do not move the end', () => {
+  const f = lit('m.rb');
+  assert.deepEqual(fnRows(f).map((r) => r.slice(0, 3)), [['m', 1, 4]]);
+});
+
+test('L10: an unterminated single-line string does not swallow the next line', () => {
+  const f = lit('unterminated.js');
+  assert.equal(f.loc, 4);
+  assert.deepEqual(fnRows(f), [['z', 2, 3, 0]]);
+});
