@@ -60,7 +60,10 @@ class RunAnchorFallbackTest {
 
     private val auth =
         ApiAuthConfig.Bearer(
-            tokens = listOf(coord).associate { t -> HashBytes(sha256(t.raw)) to BearerTokenStore.TokenEntry(t.principal(), expiresAt = null) }
+            tokens =
+                listOf(coord).associate { t ->
+                    HashBytes(sha256(t.raw)) to BearerTokenStore.TokenEntry(t.principal(), expiresAt = null)
+                }
         )
 
     private fun withApp(block: suspend ApplicationTestBuilder.() -> Unit) =
@@ -129,8 +132,8 @@ class RunAnchorFallbackTest {
         withApp {
             val (runId, token) = client.openRunWithToken(r1)
             val guard =
-                """{"op":"log","event":"guard.refused","point":"dispatch","check":"no-seat","agentType":"task-orchestrator:implementer",""" +
-                    """"sessionId":"sess-a","rootId":"$r2"}"""
+                """{"op":"log","event":"guard.refused","point":"dispatch","check":"no-seat",""" +
+                    """"agentType":"task-orchestrator:implementer","sessionId":"sess-a","rootId":"$r2"}"""
 
             val response = client.call("runs_write", runs.ops(guard, top = top(token)))
 
