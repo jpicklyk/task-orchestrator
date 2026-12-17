@@ -442,6 +442,216 @@ function escalationStep(ledger, seat, baseSeat, cycle) {
   return 1 + n
 }
 
+/** Validates the reseat arguments and returns the parsed seat, cycle, cause and normalised lists. */
+function parseReseatArgs(seat, opts) {
+  const m = RESEAT_SEAT_RE.exec(String(seat || ''))
+  if (!m) throw new Error(`invalid args: seat ${seat} must be <stageSeat>-a<n> with n >= 1`)
+  const cause = opts.cause
+  if (!RESEAT_CAUSES.includes(cause)) {
+    throw new Error(`invalid args: cause ${cause === undefined ? '(missing)' : cause} must be one of ${RESEAT_CAUSES.join('|')}`)
+  }
+  let findings = null
+  if (opts.findings !== undefined && opts.findings !== null) {
+    if (cause !== 'review') throw new Error(`invalid args: --findings requires cause review, got ${cause}`)
+    if (!Array.isArray(opts.findings) || opts.findings.length === 0) {
+      throw new Error('invalid args: --findings needs at least one finding id')
+    }
+    findings = opts.findings.map((f) => (typeof f === 'string' ? f.trim() : ''))
+    if (findings.some((f) => f === '')) throw new Error('invalid args: --findings has an empty finding id')
+  }
+  let givenCarryIns = null
+  if (opts.carryIns !== undefined && opts.carryIns !== null) {
+    if (cause !== 'carry-in') throw new Error(`invalid args: --carry-in requires cause carry-in, got ${cause}`)
+    if (!Array.isArray(opts.carryIns) || opts.carryIns.length === 0) {
+      throw new Error('invalid args: --carry-in needs at least one carry-in key')
+    }
+    givenCarryIns = []
+    for (const raw of opts.carryIns) {
+      const k = typeof raw === 'string' ? raw.trim() : ''
+      if (k === '') throw new Error('invalid args: --carry-in has an empty key')
+      if (!k.startsWith('carry-in-') || k.length > 200) {
+        throw new Error(`invalid args: --carry-in key ${k} must start carry-in-, not be carry-in-dispositions and be at most 200 characters`)
+      }
+      if (!givenCarryIns.includes(k)) givenCarryIns.push(k)
+    }
+  }
+  return { baseSeat: m[1], cycle: Number(m[2]), cause, findings, givenCarryIns }
+}
+
+/** Finds the plan, item, base stage and result row a reseat targets, and refuses a replay that changes its recorded lists. */
+function resolveReseatTarget(core, doc, result, idOrShort, seat, args, opts) {
+  const { baseSeat, findings, givenCarryIns } = args
+  const { plan } = resolvePlan(core, doc)
+  const item = findItem(plan, idOrShort)
+  // the record notes themselves (the item's resolved key and the legacy key) are never a carry-in key
+  const recordKeys = [purposeKey(item.notePurposes, 'carry-in-dispositions'), purposeKey(undefined, 'carry-in-dispositions')]
+  for (const k of givenCarryIns || []) {
+    if (recordKeys.includes(k)) {
+      throw new Error(`invalid args: --carry-in key ${k} must start carry-in-, not be carry-in-dispositions and be at most 200 characters`)
+    }
+  }
+  // opts.baseStage stands in for a declared seat the plan did not stage (the planner of an item resumed in work).
+  const baseStage = item.stages.find((s) => s.seat === baseSeat)
+    || (opts.baseStage && opts.baseStage.seat === baseSeat ? opts.baseStage : null)
+  if (!baseStage) throw new Error(`invalid args: unknown base seat ${baseSeat} for ${item.short}`)
+  if (!result || !Array.isArray(result.items)) throw new Error('invalid args: result required')
+  const resItem = result.items.find((r) => r.id === item.id)
+  if (!resItem) throw new Error(`invalid args: no result for item ${item.short}`)
+  if (givenCarryIns && baseStage.output !== 'planner-v1') {
+    throw new Error(`invalid args: --carry-in is valid only for a planner-v1 base seat, ${baseSeat} is not`)
+  }
+  const priorRow = (Array.isArray(resItem.reseats) ? resItem.reseats : []).find((e) => e.seat === seat)
+  const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
+  if (givenCarryIns && priorRow && Array.isArray(priorRow.carryIns) && priorRow.carryIns.length > 0 && !sameList(givenCarryIns, priorRow.carryIns)) {
+    throw new Error(`invalid args: ${seat} was recorded with --carry-in ${priorRow.carryIns.join(', ')}; a different list is a different amendment and takes the next cycle seat`)
+  }
+  if (findings && priorRow && Array.isArray(priorRow.findings) && priorRow.findings.length > 0 && !sameList(findings, priorRow.findings)) {
+    throw new Error(`invalid args: ${seat} was recorded with --findings ${priorRow.findings.join(', ')}; a different list is a different cycle and takes the next cycle seat`)
+  }
+  const carryIns = givenCarryIns || (priorRow && Array.isArray(priorRow.carryIns) && priorRow.carryIns.length > 0 ? priorRow.carryIns : null)
+  return { plan, item, baseStage, resItem, carryIns }
+}
+
+/** Builds the outputs a reseat prompt renders, applying --declarations; {error} when a test-author base has none. */
+function reseatOutputs(item, baseStage, resItem, seat, declarations) {
+  const outs = Object.assign({}, resItem.outputs || {})
+  const declStage = item.stages.find((s) => s.output === 'declarations-v1')
+  if (declarations !== undefined && declarations !== null) {
+    if (baseStage.output !== 'independent-author-v1') {
+      throw new Error('invalid args: --declarations is valid only for a test-author base seat')
+    }
+    if (!declStage) {
+      throw new Error('invalid args: --declarations is only valid for a test-author base with a declarations stage')
+    }
+    if (!isAbsentDeclaration(declarations)) {
+      outs[declStage.seat] = Object.assign({}, outs[declStage.seat] || {}, { declarations })
+    }
+  }
+  if (baseStage.output === 'independent-author-v1' && declStage) {
+    const d = outs[declStage.seat]
+    if (!d || isAbsentDeclaration(d.declarations)) {
+      return { error: `missingDeclaration: ${seat} has no declarations` }
+    }
+  }
+  return { outs }
+}
+
+/** Renders the seat prompt over a non-entering clone of the base stage, plus the bound-run token part. */
+function renderReseatPrompt(core, plan, item, baseStage, seat, outs, carryIns, result) {
+  const stage = Object.assign({}, baseStage, { seat, enters: false })
+  // Served path: the reseat never enters, so it loses start and takes the in-phase (or read-only) protocol.
+  if (Array.isArray(baseStage.transitions)) stage.transitions = baseStage.transitions.filter((t) => t !== 'start')
+  if (typeof baseStage.protocol === 'string') {
+    const reseatProtocol = seatProtocolFor(loadSeatRules(), { enters: false, writes: Boolean(baseStage.writes) })
+    if (reseatProtocol) stage.protocol = reseatProtocol
+  }
+  // The server knows only the base seat: the fix cycle reads the base seat's token file.
+  const tokenFile = core.seatTokenFile(plan, item, baseStage)
+  const verifyPlan = withFixSeatVerify(plan, baseStage.seat, seat)
+  const promptPlan = tokenFile ? Object.assign({}, verifyPlan, { serverRunId: null }) : verifyPlan
+  const promptItem = carryIns
+    ? Object.assign({}, item, {
+      carryIns: [...(item.carryIns || []), ...carryIns.filter((k) => !(item.carryIns || []).includes(k))],
+    })
+    : item
+  let text = core.seatPrompt(promptPlan, promptItem, stage, outs, siblingsFromResult(plan, item, result))
+  if (tokenFile) text = withRunsWriteTool(text, plan) + `\n${reseatTokenPart(plan, baseStage, tokenFile)}`
+  return { text, stage, tokenFile }
+}
+
+/** The ruling clause of a fix-cycle line (findings, carry-ins, breach, amendments note or section) and the note keys it names. */
+function rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIns) {
+  const rulingsKey = purposeKey(item.notePurposes, 'fix-cycle-rulings')
+  const hasAmendmentsNote = (item.stages || []).some((st) => Array.isArray(st.notes) && st.notes.includes(rulingsKey))
+  const ownedRewrites = ['implementation-notes', 'test-manifest']
+    .filter((k) => Array.isArray(baseStage.notes) && baseStage.notes.includes(k))
+  if (findings) {
+    return { clause: `work only findings ${findings.join(', ')} in the item's review register.`, namedKeys: ownedRewrites }
+  }
+  if (carryIns) {
+    const keyList = carryIns.join(', ')
+    const ownsRecord = Array.isArray(baseStage.notes) && baseStage.notes.includes(purposeKey(item.notePurposes, 'carry-in-dispositions'))
+    let clause
+    let namedKeys
+    if (hasAmendmentsNote) {
+      clause = `write ruling A${cycle} in the item's ${rulingsKey} note for carry-in notes ${keyList}, and work only that ruling.`
+      namedKeys = [rulingsKey, ...ownedRewrites]
+    } else {
+      clause = `write section "## Amendment A${cycle}" of the item's planning note for carry-in notes ${keyList}, and work only that section.`
+      namedKeys = ownedRewrites
+    }
+    if (!ownsRecord) {
+      clause += hasAmendmentsNote
+        ? ' Put the carry-in dispositions in that ruling, never in the frozen planning note.'
+        : ' Put the carry-in dispositions in that section, never in the frozen planning note.'
+    }
+    return { clause, namedKeys }
+  }
+  if (cause === 'breach') {
+    return { clause: `redo the ${baseSeat} seat's work from the item's notes; this seat replaces one that breached.`, namedKeys: ownedRewrites }
+  }
+  if (hasAmendmentsNote) {
+    return { clause: `work only ruling A${cycle} in the item's ${rulingsKey} note and the blocking findings it cites.`, namedKeys: [rulingsKey, ...ownedRewrites] }
+  }
+  return { clause: `work only section "## Amendment A${cycle}" of the item's planning note and the blocking findings it cites.`, namedKeys: ownedRewrites }
+}
+
+/** The "FIX CYCLE A<n>: ..." line: the ruling clause, then the commit, note-rewrite and note-limit sentences. */
+function fixCycleLine(item, baseStage, baseSeat, cycle, cause, findings, carryIns) {
+  const rewriteSentence = noteRewriteSentence(baseStage)
+  // Only a writing seat commits; a read-only base gets the ruling clause alone.
+  const commitSentence = baseStage.writes
+    ? ' Commit your owned paths as soon as each fix is done (git commit --only -- <paths>) and revert only your own paths, never the whole tree.'
+    : ''
+  const { clause, namedKeys } = rulingClause(item, baseStage, baseSeat, cycle, cause, findings, carryIns)
+  return `\nFIX CYCLE A${cycle}: ${clause}${commitSentence}${rewriteSentence}${noteLimitSentences(baseStage, namedKeys)}`
+}
+
+/** The escalation step, recorded effort and ceiling state of a reseat; throws when the base stage declares no effort. */
+function reseatEffort(baseStage, baseSeat, cause, ledger, entry, seat, cycle, policyPath) {
+  // The base seat's declared dispatch (decision 0024): the planner refuses a seat with no effort, so a plan stage
+  // without one is a malformed plan, never a reason to fall back to a class chosen by the seat's name.
+  const baseEffort = baseStage.dispatch && baseStage.dispatch.effort
+  if (!baseEffort) throw new Error(`invalid args: base seat ${baseSeat} has no dispatch effort`)
+  const escalates = ESCALATING_CAUSES.has(cause) && ESCALATING_OUTPUTS.has(baseStage.output)
+  // A replay returns what the row recorded; a new row (or an old row lacking step) computes it.
+  const step = entry && Number.isInteger(entry.step) && entry.step >= 1
+    ? entry.step
+    : escalationStep(ledger, seat, baseSeat, cycle)
+  const computedEffort = escalates ? escalate(baseEffort, step, policyPath) : baseEffort
+  const effort = entry && entry.effort ? entry.effort : computedEffort
+  const atCeiling = escalates ? ceilingReached(baseEffort, step, policyPath) : false
+  const stopLine = escalates && effort === loadPolicy(policyPath).escalation.ceiling ? `\n${CEILING_STOP_LINE}` : ''
+  return { step, effort, atCeiling, stopLine }
+}
+
+/** Adds the ledger row of a new reseat seat, or fills and updates the row of a replay; mutates only the given ledger. */
+function upsertReseatRow(ledger, entry, seat, fields, opts) {
+  const { baseSeat, cycle, step, effort, cause, findings, givenCarryIns, baseDispatch } = fields
+  if (!entry) {
+    entry = {
+      seat, baseSeat, cycle, step,
+      model: opts.model || baseDispatch || 'unknown',
+      tokens: opts.tokens !== undefined && opts.tokens !== null ? opts.tokens : 'unknown',
+      effort, cause,
+    }
+    if (findings) entry.findings = findings
+    if (givenCarryIns) entry.carryIns = givenCarryIns
+    entry.pre = opts.pre || ''
+    if (opts.assignment) entry.assignment = opts.assignment
+    ledger.push(entry)
+  } else {
+    if (opts.model) entry.model = opts.model
+    if (opts.tokens !== undefined && opts.tokens !== null) entry.tokens = opts.tokens
+    if (opts.assignment) entry.assignment = opts.assignment
+    if (!entry.effort) entry.effort = effort
+    if (!entry.cause) entry.cause = cause
+    if (!(Number.isInteger(entry.step) && entry.step >= 1)) entry.step = step
+    if (findings && !Array.isArray(entry.findings)) entry.findings = findings
+    if (givenCarryIns && !Array.isArray(entry.carryIns)) entry.carryIns = givenCarryIns
+  }
+}
+
 /**
  * reseat(core, doc, result, idOrShort, seat, opts) ->
  *   {ok:true, prompt, seat, baseSeat, cycle, step, cause, effort, ceilingReached, tokenFile, result}
@@ -482,190 +692,26 @@ function escalationStep(ledger, seat, baseSeat, cycle) {
  * missing declaration.
  */
 export function reseat(core, doc, result, idOrShort, seat, opts = {}) {
-  const m = RESEAT_SEAT_RE.exec(String(seat || ''))
-  if (!m) throw new Error(`invalid args: seat ${seat} must be <stageSeat>-a<n> with n >= 1`)
-  const cause = opts.cause
-  if (!RESEAT_CAUSES.includes(cause)) {
-    throw new Error(`invalid args: cause ${cause === undefined ? '(missing)' : cause} must be one of ${RESEAT_CAUSES.join('|')}`)
-  }
-  let findings = null
-  if (opts.findings !== undefined && opts.findings !== null) {
-    if (cause !== 'review') throw new Error(`invalid args: --findings requires cause review, got ${cause}`)
-    if (!Array.isArray(opts.findings) || opts.findings.length === 0) {
-      throw new Error('invalid args: --findings needs at least one finding id')
-    }
-    findings = opts.findings.map((f) => (typeof f === 'string' ? f.trim() : ''))
-    if (findings.some((f) => f === '')) throw new Error('invalid args: --findings has an empty finding id')
-  }
-  let givenCarryIns = null
-  if (opts.carryIns !== undefined && opts.carryIns !== null) {
-    if (cause !== 'carry-in') throw new Error(`invalid args: --carry-in requires cause carry-in, got ${cause}`)
-    if (!Array.isArray(opts.carryIns) || opts.carryIns.length === 0) {
-      throw new Error('invalid args: --carry-in needs at least one carry-in key')
-    }
-    givenCarryIns = []
-    for (const raw of opts.carryIns) {
-      const k = typeof raw === 'string' ? raw.trim() : ''
-      if (k === '') throw new Error('invalid args: --carry-in has an empty key')
-      if (!k.startsWith('carry-in-') || k.length > 200) {
-        throw new Error(`invalid args: --carry-in key ${k} must start carry-in-, not be carry-in-dispositions and be at most 200 characters`)
-      }
-      if (!givenCarryIns.includes(k)) givenCarryIns.push(k)
-    }
-  }
-  const baseSeat = m[1]
-  const cycle = Number(m[2])
-  const { plan } = resolvePlan(core, doc)
-  const item = findItem(plan, idOrShort)
-  // the record notes themselves (the item's resolved key and the legacy key) are never a carry-in key
-  const recordKeys = [purposeKey(item.notePurposes, 'carry-in-dispositions'), purposeKey(undefined, 'carry-in-dispositions')]
-  for (const k of givenCarryIns || []) {
-    if (recordKeys.includes(k)) {
-      throw new Error(`invalid args: --carry-in key ${k} must start carry-in-, not be carry-in-dispositions and be at most 200 characters`)
-    }
-  }
-  // opts.baseStage stands in for a declared seat the plan did not stage (the planner of an item resumed in work).
-  const baseStage = item.stages.find((s) => s.seat === baseSeat)
-    || (opts.baseStage && opts.baseStage.seat === baseSeat ? opts.baseStage : null)
-  if (!baseStage) throw new Error(`invalid args: unknown base seat ${baseSeat} for ${item.short}`)
-  if (!result || !Array.isArray(result.items)) throw new Error('invalid args: result required')
-  const resItem = result.items.find((r) => r.id === item.id)
-  if (!resItem) throw new Error(`invalid args: no result for item ${item.short}`)
-  if (givenCarryIns && baseStage.output !== 'planner-v1') {
-    throw new Error(`invalid args: --carry-in is valid only for a planner-v1 base seat, ${baseSeat} is not`)
-  }
-  const priorRow = (Array.isArray(resItem.reseats) ? resItem.reseats : []).find((e) => e.seat === seat)
-  const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
-  if (givenCarryIns && priorRow && Array.isArray(priorRow.carryIns) && priorRow.carryIns.length > 0 && !sameList(givenCarryIns, priorRow.carryIns)) {
-    throw new Error(`invalid args: ${seat} was recorded with --carry-in ${priorRow.carryIns.join(', ')}; a different list is a different amendment and takes the next cycle seat`)
-  }
-  if (findings && priorRow && Array.isArray(priorRow.findings) && priorRow.findings.length > 0 && !sameList(findings, priorRow.findings)) {
-    throw new Error(`invalid args: ${seat} was recorded with --findings ${priorRow.findings.join(', ')}; a different list is a different cycle and takes the next cycle seat`)
-  }
-  const carryIns = givenCarryIns || (priorRow && Array.isArray(priorRow.carryIns) && priorRow.carryIns.length > 0 ? priorRow.carryIns : null)
+  const args = parseReseatArgs(seat, opts)
+  const { baseSeat, cycle, cause, findings, givenCarryIns } = args
+  const { plan, item, baseStage, resItem, carryIns } = resolveReseatTarget(core, doc, result, idOrShort, seat, args, opts)
+  const declared = reseatOutputs(item, baseStage, resItem, seat, opts.declarations)
+  if (declared.error) return { ok: false, error: declared.error }
 
-  const outs = Object.assign({}, resItem.outputs || {})
-  const declStage = item.stages.find((s) => s.output === 'declarations-v1')
-  if (opts.declarations !== undefined && opts.declarations !== null) {
-    if (baseStage.output !== 'independent-author-v1') {
-      throw new Error('invalid args: --declarations is valid only for a test-author base seat')
-    }
-    if (!declStage) {
-      throw new Error('invalid args: --declarations is only valid for a test-author base with a declarations stage')
-    }
-    if (!isAbsentDeclaration(opts.declarations)) {
-      outs[declStage.seat] = Object.assign({}, outs[declStage.seat] || {}, { declarations: opts.declarations })
-    }
-  }
-  if (baseStage.output === 'independent-author-v1' && declStage) {
-    const d = outs[declStage.seat]
-    if (!d || isAbsentDeclaration(d.declarations)) {
-      return { ok: false, error: `missingDeclaration: ${seat} has no declarations` }
-    }
-  }
-
-  const stage = Object.assign({}, baseStage, { seat, enters: false })
-  // Served path: the reseat never enters, so it loses start and takes the in-phase (or read-only) protocol.
-  if (Array.isArray(baseStage.transitions)) stage.transitions = baseStage.transitions.filter((t) => t !== 'start')
-  if (typeof baseStage.protocol === 'string') {
-    const reseatProtocol = seatProtocolFor(loadSeatRules(), { enters: false, writes: Boolean(baseStage.writes) })
-    if (reseatProtocol) stage.protocol = reseatProtocol
-  }
-  // The server knows only the base seat: the fix cycle reads the base seat's token file.
-  const tokenFile = core.seatTokenFile(plan, item, baseStage)
-  const verifyPlan = withFixSeatVerify(plan, baseSeat, seat)
-  const promptPlan = tokenFile ? Object.assign({}, verifyPlan, { serverRunId: null }) : verifyPlan
-  const promptItem = carryIns
-    ? Object.assign({}, item, {
-      carryIns: [...(item.carryIns || []), ...carryIns.filter((k) => !(item.carryIns || []).includes(k))],
-    })
-    : item
-  let text = core.seatPrompt(promptPlan, promptItem, stage, outs, siblingsFromResult(plan, item, result))
-  if (tokenFile) text = withRunsWriteTool(text, plan) + `\n${reseatTokenPart(plan, baseStage, tokenFile)}`
-  const rulingsKey = purposeKey(item.notePurposes, 'fix-cycle-rulings')
-  const hasAmendmentsNote = (item.stages || []).some((st) => Array.isArray(st.notes) && st.notes.includes(rulingsKey))
-  const rewriteSentence = noteRewriteSentence(baseStage)
-  // Only a writing seat commits; a read-only base gets the ruling clause alone.
-  const commitSentence = baseStage.writes
-    ? ' Commit your owned paths as soon as each fix is done (git commit --only -- <paths>) and revert only your own paths, never the whole tree.'
-    : ''
-  const ownedRewrites = ['implementation-notes', 'test-manifest']
-    .filter((k) => Array.isArray(baseStage.notes) && baseStage.notes.includes(k))
-  let rulingClause
-  let namedKeys
-  if (findings) {
-    rulingClause = `work only findings ${findings.join(', ')} in the item's review register.`
-    namedKeys = ownedRewrites
-  } else if (carryIns) {
-    const keyList = carryIns.join(', ')
-    const ownsRecord = Array.isArray(baseStage.notes) && baseStage.notes.includes(purposeKey(item.notePurposes, 'carry-in-dispositions'))
-    if (hasAmendmentsNote) {
-      rulingClause = `write ruling A${cycle} in the item's ${rulingsKey} note for carry-in notes ${keyList}, and work only that ruling.`
-      namedKeys = [rulingsKey, ...ownedRewrites]
-    } else {
-      rulingClause = `write section "## Amendment A${cycle}" of the item's planning note for carry-in notes ${keyList}, and work only that section.`
-      namedKeys = ownedRewrites
-    }
-    if (!ownsRecord) {
-      rulingClause += hasAmendmentsNote
-        ? ' Put the carry-in dispositions in that ruling, never in the frozen planning note.'
-        : ' Put the carry-in dispositions in that section, never in the frozen planning note.'
-    }
-  } else if (cause === 'breach') {
-    rulingClause = `redo the ${baseSeat} seat's work from the item's notes; this seat replaces one that breached.`
-    namedKeys = ownedRewrites
-  } else if (hasAmendmentsNote) {
-    rulingClause = `work only ruling A${cycle} in the item's ${rulingsKey} note and the blocking findings it cites.`
-    namedKeys = [rulingsKey, ...ownedRewrites]
-  } else {
-    rulingClause = `work only section "## Amendment A${cycle}" of the item's planning note and the blocking findings it cites.`
-    namedKeys = ownedRewrites
-  }
-  text += `\nFIX CYCLE A${cycle}: ${rulingClause}${commitSentence}${rewriteSentence}${noteLimitSentences(baseStage, namedKeys)}`
+  const { text: promptText, stage, tokenFile } = renderReseatPrompt(core, plan, item, baseStage, seat, declared.outs, carryIns, result)
+  let text = promptText + fixCycleLine(item, baseStage, baseSeat, cycle, cause, findings, carryIns)
 
   const out = JSON.parse(JSON.stringify(result))
   const outItem = out.items.find((r) => r.id === item.id)
   const ledger = Array.isArray(outItem.reseats) ? outItem.reseats : []
-  let entry = ledger.find((e) => e.seat === seat)
+  const entry = ledger.find((e) => e.seat === seat)
 
-  // The base seat's declared dispatch (decision 0024): the planner refuses a seat with no effort, so a plan stage
-  // without one is a malformed plan, never a reason to fall back to a class chosen by the seat's name.
-  const baseEffort = baseStage.dispatch && baseStage.dispatch.effort
-  if (!baseEffort) throw new Error(`invalid args: base seat ${baseSeat} has no dispatch effort`)
-  const escalates = ESCALATING_CAUSES.has(cause) && ESCALATING_OUTPUTS.has(baseStage.output)
-  // A replay returns what the row recorded; a new row (or an old row lacking step) computes it.
-  const step = entry && Number.isInteger(entry.step) && entry.step >= 1
-    ? entry.step
-    : escalationStep(ledger, seat, baseSeat, cycle)
-  const computedEffort = escalates ? escalate(baseEffort, step, opts.policyPath) : baseEffort
-  const effort = entry && entry.effort ? entry.effort : computedEffort
-  const atCeiling = escalates ? ceilingReached(baseEffort, step, opts.policyPath) : false
-  if (escalates && effort === loadPolicy(opts.policyPath).escalation.ceiling) text += `\n${CEILING_STOP_LINE}`
+  const { step, effort, atCeiling, stopLine } = reseatEffort(baseStage, baseSeat, cause, ledger, entry, seat, cycle, opts.policyPath)
+  text += stopLine
   if (isMethodB(doc)) text += `\n${methodBReturn(core, plan, stage)}`
 
   const baseDispatch = baseStage.dispatch && baseStage.dispatch.model
-  if (!entry) {
-    entry = {
-      seat, baseSeat, cycle, step,
-      model: opts.model || baseDispatch || 'unknown',
-      tokens: opts.tokens !== undefined && opts.tokens !== null ? opts.tokens : 'unknown',
-      effort, cause,
-    }
-    if (findings) entry.findings = findings
-    if (givenCarryIns) entry.carryIns = givenCarryIns
-    entry.pre = opts.pre || ''
-    if (opts.assignment) entry.assignment = opts.assignment
-    ledger.push(entry)
-  } else {
-    if (opts.model) entry.model = opts.model
-    if (opts.tokens !== undefined && opts.tokens !== null) entry.tokens = opts.tokens
-    if (opts.assignment) entry.assignment = opts.assignment
-    if (!entry.effort) entry.effort = effort
-    if (!entry.cause) entry.cause = cause
-    if (!(Number.isInteger(entry.step) && entry.step >= 1)) entry.step = step
-    if (findings && !Array.isArray(entry.findings)) entry.findings = findings
-    if (givenCarryIns && !Array.isArray(entry.carryIns)) entry.carryIns = givenCarryIns
-  }
+  upsertReseatRow(ledger, entry, seat, { baseSeat, cycle, step, effort, cause, findings, givenCarryIns, baseDispatch }, opts)
   outItem.reseats = ledger
 
   return {
