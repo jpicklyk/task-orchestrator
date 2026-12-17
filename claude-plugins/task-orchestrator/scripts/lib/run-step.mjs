@@ -81,9 +81,8 @@
 
 import { resolve as resolvePath } from 'node:path'
 import { resultFromState, reportBlock, runPausedError, reseat, validateAgainst, next } from '../run-exec-lib.mjs'
-import { STATE_CONTRACT, resolvePlan } from './run-kernel.mjs'
+import { STATE_CONTRACT, resolvePlan, worktreeKey } from './run-kernel.mjs'
 import { priorResultProblem } from './run-verify.mjs'
-import { worktreeKey } from './run-kernel.mjs'
 import { StepExit, invalid, refused, flagValue, normDir, isAbsolute, parseJsonText, findTokenKey, callError, dataOf, firstError, readJsonFile, reportText, PENDING, makeCtx, TokenLost, checkResults, TERMINAL_KINDS, runTokenCall, updatePhaseOps, SHIP_DOC_CONTRACT, waitWord } from './run-step-ctx.mjs'
 import { validateShipRequest, shipFolder, otherShip, shipRefusal, rebuild } from './run-step-ship-source.mjs'
 import { formatCoordinatorReport } from './coordinator-report.mjs'

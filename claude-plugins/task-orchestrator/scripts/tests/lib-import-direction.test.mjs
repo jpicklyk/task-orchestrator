@@ -35,12 +35,13 @@ function edgesOf(file, text) {
     if (!spec.startsWith('.')) return;
     edges.push({ from: file, to: path.resolve(path.dirname(file), spec), names });
   };
-  for (const m of text.matchAll(/(?:import|export)\s*(?:(\{[^}]*\})|[\w*$\s,]*?)\s*from\s*['"]([^'"]+)['"]/g)) {
+  for (const m of text.matchAll(/\b(?:import|export)\s*(?:[\w*$]+(?:\s+as\s+\w+)?\s*,?\s*)?(\{[^}]*\})?\s*from\s*['"]([^'"]+)['"]/g)) {
     const names = m[1]
       ? m[1].slice(1, -1).split(',').map((s) => s.trim().split(/\s+as\s+/)[0]).filter(Boolean)
       : null;
     add(m[2], names);
   }
+  for (const m of text.matchAll(/\bimport\s*['"]([^'"]+)['"]/g)) add(m[1], null);
   for (const m of text.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) add(m[1], null);
   return edges;
 }
@@ -54,6 +55,15 @@ test('S6 (control): the extractor maps an upward import in a lib file to the top
   assert.deepEqual(edges.map((e) => e.to), [PLANNER, PROVENANCE_SHIM, EXEC]);
   assert.deepEqual(edges[0].names, ['a', 'b']);
   assert.ok(edges.every((e) => UPWARD.has(e.to)));
+});
+
+test('S6 (control): side-effect, default-plus-named, namespace and multi-line import forms are caught', () => {
+  const file = path.join(LIB, 'x.mjs');
+  const to = (src) => edgesOf(file, src).map((e) => ({ to: e.to, names: e.names }));
+  assert.deepEqual(to("import '../run-exec-lib.mjs';"), [{ to: EXEC, names: null }]);
+  assert.deepEqual(to("import def, { a, b as c } from '../run-planner-lib.mjs';"), [{ to: PLANNER, names: ['a', 'b'] }]);
+  assert.deepEqual(to("import * as ns from '../provenance-lib.mjs';"), [{ to: PROVENANCE_SHIM, names: null }]);
+  assert.deepEqual(to("import {\n  a,\n  b\n} from '../run-planner-lib.mjs';"), [{ to: PLANNER, names: ['a', 'b'] }]);
 });
 
 test('S1 (AC 2): lib reaches provenance-lib never; run-exec-lib and run-planner-lib only from step command files, planner core names only', () => {
@@ -97,6 +107,9 @@ const PLANNER_EXPORTS = ['SEAT_WRITES_FEATURE', 'SEAT_DISPATCH_FEATURE', 'RUN_ST
   'crossRunDeferrals', 'missingNoteDeferrals', 'worktreeKey', 'worktreeConflicts', 'sharedFileEdgeWarnings', 'liveKnownRed',
   'planOrchestratorLine', 'assembleArgs', 'buildPlanDoc', 'explainPlan', 'bindRun', 'validatePlanDoc', 'artifactWriteGuard'];
 
+const PROVENANCE_EXPORTS = ['FIELD_ORDER', 'TAIL_ORDER', 'STRUCTURED_RE', 'formatProvenance', 'parseProvenance', 'formatExtraSeats',
+  'FIX_CYCLE_SEAT_RE', 'parseExtraSeats', 'REVIEW_FAIL_CLASSES', 'REVIEW_FAIL_RE', 'formatReviewFail', 'parseReviewFails', 'parseLayerMeters'];
+
 test('S4 (AC 4): the old modules keep every export and each moved name is the same object', async () => {
   assert.equal(PLANNER_EXPORTS.length, 44);
   const planner = await import(pathToFileURL(PLANNER).href);
@@ -111,7 +124,7 @@ test('S4 (AC 4): the old modules keep every export and each moved name is the sa
   assert.equal(planner.worktreeKey, kernel.worktreeKey);
   const lib = await import(pathToFileURL(path.join(LIB, 'provenance.mjs')).href);
   const shim = await import(pathToFileURL(PROVENANCE_SHIM).href);
-  assert.equal(Object.keys(lib).length, 13);
+  assert.deepEqual(Object.keys(lib).sort(), [...PROVENANCE_EXPORTS].sort());
   assert.deepEqual(Object.keys(shim).sort(), Object.keys(lib).sort());
   for (const k of Object.keys(lib)) assert.equal(shim[k], lib[k], k);
 });
