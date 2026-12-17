@@ -88,7 +88,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
 /**
- * Current (4.0) MCP Server implementation for the Task Orchestrator.
+ * Current MCP Server implementation for the Task Orchestrator.
  *
  * Initializes database, configures MCP SDK server, registers tools, and starts the transport.
  * Transport is selected via the MCP_TRANSPORT environment variable:
@@ -157,7 +157,7 @@ class CurrentMcpServer(
      */
     private fun runServer(): StartupOutcome =
         runBlocking {
-            logger.info("Initializing Current (4.0) MCP server...")
+            logger.info("Initializing Current MCP server...")
 
             // Readiness marker: written only once the server is actually serving (inside the
             // transport runners below, after the transport confirms it started), and cleared on
@@ -446,7 +446,7 @@ class CurrentMcpServer(
         // Serving: only now start background work a failed start must not leave running (the retention pruner).
         onReady()
 
-        logger.info("Current (4.0) MCP server running as '$serverName' v$version over stdio")
+        logger.info("Current MCP server running as '$serverName' v$version over stdio")
         try {
             done.join()
         } catch (e: Exception) {
@@ -586,7 +586,7 @@ class CurrentMcpServer(
         onReady()
 
         logger.info(
-            "Current (4.0) MCP server running as '$serverName' v$version via HTTP on $host:$port/mcp (+ /mcp/knowledge, /mcp/director)"
+            "Current MCP server running as '$serverName' v$version via HTTP on $host:$port/mcp (+ /mcp/knowledge, /mcp/director)"
         )
         try {
             done.join()
