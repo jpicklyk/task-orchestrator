@@ -73,7 +73,9 @@ ${CORE_CALLS}
 | Driving a schema-typed item through its phases | \`task-orchestrator:schema-workflow\` |
 | A plan materialized two or more unblocked leaf items (post-plan hand-off condition), \`plan_approval: dispatch\` (the default) | \`task-orchestrator:run-wave\` |
 | A bug, idea, tech debt, or observation worth tracking across sessions | \`task-orchestrator:create-item\` |
-| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |`;
+| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |
+| Before reading or writing code: the user wants to build, add or change something in the product, hands over several bugs to fix, or asks to break work down or reprioritise | \`task-orchestrator:shape\` |
+| The user asks how Task Orchestrator works, what a term means, or why an item is blocked or waiting | \`task-orchestrator:learn\` |`;
 
 const SCHEMA_CONTEXT = `## Task Orchestrator - Orchestration Core (schema mode)
 
@@ -108,7 +110,9 @@ ${CORE_CALLS}
 | Dispatching an item's phase owner - reading its \`dispatch\` / \`dispatchBySeat\` profile for \`subagent_type\` and \`model\` | \`task-orchestrator:orchestrate\` (phase-owner section only; skip its tiers in schema mode) |
 | A plan materialized two or more unblocked leaf items (post-plan hand-off condition), \`plan_approval: dispatch\` (the default) | \`task-orchestrator:run-wave\` |
 | A bug, idea, tech debt, or observation worth tracking across sessions | \`task-orchestrator:create-item\` |
-| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |`;
+| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |
+| Before reading or writing code: the user wants to build, add or change something in the product, hands over several bugs to fix, or asks to break work down or reprioritise | \`task-orchestrator:shape\` |
+| The user asks how Task Orchestrator works, what a term means, or why an item is blocked or waiting | \`task-orchestrator:learn\` |`;
 
 const CODE_MODE_SECTION = `## Code Mode
 
