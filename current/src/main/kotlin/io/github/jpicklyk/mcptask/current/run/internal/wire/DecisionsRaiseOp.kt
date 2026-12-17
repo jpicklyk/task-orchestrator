@@ -10,17 +10,12 @@ import io.github.jpicklyk.mcptask.current.model.error.FieldViolation
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.item.BlockedReason
 import io.github.jpicklyk.mcptask.current.model.item.Role
-import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.run.DecisionRequestOption
-import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.model.schema.SeatCaller
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.CallContext
-import io.github.jpicklyk.mcptask.current.platform.call.ScopedIds
 import io.github.jpicklyk.mcptask.current.platform.call.of
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
-import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
-import io.github.jpicklyk.mcptask.current.platform.support.eventRootOf
 import io.github.jpicklyk.mcptask.current.platform.support.toDomainError
 import io.github.jpicklyk.mcptask.current.platform.tool.OpSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.invalidFields
@@ -37,7 +32,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.serializer
-import java.util.UUID
 
 /** decisions_write raise: raise a decision request for an answer. */
 internal val decisionsRaiseOp =
@@ -99,63 +93,13 @@ internal suspend fun WriteScope<RunStoreProvider>.raiseDecision(
             is Outcome.Ok -> r.value
             is Outcome.Err -> return r
         }
-    val repo = stores.workItemRepository()
     val token = ctx.seat
-
-    val run: Run? =
-        when {
-            req.runId != null ->
-                when (val r = RunsSupport.loadRun(stores, ctx, req.runId)) {
-                    is Outcome.Ok -> r.value
-                    is Outcome.Err -> return r
-                }
-            token != null ->
-                stores.runStore().getById(token.runId) ?: return Outcome.Err(RunsSupport.runNotFound(token.runId.toString()))
-            else -> null
+    val anchor =
+        when (val r = RunsSupport.resolveAnchor(stores, ctx, req.runId, req.itemId, req.rootId, seatFallback = true)) {
+            is Outcome.Ok -> r.value
+            is Outcome.Err -> return r
         }
-
-    val itemId: UUID? =
-        when {
-            req.itemId != null ->
-                when (val r = ScopedIds.resolveTarget(repo, ctx.scope, req.itemId, "/itemId")) {
-                    is Outcome.Ok -> r.value
-                    is Outcome.Err -> return r
-                }
-            else -> token?.itemId
-        }
-    val item: WorkItem? = itemId?.let { repo.getById(it) ?: return Outcome.Err(RunsSupport.notFoundItem(it)) }
-    val itemRoot = item?.let { eventRootOf(it, stores.hierarchyStore()) }
-    if (item != null && run != null && itemRoot != run.rootId) {
-        return Outcome.Err(
-            RunsSupport.invalid("/itemId", "belongs to root $itemRoot, not the run's root ${run.rootId}", item.id.toString())
-        )
-    }
-
-    val explicitRoot: UUID? =
-        req.rootId?.let { ref ->
-            when (val r = ScopedIds.resolveTarget(repo, ctx.scope, ref, "/rootId")) {
-                is Outcome.Ok -> r.value
-                is Outcome.Err -> return r
-            }
-        }
-    val rootId =
-        itemRoot ?: run?.rootId ?: explicitRoot
-            ?: return Outcome.Err(RunsSupport.invalid("/rootId", "one of itemId, runId or rootId is required"))
-    if (explicitRoot != null && explicitRoot != rootId) {
-        return Outcome.Err(
-            RunsSupport.invalid("/rootId", "does not match the root $rootId of the item or run", explicitRoot.toString())
-        )
-    }
-    if (item == null && run == null) {
-        val root = repo.getById(rootId) ?: return Outcome.Err(RunsSupport.notFoundItem(rootId))
-        if (root.parentId != null) {
-            return Outcome.Err(RunsSupport.invalid("/rootId", "must be a root item (it has a parent)", rootId.toString()))
-        }
-    }
-    when (val guard = ScopeGuard.check(ctx.scope, rootId, repo)) {
-        is Outcome.Err -> return guard
-        is Outcome.Ok -> Unit
-    }
+    val (run, item, rootId) = anchor
 
     val command =
         DecisionRaiseCommand(
