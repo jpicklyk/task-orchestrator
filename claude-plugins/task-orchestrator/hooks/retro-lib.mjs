@@ -17,11 +17,9 @@ import os from 'os';
 import { parseRetrospectiveConfig } from './lib/config-reader.mjs';
 import { sessionMarkerPath, readMarker, writeMarker, withMarkerLock } from './lib/markers.mjs';
 import { callOp, apiBaseUrl } from './lib/api-client.mjs';
-import { parseEnvelopeText } from './lib/envelope.mjs';
 import { sessionTrackingClean } from './lib/parsed-formats.mjs';
 import { resolveNotePurposes, purposeKey } from './lib/note-purpose.mjs';
-import { forClass } from '../scripts/lib/dispatch-policy.mjs';
-import { projectForClass } from '../scripts/lib/dispatch-overlay.mjs';
+import { buildNudge, buildDispatch } from './retro-directive.mjs';
 
 const LIST_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LIST_LIMIT = 20;
@@ -31,10 +29,8 @@ const CALL_TIMEOUT_MS = 1500;
 // The retrospective config is read by lib/config-reader.mjs; re-exported for the retro hooks.
 export { parseRetrospectiveConfig };
 
-// Thin wrapper for any caller that only wants the mode.
-export function parseRetrospectiveMode(configContent) {
-  return parseRetrospectiveConfig(configContent).mode;
-}
+// The directive text lives in retro-directive.mjs; re-exported for the hooks that import it from here.
+export { buildNudge, buildDispatch };
 
 // ancestorId for a dispatch directive. A user-scope personal root anchors items but must not scope
 // reads, so only a project-scope config contributes its rootId.
@@ -351,6 +347,328 @@ export function sessionStartMs(transcriptPath) {
   }
 }
 
+// ---- scope-boundary evaluation: one context object, module-level steps -------------------------------
+
+/** The pass context: the inputs, the pass start (for the budget) and the two facts every step reads. */
+function scopeContext({ rootId, config, state, now, configuredMode, sessionStartMs }) {
+  const lastDispatchMs = instantMs(state.lastDispatchAt);
+  return {
+    rootId,
+    config,
+    state,
+    now,
+    configuredMode,
+    sessionStartMs,
+    t0: Date.now(),
+    dispatch: config.mode === 'dispatch',
+    hourlyOk: Number.isNaN(lastDispatchMs) || now - lastDispatchMs >= DISPATCH_GAP_MS,
+  };
+}
+
+async function scopeCall(ctx, tool, body) {
+  if (Date.now() - ctx.t0 > PASS_BUDGET_MS) throw new Skip('budget');
+  const res = await callOp(tool, body, { timeoutMs: CALL_TIMEOUT_MS });
+  if (!res) throw new Skip('no rest');
+  return res;
+}
+
+async function scopeRead(ctx, tool, body) {
+  const res = await scopeCall(ctx, tool, body);
+  if (res.ok !== true || !isPlain(res.data)) throw new Skip(tool);
+  return res.data;
+}
+
+// The items of a list read; a truncated page is a read error (a partial group would mislead).
+async function scopeReadAll(ctx, tool, body) {
+  const data = await scopeRead(ctx, tool, body);
+  if (!Array.isArray(data.items) || (isPlain(data.page) && data.page.truncated === true)) throw new Skip('page');
+  return data.items;
+}
+
+// 'won' | 'lost' | 'error'
+async function markRun(ctx, runId, key) {
+  try {
+    const res = await scopeCall(ctx, 'runs_write', { ops: [{ op: 'mark', runId, key }] });
+    const r = Array.isArray(res.results) ? res.results[0] : null;
+    if (isPlain(r) && r.ok === true) return r.marked === false ? 'lost' : 'won';
+  } catch {
+    // error
+  }
+  return 'error';
+}
+
+// Marks `keys` in order on every run, the runs in parallel; the anchor's first-key outcome decides.
+async function markGroup(ctx, g, keys) {
+  const outcomes = await Promise.all(
+    g.runs.map(async (r) => {
+      let first = null;
+      for (const key of keys) {
+        const o = await markRun(ctx, r.runId, key);
+        if (first === null) first = o;
+      }
+      return first;
+    }),
+  );
+  return outcomes[g.runs.indexOf(g.anchor)];
+}
+
+async function getScopeItem(ctx, itemId, fields) {
+  const data = await scopeRead(ctx, 'items_read', { select: 'get', itemId, ...(fields ? { fields } : {}) });
+  return isPlain(data.item) ? data.item : data;
+}
+
+async function scopeSubtree(ctx, scopeId) {
+  const items = await scopeReadAll(ctx, 'items_read', { select: 'list', ancestorId: scopeId, limit: SCOPE_LIST_LIMIT, fields: ['roleChangedAt'] });
+  return items.filter((it) => isPlain(it) && !sameId(it.id, scopeId));
+}
+
+const isScoped = (r, rootId) => typeof r.scopeId === 'string' && r.scopeId !== '' && !sameId(r.scopeId, rootId);
+
+// The group key of a run; null when the run joins no group: an unscoped fix-cycle run whose base run is
+// not in this pass (it already has its retrospective mark, or lies outside the window) owes nothing.
+function groupKeyOf(ix, r, depth = 0) {
+  if (ix.memo.has(r.runId)) return ix.memo.get(r.runId);
+  let key = r.runId;
+  if (isScoped(r, ix.rootId)) key = r.scopeId.toLowerCase();
+  else {
+    const base = fixCycleBaseRun(r.label);
+    if (base) {
+      const target = ix.byLabel.get(base);
+      if (!target) key = null;
+      else if (target !== r && depth < 5) key = groupKeyOf(ix, target, depth + 1);
+    }
+  }
+  ix.memo.set(r.runId, key);
+  return key;
+}
+
+/**
+ * Pure: the run lists of a pass to the groups that could owe a retrospective, ordered claims to retry first,
+ * then the newest groups. Each group is { key, scopeId, runs, live, anchor, marks, newestClosedMs, dead }.
+ */
+function groupScopeRuns(closed, open, paused, rootId) {
+  const valid = (v) => isPlain(v) && typeof v.runId === 'string' && v.runId !== '';
+  // A run the lists answer twice is one run: first row wins, in merge order closed, open, paused.
+  const seenRunIds = new Set();
+  const distinct = (rows) => rows.filter(valid).filter((v) => !seenRunIds.has(v.runId) && seenRunIds.add(v.runId));
+  const closedDistinct = distinct(closed);
+  const liveRuns = [...distinct(open), ...distinct(paused)];
+  const closedRuns = closedDistinct.filter((v) => !(isPlain(v.marks) && 'retro' in v.marks));
+  const all = [...closedRuns, ...liveRuns].sort(byOpened);
+  const byLabel = new Map();
+  for (const r of all) if (typeof r.label === 'string' && !byLabel.has(r.label)) byLabel.set(r.label, r);
+  const ix = { rootId, byLabel, memo: new Map() };
+  const groups = new Map();
+  for (const r of all) {
+    const key = groupKeyOf(ix, r);
+    if (key === null) continue;
+    if (!groups.has(key)) groups.set(key, { key, scopeId: null, runs: [], live: 0 });
+    const g = groups.get(key);
+    if (isScoped(r, rootId)) g.scopeId = r.scopeId;
+    if (liveRuns.includes(r)) g.live += 1;
+    else g.runs.push(r);
+  }
+  const pending = [];
+  for (const g of groups.values()) {
+    if (g.runs.length === 0) continue;
+    g.runs.sort(byOpened);
+    g.anchor = g.runs[0];
+    g.marks = isPlain(g.anchor.marks) ? g.anchor.marks : {};
+    if ('retro-failed' in g.marks) continue;
+    if (g.live > 0) continue; // a group with a run in flight is not due
+    g.newestClosedMs = Math.max(...g.runs.map((r) => instantMs(r.closedAt) || 0));
+    g.dead = 'retro-claim' in g.marks;
+    pending.push(g);
+  }
+  // Claims to retry or give up first, then the newest groups.
+  pending.sort((a, b) => Number(b.dead) - Number(a.dead) || b.newestClosedMs - a.newestClosedMs);
+  return pending;
+}
+
+// The items of a group's scope, or of the items its runs' ended seats worked (null when there are too many to read).
+async function triageItems(ctx, g) {
+  if (g.scopeId) return scopeSubtree(ctx, g.scopeId);
+  const seen = new Set();
+  for (const r of g.runs) {
+    const data = await scopeRead(ctx, 'runs_read', { select: 'seats', runId: r.runId, ended: true });
+    for (const s of Array.isArray(data.seats) ? data.seats : []) if (isPlain(s) && typeof s.itemId === 'string') seen.add(s.itemId);
+  }
+  if (seen.size > TRIAGE_ITEM_CAP) return null;
+  return Promise.all([...seen].map((id) => getScopeItem(ctx, id)));
+}
+
+// True when a row of the observations since the group opened names the group, or a full page says more exist.
+async function observationSignal(ctx, g, items) {
+  const openedMs = Math.min(...g.runs.map((r) => instantMs(r.openedAt)).filter((n) => !Number.isNaN(n)));
+  if (!Number.isFinite(openedMs)) return false;
+  const groupIds = [...g.runs.map((r) => r.runId), g.scopeId, ...items.map((it) => (isPlain(it) ? it.id : undefined))].filter((v) => typeof v === 'string');
+  const groupLabels = g.runs.map((r) => r.label).filter((v) => typeof v === 'string');
+  // A row naming the group (a run, its scope or one of its items, by title or summary) is the signal;
+  // a full page that says more rows exist (truncated) is a signal too.
+  const obs = await scopeRead(ctx, 'items_read', { select: 'list', type: 'agent-observation', createdAfter: new Date(openedMs).toISOString(), limit: SCOPE_LIST_LIMIT, fields: ['summary'], sort: 'createdAt', order: 'asc' });
+  if (!Array.isArray(obs.items)) throw new Skip('page');
+  if (obs.items.some((o) => observationNamesGroup(o, groupIds, groupLabels))) return true;
+  return Boolean(obs.page && obs.page.truncated === true);
+}
+
+// True when every item's closure record is clean.
+async function closureRecordsClean(ctx, items) {
+  const clean = await Promise.all(
+    items.map(async (it) => {
+      // The closure record is found per item (a trait may declare it). A failed schema read keeps the legacy
+      // key: a wrong key answers not_found, a signal, so an error never skips a retrospective.
+      const schema = await scopeCall(ctx, 'items_read', { select: 'schema', itemId: it.id });
+      const purposes = schema.ok === true && isPlain(schema.data) ? resolveNotePurposes(schema.data.notes).keys : undefined;
+      const res = await scopeCall(ctx, 'notes_read', { select: 'get', itemId: it.id, key: purposeKey(purposes, 'closure-record') });
+      if (res.ok !== true) {
+        if (res.error && res.error.code === 'not_found') return false; // a missing note is a signal
+        throw new Skip('notes_read');
+      }
+      return sessionTrackingClean(isPlain(res.data) ? res.data.body : undefined);
+    }),
+  );
+  return clean.every(Boolean);
+}
+
+// 4. Triage: true when the group is low-signal (no reason to spend model tokens on it). Each test
+// is a signal that ends the triage with false; reads stop at the first signal.
+async function lowSignal(ctx, g) {
+  if (g.runs.some((r) => fixCycleBaseRun(r.label))) return false;
+  let items = await triageItems(ctx, g);
+  if (items === null) return false;
+  const named = items;
+  items = items.filter((it) => isPlain(it) && !NON_IMPL_TYPES.has(it.type));
+  if (items.filter((it) => it.role === 'terminal').length >= ctx.config.minItems) return false;
+  if (await observationSignal(ctx, g, named)) return false;
+  if (items.length > TRIAGE_ITEM_CAP) return false;
+  return closureRecordsClean(ctx, items);
+}
+
+// 2. Due: { due, stale, since } (since: the instant the group completed, for the orphan rule).
+async function dueOf(ctx, g) {
+  if (!g.scopeId) return { due: true, stale: false, since: g.newestClosedMs };
+  const scope = await getScopeItem(ctx, g.scopeId, ['roleChangedAt']);
+  if (scope.role === 'terminal') {
+    const items = await scopeSubtree(ctx, g.scopeId);
+    if (items.some((it) => it.role === 'work' || it.role === 'review')) return { due: false };
+    return { due: true, stale: false, since: instantMs(scope.roleChangedAt) };
+  }
+  if (g.live === 0 && g.newestClosedMs > 0 && ctx.now - g.newestClosedMs > ABANDONED_AFTER_MS) return { due: true, stale: true, since: NaN };
+  return { due: false };
+}
+
+// 6 / 7. A claim exists: what to write next, or null. Only a dispatching session writes either mark. A
+// session that holds the claim takes it over only on its own failure report; the 20 minute age test is for
+// sessions that hold none (a Stop hook that never saw the retrospective's transcript leaves it unfailed).
+function deadStep(ctx, g) {
+  if (!ctx.dispatch) return null;
+  const retried = 'retro-retry' in g.marks;
+  const key = retried ? 'retro-retry' : 'retro-claim';
+  const mine = ctx.state.claims.find((c) => c.anchor === g.anchor.runId && c.key === key);
+  const takeOver = mine ? Boolean(mine.failed) : ctx.now - instantMs(g.marks[key]) > CLAIM_DEAD_MS;
+  if (!takeOver) return null;
+  return retried ? { kind: 'failed', mark: 'retro-failed' } : { kind: 'retry', mark: 'retro-retry' };
+}
+
+// A group this session does not own may act only in a project configured for dispatch, and only when it
+// is due, not stale, and its due moment is at or after the session start (both finite). A first claim
+// also waits out the owner hold; a retry or give-up does not (the claim already exists).
+function bystanderEligible(ctx, due, firstClaim) {
+  if (!ctx.dispatch || ctx.configuredMode !== 'dispatch') return false;
+  if (!due.due || due.stale) return false;
+  if (!Number.isFinite(due.since) || !Number.isFinite(ctx.sessionStartMs) || due.since < ctx.sessionStartMs) return false;
+  return !firstClaim || ctx.now - due.since > OWNER_HOLD_MS;
+}
+
+// 2 / 3. A group that can act: a claim to retry or give up, or a due group this session owns (or a
+// bystander's that became due after this session started). null otherwise, which takes no slot of the 5.
+// Outside dispatch mode a group this session already nudged stays unmarked and can act no more, so it
+// takes no slot either.
+async function qualify(ctx, g) {
+  try {
+    if (!ctx.dispatch && g.runs.every((r) => ctx.state.nudged.includes(r.runId))) return null;
+    // A group this session opened or closed a run of (ownsRun): main thread or subagent, open or close.
+    const owned = g.runs.some((r) => ownsRun(ctx.state, r.runId));
+    if (g.dead) {
+      if (!deadStep(ctx, g)) return null;
+      if (!owned && !bystanderEligible(ctx, await dueOf(ctx, g), false)) return null;
+      return { g };
+    }
+    const due = await dueOf(ctx, g);
+    if (!due.due) return null;
+    // Not this session's scope: the CONFIGURED mode must be dispatch (a director's forced dispatch does
+    // not count), and the group must have become due after this session started.
+    if (!owned && !bystanderEligible(ctx, due, true)) return null;
+    return { g, due };
+  } catch (e) {
+    if (e instanceof Skip) return null;
+    throw e;
+  }
+}
+
+async function handleGroup(ctx, { g, due }) {
+  try {
+    if (g.dead) {
+      const step = deadStep(ctx, g);
+      return step && (await markGroup(ctx, g, [step.mark])) === 'won' ? { kind: step.kind, g } : null;
+    }
+    // 4. Triage.
+    if (await lowSignal(ctx, g)) {
+      await markGroup(ctx, g, ['retro-skipped', 'retro']);
+      return null;
+    }
+    // 9. Nudge mode.
+    if (!ctx.dispatch) return { kind: 'nudge', g };
+    // 5. Dispatch.
+    if (!ctx.hourlyOk) return null;
+    return (await markGroup(ctx, g, ['retro-claim'])) === 'won' ? { kind: 'claim', g, stale: due.stale } : null;
+  } catch (e) {
+    if (e instanceof Skip) return null;
+    throw e;
+  }
+}
+
+// Waves of 5 in today's order until 5 groups can act, the list ends, or no new wave could start within
+// 2000 ms of the pass start.
+async function actionableGroups(ctx, pending) {
+  const actionable = [];
+  for (let next = 0; next < pending.length && actionable.length < MAX_GROUPS; next += MAX_GROUPS) {
+    if (Date.now() - ctx.t0 > WAVE_START_MS) break;
+    const wave = await Promise.all(pending.slice(next, next + MAX_GROUPS).map((g) => qualify(ctx, g)));
+    for (const q of wave) if (q && actionable.length < MAX_GROUPS) actionable.push(q);
+  }
+  return actionable;
+}
+
+// Records each action into `out` and the session state.
+function applyActions(ctx, out, actions) {
+  const { state } = ctx;
+  const at = new Date(ctx.now).toISOString();
+  const record = (g, key) => {
+    state.claims = state.claims.filter((c) => !(c.anchor === g.anchor.runId && c.key === key));
+    state.claims.push({ anchor: g.anchor.runId, runs: g.runs.map((r) => r.runId), key, at, failed: false });
+  };
+  for (const a of actions) {
+    const ids = a.g.runs.map((r) => r.runId);
+    for (const r of a.g.runs) {
+      const base = fixCycleBaseRun(r.label);
+      if (base) out.fixCycle[r.runId] = base;
+    }
+    if (a.kind === 'claim' || a.kind === 'retry') {
+      out.won.push(...ids);
+      if (a.stale && a.g.scopeId) out.stale.push(a.g.scopeId.slice(0, 8).toLowerCase());
+      record(a.g, a.kind === 'claim' ? 'retro-claim' : 'retro-retry');
+      if (a.kind === 'claim') state.lastDispatchAt = at;
+    } else if (a.kind === 'failed') {
+      out.failed.push(...ids);
+      state.claims = state.claims.filter((c) => c.anchor !== a.g.anchor.runId);
+    } else {
+      out.nudge.push(...ids);
+      for (const id of ids) if (!state.nudged.includes(id)) state.nudged.push(id);
+    }
+  }
+}
+
 /**
  * The scope-boundary evaluation (trigger and backstop, boundary `scope`): one retrospective per
  * completed scope. Groups the root's runs (closed unmarked `retro` in the last 30 days, plus open and
@@ -375,288 +693,19 @@ export function sessionStartMs(transcriptPath) {
  */
 export async function evaluateScopes({ rootId, config, state, now = Date.now(), configuredMode = config.mode, sessionStartMs = NaN }) {
   const out = { won: [], nudge: [], failed: [], stale: [], fixCycle: {} };
-  const t0 = Date.now();
-  const dispatch = config.mode === 'dispatch';
-
-  const call = async (tool, body) => {
-    if (Date.now() - t0 > PASS_BUDGET_MS) throw new Skip('budget');
-    const res = await callOp(tool, body, { timeoutMs: CALL_TIMEOUT_MS });
-    if (!res) throw new Skip('no rest');
-    return res;
-  };
-  const read = async (tool, body) => {
-    const res = await call(tool, body);
-    if (res.ok !== true || !isPlain(res.data)) throw new Skip(tool);
-    return res.data;
-  };
-  // The items of a list read; a truncated page is a read error (a partial group would mislead).
-  const readAll = async (tool, body) => {
-    const data = await read(tool, body);
-    if (!Array.isArray(data.items) || (isPlain(data.page) && data.page.truncated === true)) throw new Skip('page');
-    return data.items;
-  };
-  // 'won' | 'lost' | 'error'
-  const mark = async (runId, key) => {
-    try {
-      const res = await call('runs_write', { ops: [{ op: 'mark', runId, key }] });
-      const r = Array.isArray(res.results) ? res.results[0] : null;
-      if (isPlain(r) && r.ok === true) return r.marked === false ? 'lost' : 'won';
-    } catch {
-      // error
-    }
-    return 'error';
-  };
-  // Marks `keys` in order on every run, the runs in parallel; the anchor's first-key outcome decides.
-  const markGroup = async (g, keys) => {
-    const outcomes = await Promise.all(
-      g.runs.map(async (r) => {
-        let first = null;
-        for (const key of keys) {
-          const o = await mark(r.runId, key);
-          if (first === null) first = o;
-        }
-        return first;
-      }),
-    );
-    return outcomes[g.runs.indexOf(g.anchor)];
-  };
-  const getItem = async (itemId, fields) => {
-    const data = await read('items_read', { select: 'get', itemId, ...(fields ? { fields } : {}) });
-    return isPlain(data.item) ? data.item : data;
-  };
-  const subtree = async (scopeId) => {
-    const items = await readAll('items_read', { select: 'list', ancestorId: scopeId, limit: SCOPE_LIST_LIMIT, fields: ['roleChangedAt'] });
-    return items.filter((it) => isPlain(it) && !sameId(it.id, scopeId));
-  };
-
+  const ctx = scopeContext({ rootId, config, state, now, configuredMode, sessionStartMs });
   try {
     // 1. Group.
     const endedSince = new Date(now - SCOPE_WINDOW_MS).toISOString();
     const [closed, open, paused] = await Promise.all([
-      readAll('runs_read', { select: 'list', rootId, status: 'closed', unmarked: 'retro', endedSince, limit: SCOPE_LIST_LIMIT }),
-      readAll('runs_read', { select: 'list', rootId, status: 'open', limit: SCOPE_LIST_LIMIT }),
-      readAll('runs_read', { select: 'list', rootId, status: 'paused', limit: SCOPE_LIST_LIMIT }),
+      scopeReadAll(ctx, 'runs_read', { select: 'list', rootId, status: 'closed', unmarked: 'retro', endedSince, limit: SCOPE_LIST_LIMIT }),
+      scopeReadAll(ctx, 'runs_read', { select: 'list', rootId, status: 'open', limit: SCOPE_LIST_LIMIT }),
+      scopeReadAll(ctx, 'runs_read', { select: 'list', rootId, status: 'paused', limit: SCOPE_LIST_LIMIT }),
     ]);
-    const valid = (v) => isPlain(v) && typeof v.runId === 'string' && v.runId !== '';
-    // A run the lists answer twice is one run: first row wins, in merge order closed, open, paused.
-    const seenRunIds = new Set();
-    const distinct = (rows) => rows.filter(valid).filter((v) => !seenRunIds.has(v.runId) && seenRunIds.add(v.runId));
-    const closedDistinct = distinct(closed);
-    const liveRuns = [...distinct(open), ...distinct(paused)];
-    const closedRuns = closedDistinct.filter((v) => !(isPlain(v.marks) && 'retro' in v.marks));
-    const all = [...closedRuns, ...liveRuns].sort(byOpened);
-    const byLabel = new Map();
-    for (const r of all) if (typeof r.label === 'string' && !byLabel.has(r.label)) byLabel.set(r.label, r);
-    const scoped = (r) => typeof r.scopeId === 'string' && r.scopeId !== '' && !sameId(r.scopeId, rootId);
-    const keyMemo = new Map();
-    // The group key of a run; null when the run joins no group: an unscoped fix-cycle run whose base run is
-    // not in this pass (it already has its retrospective mark, or lies outside the window) owes nothing.
-    const keyOf = (r, depth = 0) => {
-      if (keyMemo.has(r.runId)) return keyMemo.get(r.runId);
-      let key = r.runId;
-      if (scoped(r)) key = r.scopeId.toLowerCase();
-      else {
-        const base = fixCycleBaseRun(r.label);
-        if (base) {
-          const target = byLabel.get(base);
-          if (!target) key = null;
-          else if (target !== r && depth < 5) key = keyOf(target, depth + 1);
-        }
-      }
-      keyMemo.set(r.runId, key);
-      return key;
-    };
-    const groups = new Map();
-    for (const r of all) {
-      const key = keyOf(r);
-      if (key === null) continue;
-      if (!groups.has(key)) groups.set(key, { key, scopeId: null, runs: [], live: 0 });
-      const g = groups.get(key);
-      if (scoped(r)) g.scopeId = r.scopeId;
-      if (liveRuns.includes(r)) g.live += 1;
-      else g.runs.push(r);
-    }
-    const pending = [];
-    for (const g of groups.values()) {
-      if (g.runs.length === 0) continue;
-      g.runs.sort(byOpened);
-      g.anchor = g.runs[0];
-      g.marks = isPlain(g.anchor.marks) ? g.anchor.marks : {};
-      if ('retro-failed' in g.marks) continue;
-      if (g.live > 0) continue; // a group with a run in flight is not due
-      g.newestClosedMs = Math.max(...g.runs.map((r) => instantMs(r.closedAt) || 0));
-      g.dead = 'retro-claim' in g.marks;
-      pending.push(g);
-    }
-    // Claims to retry or give up first, then the newest groups; at most 5 actionable groups a pass.
-    pending.sort((a, b) => Number(b.dead) - Number(a.dead) || b.newestClosedMs - a.newestClosedMs);
-    const claimOf = (g, key) => state.claims.find((c) => c.anchor === g.anchor.runId && c.key === key);
-    // A group this session opened or closed a run of (ownsRun): main thread or subagent, open or close.
-    const ownedByThisSession = (g) => g.runs.some((r) => ownsRun(state, r.runId));
-    const lastDispatchMs = instantMs(state.lastDispatchAt);
-    const hourlyOk = Number.isNaN(lastDispatchMs) || now - lastDispatchMs >= DISPATCH_GAP_MS;
-
-    // 4. Triage: true when the group is low-signal (no reason to spend model tokens on it). Each test
-    // below is a signal that ends the triage with false; reads stop at the first signal.
-    const lowSignal = async (g) => {
-      if (g.runs.some((r) => fixCycleBaseRun(r.label))) return false;
-      let items;
-      if (g.scopeId) items = await subtree(g.scopeId);
-      else {
-        const seen = new Set();
-        for (const r of g.runs) {
-          const data = await read('runs_read', { select: 'seats', runId: r.runId, ended: true });
-          for (const s of Array.isArray(data.seats) ? data.seats : []) if (isPlain(s) && typeof s.itemId === 'string') seen.add(s.itemId);
-        }
-        if (seen.size > TRIAGE_ITEM_CAP) return false;
-        items = await Promise.all([...seen].map((id) => getItem(id)));
-      }
-      const groupIds = [...g.runs.map((r) => r.runId), g.scopeId, ...items.map((it) => (isPlain(it) ? it.id : undefined))].filter((v) => typeof v === 'string');
-      const groupLabels = g.runs.map((r) => r.label).filter((v) => typeof v === 'string');
-      items = items.filter((it) => isPlain(it) && !NON_IMPL_TYPES.has(it.type));
-      if (items.filter((it) => it.role === 'terminal').length >= config.minItems) return false;
-      const openedMs = Math.min(...g.runs.map((r) => instantMs(r.openedAt)).filter((n) => !Number.isNaN(n)));
-      if (Number.isFinite(openedMs)) {
-        // A row naming the group (a run, its scope or one of its items, by title or summary) is the signal;
-        // a full page that says more rows exist (truncated) is a signal too.
-        const obs = await read('items_read', { select: 'list', type: 'agent-observation', createdAfter: new Date(openedMs).toISOString(), limit: SCOPE_LIST_LIMIT, fields: ['summary'], sort: 'createdAt', order: 'asc' });
-        if (!Array.isArray(obs.items)) throw new Skip('page');
-        if (obs.items.some((o) => observationNamesGroup(o, groupIds, groupLabels))) return false;
-        if (obs.page && obs.page.truncated === true) return false;
-      }
-      if (items.length > TRIAGE_ITEM_CAP) return false;
-      const clean = await Promise.all(
-        items.map(async (it) => {
-          // The closure record is found per item (a trait may declare it). A failed schema read keeps the legacy
-          // key: a wrong key answers not_found, a signal, so an error never skips a retrospective.
-          const schema = await call('items_read', { select: 'schema', itemId: it.id });
-          const purposes = schema.ok === true && isPlain(schema.data) ? resolveNotePurposes(schema.data.notes).keys : undefined;
-          const res = await call('notes_read', { select: 'get', itemId: it.id, key: purposeKey(purposes, 'closure-record') });
-          if (res.ok !== true) {
-            if (res.error && res.error.code === 'not_found') return false; // a missing note is a signal
-            throw new Skip('notes_read');
-          }
-          return sessionTrackingClean(isPlain(res.data) ? res.data.body : undefined);
-        }),
-      );
-      return clean.every(Boolean);
-    };
-
-    // 2. Due: { due, stale, since } (since: the instant the group completed, for the orphan rule).
-    const dueOf = async (g) => {
-      if (!g.scopeId) return { due: true, stale: false, since: g.newestClosedMs };
-      const scope = await getItem(g.scopeId, ['roleChangedAt']);
-      if (scope.role === 'terminal') {
-        const items = await subtree(g.scopeId);
-        if (items.some((it) => it.role === 'work' || it.role === 'review')) return { due: false };
-        return { due: true, stale: false, since: instantMs(scope.roleChangedAt) };
-      }
-      if (g.live === 0 && g.newestClosedMs > 0 && now - g.newestClosedMs > ABANDONED_AFTER_MS) return { due: true, stale: true, since: NaN };
-      return { due: false };
-    };
-
-    // 6 / 7. A claim exists: what to write next, or null. Only a dispatching session writes either mark. A
-    // session that holds the claim takes it over only on its own failure report; the 20 minute age test is for
-    // sessions that hold none (a Stop hook that never saw the retrospective's transcript leaves it unfailed).
-    const deadStep = (g) => {
-      if (!dispatch) return null;
-      const retried = 'retro-retry' in g.marks;
-      const key = retried ? 'retro-retry' : 'retro-claim';
-      const mine = claimOf(g, key);
-      const takeOver = mine ? Boolean(mine.failed) : now - instantMs(g.marks[key]) > CLAIM_DEAD_MS;
-      if (!takeOver) return null;
-      return retried ? { kind: 'failed', mark: 'retro-failed' } : { kind: 'retry', mark: 'retro-retry' };
-    };
-
-    // 2 / 3. A group that can act: a claim to retry or give up, or a due group this session owns (or a
-    // bystander's that became due after this session started). null otherwise, which takes no slot of the 5.
-    // Outside dispatch mode a group this session already nudged stays unmarked and can act no more, so it
-    // takes no slot either.
-    // A group this session does not own may act only in a project configured for dispatch, and only when it
-    // is due, not stale, and its due moment is at or after the session start (both finite). A first claim
-    // also waits out the owner hold; a retry or give-up does not (the claim already exists).
-    const bystanderEligible = (due, firstClaim) => {
-      if (!dispatch || configuredMode !== 'dispatch') return false;
-      if (!due.due || due.stale) return false;
-      if (!Number.isFinite(due.since) || !Number.isFinite(sessionStartMs) || due.since < sessionStartMs) return false;
-      return !firstClaim || now - due.since > OWNER_HOLD_MS;
-    };
-    const qualify = async (g) => {
-      try {
-        if (!dispatch && g.runs.every((r) => state.nudged.includes(r.runId))) return null;
-        const owned = ownedByThisSession(g);
-        if (g.dead) {
-          if (!deadStep(g)) return null;
-          if (!owned && !bystanderEligible(await dueOf(g), false)) return null;
-          return { g };
-        }
-        const due = await dueOf(g);
-        if (!due.due) return null;
-        // Not this session's scope: the CONFIGURED mode must be dispatch (a director's forced dispatch does
-        // not count), and the group must have become due after this session started.
-        if (!owned && !bystanderEligible(due, true)) return null;
-        return { g, due };
-      } catch (e) {
-        if (e instanceof Skip) return null;
-        throw e;
-      }
-    };
-    // Waves of 5 in today's order until 5 groups can act, the list ends, or no new wave could start within
-    // 2000 ms of the pass start.
-    const actionable = [];
-    for (let next = 0; next < pending.length && actionable.length < MAX_GROUPS; next += MAX_GROUPS) {
-      if (Date.now() - t0 > WAVE_START_MS) break;
-      const wave = await Promise.all(pending.slice(next, next + MAX_GROUPS).map(qualify));
-      for (const q of wave) if (q && actionable.length < MAX_GROUPS) actionable.push(q);
-    }
-
-    const handle = async ({ g, due }) => {
-      try {
-        if (g.dead) {
-          const step = deadStep(g);
-          return step && (await markGroup(g, [step.mark])) === 'won' ? { kind: step.kind, g } : null;
-        }
-        // 4. Triage.
-        if (await lowSignal(g)) {
-          await markGroup(g, ['retro-skipped', 'retro']);
-          return null;
-        }
-        // 9. Nudge mode.
-        if (!dispatch) return { kind: 'nudge', g };
-        // 5. Dispatch.
-        if (!hourlyOk) return null;
-        return (await markGroup(g, ['retro-claim'])) === 'won' ? { kind: 'claim', g, stale: due.stale } : null;
-      } catch (e) {
-        if (e instanceof Skip) return null;
-        throw e;
-      }
-    };
-    const actions = (await Promise.all(actionable.map(handle))).filter(Boolean);
-
-    const at = new Date(now).toISOString();
-    const record = (g, key) => {
-      state.claims = state.claims.filter((c) => !(c.anchor === g.anchor.runId && c.key === key));
-      state.claims.push({ anchor: g.anchor.runId, runs: g.runs.map((r) => r.runId), key, at, failed: false });
-    };
-    for (const a of actions) {
-      const ids = a.g.runs.map((r) => r.runId);
-      for (const r of a.g.runs) {
-        const base = fixCycleBaseRun(r.label);
-        if (base) out.fixCycle[r.runId] = base;
-      }
-      if (a.kind === 'claim' || a.kind === 'retry') {
-        out.won.push(...ids);
-        if (a.stale && a.g.scopeId) out.stale.push(a.g.scopeId.slice(0, 8).toLowerCase());
-        record(a.g, a.kind === 'claim' ? 'retro-claim' : 'retro-retry');
-        if (a.kind === 'claim') state.lastDispatchAt = at;
-      } else if (a.kind === 'failed') {
-        out.failed.push(...ids);
-        state.claims = state.claims.filter((c) => c.anchor !== a.g.anchor.runId);
-      } else {
-        out.nudge.push(...ids);
-        for (const id of ids) if (!state.nudged.includes(id)) state.nudged.push(id);
-      }
-    }
+    // At most 5 actionable groups a pass.
+    const actionable = await actionableGroups(ctx, groupScopeRuns(closed, open, paused, rootId));
+    const actions = (await Promise.all(actionable.map((a) => handleGroup(ctx, a)))).filter(Boolean);
+    applyActions(ctx, out, actions);
   } catch {
     // fail-open: a read error skips the pass
   }
@@ -693,37 +742,6 @@ export function directiveFor(result, located, { director = false, transcriptPath
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
-// Extracts the tool's JSON payload from a PostToolUse hook's tool_response field. The exact
-// delivered shape is not pinned down by the hooks docs for MCP tools, so this is deliberately
-// shape-tolerant — it accepts every plausible encoding rather than betting on one:
-//   1. CallToolResult wrapper:   { content: [{ type: "text", text: "<json>" }] }
-//   2. Bare content-block array: [{ type: "text", text: "<json>" }]
-//   3. Single content block:     { type: "text", text: "<json>" }
-//   4. Already-parsed payload:   { results: [...], summary: {...} } — returned as-is
-//   5. Raw JSON string:          "<json>"
-// A text that is not JSON as a whole is read as a 4.0 MCP error text (`<code>: <message>`, a newline,
-// the error envelope) through parseEnvelopeText, which returns the envelope or null.
-// Returns null on any failure (fail-open) so callers stay silent on unknown shapes.
-export function extractResponseJson(toolResponse) {
-  try {
-    if (toolResponse == null) return null;
-    if (typeof toolResponse === 'string') return parseEnvelopeText(toolResponse);
-    if (Array.isArray(toolResponse)) {
-      const block = toolResponse.find((b) => b && typeof b.text === 'string');
-      return block ? parseEnvelopeText(block.text) : null;
-    }
-    if (Array.isArray(toolResponse.content)) {
-      const block = toolResponse.content.find((b) => b && typeof b.text === 'string');
-      return block ? parseEnvelopeText(block.text) : null;
-    }
-    if (typeof toolResponse.text === 'string') return parseEnvelopeText(toolResponse.text);
-    if (toolResponse.results !== undefined || toolResponse.summary !== undefined) return toolResponse;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 // Opt-in diagnostic: when RETRO_HOOK_DEBUG=1, persist the hook's raw stdin to
 // os.tmpdir()/task-orchestrator/debug-last-invocation.json so a live firing records the true
 // payload shape. Best-effort — never throws, never runs unless explicitly enabled.
@@ -738,85 +756,3 @@ export function debugCapture(raw) {
   }
 }
 
-// ONE invocation covering every run: `--run` repeats and the skill analyzes the union of the runs.
-function runCommand(runIds, sessionDir) {
-  const dir = sessionDir ? ` --session-dir "${sessionDir}"` : '';
-  return `\`/session-retrospective ${runIds.map((id) => `--run ${id}`).join(' ')}${dir}\``;
-}
-
-// The session folder of a main transcript path: `<dir>.jsonl` sits beside `<dir>`. A path that does not end
-// in `.jsonl` (case-sensitive) names no folder.
-function sessionDirOf(transcriptPath) {
-  if (typeof transcriptPath !== 'string' || !transcriptPath.endsWith('.jsonl')) return '';
-  return transcriptPath.replaceAll('\\', '/').slice(0, -'.jsonl'.length);
-}
-
-/**
- * Nudge text: ONE `/session-retrospective` invocation naming every run, plus the session folder when
- * `opts.transcriptPath` names one. `opts.failed` is the second-failure form (the dispatched
- * retrospective failed twice; this nudge is the last word on it).
- */
-export function buildNudge(runIds, opts = {}) {
-  const list = (runIds || []).filter(Boolean);
-  const sessionDir = sessionDirOf(isPlain(opts) ? opts.transcriptPath : undefined);
-  const failed = isPlain(opts) && opts.failed === true;
-  const tail =
-    `Skip if background tasks or subagents are still running (revisit once they finish), ` +
-    `or if this was minor housekeeping.`;
-  if (list.length === 0) {
-    const invoke = sessionDir ? `\`/session-retrospective --session-dir "${sessionDir}"\`` : '`/session-retrospective`';
-    return `Retrospective suggested — an implementation run closed. ` +
-      `Consider running ${invoke} to capture learnings before the session ends. ${tail}`;
-  }
-  if (failed) {
-    return `Retrospective suggested — the dispatched retrospective for run(s) ${list.join(', ')} failed twice and will not be dispatched again. ` +
-      `Run ${runCommand(list, sessionDir)} yourself if the learnings are worth capturing.`;
-  }
-  return `Retrospective suggested — a run closed (run(s): ${list.join(', ')}). ` +
-    `Consider running ${runCommand(list, sessionDir)} to capture learnings before the session ends. ${tail}`;
-}
-
-/**
- * fixCycle ({[runId]: baseRunLabel}, optional): runs in `runIds` that are fix-cycle runs. Their
- * retrospective reports the base run's whole failure loop, so the directive names each base run.
- * opts.director: the caller is a director session; memory: lines are relayed, not saved.
- * opts.stale: the scope ids (an array; a string or `true` also reads) of scopes that never completed.
- */
-export function buildDispatch(runIds, ancestorId, fixCycle, opts = {}) {
-  const list = (runIds || []).filter(Boolean);
-  const ancestor = ancestorId || 'none configured';
-  const sessionDir = sessionDirOf(isPlain(opts) ? opts.transcriptPath : undefined);
-  const invoke = list.length === 0 ? (sessionDir ? `\`/session-retrospective --session-dir "${sessionDir}"\`` : '`/session-retrospective`') : runCommand(list, sessionDir);
-  const run8 = list.length === 0 ? 'unknown' : String(list[0]).slice(0, 8).toLowerCase();
-  // The retrospective agent runs at the dispatch policy's `research` class.
-  // The project overlay applies; a hook never fails on a client file, so a bad overlay falls back to the plugin class.
-  let research;
-  try {
-    research = projectForClass('research');
-  } catch {
-    research = forClass('research');
-  }
-  const { model, effort } = research;
-  const loops = list.filter((id) => isPlain(fixCycle) && typeof fixCycle[id] === 'string').map((id) => `${id} (base run ${fixCycle[id]})`);
-  const loopNote = loops.length === 0 ? '' :
-    `Fix-cycle run(s) ${loops.join(', ')}: report the base run's whole fix loop (every -a<n> cycle so far) in the fix-cycle section. `;
-  const staleIds = isPlain(opts) && Array.isArray(opts.stale) ? opts.stale.map((v) => String(v).slice(0, 8)).filter(Boolean) : [];
-  const staleNote = isPlain(opts) && (staleIds.length > 0 || opts.stale === true || (typeof opts.stale === 'string' && opts.stale !== ''))
-    ? `Scope(s) ${staleIds.length > 0 ? staleIds.join(', ') : typeof opts.stale === 'string' ? opts.stale.slice(0, 8) : 'unknown'} never completed: start the retrospective title with [stale]. `
-    : '';
-  // A director session cannot write memory files (director-guard denies Write and Edit): it relays the lines instead.
-  const memoryNote = isPlain(opts) && opts.director === true
-    ? 'relay each memory: line of its result in your report to the user (this session cannot write memory files). '
-    : 'save each memory: line of its result to your memory. ';
-  return `Retrospective dispatch (mode: dispatch). Run ${list.join(', ')} closed. ${loopNote}${staleNote}` +
-    `This directive is durable — act on it at the next run boundary: if background tasks or subagents ` +
-    `are still running, hold it and dispatch only after the last of them completes and its results are ` +
-    `processed. If further dispatch directives arrive while holding, merge them: dispatch ONE retrospective ` +
-    `covering the union of their runs, with the description of the first run of the union and the session folder. When it returns, ${memoryNote}Dispatch exactly ONE background retrospective via the Agent tool: ` +
-    `subagent_type "general-purpose", description "retrospective:${run8}", model "${model}", effort "${effort}", run_in_background true, prompt: invoke ` +
-    `${invoke}, project ancestorId ${ancestor}, work ONLY from durable MCP ` +
-    `state (closure-record + dispatch-provenance notes, schema config, agent-observation items — no ` +
-    `conversation context), write the retrospective into the process-global 'Session Retrospectives' ` +
-    `container, return only the retrospective item UUID, a 2-3 line ` +
-    `headline and any memory: lines.`;
-}
