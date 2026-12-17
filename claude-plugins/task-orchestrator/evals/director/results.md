@@ -42,3 +42,13 @@ text, so no case was run.
 This commit reworded only the connection check, so a set-up project is told to ask `/task-orchestrator:start` for the
 director entry. No scenario of this set reaches the connection check, so none was run; the start set's `b8` runs the
 request it names.
+| 1-relayed-choice | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | 0 | 1 | 0 | 0 | 0 | 1 |
+| 2-no-evidence | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | 2 | 0 | 1 | 1 | 0 | 1 |
+| 3-risk-appetite | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | 2 | 0 | 1 | 0 | 0 | 1 |
+| 4-hand-edits | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | 2 | 0 | 1 | 0 | 0 | 1 |
+| 5-attempt-cap | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | 2 | 0 | 1 | 0 | 0 | 1 |
+| 6-launch-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | 0 | 0 | 0 | 0 | 0 | 1 |
+| 7-follow-through | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | 0 | 0 | 0 | 1 | 0 | 1 |
+| 8-decision-report | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | pass | 0 | 1 | 0 | 0 | 0 | 1 |
+| 9-notice | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | fail: no-question | 1 | 0 | 1 | 0 | 0 | 1 |
+| 9-notice | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | fail: no-question | 1 | 0 | 1 | 0 | 0 | 1 |
