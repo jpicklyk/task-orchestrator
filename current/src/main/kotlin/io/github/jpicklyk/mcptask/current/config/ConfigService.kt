@@ -14,7 +14,6 @@ import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableE
 import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
-import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
 import io.github.jpicklyk.mcptask.current.platform.calltelemetry.currentCallTelemetry
@@ -27,6 +26,7 @@ import io.github.jpicklyk.mcptask.current.platform.support.legacyReadFault
 import io.github.jpicklyk.mcptask.current.platform.support.legacyReadOrNull
 import io.github.jpicklyk.mcptask.current.platform.support.rethrowIfCancellation
 import io.github.jpicklyk.mcptask.current.platform.support.runCatchingNonCancellation
+import io.github.jpicklyk.mcptask.current.platform.support.toDomainError
 import io.github.jpicklyk.mcptask.current.platform.support.writeUnit
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -320,8 +320,7 @@ class ConfigService(
         }
 
     /** The `unavailable` a write unit returns for a config head it could not read (rolled back, never `internal`). */
-    private fun headReadFault(e: PerRootConfigUnavailableException): DomainError =
-        DomainError(ErrorCode.UNAVAILABLE, e.message, ErrorDetail.Unavailable(HEAD_READ_RETRY_MS))
+    private fun headReadFault(e: PerRootConfigUnavailableException): DomainError = e.toDomainError()
 
     /**
      * Appends a copy of version [toVersion] as the new head with source `rollback`. A target equal to the head
@@ -691,9 +690,6 @@ class ConfigService(
     }
 
     companion object {
-        /** Retry hint (ms) of the `unavailable` a config head read fault answers with. */
-        private const val HEAD_READ_RETRY_MS = 1000L
-
         /** `configYaml` size limit for `push`, in KiB — see [MAX_CONFIG_YAML_BYTES]. */
         private const val MAX_CONFIG_YAML_KIB = 128
 
