@@ -3,10 +3,10 @@
 
 import { runOps, reportBlock } from '../run-exec-lib.mjs'
 import { provenance } from './run-verify.mjs'
-import { resolveDispatch } from '../run-planner-lib.mjs'
+import { resolveSeatDispatch as resolveDispatch } from '../../hooks/lib/seat-skills.mjs'
 import { invalid, refused, callError, dataOf, firstError, reportText, PENDING, BAD, runTokenCall } from './run-step-ctx.mjs'
 import { changedFiles, projectSteps, shipAfterMerge } from './run-step-ship.mjs'
-import { REVIEW_FAIL_RE, formatReviewFail } from '../provenance-lib.mjs'
+import { REVIEW_FAIL_RE, formatReviewFail } from './provenance.mjs'
 import { purposeKey } from '../../hooks/lib/note-purpose.mjs'
 import { DISPOSITION_RE } from '../../hooks/lib/parsed-formats.mjs'
 import { handOff, sweepSeats, declaredOwnership, parentMerge, reviewSeatOf, writeConfirmation } from './run-step-common.mjs'

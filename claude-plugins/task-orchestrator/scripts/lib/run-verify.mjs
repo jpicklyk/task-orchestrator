@@ -7,7 +7,7 @@
 // takes one. Its one file read is the core region that wave-core's relativizePath and normalizePath load once
 // per process.
 
-import { formatProvenance, formatExtraSeats, formatReviewFail } from '../provenance-lib.mjs'
+import { formatProvenance, formatExtraSeats, formatReviewFail } from './provenance.mjs'
 import { hasSeatLine, subjectTag } from '../../hooks/lib/parsed-formats.mjs'
 import { STATE_CONTRACT, resolvePlan, findItem, itemRootsOf, appliesToMatch } from './run-kernel.mjs'
 // relativizePath and normalizePath are the core's own copies (verify takes no core parameter).

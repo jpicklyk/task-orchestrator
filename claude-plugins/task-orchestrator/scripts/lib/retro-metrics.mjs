@@ -8,7 +8,7 @@
 
 import { isPlain as isObj } from '../../hooks/lib/plain.mjs';
 import { createHash } from 'node:crypto';
-import { parseProvenance, parseExtraSeats, parseLayerMeters, parseReviewFails, STRUCTURED_RE, FIX_CYCLE_SEAT_RE, REVIEW_FAIL_RE, REVIEW_FAIL_CLASSES } from '../provenance-lib.mjs';
+import { parseProvenance, parseExtraSeats, parseLayerMeters, parseReviewFails, STRUCTURED_RE, FIX_CYCLE_SEAT_RE, REVIEW_FAIL_RE, REVIEW_FAIL_CLASSES } from './provenance.mjs';
 import { TOOLS } from '../../hooks/lib/tool-names.mjs';
 import { readClaudeCodeSection, childBlock } from '../../hooks/lib/config-reader.mjs';
 import { parseDefects, REVIEW_VERDICTS } from '../../hooks/lib/parsed-formats.mjs';

@@ -12,7 +12,7 @@
 // token files runOps names, and adds the right token as the top-level seatToken of each call it sends.
 
 import { extractLastBalancedJson } from './lib/balanced-json.mjs'
-import { FIX_CYCLE_SEAT_RE } from './provenance-lib.mjs'
+import { FIX_CYCLE_SEAT_RE } from './lib/provenance.mjs'
 import { formatCoordinatorReport, REPORT_EVENTS } from './lib/coordinator-report.mjs'
 // The dispatch policy and the seat rule table are the files read here: reseat escalates a fix cycle's
 // effort with the policy; reseat, the review prompt and review-wave args take seat keys from the table.

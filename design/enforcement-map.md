@@ -61,7 +61,7 @@ Paths are relative to `claude-plugins/task-orchestrator/`.
 
 | Id | Check | Harm it prevents | Where | Verdict |
 |---|---|---|---|---|
-| C1 | Run profile and `run_steps` shape; every step must name `step`, `when`, and a `skill` or `rule` | A malformed profile planning a broken run | `scripts/run-planner-lib.mjs` `validateSnapshot` | **keep** |
+| C1 | Run profile and `run_steps` shape; every step must name `step`, `when`, and a `skill` or `rule` | A malformed profile planning a broken run | `scripts/lib/run-snapshot.mjs` `validateSnapshot` | **keep** |
 | C2 | Plan refusals (scratchpad, worktree and branch pairing, method and seat caps, empty admission, size cap, a seat that resolves no model or effort; an item whose type declares no seats is excluded with `no declared seats`, #870); `--out` never overwrites a launched run's plan; the snapshot refuses a failed or unbounded read | A plan that cannot run; losing a live plan; planning on partial state | `scripts/run-planner-lib.mjs`, `scripts/lib/snapshot-builder.mjs` | keep |
 | C3 | Verify: item tag, `Seat:` trailer, owned paths, refs; text encoding | Commits the resume and attribution checks cannot place; cross-item edits; mangled files | `scripts/lib/run-verify.mjs` | keep |
 | C4 | Verify: a writing seat's commit before an earlier stage's last is a finding | An order the schema declared was not followed | `scripts/lib/run-verify.mjs`, in the plan's stage order from `after` | done (#812) |

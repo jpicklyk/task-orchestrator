@@ -4,9 +4,10 @@
 import { reseat } from '../run-exec-lib.mjs'
 import { provenance } from './run-verify.mjs'
 import { collectDispatchMeta, dispatchMetaLabels } from './session-meters.mjs'
-import { resolveDispatch, deriveStages } from '../run-planner-lib.mjs'
+import { deriveStages } from '../run-planner-lib.mjs'
+import { resolveSeatDispatch as resolveDispatch } from '../../hooks/lib/seat-skills.mjs'
 import { callError, dataOf, elementsOf, firstError, reportText, PENDING, BAD, runTokenCall } from './run-step-ctx.mjs'
-import { REVIEW_FAIL_RE, STRUCTURED_RE } from '../provenance-lib.mjs'
+import { REVIEW_FAIL_RE, STRUCTURED_RE } from './provenance.mjs'
 import { assignCall, assignedOk, headOf, keyOf, schemaNote, stageOwns, upsertOrphanAware, laneOf, reReviewSeat } from './run-step-common.mjs'
 
 /**

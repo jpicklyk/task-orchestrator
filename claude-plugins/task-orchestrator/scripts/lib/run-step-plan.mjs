@@ -14,7 +14,8 @@
 import { isPlain as isObj } from '../../hooks/lib/plain.mjs'
 import { next, prompt, stageResult, runOps, reportBlock, reportFields, scanReport } from '../run-exec-lib.mjs'
 import { STATE_CONTRACT, resolvePlan, findItem } from './run-kernel.mjs'
-import { buildPlanDoc, explainPlan, bindRun, validatePlanDoc, validateSnapshot } from '../run-planner-lib.mjs'
+import { buildPlanDoc, explainPlan, bindRun, validatePlanDoc } from '../run-planner-lib.mjs'
+import { validateSnapshot } from './run-snapshot.mjs'
 import { projectFacts } from '../../hooks/lib/config-reader.mjs'
 import { fallbackLine, purposeKey, resolveNotePurposes } from '../../hooks/lib/note-purpose.mjs'
 import {
