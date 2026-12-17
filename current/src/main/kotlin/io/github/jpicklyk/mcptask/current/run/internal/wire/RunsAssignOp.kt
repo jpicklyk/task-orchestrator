@@ -1,15 +1,14 @@
 package io.github.jpicklyk.mcptask.current.run.internal.wire
 
 import io.github.jpicklyk.mcptask.current.model.config.PerRootConfigUnavailableException
-import io.github.jpicklyk.mcptask.current.model.error.DomainError
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
-import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.CallContext
 import io.github.jpicklyk.mcptask.current.platform.call.ScopedIds
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
+import io.github.jpicklyk.mcptask.current.platform.support.toDomainError
 import io.github.jpicklyk.mcptask.current.platform.tool.OpSpec
 import io.github.jpicklyk.mcptask.current.platform.tool.orchestration
 import io.github.jpicklyk.mcptask.current.run.RunStoreProvider
@@ -53,9 +52,6 @@ internal val runsAssignOp =
         execute = { env, ctx, req -> assignSeat(env, ctx, req) }
     )
 
-/** How long a caller waits before retrying when the project config could not be read. */
-private const val CONFIG_RETRY_MS = 1000L
-
 private suspend fun WriteScope<RunStoreProvider>.assignSeat(
     env: RunToolServices,
     ctx: CallContext,
@@ -87,13 +83,7 @@ private suspend fun WriteScope<RunStoreProvider>.assignSeat(
                 is Outcome.Err -> return r
             }
         } catch (e: PerRootConfigUnavailableException) {
-            return Outcome.Err(
-                DomainError(
-                    code = ErrorCode.UNAVAILABLE,
-                    message = "The project config could not be read; retry shortly.",
-                    detail = ErrorDetail.Unavailable(CONFIG_RETRY_MS)
-                )
-            )
+            return Outcome.Err(e.toDomainError())
         }
     return Outcome.Ok(
         buildJsonObject {
