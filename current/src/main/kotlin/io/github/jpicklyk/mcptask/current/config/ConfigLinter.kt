@@ -209,10 +209,20 @@ internal class ConfigLinter(
             subject.notes.forEachIndexed { i, note ->
                 subject.noteProblem(note)?.let { out.add(ConfigViolation(pointer(*base, "notes", i.toString()), it)) }
             }
-            undeclaredNameChecks(subject.notes, subject.rawNotes, base, "notes", "independent_of", { it.independentOf }, subject.declared) { note, seatName ->
+            undeclaredNameChecks(subject.notes, subject.rawNotes, base, "notes", "independent_of", {
+                it.independentOf
+            }, subject.declared) { note, seatName ->
                 "note '${note.key}' is independent_of seat '$seatName', ${subject.scope}; the independence check skips it"
             }
-            undeclaredNameChecks(subject.seats, subject.rawSeats, base, "seats", "after", { it.after }, subject.declared) { seat, seatName ->
+            undeclaredNameChecks(
+                subject.seats,
+                subject.rawSeats,
+                base,
+                "seats",
+                "after",
+                { it.after },
+                subject.declared
+            ) { seat, seatName ->
                 "seat '${seat.name}' lists '$seatName' under after, ${subject.scope}"
             }
         }
@@ -368,6 +378,7 @@ internal class ConfigLinter(
     // L3 duplicate guidance, in document order: every schema's notes, then every trait's notes.
     private fun duplicateGuidance() {
         val occurrences = mutableListOf<Occurrence>()
+
         fun collect(
             section: String,
             owner: String,
