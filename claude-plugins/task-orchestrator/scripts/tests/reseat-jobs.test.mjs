@@ -86,7 +86,7 @@ test('J1: carry-ins need cause carry-in, a non-empty array and carry-in- keys of
 test('J1: argument errors come before the plan is read (an empty id and a bad seat both throw their own message first)', () => {
   const doc = makeDoc()
   assert.throws(() => call(doc, makeResult(doc), 'bad', { cause: 'review' }, ''), /invalid args: seat bad/)
-  assert.throws(() => call(doc, makeResult(doc), 'implementer-a1', { cause: 'review' }, ''))
+  assert.throws(() => call(doc, makeResult(doc), 'implementer-a1', { cause: 'review' }, ''), /invalid args: unknown item/)
 })
 
 // ---- J2 resolveReseatTarget ------------------------------------------------------------------------------------
@@ -182,6 +182,9 @@ test('J4: a base stage with a string protocol gives the reseat the in-phase prot
   assert.ok(out.prompt.includes('protocol.in-phase-seat'))
   assert.equal(out.prompt.includes('protocol.entry-seat'), false)
   assert.deepEqual(impl.transitions, ['start', 'cancel'], 'the plan stage is not mutated')
+  const line = out.prompt.split('\n').find((l) => l.startsWith('TRANSITIONS:'))
+  assert.ok(line && line.includes('triggers from your seat') && line.includes(': cancel.'), line)
+  assert.equal(line.includes('start'), false, 'the reseat clone loses start')
 })
 
 test('J4: a bound plan gets the token file, the runs_write tool and the token part; an unbound plan gets none', () => {
@@ -190,7 +193,8 @@ test('J4: a bound plan gets the token file, the runs_write tool and the token pa
   assert.equal(out.tokenFile, `/scratch/tokens/${SHORT}.implementer.token`)
   assert.ok(out.prompt.includes('SEAT TOKEN: run 8f14e45f-ceea-4672-8a3e-5e8f4a9b7c10.'))
   assert.ok(out.prompt.includes('END SEAT:'))
-  assert.ok(out.prompt.includes('runs_write'))
+  const tools = out.prompt.split('\n').find((l) => l.startsWith('TOOLS: load with ToolSearch select:'))
+  assert.ok(tools.includes('mcp__mcp-task-orchestrator__runs_write'), 'withRunsWriteTool added runs_write to the TOOLS line')
   const unbound = makeDoc()
   const plain = call(unbound, makeResult(unbound), 'implementer-a1', { cause: 'review' })
   assert.equal(plain.tokenFile, null)
@@ -198,11 +202,22 @@ test('J4: a bound plan gets the token file, the runs_write tool and the token pa
 })
 
 test('J4: the seat clone is not entering, and the sibling handoff reads the input result', () => {
+  const sib = itemFixture({ short: 'bbbbbbbb', stages: stages.featureTaskLike() })
   const doc = makeDoc()
-  const out = call(doc, makeResult(doc), 'implementer-a1', { cause: 'review' })
+  doc.args.items.push(sib)
+  const result = makeResult(doc)
+  result.items.push({
+    id: sib.id, short: sib.short, status: 'done', reason: 'ok',
+    stages: sib.stages.map((st) => ({ seat: st.seat, status: 'done', reason: 'ok', modelReported: 'sonnet', notes: [], commits: { pre: '', post: '' }, files: [] })),
+    outputs: { planner: PLANNER_OUT },
+  })
+  const out = call(doc, result, 'implementer-a1', { cause: 'review' })
   assert.ok(out.prompt.includes(`SEAT: implementer-a1 for item item-${SHORT}`))
   assert.equal(out.prompt.includes('ENTRY:'), false)
   assert.ok(out.prompt.includes('HANDOFF from planner:'))
+  assert.ok(out.prompt.includes('SHARED WITH bbbbbbbb: src/x.js.'), 'the sibling planner output of the input result is read')
+  const alone = makeResult(doc)
+  assert.equal(call(doc, alone, 'implementer-a1', { cause: 'review' }).prompt.includes('SHARED WITH'), false)
 })
 
 test('J4: the given carry-ins join the item carry-ins in the prompt without duplicating a plan key', () => {
@@ -261,6 +276,14 @@ test('J5: the commit sentence follows a writing base only; the rewrite and limit
   assert.equal(reader.includes('Rewrite '), false)
 })
 
+test('J5: a breach replay of a row with recorded carry-ins keeps the carry-in clause, which comes before breach', () => {
+  const doc = makeDoc({ list: stages.featureTaskLike() })
+  const row = { seat: 'planner-a1', baseSeat: 'planner', cycle: 1, step: 1, model: 'x', tokens: 'unknown', effort: 'high', cause: 'carry-in', carryIns: ['carry-in-k'], pre: PRE }
+  const out = call(doc, makeResult(doc, { reseats: [row] }), 'planner-a1', { cause: 'breach' })
+  assert.ok(fixLine(out).startsWith('\nFIX CYCLE A1: write section "## Amendment A1" of the item\'s planning note for carry-in notes carry-in-k'), fixLine(out))
+  assert.equal(fixLine(out).includes('breached'), false)
+})
+
 // ---- J6 reseatEffort -------------------------------------------------------------------------------------------
 
 test('J6: a planner base with cause review keeps its base effort; an implementer escalates', () => {
@@ -282,6 +305,40 @@ test('J6: the stop line follows the recorded effort at the ceiling, and only for
   const carry = call(doc, makeResult(doc), 'implementer-a1', { cause: 'carry-in' })
   assert.equal(carry.ceilingReached, false)
   assert.equal(carry.prompt.includes(execLib.CEILING_STOP_LINE), false)
+})
+
+test('J6: the stop line follows the recorded effort of a replayed row, not the recomputed one', () => {
+  const row = (effort) => ({ seat: 'implementer-a1', baseSeat: 'implementer', cycle: 1, step: 1, model: 'x', tokens: 'unknown', effort, cause: 'review', pre: PRE })
+  const stop = execLib.CEILING_STOP_LINE
+  const low = makeDoc({ list: stages.featureTaskLike() })
+  stageOf(low, 'implementer').dispatch.effort = 'low'
+  const atCeiling = call(low, makeResult(low, { reseats: [row('high')] }), 'implementer-a1', { cause: 'review' })
+  assert.equal(atCeiling.effort, 'high')
+  assert.ok(atCeiling.prompt.includes(stop), 'recorded effort at the ceiling gives the line though the recomputed one is below it')
+  const med = makeDoc({ list: stages.featureTaskLike() })
+  const below = call(med, makeResult(med, { reseats: [row('low')] }), 'implementer-a1', { cause: 'review' })
+  assert.equal(below.effort, 'low')
+  assert.equal(below.prompt.includes(stop), false, 'recorded effort below the ceiling gives no line though the recomputed one is at it')
+  const max = makeDoc({ list: stages.featureTaskLike() })
+  stageOf(max, 'implementer').dispatch.effort = 'max'
+  const above = call(max, makeResult(max, { reseats: [row('max')] }), 'implementer-a1', { cause: 'review' })
+  assert.equal(above.ceilingReached, true)
+  assert.equal(above.prompt.includes(stop), false, 'an effort above the ceiling gets no line')
+})
+
+test('J6: on a Method B plan the stop line comes before the addendum, which is rendered for the non-entering seat', () => {
+  const doc = makeDoc({ list: stages.featureTaskLike() })
+  doc.meta = { method: 'B' }
+  const out = call(doc, makeResult(doc), 'implementer-a1', { cause: 'review' })
+  const iStop = out.prompt.indexOf(execLib.CEILING_STOP_LINE)
+  const iB = out.prompt.indexOf('METHOD B RETURN')
+  assert.ok(iStop >= 0 && iB > iStop, 'stop line, then the Method B addendum')
+  const schemaLine = out.prompt.slice(iB).split('\n').find((l) => l.startsWith('Envelope JSON schema: '))
+  const schema = JSON.parse(schemaLine.slice('Envelope JSON schema: '.length))
+  assert.equal(schema.required.includes('entry'), false, 'the renamed stage does not enter')
+  const base = makeDoc({ list: stages.featureTaskLike() })
+  base.meta = { method: 'B' }
+  assert.equal(stageOf(base, 'implementer').enters, true)
 })
 
 test('J6: a base stage without an effort throws, and a replay returns the recorded step and effort', () => {
