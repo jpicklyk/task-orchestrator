@@ -97,6 +97,8 @@ import { locateConfig } from './config-locator.mjs';
 import { phaseGuardMarkerPath, readPhaseGuardMarker, updatePhaseGuardMarker, contextSeatOf, unresolvedReadsPath, readUnresolvedReads } from './phase-guard-record.mjs';
 import { isHeadlessIteration } from './execution-mode.mjs';
 import { seatNameFor } from './lib/seat-skills.mjs';
+import { noteOwner } from './lib/note-purpose.mjs';
+import { isPlain } from './lib/plain.mjs';
 import { REFUSAL_POINTS, REFUSAL_CHECKS, LOG_TIMEOUT_MS, refusalTag, reportRefusal } from './lib/refusal-log.mjs';
 
 const MAX_BLOCKS_PER_AGENT = 2;
@@ -181,12 +183,10 @@ function decisionNoteKeys(schema) {
   return new Set(notes.filter((n) => n && n.satisfiedBy && typeof n.satisfiedBy === 'object').map((n) => n.key));
 }
 
-/** The served owner of a note key (`owningSeat`, else its declared `seat`), or null. */
-function servedOwnerOf(schema, key) {
-  const n = schema.notes.find((e) => e && e.key === key);
-  if (!n) return null;
-  if (typeof n.owningSeat === 'string') return n.owningSeat;
-  return typeof n.seat === 'string' ? n.seat : null;
+/** The owner of the entry for `key` in a list of served note entries (noteOwner's rule), or null. The schema read serves
+ * `owningSeat`; the context view's entries carry the declared `seat` only. */
+function ownerOfKey(entries, key) {
+  return noteOwner(Array.isArray(entries) ? entries.find((e) => isPlain(e) && e.key === key) : null);
 }
 
 export const INERT_MESSAGE =
@@ -246,6 +246,71 @@ function handbackReason(blockers, served) {
     `Fill them via notes_write (op "upsert"), then hand back again. ` +
     `If something blocks you, say what blocks you in the report and hand back again.`
   );
+}
+
+/**
+ * What one gate blocks the stopping agent on: `{ gate, missing, hintValid, violationBlockers, seat }`, or null when it
+ * blocks nothing (a phase that never blocks, another seat's phase, nothing owed). Pure; it never catches, so a throw
+ * reaches main's catch and the guard fails open for every gate. `schema` is the item's served schema (or null/undefined),
+ * `agentType` the normalized string ('' when absent).
+ */
+export function blockerFor(gate, schema, agentType) {
+  if (!BLOCKING_ROLES.has(gate.role)) return null; // queue/blocked/terminal — never blocks
+  // A seat of the item only ever answers for the phase it is declared in: still fetched above, but
+  // never named as a blocker outside it (e.g. a reviewer stopping on a work-phase item).
+  // The stopping seat: with the item's served schema, the declared seat (any phase) the agent type names, which
+  // blocks only in its own phase and only on the notes it owns; without it, the context view's facts.
+  const seatFacts = agentType ? seatSchema(schema) : null;
+  const declared = seatFacts ? seatNameFor({ agentType, seats: seatFacts.seats }) : null;
+  if (declared && !seatFacts.seats.some((x) => x && x.name === declared && x.phase === gate.role)) return null;
+  const identity = declared ? { seat: declared, declared: true } : contextSeatOf({ agentType, seats: gate.seats, schema: gate.schema });
+  const seat = identity.seat;
+  if (identity.declared && !seat) return null;
+  const rawMissing = Array.isArray(gate.gateStatus?.missing) ? gate.gateStatus.missing : [];
+  const normalizedMissing = rawMissing.map(missingKey).filter(Boolean);
+  const stopSeat = seat;
+  const buckets = gate.gateStatus?.missingBySeat;
+  const bucketMode =
+    buckets !== null && typeof buckets === 'object' && !Array.isArray(buckets) &&
+    stopSeat !== null &&
+    Array.isArray(gate.seats) && gate.seats.some((s) => s && s.name === stopSeat) &&
+    (buckets[stopSeat] === undefined || Array.isArray(buckets[stopSeat]));
+  // Without buckets, a missing note whose served owner (owningSeat) is another declared seat is that seat's to
+  // write, never this one's (decision 0024: the server's owner decides, no key list by seat name).
+  const declaredNames = Array.isArray(gate.seats) ? gate.seats.map((s) => s && s.name).filter((n) => typeof n === 'string') : [];
+  const othersNote = (key) => {
+    const owner = ownerOfKey(gate.schema, key);
+    return stopSeat !== null && owner !== null && owner !== stopSeat && owner !== 'orchestrator' && declaredNames.includes(owner);
+  };
+  const owed = bucketMode
+    ? (buckets[stopSeat] ?? []).map(missingKey).filter(Boolean)
+    : declared
+      ? normalizedMissing.filter((key) => ownerOfKey(seatFacts.notes, key) === declared)
+      : normalizedMissing.filter((key) => !othersNote(key));
+  const decided = decisionNoteKeys(schema);
+  const missing = owed.filter((key) => !decided.has(key));
+
+  // A2: only a REJECT-mode block can ever contribute a violation-based blocker. `canAdvance`
+  // alone is not the signal — it is also false whenever the gate's raw `missing` list is
+  // non-empty (warn mode with missing notes included), so gating on `canAdvance === false`
+  // by itself would report warn-mode missing-note findings as independence blockers. Only
+  // when the raw missing list is EMPTY does `canAdvance === false` imply a genuine
+  // reject-mode independence block. Within that, only this agent's OWN seat's non-waived
+  // violations are named (`!seat` keeps the pre-A1 role-agnostic fallback for an
+  // unrecognised/legacy agent_type, same convention the seat-role filter above uses); a
+  // waived entry, or one raised against a different seat, never blocks here either.
+  const rawViolations = Array.isArray(gate.gateStatus?.violations) ? gate.gateStatus.violations : null;
+  const violationBlockers =
+    rawViolations && rawMissing.length === 0 && gate.gateStatus?.canAdvance === false
+      ? rawViolations.filter((v) => v && v.waived !== true && (!seat || v.seat === seat))
+      : [];
+
+  if (missing.length === 0 && violationBlockers.length === 0) return null;
+  // The DTO's skillPointer/guidanceKey describe only the FIRST raw missing key; only surface
+  // them when that key survived the bucket filter above, and only when there IS a missing
+  // note (a violations-only block has no note-fill hint to attach).
+  const hintValid = missing.length > 0 && missing[0] === normalizedMissing[0];
+  return { gate, missing, hintValid, violationBlockers, seat };
 }
 
 async function main() {
@@ -324,70 +389,8 @@ async function main() {
       // makes gate.role diverge from enteredRole, so this item is skipped rather than blocking on
       // a phase this agent never owned.
       if (enteredRole && gate.role !== enteredRole) continue;
-      if (!BLOCKING_ROLES.has(gate.role)) continue; // queue/blocked/terminal — never blocks
-      // A seat of the item only ever answers for the phase it is declared in: still fetched above, but
-      // never named as a blocker outside it (e.g. a reviewer stopping on a work-phase item).
-      // The stopping seat: with the item's served schema, the declared seat (any phase) the agent type names, which
-      // blocks only in its own phase and only on the notes it owns; without it, the context view's facts.
-      const schema = schemaByItem.get(gate.itemId);
-      const served = agentType ? seatSchema(schema) : null;
-      const declared = served ? seatNameFor({ agentType: hookInput.agent_type, seats: served.seats }) : null;
-      if (declared && !served.seats.some((x) => x && x.name === declared && x.phase === gate.role)) continue;
-      const identity = declared ? { seat: declared, declared: true } : contextSeatOf({ agentType: hookInput.agent_type, seats: gate.seats, schema: gate.schema });
-      const seat = identity.seat;
-      if (identity.declared && !seat) continue;
-      const rawMissing = Array.isArray(gate.gateStatus?.missing) ? gate.gateStatus.missing : [];
-      const normalizedMissing = rawMissing.map(missingKey).filter(Boolean);
-      const stopSeat = seat;
-      const buckets = gate.gateStatus?.missingBySeat;
-      const bucketMode =
-        buckets !== null && typeof buckets === 'object' && !Array.isArray(buckets) &&
-        stopSeat !== null &&
-        Array.isArray(gate.seats) && gate.seats.some((s) => s && s.name === stopSeat) &&
-        (buckets[stopSeat] === undefined || Array.isArray(buckets[stopSeat]));
-      // Without buckets, a missing note whose served owner (owningSeat) is another declared seat is that seat's to
-      // write, never this one's (decision 0024: the server's owner decides, no key list by seat name).
-      const declaredNames = Array.isArray(gate.seats) ? gate.seats.map((s) => s && s.name).filter((n) => typeof n === 'string') : [];
-      const ownerOf = (key) => {
-        const n = Array.isArray(gate.schema) ? gate.schema.find((e) => e && e.key === key) : null;
-        if (!n) return null;
-        // The schema read serves `owningSeat`; the context view serves the entry's declared `seat`.
-        if (typeof n.owningSeat === 'string') return n.owningSeat;
-        return typeof n.seat === 'string' ? n.seat : null;
-      };
-      const othersNote = (key) => {
-        const owner = ownerOf(key);
-        return stopSeat !== null && owner !== null && owner !== stopSeat && owner !== 'orchestrator' && declaredNames.includes(owner);
-      };
-      const owed = bucketMode
-        ? (buckets[stopSeat] ?? []).map(missingKey).filter(Boolean)
-        : declared
-          ? normalizedMissing.filter((key) => servedOwnerOf(served, key) === declared)
-          : normalizedMissing.filter((key) => !othersNote(key));
-      const decided = decisionNoteKeys(schema);
-      const missing = owed.filter((key) => !decided.has(key));
-
-      // A2: only a REJECT-mode block can ever contribute a violation-based blocker. `canAdvance`
-      // alone is not the signal — it is also false whenever the gate's raw `missing` list is
-      // non-empty (warn mode with missing notes included), so gating on `canAdvance === false`
-      // by itself would report warn-mode missing-note findings as independence blockers. Only
-      // when the raw missing list is EMPTY does `canAdvance === false` imply a genuine
-      // reject-mode independence block. Within that, only this agent's OWN seat's non-waived
-      // violations are named (`!seat` keeps the pre-A1 role-agnostic fallback for an
-      // unrecognised/legacy agent_type, same convention the seat-role filter above uses); a
-      // waived entry, or one raised against a different seat, never blocks here either.
-      const rawViolations = Array.isArray(gate.gateStatus?.violations) ? gate.gateStatus.violations : null;
-      const violationBlockers =
-        rawViolations && rawMissing.length === 0 && gate.gateStatus?.canAdvance === false
-          ? rawViolations.filter((v) => v && v.waived !== true && (!seat || v.seat === seat))
-          : [];
-
-      if (missing.length === 0 && violationBlockers.length === 0) continue;
-      // The DTO's skillPointer/guidanceKey describe only the FIRST raw missing key; only surface
-      // them when that key survived the bucket filter above, and only when there IS a missing
-      // note (a violations-only block has no note-fill hint to attach).
-      const hintValid = missing.length > 0 && missing[0] === normalizedMissing[0];
-      blockers.push({ gate, missing, hintValid, violationBlockers, seat });
+      const b = blockerFor(gate, schemaByItem.get(gate.itemId), agentType);
+      if (b) blockers.push(b);
     }
 
     if (blockers.length === 0) {
