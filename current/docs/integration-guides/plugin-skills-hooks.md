@@ -33,7 +33,7 @@ Third-party marketplaces do not auto-update, so you upgrade on purpose: `/plugin
 task-orchestrator-marketplace`, then `/plugin update task-orchestrator@task-orchestrator-marketplace` (and the same for
 `task-orchestrator-engineering`). A marketplace name registers once, so switching channels means
 `/plugin marketplace remove task-orchestrator-marketplace` and an add at the new ref. The server image tags follow the
-same names: `X.Y.Z` pins, `X.Y` and `X` follow a line, `latest` is the newest stable release, and `X.Y.Z-rc.N` is a candidate.
+same names: `X.Y.Z` pins, `X.Y` and `X` follow a line, `latest` is the newest stable release, and `vX.Y.Z-rc.N` (with the `v`) is a candidate.
 
 ### Compatibility with the server
 
