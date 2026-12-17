@@ -13,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.platform.call.CallContext
 import io.github.jpicklyk.mcptask.current.platform.call.ScopedIds
 import io.github.jpicklyk.mcptask.current.platform.support.IdRef
+import io.github.jpicklyk.mcptask.current.platform.support.configUnavailableError
 import java.util.UUID
 
 /**
@@ -81,12 +82,7 @@ internal object AdvanceSupport {
         )
 
     /** A per-root config read failed before anything was written: the element is shed with a retry hint. */
-    fun configUnavailable(message: String?): DomainError =
-        DomainError(
-            code = ErrorCode.UNAVAILABLE,
-            message = message?.takeIf { it.isNotBlank() } ?: "The project configuration is temporarily unavailable.",
-            detail = ErrorDetail.Unavailable(CONFIG_RETRY_AFTER_MS),
-        )
+    fun configUnavailable(message: String?): DomainError = configUnavailableError(message)
 
     /**
      * [error] with every `invalid_request` field pointer rooted at `/` (the services name fields without a leading
@@ -102,6 +98,4 @@ internal object AdvanceSupport {
 
     /** The trigger for the parsed wire name. */
     fun userTrigger(wire: String): Trigger.User = checkNotNull(Trigger.User.parse(wire)) { "unknown trigger $wire" }
-
-    const val CONFIG_RETRY_AFTER_MS = 1000L
 }

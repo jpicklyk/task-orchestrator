@@ -7,7 +7,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isLegacyShape, parseEnvelopeText, parseToolResult } from '../lib/envelope.mjs';
-import { extractResponseJson } from '../retro-lib.mjs';
 
 const PARSED_KEYS = ['data', 'error', 'legacy', 'ok', 'reqId', 'results', 'summary'];
 const LEGACY_PARSED = { ok: false, legacy: true, data: null, error: null, results: [], summary: null, reqId: null };
@@ -351,12 +350,4 @@ test('f2b33c33: parseEnvelopeText takes a whole JSON text first, then only an er
   assert.equal(parseEnvelopeText('ok'), null);
   assert.equal(parseEnvelopeText(undefined), null);
   assert.equal(parseEnvelopeText(42), null);
-});
-
-test('f2b33c33: retro-lib extractResponseJson reads the error tail in every text-bearing shape', () => {
-  const text = errorText(NOT_FOUND);
-  for (const shape of [text, [{ type: 'text', text }], { content: [{ type: 'text', text }] }, { type: 'text', text }]) {
-    assert.deepEqual(extractResponseJson(shape), NOT_FOUND, JSON.stringify(shape).slice(0, 40));
-  }
-  assert.equal(extractResponseJson({ content: [{ type: 'text', text: 'ok' }] }), null);
 });

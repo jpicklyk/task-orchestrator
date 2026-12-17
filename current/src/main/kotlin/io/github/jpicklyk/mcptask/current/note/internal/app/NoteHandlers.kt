@@ -42,9 +42,6 @@ import java.util.UUID
 object NoteHandlers {
     private val ROLES = setOf("queue", "work", "review")
 
-    /** `retryAfterMs` of an `unavailable` caused by an unreadable per-root config. */
-    private const val CONFIG_RETRY_MS = 1000L
-
     /** The fixed reason of an `upsert` that sets `bodyFromFile` on a surface other than MCP. */
     const val BODY_FROM_FILE_MCP_ONLY = "bodyFromFile is available over MCP only; send the note text inline in body"
 
@@ -166,13 +163,7 @@ object NoteHandlers {
                 )
             } catch (e: PerRootConfigUnavailableException) {
                 // Resolving the item's schema (maxLength, note limits) failed with no last-known-good config: nothing was stored.
-                return Outcome.Err(
-                    DomainError(
-                        code = ErrorCode.UNAVAILABLE,
-                        message = "The project config could not be read; retry shortly.",
-                        detail = ErrorDetail.Unavailable(CONFIG_RETRY_MS)
-                    )
-                )
+                return Outcome.Err(e.toDomainError())
             } catch (e: PerRootConfigInvalidException) {
                 // The head config cannot be loaded (fail closed): nothing was stored.
                 return Outcome.Err(e.toDomainError())
@@ -209,13 +200,7 @@ object NoteHandlers {
                 env.noteCommandService.delete(itemId, req.key, expected, caller, ctx.seat?.seat, SeatCaller.of(ctx))
             } catch (e: PerRootConfigUnavailableException) {
                 // Resolving the item's schema (the key's `shared` flag) failed with no last-known-good config: nothing was deleted.
-                return Outcome.Err(
-                    DomainError(
-                        code = ErrorCode.UNAVAILABLE,
-                        message = "The project config could not be read; retry shortly.",
-                        detail = ErrorDetail.Unavailable(CONFIG_RETRY_MS)
-                    )
-                )
+                return Outcome.Err(e.toDomainError())
             } catch (e: PerRootConfigInvalidException) {
                 return Outcome.Err(e.toDomainError())
             }
