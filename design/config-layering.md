@@ -63,7 +63,7 @@ Files the plugin reads from the checkout beside the project config. The server n
 
 ### `run-profile.json`
 
-One file with one reader (the run-wave snapshot), so it is split by section, not by file: its contract names the zone of every field. **Today** the contract exists only as the validator in `claude-plugins/task-orchestrator/scripts/run-planner-lib.mjs` (`validateSnapshot`, the `profile.*` checks); **target**, it is a "Run profile" section of `config-format.md`, and the code keeps validating it.
+One file with one reader (the run-wave snapshot), so it is split by section, not by file: its contract names the zone of every field. **Today** the contract exists only as the validator in `claude-plugins/task-orchestrator/scripts/lib/run-snapshot.mjs` (`validateSnapshot`, the `profile.*` checks); **target**, it is a "Run profile" section of `config-format.md`, and the code keeps validating it.
 
 | Field | Zone | Note |
 |---|---|---|

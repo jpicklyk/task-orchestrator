@@ -7,7 +7,7 @@
 import { isPlain } from '../../hooks/lib/plain.mjs'
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { worktreeKey } from '../run-planner-lib.mjs'
+import { worktreeKey } from './run-kernel.mjs'
 
 export class CleanupError extends Error {
   constructor(code, message) {

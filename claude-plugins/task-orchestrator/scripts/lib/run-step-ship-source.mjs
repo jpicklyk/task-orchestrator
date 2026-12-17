@@ -3,7 +3,8 @@
 // none is guessed. Nothing records which worktrees a run created, so a rebuilt folder claims none. Pure except through
 // the step context.
 
-import { servedRunSteps, worktreeKey } from '../run-planner-lib.mjs'
+import { servedRunSteps } from './run-snapshot.mjs'
+import { worktreeKey } from './run-kernel.mjs'
 import { PENDING, SHIP_DOC_CONTRACT, dataOf, elementsOf, firstError, isAbsolute, normDir } from './run-step-ctx.mjs'
 
 export const SHIP_REQUEST_CONTRACT = 'run-wave/ship-request-v1'

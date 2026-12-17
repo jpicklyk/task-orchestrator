@@ -6,7 +6,7 @@
 // The stage-result handler reads the run's token files solely to redact them (with any
 // seatToken/orchestratorToken/coordinatorToken key) from the state it prints; nothing renders them.
 
-import { parseExtraSeats } from './provenance-lib.mjs'
+import { parseExtraSeats } from './lib/provenance.mjs'
 import { STATE_CONTRACT, resolvePlan, findItem, selectPostRunSteps, POST_RUN_WHEN } from './lib/run-kernel.mjs'
 import {
   initState, checkState, next, prompt, stageResult, scanReport, resultFromState, reseat, RESEAT_CAUSES,

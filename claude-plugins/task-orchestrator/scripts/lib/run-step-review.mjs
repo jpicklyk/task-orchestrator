@@ -5,7 +5,7 @@
 import { reviewPrompt, reviewWaveArgs, reseat } from '../run-exec-lib.mjs'
 import { laneReviewNotes } from './run-kernel.mjs'
 import { verify, provenance, ownedDiffCommand } from './run-verify.mjs'
-import { resolveDispatch } from '../run-planner-lib.mjs'
+import { resolveSeatDispatch as resolveDispatch } from '../../hooks/lib/seat-skills.mjs'
 import { invalid, dataOf, firstError, reportText, PENDING, BAD, runTokenCall, updatePhaseOps } from './run-step-ctx.mjs'
 import { fixSeatsOf, ownerServedOf, handOff, laneOf, headOf, keyOf, schemaNote, reReviewSeat, assignCall, assignedOk, writeConfirmation } from './run-step-common.mjs'
 import { fixSeat, recordReviewFail, ruleReviewFail, writeCycleProvenance } from './run-step-fix-cycle.mjs'

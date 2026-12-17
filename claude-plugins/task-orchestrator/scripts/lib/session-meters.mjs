@@ -5,7 +5,7 @@
 // Pure except the functions that take an injected io, which they call only to list and read transcripts.
 
 import { transcriptMeters } from './meters.mjs'
-import { FIX_CYCLE_SEAT_RE } from '../provenance-lib.mjs'
+import { FIX_CYCLE_SEAT_RE } from './provenance.mjs'
 
 // ---------------------------------------------------------------------------------------
 // Dispatch meta: one run's subagent transcripts, by label
