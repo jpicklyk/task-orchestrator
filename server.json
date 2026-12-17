@@ -7,11 +7,11 @@
     "url": "https://github.com/jpicklyk/task-orchestrator.git",
     "source": "github"
   },
-  "version": "4.0.2",
+  "version": "5.0.0",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/jpicklyk/task-orchestrator:4.0.2",
+      "identifier": "ghcr.io/jpicklyk/task-orchestrator:5.0.0",
       "transport": {
         "type": "stdio"
       },

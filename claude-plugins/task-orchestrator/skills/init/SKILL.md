@@ -49,7 +49,7 @@ On a knowledge connection, `context` does not exist; read a depth-0 page instead
 
 If the Task Orchestrator MCP tools are absent or the call errors, stop and point the user to `/task-orchestrator:start`.
 
-On an orchestration connection, then confirm the server is 4.x: `runs_read` must be among the tools you can call (a 3.x server has no run tools). If it is absent, the server is 3.x or older and this plugin's majors do not match it: stop and point the user to `/task-orchestrator:start`, asking to upgrade the server (the "Upgrading from 3.x" step of `task-orchestrator:configure-server`). A knowledge connection skips this check; it exists only on a 4.x server.
+On an orchestration connection, then confirm the server is 5.x: `runs_read` must be among the tools you can call (a 3.x server has no run tools). If it is absent, the server is 3.x or older and this plugin's majors do not match it: stop and point the user to `/task-orchestrator:start`, asking to upgrade the server (the "Upgrading from 3.x" step of `task-orchestrator:configure-server`). A knowledge connection skips this check; it exists only on a 5.x server.
 
 ## Step 2 - Register the MCP entries
 

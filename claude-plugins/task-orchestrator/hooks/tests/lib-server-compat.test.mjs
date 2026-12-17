@@ -44,15 +44,15 @@ function assertOneLineWarning(w, label) {
 
 // ---- S17 assessServer ----
 
-test('S17: compatible docs (major 4 with seats) -> null', () => {
-  for (const v of ['4.0.0', '4.1.0-SNAPSHOT', '4', '4.0.0+build.5', '4-rc1', '4.99.99', '4.']) {
+test('S17: compatible docs (major 5 with seats) -> null', () => {
+  for (const v of ['5.0.0', '5.1.0-SNAPSHOT', '5', '5.0.0+build.5', '5-rc1', '5.99.99', '5.']) {
     assert.equal(assessServer(doc(v)), null, v);
   }
 });
 
 test('S17: features may contain other entries around seats and still be compatible', () => {
-  assert.equal(assessServer(doc('4.0.0', ['rules', 'seats'])), null);
-  assert.equal(assessServer(doc('4.0.0', ['seats'])), null);
+  assert.equal(assessServer(doc('5.0.0', ['rules', 'seats'])), null);
+  assert.equal(assessServer(doc('5.0.0', ['seats'])), null);
 });
 
 test('S17: a 3.x server -> one line naming the reported version', () => {
@@ -61,8 +61,8 @@ test('S17: a 3.x server -> one line naming the reported version', () => {
   assert.ok(w.includes('3.16.0'), w);
 });
 
-test('S17 probe: majors 40, 5, 0 and 14 and malformed prefixes are NOT compatible and name their version', () => {
-  for (const v of ['40.0.0', '5.0.0', '0.4.0', '14.0.0', '4x', 'v4.0.0']) {
+test('S17 probe: majors 40, 4, 0 and 14 and malformed prefixes are NOT compatible and name their version', () => {
+  for (const v of ['40.0.0', '4.0.2', '0.5.0', '15.0.0', '5x', 'v5.0.0']) {
     const w = assessServer(doc(v));
     assertOneLineWarning(w, v);
     assert.ok(w.includes(v), v + ': ' + w);
@@ -70,25 +70,25 @@ test('S17 probe: majors 40, 5, 0 and 14 and malformed prefixes are NOT compatibl
 });
 
 test('S17: a missing, unusable or non-string version -> warning naming "unknown"', () => {
-  for (const d of [doc(undefined), doc('unknown'), doc(''), doc(4), doc(null), doc({ major: 4 }), doc(['4.0.0'])]) {
+  for (const d of [doc(undefined), doc('unknown'), doc(''), doc(5), doc(null), doc({ major: 5 }), doc(['5.0.0'])]) {
     const w = assessServer(d);
     assertOneLineWarning(w, JSON.stringify(d));
     assert.ok(w.includes('unknown'), `${JSON.stringify(d)}: ${w}`);
   }
 });
 
-test('S17: major 4 but features missing, empty, not an array, or lacking exact seats -> warning', () => {
+test('S17: major 5 but features missing, empty, not an array, or lacking exact seats -> warning', () => {
   const bad = [[], 'seats', { seats: true }, ['Seats'], ['SEATS'], ['seats '], [' seats'], ['seat'], ['dispatchBySeat', 'rules'], null];
   for (const features of bad) {
-    const w = assessServer(doc('4.0.0', features));
+    const w = assessServer(doc('5.0.0', features));
     assertOneLineWarning(w, JSON.stringify(features));
-    assert.ok(w.includes('4.0.0'), `${JSON.stringify(features)}: ${w}`);
+    assert.ok(w.includes('5.0.0'), `${JSON.stringify(features)}: ${w}`);
   }
-  const noFeatures = doc('4.0.0');
+  const noFeatures = doc('5.0.0');
   delete noFeatures.features;
   const w = assessServer(noFeatures);
   assertOneLineWarning(w, 'features key absent');
-  assert.ok(w.includes('4.0.0'), w);
+  assert.ok(w.includes('5.0.0'), w);
 });
 
 test('S17: a doc that is not an object -> null (nothing to assess)', () => {
@@ -131,9 +131,9 @@ function wellKnownHandler(body, status = 200) {
   };
 }
 
-test('checkServer: composes wellKnown and assessServer (3.x -> warning, 4.x+seats -> null)', async () => {
+test('checkServer: composes wellKnown and assessServer (3.x -> warning, 5.x+seats -> null)', async () => {
   const old = await startFake(wellKnownHandler(doc('3.16.0')));
-  const cur = await startFake(wellKnownHandler(doc('4.0.0')));
+  const cur = await startFake(wellKnownHandler(doc('5.0.0')));
   try {
     const warn = await checkServer({ baseUrl: old.base });
     assertOneLineWarning(warn, 'checkServer 3.16.0');
@@ -273,8 +273,8 @@ test('S19: a 3.x server -> session-start adds a systemMessage naming the version
   }
 });
 
-test('S19: a 4.0.0 server advertising seats -> no systemMessage at all', async () => {
-  const fake = await startFake(wellKnownHandler(doc('4.0.0')));
+test('S19: a 5.0.0 server advertising seats -> no systemMessage at all', async () => {
+  const fake = await startFake(wellKnownHandler(doc('5.0.0')));
   try {
     const res = await runSessionStart({ apiUrl: fake.base });
     assert.equal(res.status, 0, res.stderr);
@@ -286,13 +286,13 @@ test('S19: a 4.0.0 server advertising seats -> no systemMessage at all', async (
   }
 });
 
-test('S19: a 4.0.0 server WITHOUT seats -> warning line', async () => {
-  const fake = await startFake(wellKnownHandler(doc('4.0.0', ['rules'])));
+test('S19: a 5.0.0 server WITHOUT seats -> warning line', async () => {
+  const fake = await startFake(wellKnownHandler(doc('5.0.0', ['rules'])));
   try {
     const res = await runSessionStart({ apiUrl: fake.base });
     const out = JSON.parse(res.stdout);
     assert.equal(typeof out.systemMessage, 'string');
-    assert.ok(out.systemMessage.includes('4.0.0'), out.systemMessage);
+    assert.ok(out.systemMessage.includes('5.0.0'), out.systemMessage);
   } finally {
     await stopFake(fake);
   }

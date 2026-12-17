@@ -30,7 +30,7 @@ not re-deriving that catalog. Read it before rendering any command.
 
 ## Step 0 - Upgrading from 3.x (only when it applies)
 
-Enter this step when the user mentions upgrading, or an existing `mcp-task-data` volume or container is in play. Ask; `<runtime> ps -a` and `<runtime> volume ls` are allowed to look (outside director mode). A new install skips to Step 1. The image tag `:latest` moves to 4.x, so a 3.x install that pulls `latest` upgrades whether or not anyone planned it: run this step first. The plugin and the server majors must match: a 4.x plugin needs a 4.x server that advertises `seats`.
+Enter this step when the user mentions upgrading, or an existing `mcp-task-data` volume or container is in play. Ask; `<runtime> ps -a` and `<runtime> volume ls` are allowed to look (outside director mode). A new install skips to Step 1. The image tag `:latest` moves to 5.x, so a 3.x install that pulls `latest` upgrades whether or not anyone planned it: run this step first. The plugin and the server majors must match: a 5.x plugin needs a 5.x server that advertises `seats`.
 
 In order:
 
@@ -269,7 +269,7 @@ For any HTTP render, walk through:
    <runtime> logs mcp-task-orchestrator-http
    ```
 3. **Reconnect the client:** update `.mcp.json` (Step 5, piece 2) if not already in place, then run
-   `/mcp` in Claude Code — confirm `mcp-task-orchestrator` shows connected with all tools listed, then confirm the server is 4.x:
+   `/mcp` in Claude Code — confirm `mcp-task-orchestrator` shows connected with all tools listed, then confirm the server is 5.x:
    over HTTP read `features` from `GET /.well-known/mcp-task-orchestrator.json` (it contains `seats`), and on
    either transport `runs_read` must be among the tools (a 3.x server has none; go to Step 0).
 4. If REST is enabled, sanity-check it: `curl http://localhost:3001/api/v1/health` should return `200`.
