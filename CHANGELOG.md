@@ -26,10 +26,9 @@ on first start and a 4.x server cannot reopen it.
   `invalid_transition`, and an `auto` parent cascades into review instead of terminal.
 - **`next` and a selector `claim` return only leaf items** that build (types and traits that set `builds: false` are
   skipped). A fleet that claims parents passes `includeParents: true`.
-- **Seats are explicit.** The plugin keeps no skill or rule defaults by seat name: a seat's `skills`, `rules`, `agent`,
-  `model` and `effort` come from your config, and the `{ add: [...] }` list form is gone. A run plans only items whose
-  type declares seats, and every seat needs a model and an effort. Beyond that, `director` is a reserved seat name and
-  `assign` refuses `orchestrator`; both were warnings or silent before.
+- **Seats are explicit.** A seat's `skills`, `rules`, `agent`, `model` and `effort` come from your config; nothing is
+  defaulted by seat name, and the `{ add: [...] }` list form is gone. `director` is a reserved seat name and `assign`
+  refuses `orchestrator`.
 - **`note_schemas:` is removed.** Move each type's list under that type's `notes:` key in `work_item_schemas:`. The
   first 5.0 start converts stored config versions, so existing roots and pinned items keep working; a server config
   file or a push that still has the section is refused.
@@ -45,81 +44,95 @@ on first start and a 4.x server cannot reopen it.
 - **Dependencies are checked harder.** A `blocks` edge between an item and its own ancestor or descendant (directly,
   through a chain, or by a reparent) is refused, as is moving an item to a root that does not declare its type or
   traits. A reverse `relates_to` pair is a duplicate (migration V43 deletes existing ones; no event is written).
-- **Plugin changes to act on.** `orchestration-mode` and the in-repo mod are removed (uninstall them). The hooks read
-  `extensions.claude-code.steering` only. The `audit` workflow is `deep-codebase-audit` and refuses `audit/args-v1`.
-  `scripts/resolve-changelog.mjs` and the `commit-discipline` rule are removed. `run-wave`, `status-progression`,
-  `dependency-manager`, `batch-complete`, `create-item`, `manage-schemas`, the retro reviews and the setup skills are no
-  longer typed commands; ask in words, or use `start`, `tune` and `shape`.
+- **Plugin changes to act on** are listed under the plugin sections below.
 
 ### Added
 
-- **Entry skills.** `/task-orchestrator:start` (setup, server and project adoption), `shape` (turn an intention into
-  items, shown for your yes before anything is written), `accept` (your verdict on a finished item), `learn` (explains
-  Task Orchestrator against your own board and config), `tune` (review and change the process) and `audit` (the deep
-  audit's front door). `work-summary` is the board, read with one `report` `board` call.
-- **IDEAS and Ship.** The five points where you direct the work are Intend, Decide, Evaluate, Adapt and Ship. Accept
-  records your verdict as a decision; a note entry with `satisfied_by` gates the move into terminal on that answered
-  decision (the acceptance gate); and the run helper's `ship` and `merged` events run the steps a project declares as
-  `run_steps` around the merge, including the `post-merge-cleanup` skill that removes what the run made.
-- **A separate engineering plugin.** `task-orchestrator-engineering` holds the method skills (planning, decomposing
-  work, module design, implementation, self-review, test authoring, review, feature review, documentation, project
-  terms and pull requests). Install it beside the core plugin or leave it out for your own method; a seat that binds one
-  of its skills needs it installed. The skills are now `task-orchestrator-engineering:<skill>`.
-- **One review per feature.** A story can build, test and self-review with no separate review phase; the parent gets one
-  feature review against its goal and every story's criteria, and a failed review is routed as a mechanical or a
-  ruling-needed fix.
 - **Decision handling.** Decisions record who they wait on (`waitingOn`), who decided and on what basis; a class can let
   the director or the user's own orchestrator answer within its `autonomy`; `resume` waits for the blocking decision.
+- **The acceptance gate.** A note entry with `satisfied_by` gates the move into terminal on an answered decision of its
+  class, which is how a user's accept becomes part of the item's lifecycle (IDEAS and Ship, below).
 - **Config.** A config can declare the `orchestrator:` rules and skills, a trait's `seat_rules`, `run_steps`, a note's
-  `purpose`, `skill` lists with `skill_mode`, a review note's `lane`, and a seat's `writes`; `plan_approval` chooses
+  `purpose`, `skill` lists with `skill_mode`, a review note's `lane` and a seat's `writes`; `plan_approval` chooses
   whether an approved plan only creates items, builds them inline or dispatches agents. `config validate` returns lint
   findings. Each is advertised in `features`.
 - **Items.** `rank` orders `next` among equal priorities; `create_tree` takes `derived_from` links and dependency edges
-  to existing items; a root can be recreated under its recorded id so one committed config serves every machine.
-- **Setup templates** for software delivery, light tracking and a knowledge base, chosen by `init` through `start`.
-- **Podman** works as an alternative to Docker (`CONTAINER_RUNTIME`, `podman build` on a stock install).
-- **Release channels.** Add the marketplace at `jpicklyk/task-orchestrator#stable`, `#vX.Y.Z` or a release candidate
-  `#vX.Y.Z-rc.N`; releases are checked before they publish.
+  to existing items; `report` `board` answers what needs attention in one read.
+- **Portable root id.** A root can be recreated under its recorded id, so one committed config serves every machine.
+- **Pull request lifecycle gates.** A pull request's lifecycle rides the item's own gates and owners (decision 0027).
 - **Guard refusals are counted.** Every plugin guard refusal carries a stable `REFUSED[...]` code and reaches a server
   refusal log that `report` `refusals` and the retrospective read back.
+- **Podman** works as an alternative to Docker (`CONTAINER_RUNTIME`, and `podman build` on a stock install).
+- **Release channels.** Add the marketplace at `jpicklyk/task-orchestrator#stable`, `#vX.Y.Z` or a release candidate
+  `#vX.Y.Z-rc.N`; a release is checked before it publishes.
 - **Experimental: `stage-kernel`.** A lighter plugin that gates one unit of work from your Task Orchestrator config and
   needs no server. Install it on its own from the marketplace.
 
 ### Changed
 
-- **Planning, review, audit review and research run cheaper.** Planner and reviewer seats default to `opus` at
-  `medium`, `audit-review` to `sonnet` at `medium` and `research` to `opus` at `low`; a fix after a failure escalates
-  to `high` at most, where it reached `xhigh`. The `fable` classes are unchanged. A project can override classes and
-  tiers in `.taskorchestrator/dispatch-policy.json`.
-- **The orchestrator and director got their rules in writing.** `protocol.orchestrator` owns the orchestrator's
-  must-dos, seats receive their rule text at start and at gate points, and the director answers ordinary decisions
-  it can ground itself.
-- **A run is driven by one helper.** `run-wave`'s planning, dispatch loop, post-run and Ship all go through `step`,
-  with one Code Mode loop; several waves can run in one root when they do not overlap.
-- **Retrospectives fire once per completed scope** and only for the session that drove it.
-- **The user docs are cut to the tasks a user does**, and the references the code serves (`describe: true`,
-  `config validate`) are no longer restated; the Bare MCP guide replaces several integration guides.
-- **Bug fixes are test-driven**: the implementer writes and commits the failing regression test first (the `red-first`
-  rule), and the red-proof machinery is gone.
+- **The user docs are cut to the tasks a user does**; what the code serves (`describe: true`, `config validate`) is no
+  longer restated, and the Bare MCP guide replaces several integration guides.
+- **Bearer authentication is one flow** on REST, `/mcp` and the event stream.
 
 ### Removed
 
-- **`orchestration-mode` and `task-orchestrator-mod`** (early-access experiments), the Quick Start skill, the `run-budget`
-  state, `current/docs/api-rest.md`, `openapi.yaml` and `search-and-discovery.md`.
+- **`orchestration-mode` and `task-orchestrator-mod`** (early-access experiments), the `run-budget` state,
+  `current/docs/api-rest.md`, `openapi.yaml` and `search-and-discovery.md`.
 
 ### Security
 
 - **Identity checks are stricter.** A bound MCP session refuses a token that keeps its id but changes scope,
-  capabilities or kind; a JWT without a `kid` verifies only when exactly one key fits; bearer authentication is one flow
-  on REST, `/mcp` and the event stream.
+  capabilities or kind, and a JWT without a `kid` verifies only when exactly one key fits.
 
 ### Fixed
 
-- Concurrent MCP tool calls no longer queue behind a CPU-sized pool, and the runnable jar keeps every `META-INF/services`
-  provider, which the Docker image needed for YAML config.
+- Concurrent MCP tool calls no longer queue behind a CPU-sized pool, and the runnable jar keeps every
+  `META-INF/services` provider, which the Docker image needed for YAML config.
 - `advance` reports every item a cascade unblocked, and a failed re-pin on a reopen cascade leaves no lease on the
   parent.
-- `ralph-loop.mjs` works on Windows; the director guard allows a background `Agent` in the Claude desktop app.
+
+### Plugin: task-orchestrator
+
+- **Upgrade steps.** The plugin is 5.x and expects a 5.x server. Uninstall `orchestration-mode`. The hooks read
+  `extensions.claude-code.steering` only. The `audit` workflow is `deep-codebase-audit` and refuses `audit/args-v1`.
+  `scripts/resolve-changelog.mjs` and the `commit-discipline` rule are removed. `run-wave`, `status-progression`,
+  `dependency-manager`, `batch-complete`, `create-item`, `manage-schemas`, the retro reviews and the setup skills are no
+  longer typed commands: ask in words, or use `start`, `tune` and `shape`.
+- **Entry skills.** `/task-orchestrator:start` (setup, server and project adoption), `shape` (turn an intention into
+  items, shown for your yes before anything is written), `accept` (your verdict on a finished item), `learn` (explains
+  Task Orchestrator against your own board and config), `tune` (review and change the process) and `audit` (the deep
+  audit's front door). `work-summary` is the board, read with one call.
+- **IDEAS and Ship.** The five points where you direct the work are Intend, Decide, Evaluate, Adapt and Ship. `accept`
+  records your verdict as a decision; the run helper's `ship` and `merged` events then run the steps a project declares
+  as `run_steps` around the merge, including the `post-merge-cleanup` skill that removes what the run made. Ship works
+  without a run folder.
+- **Explicit seats and rules.** A seat is bound only to what the config declares and dispatches from its own `agent`,
+  `model` and `effort`. Bundled rules own the orchestrator's must-dos (`protocol.orchestrator`, `feature-closure`,
+  `check-remote-first`), commits (`protocol.commit`, `commit-message`) and the formats the plugin parses (`grammar.*`);
+  seats receive their rule text at start and at gate points. Setup templates cover software delivery, light tracking and
+  a knowledge base.
+- **One helper drives a run.** `run-wave` planning, dispatch, post-run and Ship all go through `step`, with one Code Mode
+  loop; several waves can run in one root when they do not overlap.
+- **One review per feature.** A story builds, tests and self-reviews; the parent gets one feature review, and a failed
+  review is routed as a mechanical or a ruling-needed fix. Bug fixes are test-driven, with the red-proof machinery gone.
+- **Cheaper defaults.** Planner and reviewer seats default to `opus` at `medium`, `audit-review` to `sonnet` at `medium`
+  and `research` to `opus` at `low`; a fix after a failure escalates to `high` at most, where it reached `xhigh`. The
+  `fable` classes are unchanged. A project overrides classes and tiers in `.taskorchestrator/dispatch-policy.json`.
+- **Director and retrospectives.** The director answers ordinary decisions it can ground itself and hands merges to the
+  run's orchestrator; a retrospective fires once per completed scope, only for the session that drove it.
+- **Audit.** `deep-codebase-audit` takes a measured digest and `focus`, and `run-audit` builds its launch.
+
+### Plugin: task-orchestrator-engineering
+
+- **The engineering skills are their own plugin.** The method skills moved out of `task-orchestrator` and are named
+  `task-orchestrator-engineering:<skill>`. Install it beside the core plugin or leave it out for your own method; a seat
+  that binds one of its skills needs it installed.
+- **New skills.** `self-review` (the builder's check of its own change), `feature-review` (the one independent review of
+  a feature), `writing-pull-requests`, `writing-documentation` and `designing-modules`.
+- **Sharper method.** `decomposing-work` sizes code changes as one pull request per story, `planning-standards` states
+  assumptions and what must not change, `implementation-standards` asks for a failing regression test on its own commit,
+  and `review-method` carries its severity rules and a short security baseline. The skills are shorter and load at the
+  moments a session meets them.
 
 ## [Unreleased]
 
