@@ -1623,7 +1623,9 @@ test('75f0e354 S14 (AC6): the rules listing deferred by the FileChanged deadline
   await withStub({
     config: configState,
     override: (call) => {
-      if (call.tool === 'config') return { ...batch([okEl({ rootId: 'root-n14', version: 1, fingerprint: configState.fingerprint, source: 'push', createdAt: 'x', configYaml: 'a: 1\n', relation: 'current' })]), delayMs: 1900 };
+      // 1600ms: far enough under the 2000ms per-request cap that a slow host cannot time the get out, and past 1500ms so the
+      // 3500ms budget always leaves under 2000ms for the listing, which therefore is capped by the deadline (not the request cap).
+      if (call.tool === 'config') return { ...batch([okEl({ rootId: 'root-n14', version: 1, fingerprint: configState.fingerprint, source: 'push', createdAt: 'x', configYaml: 'a: 1\n', relation: 'current' })]), delayMs: 1600 };
       if (call.tool === 'docs_read') return { ...listAnswer([]), delayMs: 2500 };
       return undefined;
     },
