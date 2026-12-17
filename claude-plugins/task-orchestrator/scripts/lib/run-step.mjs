@@ -488,18 +488,23 @@ export function step(argv, io) {
   }
 }
 
-/** The post-run sequence over a launched run folder; `handoff` is an entry the planning half passed on this turn. */
-function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff }) {
-  const phase = state.phase || 'planned'
-  if (!['launched', 'notified', 'post-run', 'review', 'closed'].includes(phase)) throw refused(`step: phase ${phase}`)
-  const core = io.loadCore()
-  // a rebuilt folder carries only what Ship reads, and work done without a run has no server run
+/** The one shape of a batch's return: the step output over `actions`, the state to save, and what the batch writes or removes. */
+function batchReturn(runDir, st, actions, { result = null, files = [], removeDirs = [] } = {}) {
+  return { out: { contract: STEP_CONTRACT, run: runDir, actions }, stateDir: runDir, state: st, result, files, removeDirs }
+}
+
+/** The plan the post-run half works from: a rebuilt folder carries only what Ship reads, and work done without a run has no server run. */
+function postRunPlan(core, doc) {
   const rebuilt = doc.contract === SHIP_DOC_CONTRACT
   const plan = rebuilt
     ? { items: doc.items, rootId: doc.args.rootId, baseSha: doc.args.baseSha, serverRunId: doc.args.serverRunId }
     : resolvePlan(core, doc).plan
   if (!rebuilt && !plan.serverRunId) throw refused('step: the plan is not bound to a server run')
+  return plan
+}
 
+/** A working copy of the saved state with its post-run block and the stored or flagged --prior-result in place. */
+function intakeState(argv, io, doc, state) {
   const st = JSON.parse(JSON.stringify(state))
   st.contract = STATE_CONTRACT
   st.runId = doc.args.runId
@@ -519,7 +524,11 @@ function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff 
     if (problem) throw invalid(`step: ${problem}`)
     pr.priorResult = abs
   }
+  return { st, pr, method }
+}
 
+/** What this entry answers: the re-entering event of a closed run, the batch's results, and any absent answer to send again. */
+function intakeAnswers(io, { phase, st, pr, plan, results, handoff }) {
   // Closed: only a ship, merged or closure event re-enters (Ship follows the close).
   let event = null
   if (phase === 'closed' && pr.pending.length === 0) {
@@ -566,24 +575,22 @@ function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff 
     }
   }
   if (phase === 'closed' && !event && pr.event) event = pr.event
+  return { event, justAnswered, reEmit }
+}
 
-  if (reEmit) {
-    st.postRun.pending = reEmit
-    return { out: { contract: STEP_CONTRACT, run: runDir, actions: reEmit }, stateDir: runDir, state: st, result: null, files: [], removeDirs: [] }
-  }
-
-  // Load or build result.json.
+/** Load result.json, or on a launched run build it from the notification (Method A) or the state (Method B); `wait` is the batch that asks for the notification. */
+function loadResult(io, { runDir, doc, core, state, st, pr, phase, method }) {
   let result = readJsonFile(io, `${runDir}/result.json`, 'result')
-  const writes = {}
+  let built = false
   if (phase === 'launched') {
     if (method === 'A') {
       const n = readJsonFile(io, `${runDir}/notification.json`, 'notification')
       if (n === undefined) {
         const action = { kind: 'wait', for: 'notification', accept: ['task-orchestrator:implement-wave'], saveAs: `${runDir}/notification.json` }
         pr.seq += 1
-        const actions = [{ id: `${pr.seq}.0`, ...action }]
-        pr.pending = actions
-        return { out: { contract: STEP_CONTRACT, run: runDir, actions }, stateDir: runDir, state: st, result: null, files: [], removeDirs: [] }
+        const wait = [{ id: `${pr.seq}.0`, ...action }]
+        pr.pending = wait
+        return { wait }
       }
       result = resultFromNotification(io, n)
       if (!result) throw invalid('step: notification.json carries no implement-wave/result-v1')
@@ -592,77 +599,63 @@ function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff 
       if (!nx.complete) throw refused('step: Method B has not reached next complete')
       result = resultFromState(core, doc, state)
     }
-    writes.result = true
+    built = true
     st.phase = 'notified'
   }
   if (!result) throw refused('step: no result.json for a run past launch')
   if (findTokenKey(result)) throw refused('step: result.json holds a token key')
+  return { result, built }
+}
 
-  const ctx = makeCtx({ io, runDir, doc, core, plan, state: st, executor, justAnswered, seq: st.postRun, decide: { schemas: DECIDE_SCHEMAS, check: checkDecide } })
-  ctx.result = result
-  for (const it of plan.items) ctx.item(it.short)
-  for (const r of result.items || []) if (r.status === 'stopped' && ctx.item(r.short).status === 'active') {
-    ctx.item(r.short).status = 'stopped'
-    ctx.item(r.short).reason = r.reason || 'stopped'
+/** Run the stages (or the ship or merged event); returns whether the run finished. A lost run token is left to the caller. */
+function runStages(ctx, pr, event, lostForGood) {
+  if (lostForGood) throw new TokenLost()
+  if (event) return event.event === 'ship' ? shipAccept(ctx, event) : postMerge(ctx, event)
+  // A stage that needs only the plan and the result (EARLY) joins the batch of a stage still waiting.
+  let blocked = false
+  for (const [id, fn] of STAGES) {
+    if (pr.done.includes(id)) continue
+    if (blocked && !EARLY.has(id)) break
+    if (fn(ctx)) pr.done.push(id)
+    else blocked = true
   }
+  return pr.done.includes('7')
+}
 
-  // A reissue answered: an error ends the run's orchestration with a decision report; a token was written.
-  let lostForGood = false
-  if (pr.reissue) {
-    const ans = ctx.read(pr.reissue)
-    if (ans !== undefined && firstError(ans)) lostForGood = true
-    else if (ans !== undefined) pr.reissue = null
+/** A lost run token: note the refused calls for a resend, then ask for a reissue or, with none, end with a decision report. */
+function recoverTokenLost(ctx, e, { pr, runDir, plan, doc, result, executor, justAnswered, lostForGood }) {
+  const io = ctx.io
+  ctx.actions = []
+  // Every run-token call refused unauthenticated is sent again, under a new saveAs, once the token is back.
+  const prefix = `${runDir}/step/`
+  const names = new Set(e.callName ? [e.callName] : [])
+  for (const a of justAnswered) {
+    if (a.kind !== 'call' || a.tokenFile !== ctx.runToken || !a.saveAs.startsWith(prefix)) continue
+    const top = callError(parseJsonText(io.readText(a.saveAs)))
+    if (top && top.code === 'unauthenticated') names.add(a.saveAs.slice(prefix.length).replace(/\.json$/, '').replace(/\.r\d+$/, ''))
   }
-
-  let finished = false
-  try {
-    if (lostForGood) throw new TokenLost()
-    if (event) {
-      finished = event.event === 'ship' ? shipAccept(ctx, event) : postMerge(ctx, event)
-    } else {
-      // A stage that needs only the plan and the result (EARLY) joins the batch of a stage still waiting.
-      let blocked = false
-      for (const [id, fn] of STAGES) {
-        if (pr.done.includes(id)) continue
-        if (blocked && !EARLY.has(id)) break
-        if (fn(ctx)) pr.done.push(id)
-        else blocked = true
-      }
-      finished = pr.done.includes('7')
-    }
-  } catch (e) {
-    if (!(e instanceof TokenLost)) throw e
-    ctx.actions = []
-    // Every run-token call refused unauthenticated is sent again, under a new saveAs, once the token is back.
-    {
-      const prefix = `${runDir}/step/`
-      const names = new Set(e.callName ? [e.callName] : [])
-      for (const a of justAnswered) {
-        if (a.kind !== 'call' || a.tokenFile !== ctx.runToken || !a.saveAs.startsWith(prefix)) continue
-        const top = callError(parseJsonText(io.readText(a.saveAs)))
-        if (top && top.code === 'unauthenticated') names.add(a.saveAs.slice(prefix.length).replace(/\.json$/, '').replace(/\.r\d+$/, ''))
-      }
-      for (const name of names) {
-        const r = pr.retries[name]
-        pr.retries[name] = { ...(r || {}), n: (r ? r.n : 0) + 1, last: 'unauthenticated' }
-      }
-    }
-    if (executor.reissue && !lostForGood) {
-      const saveAs = ctx.file(`reissue-${pr.seq}`)
-      ctx.actions.push({
-        kind: 'call', tool: 'runs_write', ops: [{ op: 'reissue', runId: plan.serverRunId }], profile: 'director',
-        tokenOut: [{ path: ctx.runToken, field: 'data.results.0.orchestratorToken' }], saveAs,
-      })
-      pr.reissue = saveAs
-    } else {
-      pr.reissue = null
-      const text = reportBlock(doc, { event: 'decision', result, needs: `${CHECKPOINT_NEEDS} ${plan.serverRunId.slice(0, 8)}, then re-enter` })
-      ctx.actions.push({ kind: 'report', event: 'decision', text, to: ctx.to, saveAs: ctx.file('report-token-lost') })
-      ctx.actions.push({ kind: 'done', report: text })
-      pr.finished = true
-    }
+  for (const name of names) {
+    const r = pr.retries[name]
+    pr.retries[name] = { ...(r || {}), n: (r ? r.n : 0) + 1, last: 'unauthenticated' }
   }
+  if (executor.reissue && !lostForGood) {
+    const saveAs = ctx.file(`reissue-${pr.seq}`)
+    ctx.actions.push({
+      kind: 'call', tool: 'runs_write', ops: [{ op: 'reissue', runId: plan.serverRunId }], profile: 'director',
+      tokenOut: [{ path: ctx.runToken, field: 'data.results.0.orchestratorToken' }], saveAs,
+    })
+    pr.reissue = saveAs
+  } else {
+    pr.reissue = null
+    const text = reportBlock(doc, { event: 'decision', result, needs: `${CHECKPOINT_NEEDS} ${plan.serverRunId.slice(0, 8)}, then re-enter` })
+    ctx.actions.push({ kind: 'report', event: 'decision', text, to: ctx.to, saveAs: ctx.file('report-token-lost') })
+    ctx.actions.push({ kind: 'done', report: text })
+    pr.finished = true
+  }
+}
 
+/** The batch's actions in send order, numbered, with the done or refusal rules applied; saves what stays pending. */
+function numberActions(ctx, { pr, doc, finished, event }) {
   // An assign backed off on run_at_capacity with nothing else in flight is re-sent at once.
   if (ctx.actions.length === 0 && ctx.capacity.length > 0) for (const resend of ctx.capacity) resend()
   let actions = ctx.actions
@@ -683,11 +676,52 @@ function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff 
   actions = actions.map((a, i) => ({ id: `${pr.seq}.${i}`, ...a }))
   // After a done the executor reports no results: nothing stays pending.
   pr.pending = actions.some((a) => a.kind === 'done') ? [] : actions
-  const removeDirs = finished && !event && st.phase === 'closed' ? ctx.removeDirs : []
-  return {
-    out: { contract: STEP_CONTRACT, run: runDir, actions }, stateDir: runDir, state: st,
-    result: writes.result || ctx.resultDirty ? ctx.result : null, files: ctx.files, removeDirs,
+  return actions
+}
+
+/** The post-run sequence over a launched run folder; `handoff` is an entry the planning half passed on this turn. */
+function postRunStep(argv, io, { runDir, executor, doc, state, results, handoff }) {
+  const phase = state.phase || 'planned'
+  if (!['launched', 'notified', 'post-run', 'review', 'closed'].includes(phase)) throw refused(`step: phase ${phase}`)
+  const core = io.loadCore()
+  const plan = postRunPlan(core, doc)
+  const { st, pr, method } = intakeState(argv, io, doc, state)
+  const { event, justAnswered, reEmit } = intakeAnswers(io, { phase, st, pr, plan, results, handoff })
+  if (reEmit) {
+    st.postRun.pending = reEmit
+    return batchReturn(runDir, st, reEmit)
   }
+
+  const loaded = loadResult(io, { runDir, doc, core, state, st, pr, phase, method })
+  if (loaded.wait) return batchReturn(runDir, st, loaded.wait)
+  const { result } = loaded
+  const ctx = makeCtx({ io, runDir, doc, core, plan, state: st, executor, justAnswered, seq: st.postRun, decide: { schemas: DECIDE_SCHEMAS, check: checkDecide } })
+  ctx.result = result
+  for (const it of plan.items) ctx.item(it.short)
+  for (const r of result.items || []) if (r.status === 'stopped' && ctx.item(r.short).status === 'active') {
+    ctx.item(r.short).status = 'stopped'
+    ctx.item(r.short).reason = r.reason || 'stopped'
+  }
+
+  // A reissue answered: an error ends the run's orchestration with a decision report; a token was written.
+  let lostForGood = false
+  if (pr.reissue) {
+    const ans = ctx.read(pr.reissue)
+    if (ans !== undefined && firstError(ans)) lostForGood = true
+    else if (ans !== undefined) pr.reissue = null
+  }
+  let finished = false
+  try {
+    finished = runStages(ctx, pr, event, lostForGood)
+  } catch (e) {
+    if (!(e instanceof TokenLost)) throw e
+    recoverTokenLost(ctx, e, { pr, runDir, plan, doc, result, executor, justAnswered, lostForGood })
+  }
+  const actions = numberActions(ctx, { pr, doc, finished, event })
+  return batchReturn(runDir, st, actions, {
+    result: loaded.built || ctx.resultDirty ? ctx.result : null, files: ctx.files,
+    removeDirs: finished && !event && st.phase === 'closed' ? ctx.removeDirs : [],
+  })
 }
 
 /**
