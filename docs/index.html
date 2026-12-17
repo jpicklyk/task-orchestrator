@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Task Orchestrator: MCP server that keeps AI agents on process</title>
+<meta name="description" content="Open-source MCP server that makes AI coding agents follow your process. Server gates refuse skipped steps, from plan to review. Works with Claude Code.">
+<link rel="canonical" href="https://jpicklyk.github.io/task-orchestrator/">
+<meta name="robots" content="max-image-preview:large">
+<meta name="theme-color" content="#1546d2">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Task Orchestrator">
+<meta property="og:title" content="You bring the IDEAS. Your agent follows through.">
+<meta property="og:description" content="Open-source MCP server that makes AI coding agents follow your process. Server gates refuse skipped steps, from plan to review. Works with Claude Code.">
+<meta property="og:url" content="https://jpicklyk.github.io/task-orchestrator/">
+<meta property="og:image" content="https://jpicklyk.github.io/task-orchestrator/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A small pixel-art agent standing on the letters I, D, E, A, S: Intend, Decide, Evaluate, Adapt, Ship.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Task Orchestrator","alternateName":"MCP Task Orchestrator","description":"Open-source MCP server that makes AI coding agents follow your process. Server gates refuse skipped steps, from plan to review. Works with Claude Code.","url":"https://jpicklyk.github.io/task-orchestrator/","image":"https://jpicklyk.github.io/task-orchestrator/social-card.png","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux","softwareRequirements":"Docker or Podman","isAccessibleForFree":true,"license":"https://github.com/jpicklyk/task-orchestrator/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"sameAs":"https://github.com/jpicklyk/task-orchestrator"}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Yellow is always the person. Cobalt is always the agent and the server. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1020);--ink:light-dark(#0f1a33,#eef2ff);--soft:light-dark(#4a5670,#aab6d3);--line:light-dark(#d3daea,#2a3659);--cobalt:#1546d2;--deep:#0c2c8c;--link:light-dark(#1546d2,#8fb0ff);--you:#ffd43a;--on-you:#0f1a33;--panel:light-dark(#eaf0ff,#141d3a);
+--display:"Barlow Condensed","Arial Narrow",Impact,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--body);overflow-x:clip}
+.band{padding-block:clamp(52px,7vw,96px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1160px;margin:0 auto}
+a{color:var(--link)}
+h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,7vw,84px);line-height:.95}
+h2{font-size:clamp(36px,5vw,56px);line-height:1}
+h3{font-size:30px;line-height:1.05}
+p{margin:0;max-width:62ch}
+.lead{font-size:19px;color:var(--soft);margin-top:16px}
+pre,.scroll{overflow-x:auto}
+:focus-visible{outline:3px solid var(--you);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:6px;font:600 17px/1 var(--body);text-decoration:none;border:2px solid transparent;cursor:pointer}
+.you{background:var(--you);color:var(--on-you)}
+.ghost{border-color:currentColor;color:inherit;background:none}
+
+/* Hero */
+.hero{background:var(--cobalt);color:#fff;padding-block:0;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);overflow:clip}
+nav{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap;padding-block:14px}
+nav b{font:700 24px/1 var(--display)}
+nav div{display:flex;gap:4px 22px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;font-size:16px;padding-block:10px}nav a:hover{text-decoration:underline}
+.top{display:grid;grid-template-columns:1.15fr 1fr;gap:20px 56px;align-items:end;padding-block:clamp(28px,4vw,56px) clamp(8px,2vw,24px)}
+.top p{font-size:19px;line-height:1.5}
+.acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.art{display:block;width:100%;height:auto;overflow:visible}
+.artw{position:relative;max-width:940px;margin:clamp(72px,8vw,96px) auto 0}
+#hero{position:absolute;left:0;top:0;image-rendering:pixelated;cursor:pointer}
+.lt{transform-box:fill-box;transform-origin:50% 100%}.lt.hit{animation:hit .5s}
+@keyframes hit{25%{transform:scale(1.03,.93)}60%{transform:scale(.99,1.02)}}
+.art a{cursor:pointer}.art .w{font:600 37px var(--display);fill:#fff}
+.art .l{font:700 340px var(--display)}
+.art a:hover .w{text-decoration:underline}
+
+/* Problem */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:24px 56px}
+.split p+p{margin-top:14px}
+
+/* Five moments */
+.m{display:grid;grid-template-columns:clamp(100px,13vw,160px) 1fr 2.1fr;gap:16px clamp(20px,4vw,56px);align-items:center;border-top:2px solid var(--line);padding-block:clamp(22px,3vw,36px);scroll-margin-top:16px}
+.m:last-child{border-bottom:2px solid var(--line)}
+.m>i{font:700 clamp(130px,18vw,210px)/.76 var(--display);color:var(--cobalt);text-align:center;font-style:normal;padding-block:.06em}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .m>i{color:#6d93ff}}
+:root[data-theme=dark] .m>i{color:#6d93ff}
+.m h3{font-size:clamp(34px,4vw,44px)}
+.m h3+p{font-size:19px;margin-top:6px}
+.say{background:var(--you);color:var(--on-you);border-radius:14px 14px 14px 3px;padding:13px 18px;font-weight:500;font-size:18px;width:fit-content;line-height:1.4}
+.say+p{color:var(--soft);margin-top:12px}
+
+.talk{display:grid;gap:9px}
+.talk p{border-radius:14px;padding:11px 16px;font-size:16px;line-height:1.45;max-width:88%;width:fit-content;white-space:pre-line}
+.talk .y{background:var(--you);color:var(--on-you);font-weight:500;justify-self:end;border-bottom-right-radius:3px}
+.talk .h{border:2px solid var(--line);border-radius:14px;padding:11px 16px;font-size:15.5px;line-height:1.45;max-width:88%;width:fit-content;color:var(--soft)}
+.talk .h b{color:var(--ink);font-weight:600}.talk ul{list-style:none;margin:5px 0 0;padding:0;display:grid;gap:3px}
+.talk li{padding-left:24px;position:relative}.talk li::before{content:"";position:absolute;left:4px;top:.32em;width:6px;height:11px;border:solid var(--link);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
+.tally{font:600 clamp(22px,2.6vw,30px)/1.2 var(--display);margin:0 0 22px;max-width:none}
+.talk .a{background:var(--panel);border-bottom-left-radius:3px}
+.pickr{margin:28px 0 26px}.pickr>span{font:600 22px/1.2 var(--display)}
+.pickr div{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.seg{font:600 15px/1.2 var(--body);min-height:44px;padding:6px 14px;border-radius:6px;border:2px solid var(--line);background:none;color:inherit;cursor:pointer}
+.seg[aria-pressed=true]{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+.eng{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:26px}
+
+/* Gate */
+.gate{background:var(--cobalt);color:#fff}
+.gate .lead{color:#dbe5ff}
+.demo{background:#081c5e;border-radius:12px;margin-top:34px;overflow:hidden}
+.track{display:grid;grid-template-columns:repeat(5,1fr);list-style:none;margin:0;padding:0}
+.track li{padding:16px clamp(8px,2vw,22px);font:600 clamp(20px,2.6vw,28px)/1.1 var(--display);color:#a9bdf5;border-bottom:5px solid #2a48a8}
+.track li span{display:block;font:400 14px/1.35 var(--body);margin-top:5px}
+.track .past{border-color:#fff;color:#fff}
+.track .now{border-color:var(--you);color:#fff;background:#0d277c}
+.stage{position:relative;overflow:hidden;line-height:0;cursor:pointer;touch-action:manipulation}
+.stage canvas{display:block;width:100%;image-rendering:pixelated}
+.bub{position:absolute;left:0;top:0;background:#fff;color:#0f1a33;border-radius:8px;padding:7px 12px;font:500 15px/1.3 var(--body);max-width:230px;width:max-content;pointer-events:none}
+.bub::after{content:"";position:absolute;left:var(--t,50%);bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff}
+.man{display:flex;gap:12px;flex-wrap:wrap}.ctl .man~#tg{background:none;color:#fff;border-color:#fff}.ctl .man[hidden]~#tg{background:var(--you);color:var(--on-you);border-color:var(--you)}
+.rep{margin:0 clamp(14px,2vw,22px) 18px;padding-top:14px;border-top:2px solid #2a48a8;min-height:118px}
+.rep strong{font:600 24px/1.15 var(--display)}.rep ul{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:4px 28px;font-size:15px;color:#dbe5ff}
+.rep li b{color:var(--you);font-weight:600}
+.srv{font:400 15px/1.5 var(--mono);max-width:none;padding:16px clamp(14px,2vw,22px);min-height:78px;color:#c9f5dc}.srv.no{color:#ffb3a8}
+.ctl{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:0 clamp(14px,2vw,22px) 20px}
+.ctl small{font-size:14px;color:#c3d2ff}
+.ctl button{font-size:16px;background-color:transparent;color:#fff}.ctl button.you{background:#fff;color:#0c2c8c}
+.ctl button{user-select:none;-webkit-user-select:none;touch-action:manipulation}.ctl #gl,.ctl #gr{padding:0 18px}.ctl small{flex:1 1 240px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px clamp(24px,4vw,52px);margin-top:40px}
+.three p{margin-top:8px}
+.gate .three p{color:#dbe5ff}
+
+/* Floor */
+.sky{margin-top:34px;border-radius:12px}
+.slab{position:absolute;left:0;top:0;right:0;text-align:center;font:600 22px/1 var(--display);color:#fff;pointer-events:none;will-change:transform}
+
+/* Config */
+.chat{display:grid;gap:14px;align-content:start}
+.bot{background:var(--panel);border-radius:14px 14px 3px 14px;padding:14px 18px;justify-self:end;max-width:94%}
+.file{white-space:pre;background:#081c5e;color:#e7edff;border-radius:12px;padding:18px 20px;margin:0;font:400 14.5px/1.65 var(--mono);align-self:stretch}
+.file s{text-decoration:none;color:#9db3f2}
+.flow{display:grid;grid-template-columns:minmax(0,430px) 1fr;gap:28px clamp(24px,5vw,72px);margin-top:34px;align-items:center}
+#flow{display:block;width:100%;height:auto}
+#flow text{font:500 15px var(--body);fill:var(--ink);text-anchor:middle}#flow .t{font:700 23px var(--display)}#flow .s{font-size:14px;fill:var(--soft)}
+#flow .box{fill:var(--bg);stroke:var(--link);stroke-width:2.5}#flow .ln{fill:none;stroke:var(--soft);stroke-width:2.5}
+#flow .n{cursor:pointer}#flow .new .box{fill:var(--you);stroke:var(--you)}#flow .new text{fill:var(--on-you)}
+#flow .on .box{stroke:var(--ink);stroke-width:4.5}#flow .n:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+#flow .g{fill:#ff6a4d}#flow .gt{fill:light-dark(#b23a1f,#ff9a84);font-size:14px;text-anchor:start}
+.file span{display:block;margin:0 -20px;padding:0 20px 0 15px;border-left:5px solid transparent}
+.file .new{color:var(--you)}.file .on{background:#1c3a9e;border-color:var(--you)}
+.cap{font-size:15px;color:var(--soft);margin-top:12px}
+
+/* Open */
+.open{background:var(--panel)}
+.jour{border-top:4px solid var(--cobalt);padding-top:16px;display:grid;gap:12px;align-content:start}
+.jour .say{font-size:17px}.jour .say+p{margin:0}
+
+/* Install */
+ol.ins{list-style:none;counter-reset:s;padding:0;margin:32px 0 0;display:grid;gap:22px}
+.ins li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:6px 14px}
+.ins li::before{content:counter(s);font:700 44px/.85 var(--display);color:var(--link);grid-row:span 4}
+.ins li>*{grid-column:2}
+.ins small{font-size:15px;color:var(--soft)}
+.cmd{display:flex;border-radius:8px;background:#081c5e;color:#e7edff;overflow:hidden}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;padding:13px 16px;font:400 14.5px/1.5 var(--mono);overflow-wrap:normal}
+.cmd button{border:0;background:#fff;color:#0c2c8c;font:600 15px/1 var(--body);padding:0 18px;min-height:46px;cursor:pointer;border:1px solid #081c5e;border-radius:0 8px 8px 0}
+details{border-top:2px solid var(--line)}details:last-child{border-bottom:2px solid var(--line)}
+summary{font-weight:600;font-size:18px;padding-block:15px;cursor:pointer}
+details p{color:var(--soft);padding-bottom:18px}
+.faq{margin-top:28px}
+
+.end{background:var(--you);color:var(--on-you)}
+.end .in{display:flex;justify-content:space-between;align-items:end;gap:28px;flex-wrap:wrap}
+.end .btn{background:#0f1a33;color:#fff}.end h2{max-width:15ch}.end :focus-visible{outline-color:#0f1a33}
+footer{background:#0f1a33;color:#c9d4f2;font-size:15px}
+footer.band{padding-block:24px 32px}
+footer .in{display:flex;justify-content:space-between;gap:10px 28px;flex-wrap:wrap}
+footer a{color:#fff;margin-right:18px;display:inline-block;padding-block:6px}
+
+@media(max-width:820px){.top,.split,.three{grid-template-columns:1fr}.flow{grid-template-columns:1fr}
+.m{grid-template-columns:100px 1fr;align-items:start}.m>i{font-size:140px;text-align:left}.m>div:last-child{grid-column:1/-1}}
+@media(max-width:560px){nav div a:not(.k){display:none}.track li{padding:12px 8px}.track li span{display:none}.srv{font-size:14px;min-height:106px}.rep{min-height:222px}.ctl .btn{padding:0 15px}.bub{font-size:14px;max-width:200px}.slab{font-size:17px}.cmd{display:grid}.cmd button{border-radius:0 0 8px 8px}.bot{max-width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.lt.hit{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="hero band"><div class="in">
+<nav aria-label="Main"><b>Task Orchestrator</b><div><a href="#ideas">I.D.E.A.S.</a><a href="#gates">Enforcement</a><a href="#process">Your process</a><a class="k" href="#install">Install</a><a class="k" href="https://github.com/jpicklyk/task-orchestrator">GitHub</a></div></nav>
+<div class="top">
+<h1>You bring the IDEAS. Your agent follows through.</h1>
+<div><p>You steer at five moments. AI agents do the work in between, and Task Orchestrator makes sure they do it your way. It is an open-source MCP server that refuses to let a step be skipped.</p>
+<div class="acts"><a class="btn you" href="#install">Install it free</a><a class="btn ghost" href="#ideas">See the five moments</a></div></div>
+</div>
+<div class="artw" id="artw"><svg class="art" viewBox="0 0 1000 400" role="group" aria-label="The letters I, D, E, A, S joined by one line. The letters are the moments you steer; the line is the agent's work between them.">
+<defs><clipPath id="front"><rect x="205" y="-50" width="190" height="450"/><rect x="605" y="-50" width="190" height="450"/></clipPath></defs>
+<rect x="-2000" y="304" width="5000" height="300" fill="#0c2c8c"/>
+<path id="thread" d="M-1400 190C-600 190-300 60-100 150S0 250 100 200 200 90 300 150 400 260 500 190 600 80 700 170 800 260 900 170 1000 60 1150 130 1600 200 2400 150" fill="none" stroke="#9fbcff" stroke-width="13"/>
+<g id="letters"><a href="#intend"><g class="lt" aria-hidden="true"><text class="l" x="118" y="297.7" text-anchor="middle" fill="#c99a00">I</text><text class="l" x="115" y="298.75" text-anchor="middle" fill="#c99a00">I</text><text class="l" x="112" y="299.8" text-anchor="middle" fill="#c99a00">I</text><text class="l" x="109" y="300.85" text-anchor="middle" fill="#c99a00">I</text><text class="l" x="106" y="301.9" text-anchor="middle" fill="#c99a00">I</text><text class="l" x="103" y="302.95" text-anchor="middle" fill="#c99a00">I</text><text class="l" x="100" y="304" text-anchor="middle" fill="#ffd43a">I</text></g><text class="w" x="100" y="359" text-anchor="middle">Intend</text></a><a href="#decide"><g class="lt" aria-hidden="true"><text class="l" x="318" y="297.7" text-anchor="middle" fill="#c99a00">D</text><text class="l" x="315" y="298.75" text-anchor="middle" fill="#c99a00">D</text><text class="l" x="312" y="299.8" text-anchor="middle" fill="#c99a00">D</text><text class="l" x="309" y="300.85" text-anchor="middle" fill="#c99a00">D</text><text class="l" x="306" y="301.9" text-anchor="middle" fill="#c99a00">D</text><text class="l" x="303" y="302.95" text-anchor="middle" fill="#c99a00">D</text><text class="l" x="300" y="304" text-anchor="middle" fill="#ffd43a">D</text></g><text class="w" x="300" y="359" text-anchor="middle">Decide</text></a><a href="#evaluate"><g class="lt" aria-hidden="true"><text class="l" x="518" y="297.7" text-anchor="middle" fill="#c99a00">E</text><text class="l" x="515" y="298.75" text-anchor="middle" fill="#c99a00">E</text><text class="l" x="512" y="299.8" text-anchor="middle" fill="#c99a00">E</text><text class="l" x="509" y="300.85" text-anchor="middle" fill="#c99a00">E</text><text class="l" x="506" y="301.9" text-anchor="middle" fill="#c99a00">E</text><text class="l" x="503" y="302.95" text-anchor="middle" fill="#c99a00">E</text><text class="l" x="500" y="304" text-anchor="middle" fill="#ffd43a">E</text></g><text class="w" x="500" y="359" text-anchor="middle">Evaluate</text></a><a href="#adapt"><g class="lt" aria-hidden="true"><text class="l" x="718" y="297.7" text-anchor="middle" fill="#c99a00">A</text><text class="l" x="715" y="298.75" text-anchor="middle" fill="#c99a00">A</text><text class="l" x="712" y="299.8" text-anchor="middle" fill="#c99a00">A</text><text class="l" x="709" y="300.85" text-anchor="middle" fill="#c99a00">A</text><text class="l" x="706" y="301.9" text-anchor="middle" fill="#c99a00">A</text><text class="l" x="703" y="302.95" text-anchor="middle" fill="#c99a00">A</text><text class="l" x="700" y="304" text-anchor="middle" fill="#ffd43a">A</text></g><text class="w" x="700" y="359" text-anchor="middle">Adapt</text></a><a href="#ship"><g class="lt" aria-hidden="true"><text class="l" x="918" y="297.7" text-anchor="middle" fill="#c99a00">S</text><text class="l" x="915" y="298.75" text-anchor="middle" fill="#c99a00">S</text><text class="l" x="912" y="299.8" text-anchor="middle" fill="#c99a00">S</text><text class="l" x="909" y="300.85" text-anchor="middle" fill="#c99a00">S</text><text class="l" x="906" y="301.9" text-anchor="middle" fill="#c99a00">S</text><text class="l" x="903" y="302.95" text-anchor="middle" fill="#c99a00">S</text><text class="l" x="900" y="304" text-anchor="middle" fill="#ffd43a">S</text></g><text class="w" x="900" y="359" text-anchor="middle">Ship</text></a></g>
+<use href="#thread" clip-path="url(#front)"/>
+</svg><canvas id="hero" width="72" height="56" aria-hidden="true"></canvas><div class="bub" id="hb" aria-hidden="true"></div></div>
+</div></header>
+<main>
+
+<section class="band"><div class="in split">
+<h2>Your AI coding agent is brilliant. It also skips steps.</h2>
+<div><p>You have told it how you work. You may have a whole folder of skills that explain how to plan, test and review. The agent still picks which to load, and nothing stops it calling a feature done with no review.</p>
+<p>So you end up watching every move, or finding out afterwards. Task Orchestrator gives you a third option: say what matters, at the moments that matter, and let the server hold the agent to the rest.</p></div>
+</div></section>
+
+<section class="band" id="ideas" style="padding-top:0"><div class="in">
+<h2>Five moments are yours</h2>
+<p class="lead">Intend, Decide, Evaluate, Adapt, Ship. Here they are on one real piece of work, the way you would actually talk it through. The agent settles the clear calls itself and brings you only the ones that would be costly to get wrong.</p>
+<div class="pickr" role="group" aria-labelledby="pl"><span id="pl">Pick a story. The rest of the page follows it.</span><div id="pick"><button class="seg" id="story0" aria-pressed="true">Duplicate orders</button><button class="seg" id="story1" aria-pressed="false">Zero-downtime migration</button><button class="seg" id="story2" aria-pressed="false">API rate limits</button><button class="seg" id="story3" aria-pressed="false">12-service upgrade</button></div></div>
+<p class="tally" id="tally">The agent settled 9 things on its own. It came to you for 3: one trade-off, one sign-off, one change to the process.</p>
+<div id="rows"><article class="m" id="intend"><i aria-hidden="true">I</i><div><h3>Intend</h3><p>Set the goal and its bounds.</p></div><div class="talk"><p class="y">Support is seeing duplicate orders when the payment provider retries a webhook. I want to see a plan before we touch any code.</p><p class="a">I’d split it into three pieces:
+1. A failing test that replays the same event
+2. Make the handler safe to run twice
+3. Clean up the duplicates already in the table
+The cleanup waits for the fix. Say go and I’ll put these on the board.</p><p class="y">Go. Leave the cleanup until I’ve seen the numbers.</p></div></article><article class="m" id="decide"><i aria-hidden="true">D</i><div><h3>Decide</h3><p>Make the few calls that are really yours.</p></div><div class="talk"><div class="h"><b>Settled without you</b><ul><li>Wrote the failing test before the fix</li><li>Reused the retry helper you already have</li><li>Repaired two old tests the change broke</li></ul></div><p class="a">One call is yours, because it’s hard to undo later. Where do we record the events we’ve handled?
+1. Postgres, in the same transaction as the order (recommended)
+2. Redis with an expiry, which is faster</p><p class="y">What happens with Redis if a retry shows up after it expires?</p><p class="a">We’d process it again. Redis makes duplicates rarer, not impossible.</p><p class="y">OK, that settles it. Postgres.</p></div></article><article class="m" id="evaluate"><i aria-hidden="true">E</i><div><h3>Evaluate</h3><p>Judge the result, not every keystroke.</p></div><div class="talk"><div class="h"><b>Settled without you</b><ul><li>Review found that two retries arriving together both got through</li><li>Added a unique constraint, since the fix was clear</li><li>Ran the review again, with no findings left</li></ul></div><p class="a">Ready for your call. The build is green and nothing is open. Review caught one problem along the way, and it’s already fixed.</p><p class="y">Nice. Accept it, and ship when CI is green.</p></div></article><article class="m" id="adapt"><i aria-hidden="true">A</i><div><h3>Adapt</h3><p>Make the process better as you go.</p></div><div class="talk"><p class="a">From the retrospective: this is the third webhook change where review found no replay test. I’d make one a required step. Nothing changes until you approve it.</p><p class="y">Do it, but only for webhook changes. I don’t want to slow everything else down.</p></div></article><article class="m" id="ship"><i aria-hidden="true">S</i><div><h3>Ship</h3><p>Release what you accepted.</p></div><div class="talk"><div class="h"><b>Settled without you</b><ul><li>Merged once CI was green</li><li>Updated the changelog</li><li>Deleted the branch and closed the items</li></ul></div><p class="a">Shipped. The cleanup is next on the board, with a count of the affected orders.</p></div></article></div>
+</div></div></section>
+
+<section class="band gate" id="gates"><div class="in">
+<h2>In between, skipping is not an option</h2>
+<p class="lead">Instructions in a prompt can be forgotten. A gate on the server cannot. Watch this agent try every shortcut it knows, or take over and try them yourself. Then see what it learns for the next run.</p>
+<div class="demo">
+<ol class="track" id="track"></ol>
+<div class="stage" id="stage"><canvas id="cv" role="img" aria-label="A small pixel-art agent walking through plan, build, review, done and a retrospective. A gate closes off each stage until its step is finished."></canvas><div class="bub" id="bub"></div></div>
+<p class="srv" id="srv" aria-live="polite"></p>
+<div class="rep"><strong id="rn"></strong><ul id="rl"></ul></div>
+<div class="ctl"><span class="man" id="man" hidden><button class="btn ghost" id="gl" aria-label="Walk left">◀</button><button class="btn ghost" id="gr" aria-label="Walk right">▶</button><button class="btn ghost" id="gj">Jump</button><button class="btn you" id="gw">Do the step</button></span><button class="btn you" id="tg">Play it yourself</button><small id="hint"></small></div>
+</div>
+<div class="three">
+<div><h3>Enforced by the server</h3><p>Work does not move on while something you required is missing, or while work it depends on is unfinished.</p></div>
+<div><h3>The right skill, just in time</h3><p>Each stage names its skill when the work gets there. The agent carries what it needs now, not your whole rulebook.</p></div>
+<div><h3>Nothing lost between sessions</h3><p>Goals, decisions and progress live outside the chat. A new session picks up where the last one stopped.</p></div>
+</div></div></section>
+
+<section class="band"><div class="in">
+<h2>It raises the floor. It never lowers the ceiling.</h2>
+<p class="lead">You set the least an agent must do. How it solves the problem, and how far beyond the minimum it goes, stays with the agent. When models get better, so does your work.</p>
+<div class="stage sky" id="fs"><canvas id="fc" role="img" aria-label="A small pixel-art agent stands on a floor that rises as plan, tests and review slide in under it. The ceiling opens and it flies up past the clouds into space, then lands safely back on the floor."></canvas><span class="slab">Plan</span><span class="slab">Tests</span><span class="slab">Review</span><div class="bub" id="fb" aria-hidden="true"></div></div>
+<div class="split" style="margin-top:26px"><div><h3>The floor you set</h3><p>The goal is written down. The order is kept. The review happens. No run drops below that.</p></div><div><h3>No ceiling on top</h3><p>How it designs, builds and solves the problem is up to the agent. Tap the scene to send it higher.</p></div></div>
+</div></section>
+
+<section class="band work" id="process" style="padding-top:0"><div class="in">
+<h2>You never have to write the config</h2>
+<p class="lead">Your process is the flowchart you would sketch on a whiteboard. Your agent turns it into a config file, keeps it current, and shows you every change before it makes it. Pick a step to see the lines behind it.</p>
+<div class="flow"><svg id="flow" viewBox="0 0 400 662" role="group" aria-label="Process flow: plan, build, an added check, review, then a decision that loops back to build or goes on to done"><rect class="box" x="95" y="4" width="170" height="34" rx="17"></rect><text x="180" y="26">webhook-change</text><path class="ln" d="M180 38V63M174 55l6 8 6-8"></path><path class="ln" d="M180 130V167M174 159l6 8 6-8"></path><rect class="g" x="156" y="145" width="48" height="6" rx="2"></rect><text class="gt" x="214" y="153">gate</text><path class="ln" d="M180 234V253M174 245l6 8 6-8"></path><path class="ln" d="M180 320V357M174 349l6 8 6-8"></path><rect class="g" x="156" y="335" width="48" height="6" rx="2"></rect><text class="gt" x="214" y="343">gate</text><path class="ln" d="M180 424V449M174 441l6 8 6-8"></path><path class="box" d="M180 452L292 498 180 544 68 498z"></path><text x="180" y="494">Blocking</text><text x="180" y="512">findings?</text><path class="ln" d="M292 498H362V202H317M325 196l-8 6 8 6"></path><text x="326" y="488">yes</text><text x="200" y="562">no</text><path class="ln" d="M180 544V611M174 603l6 8 6-8"></path><rect class="g" x="156" y="581" width="48" height="6" rx="2"></rect><rect class="box" x="85" y="614" width="190" height="42" rx="21"></rect><text x="180" y="640">You accept. It ships.</text><g class="n" tabindex="0" role="button" aria-pressed="false"><rect class="box" x="45" y="66" width="270" height="64" rx="8"></rect><text class="t" x="180" y="95">Plan</text><text class="s" x="180" y="116">Diagnosis</text></g><g class="n" tabindex="0" role="button" aria-pressed="false"><rect class="box" x="45" y="170" width="270" height="64" rx="8"></rect><text class="t" x="180" y="199">Build</text><text class="s" x="180" y="220">Test first, then the fix</text></g><g class="n new on" tabindex="0" role="button" aria-pressed="true"><rect class="box" x="45" y="256" width="270" height="64" rx="8"></rect><text class="t" x="180" y="285">Replay test</text><text class="s" x="180" y="306">Same event, sent twice</text></g><g class="n" tabindex="0" role="button" aria-pressed="false"><rect class="box" x="45" y="360" width="270" height="64" rx="8"></rect><text class="t" x="180" y="389">Review</text><text class="s" x="180" y="410">A separate agent checks it</text></g></svg>
+<div><pre class="file" id="yaml"><s># .taskorchestrator/config.yaml, shortened</s>
+work_item_schemas:
+  webhook-change:
+    notes:
+<span data-n="0">      - key: diagnosis
+        role: queue
+        required: true
+        skill: "my-debugging-skill"</span><span data-n="1">      - key: fix
+        role: work
+        required: true
+        skill: "my-tdd-skill"</span><span data-n="2" class="new on">      - key: replay-test
+        role: work
+        required: true
+        skill: "my-replay-skill"</span><span data-n="3">      - key: findings
+        role: review
+        required: true
+        skill: "my-review-skill"</span></pre><p class="cap" id="cap">This is the step you approved in Adapt. Your agent wrote these lines.</p></div></div>
+</div></section>
+
+<section class="band open"><div class="in">
+<h2>An open workflow, for more than code</h2>
+<p class="lead">Task Orchestrator has no opinion on how you should work. Agile, waterfall or your own: start from a template and change any part of it.</p>
+<div class="three">
+<div class="jour"><h3>Software delivery</h3><div class="say">“Add audit logging to the admin API.”</div><p>Stories with acceptance criteria, agents building in parallel where they can, an independent review, and your verdict at the end.</p></div>
+<div class="jour"><h3>Light tracking</h3><div class="say">“The sync job should retry.”</div><p>Two lines on what changes and how you will know it worked. No extra agents and no review. Next week it is still there.</p></div>
+<div class="jour"><h3>Knowledge base</h3><div class="say">“File this: retries need a budget.”</div><p>Notes, ideas and sources, linked and searchable. Nothing waits on a gate, because nothing needs one.</p></div>
+</div>
+<div class="split" style="margin-top:clamp(44px,6vw,72px)"><h2>Keep the skills you love</h2><div><p>Plug in your team’s own skills, an open-source collection you already use, or the optional engineering set that comes with Task Orchestrator. Mix them stage by stage.</p><p>A skill teaches an agent how to do a step well. Task Orchestrator makes sure the step happens.</p></div></div>
+</div></section>
+
+<section class="band" id="install"><div class="in">
+<h2>Bring your first idea today</h2>
+<p class="lead">Free and MIT licensed. The server is one container on your own machine, run with Docker or Podman, and it serves all your projects.</p>
+<div class="eng" role="group" aria-label="Container engine"><span>I use</span><button class="seg" data-e="docker" aria-pressed="true">Docker</button><button class="seg" data-e="podman" aria-pressed="false">Podman</button></div>
+<ol class="ins">
+<li><strong>Start the server, in your terminal</strong><div class="cmd"><code><span id="eng">docker</span> run -d --name mcp-task-orchestrator-http --restart unless-stopped -v mcp-task-data:/app/data -e MCP_TRANSPORT=http -e API_ENABLED=true -e API_AUTH_MODE=none -e API_ALLOW_UNAUTHENTICATED=true -p 127.0.0.1:3001:3001 ghcr.io/jpicklyk/task-orchestrator:latest</code><button>Copy</button></div><small>This runs without authentication, so keep it on 127.0.0.1. <span id="engnote" hidden>To bring it back after a reboot, see <a href="https://github.com/jpicklyk/task-orchestrator/blob/main/current/docs/fleet-deployment.md#running-under-podman">Running under Podman</a>.</span></small></li>
+<li><strong>Connect Claude Code</strong><div class="cmd"><code>claude mcp add --transport http --scope user mcp-task-orchestrator http://localhost:3001/mcp</code><button>Copy</button></div></li>
+<li><strong>Add the plugin</strong><div class="cmd"><code>claude plugin marketplace add jpicklyk/task-orchestrator#stable</code><button>Copy</button></div><div class="cmd"><code>claude plugin install task-orchestrator@task-orchestrator-marketplace</code><button>Copy</button></div></li>
+<li><strong>Open Claude Code in your project and run setup</strong><div class="cmd"><code>/task-orchestrator:start</code><button>Copy</button></div><small>If Claude Code was already open, restart it first. This command is new in 5.0. On a 4.x install, run <code>/task-orchestrator:init</code> instead.</small></li>
+</ol>
+<p style="margin-top:22px;color:var(--soft);font-size:15px">This page describes Task Orchestrator 5.0. The released install may still be 4.x, where some of this is missing.</p>
+<div class="faq">
+<details><summary>Does it only work with Claude Code?</summary><p>No. Any MCP client can use the server and its gates. The Claude Code plugin adds the conversation you see on this page: the commands for each moment, and the roles for planning, building and reviewing.</p></details>
+<details><summary>Do I need Docker?</summary><p>You need a container engine, and Docker and Podman are both supported. The image and settings are the same for either. Podman has been tested rootless on Linux.</p></details>
+<details><summary>Will it slow down small work?</summary><p>You set how much each kind of work needs. A one-line fix can carry two lines of notes while a risky feature gets the full review.</p></details>
+<details><summary>Does a gate know whether the work is good?</summary><p>No. A gate checks that the step was recorded, not its quality. Quality is judged by the review you require, and by you when you evaluate.</p></details>
+</div>
+</div></section>
+
+<section class="band end"><div class="in"><h2>What do you want to build next?</h2><div class="acts" style="margin:0"><a class="btn" href="#install">Install it free</a><a class="btn ghost" style="background:none;color:inherit" href="https://github.com/jpicklyk/task-orchestrator">View on GitHub</a></div></div></section>
+</main>
+<footer class="band"><div class="in"><span>Task Orchestrator. Open source under the MIT License.</span><span><a href="field-guide/">Field guide</a><a href="https://github.com/jpicklyk/task-orchestrator">GitHub</a><a href="https://modelcontextprotocol.io">About MCP</a></span></div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const words=['Intend','Decide','Evaluate','Adapt','Ship'];
+$('letters').innerHTML=words.map((w,i)=>{const x=100+i*200,L=w[0],t=(d,f)=>`<text class="l" x="${x+d}" y="${304-d*.35}" text-anchor="middle" fill="${f}">${L}</text>`;
+return `<a href="#${w.toLowerCase()}"><g class="lt" aria-hidden="true">${[18,15,12,9,6,3].map(d=>t(d,'#c99a00')).join('')}${t(0,'#ffd43a')}</g><text class="w" x="${x}" y="359" text-anchor="middle">${w}</text></a>`}).join('');
+
+/* One agent, drawn in the header and in the game. x is its middle, y its feet, in canvas pixels. */
+const guy=(g,x,y,o)=>{const C='#d97757',D='#b85c3e',K='#1a1210',Y='#ffd43a',f=o.f<0?-1:1,m=(c,a,b,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x)+(f>0?a:-a-w)*2,Math.round(y)+b*2,w*2,h*2)};
+ const legs=[-6,-3,1,4];legs.forEach((l,i)=>m(D,l,-4,2,o.air?2:o.walk&&(i+o.walk)%2?3:4));
+ m(C,-7,-14,14,10);m(D,-7,-5,14,1);
+ const hi=o.up?-15:-10;m(C,-9,hi,2,o.up?5:3);m(C,7,o.swing?-13:hi,2,o.up?5:3);
+ if(o.hurt){for(const e of [-3,3]){m(K,e-1,-11,1,1);m(K,e+1,-11,1,1);m(K,e,-10,1,1);m(K,e-1,-9,1,1);m(K,e+1,-9,1,1)}}
+ else if(o.blink){m(K,-3,-9,2,1);m(K,3,-9,2,1)}else{const e=o.look||0;m(K,-3+e,-11,2,3);m(K,3+e,-11,2,3)}
+ if(o.prop=='jet'){m('#c8d4f5',-11,-13,3,8);m('#8fb0ff',-11,-13,3,2);const k=o.fl?5:3;m('#ff6a4d',-11,-5,3,k);m(Y,-10,-5,1,k-1)}
+ if(o.prop=='pencil'){m(Y,9,o.swing?-18:-15,2,7);m(K,9,o.swing?-19:-16,2,1)}
+ if(o.prop=='hat'){m(Y,-5,-18,10,3);m(Y,-8,-15,17,2);m('#c99a00',-1,-19,2,4)}
+ if(o.prop=='lens'){m('#fff',10,-18,5,1);m('#fff',10,-12,5,1);m('#fff',9,-17,1,5);m('#fff',15,-17,1,5);m('#bcd2ff',10,-17,5,5);m('#fff',12,-11,1,4)}
+ if(o.prop=='cap'){m(K,-5,-16,10,2);m(K,-9,-18,18,2);m(Y,7,-17,1,5)}};
+
+/* The first story is also in the HTML above, so search engines and readers without scripts see it: change both together.
+   Stories. talk: five moments of [speaker, words]. type, steps and game feed the process flow and the pixel agent. */
+const stories=[
+{tab:'Duplicate orders',talk:[
+ [['y','Support is seeing duplicate orders when the payment provider retries a webhook. I want to see a plan before we touch any code.'],['a','I’d split it into three pieces:\n1. A failing test that replays the same event\n2. Make the handler safe to run twice\n3. Clean up the duplicates already in the table\nThe cleanup waits for the fix. Say go and I’ll put these on the board.'],['y','Go. Leave the cleanup until I’ve seen the numbers.']],
+ [['h',["Wrote the failing test before the fix","Reused the retry helper you already have","Repaired two old tests the change broke"]],['a','One call is yours, because it’s hard to undo later. Where do we record the events we’ve handled?\n1. Postgres, in the same transaction as the order (recommended)\n2. Redis with an expiry, which is faster'],['y','What happens with Redis if a retry shows up after it expires?'],['a','We’d process it again. Redis makes duplicates rarer, not impossible.'],['y','OK, that settles it. Postgres.']],
+ [['h',["Review found that two retries arriving together both got through","Added a unique constraint, since the fix was clear","Ran the review again, with no findings left"]],['a','Ready for your call. The build is green and nothing is open. Review caught one problem along the way, and it’s already fixed.'],['y','Nice. Accept it, and ship when CI is green.']],
+ [['a','From the retrospective: this is the third webhook change where review found no replay test. I’d make one a required step. Nothing changes until you approve it.'],['y','Do it, but only for webhook changes. I don’t want to slow everything else down.']],
+ [["h",["Merged once CI was green","Updated the changelog","Deleted the branch and closed the items"]],['a','Shipped. The cleanup is next on the board, with a count of the affected orders.']]],
+ type:'webhook-change',steps:[['Plan','Diagnosis','diagnosis','my-debugging-skill'],['Build','Test first, then the fix','fix','my-tdd-skill'],['Replay test','Same event, sent twice','replay-test','my-replay-skill']],game:['The same webhook bug as last time.','replay test','Two retries could still create two orders']},
+{tab:'Zero-downtime migration',talk:[
+ [['y','We need to split users.name into first and last. No downtime, and I want to know the rollback for each step.'],['a','I’d do it as three changes:\n1. Add the new columns and write to both\n2. Backfill the old rows\n3. Switch reads over and drop the old column\nEach one blocks the next, and each has its own rollback. Say go and I’ll put these on the board.'],['y','Go, but stop before step 3. I want to check the data myself.']],
+ [['h',["Followed the naming your other migrations use","Wrote the rollback for each step","Added a progress log to the backfill"]],['a','One call is yours, because it runs against live data. The table has 40 million rows. How should the backfill run?\n1. Batches of 5,000 that can pause and resume (recommended)\n2. One statement, done in a single pass'],['y','How long would the single pass hold locks?'],['a','Until it finishes, so updates to those users would wait on it.'],['y','Batches then.']],
+ [['h',["Review found that a name edited during the backfill was overwritten","Skipped rows that changed since the batch was read","Ran the review again, with no findings left"]],['a','Ready for your call. The build is green and nothing is open. Review caught one problem along the way, and it’s already fixed.'],['y','Nice. Accept it, and ship when CI is green.']],
+ [['a','From the retrospective: this is the third migration where nobody ran the rollback until review asked. I’d make a rehearsal a required step. Nothing changes until you approve it.'],['y','Yes, for anything that touches the schema.']],
+ [["h",["Merged once CI was green","Updated the changelog","Deleted the branch and closed the items"]],['a','Shipped. Step 3 is still on the board and blocked until you’ve checked the data.']]],
+ type:'migration',steps:[['Plan','Steps and rollback','migration-plan','my-migration-skill'],['Build','Migration and backfill','implementation','my-tdd-skill'],['Rehearse rollback','Run it on a copy','rollback-rehearsal','my-rollback-skill']],game:['Nobody tried the rollback. Again.','rollback rehearsal','The rollback had never been run']},
+{tab:'API rate limits',talk:[
+ [['y','One customer’s script took down the public API last night. Let’s rate limit per key. What would that involve?'],['a','Three pieces:\n1. A limiter in front of the public routes\n2. A 429 response that says when to retry\n3. Docs and a heads-up for existing clients\nThe first two can ship together. Say go and I’ll put these on the board.'],['y','Go. Keep the limit configurable per customer.']],
+ [['h',["Used the Redis client you already run","Picked standard headers for the 429 response","Wrote tests for the limit, the reset and the burst"]],['a','One call is yours, because it decides who is affected in an outage. If Redis is down, what should the limiter do?\n1. Let requests through and alert us (recommended)\n2. Reject everything until it’s back'],['y','Doesn’t the first one leave us open to the same outage?'],['a','Only while Redis is down, and you’d be paged. The second turns every Redis blip into an outage of our own.'],['y','Fair. Let them through and page us.']],
+ [['h',["Review found that each pod kept its own count","Moved the count to Redis, since the fix was clear","Ran the review again, with no findings left"]],['a','Ready for your call. The build is green and nothing is open. Review caught one problem along the way, and it’s already fixed.'],['y','Nice. Accept it, and ship when CI is green.']],
+ [['a','From the retrospective: this is the third public API change where review found a response we hadn’t documented. I’d make a compatibility check a required step. Nothing changes until you approve it.'],['y','Good idea. Public API only, not the internal routes.']],
+ [["h",["Merged once CI was green","Updated the changelog","Deleted the branch and closed the items"]],['a','Shipped. The default limit is live, and per-customer limits are in the settings.']]],
+ type:'public-api-change',steps:[['Plan','Contract and limits','api-contract','my-api-design-skill'],['Build','Test first, then code','implementation','my-tdd-skill'],['Compat check','What clients will see','compatibility','my-compat-skill']],game:['Another response nobody documented.','compatibility check','Clients would have seen an undocumented error']},
+{tab:'12-service upgrade',talk:[
+ [['y','The old auth library is end of life and 12 services still use it. How would you break this down?'],['a','One shared adapter first, then one item per service. Once the adapter is merged, the 12 can run in parallel. I’d start with the two smallest to prove it. Say go and I’ll put these on the board.'],['y','Go. Billing goes last.']],
+ [['h',["Merged the adapter, then ran the services in parallel","Fixed four call sites that used removed options","Retried one build that failed on a timeout"]],['a','One call is yours, because real users would notice. Two services still accept the old token format. What should we do?\n1. Accept both for 30 days, then remove it (recommended)\n2. Cut over now and force those users to sign in again'],['y','How many users are still on old tokens?'],['a','I can’t tell from the code. Accepting both lets us log it and find out.'],['y','Do that, and put the removal on the board so we don’t forget.']],
+ [['h',["Review found that billing still accepted expired tokens","Fixed billing to match the other 11 services","Ran the review again, with no findings left"]],['a','Ready for your call. The build is green and nothing is open. Review caught one problem along the way, and it’s already fixed.'],['y','Nice. Accept it, and ship when CI is green.']],
+ [['a','From the retrospective: this is the third auth change where review found an expiry case with no test. I’d make a threat check a required step. Nothing changes until you approve it.'],['y','Yes. Anything that touches auth.']],
+ [["h",["Merged once CI was green","Updated the changelog","Deleted the branch and closed the items"]],['a','Shipped. Removing the old token format is on the board for next month.']]],
+ type:'auth-change',steps:[['Plan','Scope and token rules','auth-plan','my-planning-skill'],['Build','Test first, then code','implementation','my-tdd-skill'],['Threat check','Expiry, reuse, forgery','threat-check','my-security-skill']],game:['Expired tokens. We’ve been here before.','threat check','Expired tokens were still accepted']}];
+const mean=['Set the goal and its bounds.','Make the few calls that are really yours.','Judge the result, not every keystroke.','Make the process better as you go.','Release what you accepted.'];
+let cur=0;
+const pickStep=n=>{document.querySelectorAll('#flow .n').forEach((e,i)=>{e.classList.toggle('on',i==n);e.setAttribute('aria-pressed',i==n)});document.querySelectorAll('#yaml [data-n]').forEach(e=>e.classList.toggle('on',e.dataset.n==n));
+$('cap').textContent=['The server holds the work here until this note is written.','Building starts once the plan is in. The skill is named when the work gets here.','This is the step you approved in Adapt. Your agent wrote these lines.','Review is done by a separate agent, with its own skill.'][n]};
+const tell=n=>{cur=n;const s=stories[n];
+$('rows').innerHTML=words.map((w,k)=>'<article class="m" id="'+w.toLowerCase()+'"><i aria-hidden="true">'+w[0]+'</i><div><h3>'+w+'</h3><p>'+mean[k]+'</p></div><div class="talk">'+s.talk[k].map(([a,t])=>a=='h'?'<div class="h"><b>Settled without you</b><ul>'+t.map(x=>'<li>'+x+'</li>').join('')+'</ul></div>':'<p class="'+a+'">'+t+'</p>').join('')+'</div></article>').join('');
+$('tally').textContent='The agent settled '+s.talk.flat().filter(x=>x[0]=='h').reduce((n,x)=>n+x[1].length,0)+' things on its own. It came to you for 3: one trade-off, one sign-off, one change to the process.';
+$('pick').innerHTML=stories.map((t,k)=>'<button class="seg" id="story'+k+'" aria-pressed="'+(k==n)+'">'+t.tab+'</button>').join('');
+stories.forEach((t,k)=>$('story'+k).onclick=()=>{tell(k);$('story'+k).focus()});
+const st=[...s.steps,['Review','A separate agent checks it','findings','my-review-skill']],ys=[66,170,256,360];
+const arrow=(a,z)=>'<path class="ln" d="M180 '+a+'V'+(z-3)+'M174 '+(z-11)+'l6 8 6-8"/>',gate=(y,t)=>'<rect class="g" x="156" y="'+(y-3)+'" width="48" height="6" rx="2"/>'+(t?'<text class="gt" x="214" y="'+(y+5)+'">'+t+'</text>':'');
+$('flow').innerHTML='<rect class="box" x="95" y="4" width="170" height="34" rx="17"/><text x="180" y="26">'+s.type+'</text>'+arrow(38,66)+arrow(130,170)+gate(148,'gate')+arrow(234,256)+arrow(320,360)+gate(338,'gate')+arrow(424,452)+
+'<path class="box" d="M180 452L292 498 180 544 68 498z"/><text x="180" y="494">Blocking</text><text x="180" y="512">findings?</text>'+
+'<path class="ln" d="M292 498H362V202H317M325 196l-8 6 8 6"/><text x="326" y="488">yes</text><text x="200" y="562">no</text>'+arrow(544,614)+gate(584)+'<rect class="box" x="85" y="614" width="190" height="42" rx="21"/><text x="180" y="640">You accept. It ships.</text>'+
+st.map((t,i)=>'<g class="n'+(i==2?' new':'')+'" tabindex="0" role="button"><rect class="box" x="45" y="'+ys[i]+'" width="270" height="64" rx="8"/><text class="t" x="180" y="'+(ys[i]+29)+'">'+t[0]+'</text><text class="s" x="180" y="'+(ys[i]+50)+'">'+t[1]+'</text></g>').join('');
+document.querySelectorAll('#flow .n').forEach((e,i)=>{e.onclick=e.onfocus=()=>pickStep(i);e.onkeydown=k=>{if(k.key=='Enter'||k.key==' '){k.preventDefault();pickStep(i)}}});
+$('yaml').innerHTML='<s># .taskorchestrator/config.yaml, shortened</s>\nwork_item_schemas:\n  '+s.type+':\n    notes:\n'+st.map((t,i)=>'<span data-n="'+i+'"'+(i==2?' class="new"':'')+'>      - key: '+t[2]+'\n        role: '+['queue','work','work','review'][i]+'\n        required: true\n        skill: "'+t[3]+'"</span>').join('');
+pickStep(2)};
+tell(0);
+
+/* The agent in the header hops along the letters. Pointing at a letter calls it over; poking it makes it flip. */
+{
+const c=$('hero'),g=c.getContext('2d'),box=$('artw'),hb=$('hb'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,lt=[...document.querySelectorAll('.lt')];
+const line=['So, what are we building?','This one’s your call.','Hmm. Let me look closer.','Same mistake twice? New step.','Ship it!'],poke=['Hey!','Wheee!','I’m working here.','Do that again.'];
+const tour=[[0,line[0],'pencil'],[1,line[1],''],[2,line[2],'lens'],[1,'Missed a case. Quick fix!','hat'],[2,'Much better.','lens'],[3,line[3],'hat'],[4,line[4],'']];let ti=0;
+let at=0,from=0,hop=1,stay=0,want=-1,flip=0,t=0,last=0,vis=true,pk=0,txt=line[0];
+const px=i=>i<0?-90:i>4?1120:100+i*200,py=i=>i<0||i>4?250:66;
+const land=()=>{if(at>=0&&at<5){txt=tour[ti][1];lt[at].classList.remove('hit');lt[at].getBoundingClientRect();lt[at].classList.add('hit');stay=at==4?2200:2900}else{stay=200}};
+const go=n=>{from=at;at=n;hop=0;txt=''};
+const draw=()=>{const k=box.clientWidth/1000,sz=Math.max(50,132*k),e=Math.min(1,hop),x=px(from)+(px(at)-px(from))*e,y=py(from)+(py(at)-py(from))*e-Math.sin(e*3.1416)*(80+Math.abs(at-from)*14);
+ g.clearRect(0,0,72,56);guy(g,36,54,{f:hop<1&&at<from?-1:1,air:hop<1||flip,walk:0,up:hop<1||(at==4&&Math.floor(t/180)%2),swing:(at==0||ti==3)&&Math.floor(t/260)%2,blink:t%3100>2980,look:at==1&&hop>=1?(Math.floor(t/600)%2?1:-1):0,prop:hop<1?'':(tour[ti]||[])[2]});
+ const w=sz*1.5,h=sz*56/48,lift=flip?Math.sin(flip*3.1416)*46*Math.max(k,.5):0;c.style.width=w+'px';c.style.height=h+'px';
+ c.style.transform='translate('+(x*k-w/2)+'px,'+(y*k-h*54/56-lift)+'px)'+(flip?' rotate('+flip*360+'deg)':'');
+ hb.hidden=!txt||hop<1;if(!hb.hidden){const bw=hb.offsetWidth,W=box.clientWidth,l=Math.max(0,Math.min(W-bw,x*k-bw/2));hb.style.transform='translate('+l+'px,'+(y*k-h*.78-hb.offsetHeight-6-lift)+'px)';hb.style.setProperty('--t',Math.max(14,Math.min(bw-14,x*k-l))+'px')}};
+const step=n=>{const d=Math.min(50,n-last);last=n;t+=d;if(hop<1){hop+=d/(at<0||at>4||from<0?800:620);if(hop>=1){hop=1;land()}}else if(flip){flip+=d/600;if(flip>=1)flip=0}
+ else if(want>=0&&want!=at&&at>=0&&at<5){ti=[0,1,4,5,6][want];go(want)}else if((stay-=d)<0&&want<0){if(at>4){at=from=-1;ti=0;go(0)}else{ti++;go(ti<7?tour[ti][0]:5)}}
+ if(hb.textContent!=txt&&txt)hb.textContent=txt;draw();if(vis&&!calm)requestAnimationFrame(step)};
+hb.textContent=txt;stay=3400;draw();new ResizeObserver(draw).observe(box);
+c.onclick=()=>{if(hop>=1&&at>=0&&at<5){txt=poke[pk++%4];stay=2200;if(!calm)flip=.01;else{hb.textContent=txt;draw()}}};
+document.querySelectorAll('.art a').forEach((a,i)=>{a.onpointerenter=a.onfocus=()=>{want=i;if(calm){at=from=i;txt=line[i];hb.textContent=txt;draw()}};a.onpointerleave=a.onblur=()=>{want=-1;stay=Math.max(stay,1600)}});
+if(!calm){new IntersectionObserver(e=>{const v=e[e.length-1].isIntersecting;if(v&&!vis){vis=v;last=performance.now();requestAnimationFrame(step)}vis=v}).observe(box);requestAnimationFrame(n=>{last=n;step(n)})}
+}
+
+/* The playable agent. World is 5 rooms of 170 pixels, with a gate between rooms. */
+{
+const cv=$('cv'),g=cv.getContext('2d'),bub=$('bub'),RW=170,H=128,FL=104,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const R=[{n:'Plan',s:'goal written',note:'requirements',skill:'my-planning-skill',did:'Goal, scope, what done means. Written down.'},{n:'Build',s:'built and tested',note:'implementation',skill:'my-tdd-skill',did:'Test first, then code. All green.'},{n:'Review',s:'findings settled',note:'findings',skill:'my-review-skill',did:'Found a bug I was sure I didn’t write.'},{n:'Done',s:'every step passed'},{n:'Retro',s:'what did we learn'}];
+const cheat=['I’ll just skip ahead.','But it works on my machine!','Tests can wait, right?','LGTM. Let me out.','I’ll do it after the release.','What if I say please?'];
+const hop=['Fine, I’ll jump it.','It got taller?!','Who builds a gate like this?'];
+let W=380,S=3,p,open,lift,at,tries,work,fly,conf,key={},goal=null,cam=0,shake=0,last=0,vis=true,wait=0,lesson=0,ask=0,rest=0,fix=0,caught=[],was=0,bot=!calm,bt=0,todo=[[],[],[]];
+const stg=()=>fix==1?1:at,total=()=>caught.reduce((n,c)=>n+c.n,0);
+const show=()=>{const n=total();$('rn').textContent=at<3?'Caught by the guards: '+n:(n?n+(n==1?' issue':' issues')+' caught before shipping. None got through.':'Nothing to catch this time.')+(was?' Last run: '+was+'.':'');$('rl').innerHTML=caught.map(c=>'<li><b>'+c.g+'</b> '+c.t+(c.n>1?' ('+c.n+' times)':'')+'</li>').join('')||(at<3?'<li>Nothing yet. Give it a moment.</li>':'')};
+const grab=(g,t)=>{const c=caught.find(c=>c.t==t);if(c)c.n++;else caught.push({g,t,n:1});show()};
+const say=(t,ms)=>{bub.textContent=t;bub.hidden=false;wait=ms||2600};
+const srv=(t,no)=>{$('srv').textContent='server  '+t;$('srv').classList.toggle('no',!!no)};
+const track=()=>{$('track').innerHTML=R.map((r,i)=>'<li class="'+(i<stg()?'past':i==stg()?'now':'')+'"'+(i==stg()?' aria-current="step"':'')+'>'+r.n+'<span>'+r.s+'</span></li>').join('');$('gw').textContent=at==3?'On to the retro':at==4?(ask?'Approve the change':lesson>1?'Start over':'Run the next one'):'Do the step'};
+const reset=()=>{p={x:26,y:0,vx:0,vy:0,f:1,step:0,hurt:0};open=[0,0,0];lift=[0,0,0];at=0;tries=0;work=0;fly=null;conf=[];goal=null;ask=0;rest=0;fix=0;was=lesson?total():0;caught=[];todo=lesson?[[],[],[]]:[["run","jump"],["run"],["run"]];bt=170;track();show();if(lesson){say('Round two. I remember last time.',4000);srv('Plan first. Your process now includes a '+stories[cur].game[1]+'.')}else{say('Straight to done. How hard can it be?',6000);srv('Plan first. Use my-planning-skill.')}};
+const refuse=j=>{tries++;bt=120;grab(R[at].n+' gate:',j?'tried to jump over it':['started building without a plan','left build with nothing to show','called it done without a review'][at]);p.vx=-2.6;p.vy=j?0:-1.6;p.hurt=26;goal=null;key={};shake=calm?0:8;say((j?hop:cheat)[(tries-1)%(j?3:6)]);srv('Refused. Missing: '+R[at].note+' note. Use '+R[at].skill+'.',1)};
+const finish=()=>{rest=230;say(lesson?'First try, and nothing sent back!':tries?'Okay. That was worth doing properly.':'Not one shortcut. I’m proud of us.',9e9);show();srv(total()?'Done. Every step passed in the end.':'Done. Every step passed the first time.');
+if(!calm)for(let i=0;i<70;i++)conf.push({x:625+Math.random()*10-5,y:60,vx:Math.random()*4-2,vy:-Math.random()*3.4-1,c:['#ffd43a','#fff','#ff8a66','#8fb0ff'][i%4]})};
+const retro=()=>{bt=330;if(lesson){lesson=2;say('Nothing to fix this time. The lesson stuck.',9e9);srv('Retrospective: no repeat problems. Nothing to change.')}else{ask=1;say(stories[cur].game[0]+' I should learn from that.',9e9);srv('Retrospective: review keeps finding the same problem. Add a '+stories[cur].game[1]+' to build? It’s your call.')}track()};
+const desk=()=>stg()*RW+44;
+const doWork=()=>{if(at==3){goal={x:4*RW+50};return}if(at==4){if(ask){ask=0;lesson=1;track();say('Got it. I’ll do that every time now.',9e9);srv('You approved it. A '+stories[cur].game[1]+' is now part of build. The next run starts with it.')}else{if(lesson>1)lesson=0;reset()}return}if(work||fly||open[at])return;key={};goal=null;if(Math.abs(p.x-desk())>7){goal={x:desk(),w:1};say('On my way.',900)}else{work=80;p.f=1;p.vx=0;say('Loading '+R[stg()].skill+'…',1500)}};
+const worked=()=>{const G=stories[cur].game;
+ if(at==2&&!lesson&&fix<2){if(fix){fix=2;say('Fixed. Let’s try that review again.');srv('Fix recorded. Now review it again.')}else{fix=1;grab('Review:',G[2].charAt(0).toLowerCase()+G[2].slice(1));say('Found a bug. Back to build I go.');srv('Review has a blocking finding. Fix it in build, then review again.',1)}track();return}
+ say(at==1&&lesson?'Fix done, plus the '+G[1]+'.':at==2?(fix?'Clean this time.':'Clean. Nothing to send back.'):R[at].did);fly={t:0,x:p.x,g:(at+1)*RW}};
+/* Autoplay: on each free moment, try the next shortcut for this stage, then do the step and move on. */
+const act=()=>{bt=80;if(at==3)return;if(at==4){bt=250;doWork();return}const gx=(at+1)*RW;if(open[at]){goal={x:gx+40};return}const m=todo[at].shift();if(m=='run')goal={x:gx+30};else if(m)goal={x:gx-64,w:2};else doWork()};
+const mode=()=>{$('man').hidden=bot;$('tg').textContent=bot?'Play it yourself':'Watch it play';$('hint').textContent=bot?'Playing by itself.':'Tap where to go, or click the scene and use the arrow keys, with Enter to do the step.';$('srv').setAttribute('aria-live',bot?'off':'polite')};
+const take=()=>{if(bot){bot=false;key={};goal=null;mode()}};
+const jump=()=>{if(p.y>=0&&!work){p.vy=-3.5;p.y=-.1}};
+const tick=()=>{
+ if(bot&&!work&&!fly&&!p.hurt&&!goal&&!p.y&&--bt<0)act();
+ wait-=16;if(wait<0)bub.hidden=true;if(shake)shake--;
+ if(p.hurt)p.hurt--;else if(work)p.vx=0;else{let d=(key.r?1:0)-(key.l?1:0);if(d)goal=null;else if(goal){d=Math.sign(goal.x-p.x);if(Math.abs(goal.x-p.x)<2){const w=goal.w;goal=null;d=0;if(w==2){goal={x:(at+1)*RW+30};jump()}else if(w)doWork()}}p.vx=d*1.45;if(d)p.f=d}
+ p.x+=p.vx;if(p.hurt)p.vx*=.9;p.vy+=.19;p.y+=p.vy;if(p.y>=0){p.y=0;p.vy=0}
+ p.x=Math.max(20,Math.min(5*RW-22,p.x));if(Math.abs(p.vx)>.3&&!p.y)p.step+=.16;
+ if(at<3){const gx=(at+1)*RW;if(!open[at]&&p.x>gx-21){p.x=gx-21;refuse(p.y<-4)}else if(open[at]&&p.x>gx+22){at++;goal=null;track();if(at==3){goal={x:645};finish()}else{say(['','Ooh, a keyboard.','Someone else’s turn to judge me.'][at]);srv('Welcome to '+R[at].n.toLowerCase()+'. Use '+R[at].skill+'.')}}}
+ if(work&&!--work)worked();
+ if(fly&&(fly.t+=.025)>=1){open[at]=1;fly=null;srv('Note received: '+R[at].note+'. Gate open.')}
+ for(let i=0;i<3;i++){const want=open[i]?-62:(i==at&&p.y<-3&&p.x>(i+1)*RW-62?26:0);lift[i]+=(want-lift[i])*.2}
+ if(at==3){if(p.x>4*RW+20){at=4;goal={x:4*RW+50};rest=0;retro()}else if(rest&&!--rest)goal={x:4*RW+50}}
+ for(const c of conf){c.vy+=.07;c.x+=c.vx;c.y+=c.vy;c.vx*=.98}conf=conf.filter(c=>c.y<H);
+ const to=Math.max(0,Math.min(5*RW-W,p.x-W/2));cam+=(to-cam)*.12};
+const q=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)};
+const room=(i,x)=>{
+ q(['#16349c','#132d8a','#16349c','#132d8a','#16349c'][i],x,0,RW,FL);for(let k=0;k<RW;k+=34)q('#ffffff0a',x+k,0,1,FL);
+ q('#0b2270',x,FL-5,RW,5);q('#8fb0ff',x+14,18,34,28);q('#bcd2ff',x+16,20,30,24);q('#fff',x+20+i*3,26,10,3);q('#fff',x+24+i*3,23,6,3);q('#8fb0ff',x+30,20,2,24);
+ if(i==0){q('#0a1b57',x+69,23,56,40);q('#fff',x+67,21,56,40);q('#ffd43a',x+72,26,11,10);q('#8fb0ff',x+87,26,11,10);q('#ff8a66',x+102,26,11,10);q('#c8d4f5',x+72,42,40,2);q('#c8d4f5',x+72,47,32,2);q('#c8d4f5',x+72,52,36,2);q('#0a1b57',x+72,61,3,FL-61);q('#0a1b57',x+115,61,3,FL-61)}
+ if(i==1){q('#c98a4b',x+66,84,60,4);q('#8f5c2c',x+69,88,4,16);q('#8f5c2c',x+119,88,4,16);q('#0a1433',x+80,58,34,22);q('#081c5e',x+82,60,30,18);q('#0a1433',x+94,80,6,4);const n=work&&stg()==1?8:5;for(let k=0;k<n;k++)q(['#6ee7a8','#ffd43a','#8fb0ff'][k%3],x+84+(k%2)*3,61+k*2,8+(k*7)%16,1);q('#fff',x+70,78,6,6);q('#fff',x+76,80,2,3)}
+ if(i==1&&lesson){q('#c99a00',x+126,27,22,20);q('#ffd43a',x+125,25,22,20);q('#0f1a33',x+129,30,14,2);q('#0f1a33',x+129,35,10,2);q('#18a058',x+137,39,6,3)}
+ if(i==4){q('#0a1433',x+84,18,68,48);q('#f5f8ff',x+86,20,64,44);[30,24,27,22].forEach((h,k)=>q('#ff8a66',x+92+k*9,60-h,6,h));(lesson?[12,5]:[25,25]).forEach((h,k)=>q(lesson?'#18a058':'#ff8a66',x+128+k*9,60-h,6,h));q('#0a1433',x+90,60,56,1);q('#0a1433',x+115,66,5,FL-66);q('#0a1433',x+105,FL-4,26,4)}
+ if(i==2){q('#0a1433',x+62,18,66,46);q('#f5f8ff',x+64,20,62,42);for(let k=0;k<7;k++){const c=['#c8d4f5','#ffb3a8','#9be7bd','#c8d4f5','#9be7bd','#9be7bd','#c8d4f5'][k];q(c,x+67,23+k*5,[40,50,46,30,54,36,44][k],3)}q('#0a1433',x+92,64,5,FL-64);q('#0a1433',x+82,FL-4,26,4);if(open[2]){q('#18a058',x+110,48,12,10);q('#fff',x+113,53,2,2);q('#fff',x+115,54,2,2);q('#fff',x+117,51,2,3)}}
+ if(i==3){for(let k=0;k<9;k++)q(['#ffd43a','#fff','#ff8a66'][k%3],x+8+k*18,8+Math.round(Math.sin(k*1.2)*3),8,8);q('#0b2270',x+66,FL-12,40,12);q('#1d45c0',x+66,FL-14,40,3);q('#ffd43a',x+78,FL-38,16,14);q('#c99a00',x+90,FL-38,4,14);q('#ffd43a',x+74,FL-36,4,8);q('#ffd43a',x+94,FL-36,4,8);q('#ffd43a',x+84,FL-24,4,5);q('#c99a00',x+79,FL-19,14,5)}
+ else{q('#ff8a66',x+146,FL-9,9,9);q('#35b36b',x+148,FL-19,5,10);q('#35b36b',x+144,FL-16,4,4);q('#35b36b',x+153,FL-18,4,4)}};
+const gate=i=>{const x=(i+1)*RW-cam,t=FL-52-lift[i];q('#0a1433',x-5,0,10,12);q('#0a1433',x-5,FL-3,10,3);
+ for(let y=Math.min(t,FL);y<FL-lift[i]*(lift[i]<0?-0:0);y+=6)if(y<FL&&!(open[i]&&lift[i]<-50))q(Math.floor((y-t)/6)%2?'#fff':'#ff6a4d',x-3,y,6,Math.min(6,FL-y));
+ q('#0a1433',x-6,13,12,12);q(open[i]?'#4ade80':'#ff6a4d',x-3,16,6,6)};
+const who=(sx,sy)=>{const air=p.y<-1,mv=Math.abs(p.vx)>.3&&!p.hurt;if(!air)q('#00000040',sx-15,FL-1,30,3);
+ guy(g,sx,sy,{f:p.f,air,walk:mv?1+Math.floor(p.step*2)%2:0,hurt:p.hurt,blink:p.t%190<6&&!calm,up:(at==3||at==4&&lesson)&&!calm&&Math.floor(p.t/14)%2,swing:work&&Math.floor(work/5)%2,prop:['pencil','hat','lens','','cap'][stg()]})};
+const draw=()=>{g.setTransform(1,0,0,1,shake?(shake%2?2:-2):0,0);q('#0c2c8c',-4,0,W+8,H);for(let i=0;i<5;i++)room(i,Math.round(i*RW-cam));q('#0a1b57',-4,FL,W+8,H-FL);q('#2a55d8',-4,FL,W+8,2);for(let k=0;k<45;k++)q('#12308f',k*18-cam%18-4,FL+9,9,2);
+ for(let i=0;i<3;i++)gate(i);who(p.x-cam,FL+p.y);
+ if(work){q('#0a1433',p.x-cam-14,FL-50,28,4);q('#ffd43a',p.x-cam-13,FL-49,Math.round(26*(1-work/80)),2)}
+ if(fly){const x=fly.x+(fly.g-fly.x)*fly.t-cam,y=FL-40-Math.sin(fly.t*3.14)*24-fly.t*42;q('#ffd43a',x-4,y,9,9);q('#c99a00',x-2,y+2,5,1);q('#c99a00',x-2,y+5,4,1)}
+ for(const c of conf)q(c.c,c.x-cam,c.y,2,3);
+ if(!bub.hidden){const a=(p.x-cam)*S,w=bub.offsetWidth,l=Math.max(6,Math.min(W*S-w-6,a-w/2));bub.style.transform='translate('+l+'px,'+Math.max(6,(FL+p.y-41)*S-bub.offsetHeight-8)+'px)';bub.style.setProperty('--t',Math.max(14,Math.min(w-14,a-l))+'px')}};
+const size=()=>{const c=$('stage').clientWidth||380;S=c<600?2:3;W=Math.ceil(c/S);S=c/W;cv.width=W;cv.height=H;cv.style.height=H*S+'px';cam=Math.max(0,Math.min(5*RW-W,p.x-W/2));draw()};
+let acc=0;const loop=t=>{acc=Math.min(80,acc+t-last);last=t;while(acc>=16){p.t=(p.t||0)+1;tick();acc-=16}draw();if(vis)requestAnimationFrame(loop)};
+reset();mode();size();new ResizeObserver(size).observe($('stage'));
+new IntersectionObserver(e=>{const v=e[e.length-1].isIntersecting;if(v&&!vis){vis=v;last=performance.now();requestAnimationFrame(loop)}vis=v}).observe($('stage'));requestAnimationFrame(t=>{last=t;loop(t)});
+cv.tabIndex=0;cv.onclick=e=>{take();if(!work){key={};goal={x:(e.clientX-cv.getBoundingClientRect().left)/S+cam}}};
+cv.onkeydown=e=>{const k=e.key;if(/^Arrow(Left|Right|Up)$|^Enter$|^ $/.test(k))take();if(k=='ArrowLeft')key.l=1;else if(k=='ArrowRight')key.r=1;else if(k=='ArrowUp'||k==' '){if(!e.repeat)jump()}else if(k=='Enter'){if(!e.repeat)doWork()}else return;e.preventDefault()};
+cv.onkeyup=e=>{if(e.key=='ArrowLeft')key.l=0;if(e.key=='ArrowRight')key.r=0};cv.onblur=()=>{key={}};
+for(const [id,k,d] of [['gl','l',-1],['gr','r',1]]){const b=$(id);b.onpointerdown=()=>{key[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>{key[k]=0};b.oncontextmenu=e=>e.preventDefault();b.onclick=e=>{if(!work&&!p.hurt)goal={x:p.x+d*(e.detail?8:60)}}}
+$('gj').onclick=()=>{const gx=(at+1)*RW;if(at<3&&!open[at]&&gx-p.x<72&&p.f>0)goal={x:gx+20};jump()};$('gw').onclick=doWork;$('tg').onclick=()=>{if(bot)take();else{bot=true;bt=30;key={};mode()}};
+}
+
+/* Floor and ceiling. One looping clip, drawn from its clock T in seconds. Altitudes are canvas pixels above the ground. */
+{
+const c=$('fc'),g=c.getContext('2d'),box=$('fs'),fb=$('fb'),sl=[...box.querySelectorAll('.slab')],calm=matchMedia('(prefers-reduced-motion:reduce)').matches,H=150,UP=7.8,TOP=17,DOWN=18.5,END=22.5;
+const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+const says=[[.2,'This floor feels a bit low.'],[1.9,''],[4.7,'Now that’s solid.'],[6,'Wait, where did the ceiling go?'],[UP,''],[9.3,'What if I simplify this too?'],[11.8,'Ooh, a faster way!'],[14.2,'You can see the whole design from here!'],[16.2,'Okay, heading home.'],[TOP,''],[DOWN+.2,'Still there. Good floor.'],[END-.6,'']];
+let W=380,S=3,T=0,last=0,vis=true,apex=860,aim=860,cam=0,boost=0;
+const q=(k,x,y,w,h)=>{g.fillStyle=k;g.fillRect(Math.round(x),Math.round(y),w,h)};
+const mix=(a,z,u)=>'rgb('+a.map((v,i)=>Math.round(v+(z[i]-v)*u)).join()+')',sky=[[0,[168,200,255]],[320,[92,142,245]],[640,[27,58,156]],[900,[10,16,52]]];
+const tone=a=>{for(let i=1;i<4;i++)if(a<sky[i][0])return mix(sky[i-1][1],sky[i][1],Math.max(0,(a-sky[i-1][0])/(sky[i][0]-sky[i-1][0])));return 'rgb(10,16,52)'};
+const cloud=(x,y,k)=>{q(k,x,y,34,7);q(k,x+6,y-5,20,6);q(k,x+12,y-9,9,5)};
+const draw=()=>{
+ const rise=[2,2.9,3.8].map(t=>ease((T-t)/.6)),fl=16+rise.reduce((n,r)=>n+r*18,0),open=ease((T-5.5)/.7)-ease((T-END+1)/.7),gone=T>END-.7?ease((T-END+.7)/.7):0;
+ let floor=fl-gone*54,a=floor,air=false;
+ if(T>UP&&T<TOP){a=floor+ease((T-UP)/7.4)*apex+Math.sin(T*3)*5*ease((T-UP)/2);air=true}else if(T>=TOP&&T<DOWN){const u=(T-TOP)/(DOWN-TOP);a=floor+apex*(1-u*u);air=true}else if(T>=DOWN&&T<DOWN+.5){a=floor+Math.sin((T-DOWN)*6.283)*13}
+ cam=Math.max(0,a-70);const Y=h=>H-(h-cam),cx=Math.round(W/2)+(air?Math.round(Math.sin((T-UP)*1.1)*Math.min(46,W/6)*Math.sin(Math.max(0,Math.min(1,(T-UP)/(DOWN-UP)))*3.1416)):0);
+ for(let y=0;y<H;y+=6)q(tone(cam+H-y),0,y,W,6);
+ if(cam>330)for(let i=0;i<70;i++){const y=Y(520+(i*67)%760),x=(i*131)%W;if(y>0&&y<H)q((i+Math.floor(T*2))%9?'#ffffffaa':'#ffd43a',x,y,i%5?1:2,i%5?1:2)}
+ for(let i=0;i<9;i++)cloud(((i*97+20)%(W+30))-20+Math.sin(T*.3+i)*5,Y(205+i*47),i%3?'#ffffffd0':'#ffffff80');
+ {const x=W*.76,y=Y(860);for(const [dx,dy,w,h] of [[4,0,24,32],[0,4,32,24],[2,2,28,28]])q('#ffe9a6',x+dx,y+dy,w,h);q('#e6c766',x+8,y+8,6,5);q('#e6c766',x+18,y+17,7,6);q('#e6c766',x+10,y+22,4,3)}
+ {const x=W*.16,y=Y(1030);q('#ff8a66',x+3,y,14,20);q('#ff8a66',x,y+3,20,14);q('#ffd0bf',x-7,y+9,34,3)}
+ const roof=136;if(Y(roof)<H+40){const y=Y(roof);q('#16349c',0,y,W,H);for(let x=18;x<W;x+=62){q('#8fb0ff',x,y+26,26,28);q('#bcd2ff',x+2,y+28,22,24);q('#8fb0ff',x+12,y+28,2,24)}
+  const d=open*(W/2+12);for(const [x0] of [[-d],[W/2+d]]){q('#0a1433',x0,y-9,W/2+1,9);q('#8fb0ff',x0,y-11,W/2+1,2);for(let x=0;x<W/2-6;x+=18)q(x%36?'#ffd43a':'#0a1433',x0+x,y-4,9,4)}
+  if(open>0){q(tone(cam+H-y+10),Math.max(0,W/2-d),y-12,Math.min(W,d*2),12);}}
+ const gy=Y(16);q('#0a1433',0,gy,W,H);for(let i=0;i<5;i++){const x=((i*83+T*(i%2?9:-7))%(W+20)+W+20)%(W+20)-10,y=gy+7+Math.floor(T*5+i)%2;q('#ff6a4d',x,y,7,4);q('#b23a1f',x+3,y,1,4);q('#ff6a4d',x+(i%2?7:-2),y+1,2,2);q('#b23a1f',x+1,y+4,1,1);q('#b23a1f',x+5,y+4,1,1)}
+ let h=16;rise.forEach((r,i)=>{const k=2-i,rr=rise[k]*(1-gone),t=h+rr*18;if(rr>.02){const y=Y(t);q(['#1546d2','#2a5ce6','#4b7bf5'][k],0,y,W,Math.ceil(rr*18));q('#8fb0ff',0,y,W,2)}sl[k].hidden=rr<.75||Y(t)>H;sl[k].style.transform='translateY('+((Y(t)+9.5)*S-sl[k].offsetHeight/2)+'px)';h=t});
+ const y=Y(a);guy(g,cx,y,{f:1,air:air||T>=DOWN&&T<DOWN+.5,up:T>=TOP&&T<DOWN||T>=DOWN+.3&&T<END-1&&Math.floor(T*5)%2,blink:T%2.9<.12,look:0,prop:T>6.9&&T<TOP+.1?'jet':'',fl:T>UP&&Math.floor(T*14)%2});
+ if(T>=DOWN&&T<DOWN+.4){const u=(T-DOWN)*60;q('#fff',cx-18-u,Y(floor)-4,5,4);q('#fff',cx+14+u,Y(floor)-4,5,4)}
+ let t=boost>T?'Higher!':'';if(!t)for(const s of says)if(T>=s[0])t=s[1];fb.hidden=!t;if(t){if(fb.textContent!=t)fb.textContent=t;const bw=fb.offsetWidth,l=Math.max(6,Math.min(W*S-bw-6,cx*S-bw/2));fb.style.transform='translate('+l+'px,'+Math.max(6,(y-33)*S-fb.offsetHeight-8)+'px)';fb.style.setProperty('--t',Math.max(14,Math.min(bw-14,cx*S-l))+'px')}};
+const size=()=>{const w=box.clientWidth||380;S=w<600?2:3;W=Math.ceil(w/S);S=w/W;c.width=W;c.height=H;c.style.height=H*S+'px';draw()};
+const loop=n=>{const d=Math.min(.06,(n-last)/1000);last=n;T+=d;apex+=(aim-apex)*Math.min(1,d*3);if(T>END){T=0;apex=aim=860;boost=0}draw();if(vis)requestAnimationFrame(loop)};
+box.onclick=()=>{if(calm)return;if(T<UP||T>DOWN){T=UP-.05;aim=apex=860}else if(T<TOP){aim=Math.min(1500,aim+160);boost=T+1.1}};
+if(calm)T=5.2+1.2;size();new ResizeObserver(size).observe(box);
+if(!calm){new IntersectionObserver(e=>{const v=e[e.length-1].isIntersecting;if(v&&!vis){vis=v;last=performance.now();requestAnimationFrame(loop)}vis=v}).observe(box);requestAnimationFrame(n=>{last=n;loop(n)})}
+}
+
+for(const b of document.querySelectorAll('[data-e]'))b.onclick=()=>{const e=b.dataset.e;$('eng').textContent=e;$('engnote').hidden=e!='podman';for(const o of document.querySelectorAll('[data-e]'))o.setAttribute('aria-pressed',o==b)};
+for(const b of document.querySelectorAll('.cmd button'))b.onclick=()=>{const c=b.previousElementSibling,sel=()=>{const r=document.createRange();r.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected'};
+try{navigator.clipboard.writeText(c.textContent).then(()=>{b.textContent='Copied'},sel)}catch(e){sel()}setTimeout(()=>b.textContent='Copy',1800)};
+}
+</script>
+</body>
+</html>
