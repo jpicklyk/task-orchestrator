@@ -89,7 +89,7 @@ class SeatConfigParseTest {
 
         assertEquals(
             listOf(SeatDefinition("test-author", Role.WORK, after = listOf("extractor"), readsExclude = listOf("implementation-notes"))),
-            parsed.traitSeats["needs-test-author"]
+            parsed.traits["needs-test-author"]?.seats
         )
 
         val diagnosis = schema.notes.single { it.key == "diagnosis" }
@@ -99,7 +99,7 @@ class SeatConfigParseTest {
         val sessionTracking = schema.notes.single { it.key == "session-tracking" }
         assertEquals("orchestrator", sessionTracking.seat)
 
-        val traitNotes = parsed.traits.getValue("needs-test-author")
+        val traitNotes = parsed.traits.getValue("needs-test-author").notes
         val testPlan = traitNotes.single { it.key == "test-plan" }
         assertEquals("planner", testPlan.seat)
         assertTrue(testPlan.independentOf.isEmpty())
@@ -206,7 +206,7 @@ class SeatConfigParseTest {
             )
         val schema = parsed.workItemSchemas.getValue("bug-fix")
         assertEquals(listOf(SeatDefinition("a", Role.WORK, enters = true)), schema.seats)
-        assertEquals(listOf(SeatDefinition("b", Role.WORK)), parsed.traitSeats["t1"])
+        assertEquals(listOf(SeatDefinition("b", Role.WORK)), parsed.traits["t1"]?.seats)
     }
 
     @Test
@@ -600,7 +600,10 @@ class SeatConfigParseTest {
                 """.trimIndent()
             )
         assertTrue(
-            parsed.traitDispatchBySeat["t1"]?.get(Role.WORK)?.containsKey("x") != true,
+            parsed.traits["t1"]
+                ?.dispatchBySeat
+                ?.get(Role.WORK)
+                ?.containsKey("x") != true,
             "a seat override with no valid fields must not be stored"
         )
         assertTrue(parsed.warnings.any { it.contains("t1") && it.contains("colour") }, "warnings: ${parsed.warnings}")
@@ -619,8 +622,14 @@ class SeatConfigParseTest {
                           x: { model: m1 }
                 """.trimIndent()
             )
-        assertNull(parsed.traitDispatch["t1"]?.get(Role.WORK), "a seats-only phase map carries no phase-level dispatch profile")
-        assertEquals(SeatDispatchOverride(model = "m1"), parsed.traitDispatchBySeat["t1"]?.get(Role.WORK)?.get("x"))
+        assertNull(parsed.traits["t1"]?.dispatch?.get(Role.WORK), "a seats-only phase map carries no phase-level dispatch profile")
+        assertEquals(
+            SeatDispatchOverride(model = "m1"),
+            parsed.traits["t1"]
+                ?.dispatchBySeat
+                ?.get(Role.WORK)
+                ?.get("x")
+        )
         assertTrue(
             parsed.warnings.none { it.contains("t1") && it.contains("valid field") },
             "seats-only must not be flagged as a phase map with no valid fields: ${parsed.warnings}"
@@ -640,7 +649,13 @@ class SeatConfigParseTest {
                           x: { agent: null }
                 """.trimIndent()
             )
-        assertEquals(SeatDispatchOverride(cleared = setOf("agent")), parsed.traitDispatchBySeat["t1"]?.get(Role.WORK)?.get("x"))
+        assertEquals(
+            SeatDispatchOverride(cleared = setOf("agent")),
+            parsed.traits["t1"]
+                ?.dispatchBySeat
+                ?.get(Role.WORK)
+                ?.get("x")
+        )
     }
 
     @Test
@@ -656,7 +671,11 @@ class SeatConfigParseTest {
                           x: { agent: "" }
                 """.trimIndent()
             )
-        val override = parsed.traitDispatchBySeat["t1"]?.get(Role.WORK)?.get("x")
+        val override =
+            parsed.traits["t1"]
+                ?.dispatchBySeat
+                ?.get(Role.WORK)
+                ?.get("x")
         assertNull(override?.agent, "a blank field value must be dropped")
         assertFalse(override?.cleared.orEmpty().contains("agent"), "a blank value is a drop, not a null-clear")
         assertTrue(parsed.warnings.any { it.contains("t1") && it.contains("agent") }, "warnings: ${parsed.warnings}")
@@ -700,8 +719,8 @@ class SeatConfigParseTest {
                       - { name: shared, phase: work }
                 """.trimIndent()
             )
-        assertEquals(listOf(SeatDefinition("shared", Role.WORK)), parsed.traitSeats["t1"])
-        assertEquals(listOf(SeatDefinition("shared", Role.WORK)), parsed.traitSeats["t2"])
+        assertEquals(listOf(SeatDefinition("shared", Role.WORK)), parsed.traits["t1"]?.seats)
+        assertEquals(listOf(SeatDefinition("shared", Role.WORK)), parsed.traits["t2"]?.seats)
     }
 
     @Test

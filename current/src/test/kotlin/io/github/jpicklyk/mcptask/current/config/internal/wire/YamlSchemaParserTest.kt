@@ -96,7 +96,11 @@ class YamlSchemaParserTest {
         assertTrue(notes.getValue("a").shared)
         assertFalse(notes.getValue("b").shared, "absent defaults to false")
         assertFalse(notes.getValue("c").shared)
-        val traitNotes = parsed.traits.getValue("t1").associateBy { it.key }
+        val traitNotes =
+            parsed.traits
+                .getValue("t1")
+                .notes
+                .associateBy { it.key }
         assertTrue(traitNotes.getValue("t-shared").shared)
         assertFalse(traitNotes.getValue("t-plain").shared)
     }
@@ -157,6 +161,7 @@ class YamlSchemaParserTest {
         assertFalse(
             parsed.traits
                 .getValue("t1")
+                .notes
                 .single()
                 .shared
         )

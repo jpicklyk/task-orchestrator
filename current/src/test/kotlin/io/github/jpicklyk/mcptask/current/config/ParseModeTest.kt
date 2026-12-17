@@ -253,7 +253,13 @@ class ParseModeTest {
 
             assertEquals(emptyList(), doc.errors)
             assertEquals(emptyList(), seatNameWarnings(doc).map { it.path }, "$mode")
-            assertEquals(listOf("planner", "coordinator"), doc.traitSeats.getValue("t1").map { it.name })
+            assertEquals(
+                listOf("planner", "coordinator"),
+                doc.traits
+                    .getValue("t1")
+                    .seats
+                    .map { it.name }
+            )
         }
     }
 

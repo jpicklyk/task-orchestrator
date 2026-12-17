@@ -41,7 +41,7 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        val reqs = parsed.traitResources["needs-staging-db"]
+        val reqs = parsed.traits["needs-staging-db"]?.resources
         assertEquals(2, reqs?.size)
         assertEquals("staging-db-credential", reqs!![0].key)
         assertEquals(ResourceMode.EXCLUSIVE, reqs[0].mode)
@@ -67,7 +67,7 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        val req = parsed.traitResources["needs-staging-db"]!!.single()
+        val req = parsed.traits["needs-staging-db"]!!.resources.single()
         assertEquals("staging-db-credential", req.key)
         assertEquals(ResourceMode.EXCLUSIVE, req.mode)
         assertEquals(900, req.ttlSeconds)
@@ -86,7 +86,7 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        val req = parsed.traitResources["needs-audit-log"]!!.single()
+        val req = parsed.traits["needs-audit-log"]!!.resources.single()
         assertEquals(ResourceMode.ADVISORY, req.mode)
     }
 
@@ -103,7 +103,7 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        val req = parsed.traitResources["needs-x"]!!.single()
+        val req = parsed.traits["needs-x"]!!.resources.single()
         assertEquals(ResourceMode.EXCLUSIVE, req.mode)
         assertTrue(parsed.warnings.any { it.contains("unknown mode") && it.contains("bogus-mode") })
     }
@@ -120,7 +120,7 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        val req = parsed.traitResources["needs-x"]!!.single()
+        val req = parsed.traits["needs-x"]!!.resources.single()
         assertEquals(ResourceMode.EXCLUSIVE, req.mode)
         assertNull(req.ttlSeconds)
     }
@@ -143,7 +143,7 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitResources["needs-x"].isNullOrEmpty())
+        assertTrue(parsed.traits["needs-x"]?.resources.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("malformed 'resources' section") })
         // The rest of the config still loaded.
         assertTrue(parsed.workItemSchemas.containsKey("feature-task"))
@@ -161,7 +161,7 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitResources["needs-x"].isNullOrEmpty())
+        assertTrue(parsed.traits["needs-x"]?.resources.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("missing required field 'key'") })
     }
 
@@ -176,7 +176,7 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitResources["needs-x"].isNullOrEmpty())
+        assertTrue(parsed.traits["needs-x"]?.resources.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("invalid key") })
     }
 
@@ -274,7 +274,13 @@ class YamlSchemaParserResourcesTest {
             }
         )
         // ...but still present (warn-and-honor, never skipped for being undeclared).
-        assertEquals("unregistered-key", parsed.traitResources["needs-x"]!!.single().key)
+        assertEquals(
+            "unregistered-key",
+            parsed.traits["needs-x"]!!
+                .resources
+                .single()
+                .key
+        )
     }
 
     @Test
@@ -334,14 +340,19 @@ class YamlSchemaParserResourcesTest {
                 """.trimIndent()
             )
 
-        assertTrue(!parsed.traitResources.containsKey("plain-trait"))
+        assertTrue(
+            parsed.traits["plain-trait"]
+                ?.resources
+                .orEmpty()
+                .isEmpty()
+        )
     }
 
     @Test
     fun `document with no traits or resources keys parses to empty maps`() {
         val parsed = parse("work_item_schemas:\n  feature-task:\n    notes: []")
 
-        assertTrue(parsed.traitResources.isEmpty())
+        assertTrue(parsed.traits.values.all { it.resources.isEmpty() })
         assertTrue(parsed.resourceRegistry.isEmpty())
     }
 }

@@ -72,7 +72,7 @@ class ReviewLaneParseTest {
                 "trait",
                 "/traits/t1/notes/0",
                 { "traits:\n  t1:\n    notes:\n$it" },
-                { it.traits.getValue("t1") }
+                { it.traits.getValue("t1").notes }
             )
         )
 

@@ -480,7 +480,13 @@ class ConfigValidatorSeatLabelLintTest {
                 ?: throw AssertionError("the live floor must load")
         val liveValidator = ConfigValidator(NetworkntConfigStructuralValidator(), GlobalConfigSource { floor })
         val p = parsed(String(Files.readAllBytes(root.resolve(".taskorchestrator/config.yaml")), Charsets.UTF_8))
-        assertTrue(p.document.traitSeats.containsKey("needs-test-author"), "the live file carries the seat-declaring trait the check reads")
+        assertTrue(
+            p.document.traits["needs-test-author"]
+                ?.seats
+                .orEmpty()
+                .isNotEmpty(),
+            "the live file carries the seat-declaring trait the check reads"
+        )
         val findings = liveValidator.lint(p, floor, emptySet())
 
         for (sub in listOf("names seat '", "independent_of seat '", underAfter, overridesDispatch)) {

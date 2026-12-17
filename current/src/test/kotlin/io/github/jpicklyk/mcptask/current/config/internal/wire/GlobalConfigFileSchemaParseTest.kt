@@ -1493,7 +1493,7 @@ work_item_schemas:
 
     private fun GlobalConfigFile.getSchemaForType(type: String?) = type?.let { getAllSchemas()[it] }
 
-    private fun GlobalConfigFile.getTraitNotes(name: String) = getAllTraits()[name]
+    private fun GlobalConfigFile.getTraitNotes(name: String) = getAllTraits()[name]?.notes
 
     private fun GlobalConfigFile.getAvailableTraits() = getAllTraits().keys.toList()
 

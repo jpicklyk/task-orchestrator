@@ -1,6 +1,5 @@
 package io.github.jpicklyk.mcptask.current.config.internal.wire
 
-import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ConfigValidator
 import io.github.jpicklyk.mcptask.current.config.TraitDescriptor
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
@@ -91,7 +90,7 @@ internal object TraitParser {
     /**
      * Parses per-trait `seats:` lists into a trait-name→[SeatDefinition] map. A trait with no
      * `seats:` key at all is absent from the result entirely (not mapped to an empty list),
-     * mirroring [ResourceParser.parseTraitResources]/[DispatchParser.parseTraitDispatchAndBySeat] — see [ConfigDocument.traitSeats].
+     * mirroring [ResourceParser.parseTraitResources]/[DispatchParser.parseTraitDispatchAndBySeat] — the caller reads an absent trait as the empty [TraitDefinition.seats].
      * Each trait's own seats list is validated standalone (F1-F4); the cross-check against a
      * schema's own seats (for schemas naming this trait in `default_traits`, in the SAME document)
      * happens separately in [SchemaParser.parseWorkItemSchemas].

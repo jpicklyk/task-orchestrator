@@ -15,6 +15,7 @@ import io.github.jpicklyk.mcptask.current.config.internal.app.LayeredConfig
 import io.github.jpicklyk.mcptask.current.config.internal.app.TraitResolver
 import io.github.jpicklyk.mcptask.current.model.config.ConfigScope
 import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
+import io.github.jpicklyk.mcptask.current.test.orchestratorByTrait
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -105,7 +106,7 @@ class OrchestratorBindingParseTest {
                 ParseMode.STRICT
             )
         assertEquals(expected, d.orchestrator)
-        assertEquals(mapOf("t" to expected), d.traitOrchestrator)
+        assertEquals(mapOf("t" to expected), d.orchestratorByTrait())
     }
 
     @Test
@@ -120,11 +121,11 @@ class OrchestratorBindingParseTest {
     fun `S3 absent, empty block and empty list are three distinct states`() {
         val absent = doc(yaml("traits:", "  t:", "    builds: false"))
         assertNull(absent.orchestrator)
-        assertEquals(emptyMap(), absent.traitOrchestrator)
+        assertEquals(emptyMap(), absent.orchestratorByTrait())
 
         val emptyBlock = doc(yaml("orchestrator: {}", "traits:", "  t:", "    orchestrator: {}"))
         assertEquals(OrchestratorBinding(null, null), emptyBlock.orchestrator)
-        assertEquals(mapOf("t" to OrchestratorBinding(null, null)), emptyBlock.traitOrchestrator)
+        assertEquals(mapOf("t" to OrchestratorBinding(null, null)), emptyBlock.orchestratorByTrait())
 
         val emptyRules = doc(rootBlock("  rules: []"))
         assertEquals(OrchestratorBinding(emptyList(), null), emptyRules.orchestrator)
@@ -145,7 +146,7 @@ class OrchestratorBindingParseTest {
                     "    builds: false"
                 )
             )
-        assertEquals(setOf("with"), d.traitOrchestrator.keys)
+        assertEquals(setOf("with"), d.orchestratorByTrait().keys)
     }
 
     // ------------------------------------------------------------------ S4 (D4, AC3)
@@ -176,7 +177,7 @@ class OrchestratorBindingParseTest {
     fun `S4 trait twin reports at the trait pointer and keeps the valid element`() {
         val text = traitBlock("      rules: [Bad, good]", "      skills: [\" \", k]")
         val d = doc(text)
-        assertEquals(mapOf("t" to OrchestratorBinding(listOf("good"), listOf("k"))), d.traitOrchestrator)
+        assertEquals(mapOf("t" to OrchestratorBinding(listOf("good"), listOf("k"))), d.orchestratorByTrait())
         assertEquals(
             setOf("/traits/t/orchestrator/rules/0", "/traits/t/orchestrator/skills/0"),
             d.warningViolations.under("/traits/t/orchestrator")
@@ -205,7 +206,7 @@ class OrchestratorBindingParseTest {
         for (block in listOf("[a]", "~", "\"x\"")) {
             val text = yaml("traits:", "  t:", "    orchestrator: $block")
             val d = doc(text)
-            assertEquals(emptyMap(), d.traitOrchestrator, "block $block")
+            assertEquals(emptyMap(), d.orchestratorByTrait(), "block $block")
             assertEquals(setOf("/traits/t/orchestrator"), d.warningViolations.under("/traits/t/orchestrator"), "block $block")
             assertEquals(
                 setOf("/traits/t/orchestrator"),
@@ -228,7 +229,7 @@ class OrchestratorBindingParseTest {
         assertEquals(setOf("/orchestrator/skills"), skills.warningViolations.under("/orchestrator"))
 
         val trait = doc(traitBlock("      rules: a"))
-        assertNull(trait.traitOrchestrator["t"]?.rules)
+        assertNull(trait.traits["t"]?.orchestrator?.rules)
         assertEquals(setOf("/traits/t/orchestrator/rules"), trait.warningViolations.under("/traits/t/orchestrator"))
         assertEquals(setOf("/orchestrator/rules"), doc(rootBlock("  rules: a"), ParseMode.STRICT).errors.under("/orchestrator"))
     }
@@ -242,7 +243,7 @@ class OrchestratorBindingParseTest {
         assertEquals(setOf("/orchestrator/agents"), doc(text, ParseMode.STRICT).errors.under("/orchestrator"))
 
         val trait = doc(traitBlock("      rules: [a]", "      agents: [x]"))
-        assertEquals(listOf("a"), trait.traitOrchestrator["t"]?.rules)
+        assertEquals(listOf("a"), trait.traits["t"]?.orchestrator?.rules)
         assertEquals(setOf("/traits/t/orchestrator/agents"), trait.warningViolations.under("/traits/t/orchestrator"))
     }
 
@@ -263,7 +264,7 @@ class OrchestratorBindingParseTest {
         assertTrue(errorAt(validate(atSchema), "/work_item_schemas/x/orchestrator"), "${validate(atSchema).errors}")
         val migrated = doc(atSchema)
         assertNull(migrated.orchestrator)
-        assertEquals(emptyMap(), migrated.traitOrchestrator)
+        assertEquals(emptyMap(), migrated.orchestratorByTrait())
 
         val twin =
             yaml(

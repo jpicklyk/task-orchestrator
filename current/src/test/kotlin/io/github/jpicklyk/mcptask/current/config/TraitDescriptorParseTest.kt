@@ -43,7 +43,7 @@ class TraitDescriptorParseTest {
         assertEquals(emptyList(), doc.errors)
         val hits = doc.warningViolations.filter { it.path == "/traits/t1/description" }
         assertEquals(1, hits.size, "warnings: ${doc.warningViolations}")
-        assertNull(doc.traitDescriptors["t1"]?.description)
+        assertNull(doc.traits["t1"]?.descriptor?.description)
     }
 
     @Test
@@ -51,7 +51,7 @@ class TraitDescriptorParseTest {
         val doc = parsed(yaml("    applies_when: [a]\n"), ParseMode.MIGRATION)
         assertEquals(emptyList(), doc.errors)
         assertEquals(1, doc.warningViolations.count { it.path == "/traits/t1/applies_when" }, "warnings: ${doc.warningViolations}")
-        assertNull(doc.traitDescriptors["t1"]?.appliesWhen)
+        assertNull(doc.traits["t1"]?.descriptor?.appliesWhen)
     }
 
     @Test
@@ -65,16 +65,16 @@ class TraitDescriptorParseTest {
     @Test
     fun `S8 a blank description is absent and a padded one is trimmed`() {
         val blank = parsed(yaml("    description: \"   \"\n"), ParseMode.STRICT)
-        assertNull(blank.traitDescriptors["t1"]?.description)
+        assertNull(blank.traits["t1"]?.descriptor?.description)
         val padded = parsed(yaml("    description: \"  Text  \"\n    applies_when: \"\\tWhen X \"\n"), ParseMode.STRICT)
-        assertEquals("Text", padded.traitDescriptors["t1"]?.description)
-        assertEquals("When X", padded.traitDescriptors["t1"]?.appliesWhen)
+        assertEquals("Text", padded.traits["t1"]?.descriptor?.description)
+        assertEquals("When X", padded.traits["t1"]?.descriptor?.appliesWhen)
     }
 
     @Test
     fun `S8 an empty string applies_when is absent`() {
         val doc = parsed(yaml("    applies_when: \"\"\n"), ParseMode.STRICT)
-        assertNull(doc.traitDescriptors["t1"]?.appliesWhen)
+        assertNull(doc.traits["t1"]?.descriptor?.appliesWhen)
     }
 
     @Test
@@ -83,7 +83,7 @@ class TraitDescriptorParseTest {
             "traits:\r\n  t1:\r\n    description: >\r\n      line one\r\n      line two\r\n" +
                 "    notes:\r\n      - key: n1\r\n        role: work\r\n        required: false\r\n"
         val doc = parsed(text, ParseMode.STRICT)
-        assertEquals("line one line two", doc.traitDescriptors["t1"]?.description)
+        assertEquals("line one line two", doc.traits["t1"]?.descriptor?.description)
     }
 
     // ------------------------------------------------------------------ S9
@@ -100,7 +100,7 @@ class TraitDescriptorParseTest {
     fun `S9 control - the exact keys parse clean in STRICT mode`() {
         val doc = parsed(yaml("    description: d\n    applies_when: w\n"), ParseMode.STRICT)
         assertEquals(emptyList(), doc.errors)
-        assertEquals("d", doc.traitDescriptors["t1"]?.description)
-        assertEquals("w", doc.traitDescriptors["t1"]?.appliesWhen)
+        assertEquals("d", doc.traits["t1"]?.descriptor?.description)
+        assertEquals("w", doc.traits["t1"]?.descriptor?.appliesWhen)
     }
 }

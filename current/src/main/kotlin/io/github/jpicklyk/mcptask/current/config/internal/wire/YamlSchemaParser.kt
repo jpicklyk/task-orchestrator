@@ -2,6 +2,7 @@ package io.github.jpicklyk.mcptask.current.config.internal.wire
 
 import io.github.jpicklyk.mcptask.current.config.ConfigDocument
 import io.github.jpicklyk.mcptask.current.config.ParseMode
+import io.github.jpicklyk.mcptask.current.config.TraitDefinition
 import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 
 /**
@@ -137,8 +138,25 @@ internal object YamlSchemaParser {
             warningViolations = findings.map { ConfigViolation(it.path, it.reason) }
         }
 
+        // The side parsers each skip a trait whose value is not a map, so a trait is absent from a side map, never
+        // wrongly present: an absent entry is the dimension's default.
+        val traits =
+            parsedTraits.mapValues { (name, notes) ->
+                TraitDefinition(
+                    notes = notes,
+                    seats = traitSeatsMap[name].orEmpty(),
+                    dispatch = traitDispatch[name].orEmpty(),
+                    dispatchBySeat = traitDispatchBySeat[name].orEmpty(),
+                    resources = traitResources[name].orEmpty(),
+                    descriptor = traitDescriptors[name],
+                    builds = traitBuilds[name],
+                    orchestrator = traitOrchestrator[name],
+                    seatRules = traitSeatRules[name].orEmpty(),
+                )
+            }
+
         return base.copy(
-            traits = parsedTraits,
+            traits = traits,
             warnings = warningViolations.map { it.reason },
             errors = errors,
             warningViolations = warningViolations,
@@ -148,16 +166,8 @@ internal object YamlSchemaParser {
             decisionClasses = decisionClasses,
             runSteps = runSteps,
             statusLabels = parsedStatusLabels,
-            traitResources = traitResources,
             resourceRegistry = resourceRegistry,
-            traitDispatch = traitDispatch,
-            traitDispatchBySeat = traitDispatchBySeat,
-            traitSeats = traitSeatsMap,
-            traitDescriptors = traitDescriptors,
-            traitBuilds = traitBuilds,
-            traitSeatRules = traitSeatRules,
             orchestrator = orchestrator,
-            traitOrchestrator = traitOrchestrator,
             presentSections = presentSections,
         )
     }

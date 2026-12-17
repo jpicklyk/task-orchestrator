@@ -101,7 +101,7 @@ class SeatsExplicitParseTest {
         val d = doc(text, ParseMode.MIGRATION)
         assertEquals(emptyList(), d.errors)
         assertEquals(OrchestratorBinding(rules = listOf("a1", "b1")), d.orchestrator)
-        assertEquals(OrchestratorBinding(skills = listOf("s")), d.traitOrchestrator["t"])
+        assertEquals(OrchestratorBinding(skills = listOf("s")), d.traits["t"]?.orchestrator)
         val seat = seatOf(d)
         assertEquals(listOf("repo-architecture"), seat.skills)
         assertEquals(listOf("r1"), seat.rules)

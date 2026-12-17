@@ -2,6 +2,7 @@ package io.github.jpicklyk.mcptask.current.config
 
 import io.github.jpicklyk.mcptask.current.config.internal.wire.GlobalConfigFile
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -49,10 +50,13 @@ class AvailableTraitsOrderTest {
         ConfigDocument(
             workItemSchemas = emptyMap(),
             traits =
-                linkedMapOf(
-                    "pr-b" to emptyList<NoteSchemaEntry>(),
-                    "alpha" to emptyList(),
-                    "pr-a" to emptyList(),
+                traitDefinitionsOf(
+                    notes =
+                        linkedMapOf(
+                            "pr-b" to emptyList<NoteSchemaEntry>(),
+                            "alpha" to emptyList(),
+                            "pr-a" to emptyList(),
+                        )
                 ),
         )
 

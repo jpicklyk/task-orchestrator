@@ -108,7 +108,7 @@ class BuildsConfigTest {
                 "traits:\n  odd-trait:\n    builds: 3\n"
         val doc = parse(yaml)
         assertEquals(true, doc.workItemSchemas.getValue("odd").builds, "the bad value is ignored")
-        assertNull(doc.traitBuilds["odd-trait"])
+        assertNull(doc.traits["odd-trait"]?.builds)
         assertTrue(doc.warnings.any { "builds" in it && "odd" in it }, "${doc.warnings}")
         assertTrue(doc.warnings.any { "builds" in it && "odd-trait" in it }, "${doc.warnings}")
 

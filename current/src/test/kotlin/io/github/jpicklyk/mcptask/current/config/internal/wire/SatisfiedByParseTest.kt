@@ -56,7 +56,7 @@ class SatisfiedByParseTest {
                 { "work_item_schemas:\n  t:\n    notes:\n$it" },
                 { it.workItemSchemas.getValue("t").notes }
             ),
-            Place("trait", "/traits/t1/notes/0", { "traits:\n  t1:\n    notes:\n$it" }, { it.traits.getValue("t1") })
+            Place("trait", "/traits/t1/notes/0", { "traits:\n  t1:\n    notes:\n$it" }, { it.traits.getValue("t1").notes })
         )
 
     private fun entry(

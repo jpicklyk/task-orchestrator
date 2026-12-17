@@ -18,6 +18,7 @@ import io.github.jpicklyk.mcptask.current.model.error.ConfigViolation
 import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
+import io.github.jpicklyk.mcptask.current.test.seatRulesByTrait
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -61,26 +62,26 @@ class TraitSeatRulesConfigTest {
         val doc = parse(text)
         assertEquals(
             mapOf("t" to mapOf("implementer" to listOf("b-rule", "a-rule"), "reviewer" to listOf("c-rule"))),
-            doc.traitSeatRules
+            doc.seatRulesByTrait()
         )
-        val seats = doc.traitSeatRules.getValue("t")
+        val seats = doc.traits.getValue("t").seatRules
         assertEquals(listOf("implementer", "reviewer"), seats.keys.toList())
         assertEquals(emptyList(), validate(text).errors)
         assertEquals(emptyList(), parse(text, ParseMode.STRICT).errors)
         // twin: a trait without the key is absent from the map
-        assertEquals(emptyMap(), parse(yaml("traits:", "  t:", "    description: x")).traitSeatRules)
+        assertEquals(emptyMap(), parse(yaml("traits:", "  t:", "    description: x")).seatRulesByTrait())
     }
 
     @Test
     fun `T2 a non-mapping value is one finding at the key, a warning in MIGRATION and an error in STRICT`() {
         val text = yaml("traits:", "  t:", "    seat_rules: [implementer]")
         val migration = parse(text)
-        assertEquals(emptyMap(), migration.traitSeatRules)
+        assertEquals(emptyMap(), migration.seatRulesByTrait())
         assertTrue(migration.warnings.any { "seat_rules" in it && "'t'" in it }, "${migration.warnings}")
         val strict = parse(text, ParseMode.STRICT)
         assertEquals(listOf("/traits/t/seat_rules"), strict.errors.map { it.path })
         assertTrue("mapping" in strict.errors.single().reason, strict.errors.single().reason)
-        assertEquals(emptyMap(), strict.traitSeatRules)
+        assertEquals(emptyMap(), strict.seatRulesByTrait())
         assertTrue(validate(text).errors.isNotEmpty())
     }
 
@@ -89,10 +90,10 @@ class TraitSeatRulesConfigTest {
         val text = traitText("      implementer: [good-one, Bad Key, good-two, good-one]")
         val strict = parse(text, ParseMode.STRICT)
         assertEquals(listOf("/traits/t/seat_rules/implementer/1"), strict.errors.map { it.path })
-        assertEquals(mapOf("t" to mapOf("implementer" to listOf("good-one", "good-two"))), strict.traitSeatRules)
+        assertEquals(mapOf("t" to mapOf("implementer" to listOf("good-one", "good-two"))), strict.seatRulesByTrait())
         val migration = parse(text)
         assertTrue(migration.warnings.any { "Bad Key" in it }, "${migration.warnings}")
-        assertEquals(strict.traitSeatRules, migration.traitSeatRules)
+        assertEquals(strict.seatRulesByTrait(), migration.seatRulesByTrait())
         // twin: the same list without the bad element has no finding
         assertEquals(emptyList(), parse(traitText("      implementer: [good-one, good-two]"), ParseMode.STRICT).errors)
     }
@@ -103,7 +104,7 @@ class TraitSeatRulesConfigTest {
             val text = traitText("      implementer: [keep-me]", "      $reserved: [x]")
             val strict = parse(text, ParseMode.STRICT)
             assertEquals(listOf("/traits/t/seat_rules/$reserved"), strict.errors.map { it.path }, reserved)
-            assertEquals(mapOf("t" to mapOf("implementer" to listOf("keep-me"))), strict.traitSeatRules, reserved)
+            assertEquals(mapOf("t" to mapOf("implementer" to listOf("keep-me"))), strict.seatRulesByTrait(), reserved)
         }
         val orchestrator = parse(traitText("      orchestrator: [x]"), ParseMode.STRICT).errors.single()
         assertTrue("orchestrator:" in orchestrator.reason, orchestrator.reason)

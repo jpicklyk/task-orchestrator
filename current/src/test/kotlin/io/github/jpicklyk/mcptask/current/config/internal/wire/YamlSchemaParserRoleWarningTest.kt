@@ -130,7 +130,7 @@ class YamlSchemaParserRoleWarningTest {
         assertTrue(warning.contains("bogus-role"), "warning should name the bad role value: $warning")
 
         assertTrue(
-            parsed.traits["needs-migration-review"]!!.isEmpty(),
+            parsed.traits["needs-migration-review"]!!.notes.isEmpty(),
             "an invalid trait note entry must not be added to the trait's resolved notes"
         )
     }
