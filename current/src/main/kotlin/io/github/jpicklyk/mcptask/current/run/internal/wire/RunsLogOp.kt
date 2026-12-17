@@ -3,14 +3,9 @@ package io.github.jpicklyk.mcptask.current.run.internal.wire
 import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
 import io.github.jpicklyk.mcptask.current.model.event.DomainEvent
-import io.github.jpicklyk.mcptask.current.model.item.WorkItem
-import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.platform.call.ApiCapability
 import io.github.jpicklyk.mcptask.current.platform.call.CallContext
-import io.github.jpicklyk.mcptask.current.platform.call.ScopedIds
 import io.github.jpicklyk.mcptask.current.platform.port.WriteScope
-import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
-import io.github.jpicklyk.mcptask.current.platform.support.eventRootOf
 import io.github.jpicklyk.mcptask.current.platform.tool.OpSpec
 import io.github.jpicklyk.mcptask.current.run.RunStoreProvider
 import io.github.jpicklyk.mcptask.current.run.RunToolServices
@@ -21,7 +16,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.serializer
-import java.util.UUID
 
 /** runs_write log: REST only, like `mark`; the plugin hooks report guard refusals and rule digests through it. */
 internal val runsLogOp =
@@ -66,52 +60,12 @@ private suspend fun WriteScope<RunStoreProvider>.logRunEvent(
         return Outcome.Err(RunsSupport.invalid("/runId", "give a runId, a sessionId or a rootId"))
     }
 
-    val repo = stores.workItemRepository()
-    val run: Run? =
-        req.runId?.let { ref ->
-            when (val r = RunsSupport.loadRun(stores, ctx, ref)) {
-                is Outcome.Ok -> r.value
-                is Outcome.Err -> return r
-            }
+    val anchor =
+        when (val r = RunsSupport.resolveAnchor(stores, ctx, req.runId, req.itemId, req.rootId, seatFallback = false)) {
+            is Outcome.Ok -> r.value
+            is Outcome.Err -> return r
         }
-    val item: WorkItem? =
-        req.itemId?.let { ref ->
-            val id =
-                when (val r = ScopedIds.resolveTarget(repo, ctx.scope, ref, "/itemId")) {
-                    is Outcome.Ok -> r.value
-                    is Outcome.Err -> return r
-                }
-            repo.getById(id) ?: return Outcome.Err(RunsSupport.notFoundItem(id))
-        }
-    val itemRoot = item?.let { eventRootOf(it, stores.hierarchyStore()) }
-    if (item != null && run != null && itemRoot != run.rootId) {
-        return Outcome.Err(
-            RunsSupport.invalid("/itemId", "belongs to root $itemRoot, not the run's root ${run.rootId}", item.id.toString())
-        )
-    }
-    val explicitRoot: UUID? =
-        req.rootId?.let { ref ->
-            when (val r = ScopedIds.resolveTarget(repo, ctx.scope, ref, "/rootId")) {
-                is Outcome.Ok -> r.value
-                is Outcome.Err -> return r
-            }
-        }
-    val rootId =
-        itemRoot ?: run?.rootId ?: explicitRoot
-            ?: return Outcome.Err(RunsSupport.invalid("/rootId", "one of itemId, runId or rootId is required"))
-    if (explicitRoot != null && explicitRoot != rootId) {
-        return Outcome.Err(RunsSupport.invalid("/rootId", "does not match the root $rootId of the item or run", explicitRoot.toString()))
-    }
-    if (item == null && run == null) {
-        val root = repo.getById(rootId) ?: return Outcome.Err(RunsSupport.notFoundItem(rootId))
-        if (root.parentId != null) {
-            return Outcome.Err(RunsSupport.invalid("/rootId", "must be a root item (it has a parent)", rootId.toString()))
-        }
-    }
-    when (val guard = ScopeGuard.check(ctx.scope, rootId, repo)) {
-        is Outcome.Err -> return guard
-        is Outcome.Ok -> Unit
-    }
+    val (run, item, rootId) = anchor
 
     val entityId = item?.id ?: rootId
     // The key the counts read is exactly the key the row is stored under: the recorder would fill a missing stamp from

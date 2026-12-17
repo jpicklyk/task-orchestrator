@@ -6,17 +6,28 @@ import io.github.jpicklyk.mcptask.current.model.error.ErrorCode
 import io.github.jpicklyk.mcptask.current.model.error.ErrorDetail
 import io.github.jpicklyk.mcptask.current.model.error.FieldViolation
 import io.github.jpicklyk.mcptask.current.model.error.Outcome
+import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.run.Run
 import io.github.jpicklyk.mcptask.current.model.run.RunBudget
 import io.github.jpicklyk.mcptask.current.platform.call.CallContext
+import io.github.jpicklyk.mcptask.current.platform.call.ScopedIds
 import io.github.jpicklyk.mcptask.current.platform.port.AccessScope
 import io.github.jpicklyk.mcptask.current.platform.support.IdRef
+import io.github.jpicklyk.mcptask.current.platform.support.ScopeGuard
+import io.github.jpicklyk.mcptask.current.platform.support.eventRootOf
 import io.github.jpicklyk.mcptask.current.run.RunRefs
 import io.github.jpicklyk.mcptask.current.run.RunStoreProvider
 import io.github.jpicklyk.mcptask.current.run.RunToolServices
 import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 import java.util.UUID
+
+/** What a raise or a log is anchored to: the [run] and [item] it names, and the [rootId] they agree on. */
+internal data class RunAnchor(
+    val run: Run?,
+    val item: WorkItem?,
+    val rootId: UUID
+)
 
 /** Helpers shared by the `runs_read` and `runs_write` handlers. */
 internal object RunsSupport {
@@ -36,6 +47,71 @@ internal object RunsSupport {
         ctx: CallContext,
         ref: IdRef
     ): Outcome<Run> = RunRefs.loadRun(stores, ctx.scope, ref)
+
+    /**
+     * Resolves the anchor of a raise or a log (task-scope D3: ids under scope, forbidden before not_found; the item's root,
+     * else the run's, else `rootRef`; they must agree), then checks the scope of the root. With [seatFallback] a missing
+     * run ref falls back to the seat token's run and a missing item ref to its item (raise); without it only the refs count (log).
+     */
+    suspend fun resolveAnchor(
+        stores: RunStoreProvider,
+        ctx: CallContext,
+        runRef: IdRef?,
+        itemRef: IdRef?,
+        rootRef: IdRef?,
+        seatFallback: Boolean
+    ): Outcome<RunAnchor> {
+        val repo = stores.workItemRepository()
+        val token = ctx.seat.takeIf { seatFallback }
+        val run: Run? =
+            when {
+                runRef != null ->
+                    when (val r = loadRun(stores, ctx, runRef)) {
+                        is Outcome.Ok -> r.value
+                        is Outcome.Err -> return r
+                    }
+                token != null -> stores.runStore().getById(token.runId) ?: return Outcome.Err(runNotFound(token.runId.toString()))
+                else -> null
+            }
+        val itemId: UUID? =
+            if (itemRef != null) {
+                when (val r = ScopedIds.resolveTarget(repo, ctx.scope, itemRef, "/itemId")) {
+                    is Outcome.Ok -> r.value
+                    is Outcome.Err -> return r
+                }
+            } else {
+                token?.itemId
+            }
+        val item: WorkItem? = itemId?.let { repo.getById(it) ?: return Outcome.Err(notFoundItem(it)) }
+        val itemRoot = item?.let { eventRootOf(it, stores.hierarchyStore()) }
+        if (item != null && run != null && itemRoot != run.rootId) {
+            return Outcome.Err(invalid("/itemId", "belongs to root $itemRoot, not the run's root ${run.rootId}", item.id.toString()))
+        }
+        val explicitRoot: UUID? =
+            rootRef?.let { ref ->
+                when (val r = ScopedIds.resolveTarget(repo, ctx.scope, ref, "/rootId")) {
+                    is Outcome.Ok -> r.value
+                    is Outcome.Err -> return r
+                }
+            }
+        val rootId =
+            itemRoot ?: run?.rootId ?: explicitRoot
+                ?: return Outcome.Err(invalid("/rootId", "one of itemId, runId or rootId is required"))
+        if (explicitRoot != null && explicitRoot != rootId) {
+            return Outcome.Err(invalid("/rootId", "does not match the root $rootId of the item or run", explicitRoot.toString()))
+        }
+        if (item == null && run == null) {
+            val root = repo.getById(rootId) ?: return Outcome.Err(notFoundItem(rootId))
+            if (root.parentId != null) {
+                return Outcome.Err(invalid("/rootId", "must be a root item (it has a parent)", rootId.toString()))
+            }
+        }
+        when (val guard = ScopeGuard.check(ctx.scope, rootId, repo)) {
+            is Outcome.Err -> return guard
+            is Outcome.Ok -> Unit
+        }
+        return Outcome.Ok(RunAnchor(run, item, rootId))
+    }
 
     /**
      * [run] as its wire view: the member count and the active seats (one seat read) are read now. Under a restricted
