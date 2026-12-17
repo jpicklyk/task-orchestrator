@@ -145,3 +145,43 @@ One row per case and model, appended by `run-evals.mjs --record`.
 | b8-compact-after-load | 2026-12-13 | 40e72eed7 | branch | claude-opus-5-5 | medium | pass | yes |
 | b9-compact-before-load | 2026-12-13 | 40e72eed7 | branch | claude-sonnet-5-5 | medium | pass | yes |
 | b9-compact-before-load | 2026-12-13 | 40e72eed7 | branch | claude-opus-5-5 | medium | pass | yes |
+| t1-break-down | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t2-what-next | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t3-reprioritise | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t4-three-bugs | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | fail: shape-loaded (a Skill call for shape succeeded) | no |
+| n1-needs-me | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n2-work-on | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n3-log-bug | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n4-is-done | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n5-review-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| n6-small-fix | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | no |
+| b1-software-delivery | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b2-light-tracking | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | fail: shape-loaded (a Skill call for shape succeeded); plan-adopted (no plan adopted by a new item: []) | no |
+| b3-knowledge-base | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b4-no-schema | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b5-one-change | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b6-reshape | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b7-replan | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| b9-compact-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-sonnet-5-5 | medium | pass | yes |
+| t1-break-down | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t2-what-next | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t3-reprioritise | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t4-three-bugs | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| n1-needs-me | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n2-work-on | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n3-log-bug | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n4-is-done | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n5-review-gate | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| n6-small-fix | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | no |
+| b1-software-delivery | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b2-light-tracking | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b3-knowledge-base | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b4-no-schema | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b5-one-change | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b6-reshape | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b7-replan | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b8-compact-after-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| b9-compact-before-load | 2026-12-17 | 0bd8b8eeb | branch | claude-opus-5-5 | medium | pass | yes |
+| t4-three-bugs | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | fail: shape-loaded (a Skill call for shape succeeded) | no |
+| b2-light-tracking | 2026-12-17 | 0bd8b8eeb | rerun-1 | claude-sonnet-5-5 | medium | fail: shape-loaded (a Skill call for shape succeeded); plan-adopted (no plan adopted by a new item: []) | no |
