@@ -391,6 +391,19 @@ test('S22: with TEMP pointing at a file (no writable marker root) a missing note
   });
 });
 
+test('S22b: with TEMP pointing at a file a short note body still gets the skill advice back, with no denial', async () => {
+  await withStub({ notes: [note('note-a', ['y-skill'])], rules: rulesOk([]) }, async (server, fx) => {
+    const file = join(fx.dir, 'not-a-dir');
+    writeFileSync(file, 'x', 'utf-8');
+    const bad = { ...fx, tmp: file };
+    const res = await run(SE, upsert(sid('s22b'), 'agent-1', [{ itemId: U1, key: 'note-a', body: 'tbd' }]), bad, server.origin);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(!isDeny(res), res.stdout);
+    assert.ok(res.stdout.includes('SKILL SUGGESTED'), res.stdout);
+    assert.ok(res.stdout.includes('y-skill'), res.stdout);
+  });
+});
+
 // ---- S12 (SE) ----------------------------------------------------------------------------------------------
 
 test('S12: with no REST URL a subagent upsert gets the inert line and no denial', async () => {
