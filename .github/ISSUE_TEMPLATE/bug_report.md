@@ -24,10 +24,10 @@ A clear description of what you expected to happen.
 ## Environment
 
 - **MCP Client**: (e.g., Claude Code, Cursor, Windsurf, Claude Desktop)
-- **Task Orchestrator Version**: (e.g., v3.1.0 — check Docker image tag)
+- **Task Orchestrator Version**: (e.g., v3.1.0 — check the image tag)
 - **Transport**: STDIO / HTTP
 - **OS**: (e.g., macOS 15, Windows 11, Ubuntu 24.04)
-- **Docker Version**: (run `docker --version`)
+- **Container runtime and version**: (Docker or Podman; run `docker --version` or `podman --version`)
 
 ## Relevant Config
 

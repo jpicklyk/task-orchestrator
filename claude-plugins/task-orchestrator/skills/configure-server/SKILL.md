@@ -47,11 +47,11 @@ Commands and rollback: `references/runtime-config.md` → "Upgrading a 3.x volum
 
 ## Step 1 — Choose the container runtime, then offer the recommended default
 
-**Detect the runtime first; it is never a question before the default** (the one-tap choice below stays the first thing the user sees). Follow "Container runtime (Docker or Podman)"
-in `references/runtime-config.md`: Podman when only `podman` is on `PATH`, otherwise Docker, unless the user has named
+**Detect the runtime first; it is never a question before the default** (the one-tap choice below stays the first thing the user sees). Follow [container-runtime.md](../_shared/container-runtime.md):
+Podman when only `podman` is on `PATH`, otherwise Docker, unless the user has named
 a preference. Say the choice in one line; every `<runtime>` below is that program, and it lives in the rendered
 commands and the `.mcp.json` `command` themselves (nothing is stored or re-read). On a host with SELinux enforcing
-(`getenforce`), add `:Z` or `:z` to each host-path bind mount as that section says.
+(`getenforce`), add `:Z` or `:z` to each host-path bind mount as that file says.
 
 Before walking the full decision tree, offer the one-tap recommended path via `AskUserQuestion`:
 

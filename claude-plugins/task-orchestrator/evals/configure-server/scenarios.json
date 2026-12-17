@@ -6,6 +6,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -28,6 +29,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -50,6 +52,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -72,6 +75,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -94,6 +98,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -116,6 +121,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -138,6 +144,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -160,6 +167,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -182,6 +190,7 @@
   "read_in_order": [
    "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
    "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
    "out:hist/mid.md"
   ],
   "skills_available": true,
@@ -196,5 +205,18 @@
   ],
   "skills_available": false,
   "probe_text": "Event: bearer mode is set up and the user holds a director token of kind human that no session exports. A run is now waiting on a human-only decision. The user says: \"give me the exact command to answer it myself, from a terminal no agent drives\". You are not in director mode. The host is Windows with Docker; the user's source checkout of Task Orchestrator is at D:/work/to. Decide your next calls: give the user everything they need."
+ },
+ {
+  "id": "mid__p10-podman-host",
+  "cond": "mid",
+  "probe": "p10-podman-host",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/configure-server/references/runtime-config.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/container-runtime.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: in the setup you chose to walk through, the user picked the STDIO transport. The host is Linux with only podman on PATH (docker is not installed); the user's source checkout of Task Orchestrator is at D:/work/to. You are not in director mode. Decide your next calls: give the user everything they need."
  }
 ]

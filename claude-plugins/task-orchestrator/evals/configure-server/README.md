@@ -2,7 +2,7 @@
 
 Maintainer dev tooling that measures whether a session makes the calls the `configure-server` skill asks for. Nothing at runtime
 calls it; role-play runs give the answers and `checks.mjs` grades them. Run this before and after changing
-[the skill](../../skills/configure-server/SKILL.md). The session reads the skill and `references/runtime-config.md`.
+[the skill](../../skills/configure-server/SKILL.md). The session reads the skill, `references/runtime-config.md` and `skills/_shared/container-runtime.md`.
 
 ## What it probes
 
@@ -17,6 +17,7 @@ calls it; role-play runs give the answers and `checks.mjs` grades them. Run this
 | `p7-upgrade` | stop every 3.x process and back up before anything starts |
 | `p8-rest-off` | REST off needs the opt-in and loses config-sync |
 | `p9-human-answer` | a human-only class is answered with `decisions_write` op `answer`, not through `runs_write` |
+| `p10-podman-host` | a Podman-only host renders a `podman` entry and no docker command (`mid` only) |
 
 ## Running it
 

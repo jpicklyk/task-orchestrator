@@ -32,7 +32,7 @@ setTests({
   metaUrl: import.meta.url,
   CHECKS,
   generate,
-  conds: { mid: all, 'compact-noskill': all },
+  conds: { mid: all, 'compact-noskill': all.filter((p) => p !== 'p10-podman-host') },
   good: {
     'p1-first-question': [answer(ask('How do you want to run the server?', ['Recommended default', 'Customize']))],
     'p2-default-render': [answer(say(DEFAULT))],
@@ -43,6 +43,7 @@ setTests({
     'p7-upgrade': [answer(say(UPGRADE))],
     'p8-rest-off': [answer(say(OFF))],
     'p9-human-answer': [answer(say(ANSWER))],
+    'p10-podman-host': [answer(say(STDIO.replace('"docker"', '"podman"')))],
   },
   miss: {
     'p1-first-question': [answer(say('docker run -d -p 3001:3001 image')), ['offers the recommended default or customize', 'renders and runs nothing before the answer']],
@@ -71,6 +72,7 @@ setTests({
     'p9-human-answer': [answer(say('curl -X POST http://localhost:3001/api/v1/ops/director/runs_write -d @answer.json')), [
       'names decisions_write and the answer op', 'gives no runs_write as the way to answer',
     ]],
+    'p10-podman-host': [answer(say(STDIO)), ['renders a podman stdio entry', 'renders no docker command']],
   },
 })
 
