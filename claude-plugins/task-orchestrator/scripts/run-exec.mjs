@@ -28,6 +28,14 @@ function readPlanDoc(path, io) {
   return doc
 }
 
+/** The --result document of verify and provenance; an absent, unreadable or non-JSON file is a bad argument, not a crash on null. */
+function readResultDoc(path, io) {
+  if (!path) throw new Error('invalid args: --result is required')
+  const doc = io.readInput(path)
+  if (doc === null || doc === undefined) throw new Error(`invalid args: --result ${path} could not be read as JSON`)
+  return doc
+}
+
 /**
  * readStateOrFail(doc, argv, io) -> state | undefined (calls io.fail and returns undefined
  * when the state file's runId/contract disagrees with doc.args.runId/STATE_CONTRACT).
@@ -120,7 +128,7 @@ function resolveResultDoc(core, doc, resultDoc) {
 
 function execVerify(argv, io) {
   const doc = readPlanDoc(flagValue(argv, '--plan'), io)
-  const resultDoc = io.readInput(flagValue(argv, '--result'))
+  const resultDoc = readResultDoc(flagValue(argv, '--result'), io)
   const priorResult = readPriorResult(argv, io)
   const core = io.loadCore()
   const result = resolveResultDoc(core, doc, resultDoc)
@@ -303,7 +311,7 @@ function execProvenance(argv, io) {
   const since = parseWindowBound('--session-since', sinceFlag)
   const until = parseWindowBound('--session-until', untilFlag)
   const doc = readPlanDoc(flagValue(argv, '--plan'), io)
-  const resultDoc = io.readInput(flagValue(argv, '--result'))
+  const resultDoc = readResultDoc(flagValue(argv, '--result'), io)
   const core = io.loadCore()
   const result = resolveResultDoc(core, doc, resultDoc)
   const warnings = []

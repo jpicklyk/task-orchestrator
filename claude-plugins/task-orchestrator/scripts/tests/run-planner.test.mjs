@@ -2311,4 +2311,48 @@ test("R3: provenance --extra-seats without --item is a bad argument (exit 2, pre
     const err = JSON.parse(res.stderr.trim().split("\n").pop());
     assert.equal(err.error, "invalid args");
     assert.match(err.detail, /^invalid args: provenance: --extra-seats requires --item/);
+    assert.doesNotMatch(err.detail, /invalid args: invalid args/);
+});
+
+// A --result that cannot be read is a bad argument on verify and provenance (review finding B1), not a crash on null.
+function writeResultFixturePlan(tag) {
+    const dir = mkdtempSync(path.join(tmpdir(), `rp-${tag}-`));
+    const a = itemFixture({
+        short: "aaaaaaaa",
+        stages: [{ seat: "implementer", phase: "work", enters: true, writes: true, notes: [], dispatch: { model: "sonnet" }, output: "implementer-v1" }],
+        worktree: "/repo/.claude/worktrees/x-aaaaaaaa",
+    });
+    const doc = { contract: "run-wave/plan-doc-v1", args: planFixture({ items: [a], runId: `r-test-${tag}` }), meta: { inRunEdges: [] } };
+    const planPath = path.join(dir, "plan.json");
+    writeFileSync(planPath, JSON.stringify(doc));
+    return { dir, planPath };
+}
+
+function assertBadResultArg(res, resultPath) {
+    assert.equal(res.status, 2, res.stderr);
+    assert.equal(res.stdout, "");
+    const err = JSON.parse(res.stderr.trim().split("\n").pop());
+    assert.equal(err.error, "invalid args");
+    assert.match(err.detail, /^invalid args: --result .* could not be read as JSON/);
+    assert.ok(err.detail.includes(resultPath), err.detail);
+    assert.doesNotMatch(err.detail, /invalid args: invalid args/);
+}
+
+test("R4: verify with a missing --result file is a bad argument (exit 2, names --result)", () => {
+    const { dir, planPath } = writeResultFixturePlan("r4");
+    const resultPath = path.join(dir, "missing.json");
+    assertBadResultArg(runCli(["verify", "--plan", planPath, "--result", resultPath]), resultPath);
+});
+
+test("R5: verify with a --result file that is not JSON is a bad argument (exit 2, names --result)", () => {
+    const { dir, planPath } = writeResultFixturePlan("r5");
+    const resultPath = path.join(dir, "result.json");
+    writeFileSync(resultPath, "this is not json");
+    assertBadResultArg(runCli(["verify", "--plan", planPath, "--result", resultPath]), resultPath);
+});
+
+test("R6: provenance with a missing --result file is a bad argument (exit 2, names --result)", () => {
+    const { dir, planPath } = writeResultFixturePlan("r6");
+    const resultPath = path.join(dir, "missing.json");
+    assertBadResultArg(runCli(["provenance", "--plan", planPath, "--result", resultPath, "--method", "A", "--turns", "1"]), resultPath);
 });

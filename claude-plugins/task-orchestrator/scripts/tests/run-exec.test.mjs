@@ -1493,7 +1493,7 @@ test('T-state: checkState ok for a matching runId/contract; errors on mismatch; 
   assert.deepEqual(checkState(doc, noContract), { ok: true })
 })
 
-test('T-state: findItem resolves by full id or short; findStage resolves a known seat and throws "unknown seat <seat> for <short>" otherwise', () => {
+test('T-state: findItem resolves by full id or short; findStage resolves a known seat and throws "invalid args: unknown seat <seat> for <short>" otherwise', () => {
   const A = itemFixture({ short: 'aaaaaaaa', stages: stages.featureTaskLike() })
   const plan = planFixture({ items: [A] })
   assert.equal(findItem(plan, 'aaaaaaaa').id, A.id)
