@@ -13,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import io.github.jpicklyk.mcptask.current.test.MutableServerConfig
 import io.github.jpicklyk.mcptask.current.test.TestConfigResolver
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -192,10 +193,16 @@ class ToolExecutionContextDispatchTest {
                     document =
                         ConfigDocument(
                             workItemSchemas = emptyMap(),
-                            traits = mapOf("delegated" to emptyList()),
+                            traits =
+                                traitDefinitionsOf(
+                                    notes = mapOf("delegated" to emptyList()),
+                                    dispatch =
+                                        mapOf(
+                                            "delegated" to mapOf(Role.WORK to perRootProfile)
+                                        )
+                                ),
                             noteLimitsMode = null,
                             statusLabels = null,
-                            traitDispatch = mapOf("delegated" to mapOf(Role.WORK to perRootProfile)),
                         ),
                     fingerprint = "fp",
                     source = ConfigSource.PER_ROOT,
@@ -223,10 +230,9 @@ class ToolExecutionContextDispatchTest {
                     document =
                         ConfigDocument(
                             workItemSchemas = emptyMap(),
-                            traits = emptyMap(),
+                            traits = traitDefinitionsOf(notes = emptyMap(), dispatch = emptyMap()),
                             noteLimitsMode = null,
                             statusLabels = null,
-                            traitDispatch = emptyMap(),
                         ),
                     fingerprint = "fp",
                     source = ConfigSource.PER_ROOT,
@@ -255,10 +261,16 @@ class ToolExecutionContextDispatchTest {
                     document =
                         ConfigDocument(
                             workItemSchemas = emptyMap(),
-                            traits = mapOf("delegated" to emptyList()),
+                            traits =
+                                traitDefinitionsOf(
+                                    notes = mapOf("delegated" to emptyList()),
+                                    dispatch =
+                                        mapOf(
+                                            "delegated" to mapOf(Role.REVIEW to DispatchProfile(agent = "reviewer-only"))
+                                        )
+                                ),
                             noteLimitsMode = null,
                             statusLabels = null,
-                            traitDispatch = mapOf("delegated" to mapOf(Role.REVIEW to DispatchProfile(agent = "reviewer-only"))),
                         ),
                     fingerprint = "fp",
                     source = ConfigSource.PER_ROOT,
@@ -365,15 +377,18 @@ class ToolExecutionContextDispatchTest {
                             ConfigDocument(
                                 workItemSchemas = mapOf("feature-task" to baseSchema),
                                 traits =
-                                    mapOf(
-                                        "needs-security-review" to
-                                            listOf(
-                                                NoteSchemaEntry(
-                                                    key = "security-assessment",
-                                                    role = Role.WORK,
-                                                    required = true,
-                                                    description = "Trait note"
-                                                )
+                                    traitDefinitionsOf(
+                                        notes =
+                                            mapOf(
+                                                "needs-security-review" to
+                                                    listOf(
+                                                        NoteSchemaEntry(
+                                                            key = "security-assessment",
+                                                            role = Role.WORK,
+                                                            required = true,
+                                                            description = "Trait note"
+                                                        )
+                                                    )
                                             )
                                     ),
                             )

@@ -13,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import io.github.jpicklyk.mcptask.current.test.TestConfigResolver
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.yaml.snakeyaml.LoaderOptions
@@ -314,29 +315,32 @@ class PrecedenceTableTest {
                             "T" to schema("T", listOf(note("base-note", description = "base")), defaultTraits = listOf("trait-a-default"))
                         ),
                     traits =
-                        linkedMapOf(
-                            "trait-z-item" to
-                                listOf(
-                                    note(
-                                        "k",
-                                        role = Role.QUEUE,
-                                        description = "from-item",
-                                        guidance = "g-item",
-                                        skill = "skill-item",
-                                        maxLength = 100
-                                    )
-                                ),
-                            "trait-a-default" to
-                                listOf(
-                                    note(
-                                        "k",
-                                        role = Role.WORK,
-                                        description = "from-default",
-                                        guidance = "g-default",
-                                        skill = "skill-default",
-                                        maxLength = 200
-                                    ),
-                                    note("extra-default")
+                        traitDefinitionsOf(
+                            notes =
+                                linkedMapOf(
+                                    "trait-z-item" to
+                                        listOf(
+                                            note(
+                                                "k",
+                                                role = Role.QUEUE,
+                                                description = "from-item",
+                                                guidance = "g-item",
+                                                skill = "skill-item",
+                                                maxLength = 100
+                                            )
+                                        ),
+                                    "trait-a-default" to
+                                        listOf(
+                                            note(
+                                                "k",
+                                                role = Role.WORK,
+                                                description = "from-default",
+                                                guidance = "g-default",
+                                                skill = "skill-default",
+                                                maxLength = 200
+                                            ),
+                                            note("extra-default")
+                                        )
                                 )
                         )
                 )
@@ -374,18 +378,21 @@ class PrecedenceTableTest {
                             )
                     ),
                 traits =
-                    linkedMapOf(
-                        "trait-item" to
-                            listOf(
-                                note("k-base-false", required = true, description = "trait-desc"),
-                                note("k-item-false-default-true", required = false, description = "item-desc"),
-                                note("k-none", required = false, description = "none-item")
-                            ),
-                        "trait-default" to
-                            listOf(
-                                note("k-base-true", required = false, description = "default-desc"),
-                                note("k-item-false-default-true", required = true, description = "default-true-desc"),
-                                note("k-none", required = false, description = "none-default")
+                    traitDefinitionsOf(
+                        notes =
+                            linkedMapOf(
+                                "trait-item" to
+                                    listOf(
+                                        note("k-base-false", required = true, description = "trait-desc"),
+                                        note("k-item-false-default-true", required = false, description = "item-desc"),
+                                        note("k-none", required = false, description = "none-item")
+                                    ),
+                                "trait-default" to
+                                    listOf(
+                                        note("k-base-true", required = false, description = "default-desc"),
+                                        note("k-item-false-default-true", required = true, description = "default-true-desc"),
+                                        note("k-none", required = false, description = "none-default")
+                                    )
                             )
                     )
             )
@@ -437,11 +444,14 @@ class PrecedenceTableTest {
         defaultReq: ResourceRequirement
     ) = ConfigDocument(
         workItemSchemas = mapOf("T" to schema("T", defaultTraits = listOf("trait-default"))),
-        traits = emptyMap(),
-        traitResources =
-            linkedMapOf(
-                "trait-item" to listOf(itemReq),
-                "trait-default" to listOf(defaultReq)
+        traits =
+            traitDefinitionsOf(
+                notes = mapOf("trait-item" to emptyList(), "trait-default" to emptyList()),
+                resources =
+                    linkedMapOf(
+                        "trait-item" to listOf(itemReq),
+                        "trait-default" to listOf(defaultReq)
+                    )
             )
     )
 
@@ -487,11 +497,14 @@ class PrecedenceTableTest {
             val doc =
                 ConfigDocument(
                     workItemSchemas = emptyMap(),
-                    traits = emptyMap(),
-                    traitResources =
-                        linkedMapOf(
-                            "d1-advisory" to listOf(ResourceRequirement("r", ResourceMode.ADVISORY, 111)),
-                            "d2-exclusive" to listOf(ResourceRequirement("r", ResourceMode.EXCLUSIVE, 222))
+                    traits =
+                        traitDefinitionsOf(
+                            notes = mapOf("d1-advisory" to emptyList(), "d2-exclusive" to emptyList()),
+                            resources =
+                                linkedMapOf(
+                                    "d1-advisory" to listOf(ResourceRequirement("r", ResourceMode.ADVISORY, 111)),
+                                    "d2-exclusive" to listOf(ResourceRequirement("r", ResourceMode.EXCLUSIVE, 222))
+                                )
                         )
                 )
             val resolver = serverResolver(doc)
@@ -515,11 +528,23 @@ class PrecedenceTableTest {
     private fun serverTraitDoc() =
         ConfigDocument(
             workItemSchemas = mapOf("T" to schema("T", listOf(note("base-note")), defaultTraits = listOf("t"))),
-            traits = mapOf("t" to listOf(note("n-server"))),
-            traitResources = mapOf("t" to listOf(ResourceRequirement("rs", ResourceMode.EXCLUSIVE, 60))),
-            traitDispatch = mapOf("t" to mapOf(Role.WORK to DispatchProfile(agent = "server-agent"))),
-            traitSeats = mapOf("t" to listOf(seatT)),
-            traitDispatchBySeat = mapOf("t" to mapOf(Role.WORK to mapOf("t-seat" to SeatDispatchOverride(agent = "seat-agent"))))
+            traits =
+                traitDefinitionsOf(
+                    notes = mapOf("t" to listOf(note("n-server"))),
+                    seats = mapOf("t" to listOf(seatT)),
+                    dispatch =
+                        mapOf(
+                            "t" to mapOf(Role.WORK to DispatchProfile(agent = "server-agent"))
+                        ),
+                    dispatchBySeat =
+                        mapOf(
+                            "t" to mapOf(Role.WORK to mapOf("t-seat" to SeatDispatchOverride(agent = "seat-agent")))
+                        ),
+                    resources =
+                        mapOf(
+                            "t" to listOf(ResourceRequirement("rs", ResourceMode.EXCLUSIVE, 60))
+                        )
+                )
         )
 
     @Test
@@ -541,7 +566,7 @@ class PrecedenceTableTest {
     fun `S8 per-root trait with notes only takes the notes and leaves every other dimension empty`(): Unit =
         runBlocking {
             val rootId = UUID.randomUUID()
-            val prDoc = ConfigDocument(emptyMap(), traits = mapOf("t" to listOf(note("n-root"))))
+            val prDoc = ConfigDocument(emptyMap(), traits = traitDefinitionsOf(notes = mapOf("t" to listOf(note("n-root")))))
             val resolver = serverResolver(serverTraitDoc(), rootId, prDoc)
             val workItem = item("T", rootId)
 
@@ -566,8 +591,14 @@ class PrecedenceTableTest {
             val prDoc =
                 ConfigDocument(
                     emptyMap(),
-                    traits = mapOf("t" to emptyList()),
-                    traitResources = mapOf("t" to listOf(ResourceRequirement("rp", ResourceMode.ADVISORY, 5)))
+                    traits =
+                        traitDefinitionsOf(
+                            notes = mapOf("t" to emptyList()),
+                            resources =
+                                mapOf(
+                                    "t" to listOf(ResourceRequirement("rp", ResourceMode.ADVISORY, 5))
+                                )
+                        )
                 )
             val resolver = serverResolver(serverTraitDoc(), rootId, prDoc)
             val workItem = item("T", rootId)
@@ -582,7 +613,7 @@ class PrecedenceTableTest {
     fun `S8 probe - a per-root trait with empty notes still shadows the server trait`(): Unit =
         runBlocking {
             val rootId = UUID.randomUUID()
-            val prDoc = ConfigDocument(emptyMap(), traits = mapOf("t" to emptyList()))
+            val prDoc = ConfigDocument(emptyMap(), traits = traitDefinitionsOf(notes = mapOf("t" to emptyList())))
             val resolver = serverResolver(serverTraitDoc(), rootId, prDoc)
 
             val resolved = resolver.resolveSchema(item("T", rootId))!!
@@ -641,16 +672,19 @@ class PrecedenceTableTest {
                 mapOf(
                     "T" to schema("T", defaultTraits = listOf("trait-default"), seats = listOf(SeatDefinition("s", Role.WORK)))
                 ),
-            traits = mapOf("trait-item" to emptyList(), "trait-default" to emptyList()),
-            traitDispatch =
-                linkedMapOf(
-                    "trait-item" to mapOf(Role.WORK to itemProfile),
-                    "trait-default" to mapOf(Role.WORK to defaultProfile)
-                ),
-            traitDispatchBySeat =
-                linkedMapOf(
-                    "trait-item" to mapOf(Role.WORK to mapOf("s" to SeatDispatchOverride(agent = "item-seat-agent"))),
-                    "trait-default" to mapOf(Role.WORK to mapOf("s" to SeatDispatchOverride(agent = "default-seat-agent")))
+            traits =
+                traitDefinitionsOf(
+                    notes = mapOf("trait-item" to emptyList(), "trait-default" to emptyList()),
+                    dispatch =
+                        linkedMapOf(
+                            "trait-item" to mapOf(Role.WORK to itemProfile),
+                            "trait-default" to mapOf(Role.WORK to defaultProfile)
+                        ),
+                    dispatchBySeat =
+                        linkedMapOf(
+                            "trait-item" to mapOf(Role.WORK to mapOf("s" to SeatDispatchOverride(agent = "item-seat-agent"))),
+                            "trait-default" to mapOf(Role.WORK to mapOf("s" to SeatDispatchOverride(agent = "default-seat-agent")))
+                        )
                 )
         )
 
@@ -698,11 +732,14 @@ class PrecedenceTableTest {
     private fun seatDoc(baseSeats: List<SeatDefinition>) =
         ConfigDocument(
             workItemSchemas = mapOf("T" to schema("T", defaultTraits = listOf("trait-default"), seats = baseSeats)),
-            traits = mapOf("trait-item" to emptyList(), "trait-default" to emptyList()),
-            traitSeats =
-                linkedMapOf(
-                    "trait-item" to listOf(SeatDefinition("s", Role.WORK)),
-                    "trait-default" to listOf(SeatDefinition("s", Role.REVIEW))
+            traits =
+                traitDefinitionsOf(
+                    notes = mapOf("trait-item" to emptyList(), "trait-default" to emptyList()),
+                    seats =
+                        linkedMapOf(
+                            "trait-item" to listOf(SeatDefinition("s", Role.WORK)),
+                            "trait-default" to listOf(SeatDefinition("s", Role.REVIEW))
+                        )
                 )
         )
 
@@ -737,9 +774,18 @@ class PrecedenceTableTest {
             val svDoc =
                 ConfigDocument(
                     workItemSchemas = emptyMap(),
-                    traits = mapOf("t" to listOf(note("n-t"))),
-                    traitResources = mapOf("t" to listOf(ResourceRequirement("r", ResourceMode.EXCLUSIVE, 30))),
-                    traitDispatch = mapOf("t" to mapOf(Role.WORK to DispatchProfile(agent = "t-agent")))
+                    traits =
+                        traitDefinitionsOf(
+                            notes = mapOf("t" to listOf(note("n-t"))),
+                            dispatch =
+                                mapOf(
+                                    "t" to mapOf(Role.WORK to DispatchProfile(agent = "t-agent"))
+                                ),
+                            resources =
+                                mapOf(
+                                    "t" to listOf(ResourceRequirement("r", ResourceMode.EXCLUSIVE, 30))
+                                )
+                        )
                 )
             val resolver = serverResolver(svDoc)
             val workItem = item("no-schema-type", traits = listOf("t"))
@@ -823,7 +869,7 @@ class PrecedenceTableTest {
             val svDoc =
                 ConfigDocument(
                     workItemSchemas = mapOf("T" to schema("T", listOf(note("base-note")), defaultTraits = listOf("tx", "ty"))),
-                    traits = linkedMapOf("tx" to listOf(note("nx")), "ty" to listOf(note("ny")))
+                    traits = traitDefinitionsOf(notes = linkedMapOf("tx" to listOf(note("nx")), "ty" to listOf(note("ny"))))
                 )
 
             val resolved = serverResolver(svDoc).resolveSchema(item("T", traits = listOf("ty")))!!

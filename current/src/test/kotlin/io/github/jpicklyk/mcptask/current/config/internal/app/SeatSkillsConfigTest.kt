@@ -20,6 +20,7 @@ import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.note.NoteSchemaEntry
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -185,8 +186,9 @@ class SeatSkillsConfigTest {
         )
         assertEquals(
             listOf("ok-skill"),
-            d.traitSeats
+            d.traits
                 .getValue("t1")
+                .seats
                 .single()
                 .skills
         )
@@ -278,13 +280,16 @@ class SeatSkillsConfigTest {
         val traitDoc =
             ConfigDocument(
                 workItemSchemas = mapOf("bug-fix" to base),
-                traits = mapOf("t1" to emptyList()),
-                traitSeats =
-                    mapOf(
-                        "t1" to
-                            listOf(
-                                SeatDefinition("z", Role.WORK, enters = true, skills = listOf("x-skill", "plugin:y")),
-                                SeatDefinition("e", Role.WORK, skills = emptyList())
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("t1" to emptyList()),
+                        seats =
+                            mapOf(
+                                "t1" to
+                                    listOf(
+                                        SeatDefinition("z", Role.WORK, enters = true, skills = listOf("x-skill", "plugin:y")),
+                                        SeatDefinition("e", Role.WORK, skills = emptyList())
+                                    )
                             )
                     )
             )
@@ -311,8 +316,14 @@ class SeatSkillsConfigTest {
             val traitDoc =
                 ConfigDocument(
                     workItemSchemas = mapOf("bug-fix" to base),
-                    traits = mapOf("t1" to emptyList()),
-                    traitSeats = mapOf("t1" to listOf(SeatDefinition("implementer", Role.WORK, skills = listOf("from-trait"))))
+                    traits =
+                        traitDefinitionsOf(
+                            notes = mapOf("t1" to emptyList()),
+                            seats =
+                                mapOf(
+                                    "t1" to listOf(SeatDefinition("implementer", Role.WORK, skills = listOf("from-trait")))
+                                )
+                        )
                 )
             val config = LayeredConfig(UUID.randomUUID(), null, globalLookup(traitDoc))
             val item = WorkItem(title = "S8 item", type = "bug-fix", role = Role.WORK, depth = 0, traits = listOf("t1"))
@@ -328,14 +339,26 @@ class SeatSkillsConfigTest {
         val globalDoc =
             ConfigDocument(
                 workItemSchemas = mapOf("bug-fix" to base),
-                traits = mapOf("T" to listOf(NoteSchemaEntry(key = "global-note", role = Role.QUEUE))),
-                traitSeats = mapOf("T" to listOf(SeatDefinition("s1", Role.WORK, skills = listOf("global-skill"))))
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("T" to listOf(NoteSchemaEntry(key = "global-note", role = Role.QUEUE))),
+                        seats =
+                            mapOf(
+                                "T" to listOf(SeatDefinition("s1", Role.WORK, skills = listOf("global-skill")))
+                            )
+                    )
             )
         val perRootDoc =
             ConfigDocument(
                 workItemSchemas = emptyMap(),
-                traits = mapOf("T" to listOf(NoteSchemaEntry(key = "per-root-note", role = Role.QUEUE))),
-                traitSeats = mapOf("T" to listOf(SeatDefinition("s1", Role.WORK)))
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("T" to listOf(NoteSchemaEntry(key = "per-root-note", role = Role.QUEUE))),
+                        seats =
+                            mapOf(
+                                "T" to listOf(SeatDefinition("s1", Role.WORK))
+                            )
+                    )
             )
         val item = WorkItem(title = "S8 item", type = "bug-fix", role = Role.WORK, depth = 0, traits = listOf("T"))
 

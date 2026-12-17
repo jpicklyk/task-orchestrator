@@ -13,6 +13,7 @@ import io.github.jpicklyk.mcptask.current.platform.port.EventRecord
 import io.github.jpicklyk.mcptask.current.platform.port.EventStore
 import io.github.jpicklyk.mcptask.current.server.DefaultRepositoryProvider
 import io.github.jpicklyk.mcptask.current.server.RepositoryProvider
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -113,8 +114,14 @@ internal fun p11FaultResolver(): EffectiveConfigResolver =
     TestConfigResolver.resolver(
         ConfigDocument(
             workItemSchemas = emptyMap(),
-            traits = emptyMap(),
-            traitResources = mapOf(P11_FAULT_TRAIT to listOf(ResourceRequirement(P11_FAULT_LEASE_KEY, ResourceMode.EXCLUSIVE, 600))),
+            traits =
+                traitDefinitionsOf(
+                    notes = mapOf(P11_FAULT_TRAIT to emptyList()),
+                    resources =
+                        mapOf(
+                            P11_FAULT_TRAIT to listOf(ResourceRequirement(P11_FAULT_LEASE_KEY, ResourceMode.EXCLUSIVE, 600))
+                        )
+                ),
         ),
     )
 

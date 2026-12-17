@@ -47,7 +47,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        val dispatch = parsed.traitDispatch["delegated"]
+        val dispatch = parsed.traits["delegated"]?.dispatch
         assertEquals(2, dispatch?.size, "expected exactly WORK and REVIEW entries: $dispatch")
         assertEquals(DispatchProfile(agent = "task-orchestrator:implementer"), dispatch!![Role.WORK])
         assertEquals(DispatchProfile(agent = "task-orchestrator:reviewer", effort = "high"), dispatch[Role.REVIEW])
@@ -72,7 +72,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        val dispatch = parsed.traitDispatch["delegated"]
+        val dispatch = parsed.traits["delegated"]?.dispatch
         assertEquals(1, dispatch?.size)
         assertEquals("task-orchestrator:implementer", dispatch!![Role.WORK]?.agent)
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("terminal") })
@@ -90,7 +90,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitDispatch["delegated"].isNullOrEmpty())
+        assertTrue(parsed.traits["delegated"]?.dispatch.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("blocked") })
     }
 
@@ -106,7 +106,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitDispatch["delegated"].isNullOrEmpty())
+        assertTrue(parsed.traits["delegated"]?.dispatch.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("foo") })
     }
 
@@ -123,7 +123,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitDispatch["delegated"].isNullOrEmpty())
+        assertTrue(parsed.traits["delegated"]?.dispatch.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("Work") })
     }
 
@@ -144,7 +144,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        val profile = parsed.traitDispatch["delegated"]!![Role.WORK]
+        val profile = parsed.traits["delegated"]!!.dispatch[Role.WORK]
         assertEquals("task-orchestrator:implementer", profile?.agent)
         assertNull(profile?.effort, "an invalid effort value must be dropped, not stored")
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("extreme") })
@@ -162,7 +162,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitDispatch["delegated"].isNullOrEmpty())
+        assertTrue(parsed.traits["delegated"]?.dispatch.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("extreme") })
     }
 
@@ -179,7 +179,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        val profile = parsed.traitDispatch["delegated"]!![Role.WORK]
+        val profile = parsed.traits["delegated"]!!.dispatch[Role.WORK]
         assertEquals("task-orchestrator:implementer", profile?.agent)
         assertNull(profile?.effort)
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("HIGH") })
@@ -204,7 +204,10 @@ class YamlSchemaParserDispatchTest {
             )
 
         assertTrue(
-            !parsed.traitDispatch.containsKey("delegated"),
+            parsed.traits["delegated"]
+                ?.dispatch
+                .orEmpty()
+                .isEmpty(),
             "a trait with no valid dispatch entry must be ABSENT, not mapped to an empty map"
         )
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("work") })
@@ -228,7 +231,12 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(!parsed.traitDispatch.containsKey("delegated"))
+        assertTrue(
+            parsed.traits["delegated"]
+                ?.dispatch
+                .orEmpty()
+                .isEmpty()
+        )
         assertTrue(parsed.warnings.any { it.contains("delegated") })
         assertTrue(parsed.workItemSchemas.containsKey("feature-task"), "rest of the config must still load")
     }
@@ -245,7 +253,12 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(!parsed.traitDispatch.containsKey("delegated"))
+        assertTrue(
+            parsed.traits["delegated"]
+                ?.dispatch
+                .orEmpty()
+                .isEmpty()
+        )
         assertTrue(parsed.warnings.any { it.contains("delegated") })
     }
 
@@ -262,7 +275,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitDispatch["delegated"].isNullOrEmpty())
+        assertTrue(parsed.traits["delegated"]?.dispatch.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("work") })
     }
 
@@ -279,7 +292,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(parsed.traitDispatch["delegated"].isNullOrEmpty())
+        assertTrue(parsed.traits["delegated"]?.dispatch.isNullOrEmpty())
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("isolation") })
     }
 
@@ -295,7 +308,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        val profile = parsed.traitDispatch["delegated"]!![Role.WORK]
+        val profile = parsed.traits["delegated"]!!.dispatch[Role.WORK]
         assertEquals("task-orchestrator:implementer", profile?.agent)
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("isolation") })
     }
@@ -313,7 +326,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        val profile = parsed.traitDispatch["delegated"]!![Role.WORK]
+        val profile = parsed.traits["delegated"]!!.dispatch[Role.WORK]
         assertNull(profile?.agent, "a non-string field value must be dropped")
         assertEquals("opus", profile?.model)
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("agent") })
@@ -332,7 +345,7 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        val profile = parsed.traitDispatch["delegated"]!![Role.WORK]
+        val profile = parsed.traits["delegated"]!!.dispatch[Role.WORK]
         assertNull(profile?.agent, "a blank field value must be dropped")
         assertEquals("opus", profile?.model)
         assertTrue(parsed.warnings.any { it.contains("delegated") && it.contains("agent") })
@@ -355,13 +368,18 @@ class YamlSchemaParserDispatchTest {
                 """.trimIndent()
             )
 
-        assertTrue(!parsed.traitDispatch.containsKey("plain-trait"))
+        assertTrue(
+            parsed.traits["plain-trait"]
+                ?.dispatch
+                .orEmpty()
+                .isEmpty()
+        )
     }
 
     @Test
     fun `a document with no traits key parses traitDispatch to an empty map`() {
         val parsed = parse("work_item_schemas:\n  feature-task:\n    notes: []")
 
-        assertTrue(parsed.traitDispatch.isEmpty())
+        assertTrue(parsed.traits.values.all { it.dispatch.isEmpty() })
     }
 }

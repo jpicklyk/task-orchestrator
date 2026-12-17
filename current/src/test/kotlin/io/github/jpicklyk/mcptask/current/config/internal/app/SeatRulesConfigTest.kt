@@ -19,6 +19,7 @@ import io.github.jpicklyk.mcptask.current.model.item.Role
 import io.github.jpicklyk.mcptask.current.model.item.WorkItem
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -212,8 +213,9 @@ class SeatRulesConfigTest {
         )
         assertEquals(
             listOf("ok-key"),
-            d.traitSeats
+            d.traits
                 .getValue("t1")
+                .seats
                 .single()
                 .rules
         )
@@ -232,13 +234,16 @@ class SeatRulesConfigTest {
         val traitDoc =
             ConfigDocument(
                 workItemSchemas = mapOf("bug-fix" to base),
-                traits = mapOf("t1" to emptyList()),
-                traitSeats =
-                    mapOf(
-                        "t1" to
-                            listOf(
-                                SeatDefinition("z", Role.WORK, enters = true, rules = listOf("x-rule", "y-rule")),
-                                SeatDefinition("e", Role.WORK, rules = emptyList())
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("t1" to emptyList()),
+                        seats =
+                            mapOf(
+                                "t1" to
+                                    listOf(
+                                        SeatDefinition("z", Role.WORK, enters = true, rules = listOf("x-rule", "y-rule")),
+                                        SeatDefinition("e", Role.WORK, rules = emptyList())
+                                    )
                             )
                     )
             )

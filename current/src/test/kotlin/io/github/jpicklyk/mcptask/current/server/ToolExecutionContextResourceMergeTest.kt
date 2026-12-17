@@ -10,6 +10,7 @@ import io.github.jpicklyk.mcptask.current.model.lease.ResourceMode
 import io.github.jpicklyk.mcptask.current.model.lease.ResourceRequirement
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
 import io.github.jpicklyk.mcptask.current.test.MutableServerConfig
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
@@ -212,10 +213,16 @@ class ToolExecutionContextResourceMergeTest {
                     document =
                         ConfigDocument(
                             workItemSchemas = emptyMap(),
-                            traits = mapOf("needs-staging-db" to emptyList()),
+                            traits =
+                                traitDefinitionsOf(
+                                    notes = mapOf("needs-staging-db" to emptyList()),
+                                    resources =
+                                        mapOf(
+                                            "needs-staging-db" to listOf(perRootRequirement)
+                                        )
+                                ),
                             noteLimitsMode = null,
                             statusLabels = null,
-                            traitResources = mapOf("needs-staging-db" to listOf(perRootRequirement)),
                             resourceRegistry = emptyMap(),
                         ),
                     fingerprint = "fp",
@@ -252,10 +259,9 @@ class ToolExecutionContextResourceMergeTest {
                     document =
                         ConfigDocument(
                             workItemSchemas = emptyMap(),
-                            traits = emptyMap(),
+                            traits = traitDefinitionsOf(notes = emptyMap(), resources = emptyMap()),
                             noteLimitsMode = null,
                             statusLabels = null,
-                            traitResources = emptyMap(),
                             resourceRegistry = emptyMap(),
                         ),
                     fingerprint = "fp",
@@ -286,10 +292,9 @@ class ToolExecutionContextResourceMergeTest {
                     document =
                         ConfigDocument(
                             workItemSchemas = emptyMap(),
-                            traits = emptyMap(),
+                            traits = traitDefinitionsOf(notes = emptyMap(), resources = emptyMap()),
                             noteLimitsMode = null,
                             statusLabels = null,
-                            traitResources = emptyMap(),
                             resourceRegistry = mapOf("per-root-only" to ResourceDefinition(key = "per-root-only")),
                         ),
                     fingerprint = "fp",
@@ -318,10 +323,9 @@ class ToolExecutionContextResourceMergeTest {
                     document =
                         ConfigDocument(
                             workItemSchemas = emptyMap(),
-                            traits = emptyMap(),
+                            traits = traitDefinitionsOf(notes = emptyMap(), resources = emptyMap()),
                             noteLimitsMode = null,
                             statusLabels = null,
-                            traitResources = emptyMap(),
                             resourceRegistry = mapOf("shared-key" to perRootDef),
                         ),
                     fingerprint = "fp",

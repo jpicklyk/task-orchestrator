@@ -12,6 +12,7 @@ import io.github.jpicklyk.mcptask.current.model.run.SeatDispatchOverride
 import io.github.jpicklyk.mcptask.current.model.schema.DispatchProfile
 import io.github.jpicklyk.mcptask.current.model.schema.SeatDefinition
 import io.github.jpicklyk.mcptask.current.model.schema.WorkItemSchema
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import kotlinx.coroutines.runBlocking
 import java.util.UUID
 import kotlin.test.Test
@@ -51,22 +52,28 @@ class LayeredConfigSeatTest {
         val doc =
             ConfigDocument(
                 workItemSchemas = emptyMap(),
-                traits = emptyMap(),
-                traitDispatch = mapOf("t-def" to mapOf(Role.WORK to DispatchProfile(agent = "A", effort = "high"))),
-                traitDispatchBySeat =
-                    mapOf(
-                        "t-def" to
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("t-item" to emptyList(), "t-def" to emptyList()),
+                        dispatch =
                             mapOf(
-                                Role.WORK to
-                                    mapOf(
-                                        "x" to SeatDispatchOverride(model = "m1"),
-                                        "y" to SeatDispatchOverride(cleared = setOf("agent"))
-                                    )
+                                "t-def" to mapOf(Role.WORK to DispatchProfile(agent = "A", effort = "high"))
                             ),
-                        "t-item" to
+                        dispatchBySeat =
                             mapOf(
-                                Role.WORK to mapOf("x" to SeatDispatchOverride(model = "m2")),
-                                Role.REVIEW to mapOf("ghost" to SeatDispatchOverride(agent = "G"))
+                                "t-def" to
+                                    mapOf(
+                                        Role.WORK to
+                                            mapOf(
+                                                "x" to SeatDispatchOverride(model = "m1"),
+                                                "y" to SeatDispatchOverride(cleared = setOf("agent"))
+                                            )
+                                    ),
+                                "t-item" to
+                                    mapOf(
+                                        Role.WORK to mapOf("x" to SeatDispatchOverride(model = "m2")),
+                                        Role.REVIEW to mapOf("ghost" to SeatDispatchOverride(agent = "G"))
+                                    )
                             )
                     )
             )
@@ -100,8 +107,14 @@ class LayeredConfigSeatTest {
         val doc =
             ConfigDocument(
                 workItemSchemas = emptyMap(),
-                traits = emptyMap(),
-                traitDispatchBySeat = mapOf("t-def" to mapOf(Role.WORK to mapOf("x" to SeatDispatchOverride(model = "m1"))))
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("t-def" to emptyList()),
+                        dispatchBySeat =
+                            mapOf(
+                                "t-def" to mapOf(Role.WORK to mapOf("x" to SeatDispatchOverride(model = "m1")))
+                            )
+                    )
             )
         val config = LayeredConfig(UUID.randomUUID(), null, globalLookup(doc))
 
@@ -120,14 +133,20 @@ class LayeredConfigSeatTest {
         val globalDoc =
             ConfigDocument(
                 workItemSchemas = emptyMap(),
-                traits = mapOf("T" to listOf(NoteSchemaEntry(key = "global-note", role = Role.QUEUE))),
-                traitSeats = mapOf("T" to listOf(SeatDefinition("s1", Role.WORK)))
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("T" to listOf(NoteSchemaEntry(key = "global-note", role = Role.QUEUE))),
+                        seats =
+                            mapOf(
+                                "T" to listOf(SeatDefinition("s1", Role.WORK))
+                            )
+                    )
             )
         val perRootDoc =
             ConfigDocument(
                 workItemSchemas = emptyMap(),
-                traits = mapOf("T" to listOf(NoteSchemaEntry(key = "per-root-note", role = Role.QUEUE)))
-                // no traitSeats entry for T at all -> per-root's (empty) seats win wholesale
+                // no seats for T at all -> per-root's (empty) seats win wholesale
+                traits = traitDefinitionsOf(notes = mapOf("T" to listOf(NoteSchemaEntry(key = "per-root-note", role = Role.QUEUE)))),
             )
         val config = LayeredConfig(UUID.randomUUID(), ConfigLayer(perRootDoc, "pr-fp", ConfigSource.PER_ROOT), globalLookup(globalDoc))
 
@@ -143,8 +162,14 @@ class LayeredConfigSeatTest {
         val globalDoc =
             ConfigDocument(
                 workItemSchemas = emptyMap(),
-                traits = mapOf("T" to listOf(NoteSchemaEntry(key = "global-note", role = Role.QUEUE))),
-                traitSeats = mapOf("T" to listOf(SeatDefinition("s1", Role.WORK)))
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("T" to listOf(NoteSchemaEntry(key = "global-note", role = Role.QUEUE))),
+                        seats =
+                            mapOf(
+                                "T" to listOf(SeatDefinition("s1", Role.WORK))
+                            )
+                    )
             )
         val perRootDoc = ConfigDocument(workItemSchemas = emptyMap(), traits = emptyMap())
         val config = LayeredConfig(UUID.randomUUID(), ConfigLayer(perRootDoc, "pr-fp", ConfigSource.PER_ROOT), globalLookup(globalDoc))
@@ -157,16 +182,31 @@ class LayeredConfigSeatTest {
         val globalDoc =
             ConfigDocument(
                 workItemSchemas = emptyMap(),
-                traits = mapOf("T" to emptyList()),
-                traitDispatch = mapOf("T" to mapOf(Role.WORK to DispatchProfile(agent = "GA"))),
-                traitDispatchBySeat = mapOf("T" to mapOf(Role.WORK to mapOf("s1" to SeatDispatchOverride(agent = "GA-seat"))))
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("T" to emptyList()),
+                        dispatch =
+                            mapOf(
+                                "T" to mapOf(Role.WORK to DispatchProfile(agent = "GA"))
+                            ),
+                        dispatchBySeat =
+                            mapOf(
+                                "T" to mapOf(Role.WORK to mapOf("s1" to SeatDispatchOverride(agent = "GA-seat")))
+                            )
+                    )
             )
         val perRootDoc =
             ConfigDocument(
                 workItemSchemas = emptyMap(),
-                traits = mapOf("T" to emptyList()),
-                traitDispatchBySeat = mapOf("T" to mapOf(Role.WORK to mapOf("s1" to SeatDispatchOverride(model = "p"))))
-                // no traitDispatch entry for T -> the whole block (byRole+bySeat) is per-root's
+                // no dispatch for T -> the whole block (byRole+bySeat) is per-root's
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("T" to emptyList()),
+                        dispatchBySeat =
+                            mapOf(
+                                "T" to mapOf(Role.WORK to mapOf("s1" to SeatDispatchOverride(model = "p")))
+                            )
+                    ),
             )
         val config = LayeredConfig(UUID.randomUUID(), ConfigLayer(perRootDoc, "pr-fp", ConfigSource.PER_ROOT), globalLookup(globalDoc))
 
@@ -226,13 +266,16 @@ class LayeredConfigSeatTest {
         val doc =
             ConfigDocument(
                 workItemSchemas = mapOf("bug-fix" to baseSchema),
-                traits = mapOf("t1" to emptyList()),
-                traitSeats =
-                    mapOf(
-                        "t1" to
-                            listOf(
-                                SeatDefinition("implementer", Role.REVIEW),
-                                SeatDefinition("z", Role.WORK, enters = true)
+                traits =
+                    traitDefinitionsOf(
+                        notes = mapOf("t1" to emptyList()),
+                        seats =
+                            mapOf(
+                                "t1" to
+                                    listOf(
+                                        SeatDefinition("implementer", Role.REVIEW),
+                                        SeatDefinition("z", Role.WORK, enters = true)
+                                    )
                             )
                     )
             )
@@ -272,8 +315,14 @@ class LayeredConfigSeatTest {
                                     seats = listOf(SeatDefinition("a", Role.WORK), SeatDefinition("b", Role.WORK))
                                 )
                         ),
-                    traits = mapOf("t-def" to emptyList()),
-                    traitSeats = mapOf("t-def" to listOf(SeatDefinition("c", Role.WORK), SeatDefinition("d", Role.WORK)))
+                    traits =
+                        traitDefinitionsOf(
+                            notes = mapOf("t-def" to emptyList()),
+                            seats =
+                                mapOf(
+                                    "t-def" to listOf(SeatDefinition("c", Role.WORK), SeatDefinition("d", Role.WORK))
+                                )
+                        )
                 )
             val resolver = EffectiveConfigResolver(globalLookup(doc), perRoot = null)
             val item = WorkItem(title = "S2 item", type = "bug-fix", role = Role.WORK, depth = 0)
@@ -300,11 +349,14 @@ class LayeredConfigSeatTest {
             val doc =
                 ConfigDocument(
                     workItemSchemas = emptyMap(),
-                    traits = mapOf("t-item" to emptyList(), "t-def" to emptyList()),
-                    traitDispatchBySeat =
-                        mapOf(
-                            "t-item" to mapOf(Role.WORK to mapOf("x" to SeatDispatchOverride(model = "m2"))),
-                            "t-def" to mapOf(Role.WORK to mapOf("x" to SeatDispatchOverride(model = "m1")))
+                    traits =
+                        traitDefinitionsOf(
+                            notes = mapOf("t-item" to emptyList(), "t-def" to emptyList()),
+                            dispatchBySeat =
+                                mapOf(
+                                    "t-item" to mapOf(Role.WORK to mapOf("x" to SeatDispatchOverride(model = "m2"))),
+                                    "t-def" to mapOf(Role.WORK to mapOf("x" to SeatDispatchOverride(model = "m1")))
+                                )
                         )
                 )
             val resolver = EffectiveConfigResolver(globalLookup(doc), perRoot = null)

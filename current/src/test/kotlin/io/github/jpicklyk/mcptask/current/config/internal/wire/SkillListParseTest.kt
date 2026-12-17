@@ -61,7 +61,11 @@ class SkillListParseTest {
             .notes
             .single { it.key == "n" }
 
-    private fun traitEntry(doc: ConfigDocument): NoteSchemaEntry = doc.traits.getValue("tr").single { it.key == "n" }
+    private fun traitEntry(doc: ConfigDocument): NoteSchemaEntry =
+        doc.traits
+            .getValue("tr")
+            .notes
+            .single { it.key == "n" }
 
     private fun ConfigDocument.errorPaths() = errors.map { it.path }
 
@@ -327,7 +331,7 @@ class SkillListParseTest {
 
         assertEquals(emptyList(), doc.errors, "live dogfood STRICT errors: ${doc.errors}")
         assertEquals(emptyList(), doc.warningViolations, "live dogfood STRICT warning violations")
-        val entries = doc.traits.values.flatten() + doc.workItemSchemas.values.flatMap { it.notes }
+        val entries = doc.traits.values.flatMap { it.notes } + doc.workItemSchemas.values.flatMap { it.notes }
         val security = entries.filter { it.key == "security-assessment" }
         assertTrue(security.isNotEmpty(), "the live config declares a security-assessment note")
         for (entry in security) {

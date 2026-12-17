@@ -373,6 +373,7 @@ status_labels:
             assertEquals(
                 "migration-assessment",
                 layer.document.traits["needs-migration-review"]
+                    ?.notes
                     ?.get(0)
                     ?.key
             )

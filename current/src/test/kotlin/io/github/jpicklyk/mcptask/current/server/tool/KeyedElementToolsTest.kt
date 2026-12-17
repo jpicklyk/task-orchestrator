@@ -17,6 +17,7 @@ import io.github.jpicklyk.mcptask.current.test.putNote
 import io.github.jpicklyk.mcptask.current.test.releaseOp
 import io.github.jpicklyk.mcptask.current.test.results
 import io.github.jpicklyk.mcptask.current.test.sqlite.SqliteTestDatabase
+import io.github.jpicklyk.mcptask.current.test.traitDefinitionsOf
 import io.github.jpicklyk.mcptask.current.test.transitionOp
 import io.github.jpicklyk.mcptask.current.test.upsertNoteVia
 import kotlinx.coroutines.runBlocking
@@ -298,8 +299,14 @@ class KeyedElementToolsTest {
         get() =
             TestConfigResolver.resolver(
                 TestConfigResolver.document(mapOf("feature-task" to gateEntries)).copy(
-                    traitResources =
-                        mapOf("needs-staging-db" to listOf(ResourceRequirement("staging-db-credential", ResourceMode.EXCLUSIVE, 600))),
+                    traits =
+                        traitDefinitionsOf(
+                            notes = mapOf("needs-staging-db" to emptyList()),
+                            resources =
+                                mapOf(
+                                    "needs-staging-db" to listOf(ResourceRequirement("staging-db-credential", ResourceMode.EXCLUSIVE, 600))
+                                )
+                        ),
                 ),
             )
 
