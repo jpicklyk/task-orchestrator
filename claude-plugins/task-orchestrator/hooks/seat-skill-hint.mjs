@@ -164,6 +164,7 @@ async function ruleSet(input, facts, seat, phase) {
   // after seatWrites): the role of seatRoleOf.
   const feats = Array.isArray(facts.features) ? facts.features : [];
   const seatsServed = feats.includes('seatWrites') && !!table.capabilities;
+  // Not noteOwner: with the feature the served owningSeat decides (null = unowned, no seat fallback), as run-kernel.mjs noteOwnerOf does.
   const ownerOf = (n) => (feats.includes('orchestratorNotes') ? n.owningSeat : n.seat);
   const ownerName = entry ? entry.name : seat;
   const owned = facts.notes.filter((n) => n.role === seatPhase && (facts.seats.length === 0 || ownerOf(n) === ownerName));
