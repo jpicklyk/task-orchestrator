@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       kotlin: ${{ steps.diff.outputs.kotlin }}
-      site_only: ${{ steps.diff.outputs.site_only }}
+      docs_only: ${{ steps.diff.outputs.docs_only }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -43,18 +43,19 @@ jobs:
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       run: |
         if [ "$EVENT" != "pull_request" ]; then
-          echo "kotlin=true" >> "$GITHUB_OUTPUT"; echo "site_only=false" >> "$GITHUB_OUTPUT"; echo "$EVENT: full suite"; exit 0
+          echo "kotlin=true" >> "$GITHUB_OUTPUT"; echo "docs_only=false" >> "$GITHUB_OUTPUT"; echo "$EVENT: full suite"; exit 0
         fi
         if ! files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA"); then
           echo "::warning::diff against the merge-base failed; running the full suite"
-          echo "kotlin=true" >> "$GITHUB_OUTPUT"; echo "site_only=false" >> "$GITHUB_OUTPUT"; exit 0
+          echo "kotlin=true" >> "$GITHUB_OUTPUT"; echo "docs_only=false" >> "$GITHUB_OUTPUT"; exit 0
         fi
-        # Site-only: every changed file is a website asset directly under docs/ (page, image, feed). Markdown
-        # under docs/ is excluded because tests read it. Such a diff cannot affect plugin-tests or image-smoke.
-        if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '^docs/[^/]+\.(html|svg|png|jpg|jpeg|webp|ico|xml|txt|css|js)$'; then
-          echo "site_only=true" >> "$GITHUB_OUTPUT"; echo "Website-only diff: plugin-tests and image-smoke skipped."
+        # Docs-only: every changed file is a document or website asset that the Node suites and the image do not
+        # read: the site under docs/, design/, current/docs/ and README.md. The Kotlin repo-read tests still run
+        # on such a PR (they check current/docs links and the API reference), so only plugin-tests and image-smoke skip.
+        if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '^(docs/|design/|current/docs/|README\.md$)'; then
+          echo "docs_only=true" >> "$GITHUB_OUTPUT"; echo "Docs-only diff: plugin-tests and image-smoke skipped."
         else
-          echo "site_only=false" >> "$GITHUB_OUTPUT"
+          echo "docs_only=false" >> "$GITHUB_OUTPUT"
         fi
         pattern='^(current/src/|current/build\.gradle\.kts$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle/|gradle\.properties$|gradlew(\.bat)?$|version\.properties$|\.editorconfig$|\.github/workflows/test\.yml$)'
         hits=$(printf '%s\n' "$files" | grep -E "$pattern" || true)
@@ -240,7 +241,7 @@ jobs:
   # Node and Python suites need no JVM, so they run alongside the Gradle job instead of after it.
   plugin-tests:
     needs: changes
-    if: needs.changes.outputs.site_only != 'true'
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -323,7 +324,7 @@ jobs:
   image-smoke:
     needs: changes
     if: >-
-      needs.changes.outputs.site_only != 'true' &&
+      needs.changes.outputs.docs_only != 'true' &&
       (github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' &&
