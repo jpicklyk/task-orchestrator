@@ -184,7 +184,7 @@ internal class ConfigLinter(
                     out.add(
                         ConfigViolation(
                             pointer(*path),
-                            "note '${note.key}' names skill '$skill', which is a served rule; consider a rule pointer instead"
+                            "note '${note.key}' names served rule '$skill' through skill: it reaches the owning seat as a rule"
                         )
                     )
                 }

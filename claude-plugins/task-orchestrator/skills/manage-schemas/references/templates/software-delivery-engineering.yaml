@@ -14,7 +14,8 @@ orchestrator:
   rules: [check-remote-first, orchestration-discipline, closure-notes, feature-closure]
 
 # The traits the types below name, as the shipped server config declares them, so this file also
-# resolves on a server that has none.
+# resolves on a server that has none. A redeclared trait carries no project text: project
+# additions go to a rule.
 traits:
 
   session-tracked:

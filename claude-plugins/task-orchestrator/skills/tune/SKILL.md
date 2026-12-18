@@ -76,7 +76,7 @@ A 0 where nothing was called or recorded means no data, not a good result. Say t
 {"tool": "config", "op": "effective", "args": {"rootId": "9f3a1c22"}}
 ```
 
-2. Pick the layer with [the layer test](../_shared/layer-test.md); "this skill" there means `manage-schemas`. Traits, decision classes, autonomy and run budgets are config.yaml, layer 1.
+2. Pick the layer with [the layer test](../_shared/layer-test.md); "this skill" there means `manage-schemas`. Traits, decision classes, autonomy and run budgets are config.yaml, layer 1. When the change rewrites or carries over note guidance, apply the test to each guidance sentence, not to the note: only what the note records stays in `guidance`. List every rule the change creates beside the YAML, each with its seat binding (the note's `skill` set to the rule key, or the seat's `rules`; [layer-test.md](../_shared/layer-test.md) layer 2). Before proposing, check your own draft for a short must-do clause repeated in two or more notes' guidance, near-matches included: that is a rule candidate. The server lint `per-root trait ... shadows the server trait; differs in: notes` is a stop: the proposal states why the trait is redeclared, or moves the differing text to a rule and drops the redeclaration.
 3. **Propose, then stop:** the layer, the exact change (the YAML or rule text), its expected effect, the report figure that will show it, and how to undo it. End with a plain question whether to make it, not `AskUserQuestion`. Write nothing yet.
 4. On yes, make that change and no other:
 

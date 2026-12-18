@@ -126,7 +126,7 @@ in this set - see `SKILL.md` -> VALIDATE.
 A note entry's `skill` pointer doubles as more than a Skill-tool name: when it also names a rule
 key, it is resolvable through the `config` tool's `rules` op (`itemId` + `noteKey`) as client-neutral
 operating-rule TEXT, not just a skill invocation. This is a second, independent consumer of the same
-`skill` field - no new schema field, no config syntax change. A note whose `skill` names a served rule key (for example `skill: closure-notes`) reaches the run-wave seat that owns the note as a rule, on every phase: a review lane lists it with its seat's `rules`, and the note's other skills stay skills, invoked in order. A note `skill` that names another seat role's protocol rule (`protocol.*`) is dropped and reported, as for a seat's `rules` below.
+`skill` field - no new schema field, no config syntax change. A note whose `skill` names a served rule key (for example `skill: closure-notes`) reaches the run-wave seat that owns the note as a rule, on every phase: a review lane lists it with its seat's `rules`, and the note's other skills stay skills, invoked in order. This is the one way to bind a rule to the seat that owns a note: set the note's `skill` to the rule key, or list the key in the seat's `rules` to bind it for every note of the seat; a note has no separate rule field, and the lint `names served rule '<key>' through skill` confirms the binding rather than asking for another one. A note `skill` that names another seat role's protocol rule (`protocol.*`) is dropped and reported, as for a seat's `rules` below.
 
 - **Storage.** Rule text is stored per project root as a `rule` document (`kind: rule`, `slug` = the
   key) with the `docs_write` `upsert` op,

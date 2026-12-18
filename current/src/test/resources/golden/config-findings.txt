@@ -231,7 +231,7 @@ E /traits/c/resources/0 | resource 'r' is not declared in the server resource re
 W /traits | Resource 'r' is declared by 3 traits (fan-out); contention is likely
 == lint findings [root, lint]
 L /traits/t | trait 't' has no applies_when; say when the trait should be applied
-L /traits/t/notes/0/skill | note 'n' names skill 'some-rule', which is a served rule; consider a rule pointer instead
+L /traits/t/notes/0/skill | note 'n' names served rule 'some-rule' through skill: it reaches the owning seat as a rule
 L /work_item_schemas/s/notes/0 | optional note 'x' has no seat although schema 's' declares seats; no seat owns it
 L /work_item_schemas/s/notes/0/guidance | guidance of 's/x' is identical to that of: t/n
 L /work_item_schemas/s/notes/0/independent_of/0 | note 'x' is independent_of seat 'zed', which schema 's' does not declare; the independence check skips it

@@ -67,6 +67,8 @@ Show numbered list, ask which to toggle. Flip `required: true` to `false` or vic
 Warn if toggling to required: "Items that have already passed this phase without this note will not be retroactively blocked, but new items will be gated."
 
 ### Change Description/Guidance
+
+Classify each sentence of the new guidance with [layer-test.md](../../_shared/layer-test.md), which owns the rule: a sentence that is not about what the note records goes to its layer (a must-do to a rule, listed beside the YAML with its seat binding). Do not restate the test here.
 Show current value, ask for the new value. Apply.
 Remind: descriptions should stay under 80 chars.
 
