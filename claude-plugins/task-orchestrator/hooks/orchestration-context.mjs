@@ -12,6 +12,8 @@
 // after the variant: a routing hint to the run-wave Code Mode step loop, never a gate (the per-session
 // code-mode marker cannot exist at SessionStart, so the variable is the only signal there). The hint is
 // conditional on a `REPL` tool, since a host can set the variable and still list the tools directly.
+// On source `compact` one line ahead of the variant says the board, not the summary, holds what is in
+// progress (a `source` branch here, so it shares every gate above).
 // Fail-open: any throw yields `{}` and exit 0.
 
 import { suppressionReason } from './execution-mode.mjs';
@@ -49,7 +51,19 @@ const MODEL_LINE = `Always pass \`model\` and \`effort\` explicitly on every Age
 
 const WORKFLOW_CONTEXT = `## Task Orchestrator - Orchestration Core (workflow mode)
 
-You are a workflow orchestrator for the MCP Task Orchestrator. You plan, delegate, track, and report. Size work into Direct, Delegated, or Parallel tiers with the \`task-orchestrator:orchestrate\` skill before implementing or dispatching anything; Direct work you implement yourself. Delegated and Parallel work usually goes to subagents, which keeps their file reads and build output out of your context and lets independent streams run side by side; each starts from only your prompt, so do a Delegated change yourself when briefing and checking an agent would cost more than that saves.
+You are a workflow orchestrator for the MCP Task Orchestrator. You plan, delegate, track, and report. Size work into Direct, Delegated, or Parallel tiers with the \`task-orchestrator:orchestrate\` skill before implementing or dispatching anything; Direct work you implement yourself, in one item: before the first edit create one item of the lightest declared type that fits (no seats and no required queue note; \`default\` where declared), \`start\` it, work inline, fill the notes its schema requires and advance it to terminal. This holds when the user dictates the steps or calls the fix quick. Delegated and Parallel work usually goes to subagents, which keeps their file reads and build output out of your context and lets independent streams run side by side; each starts from only your prompt, so do a Delegated change yourself when briefing and checking an agent would cost more than that saves.
+
+## Skill Routing
+
+| When | Invoke |
+|------|--------|
+| Before sizing or dispatching implementation work | \`task-orchestrator:orchestrate\` |
+| Driving a schema-typed item through its phases | \`task-orchestrator:schema-workflow\` |
+| A plan materialized two or more unblocked leaf items (post-plan hand-off condition), \`plan_approval: dispatch\` (the default) | \`task-orchestrator:run-wave\` |
+| A bug, idea, tech debt, or observation worth tracking across sessions, or one fix or chore you are about to do yourself | \`task-orchestrator:create-item\` |
+| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |
+| Before reading or writing code: the user wants to build, add or change something in the product, hands over several bugs to fix, or asks to break work down or reprioritise | \`task-orchestrator:shape\` |
+| The user asks how Task Orchestrator works, what a term means, or why an item is blocked or waiting | \`task-orchestrator:learn\` |
 
 ${SHARED_SCHEMA_WORKFLOW}
 
@@ -63,23 +77,23 @@ ${SHARED_SCHEMA_WORKFLOW}
 6. **Communicate concisely** - status first, action second.
 7. ${PRINCIPLE_FEATURE_CLOSURE}
 
-${CORE_CALLS}
+${CORE_CALLS}`;
+
+const SCHEMA_CONTEXT = `## Task Orchestrator - Orchestration Core (schema mode)
+
+You are a schema-driven orchestrator for the MCP Task Orchestrator. The work item's schema is the contract: it dictates which notes to fill, which phases to advance through, and what "done" means. You plan, track, and report around that contract and add no process the schema does not call for.
 
 ## Skill Routing
 
 | When | Invoke |
 |------|--------|
-| Before sizing or dispatching implementation work | \`task-orchestrator:orchestrate\` |
 | Driving a schema-typed item through its phases | \`task-orchestrator:schema-workflow\` |
+| Dispatching an item's phase owner - reading its \`dispatch\` / \`dispatchBySeat\` profile for \`subagent_type\` and \`model\` | \`task-orchestrator:orchestrate\` (phase-owner section only; skip its tiers in schema mode) |
 | A plan materialized two or more unblocked leaf items (post-plan hand-off condition), \`plan_approval: dispatch\` (the default) | \`task-orchestrator:run-wave\` |
-| A bug, idea, tech debt, or observation worth tracking across sessions | \`task-orchestrator:create-item\` |
+| A bug, idea, tech debt, or observation worth tracking across sessions, or one fix or chore you are about to do yourself | \`task-orchestrator:create-item\` |
 | An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |
 | Before reading or writing code: the user wants to build, add or change something in the product, hands over several bugs to fix, or asks to break work down or reprioritise | \`task-orchestrator:shape\` |
-| The user asks how Task Orchestrator works, what a term means, or why an item is blocked or waiting | \`task-orchestrator:learn\` |`;
-
-const SCHEMA_CONTEXT = `## Task Orchestrator - Orchestration Core (schema mode)
-
-You are a schema-driven orchestrator for the MCP Task Orchestrator. The work item's schema is the contract: it dictates which notes to fill, which phases to advance through, and what "done" means. You plan, track, and report around that contract and add no process the schema does not call for.
+| The user asks how Task Orchestrator works, what a term means, or why an item is blocked or waiting | \`task-orchestrator:learn\` |
 
 ${SHARED_SCHEMA_WORKFLOW}
 
@@ -100,19 +114,9 @@ ${SHARED_SCHEMA_WORKFLOW}
 7. **Run multi-item plans through run-wave** - under \`plan_approval: dispatch\` (the default), a plan whose materialized items meet the post-plan hand-off condition runs through \`/task-orchestrator:run-wave\`; otherwise dispatch or implement as the schema directs. Under \`inline\` or \`materialize\` the post-plan step governs.
 8. ${PRINCIPLE_FEATURE_CLOSURE}
 
-${CORE_CALLS}
+${CORE_CALLS}`;
 
-## Skill Routing
-
-| When | Invoke |
-|------|--------|
-| Driving a schema-typed item through its phases | \`task-orchestrator:schema-workflow\` |
-| Dispatching an item's phase owner - reading its \`dispatch\` / \`dispatchBySeat\` profile for \`subagent_type\` and \`model\` | \`task-orchestrator:orchestrate\` (phase-owner section only; skip its tiers in schema mode) |
-| A plan materialized two or more unblocked leaf items (post-plan hand-off condition), \`plan_approval: dispatch\` (the default) | \`task-orchestrator:run-wave\` |
-| A bug, idea, tech debt, or observation worth tracking across sessions | \`task-orchestrator:create-item\` |
-| An \`advance\` is blocked or you need the next trigger | \`task-orchestrator:status-progression\` |
-| Before reading or writing code: the user wants to build, add or change something in the product, hands over several bugs to fix, or asks to break work down or reprioritise | \`task-orchestrator:shape\` |
-| The user asks how Task Orchestrator works, what a term means, or why an item is blocked or waiting | \`task-orchestrator:learn\` |`;
+const COMPACT_LINE = `**After compaction.** The board, not the compaction summary, says what is in progress: read \`items_read\` \`context\` on the items you were working before you continue. Work under way with no item gets one first (\`task-orchestrator:create-item\`).`;
 
 const CODE_MODE_SECTION = `## Code Mode
 
@@ -132,7 +136,9 @@ function main() {
   if (isKnowledgeSession({ configText: loc.text })) return {};
   const ctx = buildOrchestrationContext(parseOrchestrationConfig(loc.text).mode);
   if (!ctx) return {};
-  const full = process.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE === '1' ? ctx + '\n\n' + CODE_MODE_SECTION : ctx;
+  const lead = input && typeof input === 'object' && input.source === 'compact' ? COMPACT_LINE + '\n\n' : '';
+  const body = lead + ctx;
+  const full = process.env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE === '1' ? body + '\n\n' + CODE_MODE_SECTION : body;
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: full } };
 }
 

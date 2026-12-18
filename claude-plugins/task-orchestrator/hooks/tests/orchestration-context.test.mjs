@@ -531,3 +531,51 @@ test('d5beda74 AC5: the visual conventions live in work-summary', () => {
     assert.ok(skill.includes(needle), needle);
   }
 });
+
+// ---- c85cadf7: the quick-fix path (one item for work the session does itself) ----------------------
+
+const COMPACT_MARK = '**After compaction.**';
+const CODE_MODE_ENV = { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' };
+
+test('c85cadf7 C1: source compact puts the after-compaction line once ahead of either variant, under 9000 characters', () => {
+  for (const cfg of [WORKFLOW_CFG, SCHEMA_CFG]) {
+    const plain = ctxOf(run(cfg, { session_id: 's1', source: 'startup' }));
+    for (const env of [{}, CODE_MODE_ENV]) {
+      const c = ctxOf(run(cfg, { session_id: 's1', source: 'compact' }, env));
+      assert.ok(c.startsWith(COMPACT_MARK), 'the line leads the core');
+      assert.equal(c.split(COMPACT_MARK).length - 1, 1);
+      assert.match(c.split('\n\n')[0], /board, not the compaction summary[^\n]*items_read[^\n]*create-item/);
+      assert.ok(c.endsWith(plain) || env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, 'the rest is the plain variant');
+    }
+  }
+});
+
+test('c85cadf7 C2: no other source, and an absent source, carries the line', () => {
+  for (const cfg of [WORKFLOW_CFG, SCHEMA_CFG]) {
+    for (const stdin of [{ session_id: 's1', source: 'startup' }, { session_id: 's1', source: 'resume' }, { session_id: 's1', source: 'clear' }, { session_id: 's1' }, 'not json', undefined]) {
+      assert.ok(!ctxOf(run(cfg, stdin)).includes(COMPACT_MARK), JSON.stringify(stdin));
+    }
+  }
+});
+
+test('c85cadf7 C3: steering off and no located config stay {} on compact', () => {
+  assert.deepEqual(run(ext('off'), { session_id: 's1', source: 'compact' }), {});
+  assert.deepEqual(run(null, { session_id: 's1', source: 'compact' }), {});
+});
+
+test('c85cadf7 C4: Skill Routing follows the opening paragraph, ahead of Note Schema Workflow, in both variants', () => {
+  for (const cfg of [WORKFLOW_CFG, SCHEMA_CFG]) {
+    const c = ctxOf(run(cfg, { session_id: 's1', source: 'startup' }));
+    const routing = c.indexOf('## Skill Routing');
+    assert.ok(routing > 0 && routing < c.indexOf('## Note Schema Workflow'));
+    assert.match(c, /worth tracking across sessions, or one fix or chore you are about to do yourself \| `task-orchestrator:create-item`/);
+  }
+});
+
+test('c85cadf7 C5: the workflow variant states the one-item Direct sentence; the schema variant has none of it', () => {
+  const workflow = ctxOf(run(WORKFLOW_CFG, { session_id: 's1' }));
+  const schema = ctxOf(run(SCHEMA_CFG, { session_id: 's1' }));
+  assert.ok(workflow.includes('Direct work you implement yourself, in one item: before the first edit create one item of the lightest declared type that fits (no seats and no required queue note; `default` where declared), `start` it, work inline, fill the notes its schema requires and advance it to terminal. This holds when the user dictates the steps or calls the fix quick.'));
+  assert.ok(!schema.includes('Direct work you implement yourself'));
+  assert.match(schema, /\*\*Materialize before implement\*\*/);
+});

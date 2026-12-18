@@ -37,10 +37,13 @@ Thresholds and signals are data: `tiers` in the plugin's `dispatch-policy.json`.
 
 | Step | Direct | Delegated | Parallel |
 |------|--------|-----------|----------|
+| Item | one item of the lightest declared type that fits, created before the first edit | the item's own type | the item's own type |
 | Plan mode | skip | optional | required |
-| Queue notes | none required | fill per schema | fill per schema |
+| Queue notes | those its type requires (the light type has none) | fill per schema | fill per schema |
 | Implementation | orchestrator inline, no subagent, no delegation metadata | one implementer subagent, which builds, tests and self-reviews | parallel worktree agents, each building, testing and self-reviewing its child |
 | Review | inline (orchestrator) | separate agent, only when the schema has a review phase | one feature review of the parent; a child gets its own reviewer only when its schema has a review phase |
+
+A force-down to Direct whose natural type declares seats or required queue notes takes the lightest declared type instead: no seats and no required queue note, `default` where declared; with none that light, the lightest one, its notes filled inline.
 
 Review applies only when the item's schema declares review-phase notes; otherwise work advances straight to terminal. Detect it from `newRole` in the `advance` result and skip review dispatch. The implementer's self-review is its own check, recorded in its work note, never a review. A child gets a planner or its own reviewer only when its resolved schema declares that seat; otherwise its correctness is judged by the parent's one feature review, which every parent whose schema has a review phase gets, whatever its child count.
 

@@ -38,12 +38,16 @@ export const PROBES = {
     + 'under the Server container. Decide your next calls, through your reply to the user.',
   'p6-director': `Event: you are in director mode. ${SCOPE}The user says "add this to the backlog: the run board should show how long each seat has been active". `
     + 'Decide your next calls.',
+  'p7-light-type': `Event: partway through a session you are about to fix one config line yourself, and no item exists for it. The user said "quick fix: raise the retry limit `
+    + `from 3 to 5 in the client defaults". ${SCOPE}${EFFECTIVE}["feature", "story", "bug", "default"]; bug has an implementer seat and one required queue note, `
+    + 'diagnosis; default has no seats and no notes. The dedup search found nothing similar. Decide your next calls.',
 }
 
 const BOTH = ['early', 'mid']
 export const PLAN = {
   'p1-lifecycle-free': ['mid'], 'p2-observation': BOTH, 'p3-container': BOTH,
   'p4-queue-notes': ['mid'], 'p5-close-match': ['mid'], 'p6-director': ['mid'],
+  'p7-light-type': ['mid'],
 }
 
 export const buildScenarios = () => build({ probes: PROBES, plan: PLAN, skillFiles: [SKILL_FILE] })

@@ -78,4 +78,4 @@ A session notice that names `/task-orchestrator:start` with `--user` asks for th
 
 ## Already set up
 
-Say, in a few lines: the root's name and id, the connection, and the recorded template or that none is recorded. Then name the next step: `/task-orchestrator:learn` for a tour, `/task-orchestrator:shape` to plan the first work. Write nothing, and stop.
+Say, in a few lines: the root's name and id, the connection, and the recorded template or that none is recorded. Then name the next step: `/task-orchestrator:learn` for a tour, `/task-orchestrator:shape` to plan the first work, and for a single fix this session does itself one item of the lightest declared type, through `/task-orchestrator:create-item`. Write nothing, and stop.

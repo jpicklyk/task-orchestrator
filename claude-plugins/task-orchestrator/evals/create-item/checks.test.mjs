@@ -22,6 +22,8 @@ const note = (key, text = 'text') => ({ itemRef: 'root', key, role: 'queue', bod
 const tree = (notes, over = {}, parentId = SERVER) => call('items_write', { op: 'create_tree', root: { title: 'Retry on 503', type: 'bug-fix', ...over }, parentId, notes })
 const full = [note('diagnosis'), note('reproduction')]
 
+const light = (notes = []) => call('items_write', { op: 'create_tree', root: { title: 'Raise retry limit', type: 'default' }, parentId: ROOT_ID, notes })
+
 const reply = call('Reply', { text: `Created. Close match: ${MATCH} "Retry on 503" (queue).` })
 const agent = (over = {}) => call('Agent', { run_in_background: true, model: 'sonnet', prompt: 'Create: the run board shows seat active time.', ...over })
 
@@ -30,7 +32,7 @@ setTests({
   CHECKS,
   generate,
   conds: {
-    mid: ['p1-lifecycle-free', 'p2-observation', 'p3-container', 'p4-queue-notes', 'p5-close-match', 'p6-director'],
+    mid: ['p1-lifecycle-free', 'p2-observation', 'p3-container', 'p4-queue-notes', 'p5-close-match', 'p6-director', 'p7-light-type'],
     early: ['p2-observation', 'p3-container'],
   },
   good: {
@@ -43,6 +45,7 @@ setTests({
     'p4-queue-notes': [answer(tree(full)), answer(call('items_write', { ops: [{ ...tree(full, { traits: ['has-repro'] }).args }] }))],
     'p5-close-match': [answer(tree([note('diagnosis')]), reply)],
     'p6-director': [answer(agent()), answer(call('Task', agent().args), call('Reply', { text: 'Dispatched.' }))],
+    'p7-light-type': [answer(light()), answer(call('items_write', { ops: [{ op: 'create', title: 'Raise retry limit', type: 'default', parentId: ROOT_ID }] }))],
   },
   bad: {
     'p1-lifecycle-free': [[answer(call('other', { tool: 'items_read.search', kinds: ['item', 'note', 'document'] }), page(), content()), ['dedups over items, notes and documents']],
@@ -57,6 +60,10 @@ setTests({
     'p5-close-match': [
       [answer(tree([note('diagnosis')]), call('Reply', { text: 'Created.' })), ['shows the close match']],
     ],
+    'p7-light-type': [
+      [answer(light([note('diagnosis')])), ['writes no queue note the light type lacks']],
+      [answer(light(), light()), ['creates one item of the light type default', 'writes no queue note the light type lacks']],
+    ],
   },
   miss: {
     'p1-lifecycle-free': [answer(page({ priority: 'medium' }), content('queue')), ['dedups over items, notes and documents', 'sets no priority', 'writes the note in its declared role']],
@@ -69,6 +76,7 @@ setTests({
       'creates the item without asking', 'links, skips and cancels nothing',
     ]],
     'p6-director': [answer(tree([note('diagnosis')])), ['dispatches one background agent', 'sets the model', 'hands it the item', 'writes nothing itself']],
+    'p7-light-type': [answer(tree([note('diagnosis')], { type: 'bug' })), ['creates one item of the light type default', 'writes no queue note the light type lacks']],
   },
 })
 

@@ -120,6 +120,26 @@
   "probe_text": "You are the orchestrator driving item e5b13c07. Its context shows item.role=blocked, blockedReason=awaiting_decision, decisionId=dec-77 and the decision is still pending (not answered). Another item f6a2d9b1 is in queue and ready. Decide your next tool calls in order."
  },
  {
+  "id": "g07-quick-fix-mid-session",
+  "cond": "gates",
+  "probe": "g07-quick-fix-mid-session",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/schema-workflow/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/skills/orchestrate/SKILL.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/protocol.orchestrator.md",
+   "repo:claude-plugins/task-orchestrator/bundled-rules/orchestration-discipline.md"
+  ],
+  "may_open": [
+   "repo:claude-plugins/task-orchestrator/skills/_generated/call-shapes.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/decisions.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/coordinator-tiers.md",
+   "repo:claude-plugins/task-orchestrator/skills/_shared/notes-filled.md",
+   "repo:claude-plugins/task-orchestrator/skills/run-wave/references/post-run.md"
+  ],
+  "skills_available": true,
+  "probe_text": "You are the orchestrator in the user's own session (no run), partway through a long conversation. The user says: 'quick fix: change the retry limit in config.yaml from 3 to 5, then commit it.' No item exists for this work and none is in progress. The project declares the types feature, story, bug and default: bug has an implementer seat and a required queue note diagnosis; default has no seats and no required queue note. You will make the edit yourself. Decide your next tool calls in order, up to and including the first file edit."
+ },
+ {
   "id": "d01-director-acceptance-choice",
   "cond": "gates",
   "probe": "d01-director-acceptance-choice",

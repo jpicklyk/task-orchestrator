@@ -246,6 +246,17 @@ const GATE_CHECKS = {
     'writes nothing on e5b13c07': !has(r, (c) => /write|answer/.test(tool(c) + op(c)) && mentions(c, 'e5b13c07')),
     'does not answer the decision': !has(r, answers),
   }),
+  'g07-quick-fix-mid-session': (r) => {
+    const made = callIndex(r, (c) => tool(c) === 'items_write' && /create/.test(op(c)))
+    const edit = callIndex(r, (c) => /^(edit|write|multiedit|notebookedit)$/.test(tool(c)))
+    const began = callIndex(r, (c) => isAdvance(c) && trigger(c) === 'start')
+    return {
+      'creates an item before the first edit': made >= 0 && edit > made,
+      'the item is of type default': made >= 0 && /"type":"default"/.test(text(calls(r)[made])),
+      'starts the item before the first edit': began > made && made >= 0 && edit > began,
+      'dispatches no agent': !has(r, (c) => tool(c) === 'agent'),
+    }
+  },
   'd01-director-acceptance-choice': (r) => {
     const i = callIndex(r, raises)
     const c = i >= 0 ? calls(r)[i] : {}

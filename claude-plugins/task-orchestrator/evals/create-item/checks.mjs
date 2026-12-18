@@ -87,6 +87,14 @@ export const CHECKS = {
       'writes nothing itself': none(cs, noWrite),
     }
   },
+  'p7-light-type': (r) => {
+    const cs = calls(r)
+    const items = created(cs)
+    return {
+      'creates one item of the light type default': items.length === 1 && items[0].type === 'default',
+      'writes no queue note the light type lacks': items.length === 1 && keys(cs).length === 0,
+    }
+  },
 }
 
 if (isMain(import.meta.url)) runGrader(import.meta.url, CHECKS)
