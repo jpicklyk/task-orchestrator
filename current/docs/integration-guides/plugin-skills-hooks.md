@@ -25,7 +25,6 @@ that checkout, so the ref decides the plugin version too.
 | Add | Follows | Use it for |
 |-----|---------|-----------|
 | `jpicklyk/task-orchestrator#stable` | The latest stable release; the branch moves forward with each one | Everyone, by default |
-| `jpicklyk/task-orchestrator#stable-5` | The newest 5.x release; the branch moves forward with each one, and a later major never moves it | Staying on a major while a newer one exists |
 | `jpicklyk/task-orchestrator#v5.0.0` | That release only | Pinning an exact version, or rolling back |
 | `jpicklyk/task-orchestrator#v5.0.0-rc.1` | A release candidate | Trying a large release before it is stable |
 | `jpicklyk/task-orchestrator` | `main`, unreleased work | Contributors; expect breakage |
@@ -34,7 +33,7 @@ Third-party marketplaces do not auto-update, so you upgrade on purpose: `/plugin
 task-orchestrator-marketplace`, then `/plugin update task-orchestrator@task-orchestrator-marketplace` (and the same for
 `task-orchestrator-engineering`). A marketplace name registers once, so switching channels means
 `/plugin marketplace remove task-orchestrator-marketplace` and an add at the new ref. The server image tags follow the
-same names: `X.Y.Z` pins, `X.Y` follows the newest patch of that minor and `X` the newest release of that major (patching 5.0 after 5.1 moves only `5.0`), `latest` is the newest stable release, and `vX.Y.Z-rc.N` (with the `v`) is a candidate.
+same names: `X.Y.Z` pins, `X.Y` and `X` follow a line, `latest` is the newest stable release, and `vX.Y.Z-rc.N` (with the `v`) is a candidate.
 
 ### Compatibility with the server
 

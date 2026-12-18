@@ -18,15 +18,14 @@ Steps 1-11 are the ordinary release path for the current line, 5.x, released fro
 lands a long-lived branch on `main` follows "Major release landing (X1, first used for 4.0.0)" below instead of
 Steps 1, 7, 10 and 11b-11e.
 
-**Release lines.** `main` is the newest line (5.x now) and releases from it. `release/4.0` and `release/3.x` are
-frozen: no patches ship from them. A `release/<line>` branch (for example `release/5.0`, or `release/5.x` once
-`main` is a later major) is cut only when a patch must ship while `main` holds work that must not ship, such as
-unreleased minor work or a later major; it is cut from that line's last stable tag, takes the fix as a twin of its
-`main` PR, and is tagged there. The release workflow accepts a tag only on `main` or a `release/<digit>...` branch,
-which is why the release PR branch in Step 7 is named `release-pr/...`, never `release/...`. A release-line patch
-moves the refs where it is still the newest: `X.Y` when it is the newest `X.Y.*`, and `X` with the `stable-X`
-branch when it is the newest of its major (a 5.2.1 after 6.0.0 moves `5.2`, `5` and `stable-5`; a 5.0.1 after 5.1.0
-moves only `5.0`); `latest` and `stable` stay with the newest release overall.
+**Release lines.** `main` is the only line: every release is tagged from it, and `stable` follows the newest one
+(5.0, then 5.1, and so on). Users who want an older version pin its tag; no older line is maintained in parallel.
+`release/4.0` and `release/3.x` are frozen. A `release/<version>` branch (for example `release/5.0.1`) is cut only
+as a fallback for an urgent patch while `main` holds work that must not ship: cut it from the last stable tag, take
+the fix as a twin of its `main` PR and tag it there. Such a patch moves `latest`, `X`, `X.Y` and `stable` only when
+its tag is the highest stable tag overall, which an older-line patch is not. The release workflow accepts a tag only
+on `main` or a `release/<digit>...` branch, which is why the release PR branch in Step 7 is named `release-pr/...`,
+never `release/...`.
 
 **Tags are permanent.** The "Release tags" ruleset blocks deleting or moving any `v*` tag. A release whose
 workflow fails after the tag is fixed by a new tag (the next patch, or the next `-rc.N` for a candidate), never by
@@ -540,16 +539,12 @@ git push origin vX.Y.Z
 ```
 
 This triggers the "Build, Publish, and Release" workflow (docker-publish.yml). It fails the release when the tag is not
-on `main` or a release line branch `release/<version>` (for example `release/5.0`), or when `scripts/ci/release-check.mjs` finds the version files out of agreement
+on `main` or a `release/<version>` branch, or when `scripts/ci/release-check.mjs` finds the version files out of agreement
 (run `node scripts/ci/release-check.mjs --tag vX.Y.Z` first: it is the same check). After the image, the registry entry
-and the GitHub release exist, the workflow moves the channel branches the tag owns
-(`scripts/ci/release-tags.mjs` decides): `stable` and `latest` when the tag is the highest stable version overall,
-`stable-X` and the `X` image tag when it is the highest of major X, and the `X.Y` image tag when it is the highest
-`X.Y.*`. A patch from an older line therefore never takes `latest` or `stable` from a newer one. A branch is moved by
-`scripts/ci/move-channel-branch.mjs`, never by a force push: when the tagged commit does not descend from the branch
-tip (a fix cherry-picked onto `release/5.1`, then 5.2.0 from `main`) the script pushes a merge commit with the tag's
-tree on top of the tip. The workflow only tries the move: `GITHUB_TOKEN` cannot push a commit that changes
-`.github/workflows` files, so a refused move leaves a warning in the run and the maintainer finishes it in 11f.
+and the GitHub release exist, the workflow moves the `stable` branch to the tagged commit, but only when this tag is the
+highest stable version, so a patch tagged from an older `release/*` branch never takes `latest`, `X`, `X.Y` or `stable`
+from a newer release. The workflow only tries the move: `GITHUB_TOKEN` cannot push a commit that changes
+`.github/workflows` files, so a refused push leaves a warning in the run and the maintainer finishes it in 11f.
 
 **Release candidate.** For a release that needs a stabilising period (a major, or a large feature change), run
 Steps 1-11d with the candidate's versions and tag `vX.Y.Z-rc.N` instead of `vX.Y.Z`:
@@ -565,7 +560,7 @@ Steps 1-11d with the candidate's versions and tag `vX.Y.Z-rc.N` instead of `vX.Y
   bumped plugin its suffix by hand. With a stable tag it fails on any plugin version with a prerelease suffix.
 - The changelog section stays `## [Unreleased]` until the final release; do not fold fragments for a candidate.
 - The workflow publishes only the image tag `vX.Y.Z-rc.N` (the tag name, with the `v`), skips the MCP registry, creates a prerelease on GitHub, and
-  leaves `latest`, `X`, `X.Y` and the `stable` and `stable-X` branches alone. Testers add the marketplace at `#vX.Y.Z-rc.N`.
+  leaves `latest`, `X`, `X.Y` and the `stable` branch alone. Testers add the marketplace at `#vX.Y.Z-rc.N`.
 - The final release resets those plugin versions to their final versions in its release PR (Step 8b) and is tagged
   `vX.Y.Z` as usual. If a candidate shipped a plugin under its final version anyway (5.0.0-rc.1 did), the final
   release notes tell candidate testers to purge the plugin cache before switching to `#stable` (`claude-plugins/CLAUDE.md`,
@@ -590,22 +585,20 @@ gh run list --workflow=docker-publish.yml --limit=1 --json status,conclusion,dis
   resolve it. A tag cannot be moved or deleted (the "Release tags" ruleset), so a fix ships under a new tag: merge
   the fix, bump the patch (or the candidate's `N`) and run Steps 8-11e again.
 
-After the workflow succeeds, check that the channel branches the tag owns moved. The move steps continue on error
-(see 11e), so a refused push leaves the run green with a warning. `stable` is owed when the release is the newest
-overall and `stable-<major>` when it is the newest of its major (`node scripts/ci/release-tags.mjs --tag vX.Y.Z` prints
-which). For each owed branch:
+After the workflow succeeds, check that `stable` moved when this tag is the newest stable release. The move step does
+not fail the run when GitHub refuses the push (see 11e), so a refused push leaves the run green with a warning. Check
+by commit:
 
 ```bash
 git fetch origin --tags
-test "$(git rev-parse origin/<branch>^{tree})" = "$(git rev-parse vX.Y.Z^{tree})" && echo moved
+test "$(git rev-parse origin/stable)" = "$(git rev-parse vX.Y.Z^{commit})" && echo moved
 ```
 
-The branch counts as moved when it points at the tag's commit or at any commit with the tag's tree. If it does not, run
-the command the workflow warning names, from a checkout with the tag fetched, once the user agrees (it is an outward
-push; it never forces):
+If it does not match, run the command the workflow warning names once the user agrees (it is an outward push; it
+never forces):
 
 ```bash
-node scripts/ci/move-channel-branch.mjs <branch> vX.Y.Z
+git push origin vX.Y.Z^{commit}:refs/heads/stable
 ```
 
 ### 11g. Publish curated release notes (server or both release)
@@ -684,12 +677,9 @@ gh release view vX.Y.Z --json body -q '.body' | head -20
 No tag or Docker rebuild needed — only plugin content changed. The `stable` branch is what users follow, and no
 workflow moves it for a plugin-only release, so move it yourself to the release PR's merge commit once the user
 agrees (the push is outward-facing; never force it, and never use a later `main` commit, which may hold unreleased work).
-The script handles a commit that does not descend from the tip without a force push; also move `stable-X` for the
-current major, and only when this commit is on the newest line:
 
 ```bash
-node scripts/ci/move-channel-branch.mjs stable <merge-commit-sha>
-node scripts/ci/move-channel-branch.mjs stable-X <merge-commit-sha>
+git push origin <merge-commit-sha>:refs/heads/stable
 ```
 
 Plugin users pick up the new version with `/plugin marketplace update` and `/plugin update`.
