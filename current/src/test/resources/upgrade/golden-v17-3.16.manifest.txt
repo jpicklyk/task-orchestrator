@@ -1,13 +1,13 @@
 # Golden V17 (3.16-format) database. Regenerate with GoldenV17Generator; never edit by hand.
 # Synthetic rows only (BaselineDataset literals); never derived from a real database.
 file=golden-v17-3.16.sqlite
-sha256=bc9f5d3079e546eaa184794740aeb724c248d6a1ec89a8bf84c62c21154f3e15
+sha256=ab3c143c9af2e253dd51cc04248f4557742e04667ce011f6dc033565a8148ef8
 size_bytes=270336
 schema_version=17
-flyway=flyway-core-11.8.2.jar
-sqlite_jdbc=3.54.1.0
-sqlite=3.54.1
-generator_base_commit=ce40264347199a321e32f5f9b5ecb327129fccd4
+flyway=flyway-core-11.20.3.jar
+sqlite_jdbc=3.55.0.0
+sqlite=3.55.0
+generator_base_commit=3885c7f0793e4bf3c217da07bb344a5e5de6409c
 count.dependencies=5
 count.notes=3
 count.plan_documents=2
