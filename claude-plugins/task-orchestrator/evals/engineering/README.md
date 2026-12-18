@@ -35,7 +35,7 @@ These skills are loaded by a dispatch or a rule whether or not their description
 | `review-method` (opus) | `1-post-merge-cleanup`, `2-acceptance-gate`, `3-audit-confirm` | replays of three commits whose later review or fix cycles recorded the defects |
 | `planning-standards` (opus) | `1-acceptance-gate`, `2-cleanup-script`, `3-add-command` | a case the built change's review had to add; a consumer, pinned list or length limit left out of a plan |
 | `test-authoring` (sonnet, medium) | `1-spec-against-code`, `2-red-evidence`, `3-coverage-account` | expected results taken from the code; a regression test never seen failing; a vacuous assertion, an uncovered requirement or an ambiguity left unsaid |
-| `writing-pull-requests` (sonnet, medium) | `1-column-drop`, `2-untracked-fix`, `3-project-template` | a one-way door and an untested criterion left unsaid; an invented work item or a claimed run; a project template replaced |
+| `writing-pull-requests` (sonnet, medium) | `1-column-drop`, `2-untracked-fix`, `3-project-template`, `4-wait-for-checks` | a one-way door and an untested criterion left unsaid; an invented work item or a claimed run; a project template replaced; polling where `gh event listen` is available, and a stream used without its limits (graded on a written plan, since `gh` is not available to a run) |
 | `feature-review` (opus, high) | `1-interface-mismatch`, `2-hollow-tests`, `3-goal-missed` | two stories that pass alone and break together; a mapped test that cannot fail; the goal missed, unasked work, a document left untrue |
 | `decomposing-work` (sonnet and opus, medium) | `1-one-behaviour`, `2-rename-and-fee`, `3-staged-migration` | one behaviour split by layer; a fee buried in a rename; a wait without a reason, or a missing one |
 

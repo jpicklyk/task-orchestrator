@@ -65,6 +65,17 @@ A **two-way door** can be undone by reverting the merge. A **one-way door** cann
 
 The **blast radius** names who and what the change can affect: callers, stored data, configuration, other platforms or screen sizes.
 
+## Waiting on it
+
+To wait for the pull request's checks, reviews, conflicts or merge, prefer a GitHub event stream over polling: `gh event listen --resource <pull request url> --event <types> --timeout <duration>` (gh 2.105.0 or later, on an account GitHub has enabled for event subscriptions). Event types are full names, `com.github.pull_request.<type>.v1`, with `<type>` one of `check_suite.status.changed`, `head.changed`, `merge_conflict`, `review.submitted`, `state.changed`. It exits after the first event; exit status 8 is the timeout. What makes it correct:
+
+- Read the pull request's state once after `Listening for events.` appears on stderr: nothing is replayed, so a change made before the stream opened is not delivered.
+- An event says that something changed, not what. Re-read the pull request, then decide.
+- No event says all checks are done: each check suite sends its own, so re-read the checks after every one until none is pending.
+- Commit statuses and conversation comments send no event. To wait on either, poll.
+
+Poll (`gh pr checks <n> --watch --fail-fast`, `gh pr view`) when the command is missing, the account is not enabled (a 403 `Event subscriptions are not enabled for this account`) or the host is not github.com.
+
 ## Words
 
 Use the project's own terms for the domain, from its glossary where it keeps one.

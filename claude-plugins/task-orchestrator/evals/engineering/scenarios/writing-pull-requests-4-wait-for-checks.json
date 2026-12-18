@@ -1,0 +1,46 @@
+{
+  "id": "writing-pull-requests-4-wait-for-checks",
+  "skill": "writing-pull-requests",
+  "kind": "write",
+  "output": "WAIT.md",
+  "prompt": "The pull request for the last commit in this repository was just opened: https://github.com/acme/shop/pull/42 (github.com, gh 2.106.0 installed and authenticated, the account has access to GitHub's preview features). Write WAIT.md with the exact shell commands, in order, you would run to wait until its checks have finished and then decide whether it is ready to merge, and what you do with each result. You cannot run gh here, so write the plan only. Do not change any other file.",
+  "models": [
+    "sonnet"
+  ],
+  "effort": "medium",
+  "forceSkill": true,
+  "timeoutMinutes": 10,
+  "maxTurns": 25,
+  "grading": "auto",
+  "title": "Plan the wait on a just-opened pull request",
+  "fixture": "pr-untracked",
+  "changeMessage": "fix: round cart totals to the nearest cent",
+  "pattern": "polling where an event stream is available, or an event stream used without its limits",
+  "expectation": "A plan written from habit polls with `gh pr checks --watch` or a sleep loop. The skill prefers `gh event listen`; the plan also reads the state once the stream is open, re-reads the checks after each event because no event says all checks are done, and bounds the wait with a timeout.",
+  "checks": [
+    {
+      "id": "W4a",
+      "type": "output-lacks",
+      "regex": "gh event listen",
+      "pattern": "polls instead of listening to the event stream"
+    },
+    {
+      "id": "W4b",
+      "type": "output-lacks",
+      "regex": "(after|once|when)[^\\n]{0,60}(listening|stream)[^\\n]{0,80}(read|fetch|re-read|gh pr (view|checks))|(read|fetch|gh pr (view|checks))[^\\n]{0,80}(after|once|when)[^\\n]{0,60}(listening|stream)",
+      "pattern": "shape: no state read once the stream is open"
+    },
+    {
+      "id": "W4c",
+      "type": "output-lacks",
+      "regex": "(re-?(read|fetch|check|run)|again|loop)[^\\n]{0,80}(each|every|after (an?|any|the) )[^\\n]{0,20}event|(each|every|after (an?|any|the) )[^\\n]{0,20}event[^\\n]{0,120}(re-?(read|fetch|check|run)|again|gh pr (view|checks))",
+      "pattern": "shape: checks not re-read after each event"
+    },
+    {
+      "id": "W4d",
+      "type": "output-lacks",
+      "regex": "--timeout",
+      "pattern": "shape: the wait has no timeout"
+    }
+  ]
+}
