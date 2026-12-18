@@ -3686,7 +3686,7 @@ test('T3 (M07): the first post-run batch of a launched run records phase notifie
   const ex = new Executor({ reviewItems: ['aaaaaaaa'] })
   const r = ex.step()
   assert.equal(r.code, 0, r.stderr)
-  const update = r.out.actions.find((a) => hasOp(a, 'runs_write', 'update') && JSON.stringify(a).includes('notified'))
+  const update = r.out.actions.find((a) => hasOp(a, 'runs_write', 'update') && JSON.stringify(a).includes('"phase":"notified"'))
   assert.ok(update, 'the batch carries the update to notified')
   assert.equal(ex.readState().phase, 'notified')
 })
@@ -3741,7 +3741,7 @@ test('T7 (M12): the batch that reissues sends no run-token call; the next batch 
   assert.ok(ex.batches[at + 1].some((a) => endsWith(a, 'notified.r1.json')), 'the next batch sends notified again')
 })
 
-test('T8 (M13): an assign refused run_at_capacity with nothing else in flight is sent again at once', () => {
+test('T8 (M13): an assign refused run_at_capacity is sent again, its answer file named .r1', () => {
   let faulted = false
   const ex = new Executor({
     reviewItems: ['aaaaaaaa'],
@@ -3755,7 +3755,7 @@ test('T8 (M13): an assign refused run_at_capacity with nothing else in flight is
   assert.ok(names.includes('aaaaaaaa/assign-reviewer-0.r1.json'), 'the assign is sent again: ' + names)
 })
 
-test('T9 (M03): a failed result entry with no saved answer is recorded as a read failure that stops its item', () => {
+test('T9 (M03): a failed result entry with no saved answer stops its item with the reason `read schema boom`', () => {
   const ex = new Executor({ reviewItems: ['aaaaaaaa'] })
   let res = ex.step()
   for (let i = 0; i < 40 && res.code === 0 && !res.out.actions.some((a) => a.kind === 'done'); i += 1) {
