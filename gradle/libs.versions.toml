@@ -9,12 +9,12 @@ mcpSdk = "0.16.0"
 
 # Ktor (at least the MCP SDK's Ktor: 0.16.0 is built on 3.5.2 and runs on this later 3.x minor; re-check
 # when either moves. >= 3.4.1 closes CVE-2026-68762.)
-ktor = "3.6.1"
+ktor = "3.6.3"
 
 # Database
-sqlite = "3.54.1.0"
-exposed = "1.6.1"
-flyway = "11.8.2"
+sqlite = "3.55.0.0"
+exposed = "1.6.2"
+flyway = "11.20.3"
 hikaricp = "7.1.0"
 
 # Logging
@@ -52,7 +52,7 @@ jsonSchemaValidator = "1.5.9"
 jacksonBom = "2.21.7"
 
 # JWT / JWKS
-nimbusJoseJwt = "10.10"
+nimbusJoseJwt = "10.11.1"
 
 # Bouncy Castle (test-only — provides Ed25519/OKP crypto backend for nimbus-jose-jwt tests)
 bouncyCastle = "1.86"
