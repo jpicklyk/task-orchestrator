@@ -112,11 +112,10 @@ test('AS9: the Ship section names the merged items in per-item mode and rewrites
   assert.match(ship, /rewrit[a-z]*[^.]*commit/i);
 });
 
-test('AS10: the Ship changelog fragment says retried once, then a decision, on every merged event', () => {
-  const text = read('../../../../changelog.d/adb6cc21.md');
-  assert.match(text, /retried once/);
-  assert.match(text, /decision/);
-  assert.match(text, /every `merged` event/);
+test('AS10: the Ship section says a failed post-merge step is asked once more, then a decision', () => {
+  const ship = section(read('../../skills/run-wave/references/post-run.md'), '## Ship');
+  assert.match(ship, /asked once more/);
+  assert.match(ship, /`deviation` decision \(`retry` or `skip`/);
 });
 
 test('AS11: accept carries a Director mode section before its steps, and the guide lists it', () => {
