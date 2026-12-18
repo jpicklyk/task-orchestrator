@@ -77,7 +77,7 @@ Podman is supported as an alternative to Docker: the image, the environment vari
 `docker` command in this guide are the same, so substitute `podman` for `docker`. Four things were tested, on
 Podman 6.2.1 rootless on Linux: a named volume is writable by the image user (uid 1001); a `:ro` bind mount of a
 world-readable directory is readable by it; a writable bind mount is refused without `:U` and works with it; and the
-image runs over HTTP and stdio and keeps its data across a container restart. Every other item in this section is not tested here; it follows Podman's
+image runs over HTTP and stdio and keeps its data across a container restart; a 4.0.2 data volume also started under 5.0.0 rootless with no migration to apply and kept its items. Every other item in this section is not tested here; it follows Podman's
 documented behaviour, so check it on your host.
 
 - **Volumes and mounts.** A named volume (`-v mcp-task-data:/app/data`) works rootless with the image user, with no
@@ -94,8 +94,10 @@ documented behaviour, so check it on your host.
 - **Restart.** Podman applies `--restart` (for example `--restart unless-stopped`) when a container exits while
   Podman is running (the policy is stored on the container; tested). The `podman-restart.service` user unit exists and is
   disabled by default, so surviving a reboot needs `systemctl --user enable --now podman-restart.service` (the enable
-  step is not tested across a real reboot); it restarts the containers that have a restart policy at boot, or run the server as a systemd user service (a
-  Quadlet `.container` file), with `loginctl enable-linger` so it starts without a login.
+  step is not tested across a real reboot); it restarts the containers that have a restart policy at boot. A user unit
+  starts at your first login unless lingering is on, so add `loginctl enable-linger` (check with
+  `loginctl show-user $USER -p Linger`) when the server must be up before anyone logs in. Or run the server as a systemd
+  user service (a Quadlet `.container` file), also with lingering.
 - **Short image names.** Podman refuses a short image name such as `alpine` unless the host has a `registries.conf` that
   lists a search registry; a stock `podman build` of this Dockerfile failed for that reason. The Dockerfile and the
   commands in this guide use registry-qualified names (`docker.io/library/alpine`); do the same in your own.
