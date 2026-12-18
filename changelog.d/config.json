@@ -18,5 +18,19 @@
       "claude-plugins/*/test/**", "claude-plugins/*/tests/**", "claude-plugins/*/evals/**",
       "**/*.test.*"
     ]
+  },
+  "userFacing": {
+    "yes": [
+      "a changed tool, REST endpoint, config key, error, the image or the database",
+      "changed behaviour of a shipped skill, hook or agent",
+      "a security fix",
+      "a user-facing docs page worth announcing"
+    ],
+    "no": [
+      "a refactor with no behaviour change, tests and evals",
+      "CI and workflows, and repo tooling (`scripts/ci`, `scripts/release-notes`)",
+      "project-only skills and rules (`.claude/`), design records and the glossary",
+      "rewording that does not change what a skill does"
+    ]
   }
 }

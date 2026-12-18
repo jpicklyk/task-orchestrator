@@ -8,7 +8,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The version of this tooling. Kept equal to the plugin version by lib.test.mjs.
-export const TOOLING_VERSION = '0.1.0';
+export const TOOLING_VERSION = '0.1.1';
 
 export const FRAGMENTS_DIR = 'changelog.d';
 export const CONFIG_PATH = `${FRAGMENTS_DIR}/config.json`;
@@ -26,6 +26,7 @@ const DEFAULTS = {
   areas: [],
   headings: DEFAULT_HEADINGS,
   behaviourPaths: { include: [], exclude: [] },
+  userFacing: { yes: [], no: [] },
 };
 
 // Normalises a parsed config object: fills defaults, turns `areas` into [{ name, covers }].
@@ -34,6 +35,7 @@ export function normaliseConfig(raw = {}) {
   c.areas = (c.areas ?? []).map((a) => (typeof a === 'string' ? { name: a, covers: '' } : { covers: '', ...a }));
   c.headings = c.headings?.length ? c.headings : DEFAULT_HEADINGS;
   c.behaviourPaths = { include: [], exclude: [], ...(c.behaviourPaths ?? {}) };
+  c.userFacing = { yes: [], no: [], ...(c.userFacing ?? {}) };
   for (const bad of c.headings.filter((h) => RELEASE_HEADINGS.includes(h))) {
     throw new Error(`config: "${bad}" is a release-only heading and cannot be a fragment heading`);
   }
@@ -292,7 +294,9 @@ export function foldFragments(changelog, fragments, version, date, config, { leg
   }
   const order = [...RELEASE_HEADINGS, ...config.headings];
   const named = [...order.filter((n) => subs.has(n)), ...[...subs.keys()].filter((n) => !order.includes(n))];
-  const header = range ? lines[range[0]] : `## [${version}] - ${date}`;
+  // An existing header keeps a real date (a section already released); a placeholder such as `Unreleased` gets the date.
+  const kept = range ? lines[range[0]] : null;
+  const header = kept && /^## \[[^\]]+\] - \d{4}-\d{2}-\d{2}\s*$/.test(kept) ? kept : `## [${version}] - ${date}`;
   const out = [header, ''];
   if (existing.summary) out.push(existing.summary, '');
   for (const n of named) out.push(`### ${n}`, '', subs.get(n), '');
