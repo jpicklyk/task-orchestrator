@@ -14,9 +14,19 @@ CI is green, tags the release, and monitors the Docker build to completion.
 
 Run this from any branch after all feature PRs have been merged to `main`.
 
-Steps 1-11 are the ordinary point-release path (3.x and 4.x). A major release that lands a long-lived
-branch on `main` follows "Major release landing (X1, first used for 4.0.0)" below instead of Steps 1, 7, 10
-and 11b-11e.
+Steps 1-11 are the ordinary release path for the current line, 5.x, released from `main`. A major release that
+lands a long-lived branch on `main` follows "Major release landing (X1, first used for 4.0.0)" below instead of
+Steps 1, 7, 10 and 11b-11e.
+
+**Release lines.** `main` is the 5.x line and the only one that gets releases. `release/4.0` and `release/3.x` are
+frozen: no patches ship from them. A `release/<line>` branch (for example `release/5.0`) is cut only when a patch
+must ship while `main` already holds unreleased minor work; it is cut from that line's last stable tag, takes the
+fix as a twin of its `main` PR, and is tagged there. The release workflow accepts a tag only on `main` or a
+`release/*` branch, which is why the release PR branch in Step 7 is named `release-pr/...`, never `release/...`.
+
+**Tags are permanent.** The "Release tags" ruleset blocks deleting or moving any `v*` tag. A release whose
+workflow fails after the tag is fixed by a new tag (the next patch, or the next `-rc.N` for a candidate), never by
+re-tagging.
 
 ---
 
@@ -198,8 +208,11 @@ re-present before continuing.
 After confirmation:
 
 ```bash
-git checkout -b release/vX.Y.Z
+git checkout -b release-pr/vX.Y.Z
 ```
+
+The `release-pr/` prefix keeps this short-lived branch out of the `release/*` namespace, which the release
+workflow and `test.yml` treat as long-lived release lines.
 
 ---
 
@@ -305,7 +318,7 @@ If plugin content changed (Step 4d), add under the appropriate section:
 git add CHANGELOG.md changelog.d
 git status   # confirm only plugin version files, the changelog and the removed fragments are staged
 git commit -m "release: bump to vX.Y.Z — plugin vA.B.C"
-git push origin release/vX.Y.Z
+git push origin release-pr/vX.Y.Z
 ```
 
 **Server-only release:**
@@ -313,7 +326,7 @@ git push origin release/vX.Y.Z
 git add version.properties server.json CHANGELOG.md changelog.d
 git status   # confirm only expected files are staged
 git commit -m "release: bump to vX.Y.Z"
-git push origin release/vX.Y.Z
+git push origin release-pr/vX.Y.Z
 ```
 
 **Both release** (plugin files already staged from 8b):
@@ -321,7 +334,7 @@ git push origin release/vX.Y.Z
 git add version.properties server.json CHANGELOG.md changelog.d
 git status   # confirm expected files are staged
 git commit -m "release: bump to vX.Y.Z"
-git push origin release/vX.Y.Z
+git push origin release-pr/vX.Y.Z
 ```
 
 ---
@@ -461,7 +474,7 @@ to completion rather than printing manual instructions.
 ```
 Release prepared: CURRENT -> vX.Y.Z  (<bump level>)
 Release type:     <server | both | plugin-only>
-Branch:           release/vX.Y.Z
+Branch:           release-pr/vX.Y.Z
 PR:               <URL from gh pr create>
 ```
 
@@ -531,12 +544,20 @@ from a newer line.
 Steps 1-11d with the candidate's versions and tag `vX.Y.Z-rc.N` instead of `vX.Y.Z`:
 
 - `version.properties` and `server.json` already hold the final `X.Y.Z` (the workflow reads the tag's `-rc.N` as a
-  suffix of that base); the bumped plugins' `plugin.json` and marketplace entries carry `X.Y.Z-rc.N`, so a tester's update
-  is detected. Every later candidate bumps `N` in those plugin files.
+  suffix of that base).
+- **Every plugin bumped for this release carries `<its new version>-rc.N` in `plugin.json` and its marketplace entry,
+  and the core plugin always does** (Step 8b). Claude Code caches a plugin by its version string, so a candidate whose
+  plugins carry the final version leaves testers on the candidate's cached copy after the final release, and a later
+  candidate with the same string is never picked up. Every later candidate bumps `N` in those files. `release-check`
+  does not check the suffix, so confirm it by hand before tagging:
+  `grep '"version"' .claude-plugin/marketplace.json claude-plugins/*/.claude-plugin/plugin.json`.
 - The changelog section stays `## [Unreleased]` until the final release; do not fold fragments for a candidate.
 - The workflow publishes only the image tag `X.Y.Z-rc.N`, skips the MCP registry, creates a prerelease on GitHub, and
   leaves `latest`, `X`, `X.Y` and the `stable` branch alone. Testers add the marketplace at `#vX.Y.Z-rc.N`.
-- The final release resets those plugin versions to `X.Y.Z` in its release PR (Step 8b) and is tagged `vX.Y.Z` as usual.
+- The final release resets those plugin versions to their final versions in its release PR (Step 8b) and is tagged
+  `vX.Y.Z` as usual. If a candidate shipped a plugin under its final version anyway (5.0.0-rc.1 did), the final
+  release notes tell candidate testers to purge the plugin cache before switching to `#stable` (`claude-plugins/CLAUDE.md`,
+  "Plugin Discovery and Cache Refresh").
 
 ### 11f. Monitor the Docker build
 
@@ -554,7 +575,8 @@ gh run list --workflow=docker-publish.yml --limit=1 --json status,conclusion,dis
 - If `conclusion: success` — cancel the loop, proceed to 11g
 - If `status: in_progress` or `queued` — wait for the loop
 - If `conclusion: failure` — report the failure, investigate, and help the user
-  resolve it. The Docker build may need a re-tag or a fix-and-retag cycle.
+  resolve it. A tag cannot be moved or deleted (the "Release tags" ruleset), so a fix ships under a new tag: merge
+  the fix, bump the patch (or the candidate's `N`) and run Steps 8-11e again.
 
 ### 11g. Publish curated release notes (server or both release)
 
