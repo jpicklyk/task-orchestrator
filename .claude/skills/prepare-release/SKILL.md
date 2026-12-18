@@ -182,7 +182,7 @@ Output the following block and **stop**. Wait for the user to confirm or request
 
 ### Changelog Draft
 
-<the full version section in the form changelog.d/README.md gives: header, summary, Highlights,
+<server or both release only; a plugin-only release writes none (Step 8c point 6). The full version section in the form changelog.d/README.md gives: header, summary, Highlights,
 Upgrading when needed, then the folded fragment headings>
 
 ---
@@ -303,7 +303,7 @@ except a PR whose body states `Changelog: none (<why>)`, which is intentionally 
 marker is in the PR body, not in `git log`: read each unmatched PR's body with `gh pr view <n>`.
 Do not modify any existing entries below the new section.
 
-If plugin content changed (Step 4d), add a `Plugin:` bullet under `### Changed`:
+If plugin content changed (Step 4d) in a server or both release, add a `Plugin:` bullet under `### Changed`:
 - **Plugin: version X.Y.Z.** <reason>
 
 ### 8d. Stage, commit, and push
