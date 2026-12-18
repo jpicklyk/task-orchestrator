@@ -606,11 +606,11 @@ test('observe and saveArtifacts compare with the fixture base, so work the run c
 
 const FORCED = ['implementation-standards', 'self-review', 'review-method', 'planning-standards', 'test-authoring', 'writing-pull-requests', 'feature-review', 'decomposing-work'];
 
-test('seat-forced scenarios: three per skill, the seat model only, a 10 minute cap and a forced load', () => {
+test('seat-forced scenarios: three per skill (four for writing-pull-requests), the seat model only, a 10 minute cap and a forced load', () => {
   const all = loadScenarios();
   for (const skill of FORCED) {
     const own = all.filter((s) => s.skill === skill);
-    assert.equal(own.length, 3, skill);
+    assert.equal(own.length, skill === 'writing-pull-requests' ? 4 : 3, skill);
     const [models, effort] = {
       'implementation-standards': [['sonnet']], 'self-review': [['sonnet']], 'review-method': [['opus']], 'planning-standards': [['opus']],
       'test-authoring': [['sonnet'], 'medium'], 'writing-pull-requests': [['sonnet'], 'medium'],

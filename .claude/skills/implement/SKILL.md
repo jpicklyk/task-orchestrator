@@ -243,7 +243,10 @@ PR title, so the PR title is the conventional-commit subject that lands on `main
 
 **The gate**, once the PR is open:
 - Arming and ready: rule `merge-policy`. Merge only when every check is green: wait on
-  `gh pr checks <n> --watch --fail-fast`, never merge with a check pending.
+  `gh event listen --resource <pr url> --event check_suite.status.changed,state.changed --timeout 30m`
+  (details: `task-orchestrator-engineering:writing-pull-requests`, "Waiting on it"), re-reading `gh pr checks <n>`
+  after each event until none is pending. Where `gh event listen` is unavailable (gh older than 2.105.0, a 403, or
+  a GHE.com host), wait on `gh pr checks <n> --watch --fail-fast`. Never merge with a check pending.
 - **Guard landing.** When a merged PR adds or tightens a guard or contract test
   (architecture/Konsist, a consistency test, a token or size budget), bring every open PR against
   the same base up to date and let its CI re-run green before arming. Every open PR takes
