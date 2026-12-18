@@ -660,9 +660,9 @@ function upsertReseatRow(ledger, entry, seat, fields, opts) {
  * of the item). opts.cause is required, one of RESEAT_CAUSES. cycle is the amendment index A<n> (the
  * seat suffix). step = 1 + the earlier ledger rows of the same base seat (lower cycle, another seat
  * id) whose cause is review or test; an old row without a cause counts. effort: for cause review|test
- * on an implementer or test-author base, escalate(base effort, step) (capped at the policy ceiling);
- * otherwise the base effort. The base effort is the base stage's dispatch.effort, else its policy class
- * effort. ceilingReached is true when an escalating cycle runs at the ceiling (a further failure goes
+ * on an implementer-v1 or independent-author-v1 base, escalate(base effort, step) (capped at the policy ceiling);
+ * otherwise the base effort. The base effort is the base stage's dispatch.effort; a base stage without one is invalid args.
+ * ceilingReached is true when an escalating cycle runs at the ceiling (a further failure goes
  * to the decision path). A replay of a recorded seat returns the row's recorded effort and step. The
  * prompt is core.seatPrompt over a clone of the base stage renamed to `seat` with enters:false, outs
  * from the result item's outputs (keyed by base seat), plus a FIX CYCLE line (ending with a

@@ -3638,3 +3638,154 @@ test('RS-3: retroMetrics counts cycle 1 from both rewritten bodies', () => {
   assert.deepEqual(fail.map((c) => c.cycle), [1])
   assert.ok(fail[0].seats.includes('reviewer-a1') && fail[0].seats.includes('implementer-a1'))
 })
+
+// ---------------------------------------------------------------------------------------------
+// Item 7bc14885: the functions extracted from postRunStep (batchReturn .. numberActions) pinned one by one.
+// NOT blind: written from the mutant table of the item's task-scope, each test named for the mutant it kills (M<nn>).
+// Oracles are post-run.md (answer each batch with one {id, ok} per action, in order; ids `<seq>.<i>`) and the existing
+// tests S5, S12, S13, S15, S16, FC6 named beside each test.
+// ---------------------------------------------------------------------------------------------
+
+const stepName = (a) => norm(a.saveAs || '').split('/step/')[1]
+const endsWith = (a, name) => norm(a.saveAs || '').endsWith('/' + name)
+
+test('T1 (M04): an answer to the re-emitted rest of a batch is accepted: the re-emitted actions are the pending batch, one {id, ok} each, in order', () => {
+  const ex = new Executor()
+  const res = ex.run({ until: (batch) => batch.filter((a) => a.kind !== 'done').length >= 2 })
+  assert.equal(res.code, 0, res.stderr)
+  const live = res.out.actions.filter((a) => a.kind !== 'done')
+  ex.perform(live[0])
+  const again = ex.step()
+  assert.equal(again.code, 0, again.stderr)
+  const rest = again.out.actions.filter((a) => a.kind !== 'done')
+  assert.deepEqual(rest.map((a) => a.id), live.slice(1).map((a) => a.id))
+  const results = rest.map((a) => ex.perform(a))
+  const answered = ex.step(results)
+  assert.equal(answered.code, 0, answered.stdout + answered.stderr)
+  assert.equal(ex.finish(answered).code, 0)
+})
+
+test('T2 (M01, M05, M06): a notification wait answered ok without a saved notification waits again under a new id and counts one turn', () => {
+  const ex = new Executor({ method: 'A' })
+  const first = ex.step()
+  assert.equal(first.code, 0, first.stderr)
+  assert.equal(first.out.actions.length, 1)
+  const wait = first.out.actions[0]
+  assert.equal(wait.kind, 'wait')
+  assert.equal(wait.for, 'notification')
+  const second = ex.step([{ id: wait.id, ok: true }])
+  assert.equal(second.code, 0, second.stdout + second.stderr)
+  assert.equal(second.out.actions.length, 1)
+  assert.equal(second.out.actions[0].kind, 'wait')
+  assert.notEqual(second.out.actions[0].id, wait.id)
+  assert.equal(ex.turnsSeen[1].turns, ex.turnsSeen[0].turns + 1)
+  checkTurns(ex)
+})
+
+test('T3 (M07): the first post-run batch of a launched run records phase notified in state.json as well as in its update', () => {
+  const ex = new Executor({ reviewItems: ['aaaaaaaa'] })
+  const r = ex.step()
+  assert.equal(r.code, 0, r.stderr)
+  const update = r.out.actions.find((a) => hasOp(a, 'runs_write', 'update') && JSON.stringify(a).includes('"phase":"notified"'))
+  assert.ok(update, 'the batch carries the update to notified')
+  assert.equal(ex.readState().phase, 'notified')
+})
+
+test('T4 (M08): a result.json that holds a token key exits 3 and leaves state.json unchanged', () => {
+  const ex = new Executor({ reviewItems: ['aaaaaaaa'] })
+  const first = ex.step()
+  for (const a of first.out.actions) ex.perform(a)
+  const resultPath = join(ex.runDir, 'result.json')
+  const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+  assert.ok(result.items.length > 0)
+  result.items[0].seatToken = 'T'
+  writeFileSync(resultPath, JSON.stringify(result))
+  const before = readFileSync(ex.statePath, 'utf8')
+  const r = ex.invoke()
+  assert.equal(r.code, 3, r.stdout + r.stderr)
+  assert.equal(readFileSync(ex.statePath, 'utf8'), before)
+})
+
+test('T5 (M09, M12): two run-token calls of one batch refused unauthenticated cost one reissue, and both are sent again', () => {
+  const lost = (a) => a.kind === 'call' && (endsWith(a, 'notified.json') || endsWith(a, 'run.json'))
+  const ex = new Executor({ fault: (a) => (lost(a) ? errorAnswer('unauthenticated') : undefined) })
+  const res = ex.run({ max: 30 })
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.ok(ex.doneAction, 'the run ends in done')
+  assert.equal(ex.all.filter((a) => hasOp(a, 'runs_write', 'reissue')).length, 1)
+  const names = ex.all.map(stepName)
+  assert.ok(names.includes('notified.r1.json'), 'notified is sent again: ' + names)
+  assert.ok(names.includes('run.r1.json'), 'run is sent again: ' + names)
+})
+
+test('T6 (M10, M11): a reissue answered with an error ends the run with a decision report after exactly one reissue', () => {
+  const ex = new Executor({
+    unauthenticatedOn: 'update', executor: { reissue: true },
+    fault: (a) => (hasOp(a, 'runs_write', 'reissue') ? errorAnswer('forbidden') : undefined),
+  })
+  const res = ex.run({ max: 20 })
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.ok(ex.doneAction, 'the run ends in done')
+  assert.equal(ex.all.filter((a) => hasOp(a, 'runs_write', 'reissue')).length, 1)
+  assert.ok(ex.all.some((a) => a.kind === 'report' && a.event === 'decision' && /reissue run token/.test(a.text)))
+})
+
+test('T7 (M12): the batch that reissues sends no run-token call; the next batch sends the refused call again and the run finishes', () => {
+  const ex = new Executor({ unauthenticatedOn: 'update', executor: { reissue: true }, reviewItems: ['aaaaaaaa'] })
+  const res = ex.run({ max: 40 })
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.ok(ex.doneAction, 'the run ends in done')
+  const at = ex.batches.findIndex((b) => b.some((a) => hasOp(a, 'runs_write', 'reissue')))
+  assert.ok(at >= 0, 'a reissue batch exists')
+  assert.ok(!ex.batches[at].some((a) => a.kind === 'call' && norm(a.tokenFile || '').endsWith('/coordinator.token')), 'no run-token call beside the reissue')
+  assert.ok(ex.batches[at + 1].some((a) => endsWith(a, 'notified.r1.json')), 'the next batch sends notified again')
+})
+
+test('T8 (M13): an assign refused run_at_capacity is sent again, its answer file named .r1', () => {
+  let faulted = false
+  const ex = new Executor({
+    reviewItems: ['aaaaaaaa'],
+    fault: (a) => { if (!faulted && hasOp(a, 'runs_write', 'assign')) { faulted = true; return errorAnswer('run_at_capacity') } return undefined },
+  })
+  const res = ex.run({ max: 40 })
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.ok(ex.doneAction, 'the run ends in done')
+  assert.ok(faulted, 'an assign was refused')
+  const names = ex.all.map(stepName)
+  assert.ok(names.includes('aaaaaaaa/assign-reviewer-0.r1.json'), 'the assign is sent again: ' + names)
+})
+
+test('T9 (M03): a failed result entry with no saved answer stops its item with the reason `read schema boom`', () => {
+  const ex = new Executor({ reviewItems: ['aaaaaaaa'] })
+  let res = ex.step()
+  for (let i = 0; i < 40 && res.code === 0 && !res.out.actions.some((a) => a.kind === 'done'); i += 1) {
+    const results = []
+    for (const a of res.out.actions) {
+      if (a.kind === 'done') continue
+      if (isSchemaRead(a, 'aaaaaaaa')) results.push({ id: a.id, ok: false, error: { code: 'boom' } })
+      else results.push(ex.perform(a))
+    }
+    res = ex.step(results)
+  }
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.ok(ex.doneAction, 'the run ends in done')
+  assert.match(JSON.stringify([ex.readState(), ex.reports, ex.doneAction]), /read schema boom/)
+})
+
+test('T10 (M15): the first post-run batch holds the notified update, the seats read and the schema reads together', () => {
+  const ex = new Executor({ reviewItems: ['aaaaaaaa'] })
+  const r = ex.step()
+  assert.equal(r.code, 0, r.stderr)
+  const names = r.out.actions.map(stepName)
+  for (const want of ['notified.json', 'seats.json', 'aaaaaaaa/schema.json', 'bbbbbbbb/schema.json']) assert.ok(names.includes(want), `${want} in ${names}`)
+})
+
+test('T12 (M02): the planning loop of an unfinished Method B run hands off to the post-run half in one entry that counts one turn', () => {
+  const ex = new Executor()
+  writeFileSync(ex.statePath, JSON.stringify(initState(ex.bound, 'B')))
+  ex.initialTurns = ex.readState().turns || 0
+  const res = ex.run({ max: 200 })
+  assert.equal(res.code, 0, res.stderr + res.stdout)
+  assert.ok(ex.doneAction, 'the run ends in done')
+  checkTurns(ex)
+})
