@@ -43,7 +43,7 @@
     },
     {
       "name": "task-orchestrator-engineering",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "description": "Engineering method skills for planning, building, testing, reviewing and documenting a change. Optional: leave it out if you have your own method.",
       "author": {
         "name": "Jeff Picklyk",
