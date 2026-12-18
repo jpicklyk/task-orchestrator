@@ -73,6 +73,9 @@ on first start and a 4.x server cannot reopen it.
 - **The user docs are cut to the tasks a user does**; what the code serves (`describe: true`, `config validate`) is no
   longer restated, and the Bare MCP guide replaces several integration guides.
 - **Bearer authentication is one flow** on REST, `/mcp` and the event stream.
+- **An unreadable project config answers one `unavailable` error** from item writes, note writes, seat assignment and
+  config ops, with a one-second retry hint, as the lifecycle ops already did.
+- **Docs and skills say "container runtime"** where they meant Docker or Podman.
 
 ### Removed
 
@@ -83,6 +86,9 @@ on first start and a 4.x server cannot reopen it.
 
 - **Identity checks are stricter.** A bound MCP session refuses a token that keeps its id but changes scope,
   capabilities or kind, and a JWT without a `kid` verifies only when exactly one key fits.
+- **A bearer token's `expires_at` is honoured however it is written.** An unquoted YAML timestamp was read as a date and
+  dropped, so the token never expired; it now expires as written, and a value that is neither a date nor an ISO-8601
+  string fails startup naming the token.
 
 ### Fixed
 
@@ -120,7 +126,10 @@ on first start and a 4.x server cannot reopen it.
   `fable` classes are unchanged. A project overrides classes and tiers in `.taskorchestrator/dispatch-policy.json`.
 - **Director and retrospectives.** The director answers ordinary decisions it can ground itself and hands merges to the
   run's orchestrator; a retrospective fires once per completed scope, only for the session that drove it.
-- **Audit.** `deep-codebase-audit` takes a measured digest and `focus`, and `run-audit` builds its launch.
+- **Audit.** `deep-codebase-audit` takes a measured digest and `focus`, and `run-audit` builds its launch;
+  `audit-metrics` ignores code-shaped text inside strings, regexes and comments.
+- **Routing and exit codes.** The session context routes build and how-it-works requests to `shape` and `learn`, and
+  `run-planner` exits 1 on an internal error and keeps 2 for bad arguments.
 
 ### Plugin: task-orchestrator-engineering
 
