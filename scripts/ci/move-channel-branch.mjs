@@ -7,6 +7,10 @@
 // fix cherry-picked onto a release line, then a later release from main) the commit does not
 // descend from the branch tip, so a new commit is pushed: the commit's tree, with the branch tip
 // and the commit as parents. That is a fast-forward of the branch, and its tree is the release's.
+// A branch already at the commit, or at a descendant with the same tree, is left alone.
+//
+// The merge commit is authored as github-actions[bot] only inside GitHub Actions; run by hand it
+// takes the local git identity.
 
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -41,14 +45,15 @@ export function moveChannelBranch({ cwd, remote = 'origin', branch, commit }) {
   }
   git(['fetch', '--no-tags', remote, `+${ref}:refs/remotes/${remote}/${branch}`]);
   const tip = git(['rev-parse', `refs/remotes/${remote}/${branch}`]);
-  if (tip === target || ok(['merge-base', '--is-ancestor', target, tip])) return 'current';
+  const sameTree = git(['rev-parse', `${tip}^{tree}`]) === git(['rev-parse', `${target}^{tree}`]);
+  if (tip === target || (sameTree && ok(['merge-base', '--is-ancestor', target, tip]))) return 'current';
   if (ok(['merge-base', '--is-ancestor', tip, target])) {
     push(target);
     return 'set';
   }
   const merged = git(
     ['commit-tree', `${target}^{tree}`, '-p', tip, '-p', target, '-m', `Move ${branch} to ${target.slice(0, 12)}`],
-    { env: { ...process.env, ...BOT } },
+    { env: process.env.GITHUB_ACTIONS === 'true' ? { ...process.env, ...BOT } : process.env },
   );
   push(merged);
   return 'merged';

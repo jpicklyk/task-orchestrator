@@ -42,3 +42,21 @@ test('versions compare numerically, and the tag counts when the tag list lacks i
   assert.equal(decideRelease('v5.9.0', ['v5.10.0']).major, '');
   assert.equal(decideRelease('v5.0.10', ['v5.0.9']).latest, true);
 });
+
+test('a tag that is not a release (v1.1.0-beta-01) in the pool is ignored, and owns nothing itself', () => {
+  assert.deepEqual(own('v5.0.0', ['v1.1.0-beta-01', 'v5.0.0']), {
+    minor: '5.0', major: '5', latest: true, stable: true, majorBranch: 'stable-5',
+  });
+  assert.deepEqual(own('v1.1.0-beta-01', ['v1.1.0-beta-01', 'v5.0.0']), {
+    minor: '', major: '', latest: false, stable: false, majorBranch: '',
+  });
+});
+
+test('re-running an older tag (v5.0.0 when v5.1.0 exists) owns only 5.0', () => {
+  assert.deepEqual(own('v5.0.0', ['v5.0.0', 'v5.0.1', 'v5.1.0']), {
+    minor: '', major: '', latest: false, stable: false, majorBranch: '',
+  });
+  assert.deepEqual(own('v5.0.0', ['v5.0.0', 'v5.1.0']), {
+    minor: '5.0', major: '', latest: false, stable: false, majorBranch: '',
+  });
+});

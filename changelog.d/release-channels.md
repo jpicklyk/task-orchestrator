@@ -4,4 +4,4 @@
 
 ### Changed
 
-- **A release tag is checked before anything is published.** The release workflow refuses a tag that is not on `main` or a `release/*` branch, or whose base version differs from `version.properties`, and every pull request now fails when a marketplace entry and its `plugin.json` disagree on a version, a plugin source is not a `./` path, or the core plugin's major differs from the server's.
+- **A release tag is checked before anything is published.** The release workflow refuses a tag that is not on `main` or a release line branch `release/<version>` (for example `release/5.0`), or whose base version differs from `version.properties`, and every pull request now fails when a marketplace entry and its `plugin.json` disagree on a version, a plugin source is not a `./` path, or the core plugin's major differs from the server's.

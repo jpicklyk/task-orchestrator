@@ -191,10 +191,26 @@ jobs:
     # a major) follow these branches, so they move only after the image, the registry entry and the
     # release exist, and only forward: a tag that does not descend from the tip gets a merge commit
     # with the tag's tree (scripts/ci/move-channel-branch.mjs), never a force push.
+    # The workflow only tries. GITHUB_TOKEN cannot push a commit that changes .github/workflows files
+    # (GitHub refuses it without the `workflows` permission), and the move from an older release
+    # can carry such a change. A refused move must not fail the release, which is already published, so
+    # these steps continue on error and print the command the maintainer runs locally to finish it.
     - name: Move the stable branch to this release
       if: steps.moving.outputs.stable == 'true'
-      run: node scripts/ci/move-channel-branch.mjs stable "${GITHUB_SHA}"
+      continue-on-error: true
+      run: |
+        if ! node scripts/ci/move-channel-branch.mjs stable "${GITHUB_SHA}"; then
+          echo "::warning::The stable branch was not moved. From a checkout with ${GITHUB_REF_NAME} fetched, run: node scripts/ci/move-channel-branch.mjs stable ${GITHUB_REF_NAME}"
+          exit 1
+        fi
 
     - name: Move the stable-<major> branch to this release
       if: steps.moving.outputs.major_branch != ''
-      run: node scripts/ci/move-channel-branch.mjs "${{ steps.moving.outputs.major_branch }}" "${GITHUB_SHA}"
+      continue-on-error: true
+      env:
+        CHANNEL_BRANCH: ${{ steps.moving.outputs.major_branch }}
+      run: |
+        if ! node scripts/ci/move-channel-branch.mjs "${CHANNEL_BRANCH}" "${GITHUB_SHA}"; then
+          echo "::warning::The ${CHANNEL_BRANCH} branch was not moved. From a checkout with ${GITHUB_REF_NAME} fetched, run: node scripts/ci/move-channel-branch.mjs ${CHANNEL_BRANCH} ${GITHUB_REF_NAME}"
+          exit 1
+        fi

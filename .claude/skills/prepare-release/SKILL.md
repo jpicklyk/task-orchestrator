@@ -255,7 +255,9 @@ The skill lives only at `.claude/skills/prepare-release/SKILL.md`; do not create
 
 ### 8b. Update plugin version files (if plugin content changed)
 
-Skip this step if no plugin files changed in Step 4d (`claude-plugins/`).
+Skip this step if no plugin files changed in Step 4d (`claude-plugins/`), except for a release candidate: a
+candidate always bumps the core plugin to `<version>-rc.N`, even when no plugin file changed, because `release-check`
+with `--tag vX.Y.Z-rc.N` requires it.
 
 The plugins listed in `.claude-plugin/marketplace.json` are each versioned on their own. Bump only a
 plugin whose directory under `claude-plugins/` changed. Read each one's current version from
@@ -538,7 +540,7 @@ git push origin vX.Y.Z
 ```
 
 This triggers the "Build, Publish, and Release" workflow (docker-publish.yml). It fails the release when the tag is not
-on `main` or a `release/*` branch, or when `scripts/ci/release-check.mjs` finds the version files out of agreement
+on `main` or a release line branch `release/<version>` (for example `release/5.0`), or when `scripts/ci/release-check.mjs` finds the version files out of agreement
 (run `node scripts/ci/release-check.mjs --tag vX.Y.Z` first: it is the same check). After the image, the registry entry
 and the GitHub release exist, the workflow moves the channel branches the tag owns
 (`scripts/ci/release-tags.mjs` decides): `stable` and `latest` when the tag is the highest stable version overall,
@@ -546,7 +548,8 @@ and the GitHub release exist, the workflow moves the channel branches the tag ow
 `X.Y.*`. A patch from an older line therefore never takes `latest` or `stable` from a newer one. A branch is moved by
 `scripts/ci/move-channel-branch.mjs`, never by a force push: when the tagged commit does not descend from the branch
 tip (a fix cherry-picked onto `release/5.1`, then 5.2.0 from `main`) the script pushes a merge commit with the tag's
-tree on top of the tip.
+tree on top of the tip. The workflow only tries the move: `GITHUB_TOKEN` cannot push a commit that changes
+`.github/workflows` files, so a refused move leaves a warning in the run and the maintainer finishes it in 11f.
 
 **Release candidate.** For a release that needs a stabilising period (a major, or a large feature change), run
 Steps 1-11d with the candidate's versions and tag `vX.Y.Z-rc.N` instead of `vX.Y.Z`:
@@ -557,10 +560,11 @@ Steps 1-11d with the candidate's versions and tag `vX.Y.Z-rc.N` instead of `vX.Y
   and the core plugin always does** (Step 8b). Claude Code caches a plugin by its version string, so a candidate whose
   plugins carry the final version leaves testers on the candidate's cached copy after the final release, and a later
   candidate with the same string is never picked up. Every later candidate bumps `N` in those files. `release-check`
-  with `--tag vX.Y.Z-rc.N` fails unless the core plugin ends in `-rc.N` and every other `-rc.` plugin version carries
-  the same `N`; with a stable tag it fails on any plugin version with a prerelease suffix.
+  with `--tag vX.Y.Z-rc.N` fails unless the core plugin ends in `-rc.N` and every other plugin version that already
+  carries `-rc.` carries the same `N`. It does not check the suffix of a non-core plugin that has none, so give each
+  bumped plugin its suffix by hand. With a stable tag it fails on any plugin version with a prerelease suffix.
 - The changelog section stays `## [Unreleased]` until the final release; do not fold fragments for a candidate.
-- The workflow publishes only the image tag `X.Y.Z-rc.N`, skips the MCP registry, creates a prerelease on GitHub, and
+- The workflow publishes only the image tag `vX.Y.Z-rc.N` (the tag name, with the `v`), skips the MCP registry, creates a prerelease on GitHub, and
   leaves `latest`, `X`, `X.Y` and the `stable` and `stable-X` branches alone. Testers add the marketplace at `#vX.Y.Z-rc.N`.
 - The final release resets those plugin versions to their final versions in its release PR (Step 8b) and is tagged
   `vX.Y.Z` as usual. If a candidate shipped a plugin under its final version anyway (5.0.0-rc.1 did), the final
@@ -580,11 +584,29 @@ Check immediately:
 gh run list --workflow=docker-publish.yml --limit=1 --json status,conclusion,displayTitle
 ```
 
-- If `conclusion: success` — cancel the loop, proceed to 11g
+- If `conclusion: success` — cancel the loop, check the channel branches below, then proceed to 11g
 - If `status: in_progress` or `queued` — wait for the loop
 - If `conclusion: failure` — report the failure, investigate, and help the user
   resolve it. A tag cannot be moved or deleted (the "Release tags" ruleset), so a fix ships under a new tag: merge
   the fix, bump the patch (or the candidate's `N`) and run Steps 8-11e again.
+
+After the workflow succeeds, check that the channel branches the tag owns moved. The move steps continue on error
+(see 11e), so a refused push leaves the run green with a warning. `stable` is owed when the release is the newest
+overall and `stable-<major>` when it is the newest of its major (`node scripts/ci/release-tags.mjs --tag vX.Y.Z` prints
+which). For each owed branch:
+
+```bash
+git fetch origin --tags
+test "$(git rev-parse origin/<branch>^{tree})" = "$(git rev-parse vX.Y.Z^{tree})" && echo moved
+```
+
+The branch counts as moved when it points at the tag's commit or at any commit with the tag's tree. If it does not, run
+the command the workflow warning names, from a checkout with the tag fetched, once the user agrees (it is an outward
+push; it never forces):
+
+```bash
+node scripts/ci/move-channel-branch.mjs <branch> vX.Y.Z
+```
 
 ### 11g. Publish curated release notes (server or both release)
 
