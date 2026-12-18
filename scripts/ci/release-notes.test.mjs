@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReleaseNotes, extractSection } from './release-notes.mjs';
+import { absolutizeLinks, buildReleaseNotes, extractSection } from './release-notes.mjs';
 
 const LOG = `# Changelog
 
@@ -64,4 +64,25 @@ test('a missing section, summary or Highlights fails; a candidate tag is refused
   assert.match(buildReleaseNotes(noHl, 'v5.0.0').problems[0], /Highlights/);
   assert.equal(buildReleaseNotes(LOG, 'v5.0.0-rc.1').problems.length, 1);
   assert.equal(buildReleaseNotes(LOG, 'nope').problems.length, 1);
+});
+
+test('repo-relative links become GitHub links at the tag; URLs, anchors and mailto stay', () => {
+  const T = 'https://github.com/jpicklyk/task-orchestrator/blob/v5.0.0';
+  assert.equal(absolutizeLinks('[a](current/docs/x.md) [b](./y.md#z) [c](/z.md "t")', 'v5.0.0'), `[a](${T}/current/docs/x.md) [b](${T}/y.md#z) [c](${T}/z.md "t")`);
+  for (const keep of ['[a](https://x.dev/p)', '[a](http://x.dev)', '[a](#anchor)', '[a](mailto:a@b.dev)', '[a](//cdn.dev/p)']) {
+    assert.equal(absolutizeLinks(keep, 'v5.0.0'), keep);
+  }
+  const log = LOG.replace('Five is a major release.', 'Five is a major release; see [upgrading](current/docs/upgrading-to-5.md).')
+    .replace('- One.', '- [One](docs/one.md).')
+    .replace('Back up the volume first.', 'Back up the [volume](https://example.dev/v) first.');
+  const { body } = buildReleaseNotes(log, 'v5.0.0');
+  assert.ok(body.includes(`[upgrading](${T}/current/docs/upgrading-to-5.md)`));
+  assert.ok(body.includes(`- [One](${T}/docs/one.md).`));
+  assert.ok(body.includes('[volume](https://example.dev/v)'));
+  assert.ok(body.endsWith(`[Full changelog for 5.0.0](${T}/CHANGELOG.md)\n`));
+});
+
+test('a CRLF changelog builds the same body', () => {
+  const { body } = buildReleaseNotes(LOG.replace(/\n/g, '\r\n'), 'v5.0.0');
+  assert.equal(body, buildReleaseNotes(LOG, 'v5.0.0').body);
 });

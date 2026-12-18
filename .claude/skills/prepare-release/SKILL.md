@@ -272,20 +272,34 @@ Feature PRs do not edit `CHANGELOG.md`: each writes one fragment under `changelo
 (`<item-short>.md`). The section's form is in [changelog.d/README.md](../../../changelog.d/README.md); build it:
 
 1. Read every `changelog.d/*.md` except `README.md`. Group their bullets under the headings the README lists,
-   in its order, and fold in the bullets Step 4 found missing. Keep every fragment bullet: they are the per-PR
-   record. A bullet under the old `### Plugin` heading goes under the heading that fits it, with `Plugin:` as
-   its Area.
+   in its order, and fold in the bullets Step 4 found missing. Keep every fragment bullet that passes the
+   "What users see" test in the README: they are the per-PR record, and a bullet that fails it (an internal one that
+   slipped through) is dropped or merged into a neighbour. A bullet under the old `### Plugin` heading goes under
+   the heading that fits it, with `Plugin:` as its Area.
 2. Write the summary, the `### Highlights` and, when action is required, the `### Upgrading` from 4c, above
    the folded headings. `scripts/ci/release-notes.mjs` builds the GitHub release page from exactly these
    and fails the tag build when the summary or Highlights is missing, so check it now:
    `node scripts/ci/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"`.
+   The `changelog` job runs the same build on a server release PR, so a missing section, summary or Highlights fails
+   the PR before the tag exists.
 3. If `CHANGELOG.md` still has a `## [Unreleased]` section (bullets written before fragments),
    fold its bullets in the same way and delete that heading and its body.
-4. Insert the section **immediately above** the first `## [` versioned entry (replacing an existing
-   `## [X.Y.Z] - Unreleased` section of the same version), with a trailing `---` separator and a blank line.
+4. Insert the section **immediately above** the first `## [` versioned entry, with a trailing `---` separator and
+   a blank line. An existing `## [X.Y.Z] - Unreleased` section of the same version is replaced only after steps 1
+   to 3 have folded its content into the new one (the "5.0.0 fold" below), never discarded.
 5. `git rm` every folded fragment (never `changelog.d/README.md`), so the next release starts
    from an empty folder. The release PR may edit `CHANGELOG.md` and delete fragments; the `changelog` job
    exempts a branch named `release-pr/...`.
+
+**The 5.0.0 fold (once).** `CHANGELOG.md` already holds a curated `## [5.0.0] - Unreleased` section (written before
+fragments existed) and a `## [Unreleased]` section with a `### Deprecated` heading. For that release, keep the
+curated section's summary, its `### Upgrading` content and its `### Breaking Changes`; add `### Highlights` (the
+summary is already there); then fold every fragment and every `## [Unreleased]` bullet into it under the six
+headings, giving every bullet an Area label. Under the old `### Plugin: task-orchestrator` heading the bullets
+become `Plugin:`, under `### Plugin: task-orchestrator-engineering` they become `Engineering:`, each placed
+under the type heading (Added, Changed, Fixed, Removed) that fits; `### Deprecated` bullets go under
+`### Changed` with "deprecated" in the headline. A change that appears both in the curated section and in a
+fragment is merged into one bullet, not repeated. Delete the `## [Unreleased]` heading and its body afterwards.
 
 Match each merged PR in `git log <LAST_TAG>..HEAD` to a bullet: a PR's fragment is named for its
 item tag, which its squash subject carries. Merged PRs with no bullet are the gaps to fill,
@@ -599,8 +613,19 @@ Verify the page leads with the curated notes:
 gh release view vX.Y.Z --json body -q '.body' | head -20
 ```
 
-If the body is wrong, fix the `CHANGELOG.md` section in a PR and re-run the release workflow for the tag; do not
-`gh release edit` the body.
+**The notes step failed on the tag** (the section is missing, or has no summary or Highlights, at the tag's commit):
+nothing was pushed, because the notes are built before any image. Tags are permanent and a re-run builds the same
+commit, so a fix on `main` is never seen by that tag. Fix `CHANGELOG.md` through a release PR and release the next
+patch version.
+
+**The release exists with a wrong body:** the one case where `gh release edit` is allowed, and only with the user's
+agreement. Merge the `CHANGELOG.md` fix to `main` first, then from an up-to-date `main` checkout rebuild the body
+from the working tree's `CHANGELOG.md` (its links still point at the tag) and replace the notes:
+
+```bash
+node scripts/ci/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"   # note the path it prints
+gh release edit vX.Y.Z --notes-file <that file>
+```
 
 **Plugin-only release:** skip this step; no tag and no GitHub Release are created.
 
@@ -731,4 +756,4 @@ session start. This is a step to run after publishing, not part of the release P
 - Do not squash the major-release landing PR
 - Do not tag before the ruleset edit and the merge commit are on `main`
 - Do not open the release PR before the Step 9 changelog cross-check has run both directions and every fragment is folded (Step 9 point 3)
-- Do not hand-edit a stable release's body (Step 11g): `docker-publish.yml` builds it from the `CHANGELOG.md` section, so fix the section instead
+- Do not hand-write a stable release's body (Step 11g): `docker-publish.yml` builds it from the `CHANGELOG.md` section. The one allowed `gh release edit` replaces the notes with the script's output, after a `CHANGELOG.md` fix is on `main` and the user agrees

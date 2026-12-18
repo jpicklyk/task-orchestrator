@@ -6,6 +6,9 @@
 // The body is the section's summary, its `### Highlights`, its `### Upgrading` when present, and a link to
 // the full section at the tag. Fails when the section, its summary or its Highlights is missing, so a
 // release with no notes fails before any image is pushed. The section format is owned by changelog.d/README.md.
+// It always reads the CHANGELOG.md of the working tree it runs in (CI: the tag's checkout; a manual correction:
+// main), while the links it writes point at the tag. A repo-relative markdown link in the copied text is
+// rewritten to a GitHub URL at the tag, because a release page does not resolve repo paths.
 // The header is matched as a plain string: a version holds `.` and sits inside `[`...`]`, which a regex
 // built from it would misread.
 
@@ -44,6 +47,16 @@ export function splitSection(lines) {
   return { summary: text(summary), highlights: sub('Highlights'), upgrading: sub('Upgrading') };
 }
 
+// Rewrites `](repo/relative/path)` markdown link targets to `${REPO_URL}/blob/<tag>/<path>`. Targets with a URL
+// scheme (http, https, mailto, ...), a protocol-relative `//` target and `#anchor` targets are left alone.
+export function absolutizeLinks(text, tag) {
+  return text.replace(/\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g, (whole, target, title) => {
+    if (target.startsWith('#') || target.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) return whole;
+    const path = target.replace(/^(?:\.\/|\/)+/, '');
+    return `](${REPO_URL}/blob/${tag}/${path}${title})`;
+  });
+}
+
 // Returns { body } or { problems }.
 export function buildReleaseNotes(changelog, tag) {
   const t = parseTag(tag);
@@ -57,8 +70,8 @@ export function buildReleaseNotes(changelog, tag) {
   if (problems.length) return { problems };
   const parts = [summary, `### Highlights\n\n${highlights}`];
   if (upgrading) parts.push(`### Upgrading\n\n${upgrading}`);
-  parts.push(`[Full changelog for ${t.base}](${REPO_URL}/blob/${tag}/CHANGELOG.md)`);
-  return { body: `${parts.join('\n\n')}\n` };
+  const body = absolutizeLinks(parts.join('\n\n'), tag);
+  return { body: `${body}\n\n[Full changelog for ${t.base}](${REPO_URL}/blob/${tag}/CHANGELOG.md)\n` };
 }
 
 function main(argv) {
