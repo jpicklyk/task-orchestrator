@@ -63,17 +63,16 @@ jobs:
         echo "version=${VERSION}" >> $GITHUB_OUTPUT
         echo "Building version: ${VERSION}"
 
-    # The tag must sit on a long-lived line (main or release/*), never on a stray branch.
-    - name: Verify the tag is on main or a release branch
+    # Every release is tagged from main, a patch included. release/4.0 and release/3.x are frozen, and
+    # release pull request branches (release-pr/vX.Y.Z) never qualify.
+    - name: Verify the tag is on main
       run: |
-        git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
-        for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin/main 'refs/remotes/origin/release/*'); do
-          if git merge-base --is-ancestor "$GITHUB_SHA" "$ref"; then
-            echo "Tag commit is on ${ref}"
-            exit 0
-          fi
-        done
-        echo "ERROR: ${GITHUB_REF_NAME} is not on main or a release/* branch"
+        git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+        if git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+          echo "Tag commit is on origin/main"
+          exit 0
+        fi
+        echo "ERROR: ${GITHUB_REF_NAME} is not on main; every release is tagged from main"
         exit 1
 
     # Tag vs version.properties (an -rc.N tag carries the base version), marketplace vs plugin.json,
@@ -83,7 +82,7 @@ jobs:
       run: node scripts/ci/release-check.mjs --tag "${GITHUB_REF_NAME}"
 
     # latest, <major> and <major>.<minor> move only for a stable tag that is the highest stable
-    # version, so a 4.0.x patch tagged from release/4.0 never takes latest from 5.x.
+    # version, so a late tag for an older version never takes latest from a newer one.
     - name: Decide which moving tags this release owns
       id: moving
       run: |
@@ -199,4 +198,17 @@ jobs:
     # image, the registry entry and the release exist, and only forward (no force).
     - name: Move the stable branch to this release
       if: steps.moving.outputs.moves == 'true'
-      run: git push origin "${GITHUB_SHA}:refs/heads/stable"
+      # GitHub's documentation of GITHUB_TOKEN permissions lists no `workflows` permission, and a push that
+      # changes a .github/workflows file needs it, so the move can be refused (see
+      # https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#permissions-for-the-github_token).
+      # The release is already published by now, so only that refusal warns; any other failure fails the step.
+      run: |
+        if ! push_output=$(git push origin "${GITHUB_SHA}:refs/heads/stable" 2>&1); then
+          echo "${push_output}"
+          if printf '%s' "${push_output}" | grep -qF 'without `workflows` permission'; then
+            echo "::warning::The stable branch was not moved: GitHub refused the push for the workflows permission. From a checkout with ${GITHUB_REF_NAME} fetched, run: git push origin ${GITHUB_REF_NAME}^{commit}:refs/heads/stable"
+            exit 0
+          fi
+          exit 1
+        fi
+        echo "${push_output}"

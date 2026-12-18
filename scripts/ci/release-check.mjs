@@ -5,6 +5,10 @@
 //   node scripts/ci/release-check.mjs --tag v5.0.0    ... and the tag matches them
 //   node scripts/ci/release-check.mjs --tag v5.0.0-rc.1
 //
+// Claude Code caches a plugin by its version string, so a candidate must change it: a vX.Y.Z-rc.N
+// tag needs the core plugin at a version ending -rc.N (and any other -rc. plugin version at the
+// same N), and a stable tag needs every plugin version free of a prerelease suffix.
+//
 // With --tag and GITHUB_OUTPUT set it writes `prerelease=true|false` for the workflow.
 // Plugin versions are independent of the server's, so the check is consistency only: each
 // marketplace entry equals its plugin.json (plugin.json wins silently at install, so a drift
@@ -45,6 +49,8 @@ export function checkRelease({ root, tag }) {
     }
   }
 
+  const rc = tag === undefined ? null : parseTag(tag)?.rc ?? null;
+  const stableTag = tag !== undefined && parseTag(tag)?.rc === null;
   const marketplace = read('.claude-plugin/marketplace.json');
   for (const entry of marketplace.plugins ?? []) {
     const src = typeof entry.source === 'string' ? entry.source : null;
@@ -61,6 +67,16 @@ export function checkRelease({ root, tag }) {
     if (plugin.name !== entry.name) problems.push(`${entry.name}: plugin.json name is ${plugin.name}`);
     if (plugin.version !== entry.version) {
       problems.push(`${entry.name}: marketplace version ${entry.version} != plugin.json ${plugin.version}`);
+    }
+    const version = String(plugin.version);
+    if (rc !== null) {
+      if (entry.name === CORE_PLUGIN && !version.endsWith(`-rc.${rc}`)) {
+        problems.push(`${CORE_PLUGIN} ${version} must end in -rc.${rc} for tag ${tag}`);
+      } else if (version.includes('-rc.') && !version.endsWith(`-rc.${rc}`)) {
+        problems.push(`${entry.name} ${version} must end in -rc.${rc} for tag ${tag}`);
+      }
+    } else if (stableTag && version.includes('-')) {
+      problems.push(`${entry.name} ${version} has a prerelease suffix; tag ${tag} is a stable release`);
     }
     if (entry.name === CORE_PLUGIN) {
       const major = String(plugin.version).split('.')[0];
