@@ -85,24 +85,19 @@ Ignore commits that match any of the following:
   `.github/`, `Dockerfile`, `docker-compose.yml`, `scripts/`, `*.md` files with no API impact
 - Subject is a bare file list or CI housekeeping note
 
-### 4b. Group meaningful changes by theme
+### 4b. Find what the fragments miss
 
-Use only these categories (omit any that have no entries):
+The release notes are built from the fragments in `changelog.d/`, whose format is owned by
+[changelog.d/README.md](../../../changelog.d/README.md); this skill restates none of it. Read the commits that
+survive 4a against the fragments, and list the merged changes a reader would care about that have no bullet
+(a PR whose body states `Changelog: none (<why>)` is intentionally bullet-less). Write each missing one as a
+bullet in the fragment form, with its Area.
 
-- **Breaking Changes** — removed tool, renamed/removed parameter, incompatible schema change
-- **New Features** — new MCP tool, new operation on existing tool, new config option, new query parameter
-- **Bug Fixes** — incorrect behavior corrected, crash fixed, data integrity issue resolved
-- **Performance** — measurable throughput or latency improvement
-- **Documentation** — user-visible docs (only if substantive)
+### 4c. Write the summary and Highlights
 
-### 4c. Write 3-8 user-facing bullet points
-
-Rules for each bullet:
-- Start with a past-tense verb (Added, Fixed, Improved, Removed, Changed)
-- Name the tool or feature affected (e.g., `items_read`, `advance`)
-- Describe the **benefit to the user**, not the implementation detail
-- Do not mention internal class names, Kotlin types, or file paths
-- Example: `Added \`fields: ["ancestors"]\` on \`items_read\` \`get\` — eliminates parent-walk call chains for breadcrumb context`
+Draft the two parts no fragment holds, in the form `changelog.d/README.md` gives: the 2-3 sentence summary
+(what the release is for, whether the reader must act), 3-7 one-line Highlights, and the `### Upgrading` body
+when the reader must act. Write them for the person deciding to upgrade, not from commit subjects.
 
 ### 4d. Detect plugin content changes
 
@@ -187,12 +182,8 @@ Output the following block and **stop**. Wait for the user to confirm or request
 
 ### Changelog Draft
 
-## [X.Y.Z] - YYYY-MM-DD
-
-### <Added | Changed | Fixed>
-- <bullet 1>
-- <bullet 2>
-...
+<the full version section in the form changelog.d/README.md gives: header, summary, Highlights,
+Upgrading when needed, then the folded fragment headings>
 
 ---
 ```
@@ -278,30 +269,23 @@ git add claude-plugins/<plugin>/.claude-plugin/plugin.json .claude-plugin/market
 ### 8c. Insert new section into `CHANGELOG.md`
 
 Feature PRs do not edit `CHANGELOG.md`: each writes one fragment under `changelog.d/`
-(`<item-short>.md`, format in `changelog.d/README.md`). Build the new section from them:
+(`<item-short>.md`). The section's form is in [changelog.d/README.md](../../../changelog.d/README.md); build it:
 
-1. Read every `changelog.d/*.md` except `README.md`. Group their bullets under one heading per
-   subsection, in the order Added, Changed, Removed, Fixed, Security, Plugin, and fold in the
-   bullets Step 4 found missing. Keep every fragment bullet: they are the per-PR record.
-2. If `CHANGELOG.md` still has a `## [Unreleased]` section (bullets written before fragments),
+1. Read every `changelog.d/*.md` except `README.md`. Group their bullets under the headings the README lists,
+   in its order, and fold in the bullets Step 4 found missing. Keep every fragment bullet: they are the per-PR
+   record. A bullet under the old `### Plugin` heading goes under the heading that fits it, with `Plugin:` as
+   its Area.
+2. Write the summary, the `### Highlights` and, when action is required, the `### Upgrading` from 4c, above
+   the folded headings. `scripts/ci/release-notes.mjs` builds the GitHub release page from exactly these
+   and fails the tag build when the summary or Highlights is missing, so check it now:
+   `node scripts/ci/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"`.
+3. If `CHANGELOG.md` still has a `## [Unreleased]` section (bullets written before fragments),
    fold its bullets in the same way and delete that heading and its body.
-3. Insert the section **immediately above** the first `## [` versioned entry, with a trailing
-   `---` separator and a blank line:
-
-```markdown
-## [X.Y.Z] - YYYY-MM-DD
-
-### Added
-- bullet 1
-- bullet 2
-
----
-
-## [previous version] ...
-```
-
-4. `git rm` every folded fragment (never `changelog.d/README.md`), so the next release starts
-   from an empty folder.
+4. Insert the section **immediately above** the first `## [` versioned entry (replacing an existing
+   `## [X.Y.Z] - Unreleased` section of the same version), with a trailing `---` separator and a blank line.
+5. `git rm` every folded fragment (never `changelog.d/README.md`), so the next release starts
+   from an empty folder. The release PR may edit `CHANGELOG.md` and delete fragments; the `changelog` job
+   exempts a branch named `release-pr/...`.
 
 Match each merged PR in `git log <LAST_TAG>..HEAD` to a bullet: a PR's fragment is named for its
 item tag, which its squash subject carries. Merged PRs with no bullet are the gaps to fill,
@@ -309,8 +293,8 @@ except a PR whose body states `Changelog: none (<why>)`, which is intentionally 
 marker is in the PR body, not in `git log`: read each unmatched PR's body with `gh pr view <n>`.
 Do not modify any existing entries below the new section.
 
-If plugin content changed (Step 4d), add under the appropriate section:
-- Bumped plugin version to X.Y.Z (<reason>)
+If plugin content changed (Step 4d), add a `Plugin:` bullet under `### Changed`:
+- **Plugin: version X.Y.Z.** <reason>
 
 ### 8d. Stage, commit, and push
 
@@ -423,8 +407,9 @@ last tag sees only this section; the release/3.x `[Unreleased]` is not where the
    drop one: for that release only, list the bullets a commit since the last tag removed
    (`git log --format='%h %s' <LAST_TAG>..HEAD -- CHANGELOG.md`, then `git show <sha> -- CHANGELOG.md | grep '^-- '`)
    and restore any whose feature still ships.
-4. **Placement.** Plugin behaviour sits under `### Plugin`, server fixes under `### Fixed`; a removal is
-   a Removed bullet or a `Breaking:` Plugin line, not a clause inside a Changed bullet.
+4. **Placement.** Each bullet sits under the heading `changelog.d/README.md` lists and carries its Area
+   (`Plugin:` for plugin behaviour); a removal is a Removed or Breaking Changes bullet, not a clause inside a
+   Changed bullet.
 
 Over about 40 PRs, run steps 1 and 2 as two subagents (one per direction) with `/tmp/prs.txt` and
 `/tmp/section.md` as their only inputs and a table as their only output, then verify every reported
@@ -600,76 +585,24 @@ never forces):
 git push origin vX.Y.Z^{commit}:refs/heads/stable
 ```
 
-### 11g. Publish curated release notes (server or both release)
+### 11g. Check the release notes (server or both release)
 
-The `docker-publish.yml` workflow creates the GitHub Release automatically on the tag push, but it
-fills the body with GitHub's **auto-generated PR-title list** — not the curated changelog. Once the
-release exists (after 11f succeeds), overwrite its body with this version's `CHANGELOG.md` section so
-the published release notes match what you actually wrote. `CHANGELOG.md` is the source of truth.
+`docker-publish.yml` builds the GitHub release body itself: before it pushes any image it runs
+`scripts/ci/release-notes.mjs`, which takes the summary, `### Highlights` and `### Upgrading` (when present) of
+this version's `CHANGELOG.md` section plus a link to the full section at the tag, and fails the build when the
+section, its summary or its Highlights is missing. The release is created with `--notes-file` for a stable tag;
+a release candidate keeps GitHub's generated notes. Nothing is edited by hand, and `.github/release-notes/` is
+retired (`v4.0.0.md` stays as history).
 
-Extract the section between this version's `## [X.Y.Z]` header and the next `## [` header, and set it
-as the release body:
-
-```bash
-RELNOTES="$(mktemp)"
-awk -v ver="X.Y.Z" '
-  BEGIN { hdr = "## [" ver "]" }
-  index($0, hdr) == 1 { capture=1; next }          # skip the version header line (redundant with the release title)
-  capture && index($0, "## [") == 1 { exit }       # stop at the next version section
-  capture { print }
-' CHANGELOG.md > "$RELNOTES"
-
-# Never publish an empty body. `gh release edit --notes-file` accepts an empty file without
-# complaint, so a silently-failed extraction replaces the auto-generated notes with NOTHING —
-# strictly worse than leaving them. Fail loudly instead.
-if [ ! -s "$RELNOTES" ]; then
-  echo "ERROR: extracted release notes are empty — check that CHANGELOG.md contains a '## [X.Y.Z]' header" >&2
-  rm -f "$RELNOTES"
-  exit 1
-fi
-
-# A curated body wins when the release ships one (a major release's section is too long to publish).
-if [ -s ".github/release-notes/vX.Y.Z.md" ]; then
-  cp ".github/release-notes/vX.Y.Z.md" "$RELNOTES"
-fi
-
-# GitHub rejects a very long release body; treat 120000 characters as the ceiling and fail loudly.
-if [ "$(wc -m < "$RELNOTES")" -gt 120000 ]; then
-  echo "ERROR: release notes exceed 120000 characters; write a curated .github/release-notes/vX.Y.Z.md" >&2
-  rm -f "$RELNOTES"
-  exit 1
-fi
-
-gh release edit vX.Y.Z --notes-file "$RELNOTES"
-rm -f "$RELNOTES"
-```
-
-**Match the header literally — do not build a regex from the version string.** `X.Y.Z` contains
-`.` (any-char in a regex) and sits inside `[`…`]`, so the obvious `$0 ~ "^## \\[" ver "\\]"` form
-is fragile: in a *dynamic* (string-built) regex the bracket escaping is interpreted twice, and on
-gawk it degrades to a character class — the match never fires and the extraction silently yields
-zero lines. `index($0, hdr) == 1` compares plain strings, so version dots and brackets carry no
-special meaning.
-
-A major release body keeps two lines from its "Upgrading from 3.x" section even when the rest is trimmed:
-
-- the data-step line: the first start runs the data steps (`type-backfill`, `traits-from-properties`,
-  `config-canonicalize`, `pin-backfill`) before the readiness marker is written, and a failed step fails
-  startup as `DATA_STEPS`;
-- the `UPGRADE_BACKUP` line: the server writes a verified `<db>.pre-4.0.<yyyyMMddTHHmmssZ>.bak` beside the
-  database before the first migration (default on, `UPGRADE_BACKUP=false` skips it), and the volume
-  should still be copied by hand.
-
-Verify the body now leads with the curated notes:
+Verify the page leads with the curated notes:
 ```bash
 gh release view vX.Y.Z --json body -q '.body' | head -20
 ```
 
-> To also keep GitHub's contributor/PR list beneath the curated notes, capture it first with
-> `gh api "repos/{owner}/{repo}/releases/generate-notes" -f tag_name=vX.Y.Z -q '.body'`, append it to
-> `$RELNOTES` under a `---` separator, then run `gh release edit`.
+If the body is wrong, fix the `CHANGELOG.md` section in a PR and re-run the release workflow for the tag; do not
+`gh release edit` the body.
 
-**Plugin-only release:** skip this step — no tag and no GitHub Release are created.
+**Plugin-only release:** skip this step; no tag and no GitHub Release are created.
 
 ### 11h. Plugin-only completion
 
@@ -761,11 +694,11 @@ into it; they ship from `release/3.x` in its next point release.
 
 **d. Tag from `main`.** Before the landing PR leaves draft, re-merge `origin/release/4.0` into the landing
 branch and fold anything under its `## [Unreleased]` (a twin or fix merged into `release/4.0` after the
-cut) into `## [4.0.0]`, so the release section is complete and Step 11g's extraction finds it. Once CI is
+cut) into `## [4.0.0]`, so the release section is complete and the release-notes build finds its summary and Highlights. Once CI is
 green on the merge commit, `git tag v4.0.0 && git push origin v4.0.0`.
 `docker-publish.yml` then runs `needs: test`, the release-gate build, the fresh smoke, the upgrade smoke
 from the 3.16 golden volume, Trivy, pushes `latest`, `4.0.0` and `4.0`, publishes `server.json` with
-`mcp-publisher` and creates the GitHub release with generated notes, which Step 11g overwrites.
+`mcp-publisher` and creates the GitHub release from the section's summary and Highlights (Step 11g).
 
 **e. After the merge.** Confirm `sync-wiki.yml` ran on `main` (it triggers on a push to `main` that
 touches `current/docs/**`). Once the marketplace shows plugin 4.0.0, refresh the plugin cache as
@@ -798,4 +731,4 @@ session start. This is a step to run after publishing, not part of the release P
 - Do not squash the major-release landing PR
 - Do not tag before the ruleset edit and the merge commit are on `main`
 - Do not open the release PR before the Step 9 changelog cross-check has run both directions and every fragment is folded (Step 9 point 3)
-- Do not leave GitHub's auto-generated PR-title list as the final release notes — overwrite the GitHub Release body with the curated `CHANGELOG.md` section (Step 11g)
+- Do not hand-edit a stable release's body (Step 11g): `docker-publish.yml` builds it from the `CHANGELOG.md` section, so fix the section instead

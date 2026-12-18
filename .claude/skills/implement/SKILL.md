@@ -165,11 +165,13 @@ explains a held or reclaimed lock (`LOCK HELD`, `LOCK RECLAIMED`).
 ### CHANGELOG bullet
 
 A user-visible change (server behaviour, the MCP or REST surface, config keys, plugin skills or
-hooks) adds ONE bullet as a changelog fragment, `changelog.d/<item-short>.md`, in the form
-[changelog.d/README.md](../../../changelog.d/README.md) gives (plugin skill and hook changes go
-under `### Plugin`). It never edits `CHANGELOG.md`, which only release PRs change. A docs-,
-process- or chore-only change adds none; its PR body states `Changelog: none (<why>)`.
-`/prepare-release` Step 8c folds the fragments into the release section.
+hooks) adds ONE fragment, `changelog.d/<item-short>.md`, in the form
+[changelog.d/README.md](../../../changelog.d/README.md) gives: a heading from its list and bullets
+`- **<Area>: <headline>.** <at most two sentences>`. It never edits `CHANGELOG.md`, which only release PRs
+change. A docs-, process- or chore-only change adds none; its PR body states `Changelog: none (<why>)`.
+The `changelog` job (`scripts/ci/changelog-check.mjs`) fails a PR whose fragment breaks that form, that edits
+`CHANGELOG.md`, or that changes behaviour paths with neither a fragment nor the `Changelog: none` line, and
+re-runs when the PR body is edited. `/prepare-release` Step 8c folds the fragments into the release section.
 
 ### Live-owed check
 
