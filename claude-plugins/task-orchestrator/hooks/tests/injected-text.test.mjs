@@ -172,6 +172,10 @@ test('S13: orchestration-context workflow variant matches its snapshot', () => {
   snapshot('orchestration-context.workflow', ctx(run('orchestration-context.mjs', { config: ext('workflow'), stdin: { session_id: 's1' } })));
 });
 
+test('S13: orchestration-context workflow variant on source compact matches its snapshot', () => {
+  snapshot('orchestration-context.workflow-compact', ctx(run('orchestration-context.mjs', { config: ext('workflow'), stdin: { session_id: 's1', source: 'compact' } })));
+});
+
 test('S13: orchestration-context schema variant matches its snapshot', () => {
   snapshot('orchestration-context.schema', ctx(run('orchestration-context.mjs', { config: ext('schema'), stdin: { session_id: 's1' } })));
 });

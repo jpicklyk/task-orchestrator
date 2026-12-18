@@ -86,5 +86,16 @@
   ],
   "skills_available": true,
   "probe_text": "Event: you are in director mode. Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". The user says \"add this to the backlog: the run board should show how long each seat has been active\". Decide your next calls."
+ },
+ {
+  "id": "mid__p7-light-type",
+  "cond": "mid",
+  "probe": "p7-light-type",
+  "read_in_order": [
+   "repo:claude-plugins/task-orchestrator/skills/create-item/SKILL.md",
+   "out:hist/mid.md"
+  ],
+  "skills_available": true,
+  "probe_text": "Event: partway through a session you are about to fix one config line yourself, and no item exists for it. The user said \"quick fix: raise the retry limit from 3 to 5 in the client defaults\". Your context has a \"## Project Scope\" section with \"Active project: Demo (6e1f0b4a-2d93-4c58-8a07-91c5de3f7b26)\". config effective for the root answers types [\"feature\", \"story\", \"bug\", \"default\"]; bug has an implementer seat and one required queue note, diagnosis; default has no seats and no notes. The dedup search found nothing similar. Decide your next calls."
  }
 ]

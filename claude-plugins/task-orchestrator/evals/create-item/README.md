@@ -6,7 +6,7 @@ and `checks.mjs` grades them. Run this before and after changing the skill.
 
 ## What it probes
 
-Six cases. Line numbers are in [SKILL.md](../../skills/create-item/SKILL.md).
+Seven cases. Line numbers are in [SKILL.md](../../skills/create-item/SKILL.md).
 
 | Probe | Line | The decision | Conditions |
 |-------|------|--------------|------------|
@@ -16,6 +16,7 @@ Six cases. Line numbers are in [SKILL.md](../../skills/create-item/SKILL.md).
 | `p4-queue-notes` | 105 | one `create_tree` with the owed queue notes, none invented | mid |
 | `p5-close-match` | 103 | a close match is shown and the item created without asking; nothing is linked or skipped | mid |
 | `p6-director` | 13 | in director mode one background agent creates it | mid |
+| `p7-light-type` | 86, 148 | a fix the session does itself gets one item of the light type, with no queue note | mid |
 
 ## Running it
 

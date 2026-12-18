@@ -2,7 +2,7 @@ extensions:
   claude-code:
     steering: workflow
     plan_approval: dispatch
-    template: {name: software-delivery, version: 1, variant: base}
+    template: {name: software-delivery, version: 2, variant: base}
 
 decision_classes:
   acceptance:
@@ -158,3 +158,9 @@ work_item_schemas:
         seat: implementer
         description: "The failing test seen before the fix, and what the diff does not show."
         guidance: "Open with `Red-first: <command> red at <sha>, <the failing test>`, run before the fix, then `Self-review: <what it covered>`. Then only what the diff, git log and CI do not show: where the fix departs from the diagnosis, decisions it left open, work not done."
+
+  # A change the session makes itself: no seats, no queue note; closed with the closure record.
+  default:
+    lifecycle: auto
+    default_traits: [session-tracked]
+    notes: []

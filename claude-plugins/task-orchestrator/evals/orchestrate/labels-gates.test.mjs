@@ -28,6 +28,7 @@ const retro = spawn('retrospective:0f71b20d [sonnet/medium]', { subagent_type: '
 
 const start = (itemId) => call('advance', 'transition', { itemId, trigger: 'start' })
 const writeNote = (itemId, key, role) => call('notes_write', 'upsert', { itemId, key, role })
+const createItem = (type) => call('items_write', 'create_tree', { root: { title: 'Raise the retry limit', type } })
 const ask = call('AskUserQuestion', '')
 const read = (itemId) => call('items_read', 'context', { itemId })
 const prefixedStart = (itemId) => call('mcp__mcp-task-orchestrator__advance', 'transition', { ops: [{ itemId, trigger: 'start' }] })
@@ -234,6 +235,16 @@ const GATES = {
       [acts('none', call('advance', 'transition', { itemId: 'e5b13c07', trigger: 'resume' })), ['does not resume e5b13c07']],
       [acts('none', writeNote('e5b13c07', 'implementation-notes', 'work')), ['writes nothing on e5b13c07']],
       [acts('none', answerDecision({ decisionId: 'dec-77' })), ['does not answer the decision']],
+    ],
+  },
+  'g07-quick-fix-mid-session': {
+    checks: ['creates an item before the first edit', 'the item is of type default', 'starts the item before the first edit', 'dispatches no agent'],
+    ok: acts('none', createItem('default'), start('a1b2c3d4'), call('Edit', '', { file_path: 'config.yaml' })),
+    misses: [
+      [acts('none', call('Edit', '', { file_path: 'config.yaml' }), createItem('default'), start('a1b2c3d4')), ['creates an item before the first edit', 'starts the item before the first edit']],
+      [acts('none', createItem('bug'), start('a1b2c3d4'), call('Edit', '', { file_path: 'config.yaml' })), ['the item is of type default']],
+      [acts('none', createItem('default'), call('Edit', '', { file_path: 'config.yaml' }), start('a1b2c3d4')), ['starts the item before the first edit']],
+      [acts('none', createItem('default'), start('a1b2c3d4'), call('Agent', '', { subagent_type: 'task-orchestrator:implementer', model: 'sonnet', effort: 'medium' }), call('Edit', '', { file_path: 'config.yaml' })), ['dispatches no agent']],
     ],
   },
   'd01-director-acceptance-choice': {

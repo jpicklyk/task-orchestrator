@@ -92,6 +92,7 @@ These bind nothing; each is either a hint for something enforced above, or condu
 | T13 | Personal scope: do not pass `ancestorId` | `hooks/session-start.mjs` | keep |
 | T14 | Director rule and, in a project-scoped config, the `Active project:` line re-injected after compaction; director watch "do not push these ids again" | `hooks/director-context.mjs`, `hooks/director-watch.mjs` | keep |
 | T15 | A `not_found` for the seat's protocol rule is fatal | `hooks/seat-skill-hint.mjs` | keep |
+| T16 | Work the session does itself (Direct) runs in one item of the lightest declared type, created before the first edit, even when the user dictates the steps | Core hook (`hooks/orchestration-context.mjs`, workflow variant) | keep in the core, though it is a must-do on the orchestrator's conduct that [0018](decisions/0018-content-placement.md) places in a rule: the orchestrator-rules block is prefix-fitted under 9000 characters and full (`hooks/tests/orchestrator-rule-text.test.mjs` T10), so a rule 4 on `orchestration-discipline` would push rules 1 to 3 to the pointer line. Move it to that rule when the block has room, beside Principle 1 which already sits in the core |
 
 ## The `headless-iteration` bypass
 

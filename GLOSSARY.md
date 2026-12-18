@@ -365,7 +365,7 @@ In code: none as a type; `scripts/run-planner-lib.mjs` orders a run's items by t
 ### Sizing tier
 
 One of Direct, Delegated or Parallel: how much machinery a piece of work gets.
-- Direct: done inline by the orchestrator.
+- Direct: done inline by the orchestrator, in one item of the lightest declared type.
 - Delegated: one implementer subagent, with review by a separate agent when its schema has a review phase.
 - Parallel: worktree agents run as a wave.
 

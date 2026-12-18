@@ -1,6 +1,6 @@
 ---
 name: create-item
-description: "Creates an MCP work item from conversation context, anchored under the container the project or the user names (an observation is a standalone root) with a declared type and its queue notes pre-filled; use when the conversation surfaces a bug, feature idea, tech debt or observation worth tracking, or the user says: track this, log this bug, create a task for, or add this to the backlog."
+description: "Creates an MCP work item from conversation context, anchored under the container the project or the user names (an observation is a standalone root) with a declared type and its queue notes pre-filled; use when the conversation surfaces a bug, feature idea, tech debt or observation worth tracking, or a single fix or chore the session is about to do itself, or the user says: track this, log this bug, create a task for, or add this to the backlog."
 argument-hint: "[optional: brief description of what to create]"
 user-invocable: false
 ---
@@ -83,7 +83,7 @@ Process-global types such as `agent-observation` resolve from the server config 
 
 `data.results[0].types` lists the declared type keys and `data.results[0].traits[].name` the declared traits (each trait is an object `{name, notes, dispatch?, resources?, description?, appliesWhen?}`; `rootId` omitted reads the server config alone). `data.results[0].schemas[]` carries each type's `notes` and `defaultTraits`; keep them for Step 5. When types are declared, a create with any other type fails `schema_violation` and `data.results[i].error.detail.availableTypes` lists the valid ones; a blank type always fails. A type with a schema activates gates; one without is schema-free.
 
-Match the context to a declared type (a bug to the bug type, a feature to the feature type, and so on). With no confident match use the `default` type when it is listed; otherwise ask via `AskUserQuestion` with the declared types as options. When the config declares no types at all, any non-blank type is accepted and the item is schema-free.
+Match the context to a declared type (a bug to the bug type, a feature to the feature type, and so on). For a single fix or chore the session will do itself, take the lightest declared type that fits, one with no seats and no required queue note (`default` when listed), even when the context matches a heavier type. With no confident match use the `default` type when it is listed; otherwise ask via `AskUserQuestion` with the declared types as options. When the config declares no types at all, any non-blank type is accepted and the item is schema-free.
 
 Traits are an array of declared trait names, for example `"traits": ["<declared-trait>"]`. Assign a declared trait when the context matches its `appliesWhen`, or when the user asks for it. A trait with no `appliesWhen` is never inferred. For conditions config cannot state, read rule `trait-selection` with `config` `rules` when the root serves it (`not_found` means there is none):
 
@@ -145,6 +145,8 @@ Created: <title> (<short-id>)
 ```
 
 Add `  Created new container: <name> under <parent>` when a container was created, and `  Close match: <role> <short-id>` for each close match Step 5 found.
+
+Work the session does itself goes on to `start` the item, then runs inline.
 
 ## From a workflow findings proposal
 

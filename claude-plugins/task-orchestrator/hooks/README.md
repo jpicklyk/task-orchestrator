@@ -92,7 +92,7 @@ the hook has no check for that column; "non-injecting" means it adds no context.
 | Script | Headless iteration | Subagent (`agent_id`) | `steering` | Director session |
 |--------|--------------------|-----------------------|----------------------|------------------|
 | `session-start.mjs` | Guidance omitted; diagnostics kept | Guidance omitted; diagnostics kept | Not read | Guidance omitted; diagnostics kept |
-| `orchestration-context.mjs` | `{}` | `{}` | `off` gives `{}`; `workflow` and `schema` pick the variant | `{}` |
+| `orchestration-context.mjs` | `{}` | `{}` | `off` gives `{}`; `workflow` and `schema` pick the variant; on source `compact` the variant is preceded by the after-compaction line | `{}` |
 | `orchestrator-rules.mjs` | `{}` | `{}` | Not read | `{}`, but the session marker is still written (a director marker, or a SessionStart `agent_type` naming the director), so the orchestrators it launches get fresh text; a knowledge session, no config and no `project.rootId` give `{}` and no marker |
 | `config-sync.mjs` | Not gated; non-injecting | Not gated; non-injecting | Not read | Not gated; non-injecting |
 | `pre-plan.mjs` | `{}` | `{}` | `off` gives `{}` | `{}` |

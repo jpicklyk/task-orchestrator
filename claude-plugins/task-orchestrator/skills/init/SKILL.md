@@ -181,7 +181,7 @@ AskUserQuestion(questions: [{
   header: "Template",
   multiSelect: false,
   options: [
-    { label: "Software delivery (recommended)", description: "Features, stories and bugs, with agent seats, a feature review and your acceptance." },
+    { label: "Software delivery (recommended)", description: "Features, stories and bugs, plus a light type for quick fixes, with agent seats, a feature review and your acceptance." },
     { label: "Light tracking", description: "One task type with a short intent note; no seats and no review." },
     { label: "Knowledge base", description: "Topics, entries and sources with no phases; pages for write-ups." }
   ]
@@ -266,7 +266,7 @@ Run **Rule seeding** below, then advise committing `.taskorchestrator/config.yam
 
 Close with one line on the steering setting, because a located config turns the plugin's orchestration hooks on by default. The setting is `extensions.claude-code.steering` in the config just written (an absent key means `workflow`). Say:
 
-> Steering: `<mode>`. The plugin now injects its orchestration core at session start, denies `Agent` dispatches that omit `model`, and adds a dispatch hint after `advance`. Set `extensions.claude-code.steering` to `schema` (no tiers or model table) or `off` (all three hooks silent) in `.taskorchestrator/config.yaml` to change it.
+> Steering: `<mode>`. The plugin now injects its orchestration core at session start, denies `Agent` dispatches that omit `model`, and adds a dispatch hint after `advance`. Set `extensions.claude-code.steering` to `schema` (no tiers or model table) or `off` (all three hooks silent) in `.taskorchestrator/config.yaml` to change it. A quick fix this session does itself still gets one item, of the lightest declared type.
 
 When the template applied is Knowledge base, say this instead:
 
