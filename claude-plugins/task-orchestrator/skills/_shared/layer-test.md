@@ -4,7 +4,7 @@ A process change goes to exactly one layer, and each layer has one owner file. T
 
 ## 1. Schema
 
-Question: does it change which types, phases, notes or seats exist, their order, what a note must record (its `guidance`), or what is bound to which seat or note?
+Question: does it change which types, phases, notes or seats exist, their order, what a note records (its fields, labels and form, which is its `guidance`), or what is bound to which seat or note? An instruction on how the seat does its work is layer 2 (a must-do), 3 (a command) or 4 (a method), even when it is written next to a note.
 Goes in: `.taskorchestrator/config.yaml`, through this skill's CREATE or EDIT.
 Owner: [config-format.md](../manage-schemas/references/config-format.md) "YAML Structure", "Seats (Trait & Schema Dimension)", "`guidance` vs `skill` - when to use which".
 
@@ -12,6 +12,7 @@ Owner: [config-format.md](../manage-schemas/references/config-format.md) "YAML S
 
 Question: is it a short must-do on how a seat, or the orchestrator, conducts itself for every item that uses it?
 Goes in: `.taskorchestrator/rules/<key>.md`, listed on the seat's `rules`, or in the `orchestrator:` block of the config root or of a trait.
+A rule is bound to a seat's notes by the note's `skill` set to the rule key, or by the seat's `rules`; a note has no other rule field.
 Owner: [config-format.md](../manage-schemas/references/config-format.md) "Rule text", "Orchestrator Binding (`orchestrator:`)".
 
 ## 3. Client file

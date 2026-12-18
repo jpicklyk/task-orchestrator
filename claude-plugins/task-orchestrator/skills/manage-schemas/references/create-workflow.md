@@ -242,6 +242,8 @@ For YAML format reference and field rules, see `references/config-format.md` in 
 
 ### Guidance Generation Rules
 
+Before these four, classify each guidance sentence with [layer-test.md](../../_shared/layer-test.md), which owns the rule: only what the note records stays in `guidance`; list any rule the schema needs beside the YAML.
+
 Apply these four disciplines when writing `guidance` values for any note — whether from a template customization or from-scratch Q&A:
 
 1. **Lead with the consumer.** Open with who reads this note and what they need from it. Example: "This note is read by the review agent. They need to know where the implementation departs from the specification and why."
