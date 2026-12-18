@@ -38,7 +38,24 @@ test('consistent repo passes, with and without a tag', () => {
   const root = fixture({ entries: [core(), { name: 'task-orchestrator-engineering', version: '0.1.0', pluginVersion: '0.1.0' }] });
   assert.deepEqual(checkRelease({ root }), []);
   assert.deepEqual(checkRelease({ root, tag: 'v5.0.0' }), []);
-  assert.deepEqual(checkRelease({ root, tag: 'v5.0.0-rc.1' }), []);
+});
+
+test('a candidate tag needs the core plugin at -rc.N and other -rc. plugins at the same N', () => {
+  const rc = (v) => ({ version: v, pluginVersion: v });
+  const ok = fixture({ entries: [core(rc('5.0.0-rc.1')), { name: 'task-orchestrator-engineering', ...rc('0.1.0') }] });
+  assert.deepEqual(checkRelease({ root: ok, tag: 'v5.0.0-rc.1' }), []);
+  const stale = fixture({ entries: [core()] });
+  assert.match(checkRelease({ root: stale, tag: 'v5.0.0-rc.1' })[0], /must end in -rc\.1/);
+  const wrongN = fixture({ entries: [core(rc('5.0.0-rc.1'))] });
+  assert.match(checkRelease({ root: wrongN, tag: 'v5.0.0-rc.2' })[0], /must end in -rc\.2/);
+  const other = fixture({ entries: [core(rc('5.0.0-rc.2')), { name: 'task-orchestrator-engineering', ...rc('0.2.0-rc.1') }] });
+  assert.match(checkRelease({ root: other, tag: 'v5.0.0-rc.2' })[0], /task-orchestrator-engineering 0\.2\.0-rc\.1 must end in -rc\.2/);
+});
+
+test('a stable tag refuses any plugin prerelease suffix', () => {
+  const root = fixture({ entries: [core({ version: '5.0.0-rc.1', pluginVersion: '5.0.0-rc.1' })] });
+  assert.match(checkRelease({ root, tag: 'v5.0.0' })[0], /has a prerelease suffix/);
+  assert.deepEqual(checkRelease({ root }), []); // no tag: consistency only
 });
 
 test('tag base must equal version.properties', () => {

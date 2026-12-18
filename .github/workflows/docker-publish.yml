@@ -63,17 +63,18 @@ jobs:
         echo "version=${VERSION}" >> $GITHUB_OUTPUT
         echo "Building version: ${VERSION}"
 
-    # The tag must sit on a long-lived line (main or release/*), never on a stray branch.
+    # The tag must sit on a long-lived line: main or a release line branch (release/5.0, release/5.x).
+    # Release pull request branches (release-pr/vX.Y.Z) and anything else never qualify.
     - name: Verify the tag is on main or a release branch
       run: |
         git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'
-        for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin/main 'refs/remotes/origin/release/*'); do
+        for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin/main 'refs/remotes/origin/release/[0-9]*'); do
           if git merge-base --is-ancestor "$GITHUB_SHA" "$ref"; then
             echo "Tag commit is on ${ref}"
             exit 0
           fi
         done
-        echo "ERROR: ${GITHUB_REF_NAME} is not on main or a release/* branch"
+        echo "ERROR: ${GITHUB_REF_NAME} is not on main or a release/<version> branch"
         exit 1
 
     # Tag vs version.properties (an -rc.N tag carries the base version), marketplace vs plugin.json,
@@ -82,22 +83,12 @@ jobs:
       id: release
       run: node scripts/ci/release-check.mjs --tag "${GITHUB_REF_NAME}"
 
-    # latest, <major> and <major>.<minor> move only for a stable tag that is the highest stable
-    # version, so a 4.0.x patch tagged from release/4.0 never takes latest from 5.x.
+    # Each moving ref follows the newest stable release of its scope (scripts/ci/release-tags.mjs):
+    # <major>.<minor>, then <major> with stable-<major>, then latest with stable. A patch on an older
+    # release line moves only the scopes where it is still the newest; a candidate moves none.
     - name: Decide which moving tags this release owns
       id: moving
-      run: |
-        if [ "${{ steps.release.outputs.prerelease }}" = "true" ]; then
-          echo "moves=false" >> $GITHUB_OUTPUT
-          exit 0
-        fi
-        HIGHEST=$(git tag -l 'v*' | grep -Ev -- '-rc\.' | sort -V | tail -1)
-        if [ "$HIGHEST" = "${GITHUB_REF_NAME}" ]; then
-          echo "moves=true" >> $GITHUB_OUTPUT
-        else
-          echo "moves=false" >> $GITHUB_OUTPUT
-          echo "${GITHUB_REF_NAME} is not the highest stable tag (${HIGHEST}); latest stays put"
-        fi
+      run: node scripts/ci/release-tags.mjs --tag "${GITHUB_REF_NAME}"
 
     - name: Verify server.json matches release version
       if: steps.release.outputs.prerelease != 'true'
@@ -116,6 +107,7 @@ jobs:
         fi
 
     # A release candidate is tagged vX.Y.Z-rc.N and gets only that image tag.
+    # The 'unused' fallbacks keep a disabled raw tag from having an empty value.
     - name: Extract Docker metadata
       id: meta
       uses: docker/metadata-action@v5
@@ -123,10 +115,10 @@ jobs:
         images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
         tags: |
           type=raw,value=${{ github.ref_name }},enable=${{ steps.release.outputs.prerelease == 'true' }}
-          type=raw,value=latest,enable=${{ steps.moving.outputs.moves == 'true' }}
+          type=raw,value=latest,enable=${{ steps.moving.outputs.latest == 'true' }}
           type=raw,value=${{ steps.version.outputs.version }},enable=${{ steps.release.outputs.prerelease != 'true' }}
-          type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.version }},enable=${{ steps.moving.outputs.moves == 'true' }}
-          type=semver,pattern={{major}},value=${{ steps.version.outputs.version }},enable=${{ steps.moving.outputs.moves == 'true' }}
+          type=raw,value=${{ steps.moving.outputs.minor || 'unused' }},enable=${{ steps.moving.outputs.minor != '' }}
+          type=raw,value=${{ steps.moving.outputs.major || 'unused' }},enable=${{ steps.moving.outputs.major != '' }}
 
     - name: Build runtime-current image (amd64, local load only, pre-push gate)
       uses: docker/build-push-action@v5
@@ -195,8 +187,14 @@ jobs:
           --verify-tag \
           ${{ steps.release.outputs.prerelease == 'true' && '--prerelease' || '' }}
 
-    # Users who add the marketplace at #stable follow this branch, so it moves only after the
-    # image, the registry entry and the release exist, and only forward (no force).
+    # Users who add the marketplace at #stable (the newest release) or #stable-<major> (the newest of
+    # a major) follow these branches, so they move only after the image, the registry entry and the
+    # release exist, and only forward: a tag that does not descend from the tip gets a merge commit
+    # with the tag's tree (scripts/ci/move-channel-branch.mjs), never a force push.
     - name: Move the stable branch to this release
-      if: steps.moving.outputs.moves == 'true'
-      run: git push origin "${GITHUB_SHA}:refs/heads/stable"
+      if: steps.moving.outputs.stable == 'true'
+      run: node scripts/ci/move-channel-branch.mjs stable "${GITHUB_SHA}"
+
+    - name: Move the stable-<major> branch to this release
+      if: steps.moving.outputs.major_branch != ''
+      run: node scripts/ci/move-channel-branch.mjs "${{ steps.moving.outputs.major_branch }}" "${GITHUB_SHA}"

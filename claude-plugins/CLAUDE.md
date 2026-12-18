@@ -40,12 +40,16 @@ The [orchestrate eval](task-orchestrator/evals/orchestrate/README.md) also cover
 
 Users add the marketplace at a ref (`jpicklyk/task-orchestrator#stable`, or a tag); the plugins' relative sources
 resolve inside that checkout, so the ref decides the plugin version. `stable` is a branch the release workflow
-(`docker-publish.yml`) moves forward to each stable tag that is the highest stable version; a release candidate
-(`vX.Y.Z-rc.N`, plugin versions `X.Y.Z-rc.N`) never moves it. `main` carries unreleased work and one
+(`docker-publish.yml`) moves forward to each stable tag that is the highest stable version, and `stable-<major>`
+(`stable-5`) to each stable tag that is the highest of its major, so a patch on an older line reaches the users who
+follow that major. A branch whose tag does not descend from its tip advances by a merge commit with the tag's tree
+(`scripts/ci/move-channel-branch.mjs`), never a force push. A release candidate
+(`vX.Y.Z-rc.N`, plugin versions `X.Y.Z-rc.N`) never moves either. `main` carries unreleased work and one
 marketplace name, `task-orchestrator-marketplace`, because a name registers once and users switch channels by
 removing and re-adding it. `scripts/ci/release-check.mjs` (run on every PR and on the tag) fails when a marketplace
 entry and its `plugin.json` disagree, a source is not a `./` path, the core plugin's major differs from the server's, or
-a tag disagrees with `version.properties`.
+a tag disagrees with `version.properties`; on a candidate tag it also fails unless the core plugin version ends in
+`-rc.N`, and on a stable tag when any plugin version carries a prerelease suffix.
 
 To dogfood `main`, add your checkout as a local marketplace (`/plugin marketplace add <repository root>`): a plugin from
 a local path is read from the checkout in place, whatever its version says, so edits apply at the next session start
