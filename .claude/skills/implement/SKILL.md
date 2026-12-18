@@ -164,14 +164,9 @@ explains a held or reclaimed lock (`LOCK HELD`, `LOCK RECLAIMED`).
 
 ### CHANGELOG bullet
 
-A change users would notice (the test and both lists are in the "What users see" section of
-[changelog.d/README.md](../../../changelog.d/README.md)) adds ONE fragment, `changelog.d/<item-short>.md`, in the
-form that file gives: a heading from its list and bullets `- **<Area>: <headline>.** <at most two sentences>`. It
-never edits `CHANGELOG.md`, which only release PRs change. A change that fails the test (internal: a refactor,
-tests, CI, `.claude/`, design records) adds none; its PR body states `Changelog: none (internal: <why>)`.
-The `changelog` job (`scripts/ci/changelog-check.mjs`) fails a PR whose fragment breaks that form, that edits
-`CHANGELOG.md`, or that changes behaviour paths with neither a fragment nor the `Changelog: none` line, and
-re-runs when the PR body is edited. `/prepare-release` Step 8c folds the fragments into the release section.
+Whether a change needs a changelog fragment, its form and its name are owned by
+[changelog.d/README.md](../../../changelog.d/README.md) and the release-notes skill (when loaded). Follow them; the
+`changelog` job checks the result and re-runs when the PR body is edited.
 
 ### Live-owed check
 

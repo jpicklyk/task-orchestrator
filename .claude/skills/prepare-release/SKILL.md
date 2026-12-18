@@ -87,17 +87,17 @@ Ignore commits that match any of the following:
 
 ### 4b. Find what the fragments miss
 
-The release notes are built from the fragments in `changelog.d/`, whose format is owned by
-[changelog.d/README.md](../../../changelog.d/README.md); this skill restates none of it. Read the commits that
-survive 4a against the fragments, and list the merged changes a reader would care about that have no bullet
-(a PR whose body states `Changelog: none (<why>)` is intentionally bullet-less). Write each missing one as a
-bullet in the fragment form, with its Area.
+The release notes are built from the fragments in `changelog.d/`. Their format is owned by
+[changelog.d/README.md](../../../changelog.d/README.md) and the release-notes skill (when loaded); this skill restates
+none of it. Read the commits that survive 4a against the fragments, and list the merged changes a reader would care
+about that have no bullet (a PR whose body states `Changelog: none (<why>)` is intentionally bullet-less). Write each
+missing one as a fragment bullet.
 
 ### 4c. Write the summary and Highlights
 
-Draft the two parts no fragment holds, in the form `changelog.d/README.md` gives: the 2-3 sentence summary
-(what the release is for, whether the reader must act), 3-7 one-line Highlights, and the `### Upgrading` body
-when the reader must act. Write them for the person deciding to upgrade, not from commit subjects.
+Draft the parts no fragment holds (the summary, the Highlights and, when the reader must act, the Upgrading body),
+in the form `changelog.d/README.md` and the release-notes skill give. Write them for the person deciding to
+upgrade, not from commit subjects.
 
 ### 4d. Detect plugin content changes
 
@@ -182,7 +182,7 @@ Output the following block and **stop**. Wait for the user to confirm or request
 
 ### Changelog Draft
 
-<the full version section in the form changelog.d/README.md gives: header, summary, Highlights,
+<server or both release only; a plugin-only release writes none (Step 8c point 6). The full version section in the form changelog.d/README.md gives: header, summary, Highlights,
 Upgrading when needed, then the folded fragment headings>
 
 ---
@@ -268,38 +268,34 @@ git add claude-plugins/<plugin>/.claude-plugin/plugin.json .claude-plugin/market
 
 ### 8c. Insert new section into `CHANGELOG.md`
 
-Feature PRs do not edit `CHANGELOG.md`: each writes one fragment under `changelog.d/`
-(`<item-short>.md`). The section's form is in [changelog.d/README.md](../../../changelog.d/README.md); build it:
+Feature PRs do not edit `CHANGELOG.md`: each writes one fragment under `changelog.d/`. The section's form and the
+fold are owned by [changelog.d/README.md](../../../changelog.d/README.md) and the release-notes skill (when loaded):
 
-1. Read every `changelog.d/*.md` except `README.md`. Group their bullets under the headings the README lists,
-   in its order, and fold in the bullets Step 4 found missing. Keep every fragment bullet that passes the
-   "What users see" test in the README: they are the per-PR record, and a bullet that fails it (an internal one that
-   slipped through) is dropped or merged into a neighbour. A bullet under the old `### Plugin` heading goes under
-   the heading that fits it, with `Plugin:` as its Area.
-2. Write the summary, the `### Highlights` and, when action is required, the `### Upgrading` from 4c, above
-   the folded headings. `scripts/ci/release-notes.mjs` builds the GitHub release page from exactly these
-   and fails the tag build when the summary or Highlights is missing, so check it now:
-   `node scripts/ci/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"`.
-   The `changelog` job runs the same build on a server release PR, so a missing section, summary or Highlights fails
-   the PR before the tag exists.
-3. If `CHANGELOG.md` still has a `## [Unreleased]` section (bullets written before fragments),
-   fold its bullets in the same way and delete that heading and its body.
-4. Insert the section **immediately above** the first `## [` versioned entry, with a trailing `---` separator and
-   a blank line. An existing `## [X.Y.Z] - Unreleased` section of the same version is replaced only after steps 1
-   to 3 have folded its content into the new one (the "5.0.0 fold" below), never discarded.
-5. `git rm` every folded fragment (never `changelog.d/README.md`), so the next release starts
-   from an empty folder. The release PR may edit `CHANGELOG.md` and delete fragments; the `changelog` job
-   exempts a branch named `release-pr/...`.
+1. Write the fragments Step 4b found missing into `changelog.d/`.
+2. Fold: `node scripts/release-notes/fold.mjs --version X.Y.Z --date <release date>` (add `--dry-run` first to read
+   the result), with the release date Step 6 confirmed. It groups every fragment's bullets into the version section
+   and deletes the fragments; `changelog.d/README.md` and `changelog.d/config.json` are never deleted. When the
+   section already exists under a placeholder header such as `## [X.Y.Z] - Unreleased`, the fold dates that header.
+   Drop or merge a bullet that fails the README's "would a user notice" test.
+3. Write the summary, `### Highlights` and, when action is required, `### Upgrading` from 4c above the folded
+   headings, then check the release page builds: `node scripts/release-notes/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"`.
+   The `changelog` job runs the same build on any `release-pr/vX.Y.Z` branch.
+4. The fold does not touch a `## [Unreleased]` section in `CHANGELOG.md`: if one has bullets, move them by hand
+   into the version section, then remove that section.
+5. The release PR may edit `CHANGELOG.md` and delete fragments; the `changelog` job exempts a `release-pr/` branch.
+6. A plugin-only release (Step 5: the server version is unchanged and there is no new `CHANGELOG.md` section) does not
+   fold: its fragments stay for the next server release.
 
 **The 5.0.0 fold (once).** `CHANGELOG.md` already holds a curated `## [5.0.0] - Unreleased` section (written before
-fragments existed) and a `## [Unreleased]` section with a `### Deprecated` heading. For that release, keep the
-curated section's summary, its `### Upgrading` content and its `### Breaking Changes`; add `### Highlights` (the
-summary is already there); then fold every fragment and every `## [Unreleased]` bullet into it under the six
-headings, giving every bullet an Area label. Under the old `### Plugin: task-orchestrator` heading the bullets
-become `Plugin:`, under `### Plugin: task-orchestrator-engineering` they become `Engineering:`, each placed
-under the type heading (Added, Changed, Fixed, Removed) that fits; `### Deprecated` bullets go under
-`### Changed` with "deprecated" in the headline. A change that appears both in the curated section and in a
-fragment is merged into one bullet, not repeated. Delete the `## [Unreleased]` heading and its body afterwards.
+fragments existed) and a `## [Unreleased]` section with a `### Deprecated` heading, and the fragments predate the
+format. For that release run `node scripts/release-notes/fold.mjs --version 5.0.0 --date <release date> --legacy`, which
+folds them anyway into the existing section, dates its `## [5.0.0] - Unreleased` header with the release date, and
+lists the bullets to rewrite by hand. Then rewrite those bullets to the README's bullet form, keep the curated
+section's summary, `### Upgrading` and `### Breaking Changes`, add `### Highlights`, and give every bullet an Area: under
+the old `### Plugin: task-orchestrator` heading `Plugin:`, under `### Plugin: task-orchestrator-engineering`
+`Engineering:`; `### Deprecated` bullets go under `### Changed` with "deprecated" in the headline. A change in both the
+curated section and a fragment is merged into one bullet. Move any bullets of the `## [Unreleased]` section by hand,
+then delete its heading and body.
 
 Match each merged PR in `git log <LAST_TAG>..HEAD` to a bullet: a PR's fragment is named for its
 item tag, which its squash subject carries. Merged PRs with no bullet are the gaps to fill,
@@ -307,15 +303,14 @@ except a PR whose body states `Changelog: none (<why>)`, which is intentionally 
 marker is in the PR body, not in `git log`: read each unmatched PR's body with `gh pr view <n>`.
 Do not modify any existing entries below the new section.
 
-If plugin content changed (Step 4d), add a `Plugin:` bullet under `### Changed`:
+If plugin content changed (Step 4d) in a server or both release, add a `Plugin:` bullet under `### Changed`:
 - **Plugin: version X.Y.Z.** <reason>
 
 ### 8d. Stage, commit, and push
 
 **Plugin-only release** (plugin files already staged from 8b):
 ```bash
-git add CHANGELOG.md changelog.d
-git status   # confirm only plugin version files, the changelog and the removed fragments are staged
+git status   # confirm only plugin version files are staged: a plugin-only release does not fold (Step 8c)
 git commit -m "release: bump to vX.Y.Z — plugin vA.B.C"
 git push origin release-pr/vX.Y.Z
 ```
@@ -415,9 +410,9 @@ last tag sees only this section; the release/3.x `[Unreleased]` is not where the
    value, cap, count), grep it in `current/src/main` or `claude-plugins/`. A bullet whose identifier
    does not exist, or whose default, cap, count or list disagrees with the code, is corrected to the
    code, not the other way round.
-3. **Fragments all folded.** `git ls-files changelog.d` lists only `changelog.d/README.md`
-   after Step 8c. Before the switch to fragments (PRs merged up to the first release that has
-   none), bullets lived in `CHANGELOG.md` `[Unreleased]`, and a conflict resolution there could
+3. **Fragments all folded.** After Step 8c of a release that folds, `git ls-files changelog.d` lists only
+   `changelog.d/README.md` and `changelog.d/config.json`; neither is ever deleted. Before the switch to fragments (PRs merged up to the first release that
+   has none), bullets lived in `CHANGELOG.md` `[Unreleased]`, and a conflict resolution there could
    drop one: for that release only, list the bullets a commit since the last tag removed
    (`git log --format='%h %s' <LAST_TAG>..HEAD -- CHANGELOG.md`, then `git show <sha> -- CHANGELOG.md | grep '^-- '`)
    and restore any whose feature still ships.
@@ -602,7 +597,7 @@ git push origin vX.Y.Z^{commit}:refs/heads/stable
 ### 11g. Check the release notes (server or both release)
 
 `docker-publish.yml` builds the GitHub release body itself: before it pushes any image it runs
-`scripts/ci/release-notes.mjs`, which takes the summary, `### Highlights` and `### Upgrading` (when present) of
+`scripts/release-notes/release-notes.mjs`, which takes the summary, `### Highlights` and `### Upgrading` (when present) of
 this version's `CHANGELOG.md` section plus a link to the full section at the tag, and fails the build when the
 section, its summary or its Highlights is missing. The release is created with `--notes-file` for a stable tag;
 a release candidate keeps GitHub's generated notes. Nothing is edited by hand, and `.github/release-notes/` is
@@ -623,7 +618,7 @@ agreement. Merge the `CHANGELOG.md` fix to `main` first, then from an up-to-date
 from the working tree's `CHANGELOG.md` (its links still point at the tag) and replace the notes:
 
 ```bash
-node scripts/ci/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"   # note the path it prints
+node scripts/release-notes/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"   # note the path it prints
 gh release edit vX.Y.Z --notes-file <that file>
 ```
 

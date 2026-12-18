@@ -1,0 +1,36 @@
+{
+  "repoUrl": "https://github.com/jpicklyk/task-orchestrator",
+  "changelog": "CHANGELOG.md",
+  "tagPrefix": "v",
+  "baseBranch": "main",
+  "releaseBranchPrefix": "release-pr/",
+  "areas": [
+    { "name": "Server", "covers": "the MCP and REST surface, config keys, the image, the database" },
+    { "name": "Plugin", "covers": "skills, hooks and scripts shipped in `claude-plugins/` (core and engineering)" },
+    { "name": "Engineering", "covers": "the engineering plugin's method skills, when named apart from Plugin" },
+    { "name": "Docs", "covers": "user-facing documentation worth announcing" }
+  ],
+  "headings": ["Breaking Changes", "Added", "Changed", "Fixed", "Removed", "Security"],
+  "behaviourPaths": {
+    "include": ["current/src/main/**", "claude-plugins/*/**", "Dockerfile", "docker-compose.yml", "server.json"],
+    "exclude": [
+      "claude-plugins/*/**/test/**", "claude-plugins/*/**/tests/**", "claude-plugins/*/**/evals/**",
+      "claude-plugins/*/test/**", "claude-plugins/*/tests/**", "claude-plugins/*/evals/**",
+      "**/*.test.*"
+    ]
+  },
+  "userFacing": {
+    "yes": [
+      "a changed tool, REST endpoint, config key, error, the image or the database",
+      "changed behaviour of a shipped skill, hook or agent",
+      "a security fix",
+      "a user-facing docs page worth announcing"
+    ],
+    "no": [
+      "a refactor with no behaviour change, tests and evals",
+      "CI and workflows, and repo tooling (`scripts/ci`, `scripts/release-notes`)",
+      "project-only skills and rules (`.claude/`), design records and the glossary",
+      "rewording that does not change what a skill does"
+    ]
+  }
+}
