@@ -1,6 +1,6 @@
 # MCP Task Orchestrator
 
-**Server-enforced workflow discipline for AI agents.**
+**Server-enforced workflow discipline for AI agents.** See it at [jpicklyk.github.io/task-orchestrator](https://jpicklyk.github.io/task-orchestrator/).
 
 [![Version](https://img.shields.io/github/v/tag/jpicklyk/task-orchestrator?sort=semver)](https://github.com/jpicklyk/task-orchestrator/releases)
 [![CI](https://github.com/jpicklyk/task-orchestrator/actions/workflows/test.yml/badge.svg)](https://github.com/jpicklyk/task-orchestrator/actions/workflows/test.yml)
@@ -145,6 +145,7 @@ Back up the data volume first: once a 5.x server has migrated it, a 4.x server c
 
 ## Documentation
 
+- [Website](https://jpicklyk.github.io/task-orchestrator/): what it does, in five moments.
 - [Field guide](https://jpicklyk.github.io/task-orchestrator/field-guide/): how the workflow works.
 - [Quick Start](current/docs/quick-start.md): setup and a first work item.
 - [All documentation](current/docs/Home.md): workflow, plugin, configuration, API and deployment.
