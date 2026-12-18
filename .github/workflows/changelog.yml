@@ -1,0 +1,33 @@
+name: Changelog
+
+# Its own workflow so that editing a pull request body (the `Changelog: none (<why>)` line) re-runs only
+# this cheap job, not the test suite. Pull requests only: a push never runs it. The rules are in
+# scripts/ci/changelog-check.mjs and changelog.d/README.md.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Check the changelog fragment
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        PR_BODY: ${{ github.event.pull_request.body }}
+      run: node scripts/ci/changelog-check.mjs

@@ -81,6 +81,12 @@ jobs:
       id: release
       run: node scripts/ci/release-check.mjs --tag "${GITHUB_REF_NAME}"
 
+    # The release body is built from this version's CHANGELOG.md section before any image is pushed, so a
+    # section with no summary or Highlights fails the release early. A candidate keeps generated notes.
+    - name: Build the release notes
+      if: steps.release.outputs.prerelease != 'true'
+      run: node scripts/ci/release-notes.mjs --tag "${GITHUB_REF_NAME}" --out "${RUNNER_TEMP}/release-notes.md"
+
     # latest, <major> and <major>.<minor> move only for a stable tag that is the highest stable
     # version, so a late tag for an older version never takes latest from a newer one.
     - name: Decide which moving tags this release owns
@@ -187,12 +193,22 @@ jobs:
     - name: Create GitHub Release
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        PRERELEASE: ${{ steps.release.outputs.prerelease }}
+      # Safe to re-run: a release that already exists keeps its page (a candidate) or gets its notes replaced
+      # from this run's build (a stable tag), instead of the step failing on `gh release create`.
       run: |
-        gh release create "${{ github.ref_name }}" \
-          --title "${{ github.ref_name }}" \
-          --generate-notes \
-          --verify-tag \
-          ${{ steps.release.outputs.prerelease == 'true' && '--prerelease' || '' }}
+        if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+          if [ "$PRERELEASE" = "true" ]; then
+            echo "Release ${GITHUB_REF_NAME} already exists; a candidate keeps its generated notes"
+          else
+            echo "Release ${GITHUB_REF_NAME} already exists; replacing its notes"
+            gh release edit "${GITHUB_REF_NAME}" --notes-file "${RUNNER_TEMP}/release-notes.md"
+          fi
+        elif [ "$PRERELEASE" = "true" ]; then
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --generate-notes --verify-tag --prerelease
+        else
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --notes-file "${RUNNER_TEMP}/release-notes.md" --verify-tag
+        fi
 
     # Users who add the marketplace at #stable follow this branch, so it moves only after the
     # image, the registry entry and the release exist, and only forward (no force).
