@@ -87,17 +87,17 @@ Ignore commits that match any of the following:
 
 ### 4b. Find what the fragments miss
 
-The release notes are built from the fragments in `changelog.d/`, whose format is owned by
-[changelog.d/README.md](../../../changelog.d/README.md); this skill restates none of it. Read the commits that
-survive 4a against the fragments, and list the merged changes a reader would care about that have no bullet
-(a PR whose body states `Changelog: none (<why>)` is intentionally bullet-less). Write each missing one as a
-bullet in the fragment form, with its Area.
+The release notes are built from the fragments in `changelog.d/`. Their format is owned by
+[changelog.d/README.md](../../../changelog.d/README.md) and the release-notes skill (when loaded); this skill restates
+none of it. Read the commits that survive 4a against the fragments, and list the merged changes a reader would care
+about that have no bullet (a PR whose body states `Changelog: none (<why>)` is intentionally bullet-less). Write each
+missing one as a fragment bullet.
 
 ### 4c. Write the summary and Highlights
 
-Draft the two parts no fragment holds, in the form `changelog.d/README.md` gives: the 2-3 sentence summary
-(what the release is for, whether the reader must act), 3-7 one-line Highlights, and the `### Upgrading` body
-when the reader must act. Write them for the person deciding to upgrade, not from commit subjects.
+Draft the parts no fragment holds (the summary, the Highlights and, when the reader must act, the Upgrading body),
+in the form `changelog.d/README.md` and the release-notes skill give. Write them for the person deciding to
+upgrade, not from commit subjects.
 
 ### 4d. Detect plugin content changes
 
@@ -268,38 +268,28 @@ git add claude-plugins/<plugin>/.claude-plugin/plugin.json .claude-plugin/market
 
 ### 8c. Insert new section into `CHANGELOG.md`
 
-Feature PRs do not edit `CHANGELOG.md`: each writes one fragment under `changelog.d/`
-(`<item-short>.md`). The section's form is in [changelog.d/README.md](../../../changelog.d/README.md); build it:
+Feature PRs do not edit `CHANGELOG.md`: each writes one fragment under `changelog.d/`. The section's form and the
+fold are owned by [changelog.d/README.md](../../../changelog.d/README.md) and the release-notes skill (when loaded):
 
-1. Read every `changelog.d/*.md` except `README.md`. Group their bullets under the headings the README lists,
-   in its order, and fold in the bullets Step 4 found missing. Keep every fragment bullet that passes the
-   "What users see" test in the README: they are the per-PR record, and a bullet that fails it (an internal one that
-   slipped through) is dropped or merged into a neighbour. A bullet under the old `### Plugin` heading goes under
-   the heading that fits it, with `Plugin:` as its Area.
-2. Write the summary, the `### Highlights` and, when action is required, the `### Upgrading` from 4c, above
-   the folded headings. `scripts/ci/release-notes.mjs` builds the GitHub release page from exactly these
-   and fails the tag build when the summary or Highlights is missing, so check it now:
-   `node scripts/ci/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"`.
-   The `changelog` job runs the same build on a server release PR, so a missing section, summary or Highlights fails
-   the PR before the tag exists.
-3. If `CHANGELOG.md` still has a `## [Unreleased]` section (bullets written before fragments),
-   fold its bullets in the same way and delete that heading and its body.
-4. Insert the section **immediately above** the first `## [` versioned entry, with a trailing `---` separator and
-   a blank line. An existing `## [X.Y.Z] - Unreleased` section of the same version is replaced only after steps 1
-   to 3 have folded its content into the new one (the "5.0.0 fold" below), never discarded.
-5. `git rm` every folded fragment (never `changelog.d/README.md`), so the next release starts
-   from an empty folder. The release PR may edit `CHANGELOG.md` and delete fragments; the `changelog` job
-   exempts a branch named `release-pr/...`.
+1. Write the fragments Step 4b found missing into `changelog.d/`.
+2. Fold: `node scripts/release-notes/fold.mjs --version X.Y.Z` (add `--dry-run` first to read the result). It
+   groups every fragment's bullets into the version section and deletes the fragments, never `changelog.d/README.md`.
+   Drop or merge a bullet that fails the README's "would a user notice" test.
+3. Write the summary, `### Highlights` and, when action is required, `### Upgrading` from 4c above the folded
+   headings, then check the release page builds: `node scripts/release-notes/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"`.
+   The `changelog` job runs the same build on any `release-pr/vX.Y.Z` branch.
+4. If `CHANGELOG.md` still has a `## [Unreleased]` section, fold its bullets in the same way and delete that
+   heading and its body.
+5. The release PR may edit `CHANGELOG.md` and delete fragments; the `changelog` job exempts a `release-pr/` branch.
 
 **The 5.0.0 fold (once).** `CHANGELOG.md` already holds a curated `## [5.0.0] - Unreleased` section (written before
-fragments existed) and a `## [Unreleased]` section with a `### Deprecated` heading. For that release, keep the
-curated section's summary, its `### Upgrading` content and its `### Breaking Changes`; add `### Highlights` (the
-summary is already there); then fold every fragment and every `## [Unreleased]` bullet into it under the six
-headings, giving every bullet an Area label. Under the old `### Plugin: task-orchestrator` heading the bullets
-become `Plugin:`, under `### Plugin: task-orchestrator-engineering` they become `Engineering:`, each placed
-under the type heading (Added, Changed, Fixed, Removed) that fits; `### Deprecated` bullets go under
-`### Changed` with "deprecated" in the headline. A change that appears both in the curated section and in a
-fragment is merged into one bullet, not repeated. Delete the `## [Unreleased]` heading and its body afterwards.
+fragments existed) and a `## [Unreleased]` section with a `### Deprecated` heading, and the fragments predate the
+format. For that release run `node scripts/release-notes/fold.mjs --version 5.0.0 --legacy`, which folds them anyway
+and lists the bullets to rewrite by hand. Then rewrite those bullets to the README's bullet form, keep the curated
+section's summary, `### Upgrading` and `### Breaking Changes`, add `### Highlights`, and give every bullet an Area: under
+the old `### Plugin: task-orchestrator` heading `Plugin:`, under `### Plugin: task-orchestrator-engineering`
+`Engineering:`; `### Deprecated` bullets go under `### Changed` with "deprecated" in the headline. A change in both the
+curated section and a fragment is merged into one bullet. Delete the `## [Unreleased]` heading and its body afterwards.
 
 Match each merged PR in `git log <LAST_TAG>..HEAD` to a bullet: a PR's fragment is named for its
 item tag, which its squash subject carries. Merged PRs with no bullet are the gaps to fill,
@@ -602,7 +592,7 @@ git push origin vX.Y.Z^{commit}:refs/heads/stable
 ### 11g. Check the release notes (server or both release)
 
 `docker-publish.yml` builds the GitHub release body itself: before it pushes any image it runs
-`scripts/ci/release-notes.mjs`, which takes the summary, `### Highlights` and `### Upgrading` (when present) of
+`scripts/release-notes/release-notes.mjs`, which takes the summary, `### Highlights` and `### Upgrading` (when present) of
 this version's `CHANGELOG.md` section plus a link to the full section at the tag, and fails the build when the
 section, its summary or its Highlights is missing. The release is created with `--notes-file` for a stable tag;
 a release candidate keeps GitHub's generated notes. Nothing is edited by hand, and `.github/release-notes/` is
@@ -623,7 +613,7 @@ agreement. Merge the `CHANGELOG.md` fix to `main` first, then from an up-to-date
 from the working tree's `CHANGELOG.md` (its links still point at the tag) and replace the notes:
 
 ```bash
-node scripts/ci/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"   # note the path it prints
+node scripts/release-notes/release-notes.mjs --tag vX.Y.Z --out "$(mktemp)"   # note the path it prints
 gh release edit vX.Y.Z --notes-file <that file>
 ```
 

@@ -85,7 +85,7 @@ jobs:
     # section with no summary or Highlights fails the release early. A candidate keeps generated notes.
     - name: Build the release notes
       if: steps.release.outputs.prerelease != 'true'
-      run: node scripts/ci/release-notes.mjs --tag "${GITHUB_REF_NAME}" --out "${RUNNER_TEMP}/release-notes.md"
+      run: node scripts/release-notes/release-notes.mjs --tag "${GITHUB_REF_NAME}" --out "${RUNNER_TEMP}/release-notes.md"
 
     # latest, <major> and <major>.<minor> move only for a stable tag that is the highest stable
     # version, so a late tag for an older version never takes latest from a newer one.

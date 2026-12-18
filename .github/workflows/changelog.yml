@@ -2,7 +2,7 @@ name: Changelog
 
 # Its own workflow so that editing a pull request body (the `Changelog: none (<why>)` line) re-runs only
 # this cheap job, not the test suite. Pull requests only: a push never runs it. The rules are in
-# scripts/ci/changelog-check.mjs and changelog.d/README.md.
+# scripts/release-notes/changelog-check.mjs and changelog.d/README.md.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -30,4 +30,4 @@ jobs:
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         HEAD_REF: ${{ github.event.pull_request.head.ref }}
         PR_BODY: ${{ github.event.pull_request.body }}
-      run: node scripts/ci/changelog-check.mjs
+      run: node scripts/release-notes/changelog-check.mjs

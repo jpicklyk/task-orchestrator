@@ -1,0 +1,22 @@
+{
+  "repoUrl": "https://github.com/jpicklyk/task-orchestrator",
+  "changelog": "CHANGELOG.md",
+  "tagPrefix": "v",
+  "baseBranch": "main",
+  "releaseBranchPrefix": "release-pr/",
+  "areas": [
+    { "name": "Server", "covers": "the MCP and REST surface, config keys, the image, the database" },
+    { "name": "Plugin", "covers": "skills, hooks and scripts shipped in `claude-plugins/` (core and engineering)" },
+    { "name": "Engineering", "covers": "the engineering plugin's method skills, when named apart from Plugin" },
+    { "name": "Docs", "covers": "user-facing documentation worth announcing" }
+  ],
+  "headings": ["Breaking Changes", "Added", "Changed", "Fixed", "Removed", "Security"],
+  "behaviourPaths": {
+    "include": ["current/src/main/**", "claude-plugins/*/**", "Dockerfile", "docker-compose.yml", "server.json"],
+    "exclude": [
+      "claude-plugins/*/**/test/**", "claude-plugins/*/**/tests/**", "claude-plugins/*/**/evals/**",
+      "claude-plugins/*/test/**", "claude-plugins/*/tests/**", "claude-plugins/*/evals/**",
+      "**/*.test.*"
+    ]
+  }
+}
