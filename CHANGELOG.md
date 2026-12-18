@@ -5,6 +5,144 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - Unreleased
+
+5.0 is a major release. The server, the `task-orchestrator` plugin and the config format move together, so upgrade
+both. Start with [Upgrading to 5.0](current/docs/upgrading-to-5.md): it holds the order to do it in, the config that
+5.0 now refuses and how to go back. Back up the data volume first, because the server migrates the database forward
+on first start and a 4.x server cannot reopen it.
+
+### Breaking Changes
+
+- **Decisions have their own tools.** `decisions_read` and `decisions_write` are the only decision surface. The
+  `runs_write` ops `raise`, `ack`, `answer` and `withdraw`, and the `runs_read` selects `decisions` and `decision`,
+  now fail with `invalid_request`.
+- **The run's "coordinator" is the orchestrator everywhere.** `coordinatorToken`, `coordinatorSeenAt` and
+  `coordinatorStalled` are now `orchestratorToken`, `orchestratorSeenAt` and `orchestratorStalled`, and the run token's
+  seat value is `orchestrator` (migration V42 rewrites stored values; a 4.x member seat named `orchestrator` is served
+  as `orchestrator-legacy`).
+- **A run opens on the orchestration profile only.** The director profile no longer serves `runs_write` `open`.
+- **An item whose schema has a review phase completes only from review.** `complete` from queue or work is
+  `invalid_transition`, and an `auto` parent cascades into review instead of terminal.
+- **`next` and a selector `claim` return only leaf items** that build (types and traits that set `builds: false` are
+  skipped). A fleet that claims parents passes `includeParents: true`.
+- **Seats are explicit.** A seat's `skills`, `rules`, `agent`, `model` and `effort` come from your config; nothing is
+  defaulted by seat name, and the `{ add: [...] }` list form is gone. `director` is a reserved seat name and `assign`
+  refuses `orchestrator`.
+- **`note_schemas:` is removed.** Move each type's list under that type's `notes:` key in `work_item_schemas:`. The
+  first 5.0 start converts stored config versions, so existing roots and pinned items keep working; a server config
+  file or a push that still has the section is refused.
+- **The 4.0.0 run budgets are gone.** `runs.budgets.tokens` and `cost_usd` are refused, the `run-budget` decision class
+  is no longer built in, and a run still paused for a budget becomes a manual pause. `attempts_per_seat` and
+  `max_active_seats` remain.
+- **The container image has no `HEALTHCHECK`** (Podman drops it). Probe readiness with
+  `<docker|podman> exec <container> test -f /tmp/mcp-task-orchestrator.ready`.
+- **The server reads its environment more strictly.** A numeric setting that is set but empty or not a whole number, a
+  token file with two entries sharing a `token_sha256`, and an unusable JWT `to_capabilities` claim stop startup or
+  reject the token instead of falling back. `DATABASE_SHOW_SQL` is no longer read, and some log categories moved
+  packages, so update filters and alerts.
+- **Dependencies are checked harder.** A `blocks` edge between an item and its own ancestor or descendant (directly,
+  through a chain, or by a reparent) is refused, as is moving an item to a root that does not declare its type or
+  traits. A reverse `relates_to` pair is a duplicate (migration V43 deletes existing ones; no event is written).
+- **Plugin changes to act on** are listed under the plugin sections below.
+
+### Added
+
+- **Decision handling.** Decisions record who they wait on (`waitingOn`), who decided and on what basis; a class can let
+  the director or the user's own orchestrator answer within its `autonomy`; `resume` waits for the blocking decision.
+- **The acceptance gate.** A note entry with `satisfied_by` gates the move into terminal on an answered decision of its
+  class, which is how a user's accept becomes part of the item's lifecycle (IDEAS and Ship, below).
+- **Config.** A config can declare the `orchestrator:` rules and skills, a trait's `seat_rules`, `run_steps`, a note's
+  `purpose`, `skill` lists with `skill_mode`, a review note's `lane` and a seat's `writes`; `plan_approval` chooses
+  whether an approved plan only creates items, builds them inline or dispatches agents. `config validate` returns lint
+  findings. Each is advertised in `features`.
+- **Items.** `rank` orders `next` among equal priorities; `create_tree` takes `derived_from` links and dependency edges
+  to existing items; `report` `board` answers what needs attention in one read.
+- **Portable root id.** A root can be recreated under its recorded id, so one committed config serves every machine.
+- **Pull request lifecycle gates.** A pull request's lifecycle rides the item's own gates and owners (decision 0027).
+- **Guard refusals are counted.** Every plugin guard refusal carries a stable `REFUSED[...]` code and reaches a server
+  refusal log that `report` `refusals` and the retrospective read back.
+- **Podman** works as an alternative to Docker (`CONTAINER_RUNTIME`, and `podman build` on a stock install).
+- **Release channels.** Add the marketplace at `jpicklyk/task-orchestrator#stable`, `#vX.Y.Z` or a release candidate
+  `#vX.Y.Z-rc.N`; a release is checked before it publishes.
+- **Experimental: `stage-kernel`.** A lighter plugin that gates one unit of work from your Task Orchestrator config and
+  needs no server. Install it on its own from the marketplace.
+
+### Changed
+
+- **The user docs are cut to the tasks a user does**; what the code serves (`describe: true`, `config validate`) is no
+  longer restated, and the Bare MCP guide replaces several integration guides.
+- **Bearer authentication is one flow** on REST, `/mcp` and the event stream.
+- **An unreadable project config answers one `unavailable` error** from item writes, note writes, seat assignment and
+  config ops, with a one-second retry hint, as the lifecycle ops already did.
+- **Docs and skills say "container runtime"** where they meant Docker or Podman.
+
+### Removed
+
+- **`orchestration-mode` and `task-orchestrator-mod`** (early-access experiments), the `run-budget` state,
+  `current/docs/api-rest.md`, `openapi.yaml` and `search-and-discovery.md`.
+
+### Security
+
+- **Identity checks are stricter.** A bound MCP session refuses a token that keeps its id but changes scope,
+  capabilities or kind, and a JWT without a `kid` verifies only when exactly one key fits.
+- **A bearer token's `expires_at` is honoured however it is written.** An unquoted YAML timestamp was read as a date and
+  dropped, so the token never expired; it now expires as written, and a value that is neither a date nor an ISO-8601
+  string fails startup naming the token.
+
+### Fixed
+
+- Concurrent MCP tool calls no longer queue behind a CPU-sized pool, and the runnable jar keeps every
+  `META-INF/services` provider, which the Docker image needed for YAML config.
+- `advance` reports every item a cascade unblocked, and a failed re-pin on a reopen cascade leaves no lease on the
+  parent.
+
+### Plugin: task-orchestrator
+
+- **Upgrade steps.** The plugin is 5.x and expects a 5.x server. Uninstall `orchestration-mode`. The hooks read
+  `extensions.claude-code.steering` only. The `audit` workflow is `deep-codebase-audit` and refuses `audit/args-v1`.
+  `scripts/resolve-changelog.mjs` and the `commit-discipline` rule are removed. `run-wave`, `status-progression`,
+  `dependency-manager`, `batch-complete`, `create-item`, `manage-schemas`, the retro reviews and the setup skills are no
+  longer typed commands: ask in words, or use `start`, `tune` and `shape`.
+- **Entry skills.** `/task-orchestrator:start` (setup, server and project adoption), `shape` (turn an intention into
+  items, shown for your yes before anything is written), `accept` (your verdict on a finished item), `learn` (explains
+  Task Orchestrator against your own board and config), `tune` (review and change the process) and `audit` (the deep
+  audit's front door). `work-summary` is the board, read with one call.
+- **IDEAS and Ship.** The five points where you direct the work are Intend, Decide, Evaluate, Adapt and Ship. `accept`
+  records your verdict as a decision; the run helper's `ship` and `merged` events then run the steps a project declares
+  as `run_steps` around the merge, including the `post-merge-cleanup` skill that removes what the run made. Ship works
+  without a run folder.
+- **Explicit seats and rules.** A seat is bound only to what the config declares and dispatches from its own `agent`,
+  `model` and `effort`. Bundled rules own the orchestrator's must-dos (`protocol.orchestrator`, `feature-closure`,
+  `check-remote-first`), commits (`protocol.commit`, `commit-message`) and the formats the plugin parses (`grammar.*`);
+  seats receive their rule text at start and at gate points. Setup templates cover software delivery, light tracking and
+  a knowledge base.
+- **One helper drives a run.** `run-wave` planning, dispatch, post-run and Ship all go through `step`, with one Code Mode
+  loop; several waves can run in one root when they do not overlap.
+- **One review per feature.** A story builds, tests and self-reviews; the parent gets one feature review, and a failed
+  review is routed as a mechanical or a ruling-needed fix. Bug fixes are test-driven, with the red-proof machinery gone.
+- **Cheaper defaults.** Planner and reviewer seats default to `opus` at `medium`, `audit-review` to `sonnet` at `medium`
+  and `research` to `opus` at `low`; a fix after a failure escalates to `high` at most, where it reached `xhigh`. The
+  `fable` classes are unchanged. A project overrides classes and tiers in `.taskorchestrator/dispatch-policy.json`.
+- **Director and retrospectives.** The director answers ordinary decisions it can ground itself and hands merges to the
+  run's orchestrator; a retrospective fires once per completed scope, only for the session that drove it.
+- **Audit.** `deep-codebase-audit` takes a measured digest and `focus`, and `run-audit` builds its launch;
+  `audit-metrics` ignores code-shaped text inside strings, regexes and comments.
+- **Routing and exit codes.** The session context routes build and how-it-works requests to `shape` and `learn`, and
+  `run-planner` exits 1 on an internal error and keeps 2 for bad arguments.
+
+### Plugin: task-orchestrator-engineering
+
+- **The engineering skills are their own plugin.** The method skills moved out of `task-orchestrator` and are named
+  `task-orchestrator-engineering:<skill>`. Install it beside the core plugin or leave it out for your own method; a seat
+  that binds one of its skills needs it installed.
+- **New skills.** `self-review` (the builder's check of its own change), `feature-review` (the one independent review of
+  a feature), `writing-pull-requests`, `writing-documentation` and `designing-modules`.
+- **Sharper method.** `decomposing-work` sizes code changes as one pull request per story, `planning-standards` states
+  assumptions and what must not change, `implementation-standards` asks for a failing regression test on its own commit,
+  and `review-method` carries its severity rules and a short security baseline. The skills are shorter and load at the
+  moments a session meets them.
+
 ## [Unreleased]
 
 ### Added
