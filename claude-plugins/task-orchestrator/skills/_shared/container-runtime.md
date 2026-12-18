@@ -38,7 +38,9 @@ checked.
 - **Restart policy.** Podman applies `--restart unless-stopped` when the container exits while Podman is
   running (the policy is stored on the container; tested). The `podman-restart.service` user unit exists and is disabled
   by default, so surviving a reboot needs `systemctl --user enable --now podman-restart.service` (the enable step is
-  not tested across a real reboot), which restarts the containers that have a restart policy at boot, or run the server as a systemd user service (a Quadlet `.container` file, or
+  not tested across a real reboot), which restarts the containers that have a restart policy at boot; a user unit
+  only starts at your first login unless `loginctl enable-linger` is on (`loginctl show-user $USER -p Linger`), so
+  enable it when the server must be up with nobody logged in. Or run the server as a systemd user service (a Quadlet `.container` file, or
   `podman generate systemd`) with lingering (`loginctl enable-linger`) so it starts without a login.
 - **Compose (not tested).** `podman compose` (a wrapper over an installed compose provider) and `podman-compose` are
   expected to read the same compose file. Resource limits (`mem_limit`, `cpus`) are expected to apply rootless only
